@@ -165,7 +165,10 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
         printed.as_ref().is_empty().then_some(()).ok_or_else(|| held(Held::Dirty))?;
         let pushed = landed.pushed(checkout).ok_or_else(|| held(Held::Unpushed))?;
         let removed = Self::git(tape, &["worktree", "remove", Self::HERE], pushed.as_ref())?;
-        removed.as_ref().and_then(Ran::succeeded).map(|_removed| Released::Removed).ok_or_else(|| held(Held::Unremoved))
+        removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;
+        let branch = landed.branch().to_string();
+        Self::git(tape, &["branch", "-D", &branch], self.directory)?;
+        Ok(Released::Removed)
     }
 
     fn git(tape: &Tape<'_>, arguments: &[&str], directory: &Path) -> Result<Option<Ran>, Asked> {

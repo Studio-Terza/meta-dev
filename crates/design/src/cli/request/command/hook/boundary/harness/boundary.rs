@@ -123,7 +123,11 @@ impl Runner {
                 .or_else(|| within(Stamp::Touched, Task::GONE).then_some(Status::Hung))
                 .unwrap_or(Status::Gone)
         };
-        ending.map_or_else(open, |Ended| Status::Finished)
+        let grown = self == Runner::Agent && within(Stamp::Touched, Task::QUIET);
+        match ending {
+            Some(Ended) if !grown => Status::Finished,
+            Some(Ended) | None => open(),
+        }
     }
 }
 

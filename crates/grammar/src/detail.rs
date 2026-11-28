@@ -78,6 +78,12 @@ impl<'text> Cited<'text> {
     }
 }
 
+impl fmt::Display for Cited<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#D{}", self.project, self.detail)
+    }
+}
+
 impl Grammar<'_> for Heading {
     fn read(line: &str) -> Option<Heading> {
         match Whole::tokens(line)?.as_slice() {

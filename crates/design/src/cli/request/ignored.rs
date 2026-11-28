@@ -6,7 +6,7 @@ invariants::ignored! {
         Unqueued => "a missing or unreadable queue file is an empty queue",
         Undrained => "pull requests that cannot be listed close no queue item, so every item stays",
         Unrewritten => "a drained queue that cannot be written back stays as it was, and the next stop drains it again",
-        Untyped => "a last message that does not parse as DONE or BLOCKED is untyped and is sent back once",
+        Untyped => "a last message that does not parse as DONE or as BLOCKED with a closed cause is untyped and is sent back once",
         Unrun => "a gh or git call that cannot be started leaves its step unread, and an unread step is escalated",
         Unheaded => "a worktree head that does not read as a full commit sha counts as unpushed, so the worktree is kept",
         Unconfigured => "a missing or unreadable workspace local.toml key names nothing, so a step that needs it is escalated",
@@ -18,6 +18,5 @@ invariants::ignored! {
         Unlacked => "a comparison with main that cannot be read names no lacking merges; the agent is still sent back to merge main",
         Unhooked => "a workspace settings file that cannot be read, parsed or written keeps its old hooks, and the install is escalated",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the settings are not printed",
-        Outside => "a path outside home has no home-relative form, so it is shown as given",
-    }
+        Outside => "a path outside home has no home-relative form, so it is shown as given",    }
 }

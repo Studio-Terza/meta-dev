@@ -91,7 +91,9 @@ impl Hook for Finishing {
         let directory = ground.resolved(self.directory());
         let desk = Desk { ground, local: &local, directory: &directory };
         match (self.said(), self.reminder()) {
-            (Said::Typed(Report::Blocked(at)), _reminder) => desk.escalated(Some(at), Escalation::Blocked),
+            (Said::Typed(Report::Blocked(at, blocker)), _reminder) => {
+                desk.escalated(Some(at), Escalation::Blocker(blocker.clone()))
+            }
             (Said::Typed(Report::Done(at)), _reminder) => match local.repository() {
                 Some(repository) => desk.landed(at, Hub::new(&directory, repository), tape),
                 None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoRepository)),
@@ -273,7 +275,10 @@ impl fmt::Display for Untyped {
         formatter.write_str(
             "End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the \
              pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is \
-             that commit, or BLOCKED #<pr> <full sha> when you cannot go on.",
+             that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design \
+             <path::to::function> when that function cannot change without a design call, question <project#Dn> \
+             when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure \
+             fails. Anything else is not a block: go on with the work.",
         )
     }
 }

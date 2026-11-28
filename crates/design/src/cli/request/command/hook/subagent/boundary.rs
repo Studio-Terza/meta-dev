@@ -11,6 +11,7 @@ use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use newtype::{Display, Newtype};
 
+use crate::cli::request::Blocker;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug, serde::Deserialize)]
@@ -41,7 +42,7 @@ pub enum Said {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Report {
     Done(At),
-    Blocked(At),
+    Blocked(At, Blocker),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,7 +142,7 @@ impl Report {
         };
         match read.ended() {
             Ended::Done => Some(Report::Done(at)),
-            Ended::Blocked => Some(Report::Blocked(at)),
+            Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
         }
     }
 }
