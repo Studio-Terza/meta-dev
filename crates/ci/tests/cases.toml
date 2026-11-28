@@ -143,16 +143,16 @@ arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.js
 code = 0
 out = """
 mutants: tests changed in [k], reaching the mutants of [k/t]
-mutants: 3 of 6 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 [case.files]
-"workspace.json" = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
+"workspace.json" = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
 "diff.json" = "[]"
 "changed" = "2\t0\tk/tests/t.rs\n"
-"reach.json" = '{"caught":2,"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:9:9: k","k/src/v.rs:1:1: q"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j","k/src/z.rs:1:1: z","k/src/x.rs:7:3: q"]}]}'
+"reach.json" = '{"caught":2,"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:9:9: k","k/src/v.rs:1:1: q"]},{"test":{"package":"k","binary":"u","name":"c"},"killed":["k/src/u.rs:1:1: u"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j","k/src/z.rs:1:1: z","k/src/x.rs:7:3: q"]}]}'
 "output" = ""
 [case.written]
-"unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nj/src/y.rs:1:1: j\n"
+"unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n"
 "output" = "shards=[0]\n"
 
 [[case]]
