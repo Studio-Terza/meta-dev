@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -288,14 +287,23 @@ impl SurfaceFacts {
         interface: Option<&'facts Edges<&'facts str, &'facts str>>,
         crate_name: &'facts str,
     ) -> BTreeSet<&'facts str> {
-        let start: BTreeSet<&str> = named.targets(&crate_name).into_iter().flatten().copied().collect();
-        iter::successors(Some(start), |known| {
-            let held = known.iter().filter_map(|holder| interface?.targets(holder)).flatten();
-            let grown: BTreeSet<&str> = known.iter().chain(held).copied().collect();
-            (grown.len() > known.len()).then_some(grown)
-        })
-        .last()
-        .unwrap_or_default()
+        let start = named.targets(&crate_name).into_iter().flatten().copied();
+        start.fold(BTreeSet::new(), |known, name| SurfaceFacts::reached(interface, known, name))
+    }
+
+    fn reached<'facts>(
+        interface: Option<&'facts Edges<&'facts str, &'facts str>>,
+        known: BTreeSet<&'facts str>,
+        holder: &'facts str,
+    ) -> BTreeSet<&'facts str> {
+        match (!known.contains(holder)).then_some(holder) {
+            None => known,
+            Some(fresh) => {
+                let held = interface.and_then(|edges| edges.targets(&fresh)).into_iter().flatten().copied();
+                let grown = known.into_iter().chain([fresh]).collect();
+                held.fold(grown, |reach, next| SurfaceFacts::reached(interface, reach, next))
+            }
+        }
     }
 }
 
