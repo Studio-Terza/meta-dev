@@ -25,7 +25,8 @@ const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
 const PLACED: &str = "placed";
-const LOCAL: &str = "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\nrepository = \"o/r\"\n";
+const LOCAL: &str =
+    "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\nrepository = \"o/r\"\ncheckout = \"work/main\"\n";
 
 #[derive(Debug, Deserialize)]
 struct Stories {
@@ -173,7 +174,11 @@ impl Home {
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {
-                    let spoken = [call.program().to_owned()].into_iter().chain(call.arguments().iter().cloned());
+                    let rooted = |word: &String| match Path::new(word).strip_prefix(self.root()) {
+                        Ok(inside) => inside.display().to_string(),
+                        Err(_outside) => word.clone(),
+                    };
+                    let spoken = [call.program().to_owned()].into_iter().chain(call.arguments().iter().map(rooted));
                     let shown = match call.directory().strip_prefix(self.root()) {
                         Ok(relative) => relative,
                         Err(_outside) => call.directory(),

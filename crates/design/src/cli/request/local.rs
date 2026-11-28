@@ -11,6 +11,7 @@ use super::ignored::Ignored;
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct Local {
     repository: Option<Repository>,
+    checkout: Option<Rooted>,
     queue: Option<Rooted>,
     specs: Option<Rooted>,
 }
@@ -36,6 +37,10 @@ impl Local {
 
     pub fn repository(&self) -> Option<&Repository> {
         self.repository.as_ref()
+    }
+
+    pub fn checkout(&self) -> Option<&Rooted> {
+        self.checkout.as_ref()
     }
 
     pub fn queue(&self) -> Option<&Rooted> {
