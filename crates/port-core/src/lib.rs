@@ -10,7 +10,7 @@ pub use calls::Calls;
 pub use derive::{Op, Resource, port};
 pub use held::{Held, Release, ReleaseReceipt, Released, Resource};
 pub use op::{Op, OpName, Pass};
-pub use port::{Metered, Port};
+pub use port::{Acquired, Holds, Meter, Metered, Port};
 pub use real::Real;
 pub use run::{Measured, ReleaseFailures, Run};
 pub use snapshot::{Counted, Snapshot};

@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
 use proc_macro2::Ident;
-use syn::{Item, ItemUse, Macro, Visibility};
+use syn::{
+    Block, Field, ImplItemFn, Item, ItemEnum, ItemImpl, ItemStruct, ItemTrait, ItemUse, Macro, Type, Visibility,
+};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -17,6 +19,7 @@ use crate::workspace::Package;
 pub(crate) enum SurfaceFact {
     Export { crate_name: String, name: String, path: Arc<Path>, line: usize },
     Sighting { crate_name: String, reached: Reached, reader: Reader },
+    Interface { crate_name: String, holder: String, held: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +52,35 @@ pub(crate) struct PublicSurface<'file> {
     reader: Reader,
     own_crate: Option<String>,
     facts: Vec<SurfaceFact>,
+    holders: Vec<Holder>,
+    sights: Vec<Sight>,
+}
+
+#[derive(Debug)]
+struct Holder {
+    name: Option<String>,
+    members: Members,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Members {
+    Every,
+    Marked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sight {
+    Shown,
+    Hidden,
+}
+
+impl Members {
+    fn sight(self, visibility: &Visibility) -> Sight {
+        match (self, visibility) {
+            (Members::Every, _) | (Members::Marked, Visibility::Public(_)) => Sight::Shown,
+            (Members::Marked, Visibility::Restricted(_) | Visibility::Inherited) => Sight::Hidden,
+        }
+    }
 }
 
 impl Used {
@@ -87,6 +119,34 @@ impl PublicSurface<'_> {
             .collect();
         self.facts.extend(facts);
     }
+
+    fn holding(&mut self, name: Option<String>, members: Members) -> Descent {
+        self.holders.push(Holder { name, members });
+        Descent::Into
+    }
+
+    fn released(&mut self) {
+        self.holders.pop();
+    }
+
+    fn seeing(&mut self, visibility: &Visibility) -> Descent {
+        let members = self.holders.last().map_or(Members::Marked, |holder| holder.members);
+        self.sighted(members.sight(visibility))
+    }
+
+    fn sighted(&mut self, sight: Sight) -> Descent {
+        self.sights.push(sight);
+        Descent::Into
+    }
+
+    fn unseen(&mut self) {
+        self.sights.pop();
+    }
+
+    fn holder(&self) -> Option<String> {
+        let shown = self.sights.iter().all(|sight| *sight == Sight::Shown);
+        self.holders.last().and_then(|holder| holder.name.clone()).filter(|_| shown)
+    }
 }
 
 impl Hooks for PublicSurface<'_> {
@@ -114,8 +174,80 @@ impl Hooks for PublicSurface<'_> {
         let first = path.segments.first().map(|segment| &segment.ident);
         let second = path.segments.iter().nth(1);
         let sighting = second.and_then(|named| self.sighting(first, Reached::Named(named.ident.to_string())));
-        self.facts.extend(sighting);
+        let interface: Vec<SurfaceFact> =
+            self.own_crate.clone().zip(self.holder()).map_or_default(|(crate_name, named)| {
+                path.segments
+                    .iter()
+                    .map(|segment| SurfaceFact::Interface {
+                        crate_name: crate_name.clone(),
+                        holder: named.clone(),
+                        held: segment.ident.to_string(),
+                    })
+                    .collect()
+            });
+        self.facts.extend(sighting.into_iter().chain(interface));
         Descent::Into
+    }
+
+    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
+        let holder = match &*item.self_ty {
+            Type::Path(implemented) => implemented.path.segments.last().map(|last| last.ident.to_string()),
+            _ => None,
+        };
+        let members = item.trait_.as_ref().map_or(Members::Marked, |_| Members::Every);
+        self.holding(holder, members)
+    }
+
+    fn left_item_impl(&mut self, _: &ItemImpl) {
+        self.released();
+    }
+
+    fn item_struct(&mut self, item: &ItemStruct) -> Descent {
+        self.holding(Some(item.ident.to_string()), Members::Marked)
+    }
+
+    fn left_item_struct(&mut self, _: &ItemStruct) {
+        self.released();
+    }
+
+    fn item_enum(&mut self, item: &ItemEnum) -> Descent {
+        self.holding(Some(item.ident.to_string()), Members::Every)
+    }
+
+    fn left_item_enum(&mut self, _: &ItemEnum) {
+        self.released();
+    }
+
+    fn item_trait(&mut self, item: &ItemTrait) -> Descent {
+        self.holding(Some(item.ident.to_string()), Members::Every)
+    }
+
+    fn left_item_trait(&mut self, _: &ItemTrait) {
+        self.released();
+    }
+
+    fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
+        self.seeing(&function.vis)
+    }
+
+    fn left_impl_item_fn(&mut self, _: &ImplItemFn) {
+        self.unseen();
+    }
+
+    fn field(&mut self, field: &Field) -> Descent {
+        self.seeing(&field.vis)
+    }
+
+    fn left_field(&mut self, _: &Field) {
+        self.unseen();
+    }
+
+    fn block(&mut self, _: &Block) -> Descent {
+        self.sighted(Sight::Hidden)
+    }
+
+    fn left_block(&mut self, _: &Block) {
+        self.unseen();
     }
 
     fn macro_called(&mut self, _: &Macro) -> Expanded {
@@ -136,7 +268,7 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
             Place::Elsewhere => Reader::Neither,
         };
         let own_crate = source.own_crate();
-        PublicSurface { source, reader, own_crate, facts: Vec::new() }
+        PublicSurface { source, reader, own_crate, facts: Vec::new(), holders: Vec::new(), sights: Vec::new() }
     }
 
     fn fact(self, _: &'file Source) -> SurfaceFacts {
@@ -149,6 +281,32 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
     }
 }
 
+impl SurfaceFacts {
+    fn live<'facts>(
+        named: &'facts Edges<&'facts str, &'facts str>,
+        interface: Option<&'facts Edges<&'facts str, &'facts str>>,
+        crate_name: &'facts str,
+    ) -> BTreeSet<&'facts str> {
+        let start = named.targets(&crate_name).into_iter().flatten().copied();
+        start.fold(BTreeSet::new(), |known, name| SurfaceFacts::reached(interface, known, name))
+    }
+
+    fn reached<'facts>(
+        interface: Option<&'facts Edges<&'facts str, &'facts str>>,
+        known: BTreeSet<&'facts str>,
+        holder: &'facts str,
+    ) -> BTreeSet<&'facts str> {
+        match (!known.contains(holder)).then_some(holder) {
+            None => known,
+            Some(fresh) => {
+                let held = interface.and_then(|edges| edges.targets(&fresh)).into_iter().flatten().copied();
+                let grown = known.into_iter().chain([fresh]).collect();
+                held.fold(grown, |reach, next| SurfaceFacts::reached(interface, reach, next))
+            }
+        }
+    }
+}
+
 impl Fact for SurfaceFacts {
     fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
         let sightings: Vec<(&str, &Reached, Reader)> = self
@@ -156,13 +314,20 @@ impl Fact for SurfaceFacts {
             .iter()
             .filter_map(|fact| match fact {
                 SurfaceFact::Sighting { crate_name, reached, reader } => Some((crate_name.as_str(), reached, *reader)),
-                SurfaceFact::Export { .. } => None,
+                SurfaceFact::Export { .. } | SurfaceFact::Interface { .. } => None,
             })
             .collect();
         let named: Edges<&str, &str> =
             Edges::total(sightings.iter().filter_map(|(crate_name, reached, _)| match reached {
                 Reached::Named(name) => Some(Edges::edge(*crate_name, name.as_str())),
                 Reached::Glob => None,
+            }));
+        let interface: BTreeMap<&str, Edges<&str, &str>> =
+            Measure::total(self.0.iter().filter_map(|fact| match fact {
+                SurfaceFact::Interface { crate_name, holder, held } => {
+                    Some(BTreeMap::from([(crate_name.as_str(), Edges::edge(holder.as_str(), held.as_str()))]))
+                }
+                SurfaceFact::Export { .. } | SurfaceFact::Sighting { .. } => None,
             }));
         let used =
             sightings.iter().fold(BTreeMap::new(), |mut used: BTreeMap<&str, Used>, (crate_name, reached, reader)| {
@@ -176,7 +341,7 @@ impl Fact for SurfaceFacts {
                 SurfaceFact::Export { crate_name, name, path, line } => {
                     let named_only = used.get(crate_name.as_str()).filter(|reach| **reach == Used::Named);
                     let unnamed = named_only
-                        .and_then(|_| named.targets(&crate_name.as_str()))
+                        .map(|_| SurfaceFacts::live(&named, interface.get(crate_name.as_str()), crate_name))
                         .filter(|names| !names.contains(name.as_str()));
                     unnamed.map(|_| {
                         Found::at(
@@ -187,7 +352,7 @@ impl Fact for SurfaceFacts {
                         .in_file(PublicSurface::HEADLINE, path)
                     })
                 }
-                SurfaceFact::Sighting { .. } => None,
+                SurfaceFact::Sighting { .. } | SurfaceFact::Interface { .. } => None,
             })
             .collect()
     }

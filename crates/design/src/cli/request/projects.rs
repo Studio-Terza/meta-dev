@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use console_ports::{Environment, Variables};
 use file_ports::Files;
 use invariants::Ignoring;
+use newtype::Wrapping;
 use transcript_ports::{ClaudeCodeDir, SessionId};
 
 use super::ignored::Ignored;
@@ -102,7 +103,7 @@ impl Projects {
         let root = Self::resolved(&chosen);
         let slug = Slug::try_from(root.as_path())?;
         Ok(Located {
-            transcripts: home.join(Located::CLAUDE).join("projects").join(PathBuf::from(slug)),
+            transcripts: home.join(Located::CLAUDE).join("projects").join(slug.into_inner()),
             workspace: root,
             harness: harness.map(|named| home.join(named)),
             home,

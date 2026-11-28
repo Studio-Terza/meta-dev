@@ -8,7 +8,7 @@ struct Side;
 struct Chain(Option<Side>);
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Stamp {
+pub(crate) struct Stamp {
     uuid: Uuid,
     #[serde(rename = "parentUuid")]
     parent: Option<Uuid>,
@@ -23,7 +23,7 @@ pub struct Stamp {
 struct Main(Stamp);
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Passing {
+pub(crate) struct Passing {
     uuid: Option<Uuid>,
     #[serde(rename = "parentUuid")]
     parent: Option<Uuid>,

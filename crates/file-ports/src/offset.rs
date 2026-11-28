@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::Offset;
+pub use boundary::{Negative, Offset};

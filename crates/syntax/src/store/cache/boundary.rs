@@ -3,11 +3,9 @@ mod unexpanded;
 
 use super::ports::Disk;
 use declared::Column;
-pub use declared::Described;
-use declared::Nullable;
+pub use declared::{Described, Nullable, Storage};
 use json_ports::{Decode, Json};
-use unexpanded::CacheFile;
-pub use unexpanded::Unexpanded;
+pub use unexpanded::{CacheFile, Unexpanded};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Entry<Name> {

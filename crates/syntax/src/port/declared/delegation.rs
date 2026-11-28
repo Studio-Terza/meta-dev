@@ -10,7 +10,7 @@ impl Delegation {
     pub fn rendered(declared: &Declared) -> TokenStream {
         let name = declared.caller_name();
         let filler = declared.filler_name();
-        let items = declared.as_ref().iter().map(Self::delegated_item);
+        let items = declared.methods().iter().map(Self::delegated_item);
         quote! {
             impl<'run, F: #filler> #name for ::port_core::Port<'run, F> {
                 #(#items)*

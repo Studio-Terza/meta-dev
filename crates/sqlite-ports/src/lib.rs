@@ -1,3 +1,3 @@
 mod sqlite;
 
-pub use sqlite::SqliteOpener;
+pub use sqlite::{Sqlite, SqliteOpener};
