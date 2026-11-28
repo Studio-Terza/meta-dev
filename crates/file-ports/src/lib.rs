@@ -19,7 +19,7 @@ pub use file_failure::FileFailure;
 pub use files::Files;
 pub use kind::Kind;
 pub use memory::Memory;
-pub use offset::Offset;
+pub use offset::{Negative, Offset};
 pub use size::Size;
 pub use stamps::{Stamp, Stamps};
 pub use tail::Tail;

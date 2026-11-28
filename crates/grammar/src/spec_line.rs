@@ -6,7 +6,7 @@ use std::iter;
 
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
-use newtype::{Arbitrary, Checked, Newtype};
+use newtype::{Arbitrary, Checked, CheckedDeserialize, Newtype, Serialize};
 
 use head::Head;
 use piece::Piece;
@@ -25,7 +25,7 @@ pub struct Spec {
     attachment: Option<Attachment>,
 }
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Arbitrary, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(
     checked,
     strategy = "none|owner [0-9a-f]{8}[0-9a-f-]{0,8}|[a-z0-9-]{1,8}#[DL][0-9]{1,3}(, ?[a-z0-9-]{1,8}#[DL][0-9]{1,3}){0,2}"

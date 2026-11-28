@@ -74,7 +74,7 @@ struct Message {
 }
 
 #[derive(Debug)]
-pub struct Assistant {
+pub(crate) struct Assistant {
     stamp: Stamp,
     delivery: Delivery,
     message: Message,

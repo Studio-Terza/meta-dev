@@ -3,6 +3,7 @@
 mod cli;
 mod hook_event;
 
-use cli::outcome::Outcome;
+pub use cli::outcome::Outcome;
+pub use cli::uttered::{Said, Settled, Uttered};
 pub use cli::{Agents, Answer, Asked, Cli, Failure};
-use hook_event::HookEvent;
+pub use hook_event::HookEvent;

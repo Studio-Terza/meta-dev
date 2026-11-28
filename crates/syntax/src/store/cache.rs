@@ -1,4 +1,4 @@
 mod boundary;
 mod ports;
 
-pub use boundary::{Described, Entry, Unexpanded};
+pub use boundary::{CacheFile, Described, Entry, Nullable, Storage, Unexpanded};
