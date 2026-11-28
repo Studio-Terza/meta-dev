@@ -12,13 +12,11 @@ pub struct Declared {
     methods: Vec<Method>,
 }
 
-impl AsRef<[Method]> for Declared {
-    fn as_ref(&self) -> &[Method] {
+impl Declared {
+    pub(crate) fn methods(&self) -> &[Method] {
         &self.methods
     }
-}
 
-impl Declared {
     pub(crate) fn sealed_trait(&self) -> &ItemTrait {
         &self.item
     }

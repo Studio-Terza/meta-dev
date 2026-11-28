@@ -69,7 +69,7 @@ enum Event {
 }
 
 #[derive(Debug)]
-pub struct Attached {
+pub(crate) struct Attached {
     stamp: Stamp,
     attachment: Annex,
     event: Option<Event>,

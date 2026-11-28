@@ -14,7 +14,7 @@ impl Ops {
         let module = declared.ops_name();
         let caller = declared.caller_name();
         let declarations = declared
-            .as_ref()
+            .methods()
             .iter()
             .filter_map(|method| method.op_struct().map(|op| Self::op_declaration(&op, caller, method)));
         quote! {

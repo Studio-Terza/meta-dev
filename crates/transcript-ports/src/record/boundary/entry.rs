@@ -14,12 +14,12 @@ use crate::{Ignored, Line, Unrecognised};
 use assistant::Assistant;
 use attachment::Attached;
 use classified::Classified;
-pub use closing::Closing;
+pub(crate) use closing::Closing;
 use stamp::Passing;
 use user::User;
 
 #[derive(Debug)]
-pub enum Known {
+pub(crate) enum Known {
     User(User),
     Assistant(Assistant),
     Attachment(Attached),
@@ -57,7 +57,7 @@ enum Tag {
 }
 
 #[derive(Debug)]
-pub enum Entry {
+pub(crate) enum Entry {
     Known(Known),
     Unknown(Unrecognised),
 }

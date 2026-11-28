@@ -12,7 +12,7 @@ impl Filler {
         let visibility = declared.visibility();
         let filler = declared.filler_name();
         let ops = declared.ops_name();
-        let items = declared.as_ref().iter().map(|method| Self::required_item(method, ops));
+        let items = declared.methods().iter().map(|method| Self::required_item(method, ops));
         quote! {
             #visibility trait #filler {
                 #(#items)*
