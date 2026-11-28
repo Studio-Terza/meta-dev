@@ -1483,6 +1483,26 @@ merged = 12
 merged = 12
 step = "unplaced"
 
+## a merge whose release cannot be queued, because the queue does not parse, blocks naming what it would have queued
+$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
+queue:
+[[item]]
+spec = "unify#D13b"
+
+## a merge with no queue named blocks naming what it would have queued
+$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: cannot write the queue: the workspace local.toml names no queue path\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
+queue:
+
 ## workspace settings that do not parse are left as they are and the install is queued
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""

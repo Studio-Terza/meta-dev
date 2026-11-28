@@ -12,6 +12,7 @@ use invariants::Ignoring;
 use newtype::Wrapping;
 use store_ports::Store;
 use timer_ports::Timeout;
+use toml_ports::Toml;
 
 use super::super::Ground;
 use super::super::crew::{Asked, Cut, Tape};
@@ -44,6 +45,13 @@ enum Landing {
     Unmerged,
     Unviewed(Holding),
     Merged { released: Result<Released, Holding>, installed: Result<(), Unmade> },
+}
+
+#[derive(Debug)]
+struct Unrecorded {
+    pull: PullNumber,
+    unqueued: Queue,
+    failure: Failure,
 }
 
 #[derive(Debug)]
@@ -91,23 +99,40 @@ impl Used {
             Err(holding) => Landing::Unviewed(holding),
         };
         let escalated = landing.escalated(ground.rendered(&directory), pull);
-        match local.queue() {
-            Some(file) => {
-                let read = ground.queue(file)?;
+        let recorded = match local.queue() {
+            Some(file) => ground.queue(file).and_then(|read| {
                 let queue = escalated.iter().cloned().fold(landing.cleared(read.clone()), Queue::with);
-                (queue != read).then(|| ground.queued(file, &queue)).transpose()?;
-                Ok(())
-            }
+                (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
+            }),
             None => escalated.first().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
-        }?;
+        };
         let woken = match landing {
             Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
             Landing::Unmerged | Landing::Unviewed(_) => None,
         };
-        Ok(woken.map_or_else(
-            || Reply::Pass(landing.outcome()),
-            |agent| Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() },
-        ))
+        Ok(match (recorded, woken) {
+            (Err(failure), _woken) => {
+                let unqueued = escalated.into_iter().fold(Queue::default(), Queue::with);
+                Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() }
+            }
+            (Ok(()), Some(agent)) => {
+                Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() }
+            }
+            (Ok(()), None) => Reply::Pass(landing.outcome()),
+        })
+    }
+}
+
+impl fmt::Display for Unrecorded {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Unrecorded { pull, unqueued, failure } = self;
+        write!(formatter, "The release of #{pull} could not be recorded in the queue: {failure}")?;
+        match Toml::written(unqueued) {
+            Ok(items) if !unqueued.items().is_empty() => {
+                write!(formatter, "\nFix the queue, then add what the release would have queued:\n{items}")
+            }
+            Ok(_) | Err(_) => Ok(()),
+        }
     }
 }
 
