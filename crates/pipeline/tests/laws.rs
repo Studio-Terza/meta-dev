@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use pipeline::{Limit, Measure, Verdict};
+use pipeline::{Edges, Limit, Measure, Verdict};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 
@@ -35,5 +35,17 @@ proptest! {
         let limit = Limit::warned(warn, warn + gap);
         let judged = [warn, warn + 1, warn + gap, warn + gap + 1].map(|measured| limit.judged(&measured));
         prop_assert_eq!(judged, [Verdict::Within, Verdict::Warned, Verdict::Warned, Verdict::Over]);
+    }
+
+    #[test]
+    fn a_node_in_a_chain_lies_as_deep_as_the_nodes_above_it(distinct in any::<BTreeSet<u8>>()) {
+        let chain: Vec<u8> = distinct.into_iter().collect();
+        let tree: Edges<u8, u8> = Edges::total(
+            chain.iter().zip(chain.iter().skip(1)).map(|(parent, child)| Edges::edge(*child, *parent))
+                .chain(chain.first().map(|root| Edges::node(*root))),
+        );
+        let depths: Vec<usize> = chain.iter().map(|node| tree.depth(node)).collect();
+        let above: Vec<usize> = chain.iter().enumerate().map(|(index, _node)| index).collect();
+        prop_assert_eq!(depths, above);
     }
 }

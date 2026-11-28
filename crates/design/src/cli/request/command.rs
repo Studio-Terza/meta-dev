@@ -1,6 +1,8 @@
+mod backtest;
 mod crew;
 mod hook;
 mod ingest;
+mod levels;
 
 use std::path::PathBuf;
 
@@ -14,14 +16,18 @@ use super::persistence::Persistence;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
+use backtest::Backtest;
 pub use crew::{Answer, Asked, Crew, Tape};
 use hook::Hooked;
 use ingest::Ingest;
+use levels::Label;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     Ingest(Persistence),
     Hook(Hooked),
+    Label(Label),
+    Backtest(Backtest),
 }
 
 impl Command {
@@ -29,6 +35,8 @@ impl Command {
     const DRY_RUN: &'static str = "--dry-run";
     const HOOK: &'static str = "hook";
     const SETTINGS: &'static str = "--settings";
+    const LABEL: &'static str = "label";
+    const BACKTEST: &'static str = "backtest";
 
     pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
         match words {
@@ -36,26 +44,30 @@ impl Command {
             [Self::INGEST, Self::DRY_RUN] => Ok(Command::Ingest(Persistence::DryRun)),
             [Self::HOOK, Self::SETTINGS] => Ok(Command::Hook(Hooked::Settings)),
             [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
+            [Self::LABEL, levels] => Ok(Command::Label(Label::new(PathBuf::from(levels)))),
+            [Self::BACKTEST, levels, log, cutoff, pairs, slice, every, offset] => {
+                Backtest::spoken([levels, log, cutoff, pairs, slice, every, offset]).map(Command::Backtest)
+            }
             _ => Err(Failure::Usage),
         }
     }
 
-    pub fn opened<O: Opens>(self, path: PathBuf, opens: &O) -> O::Store {
+    pub fn opened<O: Opens>(&self, path: PathBuf, opens: &O) -> O::Store {
         match self {
             Command::Ingest(persistence) => persistence.opened(path, opens),
-            Command::Hook(_) => Persistence::File.opened(path, opens),
+            Command::Hook(_) | Command::Label(_) | Command::Backtest(_) => Persistence::File.opened(path, opens),
         }
     }
 
-    pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
+    pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Settings) => Ok(None),
+            Command::Ingest(_) | Command::Hook(Hooked::Settings) | Command::Label(_) | Command::Backtest(_) => Ok(None),
         }
     }
 
     pub fn written<F: Files + Clone, S: Store>(
-        self,
+        &self,
         heard: Option<&Heard>,
         ground: &Ground<'_, F, S>,
         tape: &Tape<'_>,
@@ -64,6 +76,8 @@ impl Command {
             Command::Ingest(_) => Ingest::read(ground.store(), &ground.transcripts())
                 .map(|tally| Uttered::new(Shown::said(tally), Ok(Outcome::Ingested))),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
+            Command::Label(label) => label.answered(ground, tape),
+            Command::Backtest(backtest) => backtest.answered(ground, tape),
         }
     }
 }

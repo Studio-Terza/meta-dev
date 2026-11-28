@@ -97,9 +97,19 @@ impl Reading<'_> {
     }
 }
 
+impl<'reply> From<&'reply Reply> for Replied<'reply> {
+    fn from(reply: &'reply Reply) -> Replied<'reply> {
+        Replied(reply)
+    }
+}
+
 impl Replied<'_> {
     pub fn listed<T: Decode>(self) -> Vec<T> {
         Json::read(&self.braced('[', ']')).ignoring(Ignored::Unpicked).unwrap_or_default()
+    }
+
+    pub fn single<T: Decode>(self) -> Option<T> {
+        Json::read(&self.braced('{', '}')).ignoring(Ignored::Unpicked)
     }
 
     fn braced(self, open: char, close: char) -> String {

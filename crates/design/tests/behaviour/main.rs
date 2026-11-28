@@ -47,6 +47,8 @@ struct Story {
     agents: Vec<Task>,
     #[serde(default)]
     repositories: Vec<PathBuf>,
+    #[serde(default)]
+    files: Vec<Task>,
     step: Vec<Step>,
 }
 
@@ -126,6 +128,7 @@ impl Home {
             .repositories
             .iter()
             .try_for_each(|repository| fs::create_dir_all(self.root().join(repository).join(".git")))?;
+        story.files.iter().try_for_each(|file| fs::write(self.root().join(&file.file), &file.text))?;
         story.agents.iter().try_for_each(|agent| self.agent_task(agent))?;
         story.shells.iter().try_for_each(|shell| self.shell_task(shell))
     }

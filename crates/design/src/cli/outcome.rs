@@ -10,4 +10,6 @@ pub enum Outcome {
     Escalated,
     Released,
     Installed,
+    Labelled,
+    Backtested,
 }

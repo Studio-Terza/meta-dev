@@ -51,6 +51,12 @@ struct Asked(Body);
 #[derive(Clone, Copy, Debug)]
 pub struct Unabridged<'said>(&'said Said);
 
+#[derive(Clone, Copy, Debug)]
+pub struct Numbered<'said> {
+    number: usize,
+    said: &'said Said,
+}
+
 impl Query for OwnerHistory {
     type Rows = Vec<Said>;
 
@@ -215,6 +221,24 @@ impl fmt::Display for Unabridged<'_> {
         write!(formatter, "[{} {}] ", self.0.uuid, self.0.at)?;
         self.0.asked.iter().try_for_each(|Asked(asked)| write!(formatter, "(replying to the lead's \"{asked}\") "))?;
         write!(formatter, "{}", self.0.body)
+    }
+}
+
+impl<'said> Numbered<'said> {
+    #[must_use]
+    pub fn new(number: usize, said: &'said Said) -> Numbered<'said> {
+        Numbered { number, said }
+    }
+}
+
+impl fmt::Display for Numbered<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "[{}] ", self.number)?;
+        self.said
+            .asked
+            .iter()
+            .try_for_each(|Asked(asked)| write!(formatter, "(replying to the lead's \"{asked}\") "))?;
+        write!(formatter, "{}", self.said.body)
     }
 }
 

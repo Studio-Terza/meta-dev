@@ -24,15 +24,15 @@ Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 
 ## words the cli does not know are refused with the usage, and the hook settings print
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 $ hook stop --settings < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 $ hook --settings < 
 {
   "hooks": {
@@ -1473,4 +1473,127 @@ ruling = { asked = "4c37" }
 
 [[item]]
 ruling = { asked = "not-a-message-id" }
+
+## labelled levels nest the owner's messages, and a placed stop takes its pick's ancestors whole
+$ ingest < 
+session s read to 989
+authorship owner 5
+written 6
+Ok(Ingested) ExitCode(unix_exit_status(0)) ""
+$ label levels.jsonl < 
+messages	5
+depth	ideal	2
+depth	high-level	1
+depth	feature	1
+depth	impl	1
+labelled	ideal	1
+labelled	high-level	1
+labelled	feature	1
+labelled	impl	2
+agreeing	4
+Ok(Labelled) ExitCode(unix_exit_status(0)) ""
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is every message the owner of a software studio wrote to their AI agents, in time order, each headed by its number in brackets. A message headed (replying to the lead's "...") answers that question.
+
+[1] CI is a signal, never a target.
+
+[2] Lints run on every pull request.
+
+[3] The lint refuses bool returns.
+
+[4] Rerun the lint on this pull request.
+
+[5] A reply with no parent it may name.
+
+
+The owner's ideas nest as a tree of levels of abstraction, and each message sits at one level:
+- ideal: a broadly applicable, near-immutable principle, value or standing rule that binds all later work of its kind, such as how to treat checks, prose, tests, review, approval, agents or the owner's time, or a lasting personal goal;
+- high-level: a plan, project or consideration that serves an ideal and spans many features;
+- feature: one feature, design, spec detail or decision inside a plan;
+- impl: an implementation detail, an instruction about one pull request, file, command, bug or booking, or a short reply to one question.
+
+Each message's parent is the one earlier message whose idea most directly contains it: the child is a strict subset of its parent, such as a narrower case of it, a part or step of it, or a reply that applies it. A parent sits at a higher level than its child. A message with no earlier message containing it has no parent; an ideal usually has none.
+
+Label every message numbered 1 to 5, and only those. Reply with JSON only, no prose and no code fence: a list with one entry per message, {"n": its number, "level": one of "ideal", "high-level", "feature", "impl", "parent": the number of its parent, an earlier message, or null}.
+
+$ backtest levels.jsonl log.jsonl 2026-01-02T00:00:00Z pairs.jsonl new-stop 1 0 < 
+slice	index	placed	gold	retrieved	found	recall	millis
+new-stop	0	impl	1	4	1	1.000	0
+summary	slice	cases	recall	full	retrieved	millis	p90
+summary	new-stop	1	1.000	1.000	4	0	0
+Ok(Backtested) ExitCode(unix_exit_status(0)) ""
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent wrote this message to its owner:
+Shall I rerun the lint?
+
+The owner's ideas nest as a tree of levels of abstraction, and each message sits at one level:
+- ideal: a broadly applicable, near-immutable principle, value or standing rule that binds all later work of its kind, such as how to treat checks, prose, tests, review, approval, agents or the owner's time, or a lasting personal goal;
+- high-level: a plan, project or consideration that serves an ideal and spans many features;
+- feature: one feature, design, spec detail or decision inside a plan;
+- impl: an implementation detail, an instruction about one pull request, file, command, bug or booking, or a short reply to one question.
+
+At which level is the work this message is about? Reply with JSON only, no prose and no code fence: {"level": one of "ideal", "high-level", "feature", "impl"}.
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I rerun the lint?
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o4 2026-01-01T00:00:04Z] Rerun the lint on this pull request.
+
+$ backtest levels.jsonl log.jsonl 2026-01-02T00:00:00Z pairs.jsonl test-pair 1 0 < 
+slice	index	placed	gold	retrieved	found	recall	millis
+test-pair	0	unplaced	1	3	1	1.000	0
+summary	slice	cases	recall	full	retrieved	millis	p90
+summary	test-pair	1	1.000	1.000	3	0	0
+Ok(Backtested) ExitCode(unix_exit_status(0)) ""
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent wrote this message to its owner:
+Which returns does the lint refuse?
+
+The owner's ideas nest as a tree of levels of abstraction, and each message sits at one level:
+- ideal: a broadly applicable, near-immutable principle, value or standing rule that binds all later work of its kind, such as how to treat checks, prose, tests, review, approval, agents or the owner's time, or a lasting personal goal;
+- high-level: a plan, project or consideration that serves an ideal and spans many features;
+- feature: one feature, design, spec detail or decision inside a plan;
+- impl: an implementation detail, an instruction about one pull request, file, command, bug or booking, or a short reply to one question.
+
+At which level is the work this message is about? Reply with JSON only, no prose and no code fence: {"level": one of "ideal", "high-level", "feature", "impl"}.
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Which returns does the lint refuse?
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o1 2026-01-01T00:00:01Z] CI is a signal, never a target.
+
+[o2 2026-01-01T00:00:02Z] Lints run on every pull request.
+
+[o3 2026-01-01T00:00:03Z] The lint refuses bool returns.
+
+[o4 2026-01-01T00:00:04Z] Rerun the lint on this pull request.
+
+[o5 2026-01-01T00:00:05Z] A reply with no parent it may name.
+
+$ backtest levels.jsonl log.jsonl 2026-01-02T00:00:00Z pairs.jsonl test-stop 1 0 < 
+Err("no answer is recorded for the call it made next") ExitCode(unix_exit_status(1)) "no answer is recorded for the call it made next\n"
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent wrote this message to its owner:
+Before the cutoff.
+
+The owner's ideas nest as a tree of levels of abstraction, and each message sits at one level:
+- ideal: a broadly applicable, near-immutable principle, value or standing rule that binds all later work of its kind, such as how to treat checks, prose, tests, review, approval, agents or the owner's time, or a lasting personal goal;
+- high-level: a plan, project or consideration that serves an ideal and spans many features;
+- feature: one feature, design, spec detail or decision inside a plan;
+- impl: an implementation detail, an instruction about one pull request, file, command, bug or booking, or a short reply to one question.
+
+At which level is the work this message is about? Reply with JSON only, no prose and no code fence: {"level": one of "ideal", "high-level", "feature", "impl"}.
+
+$ backtest levels.jsonl log.jsonl noon pairs.jsonl sideways 1 0 < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | label <levels> | backtest <levels> <log> <cutoff> <pairs> (tune-stop | tune-pair | new-stop | test-stop | test-pair) <every> <offset>)\n"
 

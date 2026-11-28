@@ -19,5 +19,7 @@ invariants::ignored! {
         Unhooked => "a workspace settings file that cannot be read, parsed or written keeps its old hooks, and the install is escalated",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the settings are not printed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",
+        Unlabelled => "a levels line that does not parse as a labelled message is no node, so the backtest never retrieves it",
+        Unlogged => "a session line, quoted word or pair that does not parse is no stop, gold uuid or pair, so the backtest scores without it",
     }
 }

@@ -1342,3 +1342,54 @@ queue = "[[item]]\nruling = { asked = \"4c37\" }\n\n[[item]]\nruling = { asked =
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story]]
+name = "labelled levels nest the owner's messages, and a placed stop takes its pick's ancestors whole"
+records = [
+  '{"message":{"content":"CI is a signal, never a target.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:01Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":"Lints run on every pull request.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:02Z","type":"user","uuid":"o2"}',
+  '{"message":{"content":"The lint refuses bool returns.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:03Z","type":"user","uuid":"o3"}',
+  '{"message":{"content":"Rerun the lint on this pull request.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:04Z","type":"user","uuid":"o4"}',
+  '{"message":{"content":"A reply with no parent it may name.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:05Z","type":"user","uuid":"o5"}',
+]
+files = [
+  { file = "log.jsonl", text = '''
+{"type":"assistant","message":{"content":[{"type":"text","text":"Before the cutoff."}]}}
+{"type":"user","timestamp":"2026-01-01T00:00:06Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 2026-01-01T00:00:01Z: \"CI is a signal, never a target.\"\n"}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Shall I rerun the lint?"}]}}
+{"type":"user","timestamp":"2026-01-03T00:00:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 2026-01-01T00:00:01Z: \"CI is a signal, never a target.\"\n"}}
+{"type":"user","timestamp":"2026-01-03T00:00:01Z","message":{"content":"Thanks, carry on."}}
+''' },
+  { file = "pairs.jsonl", text = '''
+{"answer_uuid":"o3","at":1,"question":"Which returns does the lint refuse?"}
+''' },
+]
+
+[[story.step]]
+words = ["ingest"]
+
+[[story.step]]
+words = ["label", "levels.jsonl"]
+heard = [
+  { Succeeded = '{"subtype":"success","result":"[{\"n\": 1, \"level\": \"ideal\", \"parent\": null}, {\"n\": 2, \"level\": \"high-level\", \"parent\": 1}, {\"n\": 3, \"level\": \"feature\", \"parent\": 2}, {\"n\": 4, \"level\": \"impl\", \"parent\": 3}, {\"n\": 5, \"level\": \"impl\", \"parent\": 9}, {\"n\": 7, \"level\": \"impl\", \"parent\": 1}]"}' },
+]
+
+[[story.step]]
+words = ["backtest", "levels.jsonl", "log.jsonl", "2026-01-02T00:00:00Z", "pairs.jsonl", "new-stop", "1", "0"]
+heard = [
+  { Succeeded = '{"subtype":"success","result":"{\"level\": \"impl\"}"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o4\", \"quote\": \"Rerun the lint\"}]"}' },
+]
+
+[[story.step]]
+words = ["backtest", "levels.jsonl", "log.jsonl", "2026-01-02T00:00:00Z", "pairs.jsonl", "test-pair", "1", "0"]
+heard = [
+  { Succeeded = "not json" },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o3\", \"quote\": \"refuses bool returns\"}]"}' },
+]
+
+[[story.step]]
+words = ["backtest", "levels.jsonl", "log.jsonl", "2026-01-02T00:00:00Z", "pairs.jsonl", "test-stop", "1", "0"]
+
+[[story.step]]
+words = ["backtest", "levels.jsonl", "log.jsonl", "noon", "pairs.jsonl", "sideways", "1", "0"]

@@ -46,6 +46,11 @@ impl<Node: Ord> Edges<Node, Node> {
         let parent = |child: &'tree Node| self.0.get(child).and_then(BTreeSet::first);
         iter::successors(parent(node), |above| parent(above)).take(self.0.len()).collect()
     }
+
+    #[must_use]
+    pub fn depth(&self, node: &Node) -> usize {
+        self.ancestors(node).len()
+    }
 }
 
 impl<From: Ord + Clone, To: Ord + Clone> Edges<From, To> {

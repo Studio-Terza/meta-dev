@@ -55,6 +55,13 @@ pub enum Cut<E> {
     Failed(E),
 }
 
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+pub enum Model {
+    Haiku,
+    Sonnet,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prompt(String);
 
@@ -99,18 +106,8 @@ impl<'ports, C: Clock, G: Shell> Crew<'ports, C, G> {
 
 impl<'heard> Tape<'heard> {
     const MODEL: &'static str = "claude";
-    const ASKED: [&'static str; 10] = [
-        "-p",
-        "--output-format",
-        "json",
-        "--setting-sources",
-        "user",
-        "--strict-mcp-config",
-        "--tools",
-        "",
-        "--model",
-        "haiku",
-    ];
+    const ASKED: [&'static str; 9] =
+        ["-p", "--output-format", "json", "--setting-sources", "user", "--strict-mcp-config", "--tools", "", "--model"];
 
     pub fn new(start: Wall, scratch: PathBuf, heard: &'heard [Answer]) -> Tape<'heard> {
         Tape { start, scratch, heard, read: Cell::default(), asked: RefCell::default() }
@@ -157,13 +154,13 @@ impl<'heard> Tape<'heard> {
         Ok(self.now())
     }
 
-    pub fn replied(&self, prompt: &Prompt, timeout: Timeout) -> Result<Option<Reply>, Asked> {
-        Ok(self.fanned(slice::from_ref(prompt), timeout)?.into_iter().next().flatten())
+    pub fn replied(&self, model: Model, prompt: &Prompt, timeout: Timeout) -> Result<Option<Reply>, Asked> {
+        Ok(self.fanned(model, slice::from_ref(prompt), timeout)?.into_iter().next().flatten())
     }
 
-    pub fn fanned(&self, prompts: &[Prompt], timeout: Timeout) -> Result<Vec<Option<Reply>>, Asked> {
+    pub fn fanned(&self, model: Model, prompts: &[Prompt], timeout: Timeout) -> Result<Vec<Option<Reply>>, Asked> {
         let deadline = Deadline::after(self.now(), timeout);
-        let asked: Vec<String> = Self::ASKED.map(str::to_owned).to_vec();
+        let asked: Vec<String> = Self::ASKED.into_iter().map(str::to_owned).chain([model.to_string()]).collect();
         let calls: Vec<Call> = prompts
             .iter()
             .map(|prompt| Call::new(Self::MODEL, asked.clone(), self.scratch.clone(), deadline).fed(prompt.0.clone()))

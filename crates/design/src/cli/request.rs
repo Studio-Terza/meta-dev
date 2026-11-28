@@ -51,8 +51,8 @@ impl Request {
         self.command.opened(located.kept(Kept::Store), opens)
     }
 
-    pub fn command(&self) -> Command {
-        self.command
+    pub fn command(&self) -> &Command {
+        &self.command
     }
 }
 
