@@ -43,6 +43,7 @@ pub enum Reply<'hook> {
     Block { reason: String },
     Deny { reason: String },
     Rewrite { input: Told<'hook> },
+    Context { told: String, outcome: Outcome },
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -81,6 +82,12 @@ enum Specific<'reply> {
         #[serde(rename = "updatedInput")]
         input: &'reply Told<'reply>,
     },
+    Contextual {
+        #[serde(rename = "hookEventName")]
+        event: HookEvent,
+        #[serde(rename = "additionalContext")]
+        context: &'reply str,
+    },
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -108,7 +115,7 @@ impl Reply<'_> {
 
     fn outcome(&self) -> Outcome {
         match self {
-            Reply::Pass(outcome) => outcome.clone(),
+            Reply::Pass(outcome) | Reply::Context { outcome, .. } => outcome.clone(),
             Reply::Block { .. } | Reply::Deny { .. } => Outcome::Blocked,
             Reply::Rewrite { .. } => Outcome::Briefed,
         }
@@ -124,6 +131,9 @@ impl Reply<'_> {
             Reply::Rewrite { input } => {
                 Some(Envelope::Specific { output: Specific::Rewritten { event: HookEvent::PreToolUse, input } })
             }
+            Reply::Context { told, .. } => Some(Envelope::Specific {
+                output: Specific::Contextual { event: HookEvent::PostToolUse, context: told },
+            }),
         }
     }
 }

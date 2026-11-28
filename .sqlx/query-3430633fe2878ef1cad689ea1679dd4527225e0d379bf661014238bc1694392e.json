@@ -1,0 +1,17 @@
+{
+  "query": "\nSELECT\n  agent\nFROM\n  reporters\nWHERE\n  pull = ?1\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "agent",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  }
+}

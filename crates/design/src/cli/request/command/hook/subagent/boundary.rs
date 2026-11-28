@@ -2,7 +2,7 @@ use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::path::{Path, PathBuf};
 
-use design_messages::{CheckName, CommitSha, PullNumber};
+use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::{AgentReport, BranchName, Ended, JobLink, Target};
@@ -21,6 +21,8 @@ pub struct Finishing {
     #[serde(rename = "last_assistant_message", default)]
     said: Said,
     cwd: PathBuf,
+    #[serde(rename = "agent_id", default)]
+    agent: Option<AgentId>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -118,6 +120,10 @@ impl Finishing {
 
     pub fn directory(&self) -> &Path {
         &self.cwd
+    }
+
+    pub fn agent(&self) -> Option<&AgentId> {
+        self.agent.as_ref()
     }
 }
 
