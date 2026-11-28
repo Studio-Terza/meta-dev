@@ -1,5 +1,3 @@
-use std::ops::Range;
-
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -7,8 +5,8 @@ use crate::{Grammar, Unlexed};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
-    #[token(":")]
-    Colon,
+    #[regex(":[0-9]+:[0-9]+: ")]
+    Place,
     #[regex("[^:]+")]
     Text,
 }
@@ -19,22 +17,17 @@ pub struct MutantName<'text> {
     said: &'text str,
 }
 
-impl MutantName<'_> {
-    const PLACED: usize = 3;
-}
-
 impl<'text> Grammar<'text> for MutantName<'text> {
     fn read(text: &'text str) -> Option<MutantName<'text>> {
-        let lexed = Piece::lexer(text).spanned();
-        let spans: Vec<(Piece, Range<usize>)> = lexed
-            .filter_map(|(piece, span)| piece.ignoring(Unlexed::NotThisGrammar).map(|read| (read, span)))
-            .collect();
-        let file =
-            spans.first().filter(|(piece, _)| *piece == Piece::Text).and_then(|(_, span)| text.get(span.clone()))?;
-        let colons: Vec<usize> =
-            spans.iter().filter(|(piece, _)| *piece == Piece::Colon).map(|(_, span)| span.end).collect();
-        let said = text.get(*colons.get(MutantName::PLACED - 1)?..)?;
-        Some(MutantName { file, said })
+        let mut lexed = Piece::lexer(text).spanned();
+        let mut next =
+            || lexed.next().and_then(|(piece, span)| piece.ignoring(Unlexed::NotThisGrammar).map(|read| (read, span)));
+        match [next(), next()] {
+            [Some((Piece::Text, file)), Some((Piece::Place, place))] => {
+                Some(MutantName { file: text.get(file)?, said: text.get(place.end..)? })
+            }
+            [_, _] => None,
+        }
     }
 }
 
