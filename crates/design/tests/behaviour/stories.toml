@@ -543,6 +543,14 @@ input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_me
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
+input = '{"agent_id":"golden\u0007","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr/ 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
@@ -580,7 +588,7 @@ heard = [
 ]
 
 [[story]]
-name = "a done right after opening asks for mutants, waits for checks to appear, watches them, and stops on green clearing its escalations"
+name = "a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake"
 queue = '''
 [[item]]
 escalation = { at = { pull = 12 }, cause = { unread = "checks" }, from = "work/agent" }
@@ -594,7 +602,7 @@ pull = 12
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}'
+input = '{"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '{"mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN"}' },
@@ -612,6 +620,19 @@ heard = [
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"hooks":{"Stop":[]}}' },
 ]
 
 [[story]]
