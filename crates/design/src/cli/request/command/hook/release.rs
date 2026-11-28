@@ -1,12 +1,14 @@
 mod boundary;
 mod install;
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
-use design_messages::PullNumber;
+use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
 use file_ports::Files;
 use grammar::git::Worktrees;
+use invariants::Ignoring;
 use newtype::Wrapping;
 use store_ports::Store;
 use timer_ports::Timeout;
@@ -16,6 +18,7 @@ use super::super::crew::{Asked, Cut, Tape};
 use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Held, InstallStep, Item, Local, Queue};
 use crate::{HookEvent, Outcome};
 pub use boundary::Used;
@@ -40,6 +43,12 @@ enum Landing {
     Unmerged,
     Unviewed(Holding),
     Merged { released: Result<Released, Holding>, installed: Result<(), InstallStep> },
+}
+
+#[derive(Debug)]
+struct Woken {
+    pull: PullNumber,
+    agent: AgentId,
 }
 
 #[derive(Debug)]
@@ -89,7 +98,20 @@ impl Used {
             }
             None => escalated.first().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
         }?;
-        Ok(Reply::Pass(landing.outcome()))
+        let woken = match landing {
+            Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
+            Landing::Unmerged | Landing::Unviewed(_) => None,
+        };
+        Ok(woken.map_or_else(
+            || Reply::Pass(landing.outcome()),
+            |agent| Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() },
+        ))
+    }
+}
+
+impl fmt::Display for Woken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Merged #{} → {}", self.pull, self.agent)
     }
 }
 

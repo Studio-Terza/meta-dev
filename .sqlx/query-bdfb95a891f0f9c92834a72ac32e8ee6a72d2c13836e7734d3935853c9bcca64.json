@@ -1,0 +1,10 @@
+{
+  "query": "\nINSERT\n  OR REPLACE INTO reporters (pull, agent)\nVALUES\n  (?1, ?2)\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  }
+}
