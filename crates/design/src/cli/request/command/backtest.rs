@@ -65,7 +65,17 @@ struct Trial<'case> {
     placed: Option<Level>,
     retrieved: BTreeSet<Uuid>,
     took: Elapsed,
+    spread: Spread,
 }
+
+#[derive(Clone, Copy, Debug, Measure)]
+struct Share {
+    gold: usize,
+    found: usize,
+}
+
+#[derive(Clone, Debug, Measure)]
+struct Spread(BTreeMap<Level, Share>);
 
 #[derive(Debug)]
 struct Searched<'history> {
@@ -215,9 +225,13 @@ impl<'case> Trial<'case> {
                 let quoted: Vec<Quote> =
                     search.reading.quoted(heard.get(span).unwrap_or_default()).into_iter().flatten().collect();
                 let picked: BTreeSet<&Uuid> = quoted.iter().map(AsRef::as_ref).collect();
-                let retrieved =
+                let retrieved: BTreeSet<Uuid> =
                     picked.iter().flat_map(|uuid| [*uuid].into_iter().chain(tree.ancestors(uuid))).cloned().collect();
-                Trial { case, placed: search.placed, retrieved, took }
+                let spread = Spread(Measure::total(case.gold.iter().map(|uuid| {
+                    let found = retrieved.get(uuid).map_or_default(|_found| 1);
+                    BTreeMap::from([(tree.level(uuid), Share { gold: 1, found })])
+                })));
+                Trial { case, placed: search.placed, retrieved, took, spread }
             })
             .collect())
     }
@@ -234,7 +248,8 @@ impl<'case> Trial<'case> {
 impl Report<'_> {
     const PERCENTILE: usize = 90;
     const WHOLE: usize = 100;
-    const HEADER: &'static str = "slice\tindex\tplaced\tgold\tretrieved\tfound\trecall\tmillis";
+    const HEADER: &'static str =
+        "slice\tindex\tplaced\tgold\tretrieved\tfound\trecall\tmillis\tideal\thigh-level\tfeature\timpl";
 
     fn ranked<T: Ord + Copy + Default>(mut values: Vec<T>, part: usize, whole: usize) -> T {
         values.sort_unstable();
@@ -266,15 +281,27 @@ impl fmt::Display for Trial<'_> {
         let placed = self.placed.map_or_else(|| String::from("unplaced"), |level| level.to_string());
         write!(
             formatter,
-            "{}\t{}\t{placed}\t{}\t{}\t{}\t{}\t{}",
+            "{}\t{}\t{placed}\t{}\t{}\t{}\t{}\t{}\t{}",
             self.case.slice,
             self.case.index,
             self.case.gold.len(),
             self.retrieved.len(),
             self.found(),
             self.recall(),
-            self.took
+            self.took,
+            self.spread
         )
+    }
+}
+
+impl fmt::Display for Spread {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shares: Vec<String> = Level::VARIANTS
+            .iter()
+            .map(|level| self.0.get(level).copied().unwrap_or_default())
+            .map(|share| format!("{}/{}", share.found, share.gold))
+            .collect();
+        formatter.write_str(&shares.join("\t"))
     }
 }
 
@@ -286,10 +313,14 @@ impl fmt::Display for Report<'_> {
         let full = recalls.iter().filter(|recall| recall.0 == Permille::WHOLE).count();
         let retrieved = Report::ranked(self.trials.iter().map(|trial| trial.retrieved.len()).collect(), 1, 2);
         let took: Vec<Elapsed> = self.trials.iter().map(|trial| trial.took).collect();
-        writeln!(formatter, "summary\tslice\tcases\trecall\tfull\tretrieved\tmillis\tp90")?;
+        let spread = Spread::total(self.trials.iter().map(|trial| trial.spread.clone()));
         writeln!(
             formatter,
-            "summary\t{}\t{}\t{}\t{}\t{retrieved}\t{}\t{}",
+            "summary\tslice\tcases\trecall\tfull\tretrieved\tmillis\tp90\tideal\thigh-level\tfeature\timpl"
+        )?;
+        writeln!(
+            formatter,
+            "summary\t{}\t{}\t{}\t{}\t{retrieved}\t{}\t{}\t{spread}",
             self.slice,
             self.trials.len(),
             Permille::mean(&recalls),
