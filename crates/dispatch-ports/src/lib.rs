@@ -6,5 +6,5 @@ mod shell;
 mod system_shell;
 
 pub use dispatch_failure::DispatchFailure;
-pub use shell::{Call, Printed, Ran, Shell, ShellFiller, shell_ops};
+pub use shell::{Call, Complained, Printed, Ran, Shell, ShellFiller, shell_ops};
 pub use system_shell::SystemShell;

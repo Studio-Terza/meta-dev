@@ -33,10 +33,13 @@ pub(crate) enum Output {
 #[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Printed(String);
 
+#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Complained(String);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ran {
     Succeeded(Printed),
-    Failed(Printed),
+    Failed(Printed, Complained),
     Overdue,
 }
 
@@ -90,8 +93,16 @@ impl Ran {
     #[must_use]
     pub fn printed(&self) -> Option<&Printed> {
         match self {
-            Ran::Succeeded(printed) | Ran::Failed(printed) => Some(printed),
+            Ran::Succeeded(printed) | Ran::Failed(printed, _) => Some(printed),
             Ran::Overdue => None,
+        }
+    }
+
+    #[must_use]
+    pub fn complained(&self) -> Option<&Complained> {
+        match self {
+            Ran::Failed(_, complained) => Some(complained),
+            Ran::Succeeded(_) | Ran::Overdue => None,
         }
     }
 
@@ -99,7 +110,7 @@ impl Ran {
     pub fn succeeded(&self) -> Option<&Printed> {
         match self {
             Ran::Succeeded(printed) => Some(printed),
-            Ran::Failed(_) | Ran::Overdue => None,
+            Ran::Failed(..) | Ran::Overdue => None,
         }
     }
 }

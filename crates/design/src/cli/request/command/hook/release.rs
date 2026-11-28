@@ -19,15 +19,16 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, InstallStep, Item, Local, Queue};
+use crate::cli::request::{Held, Item, Local, Queue};
 use crate::{HookEvent, Outcome};
 pub use boundary::Used;
 use boundary::{Checkout, Landed, State};
-use install::Installing;
+use install::{Installing, Unmade};
 
 #[derive(Debug)]
 struct Releasing<'used, 'run, F: Files, S: Store> {
     directory: &'used Path,
+    repository: Option<PathBuf>,
     pull: PullNumber,
     ground: &'used Ground<'run, F, S>,
 }
@@ -42,7 +43,7 @@ enum Released {
 enum Landing {
     Unmerged,
     Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<(), InstallStep> },
+    Merged { released: Result<Released, Holding>, installed: Result<(), Unmade> },
 }
 
 #[derive(Debug)]
@@ -77,7 +78,8 @@ impl Used {
     ) -> Result<Reply<'static>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let releasing = Releasing { directory: &directory, pull, ground };
+        let repository = local.checkout().map(|checkout| ground.resolved(checkout.as_ref()));
+        let releasing = Releasing { directory: &directory, repository, pull, ground };
         let landing = match Cut::settled(releasing.landed(tape, &local))? {
             Ok(landed) => match landed.state() {
                 State::Merged => Landing::Merged {
@@ -131,7 +133,7 @@ impl Landing {
                 };
                 let uninstalled = match installed {
                     Ok(()) => None,
-                    Err(step) => Some(Item::uninstalled(pull.into_inner(), *step)),
+                    Err(unmade) => Some(Installing::new(pull).item(unmade)),
                 };
                 kept.into_iter().chain(uninstalled).collect()
             }
@@ -169,17 +171,25 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
     }
 
     fn released(&self, tape: &Tape<'_>, landed: &Landed) -> Result<Released, Cut<Holding>> {
-        self.checkout(tape, landed)?.map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found))
+        let repository = self.repository.as_deref().ok_or(Cut::from(Held::Unplaced))?;
+        self.checkout(tape, landed, repository)?
+            .map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found, repository))
     }
 
-    fn checkout(&self, tape: &Tape<'_>, landed: &Landed) -> Result<Option<Checkout>, Cut<Holding>> {
-        let ran = Self::git(tape, &["worktree", "list", "--porcelain"], self.directory)?;
+    fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Path) -> Result<Option<Checkout>, Cut<Holding>> {
+        let ran = Self::git(tape, &["worktree", "list", "--porcelain"], repository)?;
         let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Cut::from(Held::Unlisted))?;
         let listed = Worktrees::from(printed.as_ref());
         Ok(landed.found(listed.listed().iter().map(|worktree| Checkout::new(worktree, self.ground))))
     }
 
-    fn freed(&self, tape: &Tape<'_>, landed: &Landed, checkout: &Checkout) -> Result<Released, Cut<Holding>> {
+    fn freed(
+        &self,
+        tape: &Tape<'_>,
+        landed: &Landed,
+        checkout: &Checkout,
+        repository: &Path,
+    ) -> Result<Released, Cut<Holding>> {
         let worktree = self.ground.rendered(checkout.as_ref());
         let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
         let status = Self::git(tape, &["status", "--short"], checkout.as_ref())?;
@@ -189,7 +199,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
         let removed = Self::git(tape, &["worktree", "remove", Self::HERE], pushed.as_ref())?;
         removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;
         let branch = landed.branch().to_string();
-        Self::git(tape, &["branch", "-D", &branch], self.directory)?;
+        Self::git(tape, &["branch", "-D", &branch], repository)?;
         Ok(Released::Removed)
     }
 
