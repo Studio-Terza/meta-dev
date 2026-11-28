@@ -31,12 +31,15 @@ pub enum Item {
 pub struct Uninstalled {
     merged: NonZeroU32,
     step: InstallStep,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    said: Option<String>,
 }
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum InstallStep {
+    Unplaced,
     Fetch,
     Checkout,
     Build,
@@ -64,10 +67,35 @@ pub enum Target {
 #[serde(rename_all = "kebab-case")]
 pub enum Cause {
     Blocked,
+    Blocker(Blocker),
     RepeatFailure(CheckName),
     GatedRerun(CheckName),
     Unread(UnreadStep),
 }
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Blocker {
+    Design(Function),
+    Question(Asked),
+    Infrastructure,
+}
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[serde(try_from = "String", into = "String")]
+pub struct Function(String);
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[serde(try_from = "String", into = "String")]
+pub struct Asked(String);
+
+#[derive(Debug, thiserror::Error)]
+#[error("a function is a path of two or more segments joined by ::")]
+pub struct Unpathed;
+
+#[derive(Debug, thiserror::Error)]
+#[error("a question names one spec detail as project#Dn")]
+pub struct Uncited;
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
@@ -104,6 +132,7 @@ pub struct Kept {
 #[serde(rename_all = "kebab-case")]
 pub enum Held {
     NoRepository,
+    Unplaced,
     Unviewed,
     Unlisted,
     Unstatused,
@@ -211,8 +240,8 @@ impl Item {
         Item::Worktree(Kept { path, held, merged })
     }
 
-    pub fn uninstalled(merged: NonZeroU32, step: InstallStep) -> Item {
-        Item::Uninstalled(Uninstalled { merged, step })
+    pub fn uninstalled(merged: NonZeroU32, step: InstallStep, said: Option<String>) -> Item {
+        Item::Uninstalled(Uninstalled { merged, step, said })
     }
 
     pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
@@ -298,9 +327,52 @@ impl fmt::Display for Cause {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Cause::Blocked => formatter.write_str("blocked"),
+            Cause::Blocker(Blocker::Design(function)) => {
+                write!(formatter, "blocked on a design call on {}", function.0)
+            }
+            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {}", asked.0),
+            Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
             Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
             Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
             Cause::Unread(step) => write!(formatter, "unread {step}"),
+        }
+    }
+}
+
+impl TryFrom<String> for Function {
+    type Error = Unpathed;
+
+    fn try_from(text: String) -> Result<Function, Unpathed> {
+        grammar::report::Function::read(&text).map(|read| Function(read.to_string())).ok_or(Unpathed)
+    }
+}
+
+impl From<Function> for String {
+    fn from(function: Function) -> String {
+        function.0
+    }
+}
+
+impl TryFrom<String> for Asked {
+    type Error = Uncited;
+
+    fn try_from(text: String) -> Result<Asked, Uncited> {
+        Detail::read(&text).map(|read| Asked(read.to_string())).ok_or(Uncited)
+    }
+}
+
+impl From<Asked> for String {
+    fn from(asked: Asked) -> String {
+        asked.0
+    }
+}
+
+impl From<grammar::report::Cause<'_>> for Blocker {
+    fn from(cause: grammar::report::Cause<'_>) -> Blocker {
+        match cause {
+            grammar::report::Cause::Design(function) => Blocker::Design(Function(function.to_string())),
+            grammar::report::Cause::Question(detail) => Blocker::Question(Asked(detail.to_string())),
+            grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
     }
 }
@@ -352,11 +424,15 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                     asked.0
                 )
             }
-            Item::Uninstalled(Uninstalled { merged, step }) => write!(
-                formatter,
-                "- design not installed after {} merged: the {step} step failed (closes when a later merge installs)",
-                Landed::titled(landed, *merged)
-            ),
+            Item::Uninstalled(Uninstalled { merged, step, said }) => {
+                let told = said.as_ref().map_or_default(|text| format!(", saying {text:?}"));
+                write!(
+                    formatter,
+                    "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
+                     installs)",
+                    Landed::titled(landed, *merged)
+                )
+            }
         }
     }
 }

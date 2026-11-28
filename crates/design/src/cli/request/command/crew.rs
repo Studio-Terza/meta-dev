@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::slice;
 use std::time::Duration;
 
-use dispatch_ports::{Call, Printed, Ran, Shell};
+use dispatch_ports::{Call, Complained, Printed, Ran, Shell};
 use invariants::Ignoring;
 use json_ports::Json;
 use pipeline::Measure;
@@ -35,6 +35,7 @@ pub struct Answer {
 enum Recorded {
     Succeeded(String),
     Failed(String),
+    Refused(String),
     Overdue,
     Unrun,
     Paused(u64),
@@ -194,7 +195,8 @@ impl From<Recorded> for Answer {
         let ran = |ran: Option<Ran>| Answer { took: Elapsed::default(), ran: vec![ran] };
         match recorded {
             Recorded::Succeeded(printed) => ran(Some(Ran::Succeeded(Printed::new(printed)))),
-            Recorded::Failed(printed) => ran(Some(Ran::Failed(Printed::new(printed)))),
+            Recorded::Failed(printed) => ran(Some(Ran::Failed(Printed::new(printed), Complained::default()))),
+            Recorded::Refused(complained) => ran(Some(Ran::Failed(Printed::default(), Complained::new(complained)))),
             Recorded::Overdue => ran(Some(Ran::Overdue)),
             Recorded::Unrun => ran(None),
             Recorded::Paused(seconds) => Answer { took: Elapsed::from(Duration::from_secs(seconds)), ran: Vec::new() },

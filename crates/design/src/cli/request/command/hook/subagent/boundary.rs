@@ -2,7 +2,7 @@ use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::path::{Path, PathBuf};
 
-use design_messages::{CheckName, CommitSha, PullNumber};
+use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::{AgentReport, BranchName, Ended, JobLink, Target};
@@ -11,6 +11,7 @@ use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use newtype::{Display, Newtype};
 
+use crate::cli::request::Blocker;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug, serde::Deserialize)]
@@ -20,6 +21,8 @@ pub struct Finishing {
     #[serde(rename = "last_assistant_message", default)]
     said: Said,
     cwd: PathBuf,
+    #[serde(rename = "agent_id", default)]
+    agent: Option<AgentId>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -41,7 +44,7 @@ pub enum Said {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Report {
     Done(At),
-    Blocked(At),
+    Blocked(At, Blocker),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -118,6 +121,10 @@ impl Finishing {
     pub fn directory(&self) -> &Path {
         &self.cwd
     }
+
+    pub fn agent(&self) -> Option<&AgentId> {
+        self.agent.as_ref()
+    }
 }
 
 impl From<bool> for Reminder {
@@ -141,7 +148,7 @@ impl Report {
         };
         match read.ended() {
             Ended::Done => Some(Report::Done(at)),
-            Ended::Blocked => Some(Report::Blocked(at)),
+            Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
         }
     }
 }

@@ -9,7 +9,7 @@ seconds = 3
 
 [[call]]
 program = "sh"
-arguments = ["-c", "printf 'printed'; exit 3"]
+arguments = ["-c", "printf 'printed'; printf 'complained' >&2; exit 3"]
 seconds = 3
 
 [[call]]

@@ -116,6 +116,21 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = ["Unrun"]
 
 [[story]]
+name = "an in-process teammate between turns whose transcript grew under twenty minutes ago passes"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+agents = [
+  { file = "agent-agolden-abc70b35e83567d0.jsonl", text = "{\"type\":\"user\"}\n{\"type\":\"assistant\",\"uuid\":\"a1\",\"parentUuid\":null,\"sessionId\":\"t\",\"timestamp\":\"2026-01-01T00:00:01Z\",\"message\":{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}\n", quiet = 19 },
+]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
 name = "finished tasks and files that are not tasks stall"
 records = [
   '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
@@ -331,6 +346,12 @@ escalation = { at = { branch = "design/x" }, cause = { unread = "open" }, from =
 escalation = { at = { branch = "design/queue" }, cause = "blocked", from = "agent" }
 
 [[item]]
+escalation = { at = { pull = 43 }, cause = { blocker = { design = "design::cli::Cli::rooted" } }, from = "agent" }
+
+[[item]]
+escalation = { at = { pull = 43 }, cause = { blocker = { question = "tools-retirement#D3" } }, from = "agent" }
+
+[[item]]
 escalation = { cause = { unread = "ending" }, from = "placed/gone" }
 
 [[item]]
@@ -465,7 +486,7 @@ words = ["hook", "pre-tool-use"]
 input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nrm the loop: for x; do rm y; done\nEOF\n)\""},"tool_name":"Bash"}'''
 
 [[story]]
-name = "untyped endings are sent back with the lines to end on, then queued until the agent's worktree is gone"
+name = "untyped endings and blocks without a closed cause are sent back with the lines to end on, then queued until the agent's worktree is gone"
 queue = ""
 
 [[story.step]]
@@ -506,6 +527,30 @@ input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_me
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design rooted","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 question my-project#D0","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"golden\u0007","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr/ 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
@@ -543,7 +588,7 @@ heard = [
 ]
 
 [[story]]
-name = "a done right after opening asks for mutants, waits for checks to appear, watches them, and stops on green clearing its escalations"
+name = "a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake"
 queue = '''
 [[item]]
 escalation = { at = { pull = 12 }, cause = { unread = "checks" }, from = "work/agent" }
@@ -557,7 +602,7 @@ pull = 12
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}'
+input = '{"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '{"mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN"}' },
@@ -575,6 +620,19 @@ heard = [
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"hooks":{"Stop":[]}}' },
 ]
 
 [[story]]
@@ -781,12 +839,16 @@ heard = [
 ]
 
 [[story]]
-name = "a blocked agent and every unread step are queued on the pull request"
+name = "a blocked agent with each typed cause and every unread step are queued on the pull request"
 queue = ""
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -902,7 +964,7 @@ D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -998,7 +1060,7 @@ repository = "o/r"
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story]]
 name = "local settings with no repository escalate a done without gh"
@@ -1017,7 +1079,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 
 [[story]]
-name = "a merged pull request's clean pushed worktree is removed, and any other is kept and queued until it is gone"
+name = "a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone"
 queue = ""
 
 [[story.step]]
@@ -1038,6 +1100,7 @@ worktree work/detached
 HEAD 0123456789abcdef0123456789abcdef01234567
 detached
 """ },
+  { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
@@ -1172,7 +1235,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","t
 heard = [
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = "" },
-  { Failed = "" },
+  { Refused = "fatal: cannot lock ref 'refs/remotes/origin/main'\n" },
 ]
 
 [[story.step]]
@@ -1193,7 +1256,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Failed = "error: could not compile `design`" },
+  { Refused = "error: could not compile `design`" },
   { Succeeded = "" },
 ]
 
@@ -1219,6 +1282,21 @@ heard = [{ Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story]]
+name = "local settings naming no checkout queue the release and the install without running git in the caller's directory"
+queue = ""
+local = """
+queue = "placed/queue.toml"
+repository = "o/r"
+"""
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+]
 
 [[story]]
 name = "workspace settings that do not parse are left as they are and the install is queued"
@@ -1393,3 +1471,29 @@ words = ["backtest", "levels.jsonl", "log.jsonl", "2026-01-02T00:00:00Z", "pairs
 
 [[story.step]]
 words = ["backtest", "levels.jsonl", "log.jsonl", "noon", "pairs.jsonl", "sideways", "1", "0"]
+
+[[story]]
+name = "a block on a function that is not a path does not parse"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+queue = "[[item]]\nescalation = { cause = { blocker = { design = \"rooted\" } }, from = \"agent\" }\n"
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
+name = "a block on a question that names no spec detail does not parse"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+queue = "[[item]]\nescalation = { cause = { blocker = { question = \"what next?\" } }, from = \"agent\" }\n"
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]

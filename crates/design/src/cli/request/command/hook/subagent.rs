@@ -4,7 +4,7 @@ mod hub;
 use std::fmt;
 use std::path::Path;
 
-use design_messages::{CheckName, CommitSha, FailedBefore, Failing};
+use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
 use file_ports::Files;
 use grammar::Grammar;
 use grammar::lines::Lines;
@@ -61,6 +61,7 @@ struct Desk<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
     local: &'ground Local,
     directory: &'ground Path,
+    agent: Option<&'ground AgentId>,
 }
 
 #[derive(Debug)]
@@ -89,9 +90,11 @@ impl Hook for Finishing {
     ) -> Result<Reply<'_>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let desk = Desk { ground, local: &local, directory: &directory };
+        let desk = Desk { ground, local: &local, directory: &directory, agent: self.agent() };
         match (self.said(), self.reminder()) {
-            (Said::Typed(Report::Blocked(at)), _reminder) => desk.escalated(Some(at), Escalation::Blocked),
+            (Said::Typed(Report::Blocked(at, blocker)), _reminder) => {
+                desk.escalated(Some(at), Escalation::Blocker(blocker.clone()))
+            }
             (Said::Typed(Report::Done(at)), _reminder) => match local.repository() {
                 Some(repository) => desk.landed(at, Hub::new(&directory, repository), tape),
                 None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoRepository)),
@@ -150,7 +153,11 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         ending: Ending,
     ) -> Result<Reply<'static>, Failure> {
         match ending {
-            Ending::Stop => self.cleared(passed),
+            Ending::Stop => {
+                let reported = self.agent.map(|agent| Reported::new(pushed.pull(), agent.clone()));
+                reported.map(|record| self.ground.store().write(record).ignoring(Ignored::Unreported));
+                self.cleared(passed)
+            }
             Ending::Unpushed { held } => Ok(Reply::Block { reason: Unpushed { pushed, held }.to_string() }),
             Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Stalled { pushed, lacking }.to_string() }),
             Ending::Failing(jobs) => {
@@ -273,7 +280,10 @@ impl fmt::Display for Untyped {
         formatter.write_str(
             "End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the \
              pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is \
-             that commit, or BLOCKED #<pr> <full sha> when you cannot go on.",
+             that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design \
+             <path::to::function> when that function cannot change without a design call, question <project#Dn> \
+             when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure \
+             fails. Anything else is not a block: go on with the work.",
         )
     }
 }

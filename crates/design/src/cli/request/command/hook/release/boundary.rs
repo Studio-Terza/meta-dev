@@ -76,6 +76,10 @@ impl Landed {
         self.state
     }
 
+    pub fn branch(&self) -> &Branch {
+        &self.branch
+    }
+
     pub fn found(&self, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
         checkouts.into_iter().find(|checkout| checkout.branch.as_ref() == Some(&self.branch))
     }
