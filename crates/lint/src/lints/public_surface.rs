@@ -327,25 +327,13 @@ impl Fact for SurfaceFacts {
                 *entry = (*entry).max(Used::of(reached, *reader));
                 used
             });
-        let exported: BTreeSet<&str> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                SurfaceFact::Export { crate_name, .. } => Some(crate_name.as_str()),
-                SurfaceFact::Sighting { .. } | SurfaceFact::Interface { .. } => None,
-            })
-            .collect();
-        let live: BTreeMap<&str, BTreeSet<&str>> = exported
-            .into_iter()
-            .map(|crate_name| (crate_name, SurfaceFacts::live(&named, interface.get(crate_name), crate_name)))
-            .collect();
         self.0
             .iter()
             .filter_map(|fact| match fact {
                 SurfaceFact::Export { crate_name, name, path, line } => {
                     let named_only = used.get(crate_name.as_str()).filter(|reach| **reach == Used::Named);
                     let unnamed = named_only
-                        .and_then(|_| live.get(crate_name.as_str()))
+                        .map(|_| SurfaceFacts::live(&named, interface.get(crate_name.as_str()), crate_name))
                         .filter(|names| !names.contains(name.as_str()));
                     unnamed.map(|_| {
                         Found::at(
