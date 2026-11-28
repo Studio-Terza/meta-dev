@@ -3,9 +3,27 @@
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 1\nblock = 1\n" }
+files = { "limits.toml" = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
 code = 0
 out = "lint: within warn 1 s and block 1 s, took 0."
+
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "true"]
+files = { "limits.toml" = "[pr]\nwarn = 1\nblock = 1.5\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
+code = 1
+err = "the stages within pr block above its own block; a child's budget is a part of its parent's\n"
+
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "true"]
+files = { "limits.toml" = "[lint]\nwithin = \"clippy\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"lint\"\nwarn = 1\nblock = 1\n" }
+code = 1
+err = "clippy sits within itself\n"
+
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "true"]
+files = { "limits.toml" = "[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
+code = 1
+err = "a stage sits within pr, which the limits do not hold\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]

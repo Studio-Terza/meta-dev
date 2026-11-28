@@ -1,15 +1,23 @@
+[pull-request]
+warn = 26.5
+block = 40.5
+
 [clippy]
+within = "pull-request"
 warn = 11
 block = 16
 
 [test-compile]
+within = "pull-request"
 warn = 12
 block = 18
 
 [test-run]
+within = "pull-request"
 warn = 2
 block = 3.5
 
 [lint]
+within = "pull-request"
 warn = 1.5
 block = 3

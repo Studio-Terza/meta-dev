@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 
 use crate::Measure;
 
@@ -36,6 +37,14 @@ impl<From: Ord, To: Ord> Edges<From, To> {
     #[must_use]
     pub fn crowded(self) -> Edges<From, To> {
         Edges(self.0.into_iter().filter(|(_, targets)| targets.len() > 1).collect())
+    }
+}
+
+impl<Node: Ord> Edges<Node, Node> {
+    #[must_use]
+    pub fn ancestors<'tree>(&'tree self, node: &'tree Node) -> Vec<&'tree Node> {
+        let parent = |child: &'tree Node| self.0.get(child).and_then(BTreeSet::first);
+        iter::successors(parent(node), |above| parent(above)).take(self.0.len()).collect()
     }
 }
 
