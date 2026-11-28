@@ -85,7 +85,7 @@ struct Permille(usize);
 impl Backtest {
     const TUNED: usize = 7;
     const TENTHS: usize = 10;
-    const WAVE: usize = 8;
+    const WAVE: usize = 1;
     const TIMEOUT: Timeout = Timeout::new(120);
 
     pub fn spoken([levels, log, cutoff, pairs, slice, every, offset]: [&str; 7]) -> Result<Backtest, Failure> {
