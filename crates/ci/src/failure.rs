@@ -21,6 +21,12 @@ pub(crate) enum Failure {
     Limits(#[from] TomlFailure),
     #[error("the limits hold no stage named {0}")]
     Unlimited(String),
+    #[error("a stage sits within {0}, which the limits do not hold")]
+    Unknown(String),
+    #[error("{0} sits within itself")]
+    Looped(String),
+    #[error("the stages within {0} block above its own block; a child's budget is a part of its parent's")]
+    Overspent(String),
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
     #[error("{} does not hold a start time in seconds since 1970, before now", .0.display())]
