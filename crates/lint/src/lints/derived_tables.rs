@@ -1,4 +1,3 @@
-use proc_macro2::Span;
 use syn::spanned::Spanned;
 use syn::{Arm, Expr, ImplItemConst, ItemConst, Lit, Pat, Path};
 
@@ -99,7 +98,7 @@ impl DerivedTables {
             }
             _ => (None, ""),
         };
-        DerivedTables::flagged(expr.span(), variants.as_deref(), shape)
+        DerivedTables::flagged(expr, variants.as_deref(), shape)
     }
 
     fn listed(expr: &Expr) -> Option<Found> {
@@ -107,13 +106,13 @@ impl DerivedTables {
             Expr::Array(array) => array.elems.iter().map(Variant::named).collect(),
             _ => None,
         };
-        DerivedTables::flagged(expr.span(), listing.as_deref(), "are listed by hand in a constant")
+        DerivedTables::flagged(expr, listing.as_deref(), "are listed by hand in a constant")
     }
 
-    fn flagged(span: Span, variants: Option<&[Variant]>, shape: &str) -> Option<Found> {
+    fn flagged(at: &Expr, variants: Option<&[Variant]>, shape: &str) -> Option<Found> {
         variants
             .and_then(Variant::one_enum)
-            .map(|named| Found::spanned(span, format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
+            .map(|named| Found::spanned(at.span(), format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
     }
 }
 
