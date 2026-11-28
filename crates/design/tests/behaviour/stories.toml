@@ -1235,7 +1235,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","t
 heard = [
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = "" },
-  { Failed = "" },
+  { Refused = "fatal: cannot lock ref 'refs/remotes/origin/main'\n" },
 ]
 
 [[story.step]]
@@ -1256,7 +1256,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Failed = "error: could not compile `design`" },
+  { Refused = "error: could not compile `design`" },
   { Succeeded = "" },
 ]
 
@@ -1282,6 +1282,21 @@ heard = [{ Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story]]
+name = "local settings naming no checkout queue the release and the install without running git in the caller's directory"
+queue = ""
+local = """
+queue = "placed/queue.toml"
+repository = "o/r"
+"""
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+]
 
 [[story]]
 name = "workspace settings that do not parse are left as they are and the install is queued"

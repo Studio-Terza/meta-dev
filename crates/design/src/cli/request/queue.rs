@@ -31,12 +31,15 @@ pub enum Item {
 pub struct Uninstalled {
     merged: NonZeroU32,
     step: InstallStep,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    said: Option<String>,
 }
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum InstallStep {
+    Unplaced,
     Fetch,
     Checkout,
     Build,
@@ -129,6 +132,7 @@ pub struct Kept {
 #[serde(rename_all = "kebab-case")]
 pub enum Held {
     NoRepository,
+    Unplaced,
     Unviewed,
     Unlisted,
     Unstatused,
@@ -236,8 +240,8 @@ impl Item {
         Item::Worktree(Kept { path, held, merged })
     }
 
-    pub fn uninstalled(merged: NonZeroU32, step: InstallStep) -> Item {
-        Item::Uninstalled(Uninstalled { merged, step })
+    pub fn uninstalled(merged: NonZeroU32, step: InstallStep, said: Option<String>) -> Item {
+        Item::Uninstalled(Uninstalled { merged, step, said })
     }
 
     pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
@@ -420,11 +424,15 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                     asked.0
                 )
             }
-            Item::Uninstalled(Uninstalled { merged, step }) => write!(
-                formatter,
-                "- design not installed after {} merged: the {step} step failed (closes when a later merge installs)",
-                Landed::titled(landed, *merged)
-            ),
+            Item::Uninstalled(Uninstalled { merged, step, said }) => {
+                let told = said.as_ref().map_or_default(|text| format!(", saying {text:?}"));
+                write!(
+                    formatter,
+                    "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
+                     installs)",
+                    Landed::titled(landed, *merged)
+                )
+            }
         }
     }
 }
