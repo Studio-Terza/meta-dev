@@ -152,25 +152,6 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     }
 }
 
-impl Refusal {
-    const fn word(deletion: Deletion) -> &'static str {
-        match deletion {
-            Deletion::Rm => "rm",
-            Deletion::Rmdir => "rmdir",
-            Deletion::FindDelete => "find -delete",
-            Deletion::CargoClean => "cargo clean",
-            Deletion::GitClean => "git clean",
-        }
-    }
-
-    const fn editor(editor: Editor) -> &'static str {
-        match editor {
-            Editor::Sed => "sed -i",
-            Editor::Perl => "perl -pi",
-        }
-    }
-}
-
 impl fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -183,19 +164,15 @@ impl fmt::Display for Refusal {
                  plain calls.",
                 unreadable.span()
             ),
-            Refusal::Unruled(deletion) => {
-                let word = Refusal::word(*deletion);
-                write!(
-                    formatter,
-                    "Refused: `{word}` here is run through another command or on arguments that are not literal, so \
-                     the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run \
-                     each `{word}` as its own plain top-level command with literal paths."
-                )
-            }
+            Refusal::Unruled(deletion) => write!(
+                formatter,
+                "Refused: `{deletion}` here is run through another command or on arguments that are not literal, so \
+                 the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run \
+                 each `{deletion}` as its own plain top-level command with literal paths."
+            ),
             Refusal::InPlace(editor) => write!(
                 formatter,
-                "Refused: `{}` edits a file in place. Edit files only with the Edit or Write tools.",
-                Refusal::editor(*editor)
+                "Refused: `{editor}` edits a file in place. Edit files only with the Edit or Write tools."
             ),
             Refusal::Wrote(Placed { path, repository }) => write!(
                 formatter,

@@ -1,0 +1,9 @@
+Violations
+--- out
+test budget: 0 of 63 lines are tests, at most 18% may be
+--- err
+derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum:
+src/lib.rs:16: Kind's variants are listed by hand in a constant; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
+src/lib.rs:17: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
+src/lib.rs:18: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
+src/lib.rs:28: Kind's variants are mapped to literals by a hand-kept match; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum

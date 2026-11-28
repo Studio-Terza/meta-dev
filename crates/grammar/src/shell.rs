@@ -16,18 +16,25 @@ pub struct Unreadable {
     span: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deletion {
+    #[strum(serialize = "rm")]
     Rm,
+    #[strum(serialize = "rmdir")]
     Rmdir,
+    #[strum(serialize = "find -delete")]
     FindDelete,
+    #[strum(serialize = "cargo clean")]
     CargoClean,
+    #[strum(serialize = "git clean")]
     GitClean,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Editor {
+    #[strum(serialize = "sed -i")]
     Sed,
+    #[strum(serialize = "perl -pi")]
     Perl,
 }
 

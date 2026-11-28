@@ -6,7 +6,9 @@ use std::sync::Arc;
 use invariants::Ignoring;
 use toml::de::{DeTable, DeValue};
 
-use super::{CrateKind, CrateRoot, Feature, Package, Read, Section, Target, Workspace};
+use strum::VariantArray;
+
+use super::{CrateKind, CrateRoot, Feature, Fixed, Folder, Package, Read, Section, Target, Workspace};
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::tree::Tree;
@@ -80,14 +82,19 @@ impl Workspace {
     }
 
     fn unopted(tree: &Tree, read: Read<'_>, table: &DeTable<'_>) -> Vec<Feature> {
-        Workspace::OPTED.iter().flat_map(|section| section.unopted(tree, read, table)).collect()
+        Section::VARIANTS
+            .iter()
+            .filter_map(|section| section.opted())
+            .flat_map(|section| section.unopted(tree, read, table))
+            .collect()
     }
 
     fn declared(directory: &Path, table: &DeTable<'_>) -> Vec<Target> {
-        Workspace::DECLARED
+        Section::VARIANTS
             .iter()
-            .flat_map(|(section, kind)| {
-                let value = table.get(*section).map(toml::Spanned::get_ref);
+            .flat_map(|section| {
+                let kind = CrateKind::from(*section);
+                let value = table.get(section.key()).map(toml::Spanned::get_ref);
                 let tables: Vec<&DeValue<'_>> = match value {
                     Some(DeValue::Array(listed)) => listed.iter().map(toml::Spanned::get_ref).collect(),
                     Some(single) => vec![single],
@@ -96,7 +103,7 @@ impl Workspace {
                 tables
                     .into_iter()
                     .filter_map(|target| Workspace::string(target, "path"))
-                    .map(|path| Target { path: directory.join(path), kind: *kind })
+                    .map(|path| Target { path: directory.join(path), kind })
                     .collect::<Vec<Target>>()
             })
             .collect()
@@ -106,9 +113,10 @@ impl Workspace {
 impl Section {
     const OPT_OUTS: [&'static str; 3] = ["test", "doctest", "bench"];
 
-    fn unopted(&self, tree: &Tree, read: Read<'_>, table: &DeTable<'_>) -> Vec<Feature> {
+    fn unopted(self, tree: &Tree, read: Read<'_>, table: &DeTable<'_>) -> Vec<Feature> {
         let Read { directory, named, text } = read;
-        let found = table.iter().find(|(key, _)| key.get_ref() == self.key);
+        let shown = self.shown();
+        let found = table.iter().find(|(key, _)| key.get_ref() == self.key());
         let entries: Vec<&DeTable<'_>> = found.map_or_default(|(_, value)| match value.get_ref() {
             DeValue::Array(listed) => listed.iter().filter_map(|entry| entry.get_ref().as_table()).collect(),
             single => single.as_table().into_iter().collect(),
@@ -116,7 +124,7 @@ impl Section {
         let declared: Vec<PathBuf> = entries.iter().flat_map(|entry| self.paths(directory, named, entry)).collect();
         let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
             let file = root.strip_prefix(directory).ignoring(Ignored::Outside).unwrap_or(&root).display().to_string();
-            Feature { name: format!("{file} is built with no {} section", self.shown), line: 1 }
+            Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
         });
         let unopted = entries.into_iter().filter(|entry| {
             !Section::OPT_OUTS
@@ -126,25 +134,26 @@ impl Section {
         let lined = unopted.map(|entry| {
             let first = entry.iter().map(|(key, _)| key.span().start).min().unwrap_or_default();
             Feature {
-                name: format!("{} target without test, doctest and bench set false", self.shown),
+                name: format!("{shown} target without test, doctest and bench set false"),
                 line: Workspace::line(text, first),
             }
         });
         missing.chain(lined).collect()
     }
 
-    fn paths(&self, directory: &Path, named: &str, entry: &DeTable<'_>) -> Vec<PathBuf> {
+    fn paths(self, directory: &Path, named: &str, entry: &DeTable<'_>) -> Vec<PathBuf> {
         let given = entry.get("path").and_then(|path| path.get_ref().as_str());
         let name = entry.get("name").and_then(|name| name.get_ref().as_str()).unwrap_or(named);
+        let bins = directory.join(Folder::Bins.spelled());
         given.map_or_else(
-            || match self.kind {
-                CrateKind::Binary => vec![
-                    directory.join(Workspace::MAIN_PATH),
-                    directory.join(Workspace::BINS).join(format!("{name}.{}", Workspace::SOURCE_EXTENSION)),
-                    directory.join(Workspace::BINS).join(name).join(Workspace::MAIN),
+            || match self {
+                Section::Bin => vec![
+                    directory.join(Fixed::Binary.spelled()),
+                    bins.join(format!("{name}.{}", Workspace::SOURCE_EXTENSION)),
+                    bins.join(name).join(Workspace::MAIN),
                 ],
-                CrateKind::Library | CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => {
-                    vec![directory.join(Workspace::LIB_PATH)]
+                Section::Lib | Section::Test | Section::Example | Section::Bench => {
+                    vec![directory.join(Fixed::Library.spelled())]
                 }
             },
             |path| vec![directory.join(path)],

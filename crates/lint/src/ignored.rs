@@ -6,5 +6,6 @@ invariants::ignored! {
         Unwritable => "output that cannot be written has nowhere left to go; the verdict says Refused",
         Outside => "a path outside the tree is shown as it is",
         Missing => "a candidate module file that cannot be resolved is not that module's file",
+        Unfiled => "a path whose first part names no target folder is not in a tests, examples or benches target",
     }
 }
