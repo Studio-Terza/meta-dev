@@ -1241,13 +1241,14 @@ branch = "design/open-pr"
 [item.escalation.cause]
 unread = "no-repository"
 
-## a merged pull request's clean pushed worktree is removed, and any other is kept and queued until it is gone
+## a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
 +60 git worktree list --porcelain
 +60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
++60 git branch -D design/open-pr
 +120 git fetch origin main in work
 +120 git worktree add --detach .meta/agents/install-12 origin/main in work
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12

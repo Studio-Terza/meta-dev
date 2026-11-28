@@ -1058,7 +1058,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 
 [[story]]
-name = "a merged pull request's clean pushed worktree is removed, and any other is kept and queued until it is gone"
+name = "a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone"
 queue = ""
 
 [[story.step]]
@@ -1079,6 +1079,7 @@ worktree work/detached
 HEAD 0123456789abcdef0123456789abcdef01234567
 detached
 """ },
+  { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
