@@ -116,6 +116,21 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = ["Unrun"]
 
 [[story]]
+name = "an in-process teammate between turns whose transcript grew under twenty minutes ago passes"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+agents = [
+  { file = "agent-agolden-abc70b35e83567d0.jsonl", text = "{\"type\":\"user\"}\n{\"type\":\"assistant\",\"uuid\":\"a1\",\"parentUuid\":null,\"sessionId\":\"t\",\"timestamp\":\"2026-01-01T00:00:01Z\",\"message\":{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}\n", quiet = 19 },
+]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
 name = "finished tasks and files that are not tasks stall"
 records = [
   '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
