@@ -9,6 +9,7 @@ use grammar::Grammar;
 use grammar::detail::Cited as Detail;
 use grammar::lines::Lines;
 use grammar::spec_line::{Attachment, Line};
+use newtype::{Checked, CheckedDeserialize, Newtype, Serialize};
 
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 pub struct Queue {
@@ -81,12 +82,12 @@ pub enum Blocker {
     Infrastructure,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(try_from = "String", into = "String")]
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[newtype(checked)]
 pub struct Function(String);
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(try_from = "String", into = "String")]
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[newtype(checked)]
 pub struct Asked(String);
 
 #[derive(Debug, thiserror::Error)]
@@ -148,12 +149,12 @@ pub struct Ruling {
     ruled: Option<MessageRef>,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(try_from = "String", into = "String")]
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[newtype(checked)]
 pub struct MessageRef(String);
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(try_from = "String", into = "String")]
+#[serde(transparent)]
 pub struct Cited(Attachment);
 
 #[derive(Debug, serde::Deserialize)]
@@ -290,36 +291,16 @@ impl Landed {
     }
 }
 
-impl TryFrom<String> for Cited {
-    type Error = grammar::Unspelled;
-
-    fn try_from(text: String) -> Result<Cited, grammar::Unspelled> {
-        Attachment::try_new(text).map(Cited)
-    }
-}
-
-impl From<Cited> for String {
-    fn from(cited: Cited) -> String {
-        cited.0.to_string()
-    }
-}
-
 impl MessageRef {
     const SHORTEST: usize = 8;
 }
 
-impl TryFrom<String> for MessageRef {
+impl Checked for MessageRef {
     type Error = Unreferenced;
 
-    fn try_from(text: String) -> Result<MessageRef, Unreferenced> {
+    fn checked(text: &String) -> Result<&String, Unreferenced> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(MessageRef(text)).ok_or(Unreferenced)
-    }
-}
-
-impl From<MessageRef> for String {
-    fn from(message: MessageRef) -> String {
-        message.0
+        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
     }
 }
 
@@ -339,31 +320,19 @@ impl fmt::Display for Cause {
     }
 }
 
-impl TryFrom<String> for Function {
+impl Checked for Function {
     type Error = Unpathed;
 
-    fn try_from(text: String) -> Result<Function, Unpathed> {
-        grammar::report::Function::read(&text).map(|read| Function(read.to_string())).ok_or(Unpathed)
+    fn checked(text: &String) -> Result<&String, Unpathed> {
+        grammar::report::Function::read(text).map(|_function| text).ok_or(Unpathed)
     }
 }
 
-impl From<Function> for String {
-    fn from(function: Function) -> String {
-        function.0
-    }
-}
-
-impl TryFrom<String> for Asked {
+impl Checked for Asked {
     type Error = Uncited;
 
-    fn try_from(text: String) -> Result<Asked, Uncited> {
-        Detail::read(&text).map(|read| Asked(read.to_string())).ok_or(Uncited)
-    }
-}
-
-impl From<Asked> for String {
-    fn from(asked: Asked) -> String {
-        asked.0
+    fn checked(text: &String) -> Result<&String, Uncited> {
+        Detail::read(text).map(|_detail| text).ok_or(Uncited)
     }
 }
 

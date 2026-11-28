@@ -19,10 +19,10 @@ invariants = { path = "../invariants" }
 logos.workspace = true
 newtype = { path = "../newtype" }
 proptest.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-serde.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

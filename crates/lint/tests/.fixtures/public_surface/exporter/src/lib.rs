@@ -1,2 +1,2 @@
 mod inner;
-pub use inner::{Used, Unused};
+pub use inner::{Field, Hidden, Refusal, Unused, Used, Variant};

@@ -3,7 +3,7 @@ use quote::quote;
 
 use super::definition::Declared;
 use super::method::Method;
-use super::names::OpsName;
+use super::names::{Name, OpsRole};
 
 pub struct Filler;
 
@@ -12,7 +12,7 @@ impl Filler {
         let visibility = declared.visibility();
         let filler = declared.filler_name();
         let ops = declared.ops_name();
-        let items = declared.as_ref().iter().map(|method| Self::required_item(method, ops));
+        let items = declared.methods().iter().map(|method| Self::required_item(method, ops));
         quote! {
             #visibility trait #filler {
                 #(#items)*
@@ -20,7 +20,7 @@ impl Filler {
         }
     }
 
-    fn required_item(method: &Method, ops: &OpsName) -> TokenStream {
+    fn required_item(method: &Method, ops: &Name<OpsRole>) -> TokenStream {
         let name = method.name();
         let generics = method.generics();
         let bounds = &generics.where_clause;

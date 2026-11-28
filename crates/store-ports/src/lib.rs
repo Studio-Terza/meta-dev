@@ -13,7 +13,7 @@ mod written;
 
 pub use busy::Busy;
 pub use cause::Cause;
-pub use column::{Column, ColumnFailure, Columns};
+pub use column::{Column, ColumnFailure, Columns, Encoding, Primitive};
 pub use derive::{Columns, query};
 pub use opens::Opens;
 pub use prepared::{Batch, Execute, Prepared, Values};
