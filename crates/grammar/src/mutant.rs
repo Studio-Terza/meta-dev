@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -19,14 +21,14 @@ pub struct MutantName<'text> {
 
 impl<'text> Grammar<'text> for MutantName<'text> {
     fn read(text: &'text str) -> Option<MutantName<'text>> {
-        let mut lexed = Piece::lexer(text).spanned();
-        let mut next =
-            || lexed.next().and_then(|(piece, span)| piece.ignoring(Unlexed::NotThisGrammar).map(|read| (read, span)));
-        match [next(), next()] {
-            [Some((Piece::Text, file)), Some((Piece::Place, place))] => {
-                Some(MutantName { file: text.get(file)?, said: text.get(place.end..)? })
+        let lexed = Piece::lexer(text).spanned().take(2);
+        let leading: Vec<(Piece, Range<usize>)> =
+            lexed.map_while(|(piece, span)| piece.ignoring(Unlexed::NotThisGrammar).map(|read| (read, span))).collect();
+        match leading.as_slice() {
+            [(Piece::Text, file), (Piece::Place, place)] => {
+                Some(MutantName { file: text.get(file.clone())?, said: text.get(place.end..)? })
             }
-            [_, _] => None,
+            [..] => None,
         }
     }
 }
