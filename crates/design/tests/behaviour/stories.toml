@@ -1311,6 +1311,19 @@ heard = [
   { Refused = "fatal: not a git repository (or any of the parent directories): .git\n" },
 ]
 
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}'
+heard = [
+  { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"hooks":{"Stop":[]}}' },
+]
+
 [[story]]
 name = "a merge with no queue named blocks naming what it would have queued"
 queue = ""

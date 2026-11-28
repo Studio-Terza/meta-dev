@@ -1490,9 +1490,25 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
+$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-743
++120 git worktree remove --force work/.meta/agents/install-743 in work/main
++120 design --workspace . hook --settings in work
 queue:
 [[item]]
 spec = "unify#D13b"
+settings:
+{
+  "hooks": {
+    "Stop": []
+  }
+}
 
 ## a merge with no queue named blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
