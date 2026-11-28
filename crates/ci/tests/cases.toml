@@ -187,6 +187,11 @@ code = 1
 err = "usage: ci timed "
 
 [[case]]
+arguments = ["mutants-planned", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+code = 1
+err = "usage: ci timed "
+
+[[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
 code = 0
 out = """
