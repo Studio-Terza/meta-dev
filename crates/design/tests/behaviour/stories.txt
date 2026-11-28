@@ -437,7 +437,7 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- agent outcome: blocked on a design call on design::cli::Cli::rooted on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -454,7 +454,7 @@ Some things need a ruling.
 
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- agent outcome: blocked on a design call on design::cli::Cli::rooted on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -488,6 +488,28 @@ from = "agent"
 
 [item.escalation.at]
 branch = "design/queue"
+
+[[item]]
+
+[item.escalation]
+from = "agent"
+
+[item.escalation.at]
+pull = 43
+
+[item.escalation.cause.blocker]
+design = "design::cli::Cli::rooted"
+
+[[item]]
+
+[item.escalation]
+from = "agent"
+
+[item.escalation.at]
+pull = 43
+
+[item.escalation.cause.blocker]
+question = "tools-retirement#D3"
 
 [[item]]
 
@@ -583,39 +605,51 @@ Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nrm the loop: for x; do rm y; done\nEOF\n)\""},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 
-## untyped endings are sent back with the lines to end on, then queued until the agent's worktree is gone
+## untyped endings and blocks without a closed cause are sent back with the lines to end on, then queued until the agent's worktree is gone
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"I finished the work; CI should be green.","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567 and more","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"done #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #0 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE 12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef012345670","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE main 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE Design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design rooted","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 question my-project#D0","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr/ 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> when you cannot go on."}
+{"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"Still prose.","session_id":"s","stop_hook_active":true}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -834,8 +868,10 @@ pull = 12
 [item.escalation.cause]
 unread = "attempt"
 
-## a blocked agent and every unread step are queued on the pull request
-$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+## a blocked agent with each typed cause and every unread step are queued on the pull request
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -875,11 +911,24 @@ queue:
 [[item]]
 
 [item.escalation]
-cause = "blocked"
 from = "work/agent"
 
 [item.escalation.at]
 pull = 12
+
+[item.escalation.cause.blocker]
+design = "design::cli::Cli::rooted"
+
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 12
+
+[item.escalation.cause]
+blocker = "infrastructure"
 
 [[item]]
 
@@ -987,7 +1036,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
 
 ## a branch that cannot be read, cited or opened is queued on the branch
-$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1035,11 +1084,13 @@ queue:
 [[item]]
 
 [item.escalation]
-cause = "blocked"
 from = "work/agent"
 
 [item.escalation.at]
 branch = "design/open-pr"
+
+[item.escalation.cause.blocker]
+question = "tools-retirement#D2"
 
 [[item]]
 
@@ -1158,7 +1209,7 @@ branch = "design/open-pr"
 unread = "no-specs"
 
 ## local settings naming no queue refuse to escalate
-$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Err("cannot write the queue: the workspace local.toml names no queue path") ExitCode(unix_exit_status(1)) "cannot write the queue: the workspace local.toml names no queue path\n"
 queue:
 
@@ -1487,4 +1538,40 @@ ruling = { asked = "4c37" }
 
 [[item]]
 ruling = { asked = "not-a-message-id" }
+
+## a block on a function that is not a path does not parse
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 36\n  |\n2 | escalation = { cause = { blocker = { design = \"rooted\" } }, from = \"agent\" }\n  |                                    ^^^^^^^^^^^^^^^^^^^^^\na function is a path of two or more segments joined by ::\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Understood.
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
+
+queue:
+[[item]]
+escalation = { cause = { blocker = { design = "rooted" } }, from = "agent" }
+
+## a block on a question that names no spec detail does not parse
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 36\n  |\n2 | escalation = { cause = { blocker = { question = \"what next?\" } }, from = \"agent\" }\n  |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^\na question names one spec detail as project#Dn\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Understood.
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
+
+queue:
+[[item]]
+escalation = { cause = { blocker = { question = "what next?" } }, from = "agent" }
 

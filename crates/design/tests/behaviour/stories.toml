@@ -346,6 +346,12 @@ escalation = { at = { branch = "design/x" }, cause = { unread = "open" }, from =
 escalation = { at = { branch = "design/queue" }, cause = "blocked", from = "agent" }
 
 [[item]]
+escalation = { at = { pull = 43 }, cause = { blocker = { design = "design::cli::Cli::rooted" } }, from = "agent" }
+
+[[item]]
+escalation = { at = { pull = 43 }, cause = { blocker = { question = "tools-retirement#D3" } }, from = "agent" }
+
+[[item]]
 escalation = { cause = { unread = "ending" }, from = "placed/gone" }
 
 [[item]]
@@ -480,7 +486,7 @@ words = ["hook", "pre-tool-use"]
 input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nrm the loop: for x; do rm y; done\nEOF\n)\""},"tool_name":"Bash"}'''
 
 [[story]]
-name = "untyped endings are sent back with the lines to end on, then queued until the agent's worktree is gone"
+name = "untyped endings and blocks without a closed cause are sent back with the lines to end on, then queued until the agent's worktree is gone"
 queue = ""
 
 [[story.step]]
@@ -518,6 +524,22 @@ input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_me
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE Design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design rooted","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 question my-project#D0","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -796,12 +818,16 @@ heard = [
 ]
 
 [[story]]
-name = "a blocked agent and every unread step are queued on the pull request"
+name = "a blocked agent with each typed cause and every unread step are queued on the pull request"
 queue = ""
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -917,7 +943,7 @@ D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}'
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -1013,7 +1039,7 @@ repository = "o/r"
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story]]
 name = "local settings with no repository escalate a done without gh"
@@ -1352,6 +1378,32 @@ records = [
   '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
 ]
 queue = "[[item]]\nruling = { asked = \"4c37\" }\n\n[[item]]\nruling = { asked = \"not-a-message-id\" }\n"
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
+name = "a block on a function that is not a path does not parse"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+queue = "[[item]]\nescalation = { cause = { blocker = { design = \"rooted\" } }, from = \"agent\" }\n"
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
+name = "a block on a question that names no spec detail does not parse"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+queue = "[[item]]\nescalation = { cause = { blocker = { question = \"what next?\" } }, from = \"agent\" }\n"
 
 [[story.step]]
 words = ["hook", "stop"]
