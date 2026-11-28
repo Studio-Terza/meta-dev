@@ -5,6 +5,7 @@ pub mod detail;
 pub mod git;
 pub mod letters;
 pub mod lines;
+pub mod mutant;
 pub mod notice;
 pub mod prose;
 pub mod report;

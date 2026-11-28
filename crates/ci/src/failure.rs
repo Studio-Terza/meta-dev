@@ -10,7 +10,7 @@ use toml_ports::TomlFailure;
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error(
-        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <unselected> <output>\n       ci kill-matrix <report> <shard>..."
+        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <shard>..."
     )]
     Usage,
     #[error("cannot read {}: {source}", path.display())]

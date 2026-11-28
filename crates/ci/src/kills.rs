@@ -2,6 +2,8 @@ mod log;
 mod outcomes;
 mod report;
 
+pub(crate) use report::Reach;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
