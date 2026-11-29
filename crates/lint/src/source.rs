@@ -5,7 +5,7 @@ use invariants::Ignoring;
 
 use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::workspace::{CrateKind, Package};
+use crate::workspace::{CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -41,19 +41,17 @@ pub(crate) struct Source {
 impl Location {
     const SOURCE: &'static str = "src";
     const LIBRARY: &'static str = "lib.rs";
-    const TARGETS: [(&'static str, CrateKind); 3] =
-        [("tests", CrateKind::Tests), ("examples", CrateKind::Examples), ("benches", CrateKind::Benches)];
 
     fn of(package: &Package, real: &Path, fallback: CrateKind) -> Location {
         let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or(real);
         let parts: Vec<String> =
             inside.components().map(|component| component.as_os_str().to_string_lossy().into_owned()).collect();
-        let target = parts.first().and_then(|first| Location::TARGETS.iter().find(|(name, _)| first == name));
+        let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
         match (parts.as_slice(), target) {
             ([source, rest @ ..], _) if source == Location::SOURCE => {
                 Location { kind: CrateKind::Library, library: (rest == [Location::LIBRARY]).then_some(()) }
             }
-            (_, Some((_, kind))) => Location { kind: *kind, library: None },
+            (_, Some(folder)) => Location { kind: CrateKind::from(folder), library: None },
             _ => Location { kind: fallback, library: None },
         }
     }

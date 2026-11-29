@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use invariants::Ignoring;
+use strum::VariantArray;
 
 use crate::ignored::Ignored;
 use crate::tree::Tree;
@@ -35,11 +36,34 @@ impl Feature {
     }
 }
 
-#[derive(Debug)]
-struct Section {
-    key: &'static str,
-    shown: &'static str,
-    kind: CrateKind,
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+#[strum(serialize_all = "snake_case")]
+enum Section {
+    Lib,
+    Bin,
+    Test,
+    Example,
+    Bench,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+enum Fixed {
+    #[strum(serialize = "build.rs")]
+    Build,
+    #[strum(serialize = "src/lib.rs")]
+    Library,
+    #[strum(serialize = "src/main.rs")]
+    Binary,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum Folder {
+    #[strum(serialize = "src/bin")]
+    Bins,
+    Tests,
+    Examples,
+    Benches,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -120,28 +144,6 @@ pub(crate) struct Workspace {
 impl Workspace {
     const SOURCE_EXTENSION: &'static str = "rs";
     const MAIN: &'static str = "main.rs";
-    const FIXED: [(&'static str, CrateKind); 3] =
-        [("build.rs", CrateKind::Build), ("src/lib.rs", CrateKind::Library), ("src/main.rs", CrateKind::Binary)];
-    const TARGETS: [(&'static str, CrateKind); 4] = [
-        ("src/bin", CrateKind::Binary),
-        ("tests", CrateKind::Tests),
-        ("examples", CrateKind::Examples),
-        ("benches", CrateKind::Benches),
-    ];
-    const OPTED: [Section; 2] = [
-        Section { key: "lib", shown: "[lib]", kind: CrateKind::Library },
-        Section { key: "bin", shown: "[[bin]]", kind: CrateKind::Binary },
-    ];
-    const LIB_PATH: &'static str = "src/lib.rs";
-    const MAIN_PATH: &'static str = "src/main.rs";
-    const BINS: &'static str = "src/bin";
-    const DECLARED: [(&'static str, CrateKind); 5] = [
-        ("lib", CrateKind::Library),
-        ("bin", CrateKind::Binary),
-        ("test", CrateKind::Tests),
-        ("example", CrateKind::Examples),
-        ("bench", CrateKind::Benches),
-    ];
 
     pub(crate) fn packages(&self) -> &[Arc<Package>] {
         &self.packages
@@ -157,11 +159,15 @@ impl Workspace {
 
     fn roots(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
         let directory = &package.directory;
-        let fixed = Workspace::FIXED.iter().map(|(file, kind)| Target { path: directory.join(file), kind: *kind });
-        let targets = Workspace::TARGETS.iter().flat_map(|(folder, kind)| {
-            let inside = directory.join(folder);
+        let fixed = Fixed::VARIANTS
+            .iter()
+            .map(|file| Target { path: directory.join(file.spelled()), kind: CrateKind::from(*file) });
+        let targets = Folder::VARIANTS.iter().flat_map(|folder| {
+            let inside = directory.join(folder.spelled());
             let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
-            roots.map(|path| Target { path: path.to_path_buf(), kind: *kind }).collect::<Vec<Target>>()
+            roots
+                .map(|path| Target { path: path.to_path_buf(), kind: CrateKind::from(*folder) })
+                .collect::<Vec<Target>>()
         });
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.text(&target.path).is_some())
@@ -180,21 +186,84 @@ impl Workspace {
 }
 
 impl Section {
-    fn built(&self, tree: &Tree, directory: &Path) -> Vec<PathBuf> {
+    fn built(self, tree: &Tree, directory: &Path) -> Vec<PathBuf> {
         let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
-        match self.kind {
-            CrateKind::Binary => {
-                let bins = directory.join(Workspace::BINS);
+        match self {
+            Section::Bin => {
+                let bins = directory.join(Folder::Bins.spelled());
                 let nested: Vec<PathBuf> = tree
                     .below(&bins)
                     .filter(|path| Workspace::target_root(&bins, path).is_some())
                     .map(Path::to_path_buf)
                     .collect();
-                file(Workspace::MAIN_PATH).into_iter().chain(nested).collect()
+                file(Fixed::Binary.spelled()).into_iter().chain(nested).collect()
             }
-            CrateKind::Library | CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => {
-                file(Workspace::LIB_PATH).into_iter().collect()
+            Section::Lib | Section::Test | Section::Example | Section::Bench => {
+                file(Fixed::Library.spelled()).into_iter().collect()
             }
+        }
+    }
+
+    fn key(self) -> &'static str {
+        self.into()
+    }
+
+    fn opted(self) -> Option<Section> {
+        match self {
+            Section::Lib | Section::Bin => Some(self),
+            Section::Test | Section::Example | Section::Bench => None,
+        }
+    }
+
+    fn shown(self) -> String {
+        match self {
+            Section::Lib => format!("[{}]", self.key()),
+            Section::Bin | Section::Test | Section::Example | Section::Bench => format!("[[{}]]", self.key()),
+        }
+    }
+}
+
+impl Fixed {
+    fn spelled(self) -> &'static str {
+        self.into()
+    }
+}
+
+impl Folder {
+    fn spelled(self) -> &'static str {
+        self.into()
+    }
+}
+
+impl From<Section> for CrateKind {
+    fn from(section: Section) -> CrateKind {
+        match section {
+            Section::Lib => CrateKind::Library,
+            Section::Bin => CrateKind::Binary,
+            Section::Test => CrateKind::Tests,
+            Section::Example => CrateKind::Examples,
+            Section::Bench => CrateKind::Benches,
+        }
+    }
+}
+
+impl From<Fixed> for CrateKind {
+    fn from(file: Fixed) -> CrateKind {
+        match file {
+            Fixed::Build => CrateKind::Build,
+            Fixed::Library => CrateKind::Library,
+            Fixed::Binary => CrateKind::Binary,
+        }
+    }
+}
+
+impl From<Folder> for CrateKind {
+    fn from(folder: Folder) -> CrateKind {
+        match folder {
+            Folder::Bins => CrateKind::Binary,
+            Folder::Tests => CrateKind::Tests,
+            Folder::Examples => CrateKind::Examples,
+            Folder::Benches => CrateKind::Benches,
         }
     }
 }

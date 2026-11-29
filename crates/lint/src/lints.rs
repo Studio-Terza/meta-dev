@@ -1,4 +1,5 @@
 mod bool_methods;
+mod derived_tables;
 mod expression_flow;
 mod hand_measures;
 mod hidden_types;
@@ -18,6 +19,7 @@ mod type_shape;
 mod vec_out_params;
 
 pub(crate) use bool_methods::BoolMethods;
+pub(crate) use derived_tables::DerivedTables;
 pub(crate) use expression_flow::ExpressionFlow;
 pub(crate) use hand_measures::HandMeasures;
 pub(crate) use hidden_types::HiddenTypes;
