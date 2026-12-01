@@ -8,7 +8,7 @@ use crate::source::Source;
 #[derive(Debug)]
 pub(crate) struct HandMeasures {
     found: Vec<Found>,
-    home: Option<()>,
+    package: String,
 }
 
 impl HandMeasures {
@@ -19,7 +19,8 @@ impl HandMeasures {
 impl Hooks for HandMeasures {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let measured = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-        let hand = measured.filter(|last| last.ident == HandMeasures::TRAIT).filter(|_| self.home.is_none());
+        let hand =
+            measured.filter(|last| last.ident == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
         self.found.extend(hand.map(|last| {
             Found::spanned(
                 last.ident.span(),
@@ -38,8 +39,7 @@ impl<'file> Lint<'file> for HandMeasures {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> HandMeasures {
-        let home = (source.package().name() == HandMeasures::HOME).then_some(());
-        HandMeasures { found: Vec::new(), home }
+        HandMeasures { found: Vec::new(), package: source.package().name().to_owned() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {

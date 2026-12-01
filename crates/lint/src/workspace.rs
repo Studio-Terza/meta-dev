@@ -175,11 +175,13 @@ impl Workspace {
             .collect()
     }
 
-    fn target_root(folder: &Path, path: &Path) -> Option<()> {
+    fn target_root<'path>(folder: &Path, path: &'path Path) -> Option<&'path OsStr> {
         let parts: Vec<&OsStr> = path.strip_prefix(folder).ignoring(Ignored::Outside)?.iter().collect();
         match parts.as_slice() {
-            [file] => (Path::new(file).extension() == Some(OsStr::new(Workspace::SOURCE_EXTENSION))).then_some(()),
-            [_, main] => (*main == Workspace::MAIN).then_some(()),
+            [file] => {
+                Some(*file).filter(|root| Path::new(root).extension() == Some(OsStr::new(Workspace::SOURCE_EXTENSION)))
+            }
+            [_, main] => Some(*main).filter(|root| *root == Workspace::MAIN),
             _ => None,
         }
     }

@@ -63,6 +63,8 @@ impl<'signature> Shape<'signature> {
     const SUCCESS: &'static str = "SUCCESS";
     const FROM: &'static str = "from";
     const ZERO: &'static str = "0";
+    const SOME: &'static str = "Some";
+    const THEN_SOME: &'static str = "then_some";
 
     fn of(output: &'signature ReturnType) -> Shape<'signature> {
         let returned = match output {
@@ -108,6 +110,28 @@ impl<'signature> Shape<'signature> {
         })
     }
 
+    fn presence(path: &syn::Path) -> Option<&Ident> {
+        let last = path.segments.last().filter(|last| last.ident == Shape::OPTION)?;
+        let only = Shape::arguments(&last.arguments).next();
+        only.filter(|argument| matches!(argument, Type::Tuple(tuple) if tuple.elems.is_empty())).map(|_| &last.ident)
+    }
+
+    fn made(written: &Expr) -> Option<&Ident> {
+        let (maker, arguments) = match written {
+            Expr::Call(call) => match &*call.func {
+                Expr::Path(called) => (called.path.get_ident().filter(|name| *name == Shape::SOME), &call.args),
+                _ => (None, &call.args),
+            },
+            Expr::MethodCall(call) => (Some(&call.method).filter(|name| *name == Shape::THEN_SOME), &call.args),
+            _ => return None,
+        };
+        let unit = arguments.iter().collect::<Vec<&Expr>>();
+        match unit.as_slice() {
+            [Expr::Tuple(tuple)] if tuple.elems.is_empty() => maker,
+            _ => None,
+        }
+    }
+
     fn failure(path: &syn::Path) -> Option<&Ident> {
         let last = path.segments.last().filter(|last| last.ident == Shape::RESULT)?;
         Shape::arguments(&last.arguments).nth(1).and_then(Shape::last).map(|failure| &failure.ident)
@@ -139,6 +163,8 @@ impl<'signature> Shape<'signature> {
 }
 
 impl BareOutcomes<'_> {
+    const WITNESS: &'static str =
+        "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
     const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
 
@@ -214,7 +240,13 @@ impl Hooks for BareOutcomes<'_> {
 
     fn type_path(&mut self, written: &TypePath) -> Descent {
         let failure = Shape::failure(&written.path).map(|failure| OutcomeFact::Failure(self.named(failure)));
-        self.facts.extend(failure);
+        let presence = Shape::presence(&written.path).map(|option| {
+            OutcomeFact::Bare(
+                Found::spanned(option.span(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS)
+                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
+            )
+        });
+        self.facts.extend(failure.into_iter().chain(presence));
         Descent::Into
     }
 
@@ -230,7 +262,13 @@ impl Hooks for BareOutcomes<'_> {
                     .in_file(BareOutcomes::HEADLINE, self.source.shown()),
             )
         });
-        self.facts.extend(forged);
+        let made = Shape::made(written).map(|ident| {
+            OutcomeFact::Bare(
+                Found::spanned(ident.span(), format_args!("{ident}(()) builds an Option<()>"), BareOutcomes::WITNESS)
+                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
+            )
+        });
+        self.facts.extend(forged.into_iter().chain(made));
         Descent::Into
     }
 
@@ -240,7 +278,7 @@ impl Hooks for BareOutcomes<'_> {
 }
 
 impl<'file> Lint<'file> for BareOutcomes<'file> {
-    const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option of a failure";
+    const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure";
     const READS: Reads = Reads::All;
 
     type Fact = OutcomeFacts;

@@ -12,6 +12,13 @@ impl Switch {
     pub fn refusal(&self) -> Option<Refusal> { None }
     pub fn reading(&self) -> Option<Reading> { None }
     pub fn read(&self) -> Result<Reading, Refusal> { Ok(Reading) }
+    pub fn present(&self) -> Option<()> { Some(()) }
+    pub fn found(&self, here: u8) -> Option<u8> { (here > 0).then_some(()).map(|()| here) }
+    pub fn witnessed(&self, here: u8) -> Option<u8> { Some(here).filter(|found| *found > 0) }
+}
+
+pub struct Marked {
+    pub seen: Option<()>,
 }
 
 impl PartialEq for Switch {

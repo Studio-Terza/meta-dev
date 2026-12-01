@@ -215,7 +215,7 @@ impl<'hook> Hub<'hook> {
 
     pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Attachment, Cut<Unopened>> {
         let held = self.remote(tape, branched.branch())?;
-        (held == Some(branched.head())).then_some(()).ok_or(Cut::Failed(Unopened::Unpushed(held)))?;
+        held.filter(|pushed| *pushed == branched.head()).ok_or(Cut::Failed(Unopened::Unpushed(held)))?;
         let first = self.first(tape, branched.head())?;
         first.spec().cloned().ok_or(Cut::Failed(Unopened::Unread(UnreadStep::Spec)))
     }

@@ -45,8 +45,8 @@ impl Fact for Budget {
 
 impl Hooks for TestBudget {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let skipped = Gate::of(&module.attrs).entered().xor(Some(()));
-        skipped.map_or_default(|()| {
+        let skipped = Gate::of(&module.attrs).skipped();
+        skipped.map_or_default(|_skipped| {
             let span = module.span();
             let outermost = (self.gated == 0).then(|| span.end().line - span.start().line + 1);
             self.test_lines += outermost.unwrap_or_default();
@@ -76,8 +76,8 @@ impl<'file> Lint<'file> for TestBudget {
 
     fn fact(self, source: &'file Source) -> Budget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
-        let shipped = source.gate().entered().filter(|()| source.place() == Place::Shipped);
-        Budget { lines, test_lines: shipped.map_or(lines, |()| self.test_lines) }
+        let shipped = source.gate().entered().filter(|_entered| source.place() == Place::Shipped);
+        Budget { lines, test_lines: shipped.map_or(lines, |_entered| self.test_lines) }
     }
 }
 

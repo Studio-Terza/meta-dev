@@ -26,9 +26,15 @@ use crate::workspace::Package;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
-    Statements(Option<()>),
+    Statements(Invoked),
     Substituted,
     Path,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Invoked {
+    Defining,
+    Calling,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +48,7 @@ enum State {
 pub(crate) struct Pausable<Lint> {
     lint: Lint,
     state: State,
-    skips: Option<()>,
+    reads: Reads,
 }
 
 #[derive(Debug)]
@@ -52,39 +58,45 @@ pub(crate) struct Walker<'file> {
 }
 
 impl Phase {
-    fn admitted(self, expanded: Expanded) -> Option<()> {
+    fn admitted(self, expanded: Expanded) -> Option<Expanded> {
         match (expanded, self) {
             (Expanded::Statements, Phase::Statements(_))
-            | (Expanded::Surface, Phase::Statements(None) | Phase::Substituted | Phase::Path)
-            | (Expanded::Path, Phase::Path) => Some(()),
+            | (Expanded::Surface, Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
+            | (Expanded::Path, Phase::Path) => Some(expanded),
             _ => None,
         }
     }
 }
 
+impl Invoked {
+    fn of(invocation: &Macro) -> Invoked {
+        Expansion::defining(invocation).map_or(Invoked::Calling, |_rules| Invoked::Defining)
+    }
+}
+
 impl<Walked> Pausable<Walked> {
     fn admitted(lint: Walked, reads: Reads, source: &Source) -> Pausable<Walked> {
-        let state = reads.admits(source).map_or(State::Off, |()| State::Awake);
-        Pausable { lint, state, skips: reads.skips() }
+        let state = reads.admits(source).map_or(State::Off, |_admitted| State::Awake);
+        Pausable { lint, state, reads }
     }
 
     fn woken(self) -> Option<Walked> {
-        self.active().map(|()| self.lint)
+        self.active().map(|_awake| self.lint)
     }
 
-    fn active(&self) -> Option<()> {
-        (self.state == State::Awake).then_some(())
+    fn active(&self) -> Option<State> {
+        Some(self.state).filter(|state| *state == State::Awake)
     }
 
     fn entered(&mut self, depth: usize, hook: impl FnOnce(&mut Walked) -> Descent) {
-        let over = self.active().map(|()| hook(&mut self.lint)).filter(|descent| *descent == Descent::Over);
+        let over = self.active().map(|_awake| hook(&mut self.lint)).filter(|descent| *descent == Descent::Over);
         self.state = over.map_or(self.state, |_| State::PausedAt(depth));
     }
 
     fn gated(&mut self, depth: usize, gate: Gate, hook: impl FnOnce(&mut Walked) -> Descent) {
-        let skipped = self.skips.and(Reads::skipped(gate)).and(self.active());
+        let skipped = self.reads.skipping(gate).and(self.active());
         match skipped {
-            Some(()) => self.state = State::PausedAt(depth),
+            Some(_awake) => self.state = State::PausedAt(depth),
             None => self.entered(depth, hook),
         }
     }
@@ -98,12 +110,15 @@ impl<Walked> Pausable<Walked> {
     }
 
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        self.active().map(|()| hook(&mut self.lint))
+        self.active().map(|_awake| hook(&mut self.lint))
     }
 
-    fn held(&mut self, depth: usize, wanted: Option<()>) {
-        let unwanted = self.active().and(wanted.xor(Some(())));
-        self.state = unwanted.map_or(self.state, |()| State::PausedAt(depth));
+    fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
+        let unwanted = match wanted {
+            Some(_wanted) => None,
+            None => self.active(),
+        };
+        self.state = unwanted.map_or(self.state, |_awake| State::PausedAt(depth));
     }
 }
 
@@ -168,7 +183,7 @@ macro_rules! lineup {
                 vec![$(<$kind as Lint<$life>>::HEADLINE),*]
             }
 
-            fn awake(&self) -> Option<()> {
+            fn awake(&self) -> Option<State> {
                 [$(self.$lint.active()),*].into_iter().flatten().next()
             }
 
@@ -193,7 +208,7 @@ macro_rules! lineup {
         }
 
         impl Chosen {
-            fn wanting(self, phase: Phase) -> Option<()> {
+            fn wanting(self, phase: Phase) -> Option<Expanded> {
                 [$(self.$lint.and_then(|choice| phase.admitted(choice))),*].into_iter().flatten().next()
             }
         }
@@ -224,7 +239,7 @@ macro_rules! walker {
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
                         each!(walker.lineup, $lints, entered(depth, |lint| Hooks::$hook(lint, node)));
-                        walker.lineup.awake().map_or_default(|()| visit::$visit(walker, node));
+                        walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
                         each!(walker.lineup, $lints, left(depth, |lint| Hooks::$left(lint, node)));
                     });
                 }
@@ -235,7 +250,7 @@ macro_rules! walker {
                     let gate = Gate::of(&node.attrs);
                     self.deeper(|walker, depth| {
                         each!(walker.lineup, $lints, gated(depth, gate, |lint| Hooks::$gated_hook(lint, node)));
-                        walker.lineup.awake().map_or_default(|()| visit::$gated_visit(walker, node));
+                        walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
                         each!(walker.lineup, $lints, left(depth, |lint| Hooks::$gated_left(lint, node)));
                     });
                 }
@@ -243,17 +258,16 @@ macro_rules! walker {
 
             fn visit_macro(&mut self, node: &'ast Macro) {
                 let chosen = self.lineup.chose(node);
-                let defining = Expansion::defining(node);
-                let statements = Phase::Statements(defining);
-                chosen.wanting(statements).map_or_default(|()| {
+                let statements = Phase::Statements(Invoked::of(node));
+                chosen.wanting(statements).map_or_default(|_wanted| {
                     let expansion = Expansion::of(node);
                     self.phased(chosen, statements, |walker| expansion.walk(walker));
                 });
-                chosen.wanting(Phase::Substituted).and(defining).map_or_default(|()| {
+                chosen.wanting(Phase::Substituted).and(Expansion::defining(node)).map_or_default(|_rules| {
                     let expansion = Expansion::substituted(node);
                     self.phased(chosen, Phase::Substituted, |walker| expansion.walk(walker));
                 });
-                chosen.wanting(Phase::Path).map_or_default(|()| {
+                chosen.wanting(Phase::Path).map_or_default(|_wanted| {
                     self.phased(chosen, Phase::Path, |walker| visit::visit_macro(walker, node));
                 });
             }

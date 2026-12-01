@@ -1,3 +1,4 @@
+use proc_macro2::Ident;
 use syn::{ItemFn, Macro};
 
 use crate::finding::Found;
@@ -13,15 +14,15 @@ impl NoFreeFns {
     const REQUIRED_FREE: [&'static str; 4] = ["test", "proc_macro", "proc_macro_derive", "proc_macro_attribute"];
     const FIX: &'static str = "make it an associated function or a method";
 
-    fn exempt(function: &ItemFn) -> Option<()> {
-        let main = (function.sig.ident == "main").then_some(());
+    fn required(function: &ItemFn) -> Option<&Ident> {
+        let main = Some(&function.sig.ident).filter(|name| *name == "main");
         main.or_else(|| {
             function
                 .attrs
                 .iter()
                 .filter_map(|attribute| attribute.path().segments.last())
                 .find(|segment| NoFreeFns::REQUIRED_FREE.iter().any(|required| segment.ident == required))
-                .map(|_| ())
+                .map(|segment| &segment.ident)
         })
     }
 }
@@ -29,8 +30,11 @@ impl NoFreeFns {
 impl Hooks for NoFreeFns {
     fn item_fn(&mut self, function: &ItemFn) -> Descent {
         let name = &function.sig.ident;
-        let free = NoFreeFns::exempt(function).xor(Some(()));
-        self.found.extend(free.map(|()| Found::spanned(name.span(), format_args!("fn {name}"), NoFreeFns::FIX)));
+        let free = match NoFreeFns::required(function) {
+            Some(_required) => None,
+            None => Some(name),
+        };
+        self.found.extend(free.map(|stray| Found::spanned(stray.span(), format_args!("fn {stray}"), NoFreeFns::FIX)));
         Descent::Into
     }
 
