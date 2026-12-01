@@ -11,23 +11,21 @@ doctest = false
 bench = false
 
 [dependencies]
-digest-ports = { path = "../digest-ports" }
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
-json-ports = { path = "../json-ports" }
+pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
-quote.workspace = true
-serde.workspace = true
+rayon = "1.12.0"
+rustc_lexer.workspace = true
 strum.workspace = true
 syn.workspace = true
 thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
-console-ports = { path = "../console-ports" }
-hex.workspace = true
-serde_json.workspace = true
-sha2.workspace = true
-rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata"] }
+design = { path = "../design" }
 test-failure = { path = "../test-failure" }
 
 [lints]
