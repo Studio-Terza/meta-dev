@@ -104,13 +104,16 @@ impl ExpressionFlow {
         arguments?.first().and_then(ExpressionFlow::assigned_local).cloned()
     }
 
-    fn dropped(statement: &Stmt, last: Option<&Stmt>) -> Option<()> {
+    fn dropped<'block>(statement: &'block Stmt, last: Option<&Stmt>) -> Option<&'block Stmt> {
         let semicolon = match statement {
             Stmt::Expr(Expr::If(_) | Expr::Match(_), semicolon) => Some(semicolon),
             _ => None,
         }?;
-        let inner = last.filter(|tail| std::ptr::eq(*tail, statement)).xor(Some(statement));
-        semicolon.map(|_| ()).or(inner.map(|_| ()))
+        let inner = match last {
+            Some(tail) if std::ptr::eq(tail, statement) => None,
+            Some(_) | None => Some(statement),
+        };
+        semicolon.map(|_semicolon| statement).or(inner)
     }
 }
 

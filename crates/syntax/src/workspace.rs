@@ -42,6 +42,12 @@ pub(crate) enum Needed {
     Tests,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Built {
+    Plain,
+    ProcMacro,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Stage {
     Expansion,
@@ -126,7 +132,7 @@ pub(crate) struct Package {
     manifest: Arc<Path>,
     features: Vec<Feature>,
     dependencies: Vec<Dependency>,
-    expanding: Option<()>,
+    built: Built,
     expands_with: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
@@ -162,7 +168,7 @@ impl Package {
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
-        let expanders = packages.iter().filter(|package| package.expanding.is_some());
+        let expanders = packages.iter().filter(|package| package.built == Built::ProcMacro);
         let expanded = expanders
             .flat_map(|package| package.expands_with.iter().chain([&package.name]))
             .any(|name| *name == self.name);
@@ -230,11 +236,13 @@ impl Workspace {
             .collect()
     }
 
-    fn target_root(folder: &Path, path: &Path) -> Option<()> {
+    fn target_root<'path>(folder: &Path, path: &'path Path) -> Option<&'path OsStr> {
         let parts: Vec<&OsStr> = path.strip_prefix(folder).ignoring(Ignored::Outside)?.iter().collect();
         match parts.as_slice() {
-            [file] => (Path::new(file).extension() == Some(OsStr::new(Workspace::SOURCE_EXTENSION))).then_some(()),
-            [_, main] => (*main == Workspace::MAIN).then_some(()),
+            [file] => {
+                Some(*file).filter(|root| Path::new(root).extension() == Some(OsStr::new(Workspace::SOURCE_EXTENSION)))
+            }
+            [_, main] => Some(*main).filter(|root| *root == Workspace::MAIN),
             _ => None,
         }
     }

@@ -375,7 +375,7 @@ impl<'text> Bodied<'text> {
             Ok(Line::Tabs) => ControlFlow::Continue(Scan { seen: scan.seen.tabbed(), ..scan }),
             Ok(Line::Text(read)) => ControlFlow::Continue(Scan { seen: scan.seen.texted(read), ..scan }),
             Ok(Line::End) => match scan.ends(awaited) {
-                Some(()) => {
+                Some(_delimiter) => {
                     ControlFlow::Break(Bodied { text: text.get(..scan.start).unwrap_or_default(), length: span.end })
                 }
                 None => ControlFlow::Continue(Scan { start: span.end, seen: Seen::Nothing }),
@@ -384,22 +384,22 @@ impl<'text> Bodied<'text> {
         });
         match walked {
             ControlFlow::Break(bodied) => Some(bodied),
-            ControlFlow::Continue(last) => (last.start < text.len())
-                .then_some(())
-                .and_then(|()| last.ends(awaited))
-                .map(|()| Bodied { text: text.get(..last.start).unwrap_or_default(), length: text.len() }),
+            ControlFlow::Continue(last) => Some(&last)
+                .filter(|unended| unended.start < text.len())
+                .and_then(|unended| unended.ends(awaited))
+                .map(|_delimiter| Bodied { text: text.get(..last.start).unwrap_or_default(), length: text.len() }),
         }
     }
 }
 
 impl Scan<'_> {
-    fn ends(&self, awaited: &Pending) -> Option<()> {
+    fn ends(&self, awaited: &Pending) -> Option<&str> {
         let line = match (self.seen, awaited.strip) {
             (Seen::Nothing, Strip::Tabs | Strip::Kept) | (Seen::Tabs, Strip::Tabs) => Some(""),
             (Seen::Text(text), Strip::Tabs | Strip::Kept) | (Seen::Indented(text), Strip::Tabs) => Some(text),
             (Seen::Tabs | Seen::Indented(_), Strip::Kept) => None,
         };
-        line.filter(|read| *read == awaited.delimiter).map(|_read| ())
+        line.filter(|read| *read == awaited.delimiter)
     }
 }
 

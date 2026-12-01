@@ -8,7 +8,7 @@ use toml_ports::{Document, Key, Switch, Table, Value};
 use variant_ports::Enumerated;
 
 use super::{
-    CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Needed, Package, Read, Requires, Section, Target,
+    Built, CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Needed, Package, Read, Requires, Section, Target,
     Workspace,
 };
 use crate::failure::Failure;
@@ -65,7 +65,7 @@ impl Workspace {
             manifest: tree.shown(manifest),
             features: Workspace::features(table),
             dependencies: Workspace::dependencies(table),
-            expanding: Workspace::expanding(table),
+            built: Workspace::built(table),
             expands_with: Workspace::local(table, Requires::Dependencies),
             unopted: Workspace::unopted(tree, Read { directory: &directory, named }, table),
             declared: Workspace::declared(&directory, table),
@@ -78,10 +78,12 @@ impl Workspace {
         value.table().and_then(|table| table.get(key)).and_then(Value::text)
     }
 
-    fn expanding(table: Table<'_, '_>) -> Option<()> {
+    fn built(table: Table<'_, '_>) -> Built {
         let library = table.get(Section::Lib.key()).and_then(Value::table);
-        let switched = library.and_then(|lib| lib.get(Workspace::PROC_MACRO)).and_then(Value::switch);
-        switched.filter(|switch| *switch == Switch::On).map(|_| ())
+        match library.and_then(|lib| lib.get(Workspace::PROC_MACRO)).and_then(Value::switch) {
+            Some(Switch::On) => Built::ProcMacro,
+            Some(Switch::Off) | None => Built::Plain,
+        }
     }
 
     fn listing<'value>(table: Table<'value, '_>, section: Requires) -> Vec<Listing<'value>> {

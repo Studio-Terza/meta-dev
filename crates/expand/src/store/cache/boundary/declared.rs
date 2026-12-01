@@ -56,10 +56,10 @@ impl<Name> AsRef<Name> for Described<Name> {
 
 impl Nullable {
     #[must_use]
-    pub fn possible(self) -> Option<()> {
+    pub fn possible(self) -> Option<Nullable> {
         match self {
             Nullable::Never => None,
-            Nullable::Possible => Some(()),
+            Nullable::Possible => Some(self),
         }
     }
 }

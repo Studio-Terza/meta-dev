@@ -19,9 +19,9 @@ pub(crate) enum Expanded {
     Nothing,
 }
 
-impl From<Option<()>> for Descent {
-    fn from(entered: Option<()>) -> Descent {
-        entered.map_or(Descent::Over, |()| Descent::Into)
+impl<Entered> From<Option<Entered>> for Descent {
+    fn from(entered: Option<Entered>) -> Descent {
+        entered.map_or(Descent::Over, |_entered| Descent::Into)
     }
 }
 

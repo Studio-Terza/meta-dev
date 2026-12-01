@@ -43,9 +43,9 @@ impl Measured {
 
     pub fn settled(self) -> Result<Snapshot, ReleaseFailures> {
         let Measured { snapshot, mut failures } = self;
-        match failures.first().map(|_first| ()) {
+        match failures.first() {
             None => Ok(snapshot),
-            Some(()) => Err(ReleaseFailures { first: failures.remove(0), rest: failures }),
+            Some(_first) => Err(ReleaseFailures { first: failures.remove(0), rest: failures }),
         }
     }
 }

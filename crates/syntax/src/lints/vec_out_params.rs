@@ -14,10 +14,10 @@ pub(crate) struct VecOutParams {
 impl VecOutParams {
     const FIX: &'static str = "give the collection a type that owns its rules";
 
-    fn vec_out(parameter: &Type) -> Option<()> {
+    fn vec_out(parameter: &Type) -> Option<&syn::PathSegment> {
         match parameter {
             Type::Reference(reference) => {
-                reference.mutability.and_then(|_| VecOutParams::last_named(&reference.elem, "Vec")).map(|_| ())
+                reference.mutability.and_then(|_| VecOutParams::last_named(&reference.elem, "Vec"))
             }
             Type::Path(_) => VecOutParams::last_named(parameter, "Option")
                 .and_then(|option| match &option.arguments {

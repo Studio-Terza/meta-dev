@@ -226,6 +226,6 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Some(())", "b Some(\"i64\") None", "c None Some(())"],
+        &["a Some(\"::std::string::String\") Some(Possible)", "b Some(\"i64\") None", "c None Some(Possible)"],
     )
 }

@@ -33,7 +33,7 @@ pub(crate) struct PublicApiTests<'file> {
     hidden: usize,
 }
 
-impl PublicApiTests<'_> {
+impl<'file> PublicApiTests<'file> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
     const SOURCE_DIRECTORY: &'static str = "src";
@@ -48,27 +48,35 @@ impl PublicApiTests<'_> {
         ApiFact::Found(found.in_file(PublicApiTests::HEADLINE, self.source.shown()))
     }
 
-    fn shipped(&self) -> Option<()> {
-        (self.source.place() == Place::Shipped).then_some(())
+    fn shipped(&self) -> Option<Place> {
+        Some(self.source.place()).filter(|place| *place == Place::Shipped)
     }
 
-    fn seen(&self) -> Option<()> {
-        (self.hidden == 0).then_some(())
+    fn unshipped(&self) -> Option<Place> {
+        Some(self.source.place()).filter(|place| *place != Place::Shipped)
     }
 
-    fn walked(&mut self, attributes: &[Attribute], line: usize) -> Option<()> {
-        let skipped = self.shipped().and_then(|()| Gate::of(attributes).entered().xor(Some(())));
-        skipped.map_or_default(|()| self.in_source(line));
-        skipped.xor(Some(()))
+    fn seen(&self) -> Option<&'file Source> {
+        (self.hidden == 0).then_some(self.source)
     }
 
-    fn entered(&mut self, attributes: &[Attribute], line: usize) -> Option<()> {
-        let walked = self.seen().and_then(|()| self.walked(attributes, line));
+    fn walked(&mut self, attributes: &[Attribute], line: usize) -> Option<Gate> {
+        let gate = Gate::of(attributes);
+        let skipped = self.shipped().and_then(|_shipped| gate.skipped());
+        skipped.map_or_default(|_skipped| self.in_source(line));
+        match skipped {
+            Some(_skipped) => None,
+            None => Some(gate),
+        }
+    }
+
+    fn entered(&mut self, attributes: &[Attribute], line: usize) -> Option<Gate> {
+        let walked = self.seen().and_then(|_seen| self.walked(attributes, line));
         self.hidden += usize::from(walked.is_none());
         walked
     }
 
-    fn left(&mut self) -> Option<()> {
+    fn left(&mut self) -> Option<&'file Source> {
         let shown = self.seen();
         self.hidden = self.hidden.saturating_sub(1);
         shown
@@ -93,23 +101,23 @@ impl PublicApiTests<'_> {
     fn emitter(definition: &ItemMacro) -> Option<ApiFact> {
         let name = definition.ident.as_ref()?;
         Expansion::defining(&definition.mac)?;
-        let tested = TestMark::written(definition.mac.tokens.clone()).iter().find_map(TestMark::on).map(|_| ());
-        tested.map(|()| ApiFact::Emitter(name.to_string()))
+        let tested = TestMark::written(definition.mac.tokens.clone()).iter().find_map(TestMark::on).cloned();
+        tested.map(|_mark| ApiFact::Emitter(name.to_string()))
     }
 }
 
 impl Hooks for PublicApiTests<'_> {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
         let walked = self.entered(&module.attrs, module.ident.span().start().line);
-        walked.map_or_default(|()| {
-            self.shipped().xor(Some(())).map_or_default(|()| self.reached(module));
+        walked.map_or_default(|_walked| {
+            self.unshipped().map_or_default(|_unshipped| self.reached(module));
             self.inline.push(module.ident.to_string());
         });
         Descent::Into
     }
 
     fn left_item_mod(&mut self, _: &ItemMod) {
-        self.left().map_or_default(|()| {
+        self.left().map_or_default(|_shown| {
             self.inline.pop();
         });
     }
@@ -150,16 +158,16 @@ impl Hooks for PublicApiTests<'_> {
     }
 
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
-        let called = self.seen().and(self.shipped()).and(Expansion::defining(invocation).xor(Some(())));
+        let called = self.seen().and(self.shipped()).and(Expansion::calling(invocation));
         let line = invocation.bang_token.span.start().line;
-        let marked = called
-            .and_then(|()| TestMark::written(invocation.tokens.clone()).iter().find_map(TestMark::on).map(|_| ()));
+        let marked =
+            called.and_then(|call| TestMark::written(call.tokens.clone()).iter().find_map(TestMark::on).cloned());
         let invoked = called.and(invocation.path.get_ident()).map(|name| ApiFact::Invoked {
             name: name.to_string(),
             path: Arc::clone(self.source.shown()),
             line,
         });
-        let fact = marked.map_or(invoked, |()| Some(self.found_in_source(line)));
+        let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
         self.facts.extend(fact);
         Expanded::Nothing
     }

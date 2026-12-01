@@ -85,12 +85,14 @@ impl<'file> Lint<'file> for PortModel<'file> {
     type Fact = ForeignFacts;
 
     fn new(source: &'file Source) -> PortModel<'file> {
-        let shipped = (source.place() == Place::Shipped).then_some(());
-        let foreign = shipped.map_or_default(|()| {
-            let dependencies = source.package().dependencies().iter();
-            let needed = dependencies.filter(|dependency| dependency.needed() == Needed::Shipped);
-            needed.map(|dependency| dependency.name().to_owned()).collect()
-        });
+        let foreign = match source.place() {
+            Place::Shipped => {
+                let dependencies = source.package().dependencies().iter();
+                let needed = dependencies.filter(|dependency| dependency.needed() == Needed::Shipped);
+                needed.map(|dependency| dependency.name().to_owned()).collect()
+            }
+            Place::Tests | Place::Elsewhere => BTreeSet::new(),
+        };
         PortModel { source, foreign, named: BTreeSet::new(), leaked: Vec::new() }
     }
 

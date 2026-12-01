@@ -54,7 +54,7 @@ impl RealAdapters<'_> {
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
     fn doubled(&self, item: &ItemImpl) -> Option<AdapterFact> {
-        (self.source.place() == Place::Tests).then_some(())?;
+        Some(self.source.place()).filter(|place| *place == Place::Tests)?;
         let (_negated, trait_path, _for) = item.trait_.as_ref()?;
         let last = trait_path.segments.last().map(|segment| &segment.ident)?;
         let written = match trait_path.segments.first().map(|segment| &segment.ident) {
@@ -83,11 +83,11 @@ impl RealAdapters<'_> {
     fn named(&self, first: Option<&Ident>, name: &Ident) -> Option<AdapterFact> {
         let crate_name = first?.to_string();
         let admitted = match &self.admitted {
-            Admitted::Everything => Some(()),
-            Admitted::Own(own) => (*own == crate_name).then_some(()),
-            Admitted::Nothing => None,
+            Admitted::Everything => true,
+            Admitted::Own(own) => *own == crate_name,
+            Admitted::Nothing => false,
         };
-        admitted.xor(Some(())).map(|()| AdapterFact::Named {
+        (!admitted).then(|| AdapterFact::Named {
             crate_name,
             name: name.to_string(),
             path: Arc::clone(self.source.shown()),
@@ -98,7 +98,7 @@ impl RealAdapters<'_> {
 
 impl Hooks for RealAdapters<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let real = self.source.ported().and_then(|()| RealAdapters::marked(item));
+        let real = self.source.ported().and_then(|_ported| RealAdapters::marked(item));
         let fact = real.map(|adapter| AdapterFact::Real {
             crate_name: self.source.package().crate_name(),
             name: adapter.to_string(),
@@ -115,7 +115,8 @@ impl Hooks for RealAdapters<'_> {
             attribute.path().segments.last().is_some_and(|segment| segment.ident == RealAdapters::PORT)
         });
         let filled = ported.then(|| format!("{declared}{}", RealAdapters::FILLER));
-        let ports = self.source.ported().map(|()| [Some(declared), filled].into_iter().flatten()).into_iter().flatten();
+        let ports =
+            self.source.ported().map(|_ported| [Some(declared), filled].into_iter().flatten()).into_iter().flatten();
         self.facts.extend(ports.map(|name| AdapterFact::Port { crate_name: crate_name.clone(), name }));
         Descent::Into
     }
@@ -156,7 +157,7 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
 
     fn new(source: &'file Source) -> RealAdapters<'file> {
         let admitted = match (source.binary_root(), source.place()) {
-            (Some(()), _) => Admitted::Everything,
+            (Some(_main), _) => Admitted::Everything,
             (None, Place::Tests) => Admitted::Own(source.package().crate_name()),
             (None, Place::Shipped | Place::Elsewhere) => Admitted::Nothing,
         };

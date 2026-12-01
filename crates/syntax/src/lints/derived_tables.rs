@@ -1,5 +1,5 @@
 use syn::spanned::Spanned;
-use syn::{Arm, Expr, ImplItemConst, ItemConst, Lit, Pat, Path};
+use syn::{Arm, Expr, ExprLit, ImplItemConst, ItemConst, Lit, Pat, Path};
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Hooks};
@@ -58,9 +58,9 @@ impl Variant {
 impl DerivedTables {
     const FIX: &'static str = "derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum";
 
-    fn spelled(expr: &Expr) -> Option<()> {
+    fn spelled(expr: &Expr) -> Option<&ExprLit> {
         match expr {
-            Expr::Lit(literal) => (!matches!(literal.lit, Lit::Bool(_))).then_some(()),
+            Expr::Lit(literal) => Some(literal).filter(|spelling| !matches!(spelling.lit, Lit::Bool(_))),
             _ => None,
         }
     }
@@ -82,8 +82,8 @@ impl DerivedTables {
     }
 
     fn arm(arm: &Arm) -> Option<Vec<Variant>> {
-        let unguarded = arm.guard.is_none().then_some(());
-        unguarded.and_then(|()| DerivedTables::spelled(&arm.body)).and_then(|()| Variant::matched(&arm.pat))
+        let unguarded = Some(arm).filter(|candidate| candidate.guard.is_none());
+        unguarded.and_then(|plain| DerivedTables::spelled(&plain.body)).and_then(|_spelling| Variant::matched(&arm.pat))
     }
 
     fn kept(expr: &Expr) -> Option<Found> {

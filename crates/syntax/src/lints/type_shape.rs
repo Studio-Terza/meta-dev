@@ -1,8 +1,8 @@
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Field, FnArg, GenericArgument, ItemEnum, ItemImpl, ItemStruct, ItemType, Macro, PathArguments, ReturnType,
-    Signature, Type, TypePath, TypeTuple,
+    Field, FnArg, GenericArgument, ItemEnum, ItemImpl, ItemStruct, ItemType, Macro, PathArguments, PathSegment,
+    ReturnType, Signature, Type, TypePath, TypeTuple,
 };
 
 use crate::finding::Found;
@@ -56,7 +56,7 @@ impl<'ast> Visit<'ast> for Shapes {
                 GenericArgument::Type(error) => TypeShape::last_named(error, "String"),
                 _ => None,
             });
-        self.0.extend(error.map(|()| Shape::STRING_ERROR));
+        self.0.extend(error.map(|_string| Shape::STRING_ERROR));
         visit::visit_type_path(self, path);
     }
 }
@@ -77,17 +77,16 @@ impl TypeShape {
         let listed: Vec<&Field> = fields.collect();
         let flags = listed.iter().filter_map(|field| {
             let span = field.ident.as_ref().map_or_else(|| field.ty.span(), syn::Ident::span);
-            TypeShape::last_named(&field.ty, "bool").map(|()| Found::spanned(span, "bool field", TypeShape::BOOL_FIX))
+            TypeShape::last_named(&field.ty, "bool")
+                .map(|_flag| Found::spanned(span, "bool field", TypeShape::BOOL_FIX))
         });
         self.found.extend(flags);
         self.rooted(listed.into_iter().map(|field| &field.ty))
     }
 
-    fn last_named(ty: &Type, name: &str) -> Option<()> {
+    fn last_named<'ty>(ty: &'ty Type, name: &str) -> Option<&'ty PathSegment> {
         match ty {
-            Type::Path(TypePath { path, .. }) => {
-                path.segments.last().filter(|segment| segment.ident == name).map(|_| ())
-            }
+            Type::Path(TypePath { path, .. }) => path.segments.last().filter(|segment| segment.ident == name),
             _ => None,
         }
     }
