@@ -133,9 +133,10 @@ impl<'file> Walker<'file> {
     }
 
     fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
-        self.depth += 1;
+        let outer = self.depth;
+        self.depth = outer + 1;
         walk(self, self.depth);
-        self.depth -= 1;
+        self.depth = outer;
     }
 }
 
