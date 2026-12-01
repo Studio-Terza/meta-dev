@@ -35,11 +35,10 @@ impl Transcript {
         Ok(Disk.read_text(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE))?.as_ref().to_owned())
     }
 
-    fn read(&self, cursor: Cursor) -> Result<Read, Failed> {
-        let scratch = TempDir::new()?;
-        let directory = scratch.path().join(DIRECTORY);
+    fn read(&self, scratch: &Path, cursor: Cursor) -> Result<Read, Failed> {
+        let directory = scratch.join(DIRECTORY);
         Disk.create_directories(&directory)?;
-        Disk.append(&directory.join(SESSION), &Bytes::from(&self.0))?;
+        Disk.write(&directory.join(SESSION), Bytes::from(&self.0))?;
         let run = Run::root();
         let port = run.port(ClaudeCodeDir::new(Disk, directory));
         let sessions = Transcripts::sessions(&port)?;
@@ -93,7 +92,8 @@ impl Transcript {
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let read = Transcript(Transcript::fixture()?).read(Cursor::default())?;
+    let scratch = TempDir::new()?;
+    let read = Transcript(Transcript::fixture()?).read(scratch.path(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
@@ -103,9 +103,10 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
     let lines: Vec<String> = KeptLines::from(Transcript::fixture()?.as_str()).into_iter().take(4).collect();
     let text = lines.concat();
+    let scratch = TempDir::new()?;
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Transcript(text.chars().take(cut).collect()).read(Cursor::default())?;
-        let second = Transcript(text.clone()).read(first.cursor())?;
+        let first = Transcript(text.chars().take(cut).collect()).read(scratch.path(), Cursor::default())?;
+        let second = Transcript(text.clone()).read(scratch.path(), first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
@@ -118,7 +119,8 @@ proptest! {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!("{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n");
-        let shown = |text: String| Transcript(text).read(Cursor::default()).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
+        let scratch = TempDir::new()?;
+        let shown = |text: String| Transcript(text).read(scratch.path(), Cursor::default()).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
         prop_assert_eq!(shown(unknown), Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]));
         prop_assert_eq!(shown(blocked), Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()]));
         prop_assert_eq!(Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), Some(instant));
