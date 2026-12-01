@@ -161,6 +161,7 @@ shell "xargs -I {} sed -i 's/a/b/' {}": Ok(Plain { unruled: [], edits: [Edited {
 shell "bash -c 'cd a && echo b > c'": Ok(Plain { unruled: [], edits: [Edited { edit: Wrote(Target { text: "c", parts: [Text("c")] }), directory: Changed([Target { text: "a", parts: [Text("a")] }]) }], merges: [], named: [] })
 shell "bash -c 'for f in a; do echo; done'": Err(Unreadable { span: "for" })
 shell "sh script.sh": Ok(Plain { unruled: [], edits: [], merges: [], named: [] })
+shell "bash run.sh 'rm $X'": Ok(Plain { unruled: [], edits: [], merges: [], named: [] })
 shell "echo a & echo b": Err(Unreadable { span: "&" })
 shell "echo a |& cat": Err(Unreadable { span: "|&" })
 shell "[[ -e x ]] && rm x": Err(Unreadable { span: "[[" })

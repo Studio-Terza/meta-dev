@@ -166,6 +166,7 @@ shell = [
     "bash -c 'cd a && echo b > c'",
     "bash -c 'for f in a; do echo; done'",
     "sh script.sh",
+    "bash run.sh 'rm $X'",
     "echo a & echo b",
     "echo a |& cat",
     "[[ -e x ]] && rm x",
