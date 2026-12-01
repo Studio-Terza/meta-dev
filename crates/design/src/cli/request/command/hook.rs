@@ -8,7 +8,6 @@ mod unroll;
 
 use console_ports::Heard;
 use file_ports::Files;
-use newtype::Enumerated;
 use store_ports::Store;
 
 use super::Ground;
@@ -24,7 +23,7 @@ use unroll::Running;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hooked {
-    Settings,
+    Install,
     On(HookEvent),
 }
 
@@ -37,7 +36,7 @@ impl Hooked {
     ) -> Result<Uttered, Failure> {
         let input = || heard.cloned().ok_or(Failure::Usage);
         match self {
-            Hooked::Settings => Settings::listed(HookEvent::VARIANTS, &Settings::harness(ground, tape)?).written(),
+            Hooked::Install => Settings::installed(ground, tape),
             Hooked::On(HookEvent::Stop) => Stopping::heard(input()?)?.answered(ground, tape)?.uttered(),
             Hooked::On(HookEvent::SubagentStop) => Finishing::heard(input()?)?.answered(ground, tape)?.uttered(),
             Hooked::On(HookEvent::PreToolUse) => Running::heard(input()?)?.answered(ground, tape)?.uttered(),
