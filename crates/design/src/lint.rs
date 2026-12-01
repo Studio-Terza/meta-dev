@@ -20,6 +20,7 @@ pub struct Lint {
 impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
+    const SMELLS: &'static str = "--smells";
     const CURRENT: &'static str = ".";
 
     #[must_use]
@@ -32,9 +33,13 @@ impl Lint {
 
     pub fn from_args(arguments: impl IntoIterator<Item = OsString>) -> Lint {
         let given: Vec<OsString> = arguments.into_iter().collect();
-        let shown = given.iter().find(|argument| *argument == Lint::TIMINGS).map_or(Shown::Gate, |_| Shown::Timings);
-        let named: Vec<PathBuf> =
-            given.iter().filter(|argument| *argument != Lint::TIMINGS).map(PathBuf::from).collect();
+        let flag = |argument: &OsString| match argument.to_str() {
+            Some(Lint::TIMINGS) => Some(Shown::Timings),
+            Some(Lint::SMELLS) => Some(Shown::Smells),
+            Some(_) | None => None,
+        };
+        let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
+        let named: Vec<PathBuf> = given.iter().filter(|argument| flag(argument).is_none()).map(PathBuf::from).collect();
         let roots = match named.first() {
             Some(_) => named,
             None => vec![PathBuf::from(Lint::CURRENT)],
@@ -49,7 +54,7 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        match Judged::read(files, working, &self.roots).written(self.shown, out, err) {
+        match Judged::read(files, working, &self.roots, self.shown).written(self.shown, out, err) {
             Ok(verdict) => verdict,
             Err(failure) => {
                 writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);

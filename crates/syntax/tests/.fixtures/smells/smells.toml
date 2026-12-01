@@ -5,19 +5,36 @@ path = "src/held.rs"
 item = "Held"
 
 [[smell]]
-owner = "5434952e-0000-4000-8000-000000000001"
+owner = "f434952e-0000-4000-8000-000000000001"
+words = "the shape trait is sus"
+path = "src/held.rs"
+item = "Shape"
+
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000002"
+words = "this file is a mess"
+path = "src/held.rs"
+
+[[smell]]
+owner = "f434952e-0000-4000-8000-000000000003"
 words = "a newtype over a byte is sus"
 path = "src/plain.rs"
 item = "Plain"
 
 [[smell]]
-owner = "5434952e-0000-4000-8000-000000000002"
+owner = "5434952e-0000-4000-8000-000000000004"
+words = "the missing thing smells"
+path = "src/plain.rs"
+item = "Missing"
+
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000005"
 words = "this module should go"
 path = "src/gone.rs"
 item = "Gone"
 
 [[smell]]
-owner = "5434952e-0000-4000-8000-000000000003"
+owner = "5434952e-0000-4000-8000-000000000006"
 words = "tests duping prod flow"
 path = "src/lib.rs"
 item = "whole"

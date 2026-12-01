@@ -38,15 +38,16 @@ pub enum Verdict {
 pub enum Shown {
     Gate,
     Timings,
+    Smells,
 }
 
 impl Judged {
-    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf]) -> Judged {
+    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf], shown: Shown) -> Judged {
         let run = || {
             let mut judged = Judged::default();
-            let whole = judged
-                .spent
-                .timed(Stage::Run, || Judged::total(roots.iter().map(|root| Judged::tree(files, working, root))));
+            let whole = judged.spent.timed(Stage::Run, || {
+                Judged::total(roots.iter().map(|root| Judged::tree(files, working, root, shown)))
+            });
             judged.joined(whole)
         };
         match Pool::installed(run) {
@@ -59,7 +60,7 @@ impl Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
 
-    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path) -> Judged {
+    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path, shown: Shown) -> Judged {
         let mut spent = Spent::default();
         let found = spent.timed(Stage::Find, || {
             Tree::read(files, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
@@ -71,9 +72,11 @@ impl Judged {
                     Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
-                let (smelled, unread) = match Smells::read(files, &tree) {
-                    Ok(smells) => (smells.judged(&tree, &findings), None),
-                    Err(failure) => (Vec::new(), Some(failure)),
+                let asked = Some(shown).filter(|wanted| *wanted == Shown::Smells);
+                let (smelled, unread) = match asked.map(|_smells| Smells::read(files, &tree)) {
+                    Some(Ok(smells)) => (smells.judged(&tree, &findings), None),
+                    Some(Err(failure)) => (Vec::new(), Some(failure)),
+                    None => (Vec::new(), None),
                 };
                 let failures = unparsed.into_iter().chain(unread).collect();
                 Judged { failures, findings, budget, smelled, spent: spent.joined(reading) }
@@ -99,7 +102,7 @@ impl Judged {
         smelled.iter().try_for_each(|smell| writeln!(out, "{smell}"))?;
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate => Ok(decided),
+            Shown::Gate | Shown::Smells => Ok(decided),
         }
     }
 }
