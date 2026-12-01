@@ -1738,7 +1738,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 ## a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, and the lead and unbriefed agents pass
 $ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt && cargo test 2>/dev/null | tail -3"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/tmp/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/wt/a /w/old/x"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/old/x is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
@@ -1746,7 +1746,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt/../wt-other && git status"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/wt-other is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/tmp\""},"tool_name":"Bash"}
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/$HARNESS\""},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: tmp is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls ~/x $UNSET/y"},"tool_name":"Bash"}

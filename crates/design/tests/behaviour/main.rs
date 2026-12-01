@@ -152,7 +152,12 @@ impl Home {
 
     fn heard(&self, step: &Step) -> String {
         let root = OsString::from(self.root());
-        let named = [("HOME", root.clone()), ("PWD", root), ("SLUG", OsString::from(self.slug()))];
+        let named = [
+            ("HOME", root.clone()),
+            ("PWD", root),
+            ("SLUG", OsString::from(self.slug())),
+            ("HARNESS", OsString::from(HARNESS)),
+        ];
         let environment: Variables = named
             .map(|(name, value)| (OsString::from(name), value))
             .into_iter()

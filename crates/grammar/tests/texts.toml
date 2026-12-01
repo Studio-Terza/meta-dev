@@ -211,7 +211,7 @@ shell = [
     "bash -c 'gh pr merge 3' && echo \"$(gh pr merge 4)\"",
     "ls | xargs gh pr merge",
     "echo gh pr merge 5; gh pr view 6; gh pr checks merge 7",
-    "cd /w/wt && cargo test --manifest-path=/x/Cargo.toml 2>/tmp/err.txt | tee ~/log",
+    "cd /w/wt && cargo test --manifest-path=/x/Cargo.toml 2>/t/err.txt | tee ~/log",
     "R=/w/wt; ls $R/src \"$HOME/x\" ./rel ../up https://h/p",
     "/bin/ls /etc && bash -c 'cat /etc/hosts'",
 ]

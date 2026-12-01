@@ -1599,7 +1599,7 @@ input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUs
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/tmp/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}'
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
@@ -1611,7 +1611,7 @@ input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUs
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/tmp\""},"tool_name":"Bash"}'
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/$HARNESS\""},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
