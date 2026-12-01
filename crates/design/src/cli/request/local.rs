@@ -11,17 +11,17 @@ use super::ignored::Ignored;
 
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct Local {
-    repository: Option<Repository>,
-    checkout: Option<Rooted>,
-    queue: Option<Rooted>,
-    specs: Option<Rooted>,
+    pub repository: Option<Repository>,
+    pub checkout: Option<Rooted>,
+    pub queue: Option<Rooted>,
+    pub specs: Option<Rooted>,
 }
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(try_from = "String")]
 pub struct Repository {
-    owner: String,
-    name: String,
+    pub owner: String,
+    pub name: String,
 }
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -39,32 +39,6 @@ impl Local {
     pub fn read(text: &str) -> Result<Local, TomlFailure> {
         Toml::read(text)
     }
-
-    pub fn repository(&self) -> Option<&Repository> {
-        self.repository.as_ref()
-    }
-
-    pub fn checkout(&self) -> Option<&Rooted> {
-        self.checkout.as_ref()
-    }
-
-    pub fn queue(&self) -> Option<&Rooted> {
-        self.queue.as_ref()
-    }
-
-    pub fn specs(&self) -> Option<&Rooted> {
-        self.specs.as_ref()
-    }
-}
-
-impl Repository {
-    pub fn owner(&self) -> &str {
-        &self.owner
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
 }
 
 impl TryFrom<String> for Repository {
@@ -72,7 +46,7 @@ impl TryFrom<String> for Repository {
 
     fn try_from(text: String) -> Result<Repository, Unrepositoried> {
         let read = RepositoryName::read(&text).ok_or(Unrepositoried)?;
-        Ok(Repository { owner: read.owner().to_owned(), name: read.name().to_owned() })
+        Ok(Repository { owner: read.owner.to_owned(), name: read.name.to_owned() })
     }
 }
 

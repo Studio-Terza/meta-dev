@@ -1,7 +1,10 @@
 use crate::{Decode, Encode};
 
-#[derive(Debug)]
-pub struct Json;
+#[derive(Clone, Copy, Debug)]
+pub enum Json {
+    Compact,
+    Pretty,
+}
 
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
@@ -17,11 +20,10 @@ impl Json {
         serde_json::Deserializer::from_str(text).into_iter().next().map(|read| read.map_err(JsonFailure::from))
     }
 
-    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, JsonFailure> {
-        Ok(serde_json::to_string(value)?)
-    }
-
-    pub fn pretty<Written: Encode + ?Sized>(value: &Written) -> Result<String, JsonFailure> {
-        Ok(serde_json::to_string_pretty(value)?)
+    pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<String, JsonFailure> {
+        Ok(match self {
+            Json::Compact => serde_json::to_string(value)?,
+            Json::Pretty => serde_json::to_string_pretty(value)?,
+        })
     }
 }

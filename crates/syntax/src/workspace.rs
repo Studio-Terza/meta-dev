@@ -138,6 +138,12 @@ pub(crate) struct Package {
     declared: Vec<Target>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Listed {
+    Features,
+    Unopted,
+}
+
 impl Package {
     pub(crate) fn directory(&self) -> &Path {
         &self.directory
@@ -155,16 +161,15 @@ impl Package {
         &self.manifest
     }
 
-    pub(crate) fn features(&self) -> &[Feature] {
-        &self.features
-    }
-
     pub(crate) fn dependencies(&self) -> &[Dependency] {
         &self.dependencies
     }
 
-    pub(crate) fn unopted(&self) -> &[Feature] {
-        &self.unopted
+    pub(crate) fn listed(&self, listed: Listed) -> &[Feature] {
+        match listed {
+            Listed::Features => &self.features,
+            Listed::Unopted => &self.unopted,
+        }
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {

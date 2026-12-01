@@ -156,10 +156,16 @@ impl Words {
                 Ok(separated) => separated.barely(lexer, closer),
                 Err(unreadable) => ControlFlow::Break(Err(unreadable)),
             },
-            Lexeme::Newline => match self.worded().separated() {
-                Ok(separated) => separated.bodied(lexer, closer),
-                Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-            },
+            Lexeme::Newline => {
+                let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
+                match self.worded().separated().and_then(|separated| separated.bodied(rest)) {
+                    Ok(feeding) => {
+                        lexer.bump(feeding.length);
+                        Words { read: feeding.read, ..Words::default() }.barely(lexer, closer)
+                    }
+                    Err(unreadable) => ControlFlow::Break(Err(unreadable)),
+                }
+            }
             Lexeme::Input => self.worded().redirected(Redirect::Input, lexer, closer),
             Lexeme::Output => self.worded().redirected(Redirect::Output, lexer, closer),
             Lexeme::Heredoc => self.worded().redirected(Redirect::Heredoc(Strip::Kept), lexer, closer),
@@ -290,7 +296,8 @@ impl Words {
             (None, _) => Words { read, simple, word: None, redirect, pending },
             (Some(_input), Some(Redirect::Input)) => Words { read, simple, word: None, redirect: None, pending },
             (Some(target), Some(Redirect::Output)) => {
-                Words { read, simple: simple.writing(target), word: None, redirect: None, pending }
+                let written = simple.written.into_iter().chain([target]).collect();
+                Words { read, simple: Simple { written, ..simple }, word: None, redirect: None, pending }
             }
             (Some(delimiter), Some(Redirect::Heredoc(strip))) => {
                 let awaited = Pending {
@@ -309,7 +316,8 @@ impl Words {
                 }
             }
             (Some(argument), None) => {
-                Words { read, simple: simple.worded(argument), word: None, redirect: None, pending }
+                let words = simple.words.into_iter().chain([argument]).collect();
+                Words { read, simple: Simple { words, ..simple }, word: None, redirect: None, pending }
             }
         }
     }
@@ -317,7 +325,10 @@ impl Words {
     fn separated(self) -> Result<Words, Unreadable> {
         let Words { read, simple, word, redirect, pending } = self;
         let unaimed = redirect.map(|_pending| Unreadable { span: Words::UNAIMED.to_owned() });
-        let keyword = simple.keyword().map(|head| Unreadable { span: head.text.clone() });
+        let keyword = simple
+            .head()
+            .filter(|head| head.quoting == Quoting::Plain && Whole::exactly(&head.text) == Some([Spelling::Keyword]))
+            .map(|head| Unreadable { span: head.text.clone() });
         unaimed.or(keyword).map_or(Ok(()), Err)?;
         let kept = read.into_iter().chain([simple]).collect();
         Ok(Words { read: kept, simple: Simple::default(), word, redirect: None, pending })
@@ -331,21 +342,9 @@ impl Words {
         }
     }
 
-    fn bodied<'text>(
-        self,
-        mut lexer: Lexer<'text, Lexeme<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
-        let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
+    fn bodied(self, rest: &str) -> Result<Feeding, Unreadable> {
         let Words { read, pending, .. } = self;
-        let fed = pending.iter().try_fold(Feeding { read, length: 0 }, |feeding, awaited| feeding.fed(awaited, rest));
-        match fed {
-            Ok(feeding) => {
-                lexer.bump(feeding.length);
-                Words { read: feeding.read, ..Words::default() }.barely(lexer, closer)
-            }
-            Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-        }
+        pending.iter().try_fold(Feeding { read, length: 0 }, |feeding, awaited| feeding.fed(awaited, rest))
     }
 }
 
@@ -458,14 +457,6 @@ impl<'text> Data<'text> {
 }
 
 impl Simple {
-    fn writing(self, target: Word) -> Simple {
-        Simple { written: self.written.into_iter().chain([target]).collect(), ..self }
-    }
-
-    fn worded(self, argument: Word) -> Simple {
-        Simple { words: self.words.into_iter().chain([argument]).collect(), ..self }
-    }
-
     fn scripted(self, script: Vec<Simple>) -> Simple {
         Simple { scripts: self.scripts.into_iter().chain([script]).collect(), ..self }
     }
@@ -476,11 +467,6 @@ impl Simple {
 
     fn head(&self) -> Option<&Word> {
         self.words.iter().find(|word| Whole::exactly(&word.text) != Some([Spelling::Assignment]))
-    }
-
-    fn keyword(&self) -> Option<&Word> {
-        self.head()
-            .filter(|word| word.quoting == Quoting::Plain && Whole::exactly(&word.text) == Some([Spelling::Keyword]))
     }
 
     fn fed(&self) -> Fed {

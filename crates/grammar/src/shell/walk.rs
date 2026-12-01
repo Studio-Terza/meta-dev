@@ -147,13 +147,34 @@ impl Found {
             Some((head, arguments)) => match spelled(head) {
                 Some(Spelling::Rm) => Ok(Found::deleted(Deletion::Rm, arguments, depth)),
                 Some(Spelling::Rmdir) => Ok(Found::deleted(Deletion::Rmdir, arguments, depth)),
-                Some(Spelling::Cargo) => Ok(Found::cleaned(Deletion::CargoClean, arguments, depth)),
-                Some(Spelling::Git) => Ok(Found::cleaned(Deletion::GitClean, arguments, depth)),
-                Some(Spelling::Find) => Found::searched(arguments, scope),
+                Some(Spelling::Cargo) => Ok(Found::deleted(Deletion::CargoClean, arguments, depth)),
+                Some(Spelling::Git) => Ok(Found::deleted(Deletion::GitClean, arguments, depth)),
+                Some(Spelling::Find) => {
+                    let deleting = arguments.iter().any(|word| Whole::exactly(&word.text) == Some([Argued::Delete]));
+                    let deleted = if deleting {
+                        Found::deleted(Deletion::FindDelete, arguments, depth)
+                    } else {
+                        Found::default()
+                    };
+                    let first = Exec { found: deleted, run: None };
+                    arguments.iter().try_fold(first, |exec, word| exec.read(word, scope))?.ended(scope)
+                }
                 Some(Spelling::Xargs) => {
                     Found::command(Found::utility(arguments), Scope { depth: Depth::Nested, ..scope })
                 }
-                Some(Spelling::Shell) => Found::shelled(arguments, scope),
+                Some(Spelling::Shell) => {
+                    let argued = |word: &&Word| Whole::exactly::<Argued, 1>(&word.text);
+                    let optional = |word: &&Word| {
+                        matches!(argued(word), Some([Argued::Flag | Argued::Valued | Argued::Exec | Argued::Delete]))
+                    };
+                    let start = arguments.iter().position(|word| !optional(word)).unwrap_or(arguments.len());
+                    match arguments.get(start..).unwrap_or_default() {
+                        [first, script, ..] if argued(first) == Some([Argued::Script]) => {
+                            Found::scripted(&script.text, scope)
+                        }
+                        [..] => Ok(Found::default()),
+                    }
+                }
                 Some(Spelling::Sed) => Ok(Found::edited(arguments, Editor::Sed)),
                 Some(Spelling::Perl) => Ok(Found::edited(arguments, Editor::Perl)),
                 Some(Spelling::Tee) => {
@@ -161,9 +182,37 @@ impl Found {
                         Found::paths(arguments).map(|path| Edit::Wrote(Target::of(path, scope.assigned))).collect();
                     Ok(Found { edits, ..Found::default() })
                 }
-                Some(Spelling::Mv) => Ok(Found::moved(arguments, scope.assigned)),
-                Some(Spelling::Cd) => Ok(Found::cd(arguments, scope.assigned)),
-                Some(Spelling::Gh) => Ok(Found::merged(arguments, scope.assigned)),
+                Some(Spelling::Mv) => {
+                    let paths: Vec<Target> =
+                        Found::paths(arguments).map(|word| Target::of(word, scope.assigned)).collect();
+                    let moved = paths.split_last().filter(|(_destination, sources)| !sources.is_empty()).map(
+                        |(destination, sources)| Edit::Moved {
+                            sources: sources.to_vec(),
+                            destination: destination.clone(),
+                        },
+                    );
+                    Ok(Found { edits: moved.into_iter().collect(), ..Found::default() })
+                }
+                Some(Spelling::Cd) => {
+                    let target = Found::paths(arguments).next().map(|word| Target::of(word, scope.assigned));
+                    let changed = target.map_or(Changed::Unknown, |step| match step.opaque() {
+                        Some(_opaque) => Changed::Unknown,
+                        None => Changed::To(step),
+                    });
+                    Ok(Found { changed: Some(changed), ..Found::default() })
+                }
+                Some(Spelling::Gh) => {
+                    let merging = |word: &&Word| Whole::exactly::<Merging, 1>(&word.text);
+                    Ok(match arguments {
+                        [pr, merge, rest @ ..]
+                            if merging(pr) == Some([Merging::Pr]) && merging(merge) == Some([Merging::Merge]) =>
+                        {
+                            let pull = Found::positional(rest).map(|word| Target::of(word, scope.assigned));
+                            Found { merges: vec![Merged { pull }], ..Found::default() }
+                        }
+                        [] | [_] | [_, _, ..] => Found::default(),
+                    })
+                }
                 Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export) | None => Ok(Found::default()),
             },
             None => Ok(Found::default()),
@@ -181,31 +230,17 @@ impl Found {
     }
 
     fn deleted(deletion: Deletion, arguments: &[&Word], depth: Depth) -> Found {
-        let expanded = arguments.iter().any(|word| word.expanding == Expanding::Expanded);
-        let unruled = (depth == Depth::Nested || expanded).then_some(deletion);
-        Found { unruled: unruled.into_iter().collect(), ..Found::default() }
-    }
-
-    fn cleaned(deletion: Deletion, arguments: &[&Word], depth: Depth) -> Found {
         let sub = arguments.iter().find(|word| {
             !matches!(Whole::exactly::<Argued, 1>(&word.text), Some([Argued::Flag | Argued::Script | Argued::Valued]))
         });
-        match sub.and_then(|word| Whole::exactly::<Argued, 1>(&word.text)) {
-            Some([Argued::Clean]) => Found::deleted(deletion, arguments, depth),
-            Some(
-                [Argued::Exec | Argued::Delete | Argued::Terminator | Argued::Valued | Argued::Script | Argued::Flag],
-            )
-            | None => Found::default(),
-        }
-    }
-
-    fn searched(arguments: &[&Word], scope: Scope<'_>) -> Result<Found, Unreadable> {
-        let deleting = arguments.iter().any(|word| Whole::exactly(&word.text) == Some([Argued::Delete]));
-        let deleted =
-            if deleting { Found::deleted(Deletion::FindDelete, arguments, scope.depth) } else { Found::default() };
-        let first = Exec { found: deleted, run: None };
-        let exec = arguments.iter().try_fold(first, |exec, word| exec.read(word, scope))?;
-        exec.ended(scope)
+        let cleaning = matches!(sub.and_then(|word| Whole::exactly::<Argued, 1>(&word.text)), Some([Argued::Clean]));
+        let deleting = match deletion {
+            Deletion::CargoClean | Deletion::GitClean => cleaning,
+            Deletion::Rm | Deletion::Rmdir | Deletion::FindDelete => true,
+        };
+        let expanded = arguments.iter().any(|word| word.expanding == Expanding::Expanded);
+        let unruled = (deleting && (depth == Depth::Nested || expanded)).then_some(deletion);
+        Found { unruled: unruled.into_iter().collect(), ..Found::default() }
     }
 
     fn utility<'words, 'word>(arguments: &'words [&'word Word]) -> &'words [&'word Word] {
@@ -219,35 +254,9 @@ impl Found {
         }
     }
 
-    fn shelled(arguments: &[&Word], scope: Scope<'_>) -> Result<Found, Unreadable> {
-        match arguments.split_first() {
-            Some((first, rest)) => match Whole::exactly::<Argued, 1>(&first.text) {
-                Some([Argued::Script]) => {
-                    rest.first().map_or(Ok(Found::default()), |script| Found::scripted(&script.text, scope))
-                }
-                Some([Argued::Flag | Argued::Valued | Argued::Exec | Argued::Delete]) => Found::shelled(rest, scope),
-                Some([Argued::Terminator | Argued::Clean]) | None => Ok(Found::default()),
-            },
-            None => Ok(Found::default()),
-        }
-    }
-
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
         let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
         Ok(Found { unruled: plain.unruled, scripted: plain.edits, merges: plain.merges, ..Found::default() })
-    }
-
-    fn merged(arguments: &[&Word], assigned: &[Assigned]) -> Found {
-        let spelled = |word: &&Word| Whole::exactly::<Merging, 1>(&word.text);
-        match arguments {
-            [pr, merge, rest @ ..]
-                if spelled(pr) == Some([Merging::Pr]) && spelled(merge) == Some([Merging::Merge]) =>
-            {
-                let pull = Found::positional(rest).map(|word| Target::of(word, assigned));
-                Found { merges: vec![Merged { pull }], ..Found::default() }
-            }
-            [] | [_] | [_, _, ..] => Found::default(),
-        }
     }
 
     fn positional<'word>(arguments: &[&'word Word]) -> Option<&'word Word> {
@@ -272,24 +281,6 @@ impl Found {
         arguments: &'words [&'word Word],
     ) -> impl Iterator<Item = &'word Word> + use<'words, 'word> {
         arguments.iter().copied().filter(|word| Whole::exactly::<PerlFlag, 1>(&word.text).is_none())
-    }
-
-    fn moved(arguments: &[&Word], assigned: &[Assigned]) -> Found {
-        let paths: Vec<Target> = Found::paths(arguments).map(|word| Target::of(word, assigned)).collect();
-        let moved = paths
-            .split_last()
-            .filter(|(_destination, sources)| !sources.is_empty())
-            .map(|(destination, sources)| Edit::Moved { sources: sources.to_vec(), destination: destination.clone() });
-        Found { edits: moved.into_iter().collect(), ..Found::default() }
-    }
-
-    fn cd(arguments: &[&Word], assigned: &[Assigned]) -> Found {
-        let target = Found::paths(arguments).next().map(|word| Target::of(word, assigned));
-        let changed = target.map_or(Changed::Unknown, |step| match step.opaque() {
-            Some(_opaque) => Changed::Unknown,
-            None => Changed::To(step),
-        });
-        Found { changed: Some(changed), ..Found::default() }
     }
 }
 

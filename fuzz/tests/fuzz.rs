@@ -89,7 +89,15 @@ struct Run {
     err: Vec<u8>,
 }
 
-struct Syntax;
+#[derive(Clone, Copy, Debug)]
+enum Syntax {
+    Name,
+    Ty,
+    Expression,
+    Function,
+    Item,
+    File,
+}
 
 #[test]
 fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Failed> {
@@ -117,13 +125,13 @@ impl Input {
                 .prop_map(|(file, source)| Input { source, ..Input::sourced(file, String::new()) }),
             vec(any::<u8>(), 0..BYTES)
                 .prop_map(|manifest| Input { manifest, ..Input::sourced("src/lib.rs", String::new()) }),
-            (files.clone(), Syntax::file(), any::<Index>(), any::<u8>(), 0..4_u8).prop_map(
+            (files.clone(), Syntax::File.strategy(), any::<Index>(), any::<u8>(), 0..4_u8).prop_map(
                 |(file, text, place, byte, kind)| Input {
                     source: Syntax::damaged(text.as_bytes(), place, byte, kind),
                     ..Input::sourced(file, String::new())
                 }
             ),
-            (files.clone(), select(SHELLS.to_vec()), 1..DEEPEST, Syntax::expression()).prop_map(
+            (files.clone(), select(SHELLS.to_vec()), 1..DEEPEST, Syntax::Expression.strategy()).prop_map(
                 |(file, [open, close], depth, core)| Input::sourced(
                     file,
                     format!("fn deep() {{ {}{core}{} }}", open.repeat(depth), close.repeat(depth))
@@ -172,81 +180,78 @@ impl Syntax {
         vec(each, 0..LISTED).prop_map(|parts| parts.join(", ")).boxed()
     }
 
-    fn name() -> BoxedStrategy<String> {
-        prop_oneof![Syntax::pick(&LEAVES), "[a-z_][a-z0-9_]{0,8}x"].boxed()
-    }
-
-    fn ty() -> BoxedStrategy<String> {
-        Syntax::pick(&TYPES)
-            .prop_recursive(4, 48, 4, |inner| {
-                prop_oneof![
-                    inner.clone().prop_map(|ty| format!("Vec<{ty}>")),
-                    inner.clone().prop_map(|ty| format!("&mut {ty}")),
-                    Syntax::list(inner).prop_map(|tys| format!("({tys})"))
-                ]
-            })
-            .boxed()
-    }
-
-    fn expression() -> BoxedStrategy<String> {
-        Syntax::name()
-            .prop_recursive(4, 48, 4, |inner| {
-                prop_oneof![
-                    (Syntax::name(), Syntax::list(inner.clone())).prop_map(|(name, args)| format!("{name}({args})")),
-                    (inner.clone(), Syntax::name()).prop_map(|(on, name)| format!("{on}.{name}()")),
-                    (inner.clone(), inner.clone())
-                        .prop_map(|(test, then)| format!("if {test} {{ {then} }} else {{ 0 }}")),
-                    (inner.clone(), inner.clone())
-                        .prop_map(|(on, arm)| format!("match {on} {{ Some(v) if v => {arm}, _ => 0 }}")),
-                    (inner.clone(), inner.clone()).prop_map(|(over, body)| format!("for i in {over} {{ {body}; }}")),
-                    inner.clone().prop_map(|value| format!("|v: u8| {{ let y = {value}; y }}")),
-                    inner.clone().prop_map(|value| format!("unsafe {{ {value}? }}")),
-                    Syntax::list(inner).prop_map(|args| format!("vec![{args}]")),
-                ]
-            })
-            .boxed()
-    }
-
-    fn function() -> BoxedStrategy<String> {
-        let statement = prop_oneof![
-            Syntax::expression().prop_map(|value| format!("{value};")),
-            (Syntax::name(), Syntax::expression()).prop_map(|(name, value)| format!("let {name} = {value};")),
-        ];
-        let statements = vec(statement, 0..LISTED).prop_map(|parts| parts.join(" "));
-        (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), Syntax::name(), Syntax::ty(), Syntax::ty(), statements)
-            .prop_map(|(attribute, vis, name, taken, given, body)| {
-                format!("{attribute} {vis}fn {name}<'a>(a: {taken}) -> {given} {{ {body} }}")
-            })
-            .boxed()
-    }
-
-    fn item() -> BoxedStrategy<String> {
-        let declaration = prop_oneof![
-            (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), Syntax::name(), Syntax::ty()).prop_map(
-                |(attribute, vis, name, ty)| format!("{attribute} {vis}struct {name}<'a> {{ {vis}field: {ty} }}")
-            ),
-            (Syntax::name(), Syntax::name(), Syntax::ty())
-                .prop_map(|(name, variant, ty)| format!("enum {name} {{ {variant}({ty}), Other {{ a: u8 }}, Unit }}")),
-            (Syntax::name(), Syntax::ty(), Syntax::expression())
-                .prop_map(|(name, ty, value)| format!("pub const {name}: {ty} = {value};")),
-        ];
-        prop_oneof![Syntax::function(), declaration, Syntax::pick(&FLAT)]
-            .prop_recursive(4, 48, 4, |inner| {
-                let items = vec(inner, 0..LISTED).prop_map(|parts| parts.join("\n"));
-                let members = vec(Syntax::function(), 0..LISTED).prop_map(|parts| parts.join("\n"));
-                prop_oneof![
-                    (Syntax::name(), items.clone()).prop_map(|(name, body)| format!("mod {name} {{ {body} }}")),
-                    items.prop_map(|body| format!("#[cfg(test)] mod tests {{ use super::*; {body} }}")),
-                    (Syntax::name(), Syntax::name(), members.clone())
-                        .prop_map(|(ty, tr, body)| format!("impl {tr} for {ty} {{ {body} }}")),
-                    (Syntax::name(), members).prop_map(|(name, body)| format!("pub trait {name}: Sized {{ {body} }}")),
-                ]
-            })
-            .boxed()
-    }
-
-    fn file() -> BoxedStrategy<String> {
-        vec(Syntax::item(), 0..ITEMS).prop_map(|items| items.join("\n")).boxed()
+    fn strategy(self) -> BoxedStrategy<String> {
+        let [name, ty] = [Syntax::Name, Syntax::Ty].map(|rule| move || rule.strategy());
+        match self {
+            Syntax::Name => prop_oneof![Syntax::pick(&LEAVES), "[a-z_][a-z0-9_]{0,8}x"].boxed(),
+            Syntax::Ty => Syntax::pick(&TYPES)
+                .prop_recursive(4, 48, 4, |inner| {
+                    prop_oneof![
+                        inner.clone().prop_map(|ty| format!("Vec<{ty}>")),
+                        inner.clone().prop_map(|ty| format!("&mut {ty}")),
+                        Syntax::list(inner).prop_map(|tys| format!("({tys})"))
+                    ]
+                })
+                .boxed(),
+            Syntax::Expression => name()
+                .prop_recursive(4, 48, 4, move |inner| {
+                    prop_oneof![
+                        (name(), Syntax::list(inner.clone())).prop_map(|(name, args)| format!("{name}({args})")),
+                        (inner.clone(), name()).prop_map(|(on, name)| format!("{on}.{name}()")),
+                        (inner.clone(), inner.clone())
+                            .prop_map(|(test, then)| format!("if {test} {{ {then} }} else {{ 0 }}")),
+                        (inner.clone(), inner.clone())
+                            .prop_map(|(on, arm)| format!("match {on} {{ Some(v) if v => {arm}, _ => 0 }}")),
+                        (inner.clone(), inner.clone())
+                            .prop_map(|(over, body)| format!("for i in {over} {{ {body}; }}")),
+                        inner.clone().prop_map(|value| format!("|v: u8| {{ let y = {value}; y }}")),
+                        inner.clone().prop_map(|value| format!("unsafe {{ {value}? }}")),
+                        Syntax::list(inner).prop_map(|args| format!("vec![{args}]")),
+                    ]
+                })
+                .boxed(),
+            Syntax::Function => {
+                let expression = || Syntax::Expression.strategy();
+                let statement = prop_oneof![
+                    expression().prop_map(|value| format!("{value};")),
+                    (name(), expression()).prop_map(|(name, value)| format!("let {name} = {value};")),
+                ];
+                let statements = vec(statement, 0..LISTED).prop_map(|parts| parts.join(" "));
+                (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), name(), ty(), ty(), statements)
+                    .prop_map(|(attribute, vis, name, taken, given, body)| {
+                        format!("{attribute} {vis}fn {name}<'a>(a: {taken}) -> {given} {{ {body} }}")
+                    })
+                    .boxed()
+            }
+            Syntax::Item => {
+                let declaration = prop_oneof![
+                    (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), name(), ty()).prop_map(
+                        |(attribute, vis, name, ty)| format!(
+                            "{attribute} {vis}struct {name}<'a> {{ {vis}field: {ty} }}"
+                        )
+                    ),
+                    (name(), name(), ty()).prop_map(|(name, variant, ty)| format!(
+                        "enum {name} {{ {variant}({ty}), Other {{ a: u8 }}, Unit }}"
+                    )),
+                    (name(), ty(), Syntax::Expression.strategy())
+                        .prop_map(|(name, ty, value)| format!("pub const {name}: {ty} = {value};")),
+                ];
+                prop_oneof![Syntax::Function.strategy(), declaration, Syntax::pick(&FLAT)]
+                    .prop_recursive(4, 48, 4, move |inner| {
+                        let items = vec(inner, 0..LISTED).prop_map(|parts| parts.join("\n"));
+                        let members = vec(Syntax::Function.strategy(), 0..LISTED).prop_map(|parts| parts.join("\n"));
+                        prop_oneof![
+                            (name(), items.clone()).prop_map(|(name, body)| format!("mod {name} {{ {body} }}")),
+                            items.prop_map(|body| format!("#[cfg(test)] mod tests {{ use super::*; {body} }}")),
+                            (name(), name(), members.clone())
+                                .prop_map(|(ty, tr, body)| format!("impl {tr} for {ty} {{ {body} }}")),
+                            (name(), members).prop_map(|(name, body)| format!("pub trait {name}: Sized {{ {body} }}")),
+                        ]
+                    })
+                    .boxed()
+            }
+            Syntax::File => vec(Syntax::Item.strategy(), 0..ITEMS).prop_map(|items| items.join("\n")).boxed(),
+        }
     }
 
     fn damaged(bytes: &[u8], place: Index, byte: u8, kind: u8) -> Vec<u8> {

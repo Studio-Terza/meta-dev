@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use console_ports::Answer;
 use dispatch_ports::Shell;
-use file_ports::Files;
+use file_ports::{Bytes, Files};
 use json_ports::Json;
 use pipeline::Pipeline;
 use timer_ports::Clock;
@@ -44,7 +44,7 @@ impl Kills {
         let read = self.shards.iter().map(|shard| Shard::read(shard, |path| ports.read(path)));
         let shards = read.collect::<Result<Vec<Vec<Ran>>, Failure>>()?;
         let reported = KillMatrix.run(shards.into_iter().flatten())?;
-        ports.write(&self.report, &reported.json)?;
+        ports.filed(&self.report, |files, path| files.write(path, Bytes::from(reported.json.as_str())))?;
         Ok(Answer::new(ExitCode::SUCCESS).showing(reported.summary))
     }
 }
@@ -64,7 +64,7 @@ impl Pipeline for KillMatrix {
     }
 
     fn act(&self, report: Report) -> Result<Reported, Failure> {
-        let json = Json::pretty(&report).map_err(Failure::Unserialized)?;
+        let json = Json::Pretty.written(&report).map_err(Failure::Unserialized)?;
         Ok(Reported { json: [json.as_str(), "\n"].concat(), summary: format!("{report}\n") })
     }
 }

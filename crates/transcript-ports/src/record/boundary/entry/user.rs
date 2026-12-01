@@ -2,10 +2,10 @@ use invariants::Ignoring;
 use json_ports::{JsonFailure, Object};
 
 use super::classified::Classified;
-use super::said::Said;
+use super::said::{Block, Said, Spoken};
 use super::stamp::Stamp;
 use super::voice::{Listener, Origin};
-use crate::{Body, Ignored, Line, Unrecognised};
+use crate::{Body, Ignored, Line};
 
 #[derive(Debug)]
 pub enum Heard {
@@ -23,15 +23,9 @@ enum Tag {
 }
 
 #[derive(Debug)]
-pub enum Block {
-    Known(Heard),
-    Unknown(Unrecognised),
-}
-
-#[derive(Debug)]
 pub enum Wording {
     Typed(Body),
-    Blocks(Vec<Block>),
+    Blocks(Vec<Block<Heard>>),
 }
 
 #[derive(Debug)]
@@ -62,15 +56,11 @@ impl Wording {
     }
 }
 
-impl Block {
-    fn read(block: Object<'_>) -> Result<Block, JsonFailure> {
-        Heard::read(block).map_or_else(|| block.whole().map(Block::Unknown), |heard| Ok(Block::Known(heard)))
-    }
-}
-
 impl Heard {
     const TEXT: &'static str = "text";
+}
 
+impl Spoken for Heard {
     fn read(block: Object<'_>) -> Option<Heard> {
         let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
         match tag {
@@ -79,14 +69,11 @@ impl Heard {
             Tag::Image => Some(Heard::Image),
         }
     }
-}
 
-impl From<Block> for Said {
-    fn from(block: Block) -> Said {
-        match block {
-            Block::Known(Heard::Text { text }) => Said::Text(text),
-            Block::Known(Heard::ToolResult | Heard::Image) => Said::Silent,
-            Block::Unknown(unrecognised) => Said::Unrecognised(unrecognised),
+    fn said(self) -> Said {
+        match self {
+            Heard::Text { text } => Said::Text(text),
+            Heard::ToolResult | Heard::Image => Said::Silent,
         }
     }
 }

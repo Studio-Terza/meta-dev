@@ -8,7 +8,7 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::{Place, Source};
-use crate::workspace::Package;
+use crate::workspace::{Listed, Package};
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -30,7 +30,7 @@ enum Hidden {
 
 impl Hidden {
     fn of(attributes: &[Attribute]) -> Option<Hidden> {
-        let gated = Gate::of(attributes).skipped().map(|_skipped| Hidden::GatedOnTest);
+        let gated = Gate::of(attributes).only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
         gated.or_else(|| attributes.iter().find_map(Hidden::hiding))
     }
 
@@ -193,7 +193,7 @@ impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
 impl Fact for TestOnlyFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
-            package.features().iter().filter_map(|feature| {
+            package.listed(Listed::Features).iter().filter_map(|feature| {
                 NoTestOnlyApi::testing(feature.name()).map(|_word| {
                     Found::at(
                         feature.line(),

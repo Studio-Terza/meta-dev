@@ -239,8 +239,8 @@ impl<'hook> Hub<'hook> {
     fn remote(&self, tape: &Tape<'_>, branch: &Branch) -> Result<Option<CommitSha>, Cut<Unopened>> {
         let reference = format!("ref=refs/heads/{branch}");
         let query = format!("query={}", Self::REMOTE);
-        let owner = format!("owner={}", self.repository.owner());
-        let name = format!("name={}", self.repository.name());
+        let owner = format!("owner={}", self.repository.owner);
+        let name = format!("name={}", self.repository.name);
         let asked = [Self::API, "graphql", "-F", &owner, "-F", &name, "-f", &reference, "-f", &query];
         let found: Found = self.read(tape, &asked, Unopened::Unread(UnreadStep::Remote))?;
         Ok(found.data.repository.reference.map(|targeted| targeted.target.oid))
@@ -304,7 +304,10 @@ impl<'hook> Hub<'hook> {
 
     fn listed(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
         let ran = self.ran(tape, &["pr", "checks", &pull.to_string(), "--json", "name,bucket,link"], Self::QUICK)?;
-        let printed = ran.as_ref().and_then(Ran::printed);
+        let printed = match &ran {
+            Some(Ran::Succeeded(printed) | Ran::Failed(printed, _)) => Some(printed),
+            Some(Ran::Overdue) | None => None,
+        };
         Ok(printed.and_then(|read| Json::read(read.as_ref()).ignoring(Ignored::Unlisted)))
     }
 

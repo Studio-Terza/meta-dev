@@ -33,7 +33,7 @@ impl ExpressionFlow {
     const ASSIGN_FIX: &'static str = "build the value in one expression or give its type an updater method";
 
     fn opened(&mut self, attributes: &[Attribute], signature: &Signature, body: Option<&Block>) -> Descent {
-        let scanned = Gate::of(attributes).entered().and(body).filter(|_| signature.constness.is_none());
+        let scanned = Gate::of(attributes).only(Gate::Entered).and(body).filter(|_| signature.constness.is_none());
         self.scopes.extend(scanned.map(|_| Locals::default()));
         Descent::from(scanned.map(|_| ()))
     }
@@ -63,17 +63,6 @@ impl ExpressionFlow {
             Expr::Index(index) => ExpressionFlow::assigned_local(&index.expr),
             Expr::Paren(paren) => ExpressionFlow::assigned_local(&paren.expr),
             Expr::Path(path) => path.path.get_ident().filter(|ident| *ident != "self"),
-            _ => None,
-        }
-    }
-
-    fn touched_by(expr: &Expr) -> Option<&Ident> {
-        match expr {
-            Expr::MethodCall(call) => ExpressionFlow::assigned_local(&call.receiver),
-            Expr::Call(call) => ExpressionFlow::assigned_local(&call.func),
-            Expr::Reference(reference) => {
-                reference.mutability.and_then(|_| ExpressionFlow::assigned_local(&reference.expr))
-            }
             _ => None,
         }
     }
@@ -119,11 +108,11 @@ impl ExpressionFlow {
 
 impl Hooks for ExpressionFlow {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        Descent::from(Gate::of(&item.attrs).entered())
+        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
     }
 
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        Descent::from(Gate::of(&item.attrs).entered())
+        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
     }
 
     fn item_const(&mut self, _: &ItemConst) -> Descent {
@@ -239,7 +228,15 @@ impl Hooks for ExpressionFlow {
     }
 
     fn expr(&mut self, expr: &Expr) -> Descent {
-        self.touched(ExpressionFlow::touched_by(expr));
+        let touched = match expr {
+            Expr::MethodCall(call) => ExpressionFlow::assigned_local(&call.receiver),
+            Expr::Call(call) => ExpressionFlow::assigned_local(&call.func),
+            Expr::Reference(reference) => {
+                reference.mutability.and_then(|_| ExpressionFlow::assigned_local(&reference.expr))
+            }
+            _ => None,
+        };
+        self.touched(touched);
         Descent::Into
     }
 }

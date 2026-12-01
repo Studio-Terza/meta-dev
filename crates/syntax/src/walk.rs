@@ -9,7 +9,7 @@ use syn::{
 };
 
 use crate::budget::{Budget, TestBudget};
-use crate::expansion::Expansion;
+use crate::expansion::{Expansion, Invoked, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
@@ -22,19 +22,6 @@ use crate::lints::{
 };
 use crate::source::Source;
 use crate::workspace::Package;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Phase {
-    Statements(Invoked),
-    Substituted,
-    Path,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Invoked {
-    Defining,
-    Calling,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
@@ -54,23 +41,6 @@ pub(crate) struct Pausable<Lint> {
 pub(crate) struct Walker<'file> {
     lineup: Lineup<'file>,
     depth: usize,
-}
-
-impl Phase {
-    fn admitted(self, expanded: Expanded) -> Option<Expanded> {
-        match (expanded, self) {
-            (Expanded::Statements, Phase::Statements(_))
-            | (Expanded::Surface, Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
-            | (Expanded::Path, Phase::Path) => Some(expanded),
-            _ => None,
-        }
-    }
-}
-
-impl Invoked {
-    fn of(invocation: &Macro) -> Invoked {
-        Expansion::defining(invocation).map_or(Invoked::Calling, |_rules| Invoked::Defining)
-    }
 }
 
 impl<Walked> Pausable<Walked> {
@@ -259,13 +229,15 @@ macro_rules! walker {
 
             fn visit_macro(&mut self, node: &'ast Macro) {
                 let chosen = self.lineup.chose(node);
-                let statements = Phase::Statements(Invoked::of(node));
+                let invoked = Invoked::of(node);
+                let statements = Phase::Statements(invoked);
                 chosen.wanting(statements).map_or_default(|_wanted| {
-                    let expansion = Expansion::of(node);
+                    let expansion = Expansion::of(node, statements);
                     self.phased(chosen, statements, |walker| expansion.walk(walker));
                 });
-                chosen.wanting(Phase::Substituted).and(Expansion::defining(node)).map_or_default(|_rules| {
-                    let expansion = Expansion::substituted(node);
+                let defining = Some(invoked).filter(|invocation| *invocation == Invoked::Defining);
+                chosen.wanting(Phase::Substituted).and(defining).map_or_default(|_rules| {
+                    let expansion = Expansion::of(node, Phase::Substituted);
                     self.phased(chosen, Phase::Substituted, |walker| expansion.walk(walker));
                 });
                 chosen.wanting(Phase::Path).map_or_default(|_wanted| {

@@ -25,15 +25,6 @@ impl Memory {
         FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound))
     }
 
-    fn stored(&self, path: &Path) -> Result<Bytes, FileFailure> {
-        let found = self.files.held().get(path).cloned();
-        found.ok_or_else(|| {
-            Some(self.kind(path))
-                .filter(|kind| *kind == Kind::Directory)
-                .map_or_else(Self::missing, |_| FileFailure::Failed(io::Error::from(io::ErrorKind::IsADirectory)))
-        })
-    }
-
     fn placed<'path>(&self, path: &'path Path) -> Result<&'path Path, FileFailure> {
         path.parent()
             .filter(|parent| self.kind(parent) != Kind::Directory)
@@ -61,11 +52,16 @@ impl FromIterator<(PathBuf, Bytes)> for Memory {
 
 impl Files for Memory {
     fn read(&self, path: &Path) -> Result<Bytes, FileFailure> {
-        self.stored(path)
+        let found = self.files.held().get(path).cloned();
+        found.ok_or_else(|| {
+            Some(self.kind(path))
+                .filter(|kind| *kind == Kind::Directory)
+                .map_or_else(Self::missing, |_| FileFailure::Failed(io::Error::from(io::ErrorKind::IsADirectory)))
+        })
     }
 
     fn read_text(&self, path: &Path) -> Result<Text, FileFailure> {
-        Text::try_from(&self.stored(path)?)
+        Text::try_from(&self.read(path)?)
     }
 
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {
@@ -76,7 +72,7 @@ impl Files for Memory {
     }
 
     fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        let held = self.stored(path).ignoring(Ignored::Unstored).unwrap_or_default().into_inner();
+        let held = self.read(path).ignoring(Ignored::Unstored).unwrap_or_default().into_inner();
         let joined = held.into_iter().chain(bytes.as_ref().iter().copied()).collect();
         self.write(path, Bytes::new(joined)).map(|_whole| Filed::holding(path, bytes))
     }
@@ -93,7 +89,7 @@ impl Files for Memory {
     }
 
     fn copy(&self, from: &Path, to: &Path) -> Result<Filed, FileFailure> {
-        self.write(to, self.stored(from)?)
+        self.write(to, self.read(from)?)
     }
 
     fn entries(&self, directory: &Path) -> Result<Vec<PathBuf>, FileFailure> {
@@ -130,11 +126,11 @@ impl Files for Memory {
     }
 
     fn size(&self, path: &Path) -> Result<Size, FileFailure> {
-        self.stored(path).map(|bytes| Size::from(&bytes))
+        self.read(path).map(|bytes| Size::from(&bytes))
     }
 
     fn stamps(&self, path: &Path) -> Result<Stamps, FileFailure> {
-        self.stored(path)?;
+        self.read(path)?;
         Err(FileFailure::Failed(io::Error::from(io::ErrorKind::Unsupported)))
     }
 }

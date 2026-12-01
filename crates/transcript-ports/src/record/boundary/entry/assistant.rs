@@ -3,7 +3,7 @@ use json_ports::{JsonFailure, Object};
 
 use super::classified::Classified;
 use super::closing::Closing;
-use super::said::{Hears, Said};
+use super::said::{Block, Hears, Said, Spoken};
 use super::stamp::Stamp;
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
@@ -51,12 +51,6 @@ enum Tag {
     ToolUse,
 }
 
-#[derive(Debug)]
-enum Block {
-    Known(Written),
-    Unknown(Unrecognised),
-}
-
 #[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum Reason {
@@ -69,7 +63,7 @@ enum Reason {
 #[derive(Debug)]
 struct Message {
     model: Model,
-    content: Vec<Block>,
+    content: Vec<Block<Written>>,
     reason: Option<Reason>,
 }
 
@@ -111,21 +105,24 @@ impl Message {
     const REASON: &'static str = "stop_reason";
 
     fn read(message: Object<'_>) -> Result<Message, JsonFailure> {
-        let content: Vec<Block> =
+        let content: Vec<Block<Written>> =
             message.required(Self::CONTENT)?.each()?.into_iter().map(Block::read).collect::<Result<_, _>>()?;
         let reason = message.field(Self::REASON).ignoring(Ignored::NotKnown).flatten();
         Ok(Message { model: message.field(Self::MODEL)?, content, reason })
     }
 }
 
-impl Block {
-    fn read(block: Object<'_>) -> Result<Block, JsonFailure> {
-        Written::read(block).map_or_else(|| block.whole().map(Block::Unknown), |written| Ok(Block::Known(written)))
-    }
-}
-
 impl Written {
     const TEXT: &'static str = "text";
+}
+
+impl Spoken for Written {
+    fn said(self) -> Said {
+        match self {
+            Written::Text { text } => Said::Text(text),
+            Written::Thinking | Written::ToolUse { .. } => Said::Silent,
+        }
+    }
 
     fn read(block: Object<'_>) -> Option<Written> {
         let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
@@ -148,7 +145,7 @@ impl Used {
     }
 }
 
-impl Block {
+impl Block<Written> {
     fn stopped(&self) -> Option<TaskId> {
         match self {
             Block::Known(Written::ToolUse { stopped }) => stopped.clone(),
@@ -185,16 +182,6 @@ impl Delivery {
         match self.0 {
             None => model.spoke(stamp, text),
             Some(Failed) => Line::Skipped(Skipped::from(stamp)),
-        }
-    }
-}
-
-impl From<Block> for Said {
-    fn from(block: Block) -> Said {
-        match block {
-            Block::Known(Written::Text { text }) => Said::Text(text),
-            Block::Known(Written::Thinking | Written::ToolUse { .. }) => Said::Silent,
-            Block::Unknown(unrecognised) => Said::Unrecognised(unrecognised),
         }
     }
 }

@@ -8,34 +8,57 @@ use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 use syn::{Block, Expr, Macro, Stmt, Token};
 
+use crate::hooks::Expanded;
 use crate::ignored::Ignored;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Phase {
+    Statements(Invoked),
+    Substituted,
+    Path,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Invoked {
+    Defining,
+    Calling,
+}
 
 #[derive(Debug)]
 pub(crate) struct Expansion(Vec<Stmt>);
 
+impl Phase {
+    pub(crate) fn admitted(self, expanded: Expanded) -> Option<Expanded> {
+        match (expanded, self) {
+            (Expanded::Statements, Phase::Statements(_))
+            | (Expanded::Surface, Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
+            | (Expanded::Path, Phase::Path) => Some(expanded),
+            _ => None,
+        }
+    }
+}
+
+impl Invoked {
+    const RULES: &'static str = "macro_rules";
+
+    pub(crate) fn of(invocation: &Macro) -> Invoked {
+        if invocation.path.is_ident(Invoked::RULES) { Invoked::Defining } else { Invoked::Calling }
+    }
+}
+
 impl Expansion {
     const DOLLAR: char = '$';
-    const RULES: &'static str = "macro_rules";
     const REPEATS: [char; 3] = ['*', '+', '?'];
 
-    pub(crate) fn of(invocation: &Macro) -> Expansion {
-        let bodies = Expansion::defining(invocation)
-            .map_or_else(|| vec![invocation.tokens.clone()], |rules| Expansion::transcribers(rules.tokens.clone()));
+    pub(crate) fn of(invocation: &Macro, phase: Phase) -> Expansion {
+        let transcribers = || Expansion::transcribers(invocation.tokens.clone());
+        let bodies = match (phase, Invoked::of(invocation)) {
+            (Phase::Statements(_), Invoked::Calling) => vec![invocation.tokens.clone()],
+            (Phase::Statements(_), Invoked::Defining) => transcribers(),
+            (Phase::Substituted, Invoked::Defining) => transcribers().into_iter().map(Expansion::unvaried).collect(),
+            (Phase::Substituted, Invoked::Calling) | (Phase::Path, _) => Vec::new(),
+        };
         Expansion(bodies.into_iter().flat_map(Expansion::statements).collect())
-    }
-
-    pub(crate) fn substituted(invocation: &Macro) -> Expansion {
-        let bodies =
-            Expansion::defining(invocation).map_or_default(|rules| Expansion::transcribers(rules.tokens.clone()));
-        Expansion(bodies.into_iter().map(Expansion::unvaried).flat_map(Expansion::statements).collect())
-    }
-
-    pub(crate) fn defining(invocation: &Macro) -> Option<&Macro> {
-        Some(invocation).filter(|rules| rules.path.is_ident(Expansion::RULES))
-    }
-
-    pub(crate) fn calling(invocation: &Macro) -> Option<&Macro> {
-        Some(invocation).filter(|call| !call.path.is_ident(Expansion::RULES))
     }
 
     pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
