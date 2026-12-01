@@ -7,8 +7,9 @@ use crate::{Bytes, FileFailure};
 #[derive(Newtype, Arbitrary, Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
 
-impl AsRef<str> for Text {
-    fn as_ref(&self) -> &str {
+impl Text {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }

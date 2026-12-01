@@ -1,42 +1,55 @@
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::fmt;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-use console_ports::Answer;
+use console_ports::{Answer, Argument};
 use dispatch_ports::{Call, DispatchFailure, Ran, Shell};
 use file_ports::Files;
 use grammar::lines::Lines;
+use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::{Clock, Deadline, Timeout, Wall};
 
 use crate::failure::Failure;
 use crate::limits::{Stage, Took};
+use crate::named::{File, Program, StageName, Word};
 use crate::ports::Ports;
 
 #[derive(Debug)]
 pub struct Timed {
-    limits: PathBuf,
-    stage: String,
-    since: Option<PathBuf>,
-    program: String,
-    arguments: Vec<String>,
+    limits: File,
+    stage: StageName,
+    since: Option<File>,
+    program: Program,
+    arguments: Vec<Word>,
 }
+
+#[derive(Debug)]
+struct Judged<'timed> {
+    stage: &'timed StageName,
+    limit: &'timed Stage,
+    verdict: Verdict,
+    spent: Took,
+}
+
+#[derive(Debug)]
+struct Unfinished<'timed>(&'timed StageName);
 
 impl Timed {
     const CURRENT: &'static str = ".";
 
     pub(crate) fn new(
-        [limits, stage]: [&OsString; 2],
-        since: Option<&OsString>,
-        program: &OsString,
-        arguments: &[OsString],
+        [limits, stage]: [&Argument; 2],
+        since: Option<&Argument>,
+        program: &Argument,
+        arguments: &[Argument],
     ) -> Timed {
         Timed {
-            limits: PathBuf::from(limits),
-            stage: stage.to_string_lossy().into_owned(),
-            since: since.map(PathBuf::from),
-            program: program.to_string_lossy().into_owned(),
-            arguments: arguments.iter().map(|argument| argument.to_string_lossy().into_owned()).collect(),
+            limits: File::new(limits.path()),
+            stage: StageName::new(stage.lossy()),
+            since: since.map(|mark| File::new(mark.path())),
+            program: Program::new(program.lossy()),
+            arguments: arguments.iter().map(|argument| Word::new(argument.lossy())).collect(),
         }
     }
 
@@ -44,31 +57,34 @@ impl Timed {
         let limit = Stage::read(ports, &self.limits, &self.stage)?;
         let begun = ports.clock().now();
         let deadline = Deadline::after(begun, Timeout::new(u32::MAX));
-        let call = Call::new(self.program.clone(), self.arguments.clone(), PathBuf::from(Timed::CURRENT), deadline);
+        let spoken = self.arguments.iter().map(|argument| argument.inner().clone()).collect();
+        let call = Call::new(self.program.inner().clone(), spoken, PathBuf::from(Timed::CURRENT), deadline);
         let ran = ports.shell().ran(&call.inherited()).map_err(|failure| self.unstarted(failure))?;
         let ended = ports.clock().now();
-        let start = self.since.as_deref().map_or(Ok(begun), |mark| Timed::marked(ports, mark, ended))?;
+        let start = self.since.as_ref().map_or(Ok(begun), |mark| Timed::marked(ports, mark, ended))?;
         let spent = Took::from(ended.since(start));
         let verdict = limit.judged(spent)?;
-        let (stage, warn, block) = (&self.stage, limit.warn, limit.block);
-        let succeeded = matches!(ran, Ran::Succeeded(_));
-        let failed = (!succeeded).then(|| format!("::error::{stage} failed\n"));
-        let judged = match verdict {
-            Verdict::Within => format!("{stage}: within warn {warn} s and block {block} s, took {spent}\n"),
-            Verdict::Warned => {
-                format!("::warning::{stage}: above warn {warn} s, within block {block} s, took {spent}\n")
-            }
-            Verdict::Over => format!("::error::{stage}: above block {block} s, took {spent}\n"),
+        let unfinished = match ran {
+            Ran::Succeeded(_) => None,
+            Ran::Failed(..) | Ran::Overdue => Some(Unfinished(&self.stage)),
         };
-        let passed = succeeded && verdict != Verdict::Over;
-        let code = if passed { ExitCode::SUCCESS } else { ExitCode::FAILURE };
-        Ok(Answer::new(code).showing(failed.unwrap_or_default()).showing(judged))
+        let code = match (&unfinished, verdict) {
+            (None, Verdict::Within | Verdict::Warned) => ExitCode::SUCCESS,
+            (Some(_), _) | (None, Verdict::Over) => ExitCode::FAILURE,
+        };
+        let judged = Judged { stage: &self.stage, limit: &limit, verdict, spent };
+        let opened = Answer::new(code);
+        let told = match unfinished {
+            Some(failed) => opened.showing(failed),
+            None => opened,
+        };
+        Ok(told.showing(judged))
     }
 
-    fn marked(ports: &Ports<'_, impl Files, impl Clock, impl Shell>, mark: &Path, now: Wall) -> Result<Wall, Failure> {
+    fn marked(ports: &Ports<'_, impl Files, impl Clock, impl Shell>, mark: &File, now: Wall) -> Result<Wall, Failure> {
         let text = ports.read(mark)?;
-        let first = Lines::from(text.as_str()).into_iter().next().unwrap_or_default();
-        let unmarked = || Failure::Unmarked(mark.to_path_buf());
+        let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
+        let unmarked = || Failure::Unmarked(mark.clone());
         let seconds = first.parse::<f64>().map_err(|_unparsed| unmarked())?;
         Wall::from_seconds(seconds).filter(|start| *start <= now).ok_or_else(unmarked)
     }
@@ -79,6 +95,26 @@ impl Timed {
             DispatchFailure::Collect(_) | DispatchFailure::Unjoined | DispatchFailure::Kill(_) => {
                 Failure::Dispatched(failure)
             }
+        }
+    }
+}
+
+impl fmt::Display for Unfinished<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(formatter, "::error::{} failed", self.0)
+    }
+}
+
+impl fmt::Display for Judged<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Judged { stage, limit, verdict, spent } = self;
+        let (warn, block) = (limit.warn, limit.block);
+        match verdict {
+            Verdict::Within => writeln!(formatter, "{stage}: within warn {warn} s and block {block} s, took {spent}"),
+            Verdict::Warned => {
+                writeln!(formatter, "::warning::{stage}: above warn {warn} s, within block {block} s, took {spent}")
+            }
+            Verdict::Over => writeln!(formatter, "::error::{stage}: above block {block} s, took {spent}"),
         }
     }
 }

@@ -1,10 +1,12 @@
 mod answer;
+mod argument;
 mod environment;
 mod heard;
 mod inherited;
 mod process;
 
 pub use answer::{Answer, Complaint, Shown};
+pub use argument::Argument;
 pub use environment::{Environment, Variables};
 pub use heard::Heard;
 pub use inherited::Inherited;

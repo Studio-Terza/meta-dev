@@ -2,7 +2,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::Variables;
+use crate::{Argument, Variables};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Inherited;
@@ -19,8 +19,8 @@ impl Inherited {
     }
 
     #[must_use]
-    pub fn arguments(self) -> Vec<OsString> {
-        env::args_os().skip(1).collect()
+    pub fn arguments(self) -> Vec<Argument> {
+        env::args_os().skip(1).map(Argument::new).collect()
     }
 
     #[must_use]

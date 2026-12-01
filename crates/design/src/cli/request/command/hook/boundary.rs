@@ -138,7 +138,7 @@ impl Settings {
             Kind::Missing => Fields::default(),
             Kind::File | Kind::Directory | Kind::Link => {
                 let text = ground.files().read_text(&file).map_err(Failure::Unsaved)?;
-                Json::read(text.as_ref()).map_err(Failure::Unsettled)?
+                Json::read(text.read()).map_err(Failure::Unsettled)?
             }
         };
         let settings = Settings::listed(HookEvent::VARIANTS, &harness, configured.without(Settings::HOOKS));

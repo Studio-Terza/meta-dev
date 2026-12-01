@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use console_ports::{Complaint, Heard, Shown, Variables};
+use console_ports::{Argument, Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
 use newtype::Wrapping;
 use serde::Deserialize;
@@ -152,7 +152,8 @@ impl Home {
             .collect::<Variables>()
             .hearing(Heard::new(step.input.clone()));
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
-        let spoken = rooted.into_iter().chain(step.words.iter().cloned()).map(OsString::from);
+        let spoken =
+            rooted.into_iter().chain(step.words.iter().cloned()).map(|word| Argument::new(OsString::from(word)));
         let start = self.at;
         let uttered = Cli::new(&environment).recorded(spoken, start, &step.heard);
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();

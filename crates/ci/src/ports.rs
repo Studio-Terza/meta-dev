@@ -1,10 +1,10 @@
-use std::path::Path;
-
 use dispatch_ports::Shell;
-use file_ports::{FileFailure, Filed, Files};
+use file_ports::{FileFailure, Filed, Files, Text};
+use newtype::Wrapping;
 use timer_ports::Clock;
 
 use crate::failure::Failure;
+use crate::named::File;
 
 #[derive(Debug)]
 pub(crate) struct Ports<'run, F, C, S> {
@@ -26,17 +26,15 @@ impl<'run, F: Files, C: Clock, S: Shell> Ports<'run, F, C, S> {
         self.shell
     }
 
-    pub(crate) fn read(&self, path: &Path) -> Result<String, Failure> {
-        let text =
-            self.files.read_text(path).map_err(|source| Failure::Unreadable { path: path.to_path_buf(), source })?;
-        Ok(AsRef::<str>::as_ref(&text).to_owned())
+    pub(crate) fn read(&self, file: &File) -> Result<Text, Failure> {
+        self.files.read_text(file.inner()).map_err(|source| Failure::Unreadable { path: file.clone(), source })
     }
 
     pub(crate) fn filed(
         &self,
-        path: &Path,
-        filing: impl FnOnce(&F, &Path) -> Result<Filed, FileFailure>,
+        file: &File,
+        filing: impl FnOnce(&F, &File) -> Result<Filed, FileFailure>,
     ) -> Result<Filed, Failure> {
-        filing(self.files, path).map_err(|source| Failure::Unwritable { path: path.to_path_buf(), source })
+        filing(self.files, file).map_err(|source| Failure::Unwritable { path: file.clone(), source })
     }
 }

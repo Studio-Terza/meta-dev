@@ -4,8 +4,9 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use console_ports::Argument;
 use console_ports::Inherited;
-use design::{Lint, Verdict};
+use design::{Lint, Root, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
 use proptest::collection::vec;
@@ -166,7 +167,8 @@ impl Input {
 
     fn run(root: &Path) -> Run {
         let mut err = Vec::new();
-        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(&Disk, root, &mut Vec::new(), &mut err);
+        let named = [Argument::new(OsString::from(ROOT))];
+        let verdict = Lint::from_args(&named).verdict(&Disk, &Root::new(root.to_path_buf()), &mut Vec::new(), &mut err);
         Run { verdict, err }
     }
 

@@ -170,6 +170,10 @@ impl Expansion for Input<Constructors> {
                 fn into_inner(self) -> Self::Inner {
                     self.#member
                 }
+
+                fn inner(&self) -> &Self::Inner {
+                    &self.#member
+                }
             }
         })
     }

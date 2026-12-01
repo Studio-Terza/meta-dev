@@ -64,7 +64,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.files
             .read_text(&self.resolved(file.as_ref()))
             .ignoring(Ignored::Unqueued)
-            .map_or(Ok(Queue::default()), |text| Toml::read(text.as_ref()).map_err(Failure::Unparsed))
+            .map_or(Ok(Queue::default()), |text| Toml::read(text.read()).map_err(Failure::Unparsed))
     }
 
     pub fn queued(&self, file: &impl AsRef<Path>, queue: &Queue) -> Result<Filed, Failure> {
@@ -74,7 +74,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
 
     pub fn titled(&self, specs: &Rooted, spec: &Detail) -> Option<Heading> {
         let text = self.files.read_text(&self.resolved(&specs.spec(spec.project()))).ignoring(Ignored::Untitled)?;
-        Spec::read(text.as_ref()).ignoring(Ignored::Untitled)?.heading(spec.detail()).cloned()
+        Spec::read(text.read()).ignoring(Ignored::Untitled)?.heading(spec.detail()).cloned()
     }
 
     pub fn written(&self, path: &Path) -> Option<Typed> {
@@ -96,9 +96,9 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     pub fn reread(&self, path: &Path, typed: Typed) -> Result<Typed, Unread> {
         let text = self.files.read_text(&self.resolved(path)).map_err(Unread::Unreadable)?;
         match typed {
-            Typed::Local => Local::read(text.as_ref()).map(|_local| typed).map_err(Unread::Toml),
-            Typed::Queue => Toml::read::<Queue>(text.as_ref()).map(|_queue| typed).map_err(Unread::Toml),
-            Typed::Spec => Spec::read(text.as_ref()).map(|_spec| typed).map_err(Unread::Spec),
+            Typed::Local => Local::read(text.read()).map(|_local| typed).map_err(Unread::Toml),
+            Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| typed).map_err(Unread::Toml),
+            Typed::Spec => Spec::read(text.read()).map(|_spec| typed).map_err(Unread::Spec),
         }
     }
 
@@ -128,7 +128,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
 
     pub fn local(&self) -> Local {
         let text = self.files.read_text(&self.kept(Kept::Local)).ignoring(Ignored::Unconfigured);
-        text.map_or_default(|read| Local::written(read.as_ref()))
+        text.map_or_default(|read| Local::written(read.read()))
     }
 
     pub fn expanded(&self, target: &Target) -> Option<String> {

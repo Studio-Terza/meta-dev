@@ -30,7 +30,7 @@ impl Checks {
         let note = files.write(&at("note.txt"), Bytes::from("written"))?;
         assert_eq!(note.size(), files.size(&at("note.txt"))?);
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
-        assert_eq!(files.read_text(&at("note.txt"))?.as_ref(), "written");
+        assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
         files.append(&at("log.txt"), &Bytes::from("two"))?;
         assert_eq!(files.read_text(&at("log.txt"))?, Text::new("one two".to_owned()));

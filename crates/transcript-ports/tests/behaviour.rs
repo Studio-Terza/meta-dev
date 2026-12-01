@@ -34,7 +34,7 @@ struct Transcript(String);
 
 impl Transcript {
     fn fixture() -> Result<String, Failed> {
-        Ok(Disk.read_text(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE))?.as_ref().to_owned())
+        Ok(Disk.read_text(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE))?.read().to_owned())
     }
 
     fn read(&self, scratch: &Path, cursor: Cursor) -> Result<Read, Failed> {

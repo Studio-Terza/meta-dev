@@ -7,10 +7,9 @@ mod projects;
 mod queue;
 mod typed;
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 
-use console_ports::Variables;
+use console_ports::{Argument, Variables};
 use store_ports::Opens;
 
 use super::failure::Failure;
@@ -34,15 +33,21 @@ pub struct Request {
 
 #[derive(Debug)]
 struct Words {
-    spoken: Vec<OsString>,
+    spoken: Vec<Argument>,
     flagged: Option<PathBuf>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Flag {
+    Workspace,
+    Harness,
+}
+
 impl Request {
-    pub fn parsed(arguments: impl Iterator<Item = OsString>) -> Result<Request, Failure> {
-        let workspace = Words::heard(&arguments.collect::<Vec<OsString>>(), Words::WORKSPACE)?;
-        let harness = Words::heard(&workspace.spoken, Words::HARNESS)?;
-        let spoken = harness.spoken.iter().map(|word| word.to_str()).collect::<Option<Vec<&str>>>();
+    pub fn parsed(arguments: impl Iterator<Item = Argument>) -> Result<Request, Failure> {
+        let workspace = Words::heard(&arguments.collect::<Vec<Argument>>(), Flag::Workspace)?;
+        let harness = Words::heard(&workspace.spoken, Flag::Harness)?;
+        let spoken = harness.spoken.iter().map(Argument::text).collect::<Option<Vec<&str>>>();
         let command = spoken.ok_or(Failure::Usage).and_then(|said| Command::spoken(&said))?;
         Ok(Request { command, workspace: workspace.flagged, harness: harness.flagged })
     }
@@ -60,19 +65,27 @@ impl Request {
     }
 }
 
-impl Words {
+impl Flag {
     const WORKSPACE: &'static str = "--workspace";
     const HARNESS: &'static str = "--harness";
 
-    fn heard(given: &[OsString], flag: &str) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word == flag);
+    const fn spelled(self) -> &'static str {
+        match self {
+            Flag::Workspace => Flag::WORKSPACE,
+            Flag::Harness => Flag::HARNESS,
+        }
+    }
+}
+
+impl Words {
+    fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
+        let found = given.iter().position(|word| word == flag.spelled());
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {
-                [_flag, path, rest @ ..] => Ok(Words {
-                    spoken: before.iter().chain(rest).cloned().collect(),
-                    flagged: Some(PathBuf::from(path)),
-                }),
+                [_flag, path, rest @ ..] => {
+                    Ok(Words { spoken: before.iter().chain(rest).cloned().collect(), flagged: Some(path.path()) })
+                }
                 [] | [_] => Err(Failure::Usage),
             }
         })

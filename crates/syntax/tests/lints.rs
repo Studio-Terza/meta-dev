@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::Path;
 use std::process::ExitCode;
 
-use design::{Lint, Verdict};
+use design::{Lint, Root, Verdict};
 use file_ports::{Disk, Files};
 use test_failure::{Failed, Passed};
 
@@ -36,7 +36,7 @@ impl Linted {
     fn of(fixture: &Path) -> Result<Linted, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
-        let verdict = Lint::from_args([]).verdict(&Disk, fixture, &mut out, &mut err);
+        let verdict = Lint::from_args(&[]).verdict(&Disk, &Root::new(fixture.to_path_buf()), &mut out, &mut err);
         Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

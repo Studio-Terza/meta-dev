@@ -2,18 +2,18 @@ use std::ffi::{OsStr, OsString};
 use std::io::{self, Stderr, Stdout};
 use std::process::ExitCode;
 
-use crate::{Answer, Environment, Heard, Inherited, Variables};
+use crate::{Answer, Argument, Environment, Heard, Inherited, Variables};
 use port_core::Real;
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct Process;
 
 impl Process {
-    pub fn stream<Ended>(respond: impl FnOnce(Vec<OsString>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {
+    pub fn stream<Ended>(respond: impl FnOnce(Vec<Argument>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {
         respond(Inherited.arguments(), &mut io::stdout(), &mut io::stderr())
     }
 
-    pub fn tell(parse: impl FnOnce(Vec<OsString>) -> Answer) -> ExitCode {
+    pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> ExitCode {
         Process::stream(|arguments, out, err| parse(arguments).written(out, err))
     }
 }
