@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::{AgentId, Reported, Reporter, Unidentified};
+pub use boundary::{AgentId, MergeQueue, Reported, Reporter, Unidentified};

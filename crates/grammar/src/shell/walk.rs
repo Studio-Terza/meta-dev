@@ -1,8 +1,8 @@
-use super::lexeme::{Argued, Assigning, PerlFlag, Prefix, SedFlag, Spelling};
+use super::lexeme::{Argued, Assigning, Merging, PerlFlag, Prefix, SedFlag, Spelling};
 use super::reading::Reading;
 use super::{
-    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Part, Plain, Prefixed, Simple, Target, Unreadable,
-    Word,
+    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Merged, Part, Plain, Prefixed, Simple, Target,
+    Unreadable, Word,
 };
 use crate::Whole;
 
@@ -30,6 +30,7 @@ struct Walk {
     assigned: Vec<Assigned>,
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
+    merges: Vec<Merged>,
 }
 
 #[derive(Debug, Default)]
@@ -37,6 +38,7 @@ struct Found {
     unruled: Vec<Deletion>,
     edits: Vec<Edit>,
     scripted: Vec<Edited>,
+    merges: Vec<Merged>,
     changed: Option<Changed>,
 }
 
@@ -59,7 +61,7 @@ impl Plain {
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
         let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope.depth))?;
-        Ok(Plain { unruled: walked.unruled, edits: walked.edits })
+        Ok(Plain { unruled: walked.unruled, edits: walked.edits, merges: walked.merges })
     }
 }
 
@@ -97,11 +99,13 @@ impl Walk {
         let inner_edits = scripts.iter().flat_map(|plain| plain.edits.iter().cloned());
         let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
         let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
+        let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
         Ok(Walk {
             directory: next,
             unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
+            merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
             edits: self.edits.into_iter().chain(local).chain(scripted).collect(),
             assigned: self.assigned.iter().cloned().chain(assigned).collect(),
         })
@@ -159,6 +163,7 @@ impl Found {
                 }
                 Some(Spelling::Mv) => Ok(Found::moved(arguments, scope.assigned)),
                 Some(Spelling::Cd) => Ok(Found::cd(arguments, scope.assigned)),
+                Some(Spelling::Gh) => Ok(Found::merged(arguments, scope.assigned)),
                 Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export) | None => Ok(Found::default()),
             },
             None => Ok(Found::default()),
@@ -170,6 +175,7 @@ impl Found {
             unruled: self.unruled.into_iter().chain(other.unruled).collect(),
             edits: self.edits.into_iter().chain(other.edits).collect(),
             scripted: self.scripted.into_iter().chain(other.scripted).collect(),
+            merges: self.merges.into_iter().chain(other.merges).collect(),
             changed: other.changed.or(self.changed),
         }
     }
@@ -228,7 +234,29 @@ impl Found {
 
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
         let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
-        Ok(Found { unruled: plain.unruled, scripted: plain.edits, ..Found::default() })
+        Ok(Found { unruled: plain.unruled, scripted: plain.edits, merges: plain.merges, ..Found::default() })
+    }
+
+    fn merged(arguments: &[&Word], assigned: &[Assigned]) -> Found {
+        let spelled = |word: &&Word| Whole::exactly::<Merging, 1>(&word.text);
+        match arguments {
+            [pr, merge, rest @ ..]
+                if spelled(pr) == Some([Merging::Pr]) && spelled(merge) == Some([Merging::Merge]) =>
+            {
+                let pull = Found::positional(rest).map(|word| Target::of(word, assigned));
+                Found { merges: vec![Merged { pull }], ..Found::default() }
+            }
+            [] | [_] | [_, _, ..] => Found::default(),
+        }
+    }
+
+    fn positional<'word>(arguments: &[&'word Word]) -> Option<&'word Word> {
+        let (first, rest) = arguments.split_first()?;
+        match Whole::exactly::<Merging, 1>(&first.text) {
+            Some([Merging::Valued]) => Found::positional(rest.get(1..).unwrap_or_default()),
+            Some([Merging::Flag]) => Found::positional(rest),
+            Some([Merging::Pr | Merging::Merge]) | None => Some(first),
+        }
     }
 
     fn edited(arguments: &[&Word], editor: Editor) -> Found {

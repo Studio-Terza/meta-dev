@@ -73,7 +73,7 @@ impl Hook for Used {
         tape: &Tape<'_>,
     ) -> Result<Reply<'_>, Failure> {
         let untouched = || Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)));
-        self.merged().map_or_else(untouched, |pull| self.released(pull, ground, tape))
+        self.merged(ground).map_or_else(untouched, |pull| self.released(pull, ground, tape))
     }
 }
 

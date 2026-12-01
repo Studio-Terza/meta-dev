@@ -31,5 +31,6 @@ CREATE TABLE failed_checks (
 
 CREATE TABLE reporters (
     pull INTEGER PRIMARY KEY NOT NULL CHECK (pull > 0),
-    agent TEXT NOT NULL CHECK (agent <> '')
+    agent TEXT NOT NULL CHECK (agent <> ''),
+    place INTEGER NOT NULL UNIQUE CHECK (place > 0)
 ) STRICT;

@@ -23,7 +23,7 @@ use crate::cli::request::{Cause as Escalation, Item, Local, Target};
 use crate::{HookEvent, Outcome};
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
 pub use boundary::{Branch, Finishing};
-pub use hub::Hub;
+pub use hub::{Ci, Hub, Unlisted};
 use hub::{Merge, Unopened, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,6 +132,8 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         tape: &Tape<'_>,
     ) -> Result<Reply<'static>, Failure> {
         let store = self.ground.store();
+        let reported = self.agent.map(|agent| Reported::new(pushed.pull(), agent.clone()));
+        reported.map(|record| store.write(record).ignoring(Ignored::Unreported));
         let failed = store.read(FailedBefore::new(pushed.pull(), pushed.head())).ignoring(Ignored::Unremembered);
         let before = failed.unwrap_or_default();
         match Cut::settled(pushed.checked(tape, hub, &before))? {
@@ -153,11 +155,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         ending: Ending,
     ) -> Result<Reply<'static>, Failure> {
         match ending {
-            Ending::Stop => {
-                let reported = self.agent.map(|agent| Reported::new(pushed.pull(), agent.clone()));
-                reported.map(|record| self.ground.store().write(record).ignoring(Ignored::Unreported));
-                self.cleared(passed)
-            }
+            Ending::Stop => self.cleared(passed),
             Ending::Unpushed { held } => Ok(Reply::Block { reason: Unpushed { pushed, held }.to_string() }),
             Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Stalled { pushed, lacking }.to_string() }),
             Ending::Failing(jobs) => {

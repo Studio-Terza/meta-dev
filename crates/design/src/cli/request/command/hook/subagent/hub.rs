@@ -65,6 +65,15 @@ pub enum Merge {
     Stale,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ci {
+    Running,
+    Settled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unlisted;
+
 #[derive(Debug, serde::Deserialize)]
 struct Check {
     name: CheckName,
@@ -290,6 +299,19 @@ impl<'hook> Hub<'hook> {
         self.ran(tape, &["pr", "checks", &pull.to_string(), "--watch", "--fail-fast"], Self::WATCH)?;
         tape.paused(Self::POLL)?;
         Ok(())
+    }
+
+    pub fn open(&self, tape: &Tape<'_>) -> Result<Result<Vec<PullNumber>, Unlisted>, Asked> {
+        let asked = ["pr", "list", "--state", "open", "--limit", Self::LANDED, "--json", "number"];
+        let listed = Cut::settled(self.read::<Vec<Opened>, _>(tape, &asked, Unlisted))?;
+        Ok(listed.map(|opened| opened.iter().map(Opened::pull).collect()))
+    }
+
+    pub fn ci(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Ci, Asked> {
+        let listed = self.listed(tape, pull)?.unwrap_or_default();
+        let states: Vec<State> = listed.iter().map(|check| check.bucket.state()).collect();
+        let running = states.contains(&State::Waiting) && !states.contains(&State::Failed);
+        Ok(if running { Ci::Running } else { Ci::Settled })
     }
 
     pub fn requested(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<(), Cut<UnreadStep>> {

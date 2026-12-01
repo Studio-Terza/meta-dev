@@ -175,7 +175,7 @@ impl Settings {
             HookEvent::SubagentStop => 1500,
             HookEvent::PreToolUse => match matcher {
                 Some(Tool::Briefs) => 300,
-                Some(Tool::Bash) | None => 30,
+                Some(Tool::Bash) | None => 180,
             },
             HookEvent::PostToolUse => 1800,
         }

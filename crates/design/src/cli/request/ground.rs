@@ -1,11 +1,14 @@
 use std::ffi::{OsStr, OsString};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use console_ports::{Environment, Variables};
+use design_messages::PullNumber;
 use file_ports::{Bytes, Files, Kind};
 use grammar::Grammar;
 use grammar::detail::{Cited, Heading};
 use grammar::lines::Lines;
+use grammar::shell::{Merged, Target};
 use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use port_core::{Port, Run};
@@ -106,8 +109,21 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     }
 
     pub fn local(&self) -> Local {
-        let text = self.files.read_text(&self.located.kept(Kept::Local)).ignoring(Ignored::Unconfigured);
+        let text = self.files.read_text(&self.configuration()).ignoring(Ignored::Unconfigured);
         text.map_or_default(|read| Local::written(read.as_ref()))
+    }
+
+    pub fn configuration(&self) -> PathBuf {
+        self.located.kept(Kept::Local)
+    }
+
+    pub fn expanded(&self, target: &Target) -> Option<String> {
+        target.resolved(|name| self.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned)))
+    }
+
+    pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
+        let written = self.expanded(merged.pull()?)?;
+        written.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn transcripts(&self) -> Port<'run, ClaudeCodeDir<F>>

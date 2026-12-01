@@ -1489,3 +1489,70 @@ queue = "[[item]]\nescalation = { cause = { blocker = { question = \"what next?\
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story]]
+name = "a merge waits while a pull request reported DONE earlier has CI running on its head, and goes once that one merges or fails"
+queue = ""
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"first@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [{ Failed = "" }]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"second@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #13 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [{ Failed = "" }]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"first@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 89abcdef0123456789abcdef0123456789abcdef","session_id":"s","stop_hook_active":false}'
+heard = [{ Failed = "" }]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}'
+heard = [
+  { Succeeded = '[{"number":13},{"number":12}]' },
+  { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}'
+heard = [
+  { Succeeded = '[{"number":13},{"number":12}]' },
+  { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/455","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}'
+heard = [{ Succeeded = '[{"number":13}]' }]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 14'"},"tool_name":"Bash"}'''
+heard = [
+  { Succeeded = '[{"number":14},{"number":13},{"number":12}]' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
+  { Failed = '[{"bucket":"pending","link":"","name":"test"}]' },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"N=14; gh pr merge $N"},"tool_name":"Bash"}'
+heard = [{ Failed = "HTTP 502" }]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge --auto && gh pr merge $UNSET"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 && gh pr merge $UNSET"},"tool_name":"Bash"}'
+heard = [{ Succeeded = '[{"number":13}]' }]

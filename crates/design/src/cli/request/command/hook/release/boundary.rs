@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use design_messages::{CommitSha, PullNumber};
-use grammar::Grammar;
-use grammar::git::{MergeCommand, Worktree};
+use grammar::git::Worktree;
+use grammar::shell::Plain;
 use invariants::Ignoring;
 
 use file_ports::Files;
@@ -22,12 +22,8 @@ pub struct Used {
 #[derive(Debug, Default, serde::Deserialize)]
 struct Input {
     #[serde(default)]
-    command: Merge,
+    command: Option<String>,
 }
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "Option<String>")]
-struct Merge(Option<PullNumber>);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Landed {
@@ -56,18 +52,14 @@ pub struct Checkout {
 }
 
 impl Used {
-    pub fn merged(&self) -> Option<PullNumber> {
-        self.tool_input.command.0
+    pub fn merged<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Option<PullNumber> {
+        let command = self.tool_input.command.as_deref()?;
+        let plain = Plain::read(command).ignoring(Ignored::Unplain)?;
+        plain.merges().iter().find_map(|merged| ground.merged(merged))
     }
 
     pub fn directory(&self) -> &Path {
         &self.cwd
-    }
-}
-
-impl From<Option<String>> for Merge {
-    fn from(command: Option<String>) -> Merge {
-        Merge(command.as_deref().and_then(MergeCommand::read).map(|merge| PullNumber::new(merge.pull())))
     }
 }
 

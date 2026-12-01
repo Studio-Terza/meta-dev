@@ -15,6 +15,9 @@ pub struct Reported {
     agent: AgentId,
 }
 
+#[derive(Clone, Copy, Debug, Op)]
+pub struct MergeQueue;
+
 #[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct AgentId(String);
@@ -26,6 +29,11 @@ pub struct Unidentified;
 #[derive(Clone, Debug, PartialEq, Eq, Columns)]
 struct ReporterRow {
     agent: AgentId,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Columns)]
+struct QueuedRow {
+    pull: PullNumber,
 }
 
 impl Reporter {
@@ -60,10 +68,22 @@ impl Batch for Reported {
         let Reported { pull, agent } = self;
         statements.written([store_ports::query!(
             r#"
-INSERT
-  OR REPLACE INTO reporters (pull, agent)
+INSERT INTO
+  reporters (pull, agent, place)
 VALUES
-  (?1, ?2)
+  (
+    ?1,
+    ?2,
+    (
+      SELECT
+        coalesce(max(place), 0) + 1
+      FROM
+        reporters
+    )
+  )
+ON CONFLICT (pull) DO UPDATE
+SET
+  agent = excluded.agent
 "#,
             pull: PullNumber,
             agent: AgentId
@@ -89,5 +109,24 @@ WHERE
             pull: PullNumber
         ))?;
         Ok(rows.into_iter().next().map(|row| row.agent))
+    }
+}
+
+impl Query for MergeQueue {
+    type Rows = Vec<PullNumber>;
+
+    fn rows(self, statements: &mut impl Execute) -> Result<Vec<PullNumber>, StoreFailure> {
+        let rows = statements.rows(store_ports::query!(
+            QueuedRow,
+            r#"
+SELECT
+  pull
+FROM
+  reporters
+ORDER BY
+  place
+"#,
+        ))?;
+        Ok(rows.into_iter().map(|row| row.pull).collect())
     }
 }

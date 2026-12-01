@@ -192,4 +192,11 @@ shell = [
     "echo a > $(echo x)",
     "find . -exec rm {}",
     "cat <<A >out\nx\nA\necho $(cd /w && echo b > c)",
+    "gh pr merge 739 --merge -R o/r",
+    "cd /w && gh pr merge -R o/r --squash --match-head-commit c6a8 '743'",
+    "N=12; /opt/bin/gh pr merge --repo=o/r $N",
+    "gh pr merge --auto",
+    "bash -c 'gh pr merge 3' && echo \"$(gh pr merge 4)\"",
+    "ls | xargs gh pr merge",
+    "echo gh pr merge 5; gh pr view 6; gh pr checks merge 7",
 ]

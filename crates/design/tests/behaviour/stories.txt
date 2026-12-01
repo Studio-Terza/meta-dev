@@ -65,7 +65,7 @@ $ hook --settings <
           {
             "type": "command",
             "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
-            "timeout": 30
+            "timeout": 180
           }
         ]
       },
@@ -1653,4 +1653,79 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 queue:
 [[item]]
 escalation = { cause = { blocker = { question = "what next?" } }, from = "agent" }
+
+## a merge waits while a pull request reported DONE earlier has CI running on its head, and goes once that one merges or fails
+$ hook subagent-stop < {"agent_id":"first@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json headRefOid -R o/r
+$ hook subagent-stop < {"agent_id":"second@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #13 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 13 --json headRefOid -R o/r
+$ hook subagent-stop < {"agent_id":"first@s","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 89abcdef0123456789abcdef0123456789abcdef","session_id":"s","stop_hook_active":false}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json headRefOid -R o/r
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: #12 is ahead of #13 in the merge queue, since its agent reported DONE first, and CI is still running on its head. Merge #12 once it is green; #13 may merge once #12 merges or its CI fails."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
++60 gh pr checks 12 --json name,bucket,link -R o/r in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
++60 gh pr checks 12 --json name,bucket,link -R o/r in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 --merge -R o/r"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 14'"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: #13 is ahead of #14 in the merge queue, since its agent reported DONE first, and CI is still running on its head. Merge #13 once it is green; #14 may merge once #13 merges or its CI fails."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
++60 gh pr checks 12 --json name,bucket,link -R o/r in work/main
++60 gh pr checks 13 --json name,bucket,link -R o/r in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"N=14; gh pr merge $N"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the open pull requests could not be listed, so the merge queue cannot tell whether one ahead of #14 still has CI running. Retry the merge."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge --auto && gh pr merge $UNSET"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this `gh pr merge` names no pull request by number, so the merge queue cannot place it. Name the pull request by its number."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 && gh pr merge $UNSET"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this `gh pr merge` names no pull request by number (`$UNSET` does not read as one), so the merge queue cannot place it. Name the pull request by its number."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state open --limit 100 --json number -R o/r in work/main
+queue:
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 12
+
+[item.escalation.cause]
+unread = "head"
+
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 13
+
+[item.escalation.cause]
+unread = "head"
+
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 12
+
+[item.escalation.cause]
+unread = "head"
 
