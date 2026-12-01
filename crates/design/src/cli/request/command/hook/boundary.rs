@@ -48,6 +48,8 @@ enum Tool {
     Bash,
     #[serde(rename = "Agent|SendMessage")]
     Briefs,
+    #[serde(rename = "Edit|MultiEdit|Write")]
+    Edits,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -154,7 +156,7 @@ impl Settings {
         match event {
             HookEvent::Stop | HookEvent::SubagentStop => &[None],
             HookEvent::PreToolUse => &[Some(Tool::Bash), Some(Tool::Briefs)],
-            HookEvent::PostToolUse => &[Some(Tool::Bash)],
+            HookEvent::PostToolUse => &[Some(Tool::Bash), Some(Tool::Edits)],
         }
     }
 
@@ -175,9 +177,12 @@ impl Settings {
             HookEvent::SubagentStop => 1500,
             HookEvent::PreToolUse => match matcher {
                 Some(Tool::Briefs) => 300,
-                Some(Tool::Bash) | None => 180,
+                Some(Tool::Bash | Tool::Edits) | None => 180,
             },
-            HookEvent::PostToolUse => 1800,
+            HookEvent::PostToolUse => match matcher {
+                Some(Tool::Edits) => 30,
+                Some(Tool::Bash | Tool::Briefs) | None => 1800,
+            },
         }
     }
 

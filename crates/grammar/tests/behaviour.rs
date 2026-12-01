@@ -4,7 +4,7 @@ use std::path::Path;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
-use grammar::detail::Cited;
+use grammar::detail::{Cited, Spec};
 use grammar::letters::Letters;
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
@@ -20,6 +20,7 @@ use test_failure::{Cases, Failed, Golden};
 struct Texts {
     bare: Vec<String>,
     cited: Vec<String>,
+    specs: Vec<String>,
     slugs: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
@@ -43,6 +44,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<(), Fail
     let texts: Texts = Cases::read(&manifest.join("tests/texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
+        .chain(Lexed("spec", &texts.specs).shown(|text| match Spec::read(text) {
+            Ok(spec) => format!("{spec:?}"),
+            Err(unheaded) => format!("Err({unheaded})"),
+        }))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
             let each: Vec<String> =
                 Cited::each(text).iter().map(|cited| format!("{} {}", cited.project(), cited.detail())).collect();

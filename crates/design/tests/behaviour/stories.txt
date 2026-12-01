@@ -90,6 +90,16 @@ $ hook --settings <
             "timeout": 1800
           }
         ]
+      },
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 30
+          }
+        ]
       }
     ]
   }
@@ -1728,4 +1738,38 @@ pull = 12
 
 [item.escalation.cause]
 unread = "head"
+
+## a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
+{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n\nFix placed/queue.toml until it reads."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}
+{"decision":"block","reason":"placed/specs/tools-retirement.md does not read as the spec, so the hooks that read it will fail: line 4: `D13b` opens a spec detail, but the line is not D<number>, a space and the detail's title\nFix placed/specs/tools-retirement.md until it reads."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"D13b","file_path":"placed/specs/notes.txt"},"tool_name":"Write","tool_response":{}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"work/.meta/local.toml","new_string":"o/r","old_string":"o/q"},"tool_name":"Edit","tool_response":{}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+queue:
+[[item]]
+spec = "unify#D13b"
+
+## a write that leaves the local settings unreadable is blocked, and a queue and spec that read pass
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
+{"decision":"block","reason":"placed/specs/unwritten.md does not read as the spec, so the hooks that read it will fail: it cannot be read back: No such file or directory (os error 2)\nFix placed/specs/unwritten.md until it reads."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+queue:
+[[item]]
+spec = "unify#D13"
+
+## local settings whose repository is not owner/name are blocked when written
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}
+{"decision":"block","reason":"work/.meta/local.toml does not read as the workspace local.toml, so the hooks that read it will fail: TOML parse error at line 2, column 14\n  |\n2 | repository = \"o\"\n  |              ^^^\nnot a repository of the form owner/name\n\nFix work/.meta/local.toml until it reads."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 

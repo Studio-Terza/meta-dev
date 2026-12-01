@@ -5,6 +5,7 @@ mod local;
 mod persistence;
 mod projects;
 mod queue;
+mod typed;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -20,6 +21,7 @@ pub use local::{Local, Repository, Rooted};
 use projects::Projects;
 pub use projects::{Kept, Located};
 pub use queue::{Blocker, Cause, Held, InstallStep, Item, Landed, Named, Queue, Target, UnreadStep};
+pub use typed::{Typed, Unread};
 
 #[derive(Debug)]
 pub struct Request {

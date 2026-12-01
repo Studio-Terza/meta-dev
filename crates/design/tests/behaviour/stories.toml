@@ -957,7 +957,6 @@ queue = ""
 spec = """
 D1 Dropped (D2 later).
 D20 Later work (owner 1).
-D2
  D2 Indented (owner 2).
 D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
 """
@@ -1556,3 +1555,53 @@ input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","too
 words = ["hook", "pre-tool-use"]
 input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 13 && gh pr merge $UNSET"},"tool_name":"Bash"}'
 heard = [{ Succeeded = '[{"number":13}]' }]
+
+[[story]]
+name = "a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread"
+queue = "[[item]]\nspec = \"unify#D13b\"\n"
+spec = "# tools-retirement\n\nD1 Keep only what works\nD13b Levels backtest\n"
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"D13b","file_path":"placed/specs/notes.txt"},"tool_name":"Write","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"work/.meta/local.toml","new_string":"o/r","old_string":"o/q"},"tool_name":"Edit","tool_response":{}}'
+
+[[story]]
+name = "a write that leaves the local settings unreadable is blocked, and a queue and spec that read pass"
+queue = "[[item]]\nspec = \"unify#D13\"\n"
+spec = "# tools-retirement\n\nD1 Keep only what works\nD2 experiments\nDone with D13b, said in prose\n"
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
+
+[[story]]
+name = "local settings whose repository is not owner/name are blocked when written"
+local = "queue = \"placed/queue.toml\"\nrepository = \"o\"\n"
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}'
