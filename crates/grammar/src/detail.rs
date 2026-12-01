@@ -1,6 +1,7 @@
 use std::fmt;
 use std::num::NonZeroU32;
 
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -52,13 +53,13 @@ pub struct Unheaded {
     opening: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cited<'text> {
     project: &'text str,
     detail: NonZeroU32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Heading {
     detail: NonZeroU32,
     text: String,

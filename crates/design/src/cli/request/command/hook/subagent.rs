@@ -10,7 +10,6 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
-use newtype::Wrapping;
 use store_ports::Store;
 
 use super::super::Ground;
@@ -19,7 +18,7 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Item, Local, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Item, Local, Target};
 use crate::{HookEvent, Outcome};
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
 pub use boundary::{Branch, Finishing};
@@ -95,10 +94,12 @@ impl Hook for Finishing {
             (Said::Typed(Report::Blocked(at, blocker)), _reminder) => {
                 desk.escalated(Some(at), Escalation::Blocker(blocker.clone()))
             }
-            (Said::Typed(Report::Done(at)), _reminder) => match &local.repository {
-                Some(repository) => desk.landed(at, Hub::new(&directory, repository), tape),
-                None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoRepository)),
-            },
+            (Said::Typed(Report::Done(at)), _reminder) => {
+                match local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref())) {
+                    Some(checkout) => desk.landed(at, Hub::new(&checkout), tape),
+                    None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout)),
+                }
+            }
             (Said::Untyped, Reminder::First) => Ok(Reply::Block { reason: Untyped.to_string() }),
             (Said::Untyped, Reminder::Repeated) => desk.escalated(None, Escalation::Unread(UnreadStep::Ending)),
         }
@@ -257,13 +258,13 @@ impl Excerpt {
 
 impl From<&Pushed> for Target {
     fn from(pushed: &Pushed) -> Target {
-        Target::Pull(pushed.pull().into_inner())
+        Target::Pull(pushed.pull())
     }
 }
 
 impl From<&Branched> for Target {
     fn from(branched: &Branched) -> Target {
-        Target::Branch(branched.branch().to_string())
+        Target::Branch(BranchName::new(branched.branch().to_string()))
     }
 }
 

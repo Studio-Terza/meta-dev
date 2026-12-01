@@ -4,15 +4,15 @@ use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use grammar::Grammar;
+use grammar::detail::Cited;
 use grammar::lines::Lines;
 use grammar::report::{AgentReport, BranchName, Ended, JobLink, Target};
 use grammar::repository::SpecTrailer;
-use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use newtype::{Display, Newtype};
 
-use crate::cli::request::Blocker;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Blocker, Detail};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Finishing {
@@ -76,7 +76,7 @@ pub struct Unbranched;
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(from = "String")]
 pub struct First {
-    spec: Option<Attachment>,
+    spec: Option<Detail>,
     title: String,
 }
 
@@ -178,16 +178,15 @@ impl Branched {
 }
 
 impl First {
-    pub fn spec(&self) -> Option<&Attachment> {
+    pub fn spec(&self) -> Option<&Detail> {
         self.spec.as_ref()
     }
 }
 
 impl From<String> for First {
     fn from(message: String) -> First {
-        let trailer = SpecTrailer::read(&message).map(|trailer| trailer.value().to_owned());
         First {
-            spec: trailer.and_then(|value| Attachment::try_new(value).ignoring(Ignored::Unspecified)),
+            spec: SpecTrailer::read(&message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
             title: Lines::from(message.as_str()).into_iter().next().unwrap_or_default(),
         }
     }

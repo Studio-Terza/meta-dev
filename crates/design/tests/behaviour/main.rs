@@ -14,11 +14,11 @@ use test_failure::{Cases, Failed, Golden, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
-use grammar::letters::Letters;
 use newtype::Wrapping;
 use serde::Deserialize;
 use tempfile::TempDir;
 use timer_ports::Wall;
+use transcript_ports::ProjectSlug;
 
 use ports::Design;
 
@@ -28,8 +28,7 @@ const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
 const PLACED: &str = "placed";
-const LOCAL: &str =
-    "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\nrepository = \"o/r\"\ncheckout = \"work/main\"\n";
+const LOCAL: &str = "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\ncheckout = \"work/main\"\n";
 
 #[derive(Debug, Deserialize)]
 struct Stories {
@@ -86,7 +85,7 @@ impl Home {
     fn new() -> Result<Home, Failed> {
         let directory = TempDir::new()?;
         let root = directory.path().to_path_buf();
-        let slug = Letters::slugged(&root.join(WORKSPACE).to_string_lossy());
+        let slug = ProjectSlug::of(&root.join(WORKSPACE).to_string_lossy());
         fs::create_dir_all(root.join(WORKSPACE).join(".meta"))?;
         fs::create_dir_all(root.join(PLACED))?;
         Ok(Home {
@@ -287,7 +286,7 @@ mod ports {
 #[test]
 fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
     let home = TempDir::new()?;
-    let slug = Letters::slugged(&home.path().join(WORKSPACE).to_string_lossy());
+    let slug = ProjectSlug::of(&home.path().join(WORKSPACE).to_string_lossy());
     fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
     fs::create_dir_all(home.path().join(WORKSPACE))?;
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;

@@ -9,9 +9,8 @@ use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Sai
 use dispatch_ports::Ran;
 use file_ports::{Bytes, Files, Kind};
 use grammar::lines::Lines;
-use grammar::spec_line::Attachment;
 use json_ports::{Fields, Json};
-use newtype::Enumerated;
+use newtype::{Enumerated, Newtype, Ours, Serialize};
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
 use transcript_ports::{Body, SessionId, Uuid};
@@ -24,28 +23,28 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Kept, Landed, Local, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Kept, Landed, Local, Named, Queue, Rooted};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
 use harness::{Halt, Harness, Tasks};
 use invariants::Ignoring;
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 pub struct Settings {
     hooks: BTreeMap<HookEvent, Vec<Matcher>>,
     #[serde(flatten)]
     rest: Fields,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 struct Matcher {
     #[serde(skip_serializing_if = "Option::is_none")]
     matcher: Option<Tool>,
     hooks: [Handler; 1],
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
     Bash,
     #[serde(rename = "Agent|SendMessage")]
@@ -54,13 +53,25 @@ enum Tool {
     Edits,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 struct Handler {
     #[serde(rename = "type")]
-    kind: &'static str,
-    command: String,
-    timeout: u32,
+    kind: Handling,
+    command: Command,
+    timeout: Seconds,
 }
+
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
+#[serde(rename_all = "lowercase")]
+enum Handling {
+    Command,
+}
+
+#[derive(Newtype, Serialize, Debug)]
+struct Command(String);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Seconds(u32);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Stopping {
@@ -114,7 +125,6 @@ struct Continuing;
 struct Continuation(Option<Continuing>);
 
 impl Settings {
-    const KIND: &'static str = "command";
     const HOOKS: &'static str = "hooks";
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
@@ -179,12 +189,12 @@ impl Settings {
 
     fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Path) -> Handler {
         Handler {
-            kind: Settings::KIND,
-            command: format!(
+            kind: Handling::Command,
+            command: Command(format!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
                 harness.display()
-            ),
-            timeout: Settings::seconds(event, matcher),
+            )),
+            timeout: Seconds(Settings::seconds(event, matcher)),
         }
     }
 
@@ -319,8 +329,8 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         queue: &Queue,
         owners: Vec<Said>,
     ) -> Result<Drained, Asked> {
-        let listed = match &local.repository {
-            Some(repository) => Hub::new(tape.scratch(), repository).landed(tape)?,
+        let listed = match local.checkout.as_ref().map(|checkout| self.ground.resolved(checkout.as_ref())) {
+            Some(checkout) => Hub::new(&checkout).landed(tape)?,
             None => None,
         };
         let landed = listed.unwrap_or_default();
@@ -336,7 +346,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
 }
 
 impl<F: Files, S: Store> Named for Naming<'_, '_, F, S> {
-    fn spec(&self, cited: &Attachment) -> Option<String> {
+    fn spec(&self, cited: &Detail) -> Option<String> {
         self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| heading.to_string())
     }
 

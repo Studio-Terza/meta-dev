@@ -463,7 +463,7 @@ Some things need a ruling.
 
 [f6484f7e-0000-4000-8000-000000000000 2026-01-01T00:00:00Z] Defer the merge queue.
 
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- agent outcome: blocked on a design call on design::cli::Cli::rooted on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -480,10 +480,13 @@ Some things need a ruling.
 
 [f6484f7e-0000-4000-8000-000000000000 2026-01-01T00:00:00Z] Defer the merge queue.
 
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
-spec = "tools-retirement#D3"
+
+[item.spec]
+project = "tools-retirement"
+detail = 3
 
 [[item]]
 pull = 43
@@ -509,7 +512,7 @@ from = "agent"
 pull = 43
 
 [item.escalation.cause.blocker]
-design = "design::cli::Cli::rooted"
+design = ["design", "cli", "Cli", "rooted"]
 
 [[item]]
 
@@ -519,8 +522,9 @@ from = "agent"
 [item.escalation.at]
 pull = 43
 
-[item.escalation.cause.blocker]
-question = "tools-retirement#D3"
+[item.escalation.cause.blocker.question]
+project = "tools-retirement"
+detail = 3
 
 [[item]]
 
@@ -567,7 +571,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
 pull = 43
@@ -681,43 +685,43 @@ unread = "ending"
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"Pull request #12 has head fedcba9876543210fedcba9876543210fedcba98, not 0123456789abcdef0123456789abcdef01234567. Push the commit, then end with DONE #12 <full sha of the pushed head>."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
++60 gh pr view 12 --json headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"Pull request #12 at 0123456789abcdef0123456789abcdef01234567 is behind main or conflicts with it, so its CI cannot land it. Merge origin/main, resolve any conflicts keeping both sides' behaviour, push, then end with DONE #12 <full sha of the pushed head>.\nMain has these merges the head lacks:\n- Merge pull request #717 from o/ci/mutants-label\n- Merge pull request #719 from o/ci/logos-chain"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...main
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Pull request #12 at 0123456789abcdef0123456789abcdef01234567 is behind main or conflicts with it, so its CI cannot land it. Merge origin/main, resolve any conflicts keeping both sides' behaviour, push, then end with DONE #12 <full sha of the pushed head>."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...main
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 
 ## a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake
 $ hook subagent-stop < {"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr edit 12 --remove-label mutants -R o/r
-+60 gh pr edit 12 --add-label mutants -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+1200 gh pr checks 12 --watch --fail-fast -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr edit 12 --remove-label mutants in work/main
++60 gh pr edit 12 --add-label mutants in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
-+70 gh pr checks 12 --json name,bucket,link -R o/r
-+1210 gh pr checks 12 --watch --fail-fast -R o/r
++70 gh pr checks 12 --json name,bucket,link in work/main
++1210 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
-+80 gh pr checks 12 --json name,bucket,link -R o/r
-+1220 gh pr checks 12 --watch --fail-fast -R o/r
++80 gh pr checks 12 --json name,bucket,link in work/main
++1220 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
-+90 gh pr checks 12 --json name,bucket,link -R o/r
-+90 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
++90 gh pr checks 12 --json name,bucket,link in work/main
++90 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Merged #12 → golden@session"}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -741,34 +745,34 @@ pull = 12
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"CI failed on #12 at 0123456789abcdef0123456789abcdef01234567. Fix these jobs, push, then end with DONE #12 <full sha>.\n\ntest (job 456):\ntest step line 3\ntest step line 4\ntest step line 5\ntest step line 6\ntest step line 7\ntest step line 8\ntest step line 9\ntest step line 10\ntest step line 11\ntest step line 12\ntest step line 13\ntest step line 14\ntest step line 15\ntest step line 16\ntest step line 17\ntest step line 18\ntest step line 19\ntest step line 20\ntest step line 21\ntest step line 22\ntest step line 23\ntest step line 24\ntest step line 25\ntest step line 26\ntest step line 27\ntest step line 28\ntest step line 29\ntest step line 30\ntest step line 31\ntest step line 32\ntest step line 33\ntest step line 34\ntest step line 35\ntest step line 36\ntest step line 37\ntest step line 38\ntest step line 39\ntest step line 40\ntest step line 41\ntest step line 42\n\nbuild (job 458):\n(the log could not be read)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run view --job 456 --log-failed -R o/r
-+60 gh run view --job 458 --log-failed -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run view --job 456 --log-failed in work/main
++60 gh run view --job 458 --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"CI failed on #12 at 0123456789abcdef0123456789abcdef01234567. Fix these jobs, push, then end with DONE #12 <full sha>.\n\ntest (job 456):\ntest step line 3\ntest step line 4\ntest step line 5\ntest step line 6\ntest step line 7\ntest step line 8\ntest step line 9\ntest step line 10\ntest step line 11\ntest step line 12\ntest step line 13\ntest step line 14\ntest step line 15\ntest step line 16\ntest step line 17\ntest step line 18\ntest step line 19\ntest step line 20\ntest step line 21\ntest step line 22\ntest step line 23\ntest step line 24\ntest step line 25\ntest step line 26\ntest step line 27\ntest step line 28\ntest step line 29\ntest step line 30\ntest step line 31\ntest step line 32\ntest step line 33\ntest step line 34\ntest step line 35\ntest step line 36\ntest step line 37\ntest step line 38\ntest step line 39\ntest step line 40\ntest step line 41\ntest step line 42\n\nbuild (job 458):\n(the log could not be read)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run view --job 456 --log-failed -R o/r
-+60 gh run view --job 458 --log-failed -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run view --job 456 --log-failed in work/main
++60 gh run view --job 458 --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
 queue:
 [[item]]
 
@@ -785,27 +789,27 @@ repeat-failure = "test"
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"CI failed on #12 at 0123456789abcdef0123456789abcdef01234567. Fix these jobs, push, then end with DONE #12 <full sha>.\n\nmutants-shard (1) (job 470):\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\n\nmutants (job 471):\nmutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run view --job 470 --log-failed -R o/r
-+60 gh run view --job 471 --log-failed -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run view --job 470 --log-failed in work/main
++60 gh run view --job 471 --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"CI failed on #12 at fedcba9876543210fedcba9876543210fedcba98. Fix these jobs, push, then end with DONE #12 <full sha>.\n\nmutants-shard (1) (job 470):\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\n\nmutants (job 471):\nmutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run view --job 470 --log-failed -R o/r
-+60 gh run view --job 471 --log-failed -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run view --job 470 --log-failed in work/main
++60 gh run view --job 471 --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
 queue:
 [[item]]
 
@@ -821,44 +825,44 @@ repeat-failure = "mutants-shard (1)"
 ## a green that came on a rerun after a gate failed on the same head is escalated, a rerun after an infrastructure failure passes, and runs that cannot be read are escalated
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
-+60 gh run view 9 --attempt 1 --json jobs -R o/r
-+60 gh run view 9 --attempt 2 --json jobs -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --attempt 1 --json jobs in work/main
++60 gh run view 9 --attempt 2 --json jobs in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
-+60 gh run view 9 --attempt 1 --json jobs -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --attempt 1 --json jobs in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
-+60 gh run view 9 --attempt 1 --json jobs -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --attempt 1 --json jobs in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
-+60 gh run view 9 --attempt 1 --json jobs -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --attempt 1 --json jobs in work/main
 queue:
 [[item]]
 
@@ -900,37 +904,37 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
++60 gh pr view 12 --json headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
++60 gh pr view 12 --json headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
++60 gh pr view 12 --json headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr edit 12 --remove-label mutants -R o/r
-+60 gh pr edit 12 --add-label mutants -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr edit 12 --remove-label mutants in work/main
++60 gh pr edit 12 --add-label mutants in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+1200 gh pr checks 12 --watch --fail-fast -R o/r
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 queue:
 [[item]]
@@ -942,7 +946,7 @@ from = "work/agent"
 pull = 12
 
 [item.escalation.cause.blocker]
-design = "design::cli::Cli::rooted"
+design = ["design", "cli", "Cli", "rooted"]
 
 [[item]]
 
@@ -1035,76 +1039,76 @@ unread = "overdue"
 ## a done on a pushed branch opens its pull request, waits on ci, and clears the branch's escalation
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 +60 gh pr create --head design/open-pr --base main --title D2 Typed agent outcomes --body spec: tools-retirement#D2
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code) -R o/r
-+60 gh pr view design/open-pr --json number -R o/r
-+60 gh pr view 12 --json headRefOid -R o/r
-+60 gh pr view 12 --json mergeable,mergeStateStatus -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh pr edit 12 --remove-label mutants -R o/r
-+60 gh pr edit 12 --add-label mutants -R o/r
-+60 gh pr checks 12 --json name,bucket,link -R o/r
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt -R o/r
+🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
++60 gh pr view design/open-pr --json number in work/main
++60 gh pr view 12 --json headRefOid in work/main
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr edit 12 --remove-label mutants in work/main
++60 gh pr edit 12 --add-label mutants in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 queue:
 
 ## a done on a branch whose remote head differs, or that is not on the remote, is sent back to push
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"Branch design/open-pr has remote head fedcba9876543210fedcba9876543210fedcba98, not 0123456789abcdef0123456789abcdef01234567. Push the commit, then end with DONE design/open-pr <full sha of the pushed head>."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"Branch design/open-pr is not on the remote. Push the commit, then end with DONE design/open-pr <full sha of the pushed head>."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 
 ## a branch that cannot be read, cited or opened is queued on the branch
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 +60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code) -R o/r
+🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 +60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code) -R o/r
-+60 gh pr view design/open-pr --json number -R o/r
+🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
++60 gh pr view design/open-pr --json number in work/main
 queue:
 [[item]]
 
@@ -1114,8 +1118,9 @@ from = "work/agent"
 [item.escalation.at]
 branch = "design/open-pr"
 
-[item.escalation.cause.blocker]
-question = "tools-retirement#D2"
+[item.escalation.cause.blocker.question]
+project = "tools-retirement"
+detail = 2
 
 [[item]]
 
@@ -1192,7 +1197,7 @@ from = "work/agent"
 branch = "design/open-pr"
 
 [item.escalation.cause]
-unread = "detail"
+unread = "spec"
 
 [[item]]
 
@@ -1219,8 +1224,8 @@ unread = "open"
 ## a workspace whose local settings name no specs escalates without guessing
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh api graphql -F owner=o -F name=r -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}
-+60 gh api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 queue:
 [[item]]
 
@@ -1238,7 +1243,7 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 Err("cannot write the queue: the workspace local.toml names no queue path") ExitCode(unix_exit_status(1)) "cannot write the queue: the workspace local.toml names no queue path\n"
 queue:
 
-## local settings with no repository escalate a done without gh
+## local settings with no checkout escalate a done without gh
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -1253,7 +1258,7 @@ from = "work/agent"
 pull = 12
 
 [item.escalation.cause]
-unread = "no-repository"
+unread = "no-checkout"
 
 [[item]]
 
@@ -1264,12 +1269,12 @@ from = "work/agent"
 branch = "design/open-pr"
 
 [item.escalation.cause]
-unread = "no-repository"
+unread = "no-checkout"
 
 ## a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
@@ -1283,10 +1288,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -1295,10 +1300,10 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -1307,17 +1312,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --install in work
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
 +120 git fetch origin main in work/main
@@ -1327,7 +1322,17 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 git status --short in work/wt-open-pr
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
@@ -1377,7 +1382,7 @@ $ hook --install <
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -1386,18 +1391,18 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -1405,7 +1410,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
@@ -1414,11 +1419,11 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the fetch step failed, saying \"fatal: cannot lock ref 'refs/remotes/origin/main'\\n\" (closes when a later merge installs)\n- design not installed after #12 merged: the checkout step failed (closes when a later merge installs)\n- design not installed after #12 merged: the build step failed, saying \"error: could not compile `design`\" (closes when a later merge installs)\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later merge installs)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
 
@@ -1528,35 +1533,28 @@ settings:
   }
 }
 
-## local settings naming no checkout queue the release and the install without running git in the caller's directory
+## local settings naming no checkout queue the release without running gh or git in the caller's directory
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
 queue:
 [[item]]
 
 [item.worktree]
 path = "work/agent"
-held = "unplaced"
+held = "no-checkout"
 merged = 12
-
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "unplaced"
 
 ## a merge whose release cannot be queued, because the queue does not parse, blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
@@ -1571,7 +1569,7 @@ spec = "unify#D13b"
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
 {"decision":"block","reason":"The release of #743 could not be recorded in the queue: cannot write the queue: the workspace local.toml names no queue path\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 743 --json state,headRefName,headRefOid -R o/r in work/main
++60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 queue:
@@ -1663,56 +1661,20 @@ ruling = { asked = "4c37" }
 [[item]]
 ruling = { asked = "not-a-message-id" }
 
-## a block on a function that is not a path does not parse
-$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 36\n  |\n2 | escalation = { cause = { blocker = { design = \"rooted\" } }, from = \"agent\" }\n  |                                    ^^^^^^^^^^^^^^^^^^^^^\na function is a path of two or more segments joined by ::\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Understood.
-
-Below are earlier messages from the owner, each headed by [uuid timestamp].
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
-
-queue:
-[[item]]
-escalation = { cause = { blocker = { design = "rooted" } }, from = "agent" }
-
-## a block on a question that names no spec detail does not parse
-$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 36\n  |\n2 | escalation = { cause = { blocker = { question = \"what next?\" } }, from = \"agent\" }\n  |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^\na question names one spec detail as project#Dn\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Understood.
-
-Below are earlier messages from the owner, each headed by [uuid timestamp].
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
-
-queue:
-[[item]]
-escalation = { cause = { blocker = { question = "what next?" } }, from = "agent" }
-
 ## a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number releases nothing
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 12'"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r in work/main
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 13 --json state,headRefName,headRefOid -R o/r in work/main
++60 gh pr view 13 --json state,headRefName,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 queue:
 
 ## a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
-{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 1, column 1\n  |\n1 | [[item]]\n  | ^^^^^^^^\nthe text is not spelled as its grammar requires\n\nFix placed/queue.toml until it reads."}
+{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix placed/queue.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}
 {"decision":"block","reason":"placed/specs/tools-retirement.md does not read as the spec, so the hooks that read it will fail: line 4: `D13b` opens a spec detail, but the line is not D<number>, a space and the detail's title\nFix placed/specs/tools-retirement.md until it reads."}
@@ -1737,10 +1699,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 queue:
 [[item]]
-spec = "unify#D13"
+spec = { project = "unify", detail = 13 }
 
-## local settings whose repository is not owner/name are blocked when written
+## local settings whose checkout is not a path are blocked when written
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}
-{"decision":"block","reason":"work/.meta/local.toml does not read as the workspace local.toml, so the hooks that read it will fail: TOML parse error at line 2, column 14\n  |\n2 | repository = \"o\"\n  |              ^^^\nnot a repository of the form owner/name\n\nFix work/.meta/local.toml until it reads."}
+{"decision":"block","reason":"work/.meta/local.toml does not read as the workspace local.toml, so the hooks that read it will fail: TOML parse error at line 2, column 12\n  |\n2 | checkout = 7\n  |            ^\ninvalid type: integer `7`, expected path string\n\nFix work/.meta/local.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 

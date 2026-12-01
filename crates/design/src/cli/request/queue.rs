@@ -3,40 +3,55 @@ use std::num::NonZeroU32;
 use std::ops::Not;
 use std::path::{Path, PathBuf};
 
-use design_messages::CheckName;
+use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
 use grammar::Grammar;
-use grammar::detail::Cited as Detail;
+use grammar::detail::Cited;
 use grammar::lines::Lines;
-use grammar::spec_line::{Attachment, Line};
-use newtype::{Checked, CheckedDeserialize, Newtype, Serialize};
+use grammar::spec_line::SpecLine;
+use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
 
-#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Queue {
     #[serde(default, rename = "item", skip_serializing_if = "Vec::is_empty")]
     items: Vec<Item>,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Item {
-    Spec(Cited),
-    Pull(NonZeroU32),
+    Spec(Detail),
+    Pull(PullNumber),
     Escalation(Escalated),
     Worktree(Kept),
     Ruling(Ruling),
     Uninstalled(Uninstalled),
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Uninstalled {
-    merged: NonZeroU32,
+    merged: PullNumber,
     step: InstallStep,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    said: Option<String>,
+    said: Option<Complaint>,
 }
 
-#[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Complaint(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct WorkDirectory(PathBuf);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct BranchName(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct Segment(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DetailNumber(NonZeroU32);
+
+#[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum InstallStep {
@@ -48,22 +63,22 @@ pub enum InstallStep {
     Hooks,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Escalated {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<Target>,
     cause: Cause,
-    from: PathBuf,
+    from: WorkDirectory,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Target {
-    Pull(NonZeroU32),
-    Branch(String),
+    Pull(PullNumber),
+    Branch(BranchName),
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Cause {
     Blocked,
@@ -73,31 +88,33 @@ pub enum Cause {
     Unread(UnreadStep),
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Blocker {
     Design(Function),
-    Question(Asked),
+    Question(Detail),
     Infrastructure,
+}
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct Function(Vec<Segment>);
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+pub struct Detail {
+    project: Project,
+    detail: DetailNumber,
 }
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-pub struct Function(String);
-
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
-pub struct Asked(String);
+pub struct Project(String);
 
 #[derive(Debug, thiserror::Error)]
-#[error("a function is a path of two or more segments joined by ::")]
-pub struct Unpathed;
+#[error("a project is named in lowercase letters, digits and hyphens")]
+pub struct Unprojected;
 
-#[derive(Debug, thiserror::Error)]
-#[error("a question names one spec detail as project#Dn")]
-pub struct Uncited;
-
-#[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum UnreadStep {
@@ -107,7 +124,7 @@ pub enum UnreadStep {
     Label,
     Overdue,
     Checks,
-    NoRepository,
+    NoCheckout,
     NoSpecs,
     Remote,
     Commits,
@@ -120,19 +137,18 @@ pub enum UnreadStep {
     Lacking,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Kept {
-    path: PathBuf,
+    path: WorkDirectory,
     held: Held,
-    merged: NonZeroU32,
+    merged: PullNumber,
 }
 
-#[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum Held {
-    NoRepository,
-    Unplaced,
+    NoCheckout,
     Unviewed,
     Unlisted,
     Unstatused,
@@ -141,7 +157,7 @@ pub enum Held {
     Unremoved,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Ruling {
     asked: MessageRef,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,13 +168,9 @@ pub struct Ruling {
 #[newtype(checked)]
 pub struct MessageRef(String);
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(transparent)]
-pub struct Cited(Attachment);
-
 #[derive(Debug, serde::Deserialize)]
 pub struct Landed {
-    number: NonZeroU32,
+    number: PullNumber,
     state: Settled,
     title: String,
     #[serde(rename = "headRefName")]
@@ -181,7 +193,7 @@ enum Settled {
 pub struct Unreferenced;
 
 pub trait Named {
-    fn spec(&self, cited: &Attachment) -> Option<String>;
+    fn spec(&self, cited: &Detail) -> Option<String>;
 
     fn owner(&self, message: &str) -> Option<String>;
 }
@@ -233,15 +245,15 @@ impl Queue {
 
 impl Item {
     pub fn escalated(at: Option<Target>, cause: Cause, from: &Path) -> Item {
-        Item::Escalation(Escalated { at, cause, from: from.to_path_buf() })
+        Item::Escalation(Escalated { at, cause, from: WorkDirectory(from.to_path_buf()) })
     }
 
-    pub fn kept(path: PathBuf, held: Held, merged: NonZeroU32) -> Item {
-        Item::Worktree(Kept { path, held, merged })
+    pub fn kept(path: PathBuf, held: Held, merged: PullNumber) -> Item {
+        Item::Worktree(Kept { path: WorkDirectory(path), held, merged })
     }
 
-    pub fn uninstalled(merged: NonZeroU32, step: InstallStep, said: Option<String>) -> Item {
-        Item::Uninstalled(Uninstalled { merged, step, said })
+    pub fn uninstalled(merged: PullNumber, step: InstallStep, said: Option<String>) -> Item {
+        Item::Uninstalled(Uninstalled { merged, step, said: said.map(Complaint) })
     }
 
     pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
@@ -255,10 +267,10 @@ impl Item {
                 landed.iter().find(|listed| listed.number == *pull).and_then(Landed::settled)
             }
             Item::Escalation(Escalated { at: Some(Target::Branch(branch)), .. }) => {
-                landed.iter().find(|listed| listed.branch == *branch).and_then(Landed::settled)
+                landed.iter().find(|listed| listed.branch == branch.0).and_then(Landed::settled)
             }
             Item::Escalation(Escalated { at: None, from: path, .. }) | Item::Worktree(Kept { path, .. }) => {
-                (kind(path) == Kind::Missing).then_some(Closed)
+                (kind(&path.0) == Kind::Missing).then_some(Closed)
             }
             Item::Ruling(Ruling { ruled, .. }) => ruled.as_ref().map(|_ruled| Closed),
             Item::Uninstalled(_) => None,
@@ -274,17 +286,14 @@ impl Landed {
         }
     }
 
-    fn merged(&self, cited: &Cited) -> Option<Closed> {
+    fn merged(&self, wanted: &Detail) -> Option<Closed> {
         let first = Lines::from(self.body.as_str()).into_iter().next()?;
-        let line = Line::read(&first)?;
-        let attached = line.spec()?.attachment()?.to_string();
-        let wanted = cited.0.to_string();
-        let asked = Detail::each(&wanted);
-        let found = Detail::each(&attached).into_iter().find(|landed| asked.contains(landed));
+        let line = SpecLine::read(&first)?;
+        let found = line.cited().iter().copied().map(Detail::from).find(|landed| landed == wanted);
         found.and((self.state == Settled::Merged).then_some(Closed))
     }
 
-    fn titled(landed: &[Landed], pull: NonZeroU32) -> String {
+    fn titled(landed: &[Landed], pull: PullNumber) -> String {
         let title = landed.iter().find(|listed| listed.number == pull).map(|listed| format!(" {}", listed.title));
         format!("#{pull}{}", title.unwrap_or_default())
     }
@@ -308,9 +317,10 @@ impl fmt::Display for Cause {
         match self {
             Cause::Blocked => formatter.write_str("blocked"),
             Cause::Blocker(Blocker::Design(function)) => {
-                write!(formatter, "blocked on a design call on {}", function.0)
+                let segments: Vec<&str> = function.0.iter().map(|segment| segment.0.as_str()).collect();
+                write!(formatter, "blocked on a design call on {}", segments.join(Function::JOINER))
             }
-            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {}", asked.0),
+            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {asked}"),
             Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
             Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
             Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
@@ -319,27 +329,49 @@ impl fmt::Display for Cause {
     }
 }
 
-impl Checked for Function {
-    type Error = Unpathed;
+impl Function {
+    const JOINER: &'static str = "::";
+}
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
-        grammar::report::Function::read(text).map(|_function| text).ok_or(Unpathed)
+impl Checked for Project {
+    type Error = Unprojected;
+
+    fn checked(text: &String) -> Result<&String, Unprojected> {
+        let spelled =
+            text.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-');
+        (spelled && !text.is_empty()).then_some(text).ok_or(Unprojected)
     }
 }
 
-impl Checked for Asked {
-    type Error = Uncited;
+impl Detail {
+    pub fn project(&self) -> &str {
+        &self.project.0
+    }
 
-    fn checked(text: &String) -> Result<&String, Uncited> {
-        Detail::read(text).map(|_detail| text).ok_or(Uncited)
+    pub fn detail(&self) -> NonZeroU32 {
+        self.detail.0
+    }
+}
+
+impl From<Cited<'_>> for Detail {
+    fn from(cited: Cited<'_>) -> Detail {
+        Detail { project: Project(cited.project().to_owned()), detail: DetailNumber(cited.detail()) }
+    }
+}
+
+impl fmt::Display for Detail {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#D{}", self.project.0, self.detail.0)
     }
 }
 
 impl From<grammar::report::Cause<'_>> for Blocker {
     fn from(cause: grammar::report::Cause<'_>) -> Blocker {
         match cause {
-            grammar::report::Cause::Design(function) => Blocker::Design(Function(function.to_string())),
-            grammar::report::Cause::Question(detail) => Blocker::Question(Asked(detail.to_string())),
+            grammar::report::Cause::Design(function) => Blocker::Design(Function(
+                function.segments().into_iter().map(|named| Segment(named.to_owned())).collect(),
+            )),
+            grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
             grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
     }
@@ -349,7 +381,7 @@ impl fmt::Display for Target {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Target::Pull(pull) => write!(formatter, "#{pull}"),
-            Target::Branch(branch) => formatter.write_str(branch),
+            Target::Branch(branch) => formatter.write_str(&branch.0),
         }
     }
 }
@@ -359,8 +391,8 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
         let Shown { item, landed, named } = self;
         match item {
             Item::Spec(cited) => {
-                let line = named.spec(&cited.0).unwrap_or_else(|| cited.0.to_string());
-                write!(formatter, "- {} {line} (closes when its pull request merges)", cited.0)
+                let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
+                write!(formatter, "- {cited} {line} (closes when its pull request merges)")
             }
             Item::Pull(pull) => {
                 write!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))
@@ -369,19 +401,19 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 write!(formatter, "- agent outcome: {cause}")?;
                 match at {
                     Some(Target::Pull(pull)) => write!(formatter, " on {}", Landed::titled(landed, *pull)),
-                    Some(Target::Branch(branch)) => write!(formatter, " on {branch}"),
+                    Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
                     None => Ok(()),
                 }?;
                 let closes = at.as_ref().map_or_else(
-                    || format!("{} is removed", from.display()),
+                    || format!("{} is removed", from.0.display()),
                     |target| format!("a DONE on {target} passes, or it merges or closes"),
                 );
-                write!(formatter, ", from {} (closes when {closes})", from.display())
+                write!(formatter, ", from {} (closes when {closes})", from.0.display())
             }
             Item::Worktree(Kept { path, held, merged }) => write!(
                 formatter,
                 "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
-                path.display(),
+                path.0.display(),
                 Landed::titled(landed, *merged)
             ),
             Item::Ruling(Ruling { asked, .. }) => {
@@ -393,7 +425,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 )
             }
             Item::Uninstalled(Uninstalled { merged, step, said }) => {
-                let told = said.as_ref().map_or_default(|text| format!(", saying {text:?}"));
+                let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
                 write!(
                     formatter,
                     "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \

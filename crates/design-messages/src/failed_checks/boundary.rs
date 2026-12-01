@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use digest_ports::Hex;
-use newtype::{Checked, CheckedDeserialize, Display, Newtype, Serialize, Spelled};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Spelled};
 use port_core::Op;
 use store_ports::{Batch, Columns, Execute, Prepared, Query, StoreFailure, Written};
 
@@ -34,7 +34,7 @@ impl Failing {
     }
 }
 
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
 
 #[derive(Spelled, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

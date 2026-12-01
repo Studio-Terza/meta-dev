@@ -2,11 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
+use invariants::Ignoring;
 use proc_macro2::Ident;
-use syn::{ItemImpl, ItemTrait, ItemUse, Macro, Type};
+use syn::punctuated::Punctuated;
+use syn::{Attribute, ItemImpl, ItemStruct, ItemTrait, ItemUse, Macro, Meta, Path as Named, Token, Type};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
+use crate::ignored::Ignored;
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::{Place, Source};
 use crate::use_leaf::UseLeaf;
@@ -48,6 +51,7 @@ enum Admitted {
 
 impl RealAdapters<'_> {
     const MARK: &'static str = "Real";
+    const DERIVE: &'static str = "derive";
     const PORT: &'static str = "port";
     const FILLER: &'static str = "Filler";
     const FIX: &'static str = "build over a double here, and wire the real adapter in a binary's main.rs";
@@ -69,6 +73,17 @@ impl RealAdapters<'_> {
             path: Arc::clone(self.source.shown()),
             line: last.span().start().line,
         })
+    }
+
+    fn derived(attributes: &[Attribute]) -> Option<Named> {
+        let derives = attributes.iter().filter(|attribute| attribute.path().is_ident(RealAdapters::DERIVE));
+        derives
+            .filter_map(|derive| {
+                derive.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
+            })
+            .flatten()
+            .map(|meta| meta.path().clone())
+            .find(|path| path.segments.last().is_some_and(|last| last.ident == RealAdapters::MARK))
     }
 
     fn marked(item: &ItemImpl) -> Option<&Ident> {
@@ -105,6 +120,16 @@ impl Hooks for RealAdapters<'_> {
         });
         let doubled = self.doubled(item);
         self.facts.extend(fact.into_iter().chain(doubled));
+        Descent::Into
+    }
+
+    fn item_struct(&mut self, item: &ItemStruct) -> Descent {
+        let real = self.source.ported().and_then(|_ported| RealAdapters::derived(&item.attrs));
+        let fact = real.map(|_derived| AdapterFact::Real {
+            crate_name: self.source.package().crate_name(),
+            name: item.ident.to_string(),
+        });
+        self.facts.extend(fact);
         Descent::Into
     }
 

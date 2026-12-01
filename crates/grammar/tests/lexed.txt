@@ -15,10 +15,14 @@ cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild 1", "process-r
 cited "a#D1,b#D2 c": ["a 1", "b 2"]
 cited "none": []
 cited "": []
-slug "/Users/me/my_repo": "-Users-me-my-repo"
-slug "abc123": "abc123"
-slug "a.b é": "a-b--"
-slug "": ""
+spec line "spec: tools-retirement#D1, tools-retirement#D2": Some(["tools-retirement#D1", "tools-retirement#D2"])
+spec line "spec: none": Some([])
+spec line "spec: owner 4c371128": Some([])
+spec line "repair: main": None
+spec line "Spec: a#D1": None
+spec line "the spec: a#D1": None
+spec line "spec:a#D1": None
+spec line "": None
 lines "": [] [] []
 lines "a\tb\n\nc\r\nd": ["a\tb", "", "c\r", "d"] ["a\tb\n", "\n", "c\r\n", "d"] [["a", "b"], [], ["c\r"], ["d"]]
 lines "\t\tx\t\n": ["\t\tx\t"] ["\t\tx\t\n"] [["x"]]

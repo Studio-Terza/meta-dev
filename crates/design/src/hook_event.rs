@@ -1,8 +1,11 @@
+use newtype::Ours;
+
 #[derive(
     strum::Display,
     strum::IntoStaticStr,
     strum::VariantArray,
     serde::Serialize,
+    Ours,
     Clone,
     Copy,
     Debug,

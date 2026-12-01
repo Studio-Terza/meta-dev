@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -13,7 +14,7 @@ enum Piece {
     Text,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MutantName<'text> {
     pub file: &'text str,
     pub said: &'text str,
