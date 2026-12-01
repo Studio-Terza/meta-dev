@@ -28,8 +28,7 @@ const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
 const PLACED: &str = "placed";
-const LOCAL: &str =
-    "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\nrepository = \"o/r\"\ncheckout = \"work/main\"\n";
+const LOCAL: &str = "queue = \"placed/queue.toml\"\nspecs = \"placed/specs\"\ncheckout = \"work/main\"\n";
 
 #[derive(Debug, Deserialize)]
 struct Stories {

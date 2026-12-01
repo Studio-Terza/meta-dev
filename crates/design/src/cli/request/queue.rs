@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use design_messages::CheckName;
 use file_ports::Kind;
 use grammar::Grammar;
-use grammar::detail::Cited as Detail;
+use grammar::detail::Cited;
 use grammar::lines::Lines;
-use grammar::spec_line::{Attachment, Line};
+use grammar::spec_line::SpecLine;
 use newtype::{Checked, CheckedDeserialize, Newtype, Serialize};
 
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub struct Queue {
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Item {
-    Spec(Cited),
+    Spec(Detail),
     Pull(NonZeroU32),
     Escalation(Escalated),
     Worktree(Kept),
@@ -78,25 +78,27 @@ pub enum Cause {
 #[serde(rename_all = "kebab-case")]
 pub enum Blocker {
     Design(Function),
-    Question(Asked),
+    Question(Detail),
     Infrastructure,
+}
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct Function(Vec<String>);
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+pub struct Detail {
+    project: Project,
+    detail: NonZeroU32,
 }
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-pub struct Function(String);
-
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
-pub struct Asked(String);
+pub struct Project(String);
 
 #[derive(Debug, thiserror::Error)]
-#[error("a function is a path of two or more segments joined by ::")]
-pub struct Unpathed;
-
-#[derive(Debug, thiserror::Error)]
-#[error("a question names one spec detail as project#Dn")]
-pub struct Uncited;
+#[error("a project is named in lowercase letters, digits and hyphens")]
+pub struct Unprojected;
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
@@ -108,7 +110,7 @@ pub enum UnreadStep {
     Label,
     Overdue,
     Checks,
-    NoRepository,
+    NoCheckout,
     NoSpecs,
     Remote,
     Commits,
@@ -132,8 +134,7 @@ pub struct Kept {
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum Held {
-    NoRepository,
-    Unplaced,
+    NoCheckout,
     Unviewed,
     Unlisted,
     Unstatused,
@@ -152,10 +153,6 @@ pub struct Ruling {
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct MessageRef(String);
-
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
-#[serde(transparent)]
-pub struct Cited(Attachment);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Landed {
@@ -182,7 +179,7 @@ enum Settled {
 pub struct Unreferenced;
 
 pub trait Named {
-    fn spec(&self, cited: &Attachment) -> Option<String>;
+    fn spec(&self, cited: &Detail) -> Option<String>;
 
     fn owner(&self, message: &str) -> Option<String>;
 }
@@ -275,13 +272,10 @@ impl Landed {
         }
     }
 
-    fn merged(&self, cited: &Cited) -> Option<Closed> {
+    fn merged(&self, wanted: &Detail) -> Option<Closed> {
         let first = Lines::from(self.body.as_str()).into_iter().next()?;
-        let line = Line::read(&first)?;
-        let attached = line.spec()?.attachment()?.to_string();
-        let wanted = cited.0.to_string();
-        let asked = Detail::each(&wanted);
-        let found = Detail::each(&attached).into_iter().find(|landed| asked.contains(landed));
+        let line = SpecLine::read(&first)?;
+        let found = line.cited().iter().copied().map(Detail::from).find(|landed| landed == wanted);
         found.and((self.state == Settled::Merged).then_some(Closed))
     }
 
@@ -309,9 +303,9 @@ impl fmt::Display for Cause {
         match self {
             Cause::Blocked => formatter.write_str("blocked"),
             Cause::Blocker(Blocker::Design(function)) => {
-                write!(formatter, "blocked on a design call on {}", function.0)
+                write!(formatter, "blocked on a design call on {}", function.0.join(Function::JOINER))
             }
-            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {}", asked.0),
+            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {asked}"),
             Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
             Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
             Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
@@ -320,27 +314,49 @@ impl fmt::Display for Cause {
     }
 }
 
-impl Checked for Function {
-    type Error = Unpathed;
+impl Function {
+    const JOINER: &'static str = "::";
+}
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
-        grammar::report::Function::read(text).map(|_function| text).ok_or(Unpathed)
+impl Checked for Project {
+    type Error = Unprojected;
+
+    fn checked(text: &String) -> Result<&String, Unprojected> {
+        let spelled =
+            text.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-');
+        (spelled && !text.is_empty()).then_some(text).ok_or(Unprojected)
     }
 }
 
-impl Checked for Asked {
-    type Error = Uncited;
+impl Detail {
+    pub fn project(&self) -> &str {
+        &self.project.0
+    }
 
-    fn checked(text: &String) -> Result<&String, Uncited> {
-        Detail::read(text).map(|_detail| text).ok_or(Uncited)
+    pub fn detail(&self) -> NonZeroU32 {
+        self.detail
+    }
+}
+
+impl From<Cited<'_>> for Detail {
+    fn from(cited: Cited<'_>) -> Detail {
+        Detail { project: Project(cited.project().to_owned()), detail: cited.detail() }
+    }
+}
+
+impl fmt::Display for Detail {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#D{}", self.project.0, self.detail)
     }
 }
 
 impl From<grammar::report::Cause<'_>> for Blocker {
     fn from(cause: grammar::report::Cause<'_>) -> Blocker {
         match cause {
-            grammar::report::Cause::Design(function) => Blocker::Design(Function(function.to_string())),
-            grammar::report::Cause::Question(detail) => Blocker::Question(Asked(detail.to_string())),
+            grammar::report::Cause::Design(function) => {
+                Blocker::Design(Function(function.segments().into_iter().map(str::to_owned).collect()))
+            }
+            grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
             grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
     }
@@ -360,8 +376,8 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
         let Shown { item, landed, named } = self;
         match item {
             Item::Spec(cited) => {
-                let line = named.spec(&cited.0).unwrap_or_else(|| cited.0.to_string());
-                write!(formatter, "- {} {line} (closes when its pull request merges)", cited.0)
+                let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
+                write!(formatter, "- {cited} {line} (closes when its pull request merges)")
             }
             Item::Pull(pull) => {
                 write!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))

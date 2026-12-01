@@ -423,8 +423,6 @@ version = "0.1.0"
 dependencies = [
  "invariants",
  "logos",
- "newtype",
- "proptest",
  "serde",
  "strum",
  "test-failure",

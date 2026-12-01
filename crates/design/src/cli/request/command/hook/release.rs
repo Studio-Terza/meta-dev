@@ -20,7 +20,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, Item, Local, Queue, Typed, Unread};
+use crate::cli::request::{Held, Item, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::Used;
@@ -29,8 +29,7 @@ use install::{Installing, Unmade};
 
 #[derive(Debug)]
 struct Releasing<'used, 'run, F: Files, S: Store> {
-    directory: &'used Path,
-    repository: Option<PathBuf>,
+    repository: &'used Path,
     pull: PullNumber,
     ground: &'used Ground<'run, F, S>,
 }
@@ -119,17 +118,10 @@ impl Used {
     ) -> Result<Reply<'static>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let repository = local.checkout().map(|checkout| ground.resolved(checkout.as_ref()));
-        let releasing = Releasing { directory: &directory, repository, pull, ground };
-        let landing = match Cut::settled(releasing.landed(tape, &local))? {
-            Ok(landed) => match landed.state() {
-                State::Merged => Landing::Merged {
-                    released: Cut::settled(releasing.released(tape, &landed))?,
-                    installed: Installing::new(pull).installed(ground, tape)?,
-                },
-                State::Open | State::Closed => Landing::Unmerged,
-            },
-            Err(holding) => Landing::Unviewed(holding),
+        let checkout = local.checkout().map(|checkout| ground.resolved(checkout.as_ref()));
+        let landing = match checkout {
+            Some(repository) => Releasing { repository: &repository, pull, ground }.landing(tape)?,
+            None => Landing::Unviewed(Holding::from(Held::NoCheckout)),
         };
         let escalated = landing.escalated(ground.rendered(&directory), pull);
         let recorded = match local.queue() {
@@ -222,16 +214,27 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
     const QUICK: Timeout = Timeout::new(60);
     const HERE: &'static str = ".";
 
-    fn landed(&self, tape: &Tape<'_>, local: &Local) -> Result<Landed, Cut<Holding>> {
-        let repository = local.repository().ok_or(Cut::from(Held::NoRepository))?;
-        let hub = Hub::new(self.directory, repository);
+    fn landing(&self, tape: &Tape<'_>) -> Result<Landing, Asked> {
+        Ok(match Cut::settled(self.landed(tape))? {
+            Ok(landed) => match landed.state() {
+                State::Merged => Landing::Merged {
+                    released: Cut::settled(self.released(tape, &landed))?,
+                    installed: Installing::new(self.pull).installed(self.ground, tape)?,
+                },
+                State::Open | State::Closed => Landing::Unmerged,
+            },
+            Err(holding) => Landing::Unviewed(holding),
+        })
+    }
+
+    fn landed(&self, tape: &Tape<'_>) -> Result<Landed, Cut<Holding>> {
+        let hub = Hub::new(self.repository);
         hub.viewed(tape, self.pull, "state,headRefName,headRefOid", Holding::from(Held::Unviewed))
     }
 
     fn released(&self, tape: &Tape<'_>, landed: &Landed) -> Result<Released, Cut<Holding>> {
-        let repository = self.repository.as_deref().ok_or(Cut::from(Held::Unplaced))?;
-        self.checkout(tape, landed, repository)?
-            .map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found, repository))
+        self.checkout(tape, landed, self.repository)?
+            .map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found, self.repository))
     }
 
     fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Path) -> Result<Option<Checkout>, Cut<Holding>> {

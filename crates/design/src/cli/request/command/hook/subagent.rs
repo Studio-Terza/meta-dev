@@ -95,10 +95,12 @@ impl Hook for Finishing {
             (Said::Typed(Report::Blocked(at, blocker)), _reminder) => {
                 desk.escalated(Some(at), Escalation::Blocker(blocker.clone()))
             }
-            (Said::Typed(Report::Done(at)), _reminder) => match local.repository() {
-                Some(repository) => desk.landed(at, Hub::new(&directory, repository), tape),
-                None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoRepository)),
-            },
+            (Said::Typed(Report::Done(at)), _reminder) => {
+                match local.checkout().map(|checkout| ground.resolved(checkout.as_ref())) {
+                    Some(checkout) => desk.landed(at, Hub::new(&checkout), tape),
+                    None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout)),
+                }
+            }
             (Said::Untyped, Reminder::First) => Ok(Reply::Block { reason: Untyped.to_string() }),
             (Said::Untyped, Reminder::Repeated) => desk.escalated(None, Escalation::Unread(UnreadStep::Ending)),
         }

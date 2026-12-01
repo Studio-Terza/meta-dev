@@ -101,6 +101,13 @@ pub enum Ended<'text> {
     Blocked(Cause<'text>),
 }
 
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[logos(skip "::")]
+enum Segment<'text> {
+    #[regex("[A-Za-z_][A-Za-z0-9_]*", |lexer| lexer.slice())]
+    Named(&'text str),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Function<'text>(&'text str);
 
@@ -215,6 +222,13 @@ impl<'text> Grammar<'text> for Function<'text> {
                 | Piece::Detail(_),
             ] => None,
         }
+    }
+}
+
+impl<'text> Function<'text> {
+    #[must_use]
+    pub fn segments(&self) -> Vec<&'text str> {
+        Whole::tokens(self.0).into_iter().flatten().map(|Segment::Named(named)| named).collect()
     }
 }
 

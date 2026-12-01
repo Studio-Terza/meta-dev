@@ -10,7 +10,6 @@ use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Sai
 use dispatch_ports::Ran;
 use file_ports::Files;
 use grammar::lines::Lines;
-use grammar::spec_line::Attachment;
 use json_ports::Json;
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
@@ -24,7 +23,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Landed, Local, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Landed, Local, Named, Queue, Rooted};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
@@ -307,8 +306,8 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         queue: &Queue,
         owners: Vec<Said>,
     ) -> Result<Drained, Asked> {
-        let listed = match local.repository() {
-            Some(repository) => Hub::new(tape.scratch(), repository).landed(tape)?,
+        let listed = match local.checkout().map(|checkout| self.ground.resolved(checkout.as_ref())) {
+            Some(checkout) => Hub::new(&checkout).landed(tape)?,
             None => None,
         };
         let landed = listed.unwrap_or_default();
@@ -324,7 +323,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
 }
 
 impl<F: Files, S: Store> Named for Naming<'_, '_, F, S> {
-    fn spec(&self, cited: &Attachment) -> Option<String> {
+    fn spec(&self, cited: &Detail) -> Option<String> {
         self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| heading.to_string())
     }
 

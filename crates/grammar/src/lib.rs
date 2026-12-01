@@ -13,13 +13,11 @@ pub mod shell;
 pub mod spec_line;
 pub mod test_log;
 mod unlexed;
-mod unspelled;
 
 use invariants::Ignoring;
 use logos::Logos;
 
 use unlexed::Unlexed;
-pub use unspelled::Unspelled;
 
 pub trait Grammar<'text>: Sized {
     fn read(text: &'text str) -> Option<Self>;
