@@ -1,10 +1,11 @@
-use std::io;
 use std::path::PathBuf;
 
+use file_ports::FileFailure;
+
 #[derive(Debug, thiserror::Error)]
-pub enum Failure {
+pub(crate) enum Failure {
     #[error("cannot read {path}: {source}", path = path.display())]
-    Unread { path: PathBuf, source: io::Error },
+    Read { path: PathBuf, source: FileFailure },
     #[error("cannot parse {path}:{line}: {source}", path = path.display())]
     Parse { path: PathBuf, line: usize, source: syn::Error },
     #[error("cannot parse {path}: {source}", path = path.display())]

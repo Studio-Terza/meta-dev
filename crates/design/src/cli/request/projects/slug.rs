@@ -1,7 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use grammar::letters::Letters;
-use newtype::{Arbitrary, Newtype, Wrapping};
+use newtype::{Arbitrary, Newtype};
 
 use crate::cli::failure::Failure;
 
@@ -17,11 +17,5 @@ impl TryFrom<&Path> for Slug {
             .ok_or_else(|| Failure::Unreadable(workspace.to_path_buf()))
             .map(Letters::slugged)
             .map(Slug::new)
-    }
-}
-
-impl From<Slug> for PathBuf {
-    fn from(slug: Slug) -> PathBuf {
-        PathBuf::from(slug.into_inner())
     }
 }

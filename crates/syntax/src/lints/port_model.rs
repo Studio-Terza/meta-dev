@@ -10,7 +10,7 @@ use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::{Place, Source};
 use crate::use_leaf::UseLeaf;
-use crate::workspace::{Needed, Package};
+use crate::workspace::{Needed, Package, Stage};
 
 #[derive(Debug)]
 pub(crate) struct ForeignFact {
@@ -78,7 +78,8 @@ impl Hooks for PortModel<'_> {
 }
 
 impl<'file> Lint<'file> for PortModel<'file> {
-    const HEADLINE: &'static str = "a foreign crate named in code lives in exactly one port crate";
+    const HEADLINE: &'static str =
+        "a foreign crate named in code lives in exactly one port crate per stage, expansion or run";
     const READS: Reads = Reads::Shipped;
 
     type Fact = ForeignFacts;
@@ -104,26 +105,29 @@ impl Fact for ForeignFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let by_name: BTreeMap<String, &Arc<Package>> =
             packages.iter().map(|package| (package.crate_name(), package)).collect();
-        let namers: BTreeMap<String, BTreeSet<String>> = BTreeMap::total(
-            self.named.into_iter().map(|fact| BTreeMap::from([(fact.foreign, BTreeSet::from([fact.package]))])),
-        );
-        let shared = namers.into_iter().filter(|(_, named_by)| named_by.len() > 1).flat_map(|(foreign, named_by)| {
-            let listed = named_by.iter().map(String::as_str).collect::<Vec<&str>>().join(", ");
-            let declaring = named_by.iter().filter_map(|name| by_name.get(name));
-            declaring
-                .filter_map(|package| {
-                    let declared = package
-                        .dependencies()
-                        .iter()
-                        .find(|dependency| dependency.name() == foreign && dependency.needed() == Needed::Shipped);
-                    declared.map(|dependency| {
-                        let problem = format!("{foreign} is a foreign interface named in the code of {listed}");
-                        Found::at(dependency.line(), problem, PortModel::FIX)
-                            .in_file(PortModel::HEADLINE, package.manifest())
-                    })
-                })
-                .collect::<Vec<Finding>>()
+        let staged = self.named.into_iter().map(|fact| {
+            let stage = by_name.get(&fact.package).map_or(Stage::Run, |package| package.stage(packages));
+            BTreeMap::from([((fact.foreign, stage), BTreeSet::from([fact.package]))])
         });
+        let namers: BTreeMap<(String, Stage), BTreeSet<String>> = BTreeMap::total(staged);
+        let shared =
+            namers.into_iter().filter(|(_, named_by)| named_by.len() > 1).flat_map(|((foreign, _), named_by)| {
+                let listed = named_by.iter().map(String::as_str).collect::<Vec<&str>>().join(", ");
+                let declaring = named_by.iter().filter_map(|name| by_name.get(name));
+                declaring
+                    .filter_map(|package| {
+                        let declared = package
+                            .dependencies()
+                            .iter()
+                            .find(|dependency| dependency.name() == foreign && dependency.needed() == Needed::Shipped);
+                        declared.map(|dependency| {
+                            let problem = format!("{foreign} is a foreign interface named in the code of {listed}");
+                            Found::at(dependency.line(), problem, PortModel::FIX)
+                                .in_file(PortModel::HEADLINE, package.manifest())
+                        })
+                    })
+                    .collect::<Vec<Finding>>()
+            });
         self.leaked.into_iter().chain(shared).collect()
     }
 }

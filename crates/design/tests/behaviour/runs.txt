@@ -26,6 +26,9 @@ workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators,
 workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+a crate exports exactly what another crate uses:
+workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
+workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
@@ -65,6 +68,9 @@ workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators,
 workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+a crate exports exactly what another crate uses:
+workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
+workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there

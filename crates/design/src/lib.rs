@@ -4,7 +4,8 @@ mod cli;
 mod hook_event;
 mod lint;
 
-use cli::outcome::Outcome;
-pub use cli::{Agents, Cli, Failure};
-use hook_event::HookEvent;
+pub use cli::outcome::Outcome;
+pub use cli::uttered::{Said, Settled, Uttered};
+pub use cli::{Agents, Answer, Asked, Cli, Failure};
+pub use hook_event::HookEvent;
 pub use lint::{Lint, Verdict};

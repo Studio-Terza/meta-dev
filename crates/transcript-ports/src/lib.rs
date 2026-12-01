@@ -21,7 +21,8 @@ mod unrecognised;
 mod uuid;
 
 pub use authorship::Authorship;
-pub use body::Body;
+pub use blank::Blank;
+pub use body::{Body, Malformed};
 pub use claude_code_dir::ClaudeCodeDir;
 pub use cursor::Cursor;
 pub use instant::Instant;
@@ -37,7 +38,7 @@ pub use task_id::TaskId;
 pub use transcripts::{Transcripts, transcripts_ops};
 pub use turn::Turn;
 pub use unrecognised::Unrecognised;
-pub use uuid::Uuid;
+pub use uuid::{Unbare, Uuid};
 
 invariants::ignored! {
     pub(crate) enum Ignored {

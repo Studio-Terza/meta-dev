@@ -4,12 +4,9 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use file_ports::{Disked, Files};
+use file_ports::Files;
 use invariants::Ignoring;
-use pipeline::Measure;
-use port_core::Run;
-use syntax::{Judged, Pool, Shown};
-use timer_ports::{Timed, TimerFiller};
+use syntax::{Judged, Shown};
 
 use ignored::Ignored;
 pub use syntax::Verdict;
@@ -49,23 +46,10 @@ impl Lint {
         &self,
         files: &(impl Files + Sync),
         working: &Path,
-        timer: impl TimerFiller + Sync,
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let run = Run::root();
-        let port = run.port(timer);
-        let clock = Timed::new(&port);
-        let disked = Disked::new(files);
-        let read = || {
-            Judged::default().timed(&clock, || {
-                Judged::total(self.roots.iter().map(|root| Judged::of(&clock, || disked.tree(working, root))))
-            })
-        };
-        let judged = match Pool::installed(read) {
-            Ok(judged) => judged,
-            Err(failure) => Judged::failed(failure),
-        };
+        let judged = Judged::read(files, working, &self.roots);
         let decided = judged.decided();
         match judged.written(self.shown, out, err) {
             Ok(()) => decided,

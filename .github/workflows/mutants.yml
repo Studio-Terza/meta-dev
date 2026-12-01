@@ -4,6 +4,10 @@ name: mutants
 # `mutants` label, and a push leaves the new head without a `mutants` check until the next DONE, so
 # the required check blocks a merge of any head it did not run on. Any other label names the gate
 # job `unrequested`, so it can neither satisfy nor fail the required `mutants` check.
+#
+# A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
+# request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
+# and carries the rest forward as killed; a change to the harness or this plan reruns every one.
 
 on:
   pull_request:
@@ -15,6 +19,9 @@ env:
 
 permissions:
   contents: read
+  actions: read
+  checks: read
+  pull-requests: read
 
 defaults:
   run:
@@ -31,21 +38,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: ./.github/actions/toolchain
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
+      - name: the last head of this pull request that passed mutants, else where it left main
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          BASE=$(git merge-base origin/main HEAD)
+          for SHA in $(gh api "repos/$REPOSITORY/pulls/$PULL/commits" --paginate -q '.[].sha' | tac | tail -n +2); do
+            PASSED=$(gh api "repos/$REPOSITORY/commits/$SHA/check-runs?check_name=mutants" -q '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$PASSED" != 0 ]; then BASE=$SHA; break; fi
+          done
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+      - name: the kill matrix from main's last kill-matrix run, if any
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/plan"
+          RUN=$(gh run list --workflow kill-matrix.yml --branch main --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$RUN" ]; then gh run download "$RUN" --name kill-report --dir "$RUNNER_TEMP/plan"; fi
+          touch "$RUNNER_TEMP/plan/kill-report.json"
       - name: plan
         id: plan
+        env:
+          BASE: ${{ steps.base.outputs.base }}
         run: |
           PLAN=$RUNNER_TEMP/plan
-          mkdir -p "$PLAN"
-          git diff HEAD^1 HEAD > "$PLAN/changed.diff"
-          git diff --numstat --no-renames HEAD^1 HEAD > "$PLAN/changed"
+          git diff "$BASE" HEAD > "$PLAN/changed.diff"
+          git diff --numstat --no-renames "$BASE" HEAD > "$PLAN/changed"
           cargo mutants --list --json > "$PLAN/workspace.json"
           cargo mutants --list --json --in-diff "$PLAN/changed.diff" > "$PLAN/diff.json"
-          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
+          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: mutants-plan

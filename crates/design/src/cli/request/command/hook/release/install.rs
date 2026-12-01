@@ -1,22 +1,34 @@
 use std::path::Path;
 
 use design_messages::PullNumber;
-use dispatch_ports::{Clock, Ran, Shell, Timeout};
+use dispatch_ports::Ran;
 use file_ports::{Bytes, Files, Kind};
 use json_ports::{Fields, Json, Opaque};
 use store_ports::Store;
+use timer_ports::Timeout;
 
 use super::super::super::Ground;
-use super::super::super::crew::Crew;
-use crate::cli::request::InstallStep;
+use super::super::super::crew::{Asked, Cut, Tape};
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{InstallStep, Item, Kept};
 use invariants::Ignoring;
+use newtype::Wrapping;
 
-#[derive(Debug)]
-pub struct Installing<'used, 'crew, C: Clock, G: Shell> {
-    crew: &'crew Crew<'crew, C, G>,
-    directory: &'used Path,
+#[derive(Clone, Copy, Debug)]
+pub struct Installing {
     pull: PullNumber,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unmade {
+    step: InstallStep,
+    said: Option<String>,
+}
+
+impl From<InstallStep> for Unmade {
+    fn from(step: InstallStep) -> Unmade {
+        Unmade { step, said: None }
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -32,47 +44,76 @@ struct Configured {
     rest: Fields,
 }
 
-impl<'used, 'crew, C: Clock, G: Shell> Installing<'used, 'crew, C, G> {
+impl Installing {
     const GIT: &'static str = "git";
     const CARGO: &'static str = "cargo";
     const DESIGN: &'static str = "design";
     const CHECKOUT: &'static str = "install-";
+    const HERE: &'static str = ".";
     const QUICK: Timeout = Timeout::new(120);
     const BUILD: Timeout = Timeout::new(20 * 60);
 
-    pub fn new(
-        crew: &'crew Crew<'crew, C, G>,
-        directory: &'used Path,
-        pull: PullNumber,
-    ) -> Installing<'used, 'crew, C, G> {
-        Installing { crew, directory, pull }
+    pub fn new(pull: PullNumber) -> Installing {
+        Installing { pull }
     }
 
-    pub fn installed<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Result<(), InstallStep> {
-        let checkout = self.crew.scratch().join(format!("{}{}", Self::CHECKOUT, self.pull));
+    pub fn installed<F: Files, S: Store>(
+        self,
+        ground: &Ground<'_, F, S>,
+        tape: &Tape<'_>,
+    ) -> Result<Result<(), Unmade>, Asked> {
+        let local = ground.local();
+        let placed = match (ground.prepared(tape.scratch()), local.checkout()) {
+            (Err(_unmade), _) => Err(Unmade::from(InstallStep::Checkout)),
+            (Ok(()), None) => Err(Unmade::from(InstallStep::Unplaced)),
+            (Ok(()), Some(checkout)) => Ok(ground.resolved(checkout.as_ref())),
+        };
+        let printed = match placed {
+            Ok(checkout) => Cut::settled(self.printed(tape, ground.workspace(), &checkout))?,
+            Err(unmade) => Err(unmade),
+        };
+        Ok(printed.and_then(|hooks| Self::hooked(ground, hooks).ok_or(Unmade::from(InstallStep::Settings))))
+    }
+
+    fn printed(self, tape: &Tape<'_>, workspace: &Path, repository: &Path) -> Result<Opaque, Cut<Unmade>> {
+        let checkout = workspace.join(Kept::Agents.within()).join(format!("{}{}", Self::CHECKOUT, self.pull));
         let path = checkout.to_string_lossy();
-        ground.prepared(self.crew.scratch()).map_err(|_unmade| InstallStep::Checkout)?;
-        self.ran(Self::GIT, &["fetch", "origin", "main"], self.directory, Self::QUICK).ok_or(InstallStep::Fetch)?;
-        self.ran(Self::GIT, &["worktree", "add", "--detach", &path, "origin/main"], self.directory, Self::QUICK)
-            .ok_or(InstallStep::Checkout)?;
-        let built = self
-            .ran(Self::CARGO, &["install", "--path", "crates/design", "--locked", "--force"], &checkout, Self::BUILD)
-            .ok_or(InstallStep::Build);
-        let removed = self
-            .ran(Self::GIT, &["worktree", "remove", "--force", &path], self.directory, Self::QUICK)
-            .ok_or(InstallStep::Unchecked);
-        built.and(removed)?;
-        let workspace = ground.workspace().to_string_lossy();
-        let printed = self
-            .ran(Self::DESIGN, &["--workspace", &workspace, "hook", "--settings"], self.directory, Self::QUICK)
-            .ok_or(InstallStep::Print)?;
-        let settings: Printed = Json::read(&printed).map_err(|_unprinted| InstallStep::Print)?;
-        Self::hooked(ground, settings.hooks).ok_or(InstallStep::Settings)
+        let quick = |program, arguments: &[&str], directory, step| {
+            Self::ran(tape, program, arguments, directory, Self::QUICK, step)?.map_err(Cut::Failed)
+        };
+        quick(Self::GIT, &["fetch", "origin", "main"], repository, InstallStep::Fetch)?;
+        quick(Self::GIT, &["worktree", "add", "--detach", &path, "origin/main"], repository, InstallStep::Checkout)?;
+        let installed = ["install", "--path", "crates/design", "--locked", "--force"];
+        let built = Self::ran(tape, Self::CARGO, &installed, &checkout, Self::BUILD, InstallStep::Build)?;
+        let removing = ["worktree", "remove", "--force", &path];
+        let removed = Self::ran(tape, Self::GIT, &removing, repository, Self::QUICK, InstallStep::Unchecked)?;
+        built.and(removed).map_err(Cut::Failed)?;
+        let settings = ["--workspace", Self::HERE, "hook", "--settings"];
+        let printed = quick(Self::DESIGN, &settings, workspace, InstallStep::Print)?;
+        let read: Printed = Json::read(&printed).map_err(|_unprinted| Cut::Failed(Unmade::from(InstallStep::Print)))?;
+        Ok(read.hooks)
     }
 
-    fn ran(&self, program: &'static str, arguments: &[&str], directory: &Path, timeout: Timeout) -> Option<String> {
-        let ran = self.crew.spoke(program, arguments, directory, timeout);
-        ran.as_ref().and_then(Ran::succeeded).map(|printed| AsRef::<str>::as_ref(printed).to_owned())
+    fn ran(
+        tape: &Tape<'_>,
+        program: &'static str,
+        arguments: &[&str],
+        directory: &Path,
+        timeout: Timeout,
+        step: InstallStep,
+    ) -> Result<Result<String, Unmade>, Asked> {
+        let ran = tape.spoke(program, arguments, directory, timeout)?;
+        let said = ran.as_ref().and_then(Ran::complained).map(|complained| complained.clone().into_inner());
+        Ok(ran
+            .as_ref()
+            .and_then(Ran::succeeded)
+            .map(|printed| AsRef::<str>::as_ref(printed).to_owned())
+            .ok_or(Unmade { step, said: said.filter(|text| !text.is_empty()) }))
+    }
+
+    pub fn item(self, unmade: &Unmade) -> Item {
+        let pull = self.pull;
+        Item::uninstalled(pull.into_inner(), unmade.step, unmade.said.clone())
     }
 
     fn hooked<F: Files, S: Store>(ground: &Ground<'_, F, S>, hooks: Opaque) -> Option<()> {

@@ -16,3 +16,10 @@ src/imported.rs:3: starts a std::process::Command; move it behind a port: a crat
 src/qualified.rs:2: starts a std::process::Command; move it behind a port: a crate whose name ends in ports, or a module named ports
 src/renamed.rs:3: starts a std::process::Command; move it behind a port: a crate whose name ends in ports, or a module named ports
 tests/spawns.rs:3: starts a std::process::Command; move it behind a port: a crate whose name ends in ports, or a module named ports
+a crate exports exactly what another crate uses:
+src/lib.rs:1: imported is exported but no other crate names it; export it when a user appears
+src/lib.rs:2: qualified is exported but no other crate names it; export it when a user appears
+src/lib.rs:3: renamed is exported but no other crate names it; export it when a user appears
+src/lib.rs:4: built_only is exported but no other crate names it; export it when a user appears
+src/lib.rs:5: other_command is exported but no other crate names it; export it when a user appears
+src/lib.rs:6: ports is exported but no other crate names it; export it when a user appears

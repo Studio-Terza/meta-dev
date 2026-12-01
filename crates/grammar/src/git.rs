@@ -1,34 +1,8 @@
-use std::num::NonZeroU32;
-
 use invariants::Ignoring;
 use logos::Logos;
 
 use crate::report::BranchName;
 use crate::{Grammar, Unlexed};
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-#[logos(skip r"[ \t\r\n]+")]
-enum Word {
-    #[token("gh")]
-    Gh,
-    #[token("pr")]
-    Pr,
-    #[token("merge")]
-    Merge,
-    #[regex("[0-9]+", |lexer| lexer.slice().parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange))]
-    Number(NonZeroU32),
-    #[regex("[^ \t\r\n0-9][^ \t\r\n]*")]
-    Other,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Heard {
-    Nothing,
-    Gh,
-    Pr,
-    Merge,
-    Merged(NonZeroU32),
-}
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Porcelain<'text> {
@@ -45,9 +19,6 @@ enum Porcelain<'text> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MergeCommand(NonZeroU32);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Worktree<'text> {
     path: &'text str,
     head: Option<&'text str>,
@@ -56,45 +27,6 @@ pub struct Worktree<'text> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worktrees<'text>(Vec<Worktree<'text>>);
-
-impl Heard {
-    fn after(self, word: Word) -> Heard {
-        match (self, word) {
-            (Heard::Merged(pull), _) | (Heard::Merge, Word::Number(pull)) => Heard::Merged(pull),
-            (Heard::Pr, Word::Merge) => Heard::Merge,
-            (Heard::Gh, Word::Pr) => Heard::Pr,
-            (Heard::Nothing | Heard::Gh | Heard::Pr | Heard::Merge, Word::Gh) => Heard::Gh,
-            (
-                Heard::Nothing | Heard::Gh | Heard::Pr | Heard::Merge,
-                Word::Pr | Word::Merge | Word::Number(_) | Word::Other,
-            ) => Heard::Nothing,
-        }
-    }
-
-    fn merged(self) -> Option<NonZeroU32> {
-        match self {
-            Heard::Merged(pull) => Some(pull),
-            Heard::Nothing | Heard::Gh | Heard::Pr | Heard::Merge => None,
-        }
-    }
-}
-
-impl Grammar<'_> for MergeCommand {
-    fn read(command: &str) -> Option<MergeCommand> {
-        Word::lexer(command)
-            .filter_map(|word| word.ignoring(Unlexed::NotThisGrammar))
-            .fold(Heard::Nothing, Heard::after)
-            .merged()
-            .map(MergeCommand)
-    }
-}
-
-impl MergeCommand {
-    #[must_use]
-    pub fn pull(self) -> NonZeroU32 {
-        self.0
-    }
-}
 
 impl<'text> From<&'text str> for Worktrees<'text> {
     fn from(listed: &'text str) -> Worktrees<'text> {

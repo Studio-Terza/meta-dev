@@ -9,6 +9,12 @@ use std::path::Path;
 pub struct Plain {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
+    merges: Vec<Merged>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Merged {
+    pull: Option<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,18 +22,25 @@ pub struct Unreadable {
     span: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deletion {
+    #[strum(serialize = "rm")]
     Rm,
+    #[strum(serialize = "rmdir")]
     Rmdir,
+    #[strum(serialize = "find -delete")]
     FindDelete,
+    #[strum(serialize = "cargo clean")]
     CargoClean,
+    #[strum(serialize = "git clean")]
     GitClean,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Editor {
+    #[strum(serialize = "sed -i")]
     Sed,
+    #[strum(serialize = "perl -pi")]
     Perl,
 }
 
@@ -115,6 +128,18 @@ impl Plain {
     #[must_use]
     pub fn edits(&self) -> &[Edited] {
         &self.edits
+    }
+
+    #[must_use]
+    pub fn merges(&self) -> &[Merged] {
+        &self.merges
+    }
+}
+
+impl Merged {
+    #[must_use]
+    pub fn pull(&self) -> Option<&Target> {
+        self.pull.as_ref()
     }
 }
 

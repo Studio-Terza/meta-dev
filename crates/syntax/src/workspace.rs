@@ -1,16 +1,14 @@
-mod manifest;
+mod boundary;
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use invariants::Ignoring;
-use toml_ports::{Document, Key, Table, Value};
+use variant_ports::Enumerated;
 
-use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::tree::Tree;
-use manifest::Manifest;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CrateKind {
@@ -44,6 +42,20 @@ pub(crate) enum Needed {
     Tests,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Stage {
+    Expansion,
+    Run,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+#[strum(serialize_all = "kebab-case")]
+enum Requires {
+    Dependencies,
+    BuildDependencies,
+    DevDependencies,
+}
+
 #[derive(Debug)]
 pub(crate) struct Dependency {
     name: String,
@@ -65,11 +77,34 @@ impl Dependency {
     }
 }
 
-#[derive(Debug)]
-struct Section {
-    key: &'static str,
-    shown: &'static str,
-    kind: CrateKind,
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+#[strum(serialize_all = "snake_case")]
+enum Section {
+    Lib,
+    Bin,
+    Test,
+    Example,
+    Bench,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+enum Fixed {
+    #[strum(serialize = "build.rs")]
+    Build,
+    #[strum(serialize = "src/lib.rs")]
+    Library,
+    #[strum(serialize = "src/main.rs")]
+    Binary,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum Folder {
+    #[strum(serialize = "src/bin")]
+    Bins,
+    Tests,
+    Examples,
+    Benches,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +126,8 @@ pub(crate) struct Package {
     manifest: Arc<Path>,
     features: Vec<Feature>,
     dependencies: Vec<Dependency>,
+    expanding: Option<()>,
+    expands_with: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
 }
@@ -123,6 +160,15 @@ impl Package {
     pub(crate) fn unopted(&self) -> &[Feature] {
         &self.unopted
     }
+
+    pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
+        let named = self.crate_name();
+        let expanders = packages.iter().filter(|package| package.expanding.is_some());
+        let expanded = expanders
+            .flat_map(|package| package.expands_with.iter().chain([&package.name]))
+            .any(|name| *name == self.name || *name == named);
+        if expanded { Stage::Expansion } else { Stage::Run }
+    }
 }
 
 #[derive(Debug)]
@@ -146,12 +192,6 @@ impl CrateRoot {
 }
 
 #[derive(Debug)]
-struct Listed {
-    package: Option<Package>,
-    manifest: Manifest,
-}
-
-#[derive(Debug)]
 pub(crate) struct Workspace {
     packages: Vec<Arc<Package>>,
     roots: Vec<CrateRoot>,
@@ -160,54 +200,6 @@ pub(crate) struct Workspace {
 impl Workspace {
     const SOURCE_EXTENSION: &'static str = "rs";
     const MAIN: &'static str = "main.rs";
-    const FIXED: [(&'static str, CrateKind); 3] =
-        [("build.rs", CrateKind::Build), ("src/lib.rs", CrateKind::Library), ("src/main.rs", CrateKind::Binary)];
-    const TARGETS: [(&'static str, CrateKind); 4] = [
-        ("src/bin", CrateKind::Binary),
-        ("tests", CrateKind::Tests),
-        ("examples", CrateKind::Examples),
-        ("benches", CrateKind::Benches),
-    ];
-    const NEEDED: [(&'static str, Needed); 3] = [
-        ("dependencies", Needed::Shipped),
-        ("build-dependencies", Needed::Shipped),
-        ("dev-dependencies", Needed::Tests),
-    ];
-    const OPTED: [Section; 2] = [
-        Section { key: "lib", shown: "[lib]", kind: CrateKind::Library },
-        Section { key: "bin", shown: "[[bin]]", kind: CrateKind::Binary },
-    ];
-    const LIB_PATH: &'static str = "src/lib.rs";
-    const MAIN_PATH: &'static str = "src/main.rs";
-    const BINS: &'static str = "src/bin";
-    const DECLARED: [(&'static str, CrateKind); 5] = [
-        ("lib", CrateKind::Library),
-        ("bin", CrateKind::Binary),
-        ("test", CrateKind::Tests),
-        ("example", CrateKind::Examples),
-        ("bench", CrateKind::Benches),
-    ];
-
-    pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
-        let (inside, above): (Vec<&Path>, Vec<&Path>) =
-            tree.manifests().partition(|manifest| manifest.starts_with(tree.root()));
-        let read: Vec<Listed> =
-            inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
-        let outer = above.into_iter().filter_map(|manifest| {
-            let document = Document::read(tree.text(manifest)?).ignoring(Ignored::Unparsed)?;
-            Some(Manifest::new(Workspace::directory(manifest), document.table()))
-        });
-        let (found, listed): (Vec<Option<Package>>, Vec<Manifest>) =
-            read.into_iter().map(|entry| (entry.package, entry.manifest)).unzip();
-        let admitted = Manifest::admitted(&listed.into_iter().chain(outer).collect::<Vec<Manifest>>());
-        let packages: Vec<Arc<Package>> =
-            found.into_iter().flatten().filter(|package| admitted.contains(&package.directory)).map(Arc::new).collect();
-        let roots: Vec<CrateRoot> = packages.iter().flat_map(|package| Workspace::roots(tree, package)).collect();
-        match roots.first() {
-            Some(_) => Ok(Workspace { packages, roots }),
-            None => Err(tree.empty()),
-        }
-    }
 
     pub(crate) fn packages(&self) -> &[Arc<Package>] {
         &self.packages
@@ -221,81 +213,17 @@ impl Workspace {
         manifest.parent().map_or_default(Path::to_path_buf)
     }
 
-    fn listed(tree: &Tree, manifest: &Path) -> Result<Listed, Failure> {
-        let text = tree.text(manifest).unwrap_or_default();
-        let document = Document::read(text)
-            .map_err(|source| Failure::Manifest { path: tree.shown(manifest).to_path_buf(), source })?;
-        let table = document.table();
-        let directory = Workspace::directory(manifest);
-        let name = table.get("package").and_then(|package| Workspace::string(package, "name"));
-        let package = name.map(|named| Package {
-            name: named.to_owned(),
-            manifest: tree.shown(manifest),
-            features: Workspace::features(table),
-            dependencies: Workspace::dependencies(table),
-            unopted: Workspace::unopted(tree, Read { directory: &directory, named }, table),
-            declared: Workspace::declared(&directory, table),
-            directory: directory.clone(),
-        });
-        Ok(Listed { package, manifest: Manifest::new(directory, table) })
-    }
-
-    fn string<'value>(value: Value<'value, '_>, key: &str) -> Option<&'value str> {
-        value.table().and_then(|table| table.get(key)).and_then(Value::text)
-    }
-
-    fn dependencies(table: Table<'_, '_>) -> Vec<Dependency> {
-        Workspace::NEEDED
-            .iter()
-            .flat_map(|(section, needed)| {
-                let dependencies = table.get(section).and_then(Value::table);
-                let listed = dependencies.map_or_default(Table::keys);
-                let foreign = listed.into_iter().filter(move |key| {
-                    let declared = dependencies.and_then(|inner| inner.get(key.name())).and_then(Value::table);
-                    declared.and_then(|inner| inner.get("path")).is_none()
-                });
-                foreign.map(|key| Dependency {
-                    name: key.name().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect(),
-                    needed: *needed,
-                    line: key.line(),
-                })
-            })
-            .collect()
-    }
-
-    fn features(table: Table<'_, '_>) -> Vec<Feature> {
-        let declared = table.get("features").and_then(Value::table);
-        declared.map_or_default(|features| {
-            features.keys().into_iter().map(|key| Feature { name: key.name().to_owned(), line: key.line() }).collect()
-        })
-    }
-
-    fn unopted(tree: &Tree, read: Read<'_>, table: Table<'_, '_>) -> Vec<Feature> {
-        Workspace::OPTED.iter().flat_map(|section| section.unopted(tree, read, table)).collect()
-    }
-
-    fn declared(directory: &Path, table: Table<'_, '_>) -> Vec<Target> {
-        Workspace::DECLARED
-            .iter()
-            .flat_map(|(section, kind)| {
-                table
-                    .get(section)
-                    .map_or_default(Value::each)
-                    .into_iter()
-                    .filter_map(|target| Workspace::string(target, "path"))
-                    .map(|path| Target { path: directory.join(path), kind: *kind })
-                    .collect::<Vec<Target>>()
-            })
-            .collect()
-    }
-
     fn roots(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
         let directory = &package.directory;
-        let fixed = Workspace::FIXED.iter().map(|(file, kind)| Target { path: directory.join(file), kind: *kind });
-        let targets = Workspace::TARGETS.iter().flat_map(|(folder, kind)| {
-            let inside = directory.join(folder);
+        let fixed = Fixed::VARIANTS
+            .iter()
+            .map(|file| Target { path: directory.join(file.spelled()), kind: CrateKind::from(*file) });
+        let targets = Folder::VARIANTS.iter().flat_map(|folder| {
+            let inside = directory.join(folder.spelled());
             let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
-            roots.map(|path| Target { path: path.to_path_buf(), kind: *kind }).collect::<Vec<Target>>()
+            roots
+                .map(|path| Target { path: path.to_path_buf(), kind: CrateKind::from(*folder) })
+                .collect::<Vec<Target>>()
         });
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.text(&target.path).is_some())
@@ -314,60 +242,84 @@ impl Workspace {
 }
 
 impl Section {
-    const OPT_OUTS: [&'static str; 3] = ["test", "doctest", "bench"];
-
-    fn unopted(&self, tree: &Tree, read: Read<'_>, table: Table<'_, '_>) -> Vec<Feature> {
-        let Read { directory, named } = read;
-        let entries: Vec<Table<'_, '_>> =
-            table.get(self.key).map_or_default(Value::each).into_iter().filter_map(Value::table).collect();
-        let declared: Vec<PathBuf> = entries.iter().flat_map(|entry| self.paths(directory, named, *entry)).collect();
-        let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
-            let file = root.strip_prefix(directory).ignoring(Ignored::Outside).unwrap_or(&root).display().to_string();
-            Feature { name: format!("{file} is built with no {} section", self.shown), line: 1 }
-        });
-        let unopted = entries
-            .into_iter()
-            .filter(|entry| !Section::OPT_OUTS.iter().all(|key| entry.get(key).and_then(Value::flag) == Some(false)));
-        let lined = unopted.map(|entry| Feature {
-            name: format!("{} target without test, doctest and bench set false", self.shown),
-            line: entry.keys().into_iter().map(Key::line).min().unwrap_or(1),
-        });
-        missing.chain(lined).collect()
-    }
-
-    fn paths(&self, directory: &Path, named: &str, entry: Table<'_, '_>) -> Vec<PathBuf> {
-        let given = entry.get("path").and_then(Value::text);
-        let name = entry.get("name").and_then(Value::text).unwrap_or(named);
-        given.map_or_else(
-            || match self.kind {
-                CrateKind::Binary => vec![
-                    directory.join(Workspace::MAIN_PATH),
-                    directory.join(Workspace::BINS).join(format!("{name}.{}", Workspace::SOURCE_EXTENSION)),
-                    directory.join(Workspace::BINS).join(name).join(Workspace::MAIN),
-                ],
-                CrateKind::Library | CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => {
-                    vec![directory.join(Workspace::LIB_PATH)]
-                }
-            },
-            |path| vec![directory.join(path)],
-        )
-    }
-
-    fn built(&self, tree: &Tree, directory: &Path) -> Vec<PathBuf> {
+    fn built(self, tree: &Tree, directory: &Path) -> Vec<PathBuf> {
         let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
-        match self.kind {
-            CrateKind::Binary => {
-                let bins = directory.join(Workspace::BINS);
+        match self {
+            Section::Bin => {
+                let bins = directory.join(Folder::Bins.spelled());
                 let nested: Vec<PathBuf> = tree
                     .below(&bins)
                     .filter(|path| Workspace::target_root(&bins, path).is_some())
                     .map(Path::to_path_buf)
                     .collect();
-                file(Workspace::MAIN_PATH).into_iter().chain(nested).collect()
+                file(Fixed::Binary.spelled()).into_iter().chain(nested).collect()
             }
-            CrateKind::Library | CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => {
-                file(Workspace::LIB_PATH).into_iter().collect()
+            Section::Lib | Section::Test | Section::Example | Section::Bench => {
+                file(Fixed::Library.spelled()).into_iter().collect()
             }
+        }
+    }
+
+    fn key(self) -> &'static str {
+        self.into()
+    }
+
+    fn opted(self) -> Option<Section> {
+        match self {
+            Section::Lib | Section::Bin => Some(self),
+            Section::Test | Section::Example | Section::Bench => None,
+        }
+    }
+
+    fn shown(self) -> String {
+        match self {
+            Section::Lib => format!("[{}]", self.key()),
+            Section::Bin | Section::Test | Section::Example | Section::Bench => format!("[[{}]]", self.key()),
+        }
+    }
+}
+
+impl Fixed {
+    fn spelled(self) -> &'static str {
+        self.into()
+    }
+}
+
+impl Folder {
+    fn spelled(self) -> &'static str {
+        self.into()
+    }
+}
+
+impl From<Section> for CrateKind {
+    fn from(section: Section) -> CrateKind {
+        match section {
+            Section::Lib => CrateKind::Library,
+            Section::Bin => CrateKind::Binary,
+            Section::Test => CrateKind::Tests,
+            Section::Example => CrateKind::Examples,
+            Section::Bench => CrateKind::Benches,
+        }
+    }
+}
+
+impl From<Fixed> for CrateKind {
+    fn from(file: Fixed) -> CrateKind {
+        match file {
+            Fixed::Build => CrateKind::Build,
+            Fixed::Library => CrateKind::Library,
+            Fixed::Binary => CrateKind::Binary,
+        }
+    }
+}
+
+impl From<Folder> for CrateKind {
+    fn from(folder: Folder) -> CrateKind {
+        match folder {
+            Folder::Bins => CrateKind::Binary,
+            Folder::Tests => CrateKind::Tests,
+            Folder::Examples => CrateKind::Examples,
+            Folder::Benches => CrateKind::Benches,
         }
     }
 }

@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use design::{Lint, Verdict};
 use file_ports::Disk;
 use test_failure::{Failed, Golden};
-use timer_ports::Monotonic;
 
 const RUNS: [&[&str]; 3] =
     [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
@@ -33,8 +32,8 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
         [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
     assert!(timed.contains("run:") && !timed.contains(" 0  run:") && failed.contains("find:"));
     let mut err = Vec::new();
-    let clean = fixtures.0.join("workspace/store-ports");
-    let unwritten = Lint::from_args([]).verdict(&Disk, &clean, Monotonic::default(), &mut Unwritable, &mut err);
+    let clean = fixtures.0.join("clean");
+    let unwritten = Lint::from_args([]).verdict(&Disk, &clean, &mut Unwritable, &mut err);
     assert_eq!(
         (unwritten, String::from_utf8(err)?),
         (Verdict::Refused, "cannot write the output: refused\n".to_owned())
@@ -48,7 +47,7 @@ impl Fixtures {
         let mut err = Vec::new();
         let asked = ["lint"].iter().chain(arguments).map(OsString::from).collect::<Vec<OsString>>();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &self.0, Monotonic::default(), &mut out, &mut err);
+        let verdict = lint.verdict(&Disk, &self.0, &mut out, &mut err);
         Ok(Ran { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

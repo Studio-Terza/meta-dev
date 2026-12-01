@@ -1,21 +1,29 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use console_ports::Answer;
+use dispatch_ports::Shell;
+use file_ports::Files;
+use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
+use grammar::mutant::MutantName;
 use json_ports::Json;
 use pipeline::Measure;
+use timer_ports::Clock;
 
 use crate::failure::Failure;
-use crate::ports::Disk;
+use crate::kills::Reach;
+use crate::ports::Ports;
 
 #[derive(Debug)]
 pub struct Plan {
     workspace: PathBuf,
     diff: PathBuf,
     changed: PathBuf,
+    reach: PathBuf,
     unselected: PathBuf,
     output: PathBuf,
 }
@@ -37,28 +45,53 @@ pipeline::measured! {
 #[derive(Debug)]
 struct Shards(usize);
 
+#[derive(Debug)]
+struct Changed {
+    tested: BTreeSet<PathBuf>,
+    binaries: BTreeSet<[String; 2]>,
+    scope: Scope,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Scope {
+    Every,
+    Reached,
+}
+
+#[derive(Debug, Default)]
+struct Killers(BTreeMap<String, BTreeSet<[String; 2]>>);
+
+#[derive(Debug)]
+struct Selecting<'plan> {
+    in_diff: &'plan BTreeSet<String>,
+    changed: &'plan Changed,
+    killers: &'plan Killers,
+}
+
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    pub(crate) fn new([workspace, diff, changed, unselected, output]: [PathBuf; 5]) -> Plan {
-        Plan { workspace, diff, changed, unselected, output }
+    pub(crate) fn new([workspace, diff, changed, reach, unselected, output]: [PathBuf; 6]) -> Plan {
+        Plan { workspace, diff, changed, reach, unselected, output }
     }
 
-    pub(crate) fn answered(&self) -> Result<Answer, Failure> {
-        let workspace = Mutant::listed(&self.workspace)?;
-        let in_diff: BTreeSet<String> = Mutant::listed(&self.diff)?.into_iter().map(|mutant| mutant.name).collect();
-        let tested = Changed::tested(&Disk::read(&self.changed)?)?;
+    pub(crate) fn answered(&self, ports: &Ports<'_, impl Files, impl Clock, impl Shell>) -> Result<Answer, Failure> {
+        let [listed, diff, numstat, reach] =
+            [&self.workspace, &self.diff, &self.changed, &self.reach].map(|path| ports.read(path));
+        let workspace = Mutant::listed(&listed?)?;
+        let in_diff: BTreeSet<String> = Mutant::listed(&diff?)?.into_iter().map(|mutant| mutant.name).collect();
+        let killers = Killers::from(&Json::first::<Reach>(&reach?).unwrap_or_else(|| Ok(Reach::default()))?);
+        let changed = Changed::read(&numstat?, &killers)?;
         let count = workspace.len();
+        let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
         let Partition { selected, unselected } =
-            Partition::total(workspace.into_iter().map(|mutant| mutant.parted(&in_diff, &tested)));
+            Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
         let names: String = unselected.iter().map(|mutant| [mutant.name.as_str(), "\n"].concat()).collect();
-        Disk::write(&self.unselected, &names)?;
-        Disk::append(&self.output, &format!("shards={shards}\n"))?;
-        let crates: Vec<String> = tested.iter().map(|path| path.display().to_string()).collect();
+        ports.write(&self.unselected, &names)?;
+        ports.append(&self.output, &format!("shards={shards}\n"))?;
         Ok(Answer::new(ExitCode::SUCCESS).showing(format_args!(
-            "mutants: every one in the crates whose tests changed: [{}]\nmutants: {} of {count} selected, {} in the diff; every one tested, in {} shards\n",
-            crates.join(", "),
+            "{changed}mutants: {} of {count} selected, {} in the diff, the rest carried forward as killed; in {} shards\n",
             selected.len(),
             in_diff.len(),
             shards.0
@@ -67,29 +100,65 @@ impl Plan {
 }
 
 impl Mutant {
-    fn listed(path: &Path) -> Result<Vec<Mutant>, Failure> {
-        let text = Disk::read(path)?;
-        Ok(Json::first(&text).unwrap_or_else(|| Ok(Vec::new()))?)
+    fn listed(text: &str) -> Result<Vec<Mutant>, Failure> {
+        Ok(Json::first(text).unwrap_or_else(|| Ok(Vec::new()))?)
     }
+}
 
-    fn parted(self, in_diff: &BTreeSet<String>, tested: &BTreeSet<PathBuf>) -> Partition {
-        let file = Path::new(&self.file);
-        let named = in_diff.get(&self.name).map(|_| ());
-        match named.or(tested.iter().find(|root| file.starts_with(root)).map(|_| ())) {
-            Some(()) => Partition { selected: vec![self], unselected: Vec::new() },
-            None => Partition { selected: Vec::new(), unselected: vec![self] },
+impl Selecting<'_> {
+    fn parted(&self, mutant: Mutant) -> Partition {
+        let file = Path::new(&mutant.file);
+        let reached = match self.killers.of(&mutant.name) {
+            Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
+            None => self.changed.tested.iter().any(|root| file.starts_with(root)),
+        };
+        if self.changed.scope == Scope::Every || self.in_diff.contains(&mutant.name) || reached {
+            Partition { selected: vec![mutant], unselected: Vec::new() }
+        } else {
+            Partition { selected: Vec::new(), unselected: vec![mutant] }
         }
     }
 }
 
-#[derive(Debug)]
-struct Changed;
+impl Killers {
+    fn key(name: &str) -> String {
+        MutantName::read(name).map_or_else(|| name.to_owned(), |read| [read.file(), ":", read.said()].concat())
+    }
+
+    fn of(&self, name: &str) -> Option<&BTreeSet<[String; 2]>> {
+        self.0.get(&Killers::key(name))
+    }
+
+    fn packaged(&self, package: &str) -> BTreeSet<[String; 2]> {
+        self.0.values().flatten().filter(|[owner, _binary]| owner == package).cloned().collect()
+    }
+}
+
+impl From<&Reach> for Killers {
+    fn from(reach: &Reach) -> Killers {
+        let edges = reach.rows().flat_map(|row| {
+            let binary = row.test().binary().map(str::to_owned);
+            row.killed().iter().map(move |mutant| (Killers::key(mutant.as_ref()), binary.clone()))
+        });
+        Killers(edges.fold(BTreeMap::new(), |mut killers: BTreeMap<String, BTreeSet<[String; 2]>>, (key, binary)| {
+            killers.entry(key).or_default().insert(binary);
+            killers
+        }))
+    }
+}
 
 impl Changed {
     const TESTS: &'static str = "tests";
+    const SOURCE: &'static str = "rs";
+    const HARNESS: [&'static str; 5] = [
+        ".cargo/mutants.toml",
+        ".github/workflows/mutants.yml",
+        "crates/ci/src/mutants.rs",
+        "crates/test-failure/",
+        "Cargo.lock",
+    ];
 
-    fn tested(numstat: &str) -> Result<BTreeSet<PathBuf>, Failure> {
-        let tests = Component::Normal(Changed::TESTS.as_ref());
+    fn read(numstat: &str, killers: &Killers) -> Result<Changed, Failure> {
         let paths: Vec<PathBuf> = Lines::from(numstat)
             .into_iter()
             .map(|line| match Fields::from(line.as_str()).as_ref() {
@@ -97,11 +166,56 @@ impl Changed {
                 _ => Err(Failure::Numstat(line)),
             })
             .collect::<Result<_, Failure>>()?;
-        Ok(paths
-            .into_iter()
+        let held = paths.iter().any(|path| Changed::HARNESS.iter().any(|harness| path.starts_with(harness)));
+        let scope = if held { Scope::Every } else { Scope::Reached };
+        let tests = Component::Normal(Changed::TESTS.as_ref());
+        let tested: Vec<(PathBuf, Option<String>)> = paths
+            .iter()
             .filter(|path| path.components().any(|part| part == tests))
-            .map(|path| path.components().take_while(|part| *part != tests).collect())
-            .collect())
+            .map(|path| {
+                let root: PathBuf = path.components().take_while(|part| *part != tests).collect();
+                let below = path.components().skip_while(|part| *part != tests).nth(1);
+                let named = below.map(|part| Path::new(part.as_os_str()));
+                let binary = named.map(|first| {
+                    let source = first.extension() == Some(OsStr::new(Changed::SOURCE));
+                    let stem = if source { first.file_stem().unwrap_or_default() } else { first.as_os_str() };
+                    stem.to_string_lossy().into_owned()
+                });
+                (root, binary)
+            })
+            .collect();
+        let binaries = tested
+            .iter()
+            .flat_map(|(root, binary)| {
+                let package = root.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                let all = killers.packaged(&package);
+                let named = binary.as_ref().map(|name| [package.clone(), name.clone()]);
+                match named.filter(|pair| all.contains(pair)) {
+                    Some(pair) => BTreeSet::from([pair]),
+                    None => all,
+                }
+            })
+            .collect();
+        Ok(Changed { tested: tested.into_iter().map(|(root, _binary)| root).collect(), binaries, scope })
+    }
+}
+
+impl fmt::Display for Changed {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let crates: Vec<String> = self.tested.iter().map(|path| path.display().to_string()).collect();
+        let binaries: Vec<String> =
+            self.binaries.iter().map(|[package, binary]| format!("{package}/{binary}")).collect();
+        match self.scope {
+            Scope::Every => {
+                writeln!(formatter, "mutants: the test harness or the mutants plan changed, so every one reruns")
+            }
+            Scope::Reached => writeln!(
+                formatter,
+                "mutants: tests changed in [{}], reaching the mutants of [{}]",
+                crates.join(", "),
+                binaries.join(", ")
+            ),
+        }
     }
 }
 

@@ -19,6 +19,7 @@ path = "tests/fuzz.rs"
 required-features = ["campaign"]
 
 [dev-dependencies]
+console-ports = { path = "../crates/console-ports" }
 design = { path = "../crates/design" }
 file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }

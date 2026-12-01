@@ -1,9 +1,8 @@
-use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Stderr, Stdout};
 use std::process::ExitCode;
 
-use crate::{Answer, Environment, Heard};
+use crate::{Answer, Environment, Heard, Inherited, Variables};
 use port_core::Real;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -13,7 +12,7 @@ impl Real for Process {}
 
 impl Process {
     pub fn stream<Ended>(respond: impl FnOnce(Vec<OsString>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {
-        respond(env::args_os().skip(1).collect(), &mut io::stdout(), &mut io::stderr())
+        respond(Inherited.arguments(), &mut io::stdout(), &mut io::stderr())
     }
 
     pub fn tell(parse: impl FnOnce(Vec<OsString>) -> Answer) -> ExitCode {
@@ -23,7 +22,11 @@ impl Process {
 
 impl Environment for Process {
     fn variable(&self, name: &OsStr) -> Option<OsString> {
-        env::var_os(name)
+        Inherited.variable(name)
+    }
+
+    fn variables(&self) -> Variables {
+        Inherited.variables()
     }
 
     fn input(&self) -> io::Result<Heard> {

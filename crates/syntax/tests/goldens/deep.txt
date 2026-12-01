@@ -1,4 +1,6 @@
-Clean
+Violations
 --- out
 test budget: 0 of 106 lines are tests, at most 18% may be
 --- err
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Deep is exported but no other crate names it; export it when a user appears

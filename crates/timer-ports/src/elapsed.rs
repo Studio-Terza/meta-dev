@@ -13,8 +13,8 @@ impl From<Duration> for Elapsed {
 }
 
 impl From<Elapsed> for Duration {
-    fn from(elapsed: Elapsed) -> Duration {
-        elapsed.0
+    fn from(span: Elapsed) -> Duration {
+        span.0
     }
 }
 

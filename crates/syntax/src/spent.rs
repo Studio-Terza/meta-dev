@@ -5,10 +5,7 @@ use std::mem;
 use std::time::Duration;
 
 use pipeline::Measure;
-
-pub trait Clock {
-    fn now(&self) -> Duration;
-}
+use timer_ports::Wall;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
@@ -25,10 +22,10 @@ pipeline::measured! {
 }
 
 impl Spent {
-    pub fn timed<Made>(&mut self, clock: &impl Clock, stage: Stage, work: impl FnOnce() -> Made) -> Made {
-        let start = clock.now();
+    pub fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
+        let start = Wall::now();
         let made = work();
-        let spent = Spent(BTreeMap::from([(stage, clock.now().saturating_sub(start))]));
+        let spent = Spent(BTreeMap::from([(stage, Duration::from(Wall::now().since(start)))]));
         *self = mem::take(self).joined(spent);
         made
     }

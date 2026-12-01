@@ -1,15 +1,17 @@
 use std::io::{self, Read, Write};
 use std::iter;
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use invariants::Ignoring;
 use port_core::{Pass, Real};
+use timer_ports::{Deadline, Due, Wall};
 
 use crate::ignored::Ignored;
-use crate::{Call, Deadline, DispatchFailure, Due, Printed, Ran, ShellFiller, Wall, shell_ops};
+use crate::shell::Output;
+use crate::{Call, Complained, DispatchFailure, Printed, Ran, ShellFiller, shell_ops};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SystemShell;
@@ -21,6 +23,7 @@ struct Running {
     child: Child,
     deadline: Deadline,
     reading: Option<JoinHandle<io::Result<String>>>,
+    complaining: Option<JoinHandle<io::Result<String>>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,16 +36,22 @@ impl SystemShell {
     const POLL: Duration = Duration::from_millis(50);
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
+    const CURRENT: &'static str = "PWD";
 
     fn started(call: &Call) -> Result<Running, DispatchFailure> {
         let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
+        let [stdout, stderr] = match call.output() {
+            Output::Captured => [Stdio::piped(), Stdio::piped()],
+            Output::Inherited => [Stdio::inherit(), Stdio::inherit()],
+        };
         let mut child = Command::new(call.program())
             .args(call.arguments())
             .current_dir(call.directory())
+            .env(SystemShell::CURRENT, call.directory())
             .process_group(0)
             .stdin(input)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stdout(stdout)
+            .stderr(stderr)
             .spawn()
             .map_err(DispatchFailure::Spawn)?;
         call.input()
@@ -50,17 +59,18 @@ impl SystemShell {
             .into_iter()
             .for_each(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
-        Ok(Running { child, deadline: call.deadline(), reading })
+        let complaining = child.stderr.take().map(SystemShell::read);
+        Ok(Running { child, deadline: call.deadline(), reading, complaining })
     }
 
     fn fed(input: String, mut stdin: ChildStdin) {
         thread::spawn(move || stdin.write_all(input.as_bytes()).ignoring(Ignored::Unfed));
     }
 
-    fn read(mut stdout: ChildStdout) -> JoinHandle<io::Result<String>> {
+    fn read(mut stream: impl Read + Send + 'static) -> JoinHandle<io::Result<String>> {
         thread::spawn(move || {
             let mut text = String::new();
-            stdout.read_to_string(&mut text).map(|_read| text)
+            stream.read_to_string(&mut text).map(|_read| text)
         })
     }
 
@@ -71,35 +81,35 @@ impl SystemShell {
     fn finished(mut running: Running) -> Result<Ran, DispatchFailure> {
         match SystemShell::waited(&mut running.child, running.deadline)? {
             Waited::Exited(status) => {
-                let printed = SystemShell::collected(running.reading)?;
-                Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed) })
+                let printed = Printed::new(SystemShell::collected(running.reading)?);
+                let complained = Complained::new(SystemShell::collected(running.complaining)?);
+                Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
             }
             Waited::Overdue => SystemShell::killed(&mut running.child),
         }
     }
 
     fn waited(child: &mut Child, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        iter::repeat_with(|| Wall::from(SystemTime::now()))
+        iter::repeat_with(Wall::now)
             .take_while(|now| deadline.due(*now) == Due::Pending)
-            .find_map(|_| SystemShell::checked(child).transpose())
+            .find_map(|_| match child.try_wait() {
+                Ok(Some(status)) => Some(Ok(Waited::Exited(status))),
+                Ok(None) => {
+                    thread::sleep(SystemShell::POLL);
+                    None
+                }
+                Err(failure) => Some(Err(DispatchFailure::Collect(failure))),
+            })
             .unwrap_or(Ok(Waited::Overdue))
     }
 
-    fn checked(child: &mut Child) -> Result<Option<Waited>, DispatchFailure> {
-        let exited = child.try_wait().map_err(DispatchFailure::Collect)?;
-        Ok(exited.map(Waited::Exited).or_else(|| {
-            thread::sleep(SystemShell::POLL);
-            None
-        }))
-    }
-
-    fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<Printed, DispatchFailure> {
+    fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<String, DispatchFailure> {
         let text = reading
             .map(|handle| handle.join().map_err(|_panicked| DispatchFailure::Unjoined))
             .transpose()?
             .transpose()
             .map_err(DispatchFailure::Collect)?;
-        Ok(Printed::new(text.unwrap_or_default()))
+        Ok(text.unwrap_or_default())
     }
 
     fn killed(child: &mut Child) -> Result<Ran, DispatchFailure> {

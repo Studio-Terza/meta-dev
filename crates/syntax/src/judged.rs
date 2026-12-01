@@ -1,13 +1,16 @@
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use file_ports::Files;
 use pipeline::Measure;
 
 use crate::budget::Budget;
 use crate::failure::Failure;
 use crate::finding::Findings;
+use crate::pool::Pool;
 use crate::reading::{Read, Reader};
-use crate::spent::{Clock, Spent, Stage};
+use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::Walker;
 use crate::workspace::Workspace;
@@ -36,33 +39,39 @@ pub enum Shown {
 }
 
 impl Judged {
-    #[must_use]
-    pub fn failed(failure: Failure) -> Judged {
+    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf]) -> Judged {
+        let run = || {
+            let mut judged = Judged::default();
+            let whole = judged
+                .spent
+                .timed(Stage::Run, || Judged::total(roots.iter().map(|root| Judged::tree(files, working, root))));
+            judged.joined(whole)
+        };
+        match Pool::installed(run) {
+            Ok(judged) => judged,
+            Err(failure) => Judged::failed(failure),
+        }
+    }
+
+    fn failed(failure: Failure) -> Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
 
-    pub fn of(clock: &(impl Clock + Sync), find: impl FnOnce() -> Result<Tree, Failure>) -> Judged {
+    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path) -> Judged {
         let mut spent = Spent::default();
-        let found = spent.timed(clock, Stage::Find, || {
-            find().and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
+        let found = spent.timed(Stage::Find, || {
+            Tree::read(files, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
         });
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures, facts, spent: reading } = Reader::new(clock, &tree).read(workspace.into_roots());
+                let Read { failures, facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
-                let findings = spent.timed(clock, Stage::Reduce, || Findings::from(facts.findings(&packages)));
+                let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 Judged { failures, findings, budget, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
-    }
-
-    #[must_use]
-    pub fn timed(self, clock: &impl Clock, run: impl FnOnce() -> Judged) -> Judged {
-        let mut judged = self;
-        let whole = judged.spent.timed(clock, Stage::Run, run);
-        judged.joined(whole)
     }
 
     #[must_use]

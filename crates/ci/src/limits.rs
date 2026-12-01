@@ -3,18 +3,22 @@ use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
-use pipeline::{Limit, Verdict};
+use dispatch_ports::Shell;
+use file_ports::Files;
+use pipeline::{Edges, Limit, Measure, Verdict};
+use timer_ports::{Clock, Elapsed};
 use toml_ports::Toml;
 
 use crate::failure::Failure;
-use crate::ports::Disk;
+use crate::ports::Ports;
 
 #[derive(Debug, serde::Deserialize)]
 struct Limits(BTreeMap<String, Stage>);
 
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Stage {
+    within: Option<String>,
     warn: f64,
     block: f64,
 }
@@ -23,28 +27,58 @@ pub(crate) struct Stage {
 pub(crate) struct Took(Duration);
 
 impl Stage {
-    pub(crate) fn read(path: &Path, stage: &str) -> Result<Stage, Failure> {
-        let Limits(stages) = Toml::read(&Disk::read(path)?)?;
-        stages.get(stage).copied().ok_or_else(|| Failure::Unlimited(stage.to_owned()))
+    pub(crate) fn read(
+        ports: &Ports<'_, impl Files, impl Clock, impl Shell>,
+        path: &Path,
+        stage: &str,
+    ) -> Result<Stage, Failure> {
+        let limits: Limits = Toml::read(&ports.read(path)?)?;
+        limits.fitted()?;
+        let Limits(mut stages) = limits;
+        stages.remove(stage).ok_or_else(|| Failure::Unlimited(stage.to_owned()))
     }
 
-    pub(crate) fn judged(self, spent: Took) -> Result<Verdict, Failure> {
+    pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
         let [warn, block] = [self.warn, self.block].map(Duration::try_from_secs_f64);
         Ok(Limit::warned(Took(warn?), Took(block?)).judged(&spent))
     }
 
-    pub(crate) fn warn(self) -> f64 {
+    pub(crate) fn warn(&self) -> f64 {
         self.warn
     }
 
-    pub(crate) fn block(self) -> f64 {
+    pub(crate) fn block(&self) -> f64 {
         self.block
     }
 }
 
-impl From<Duration> for Took {
-    fn from(spent: Duration) -> Took {
-        Took(spent)
+impl Limits {
+    fn fitted(&self) -> Result<(), Failure> {
+        let tree: Edges<&str, &str> = Edges::total(self.0.iter().map(|(name, stage)| match &stage.within {
+            Some(parent) => Edges::edge(name.as_str(), parent.as_str()),
+            None => Edges::node(name.as_str()),
+        }));
+        let unknown = tree.reached().into_iter().find(|parent| !self.0.contains_key(**parent));
+        unknown.map_or(Ok(()), |parent| Err(Failure::Unknown(String::from(*parent))))?;
+        let looped = tree.nodes().find(|stage| tree.ancestors(stage).contains(stage));
+        looped.map_or(Ok(()), |stage| Err(Failure::Looped(String::from(*stage))))?;
+        let blocks = self
+            .0
+            .iter()
+            .map(|(name, stage)| Ok((name.as_str(), Duration::try_from_secs_f64(stage.block)?)))
+            .collect::<Result<BTreeMap<&str, Duration>, Failure>>()?;
+        let within = |parent: &str| {
+            let children = blocks.iter().filter(|(child, _)| tree.ancestors(child).first() == Some(&&parent));
+            Duration::total(children.map(|(_, block)| *block))
+        };
+        let over = blocks.iter().find(|(name, block)| within(name) > **block);
+        over.map_or(Ok(()), |(name, _)| Err(Failure::Overspent(String::from(*name))))
+    }
+}
+
+impl From<Elapsed> for Took {
+    fn from(spent: Elapsed) -> Took {
+        Took(Duration::from(spent))
     }
 }
 

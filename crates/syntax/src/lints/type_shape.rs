@@ -26,25 +26,16 @@ struct Root {
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Shape {
-    Tuple,
-    StringError,
+struct Shape {
+    problem: &'static str,
+    fix: &'static str,
 }
 
 impl Shape {
-    fn problem(self) -> &'static str {
-        match self {
-            Shape::Tuple => "tuple in a signature or field",
-            Shape::StringError => "Result with a String error",
-        }
-    }
-
-    fn fix(self) -> &'static str {
-        match self {
-            Shape::Tuple => "values that travel together are a struct",
-            Shape::StringError => "errors are an enum with thiserror",
-        }
-    }
+    const TUPLE: Shape =
+        Shape { problem: "tuple in a signature or field", fix: "values that travel together are a struct" };
+    const STRING_ERROR: Shape =
+        Shape { problem: "Result with a String error", fix: "errors are an enum with thiserror" };
 }
 
 impl TypeShape {
@@ -62,7 +53,7 @@ impl TypeShape {
     }
 
     fn shaped(&mut self, seen: Option<Shape>) {
-        let found = self.open.zip(seen).map(|(root, shape)| Found::at(root.line, shape.problem(), shape.fix()));
+        let found = self.open.zip(seen).map(|(root, shape)| Found::at(root.line, shape.problem, shape.fix));
         self.found.extend(found);
     }
 
@@ -146,7 +137,7 @@ impl Hooks for TypeShape {
     }
 
     fn type_tuple(&mut self, tuple: &TypeTuple) -> Descent {
-        self.shaped(tuple.elems.first().map(|_| Shape::Tuple));
+        self.shaped(tuple.elems.first().map(|_| Shape::TUPLE));
         Descent::Into
     }
 
@@ -161,7 +152,7 @@ impl Hooks for TypeShape {
                 GenericArgument::Type(error) => TypeShape::last_named(error, "String"),
                 _ => None,
             });
-        self.shaped(error.map(|()| Shape::StringError));
+        self.shaped(error.map(|()| Shape::STRING_ERROR));
         Descent::Into
     }
 }

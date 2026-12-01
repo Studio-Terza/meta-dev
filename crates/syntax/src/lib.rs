@@ -17,8 +17,4 @@ mod use_leaf;
 mod walk;
 mod workspace;
 
-pub use failure::Failure;
 pub use judged::{Judged, Shown, Verdict};
-pub use pool::Pool;
-pub use spent::Clock;
-pub use tree::Tree;

@@ -1,2 +1,2 @@
 [workspace]
-members = ["provider", "consumer", "globbed", "unused"]
+members = ["provider", "consumer", "globbed", "unused", "helper"]

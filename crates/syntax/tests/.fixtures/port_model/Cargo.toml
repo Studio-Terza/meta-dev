@@ -1,2 +1,2 @@
 [workspace]
-members = ["first", "second", "derived"]
+members = ["first", "second", "derived", "expander", "generated"]

@@ -11,6 +11,26 @@ tests/reach.rs:12: fn listed; make it an associated function or a method
 control flow is an expression; every branch yields the value the function returns:
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
+a crate exports exactly what another crate uses:
+src/lib.rs:8: Shown is exported but no other crate names it; export it when a user appears
+src/lib.rs:43: tests is exported but no other crate names it; export it when a user appears
+src/lib.rs:44: inside is exported but no other crate names it; export it when a user appears
+src/lib.rs:46: hidden_inside is exported but no other crate names it; export it when a user appears
+src/lib.rs:56: Featured is exported but no other crate names it; export it when a user appears
+src/lib.rs:58: Fast is exported but no other crate names it; export it when a user appears
+src/lib.rs:60: AllGated is exported but no other crate names it; export it when a user appears
+src/lib.rs:62: AnyGated is exported but no other crate names it; export it when a user appears
+src/lib.rs:64: GATED_CONST is exported but no other crate names it; export it when a user appears
+src/lib.rs:66: GatedEnum is exported but no other crate names it; export it when a user appears
+src/lib.rs:68: GATED_STATIC is exported but no other crate names it; export it when a user appears
+src/lib.rs:70: GatedType is exported but no other crate names it; export it when a user appears
+src/lib.rs:72: GatedUnion is exported but no other crate names it; export it when a user appears
+src/lib.rs:76: fmt is exported but no other crate names it; export it when a user appears
+src/lib.rs:77: open is exported but no other crate names it; export it when a user appears
+src/lib.rs:79: Inner is exported but no other crate names it; export it when a user appears
+src/lib.rs:82: NotHidden is exported but no other crate names it; export it when a user appears
+src/lib.rs:84: Targeted is exported but no other crate names it; export it when a user appears
+src/lib.rs:91: probe is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 src/lib.rs:7: test code in src; move it to the package's tests directory and call the public API from there
 src/lib.rs:16: test code in src; move it to the package's tests directory and call the public API from there
@@ -48,4 +68,6 @@ src/lib.rs:92: test feature test-utils; remove the feature and test through the 
 tests/helpers/common.rs:1: test feature mock; remove the feature and test through the API every build has
 a function returning bool forgets what it found and makes the caller branch on a flag:
 src/lib.rs:91: fn probe -> bool; return an enum to match on, an Option or Result carrying the value, or a proof type such as NonEmpty
+no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
 test budget: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

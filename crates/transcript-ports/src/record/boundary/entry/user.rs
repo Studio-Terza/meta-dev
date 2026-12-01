@@ -35,7 +35,7 @@ pub enum Wording {
 }
 
 #[derive(Debug)]
-pub struct User {
+pub(crate) struct User {
     stamp: Stamp,
     origin: Option<Origin>,
     content: Wording,
