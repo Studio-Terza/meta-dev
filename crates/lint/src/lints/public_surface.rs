@@ -34,17 +34,10 @@ pub(crate) enum Reached {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Reader {
-    Shipped,
-    Tests,
     Neither,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-enum Used {
-    #[default]
-    Unused,
-    Named,
-    Globbed,
+    Own,
+    Tests,
+    Shipped,
 }
 
 #[derive(Debug, Measure)]
@@ -87,13 +80,17 @@ impl Members {
     }
 }
 
-impl Used {
-    fn of(reached: &Reached, reader: Reader) -> Used {
-        match (reached, reader) {
-            (_, Reader::Tests | Reader::Neither) => Used::Unused,
-            (Reached::Named(_), Reader::Shipped) => Used::Named,
-            (Reached::Glob, Reader::Shipped) => Used::Globbed,
+impl Reader {
+    fn foreign(self) -> Reader {
+        match self {
+            Reader::Own => Reader::Neither,
+            Reader::Neither | Reader::Tests | Reader::Shipped => self,
         }
+    }
+
+    fn counts(self, class: Reader) -> Option<()> {
+        let read = class != Reader::Neither && (self == class || self == Reader::Own);
+        read.then_some(())
     }
 }
 
@@ -318,12 +315,14 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
     }
 
     fn fact(self, _: &'file Source) -> SurfaceFacts {
-        let tested = (self.reader == Reader::Tests).then(|| self.source.package().crate_name());
-        let kept = self.facts.into_iter().filter(|fact| match (fact, &tested) {
-            (SurfaceFact::Sighting { crate_name, .. }, Some(own)) => crate_name == own,
-            _ => true,
+        let own = self.source.package().crate_name();
+        let read = self.facts.into_iter().map(|fact| match fact {
+            SurfaceFact::Sighting { crate_name, reached, reader: Reader::Tests } if crate_name == own => {
+                SurfaceFact::Sighting { crate_name, reached, reader: Reader::Own }
+            }
+            other => other,
         });
-        SurfaceFacts(kept.collect())
+        SurfaceFacts(read.collect())
     }
 }
 
@@ -363,11 +362,30 @@ impl Fact for SurfaceFacts {
                 SurfaceFact::Export { .. } | SurfaceFact::Interface { .. } => None,
             })
             .collect();
-        let named: Edges<&str, &str> =
-            Edges::total(sightings.iter().filter_map(|(crate_name, reached, _)| match reached {
-                Reached::Named(name) => Some(Edges::edge(*crate_name, name.as_str())),
-                Reached::Glob => None,
-            }));
+        let classes =
+            sightings.iter().fold(BTreeMap::new(), |mut classes: BTreeMap<&str, Reader>, (crate_name, _, reader)| {
+                let entry = classes.entry(crate_name).or_insert(Reader::Neither);
+                *entry = (*entry).max(reader.foreign());
+                classes
+            });
+        let counted: Vec<(&str, &Reached)> = sightings
+            .iter()
+            .filter_map(|(crate_name, reached, reader)| {
+                let read = classes.get(crate_name).and_then(|class| reader.counts(*class));
+                read.map(|()| (*crate_name, *reached))
+            })
+            .collect();
+        let named: Edges<&str, &str> = Edges::total(counted.iter().filter_map(|(crate_name, reached)| match reached {
+            Reached::Named(name) => Some(Edges::edge(*crate_name, name.as_str())),
+            Reached::Glob => None,
+        }));
+        let globbed: BTreeSet<&str> = counted
+            .iter()
+            .filter_map(|(crate_name, reached)| match reached {
+                Reached::Glob => Some(*crate_name),
+                Reached::Named(_) => None,
+            })
+            .collect();
         let interface: BTreeMap<&str, Edges<&str, &str>> =
             Measure::total(self.0.iter().filter_map(|fact| match fact {
                 SurfaceFact::Interface { crate_name, holder, held } => {
@@ -375,19 +393,13 @@ impl Fact for SurfaceFacts {
                 }
                 SurfaceFact::Export { .. } | SurfaceFact::Sighting { .. } => None,
             }));
-        let used =
-            sightings.iter().fold(BTreeMap::new(), |mut used: BTreeMap<&str, Used>, (crate_name, reached, reader)| {
-                let entry = used.entry(crate_name).or_default();
-                *entry = (*entry).max(Used::of(reached, *reader));
-                used
-            });
         self.0
             .iter()
             .filter_map(|fact| match fact {
                 SurfaceFact::Export { crate_name, name, path, line } => {
-                    let named_only = used.get(crate_name.as_str()).filter(|reach| **reach == Used::Named);
-                    let unnamed = named_only
-                        .map(|_| SurfaceFacts::live(&named, interface.get(crate_name.as_str()), crate_name))
+                    let unnamed = Some(crate_name.as_str())
+                        .filter(|exporter| !globbed.contains(exporter))
+                        .map(|exporter| SurfaceFacts::live(&named, interface.get(exporter), exporter))
                         .filter(|names| !names.contains(name.as_str()));
                     unnamed.map(|_| {
                         Found::at(
