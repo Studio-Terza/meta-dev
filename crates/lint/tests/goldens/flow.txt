@@ -44,6 +44,13 @@ src/lib.rs:60: mutable iterator local; drive it with combinators such as format,
 src/lib.rs:133: loop that only accumulates; extend or collect from an iterator instead
 src/lib.rs:143: loop that only accumulates; extend or collect from an iterator instead
 src/lib.rs:152: loop that only accumulates; extend or collect from an iterator instead
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Flow is exported but no other crate names it; export it when a user appears
+src/lib.rs:69: SKIPPED is exported but no other crate names it; export it when a user appears
+src/lib.rs:77: Shaped is exported but no other crate names it; export it when a user appears
+src/lib.rs:90: Hidden is exported but no other crate names it; export it when a user appears
+src/lib.rs:119: boxed is exported but no other crate names it; export it when a user appears
+src/lib.rs:149: Probe is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 src/lib.rs:37: test code in src; move it to the package's tests directory and call the public API from there
 src/lib.rs:84: test code in src; move it to the package's tests directory and call the public API from there
