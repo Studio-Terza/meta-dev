@@ -10,6 +10,7 @@ mod lint;
 mod lints;
 mod pool;
 mod reading;
+mod smells;
 mod source;
 mod spent;
 mod told;

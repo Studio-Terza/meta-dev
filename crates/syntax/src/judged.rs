@@ -10,6 +10,7 @@ use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
+use crate::smells::{Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::Walker;
@@ -21,6 +22,7 @@ pipeline::measured! {
         failures: Vec<Failure>,
         findings: Findings,
         budget: Budget,
+        smelled: Vec<Smelled>,
         spent: Spent,
     }
 }
@@ -65,10 +67,16 @@ impl Judged {
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures, facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
+                let Read { failures: unparsed, facts, spent: reading } =
+                    Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
-                Judged { failures, findings, budget, spent: spent.joined(reading) }
+                let (smelled, unread) = match Smells::read(files, &tree) {
+                    Ok(smells) => (smells.judged(&tree, &findings), None),
+                    Err(failure) => (Vec::new(), Some(failure)),
+                };
+                let failures = unparsed.into_iter().chain(unread).collect();
+                Judged { failures, findings, budget, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
@@ -82,12 +90,13 @@ impl Judged {
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
         let decided = self.decided();
-        let Judged { failures, findings, budget, spent } = self;
+        let Judged { failures, findings, budget, smelled, spent } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
         findings.written(&Walker::headlines(), err)?;
         budget.exceeded().map_or_else(|| writeln!(out, "{budget}"), |exceeded| writeln!(err, "{exceeded}"))?;
+        smelled.iter().try_for_each(|smell| writeln!(out, "{smell}"))?;
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
             Shown::Gate => Ok(decided),

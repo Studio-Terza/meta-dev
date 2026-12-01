@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Write};
 use std::path::Path;
@@ -48,6 +49,10 @@ impl Findings {
 
     pub(crate) fn first(&self) -> Option<&Finding> {
         self.0.first()
+    }
+
+    pub(crate) fn flagging(&self, place: &Path) -> BTreeSet<&'static str> {
+        self.0.iter().filter(|finding| finding.path.starts_with(place)).map(|finding| finding.headline).collect()
     }
 
     pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Told> {

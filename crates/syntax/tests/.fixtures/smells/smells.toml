@@ -1,0 +1,24 @@
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000000"
+words = "dyn hides the type"
+path = "src/held.rs"
+item = "Held"
+
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000001"
+words = "a newtype over a byte is sus"
+path = "src/plain.rs"
+item = "Plain"
+
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000002"
+words = "this module should go"
+path = "src/gone.rs"
+item = "Gone"
+
+[[smell]]
+owner = "5434952e-0000-4000-8000-000000000003"
+words = "tests duping prod flow"
+path = "src/lib.rs"
+item = "whole"
+fixed = 752
