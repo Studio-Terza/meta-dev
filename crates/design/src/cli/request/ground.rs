@@ -62,14 +62,14 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.files.kind(&self.resolved(path))
     }
 
-    pub fn queue(&self, file: &Rooted) -> Result<Queue, Failure> {
+    pub fn queue(&self, file: &impl AsRef<Path>) -> Result<Queue, Failure> {
         self.files
             .read_text(&self.resolved(file.as_ref()))
             .ignoring(Ignored::Unqueued)
             .map_or(Ok(Queue::default()), |text| Toml::read(text.as_ref()).map_err(Failure::Unparsed))
     }
 
-    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<Filed, Failure> {
+    pub fn queued(&self, file: &impl AsRef<Path>, queue: &Queue) -> Result<Filed, Failure> {
         let text = Toml::written(queue).map_err(Failure::Unwritten)?;
         self.files.write(&self.resolved(file.as_ref()), Bytes::new(text.into_bytes())).map_err(Failure::Unqueued)
     }

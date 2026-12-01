@@ -3,7 +3,7 @@ mod slug;
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
-use console_ports::{Environment, Variables};
+use console_ports::Environment;
 use file_ports::Files;
 use invariants::Ignoring;
 use newtype::Wrapping;
@@ -84,7 +84,7 @@ impl Kept {
 
 impl Projects {
     pub fn located(
-        variables: &Variables,
+        variables: &impl Environment,
         workspace: Option<&Path>,
         harness: Option<&Path>,
     ) -> Result<Located, Failure> {

@@ -78,7 +78,7 @@ impl Uses<'_> {
 
     fn mentioned(&self, tokens: TokenStream) -> Option<Ident> {
         tokens.into_iter().find_map(|tree| match tree {
-            TokenTree::Ident(ident) => Some(ident).filter(|ident| ident == self.name),
+            TokenTree::Ident(ident) => Some(ident).filter(|found| found == self.name),
             TokenTree::Group(group) => self.mentioned(group.stream()),
             TokenTree::Punct(_) | TokenTree::Literal(_) => None,
         })
@@ -88,16 +88,16 @@ impl Uses<'_> {
 impl<'ast> Visit<'ast> for Uses<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
         let found = self.of(&call.receiver).map(|_| Use::Method(call.method.to_string()));
-        let unmatched = Some(&*call.receiver).filter(|_| found.is_none());
+        let unmatched = found.is_none().then_some(&*call.receiver);
         self.found.extend(found);
         unmatched.into_iter().chain(&call.args).for_each(|expr| self.visit_expr(expr));
     }
 
     fn visit_expr_field(&mut self, field: &'ast ExprField) {
         let found = self.of(&field.base).map(|_| Use::Other);
-        let unmatched = Some(&*field.base).filter(|_| found.is_none());
+        let unmatched = found.is_none().then_some(&*field.base);
         self.found.extend(found);
-        unmatched.into_iter().for_each(|base| self.visit_expr(base));
+        unmatched.map_or_default(|base| self.visit_expr(base));
     }
 
     fn visit_expr_path(&mut self, path: &'ast ExprPath) {

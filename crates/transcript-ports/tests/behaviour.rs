@@ -80,7 +80,7 @@ impl Transcript {
         )
     }
 
-    fn uuids(read: Read) -> Vec<String> {
+    fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<String> {
         read.into_iter()
             .filter_map(|line| match line {
                 Line::Said(record) => Some(record.uuid().to_string()),

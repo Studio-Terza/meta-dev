@@ -154,7 +154,7 @@ impl Query for LastSaid {
 impl Asked {
     const SHORT: usize = 8;
 
-    fn answered(lead: Option<&Body>, reply: &Body) -> Option<Asked> {
+    fn answered(lead: Option<&Body>, reply: &impl AsRef<str>) -> Option<Asked> {
         let replied: &str = reply.as_ref();
         lead.filter(|_said| Prose::from(replied).words() < Asked::SHORT)
             .and_then(|said| Prose::from(said.as_ref()).answered().map(str::to_owned))
