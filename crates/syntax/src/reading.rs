@@ -85,17 +85,8 @@ impl<'run> Reader<'run> {
             rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
         [libraries, others, binaries]
             .into_iter()
-            .map(|phase| self.claimed_all(phase))
+            .map(|phase| self.below(Read::default(), phase.into_iter().map(Ok).collect()))
             .fold(Read::default(), Read::joined)
-    }
-
-    fn claimed_all(&self, modules: Vec<Module>) -> Read {
-        modules.into_par_iter().map(|module| self.claimed(&module)).reduce(Read::default, Read::joined)
-    }
-
-    fn claimed(&self, module: &Module) -> Read {
-        let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&module.real));
-        if fresh { self.parsed(module) } else { Read::default() }
     }
 
     fn parsed(&self, module: &Module) -> Read {
@@ -129,7 +120,10 @@ impl<'run> Reader<'run> {
         let below = children
             .into_par_iter()
             .map(|child| match child {
-                Ok(found) => self.claimed(&found),
+                Ok(found) => {
+                    let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&found.real));
+                    if fresh { self.parsed(&found) } else { Read::default() }
+                }
                 Err(failure) => Read::failed(failure),
             })
             .reduce(Read::default, Read::joined);

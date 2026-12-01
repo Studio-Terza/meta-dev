@@ -24,16 +24,12 @@ impl Gate {
         }
     }
 
-    pub(crate) fn entered(self) -> Option<Gate> {
-        Some(self).filter(|gate| *gate == Gate::Entered)
-    }
-
-    pub(crate) fn skipped(self) -> Option<Gate> {
-        Some(self).filter(|gate| *gate == Gate::Skipped)
+    pub(crate) fn only(self, wanted: Gate) -> Option<Gate> {
+        Some(self).filter(|gate| *gate == wanted)
     }
 
     pub(crate) fn and(self, inner: Gate) -> Gate {
-        self.entered().map_or(Gate::Skipped, |_entered| inner)
+        self.only(Gate::Entered).map_or(Gate::Skipped, |_entered| inner)
     }
 
     fn of_attribute(attribute: &Attribute) -> Gate {

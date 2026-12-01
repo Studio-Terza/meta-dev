@@ -46,7 +46,10 @@ impl Bounds {
     ) -> Option<Bounds> {
         let text = ground.files().read_text(&ground.subagent(session, agent)).ignoring(Ignored::Unbriefed)?;
         let records: Vec<String> = Lines::from(text.as_ref()).into_iter().collect();
-        let briefed = records.iter().rev().find_map(|line| Briefed::read(line))?;
+        let briefed = records.iter().rev().find_map(|line| {
+            let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;
+            Briefed::told(record.message?.content.read()?)
+        })?;
         let worktree = briefed.worktree?;
         let fixed = ground.scratchpad(session).into_iter().chain([PathBuf::from(Self::DEVICE)]);
         let roots = [worktree.clone()].into_iter().chain(briefed.shared).chain(fixed).collect();
@@ -63,11 +66,6 @@ impl Bounds {
 }
 
 impl Briefed {
-    fn read(recorded: &str) -> Option<Briefed> {
-        let record: Record = Json::read(recorded).ignoring(Ignored::Unbriefed)?;
-        Briefed::told(record.message?.content.read()?)
-    }
-
     pub fn told(body: &str) -> Option<Briefed> {
         let briefed =
             Lines::from(body).into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(&line) {

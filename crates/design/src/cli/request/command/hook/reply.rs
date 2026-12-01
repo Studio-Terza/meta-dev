@@ -107,7 +107,7 @@ impl Reply<'_> {
         self.envelope().map_or_else(
             || Ok(Uttered::silent(Ok(self.outcome()))),
             |envelope| {
-                let json = Json::written(&envelope).map_err(Failure::Render)?;
+                let json = Json::Compact.written(&envelope).map_err(Failure::Render)?;
                 Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(self.outcome())))
             },
         )

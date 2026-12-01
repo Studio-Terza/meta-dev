@@ -15,8 +15,8 @@ enum Piece {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MutantName<'text> {
-    file: &'text str,
-    said: &'text str,
+    pub file: &'text str,
+    pub said: &'text str,
 }
 
 impl<'text> Grammar<'text> for MutantName<'text> {
@@ -30,17 +30,5 @@ impl<'text> Grammar<'text> for MutantName<'text> {
             }
             [..] => None,
         }
-    }
-}
-
-impl<'text> MutantName<'text> {
-    #[must_use]
-    pub fn file(&self) -> &'text str {
-        self.file
-    }
-
-    #[must_use]
-    pub fn said(&self) -> &'text str {
-        self.said
     }
 }

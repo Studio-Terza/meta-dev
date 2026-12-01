@@ -62,14 +62,14 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.files.kind(&self.resolved(path))
     }
 
-    pub fn queue(&self, file: &Rooted) -> Result<Queue, Failure> {
+    pub fn queue(&self, file: &impl AsRef<Path>) -> Result<Queue, Failure> {
         self.files
             .read_text(&self.resolved(file.as_ref()))
             .ignoring(Ignored::Unqueued)
             .map_or(Ok(Queue::default()), |text| Toml::read(text.as_ref()).map_err(Failure::Unparsed))
     }
 
-    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<Filed, Failure> {
+    pub fn queued(&self, file: &impl AsRef<Path>, queue: &Queue) -> Result<Filed, Failure> {
         let text = Toml::written(queue).map_err(Failure::Unwritten)?;
         self.files.write(&self.resolved(file.as_ref()), Bytes::new(text.into_bytes())).map_err(Failure::Unqueued)
     }
@@ -84,11 +84,11 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     pub fn written(&self, path: &Path) -> Option<Typed> {
         let file = self.resolved(path);
         let local = self.local();
-        let queue = local.queue().map(|queue| self.resolved(queue.as_ref()));
-        let specs = local.specs().map(|specs| self.resolved(specs.as_ref()));
+        let queue = local.queue.map(|queue| self.resolved(queue.as_ref()));
+        let specs = local.specs.map(|specs| self.resolved(specs.as_ref()));
         let spec =
             specs.filter(|folder| file.parent() == Some(folder.as_path())).and_then(|_folder| Rooted::project(&file));
-        if file == self.configuration() {
+        if file == self.kept(Kept::Local) {
             Some(Typed::Local)
         } else if queue.as_ref() == Some(&file) {
             Some(Typed::Queue)
@@ -110,8 +110,8 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.located.workspace()
     }
 
-    pub fn settings(&self) -> PathBuf {
-        self.located.settings()
+    pub fn kept(&self, kept: Kept) -> PathBuf {
+        self.located.kept(kept)
     }
 
     pub fn harness(&self) -> Option<&Path> {
@@ -139,12 +139,8 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     }
 
     pub fn local(&self) -> Local {
-        let text = self.files.read_text(&self.configuration()).ignoring(Ignored::Unconfigured);
+        let text = self.files.read_text(&self.kept(Kept::Local)).ignoring(Ignored::Unconfigured);
         text.map_or_default(|read| Local::written(read.as_ref()))
-    }
-
-    pub fn configuration(&self) -> PathBuf {
-        self.located.kept(Kept::Local)
     }
 
     pub fn expanded(&self, target: &Target) -> Option<String> {

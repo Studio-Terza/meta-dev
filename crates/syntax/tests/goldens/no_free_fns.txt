@@ -17,3 +17,5 @@ src/required.rs:1: Foo is exported but no other crate names it; export it when a
 tests go through public APIs:
 src/allowed.rs:3: test code in src; move it to the package's tests directory and call the public API from there
 src/required.rs:4: test code in src; move it to the package's tests directory and call the public API from there
+one edge between two nodes: a type has at most one method of each shape:
+src/allowed.rs:6: A has 2 edges of one shape: inherent method at src/allowed.rs:6, inherent run at src/nested.rs:3; keep one method per shape: merge them, or name what differs in a type or a trait

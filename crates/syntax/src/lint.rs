@@ -31,12 +31,18 @@ pub(crate) trait Fact: Measure + Send {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding>;
 }
 
+pub(crate) trait Reduction {
+    const HEADLINE: &'static str;
+
+    fn findings(packages: &[Arc<Package>]) -> Vec<Finding>;
+}
+
 impl Reads {
     pub(crate) fn admits(self, source: &Source) -> Option<&Source> {
         let admitted = match self {
             Reads::All => Some(source.gate()),
-            Reads::Every | Reads::Ungated => source.gate().entered(),
-            Reads::Shipped => source.gate().entered().filter(|_entered| source.place() == Place::Shipped),
+            Reads::Every | Reads::Ungated => source.gate().only(Gate::Entered),
+            Reads::Shipped => source.gate().only(Gate::Entered).filter(|_entered| source.place() == Place::Shipped),
         };
         admitted.map(|_gate| source)
     }
@@ -44,7 +50,7 @@ impl Reads {
     pub(crate) fn skipping(self, gate: Gate) -> Option<Gate> {
         match self {
             Reads::All | Reads::Every => None,
-            Reads::Ungated | Reads::Shipped => gate.skipped(),
+            Reads::Ungated | Reads::Shipped => gate.only(Gate::Skipped),
         }
     }
 }

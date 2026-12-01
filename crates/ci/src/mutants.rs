@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use console_ports::Answer;
 use dispatch_ports::Shell;
-use file_ports::Files;
+use file_ports::{Bytes, Files};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
@@ -88,8 +88,9 @@ impl Plan {
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
         let names: String = unselected.iter().map(|mutant| [mutant.name.as_str(), "\n"].concat()).collect();
-        ports.write(&self.unselected, &names)?;
-        ports.append(&self.output, &format!("shards={shards}\n"))?;
+        ports.filed(&self.unselected, |files, path| files.write(path, Bytes::from(names.as_str())))?;
+        let output = Bytes::from(format!("shards={shards}\n").as_str());
+        ports.filed(&self.output, |files, path| files.append(path, &output))?;
         Ok(Answer::new(ExitCode::SUCCESS).showing(format_args!(
             "{changed}mutants: {} of {count} selected, {} in the diff, the rest carried forward as killed; in {} shards\n",
             selected.len(),
@@ -122,7 +123,7 @@ impl Selecting<'_> {
 
 impl Killers {
     fn key(name: &str) -> String {
-        MutantName::read(name).map_or_else(|| name.to_owned(), |read| [read.file(), ":", read.said()].concat())
+        MutantName::read(name).map_or_else(|| name.to_owned(), |read| [read.file, ":", read.said].concat())
     }
 
     fn of(&self, name: &str) -> Option<&BTreeSet<[String; 2]>> {

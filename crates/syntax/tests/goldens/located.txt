@@ -1,6 +1,8 @@
 Violations
 --- out
+test budget: 4 of 7 lines are tests, at most 18% may be
 --- err
 tests go through public APIs:
 tests/reach.rs:2: test file includes a module from src with #[path]; call the public API instead
-test budget: 4 of 7 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+test budget:
+Cargo.toml:1: test budget: 4 of 7 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

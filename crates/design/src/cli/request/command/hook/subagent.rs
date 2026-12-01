@@ -95,7 +95,7 @@ impl Hook for Finishing {
             (Said::Typed(Report::Blocked(at, blocker)), _reminder) => {
                 desk.escalated(Some(at), Escalation::Blocker(blocker.clone()))
             }
-            (Said::Typed(Report::Done(at)), _reminder) => match local.repository() {
+            (Said::Typed(Report::Done(at)), _reminder) => match &local.repository {
                 Some(repository) => desk.landed(at, Hub::new(&directory, repository), tape),
                 None => desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoRepository)),
             },
@@ -119,7 +119,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
 
     fn opened(&self, branched: &Branched, hub: Hub<'_>, tape: &Tape<'_>) -> Result<Pushed, Cut<Unopened>> {
         let spec = hub.cited(tape, branched)?;
-        let specs = self.local.specs().ok_or(Cut::Failed(Unopened::from(UnreadStep::NoSpecs)))?;
+        let specs = self.local.specs.as_ref().ok_or(Cut::Failed(Unopened::from(UnreadStep::NoSpecs)))?;
         let title = self.ground.titled(specs, &spec).ok_or(Cut::Failed(Unopened::from(UnreadStep::Detail)))?;
         hub.opened(tape, branched, &spec, &title.to_string())
     }
@@ -168,7 +168,8 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     }
 
     fn cleared(&self, passed: &[Target]) -> Result<Reply<'static>, Failure> {
-        let queued = self.local.queue().map(|file| self.ground.queue(file).map(|queue| (file, queue))).transpose()?;
+        let queued =
+            self.local.queue.as_ref().map(|file| self.ground.queue(file).map(|queue| (file, queue))).transpose()?;
         queued
             .and_then(|(file, queue)| {
                 let cleared = queue.clone().cleared(passed);
@@ -179,7 +180,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     }
 
     fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Result<Reply<'static>, Failure> {
-        let file = self.local.queue().ok_or(Failure::Unplaced)?;
+        let file = self.local.queue.as_ref().ok_or(Failure::Unplaced)?;
         let item = Item::escalated(at.map(Target::from), escalation, self.ground.rendered(self.directory));
         let queue = self.ground.queue(file)?.with(item);
         self.ground.queued(file, &queue)?;

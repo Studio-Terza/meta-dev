@@ -9,32 +9,19 @@ use syn::{
 };
 
 use crate::budget::{Budget, TestBudget};
-use crate::expansion::Expansion;
+use crate::expansion::{Expansion, Invoked, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, DerivedTables, ExpressionFlow, ForeignFacts, HandMeasures, HiddenTypes,
-    ManualIteration, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi,
-    OptoutFacts, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests, PublicSurface, RealAdapters, SurfaceFacts,
-    TargetOptouts, TestOnlyFacts, TypeShape, VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
+    HandMeasures, HiddenTypes, ManualIteration, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn,
+    NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
+    RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Phase {
-    Statements(Invoked),
-    Substituted,
-    Path,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Invoked {
-    Defining,
-    Calling,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
@@ -54,23 +41,6 @@ pub(crate) struct Pausable<Lint> {
 pub(crate) struct Walker<'file> {
     lineup: Lineup<'file>,
     depth: usize,
-}
-
-impl Phase {
-    fn admitted(self, expanded: Expanded) -> Option<Expanded> {
-        match (expanded, self) {
-            (Expanded::Statements, Phase::Statements(_))
-            | (Expanded::Surface, Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
-            | (Expanded::Path, Phase::Path) => Some(expanded),
-            _ => None,
-        }
-    }
-}
-
-impl Invoked {
-    fn of(invocation: &Macro) -> Invoked {
-        Expansion::defining(invocation).map_or(Invoked::Calling, |_rules| Invoked::Defining)
-    }
 }
 
 impl<Walked> Pausable<Walked> {
@@ -129,7 +99,7 @@ impl<'file> Walker<'file> {
     }
 
     pub(crate) fn headlines() -> Vec<&'static str> {
-        Lineup::headlines()
+        Lineup::headlines().into_iter().chain([TargetOptouts::HEADLINE]).collect()
     }
 
     fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
@@ -205,7 +175,7 @@ macro_rules! lineup {
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
                 let Facts { $($lint),* } = self;
-                [$(Fact::findings($lint, packages)),*].into_iter().flatten().collect()
+                [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
             }
         }
 
@@ -260,13 +230,15 @@ macro_rules! walker {
 
             fn visit_macro(&mut self, node: &'ast Macro) {
                 let chosen = self.lineup.chose(node);
-                let statements = Phase::Statements(Invoked::of(node));
+                let invoked = Invoked::of(node);
+                let statements = Phase::Statements(invoked);
                 chosen.wanting(statements).map_or_default(|_wanted| {
-                    let expansion = Expansion::of(node);
+                    let expansion = Expansion::of(node, statements);
                     self.phased(chosen, statements, |walker| expansion.walk(walker));
                 });
-                chosen.wanting(Phase::Substituted).and(Expansion::defining(node)).map_or_default(|_rules| {
-                    let expansion = Expansion::substituted(node);
+                let defining = Some(invoked).filter(|invocation| *invocation == Invoked::Defining);
+                chosen.wanting(Phase::Substituted).and(defining).map_or_default(|_rules| {
+                    let expansion = Expansion::of(node, Phase::Substituted);
                     self.phased(chosen, Phase::Substituted, |walker| expansion.walk(walker));
                 });
                 chosen.wanting(Phase::Path).map_or_default(|_wanted| {
@@ -299,7 +271,8 @@ nodes!(walker {
         module_cycles: ModuleCycles<'file> => ModuleFacts,
         hand_measures: HandMeasures => Findings,
         port_model: PortModel<'file> => ForeignFacts,
-        target_optouts: TargetOptouts => OptoutFacts,
+        one_edge: OneEdge<'file> => EdgeFacts,
+        trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         test_budget: TestBudget => Budget,
     ]
 });

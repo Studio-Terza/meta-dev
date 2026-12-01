@@ -1,7 +1,7 @@
 mod ignored;
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
@@ -11,61 +11,9 @@ use newtype::Wrapping;
 
 use ignored::Ignored;
 
-struct Contract<'files, Port: Files> {
-    files: &'files Port,
-    root: PathBuf,
-}
+struct Checks;
 
-impl<Port: Files> Contract<'_, Port> {
-    fn at(&self, name: &str) -> PathBuf {
-        self.root.join(name)
-    }
-
-    fn written_then_read(&self) -> Result<Text, FileFailure> {
-        let path = self.at("note.txt");
-        let filed = self.files.write(&path, Bytes::from("written"))?;
-        assert_eq!(filed.size(), self.files.size(&path)?);
-        assert_eq!(self.files.read(&path)?, Bytes::from("written"));
-        self.files.read_text(&path)
-    }
-
-    fn appended(&self) -> Result<Text, FileFailure> {
-        let path = self.at("log.txt");
-        self.files.append(&path, &Bytes::from("one "))?;
-        self.files.append(&path, &Bytes::from("two"))?;
-        self.files.read_text(&path)
-    }
-
-    fn copied(&self) -> Result<Text, FileFailure> {
-        self.files.write(&self.at("from.txt"), Bytes::from("copied"))?;
-        self.files.copy(&self.at("from.txt"), &self.at("to.txt"))?;
-        self.files.read_text(&self.at("to.txt"))
-    }
-
-    fn nested(&self) -> Result<Vec<PathBuf>, FileFailure> {
-        let directory = self.at("outer/inner");
-        self.files.create_directories(&directory)?;
-        self.files.write(&directory.join("b.txt"), Bytes::from("b"))?;
-        self.files.write(&self.at("outer/a.txt"), Bytes::from("a"))?;
-        assert_eq!(self.files.kind(&directory), Kind::Directory);
-        let mut entries = self.files.entries(&self.at("outer"))?;
-        entries.sort();
-        Ok(entries)
-    }
-
-    fn missing(&self) -> Vec<String> {
-        let absent = self.at("absent.txt");
-        vec![
-            Self::named(&self.files.read(&absent).map(|_| ())),
-            Self::named(&self.files.read_text(&absent).map(|_| ())),
-            Self::named(&self.files.entries(&absent).map(|_| ())),
-            Self::named(&self.files.canonical(&absent).map(|_| ())),
-            Self::named(&self.files.copy(&absent, &self.at("copy.txt"))),
-            Self::named(&self.files.write(&self.at("absent/inside.txt"), Bytes::from("x"))),
-            format!("{:?}", self.files.kind(&absent)),
-        ]
-    }
-
+impl Checks {
     fn named<Value>(result: &Result<Value, FileFailure>) -> String {
         match result {
             Ok(_) => "ok".to_owned(),
@@ -74,57 +22,60 @@ impl<Port: Files> Contract<'_, Port> {
         }
     }
 
-    fn not_text(&self) -> String {
-        let path = self.at("binary");
-        let written = self.files.write(&path, Bytes::new(vec![0xff, 0xfe]));
-        Self::named(&written.and_then(|_filed| self.files.read_text(&path)))
-    }
-
-    fn beneath_a_file(&self) -> String {
-        let written = self.files.write(&self.at("blocker"), Bytes::from(""));
-        Self::named(&written.and_then(|_filed| self.files.create_directories(&self.at("blocker/inner"))))
-    }
-
-    fn resolved(&self) -> Result<[PathBuf; 2], FileFailure> {
-        let real = self.files.canonical(&self.at("outer/a.txt"))?;
-        let dotted = self.files.canonical(&self.at("outer/./inner/../a.txt"))?;
-        assert_eq!(Self::named(&self.files.read(&self.at("outer")).map(|_| ())), "failed");
-        Ok([real, dotted])
-    }
-
-    fn canonical_file(&self) -> Result<PathBuf, FileFailure> {
-        let path = self.at("here.txt");
-        self.files.write(&path, Bytes::from("here"))?;
-        assert_eq!(self.files.kind(&path), Kind::File);
-        self.files.canonical(&path)
-    }
-}
-
-struct Checks;
-
-impl Checks {
-    fn on(files: &(impl Files + Sync), root: &Path) -> Result<ExitCode, Failed> {
-        let contract = Contract { files, root: root.to_path_buf() };
-        assert_eq!(contract.written_then_read()?.as_ref(), "written");
-        assert_eq!(contract.appended()?, Text::new("one two".to_owned()));
-        assert_eq!(contract.copied()?, Text::new("copied".to_owned()));
-        assert_eq!(contract.nested()?, vec![contract.at("outer/a.txt"), contract.at("outer/inner")]);
-        let [real, dotted] = std::thread::scope(|scope| scope.spawn(|| contract.resolved()).join())
+    fn kept(files: &(impl Files + Sync), root: &Path) -> Result<ExitCode, Failed> {
+        let contract = root.join("contract");
+        files.create_directories(&contract)?;
+        files.create_directories(&root.join("batch"))?;
+        let at = |name: &str| contract.join(name);
+        let note = files.write(&at("note.txt"), Bytes::from("written"))?;
+        assert_eq!(note.size(), files.size(&at("note.txt"))?);
+        assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
+        assert_eq!(files.read_text(&at("note.txt"))?.as_ref(), "written");
+        files.append(&at("log.txt"), &Bytes::from("one "))?;
+        files.append(&at("log.txt"), &Bytes::from("two"))?;
+        assert_eq!(files.read_text(&at("log.txt"))?, Text::new("one two".to_owned()));
+        files.write(&at("from.txt"), Bytes::from("copied"))?;
+        files.copy(&at("from.txt"), &at("to.txt"))?;
+        assert_eq!(files.read_text(&at("to.txt"))?, Text::new("copied".to_owned()));
+        files.create_directories(&at("outer/inner"))?;
+        files.write(&at("outer/inner/b.txt"), Bytes::from("b"))?;
+        files.write(&at("outer/a.txt"), Bytes::from("a"))?;
+        assert_eq!(files.kind(&at("outer/inner")), Kind::Directory);
+        let mut entries = files.entries(&at("outer"))?;
+        entries.sort();
+        assert_eq!(entries, vec![at("outer/a.txt"), at("outer/inner")]);
+        let resolved = || {
+            let real = files.canonical(&at("outer/a.txt"))?;
+            let dotted = files.canonical(&at("outer/./inner/../a.txt"))?;
+            assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
+            Ok([real, dotted])
+        };
+        let [real, dotted] = std::thread::scope(|scope| scope.spawn(resolved).join())
             .ignoring(Ignored::Panicked)
             .unwrap_or_else(|| Err(FileFailure::Failed(io::Error::from(io::ErrorKind::Other))))?;
         assert_eq!(dotted, real);
-        assert_eq!(contract.missing(), ["missing", "missing", "missing", "missing", "missing", "missing", "Missing"]);
-        assert_eq!(contract.not_text(), "failed");
-        assert_eq!(contract.beneath_a_file(), "failed");
-        Passed::equal(&contract.canonical_file()?.file_name(), &Some(std::ffi::OsStr::new("here.txt")))
-    }
-}
-
-impl Checks {
-    fn kept(files: &(impl Files + Sync), root: &Path) -> Result<ExitCode, Failed> {
-        files.create_directories(&root.join("contract"))?;
-        files.create_directories(&root.join("batch"))?;
-        Passed::all([Checks::on(files, &root.join("contract")), Batches::on(files, &root.join("batch"))])
+        let absent = at("absent.txt");
+        let missing = [
+            Checks::named(&files.read(&absent)),
+            Checks::named(&files.read_text(&absent)),
+            Checks::named(&files.entries(&absent)),
+            Checks::named(&files.canonical(&absent)),
+            Checks::named(&files.copy(&absent, &at("copy.txt"))),
+            Checks::named(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
+            format!("{:?}", files.kind(&absent)),
+        ];
+        assert_eq!(missing, ["missing", "missing", "missing", "missing", "missing", "missing", "Missing"]);
+        let binary = files.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
+        assert_eq!(Checks::named(&binary.and_then(|_filed| files.read_text(&at("binary")))), "failed");
+        let blocker = files.write(&at("blocker"), Bytes::from(""));
+        assert_eq!(Checks::named(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), "failed");
+        files.write(&at("here.txt"), Bytes::from("here"))?;
+        assert_eq!(files.kind(&at("here.txt")), Kind::File);
+        let here = files.canonical(&at("here.txt"))?;
+        Passed::all([
+            Passed::equal(&here.file_name(), &Some(std::ffi::OsStr::new("here.txt"))),
+            Batches::on(files, &root.join("batch")),
+        ])
     }
 }
 

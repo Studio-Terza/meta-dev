@@ -46,15 +46,15 @@ impl Opened {
         let opened = Opened::configured(Connection::open(path).map_err(Unopened::from)?)?;
         let stamp: i32 =
             opened.connection.pragma_query_value(None, Self::STAMP, |row| row.get(0)).map_err(Unopened::from)?;
-        if stamp == schema.stamp { Ok(opened) } else { opened.emptied(schema) }
-    }
-
-    fn emptied(self, schema: Stamped) -> Result<Opened, StoreFailure> {
-        let connection = &self.connection;
-        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, true).map_err(Unbuilt::from)?;
-        connection.execute_batch(Self::EMPTIED).map_err(Unbuilt::from)?;
-        connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false).map_err(Unbuilt::from)?;
-        self.stamped(schema)
+        if stamp == schema.stamp {
+            Ok(opened)
+        } else {
+            let connection = &opened.connection;
+            connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, true).map_err(Unbuilt::from)?;
+            connection.execute_batch(Self::EMPTIED).map_err(Unbuilt::from)?;
+            connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false).map_err(Unbuilt::from)?;
+            opened.stamped(schema)
+        }
     }
 
     pub(super) fn fresh(schema: Stamped) -> Result<Opened, StoreFailure> {

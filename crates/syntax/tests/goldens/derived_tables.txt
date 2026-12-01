@@ -24,3 +24,5 @@ src/lib.rs:16: Kind's variants are listed by hand in a constant; derive it: stru
 src/lib.rs:17: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
 src/lib.rs:18: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
 src/lib.rs:29: Kind's variants are mapped to literals by a hand-kept match; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
+one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:58: Kind has 2 edges of one shape: inherent computed at src/lib.rs:58, inherent guarded at src/lib.rs:50; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -58,36 +58,26 @@ impl<'text> Running<'text> {
 
 impl<'text> Grammar<'text> for TestLine<'text> {
     fn read(line: &'text str) -> Option<TestLine<'text>> {
-        TestLine::ran(line).or_else(|| TestLine::running(line))
-    }
-}
-
-impl<'text> TestLine<'text> {
-    fn ran(line: &'text str) -> Option<TestLine<'text>> {
-        match Whole::tokens(line)?.as_slice() {
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => {
-                Some(TestLine::Ran { name, verdict: Verdict::Passed })
-            }
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => {
-                Some(TestLine::Ran { name, verdict: Verdict::Failed })
-            }
+        let ran = match Whole::tokens(line).unwrap_or_default().as_slice() {
+            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => Some((*name, Verdict::Passed)),
+            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => Some((*name, Verdict::Failed)),
             [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ignored" | "ignored,"), ..] => {
-                Some(TestLine::Ran { name, verdict: Verdict::Ignored })
+                Some((*name, Verdict::Ignored))
             }
             _ => None,
-        }
-    }
-
-    fn running(line: &'text str) -> Option<TestLine<'text>> {
-        let segments: Vec<&'text str> = match Whole::tokens(line)?.as_slice() {
-            [Running::Open, path @ .., Running::Close] => path.iter().filter_map(Running::segment).collect(),
-            _ => Vec::new(),
         };
-        match segments.as_slice() {
-            [.., "build", package, hash, "out", file] => {
-                Running::binary(file, hash).map(|binary| TestLine::Running { package, binary })
+        let running = || {
+            let segments: Vec<&'text str> = match Whole::tokens(line)?.as_slice() {
+                [Running::Open, path @ .., Running::Close] => path.iter().filter_map(Running::segment).collect(),
+                _ => Vec::new(),
+            };
+            match segments.as_slice() {
+                [.., "build", package, hash, "out", file] => {
+                    Running::binary(file, hash).map(|binary| TestLine::Running { package, binary })
+                }
+                _ => None,
             }
-            _ => None,
-        }
+        };
+        ran.map(|(name, verdict)| TestLine::Ran { name, verdict }).or_else(running)
     }
 }

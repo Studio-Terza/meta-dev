@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
-use file_ports::{Bytes, Offset, Size, Stamp, Stamps, Tail};
+use file_ports::{Offset, Size, Stamp, Stamps, Tail};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
@@ -171,7 +171,12 @@ impl Task {
     const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, stamps: Stamps, now: Wall) -> Option<Task> {
+    pub fn new(
+        Output { runner, name, .. }: Output,
+        tail: &impl AsRef<[u8]>,
+        stamps: Stamps,
+        now: Wall,
+    ) -> Option<Task> {
         let whole: Vec<u8> =
             tail.as_ref().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
         let text = String::from_utf8(whole).ignoring(Ignored::Untasked)?;
@@ -180,7 +185,7 @@ impl Task {
 }
 
 impl Stopped {
-    fn holding(&self, name: &Body) -> Option<Ended> {
+    fn holding(&self, name: &impl AsRef<str>) -> Option<Ended> {
         let file = TaskFile::read(name.as_ref())?;
         file.ids()
             .into_iter()

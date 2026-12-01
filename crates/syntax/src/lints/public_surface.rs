@@ -123,7 +123,7 @@ impl PublicSurface<'_> {
             .iter()
             .flat_map(|item| match item {
                 Item::Use(used) => PublicSurface::shown(&used.vis).map_or_default(|_exported| {
-                    UseLeaf::of_tree(&used.tree).into_iter().filter_map(|leaf| leaf.end().bound().cloned()).collect()
+                    UseLeaf::of_tree(&used.tree).into_iter().filter_map(|leaf| leaf.end().bound.cloned()).collect()
                 }),
                 Item::Mod(module) => PublicSurface::shown(&module.vis).map_or_default(|_exported| {
                     let inner = module.content.as_ref().map_or_default(|(_, inner)| PublicSurface::exported(inner));
@@ -166,10 +166,6 @@ impl PublicSurface<'_> {
         Descent::Into
     }
 
-    fn released(&mut self) {
-        self.holders.pop();
-    }
-
     fn seeing(&mut self, visibility: &Visibility) -> Descent {
         let members = self.holders.last().map_or(Members::Marked, |holder| holder.members);
         self.sighted(members.sight(visibility))
@@ -180,10 +176,6 @@ impl PublicSurface<'_> {
         Descent::Into
     }
 
-    fn unseen(&mut self) {
-        self.sights.pop();
-    }
-
     fn holder(&self) -> Option<String> {
         let shown = self.sights.iter().all(|sight| *sight == Sight::Shown);
         self.holders.last().and_then(|holder| holder.name.clone()).filter(|_| shown)
@@ -192,7 +184,8 @@ impl PublicSurface<'_> {
 
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: &syn::File) -> Descent {
-        self.source.exporting().map_or_default(|crate_name| self.exports(&crate_name, &file.items));
+        let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
+        exporting.map_or_default(|crate_name| self.exports(&crate_name, &file.items));
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
 
@@ -201,7 +194,7 @@ impl Hooks for PublicSurface<'_> {
             .iter()
             .flat_map(|leaf| {
                 let first = leaf.path().first().copied();
-                let reached = leaf.end().original().map_or(Reached::Glob, |name| Reached::Named(name.to_string()));
+                let reached = leaf.end().original.map_or(Reached::Glob, |name| Reached::Named(name.to_string()));
                 let modules = leaf.path().iter().skip(1).map(|module| Reached::Named(module.to_string()));
                 modules.chain([reached]).filter_map(|named| self.sighting(first, named)).collect::<Vec<_>>()
             })
@@ -244,7 +237,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_item_impl(&mut self, _: &ItemImpl) {
-        self.released();
+        self.holders.pop();
     }
 
     fn item_struct(&mut self, item: &ItemStruct) -> Descent {
@@ -252,7 +245,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_item_struct(&mut self, _: &ItemStruct) {
-        self.released();
+        self.holders.pop();
     }
 
     fn item_enum(&mut self, item: &ItemEnum) -> Descent {
@@ -260,7 +253,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_item_enum(&mut self, _: &ItemEnum) {
-        self.released();
+        self.holders.pop();
     }
 
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
@@ -268,7 +261,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_item_trait(&mut self, _: &ItemTrait) {
-        self.released();
+        self.holders.pop();
     }
 
     fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
@@ -276,7 +269,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_impl_item_fn(&mut self, _: &ImplItemFn) {
-        self.unseen();
+        self.sights.pop();
     }
 
     fn field(&mut self, field: &Field) -> Descent {
@@ -284,7 +277,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_field(&mut self, _: &Field) {
-        self.unseen();
+        self.sights.pop();
     }
 
     fn block(&mut self, _: &Block) -> Descent {
@@ -292,7 +285,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn left_block(&mut self, _: &Block) {
-        self.unseen();
+        self.sights.pop();
     }
 
     fn macro_called(&mut self, _: &Macro) -> Expanded {

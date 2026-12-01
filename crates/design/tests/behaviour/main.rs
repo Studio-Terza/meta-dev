@@ -77,38 +77,36 @@ struct Step {
 struct Home {
     directory: TempDir,
     at: Wall,
+    settings: PathBuf,
+    transcript: PathBuf,
+    shells: PathBuf,
 }
 
 impl Home {
     fn new() -> Result<Home, Failed> {
-        let home = Home { directory: TempDir::new()?, at: Wall::now() };
-        fs::create_dir_all(home.root().join(WORKSPACE).join(".meta"))?;
-        fs::create_dir_all(home.root().join(PLACED))?;
-        Ok(home)
+        let directory = TempDir::new()?;
+        let root = directory.path().to_path_buf();
+        let slug = Letters::slugged(&root.join(WORKSPACE).to_string_lossy());
+        fs::create_dir_all(root.join(WORKSPACE).join(".meta"))?;
+        fs::create_dir_all(root.join(PLACED))?;
+        Ok(Home {
+            directory,
+            at: Wall::now(),
+            settings: root.join(WORKSPACE).join(".claude/settings.local.json"),
+            transcript: root.join(".claude/projects").join(&slug).join("s.jsonl"),
+            shells: root.join(HARNESS).join(&slug).join("s/tasks"),
+        })
     }
 
     fn root(&self) -> &Path {
         self.directory.path()
     }
 
-    fn settings(&self) -> PathBuf {
-        self.root().join(WORKSPACE).join(".claude/settings.local.json")
-    }
-
-    fn slug(&self) -> String {
-        Letters::slugged(&self.root().join(WORKSPACE).to_string_lossy())
-    }
-
-    fn transcript(&self) -> PathBuf {
-        self.root().join(".claude/projects").join(self.slug()).join("s.jsonl")
-    }
-
     fn appended(&self, records: &[String]) -> Result<PathBuf, Failed> {
-        let transcript = self.transcript();
-        fs::create_dir_all(transcript.with_file_name(""))?;
+        fs::create_dir_all(self.transcript.with_file_name(""))?;
         let lines: String = records.iter().flat_map(|record| [record.as_str(), "\n"]).collect();
-        File::options().create(true).append(true).open(&transcript)?.write_all(lines.as_bytes())?;
-        Ok(transcript)
+        File::options().create(true).append(true).open(&self.transcript)?.write_all(lines.as_bytes())?;
+        Ok(self.transcript.clone())
     }
 
     fn set(&self, story: &Story) -> Result<Vec<PathBuf>, Failed> {
@@ -117,9 +115,8 @@ impl Home {
         fs::write(local, story.local.as_deref().unwrap_or(LOCAL))?;
         story.queue.as_ref().map_or(Ok(()), |queue| fs::write(placed.join("queue.toml"), queue))?;
         story.settings.as_ref().map_or(Ok(()), |settings| {
-            let file = self.settings();
-            fs::create_dir_all(file.with_file_name(""))?;
-            fs::write(file, settings)
+            fs::create_dir_all(self.settings.with_file_name(""))?;
+            fs::write(&self.settings, settings)
         })?;
         story.spec.as_ref().map_or(Ok(()), |spec| {
             fs::create_dir_all(placed.join("specs"))?;
@@ -130,13 +127,16 @@ impl Home {
             .repositories
             .iter()
             .try_for_each(|repository| fs::create_dir_all(self.root().join(repository).join(".git")))?;
-        let agents = story.agents.iter().map(|agent| self.agent_task(agent));
-        agents.chain(story.shells.iter().map(|shell| self.shell_task(shell))).collect()
+        let agents = self.transcript.with_extension("").join("subagents");
+        let tasks = story.agents.iter().map(|agent| (&agents, agent));
+        tasks
+            .chain(story.shells.iter().map(|shell| (&self.shells, shell)))
+            .map(|(folder, task)| self.task(folder, task))
+            .collect()
     }
 
-    fn agent_task(&self, task: &Task) -> Result<PathBuf, Failed> {
-        let folder = self.transcript().with_extension("").join("subagents");
-        fs::create_dir_all(&folder)?;
+    fn task(&self, folder: &Path, task: &Task) -> Result<PathBuf, Failed> {
+        fs::create_dir_all(folder)?;
         let written = folder.join(&task.file);
         fs::write(&written, &task.text)?;
         File::options()
@@ -146,20 +146,12 @@ impl Home {
         Ok(written)
     }
 
-    fn shell_task(&self, task: &Task) -> Result<PathBuf, Failed> {
-        let folder = self.root().join(HARNESS).join(self.slug()).join("s/tasks");
-        fs::create_dir_all(&folder)?;
-        let written = folder.join(&task.file);
-        fs::write(&written, &task.text)?;
-        Ok(written)
-    }
-
     fn heard(&self, step: &Step) -> String {
         let root = OsString::from(self.root());
         let named = [
             ("HOME", root.clone()),
             ("PWD", root),
-            ("SLUG", OsString::from(self.slug())),
+            ("SLUG", self.transcript.parent().and_then(Path::file_name).map_or_default(OsString::from)),
             ("HARNESS", OsString::from(HARNESS)),
         ];
         let environment: Variables = named
@@ -246,7 +238,7 @@ impl Story {
             Ok(queued) => format!("queue:\n{queued}"),
             Err(_absent) => String::new(),
         };
-        let settings = match fs::read_to_string(home.settings()) {
+        let settings = match fs::read_to_string(&home.settings) {
             Ok(written) => format!("settings:\n{written}"),
             Err(_absent) => String::new(),
         };
