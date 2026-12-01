@@ -6,7 +6,6 @@ use std::process::ExitCode;
 use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::detail::{Cited, Spec};
-use grammar::letters::Letters;
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::shell::Plain;
@@ -22,7 +21,6 @@ struct Texts {
     bare: Vec<String>,
     cited: Vec<String>,
     specs: Vec<String>,
-    slugs: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
     stems: Vec<String>,
@@ -54,7 +52,6 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
                 Cited::each(text).iter().map(|cited| format!("{} {}", cited.project(), cited.detail())).collect();
             format!("{each:?}")
         }))
-        .chain(Lexed("slug", &texts.slugs).shown(|text| format!("{:?}", Letters::slugged(text))))
         .chain(Lexed("lines", &texts.lines).shown(|text| {
             let lines: Vec<String> = Lines::from(text).into_iter().collect();
             let kept: Vec<String> = KeptLines::from(text).into_iter().collect();

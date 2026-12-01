@@ -14,11 +14,11 @@ use test_failure::{Cases, Failed, Golden, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
-use grammar::letters::Letters;
 use newtype::Wrapping;
 use serde::Deserialize;
 use tempfile::TempDir;
 use timer_ports::Wall;
+use transcript_ports::ProjectSlug;
 
 use ports::Design;
 
@@ -95,8 +95,8 @@ impl Home {
         self.root().join(WORKSPACE).join(".claude/settings.local.json")
     }
 
-    fn slug(&self) -> String {
-        Letters::slugged(&self.root().join(WORKSPACE).to_string_lossy())
+    fn slug(&self) -> ProjectSlug {
+        ProjectSlug::of(&self.root().join(WORKSPACE).to_string_lossy())
     }
 
     fn transcript(&self) -> PathBuf {
@@ -295,7 +295,7 @@ mod ports {
 #[test]
 fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
     let home = TempDir::new()?;
-    let slug = Letters::slugged(&home.path().join(WORKSPACE).to_string_lossy());
+    let slug = ProjectSlug::of(&home.path().join(WORKSPACE).to_string_lossy());
     fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
     fs::create_dir_all(home.path().join(WORKSPACE))?;
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;

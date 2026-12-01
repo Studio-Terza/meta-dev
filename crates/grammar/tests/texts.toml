@@ -9,7 +9,6 @@ specs = [
     "D9\tTabbed",
     "",
 ]
-slugs = ["/Users/me/my_repo", "abc123", "a.b é", ""]
 lines = ["", "a\tb\n\nc\r\nd", "\t\tx\t\n"]
 notices = [
     "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>",
