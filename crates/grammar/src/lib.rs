@@ -29,7 +29,22 @@ pub trait Grammar<'text>: Sized {
 #[derive(Debug)]
 struct Whole;
 
+#[derive(Debug)]
+struct Prefixed<'text, Token> {
+    token: Token,
+    rest: &'text str,
+}
+
 impl Whole {
+    fn prefixed<'text, Token: Logos<'text, Source = str, Extras = ()> + Copy>(
+        text: &'text str,
+    ) -> Option<Prefixed<'text, Token>> {
+        let mut lexer = Token::lexer(text);
+        let first = lexer.next().and_then(|lexed| lexed.ignoring(Unlexed::NotThisGrammar))?;
+        let rest = text.get(lexer.span().end..)?;
+        Some(Prefixed { token: first, rest })
+    }
+
     fn tokens<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Vec<Token>> {
         Token::lexer(text).collect::<Result<Vec<Token>, Token::Error>>().ignoring(Unlexed::NotThisGrammar)
     }

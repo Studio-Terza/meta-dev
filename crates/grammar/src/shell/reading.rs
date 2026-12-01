@@ -3,9 +3,9 @@ use std::ops::ControlFlow;
 
 use logos::{Lexer, Logos};
 
-use super::lexeme::{Here, Inside, Lexeme, Line, Spelling};
+use super::lexeme::{Here, Inside, Lexeme, Line};
+use super::spelled::Spelling;
 use super::{Expanding, Part, Quoting, Simple, Unreadable, Word};
-use crate::Whole;
 
 enum Lexing<'text> {
     Bare(Lexer<'text, Lexeme<'text>>),
@@ -475,16 +475,15 @@ impl Simple {
     }
 
     fn head(&self) -> Option<&Word> {
-        self.words.iter().find(|word| Whole::exactly(&word.text) != Some([Spelling::Assignment]))
+        self.words.iter().find(|word| Spelling::of(&word.text) != Some(Spelling::Assignment))
     }
 
     fn keyword(&self) -> Option<&Word> {
-        self.head()
-            .filter(|word| word.quoting == Quoting::Plain && Whole::exactly(&word.text) == Some([Spelling::Keyword]))
+        self.head().filter(|word| word.quoting == Quoting::Plain && Spelling::of(&word.text) == Some(Spelling::Keyword))
     }
 
     fn fed(&self) -> Fed {
-        let shelled = self.head().and_then(|word| Whole::exactly(&word.text)) == Some([Spelling::Shell]);
+        let shelled = self.head().and_then(|word| Spelling::of(&word.text)) == Some(Spelling::Shell);
         if shelled { Fed::Script } else { Fed::Data }
     }
 }
