@@ -367,6 +367,7 @@ dependencies = [
  "invariants",
  "lint",
  "proptest",
+ "test-failure",
  "timer-ports",
 ]
 

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use console_ports::Inherited;
 use proc_macro2::TokenStream;
@@ -12,7 +13,7 @@ use syn::parse::{ParseStream, Parser};
 use syn::visit::Visit;
 use syn::{LitStr, Macro, Token, Type};
 use syntax::store::Entry;
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 
 #[derive(Debug)]
 struct Cache {
@@ -112,12 +113,19 @@ impl Cache {
             .collect()
     }
 
-    fn rewritten(&self, wanted: &BTreeMap<String, String>, drifted: &BTreeSet<&String>) -> Result<(), Failed> {
-        drifted.iter().try_for_each(|name| {
-            let path = self.root.join(Cache::DIRECTORY).join(name);
-            wanted.get(*name).map_or_else(|| fs::remove_file(&path), |text| fs::write(&path, text))
-        })?;
-        Ok(())
+    fn rewritten(
+        &self,
+        wanted: &BTreeMap<String, String>,
+        drifted: &BTreeSet<&String>,
+    ) -> Result<Vec<PathBuf>, Failed> {
+        drifted
+            .iter()
+            .map(|name| {
+                let path = self.root.join(Cache::DIRECTORY).join(name);
+                wanted.get(*name).map_or_else(|| fs::remove_file(&path), |text| fs::write(&path, text))?;
+                Ok(path)
+            })
+            .collect()
     }
 }
 
@@ -180,35 +188,34 @@ impl<'ast> Visit<'ast> for Queries {
 }
 
 #[test]
-fn every_cached_query_is_what_the_schema_describes_and_no_other_is_cached() -> Result<(), Failed> {
+fn every_cached_query_is_what_the_schema_describes_and_no_other_is_cached() -> Result<ExitCode, Failed> {
     let cache = Cache::found();
     let queries = cache.queries()?;
     let wanted = cache.regenerated(&queries)?;
     let held = cache.held()?;
     let drifted: BTreeSet<&String> =
         wanted.keys().chain(held.keys()).filter(|name| wanted.get(*name) != held.get(*name)).collect();
-    let unrecorded = Inherited
-        .variable(OsStr::new(Cache::RECORD))
-        .filter(|switch| *switch == "1")
-        .map_or_else(|| Ok(drifted.clone()), |_record| cache.rewritten(&wanted, &drifted).map(|()| BTreeSet::new()))?;
+    let unrecorded = Inherited.variable(OsStr::new(Cache::RECORD)).filter(|switch| *switch == "1").map_or_else(
+        || Ok(drifted.clone()),
+        |_record| cache.rewritten(&wanted, &drifted).map(|_rewritten| BTreeSet::new()),
+    )?;
     assert_eq!(
         unrecorded,
         BTreeSet::new(),
         "the .sqlx cache drifted from the schema; rewrite it with FIXTURE_RECORD=1 cargo test -p syntax"
     );
-    queries.iter().try_for_each(|query| Entry::<String>::found(query).map(|_entry| ()))?;
-    Ok(())
+    Passed::all(queries.iter().map(|query| Passed::succeeded(Entry::<String>::found(query))))
 }
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
 
 #[test]
-fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<(), serde_json::Error> {
+fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
     let entry: Entry<String> = serde_json::from_str(TWO_PARAMETERS)?;
     let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
     let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
-    assert_eq!(refused, [unbound(1), Ok(()), unbound(3)]);
+    assert_eq!(refused, [unbound(1), Ok(2), unbound(3)]);
     let described: Entry<String> = serde_json::from_str(COLUMNS)?;
     let columns: Vec<String> = described
         .columns()
@@ -217,6 +224,8 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
             format!("{} {:?} {:?}", column.as_ref(), column.storage().spelled(), column.nullable().possible())
         })
         .collect();
-    assert_eq!(columns, ["a Some(\"::std::string::String\") Some(())", "b Some(\"i64\") None", "c None Some(())"]);
-    Ok(())
+    Passed::equal(
+        columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
+        &["a Some(\"::std::string::String\") Some(())", "b Some(\"i64\") None", "c None Some(())"],
+    )
 }

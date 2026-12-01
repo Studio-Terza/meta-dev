@@ -16,8 +16,8 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BoolMethods, DerivedTables, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
-    ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OptoutFacts,
+    AdapterFacts, ApiFacts, BareOutcomes, DerivedTables, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
+    ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OptoutFacts, OutcomeFacts,
     ProcessStarters, PublicApiTests, PublicSurface, RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts,
     TypeShape, VecOutParams,
 };
@@ -275,7 +275,7 @@ nodes!(walker {
         public_surface: PublicSurface<'file> => SurfaceFacts,
         public_api_tests: PublicApiTests<'file> => ApiFacts,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
-        bool_methods: BoolMethods => Findings,
+        bare_outcomes: BareOutcomes<'file> => OutcomeFacts,
         no_dyn: NoDyn => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,

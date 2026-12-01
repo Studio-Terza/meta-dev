@@ -98,7 +98,7 @@ impl<'ports, C: Clock, G: Shell, T: Console> Crew<'ports, C, G, T> {
             ),
             Asked::Paused(pause) => (self.clock.paused(*pause), Vec::new()),
             Asked::Said(line) => {
-                self.console.said(line).ignoring(Ignored::Unsaid).unwrap_or_default();
+                let _said = self.console.said(line).ignoring(Ignored::Unsaid);
                 (self.clock.now(), Vec::new())
             }
         };

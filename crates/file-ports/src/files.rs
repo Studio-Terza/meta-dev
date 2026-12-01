@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
-use crate::{Bytes, FileFailure, Kind, Offset, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Kind, Offset, Size, Stamps, Text};
 
 pub trait Files {
     fn read(&self, path: &Path) -> Result<Bytes, FileFailure>;
@@ -15,13 +15,13 @@ pub trait Files {
         self.read(path).map(|bytes| Bytes::new(bytes.as_ref().iter().skip(skipped).copied().collect()))
     }
 
-    fn write(&self, path: &Path, bytes: Bytes) -> Result<(), FileFailure>;
+    fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure>;
 
-    fn append(&self, path: &Path, bytes: &Bytes) -> Result<(), FileFailure>;
+    fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure>;
 
-    fn create_directories(&self, path: &Path) -> Result<(), FileFailure>;
+    fn create_directories(&self, path: &Path) -> Result<Directory, FileFailure>;
 
-    fn copy(&self, from: &Path, to: &Path) -> Result<(), FileFailure>;
+    fn copy(&self, from: &Path, to: &Path) -> Result<Filed, FileFailure>;
 
     fn entries(&self, directory: &Path) -> Result<Vec<PathBuf>, FileFailure>;
 

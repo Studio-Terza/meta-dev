@@ -22,12 +22,12 @@ fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
 }
 
 #[test]
-fn the_process_says_a_line_on_standard_output_as_it_goes() -> std::io::Result<()> {
+fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let run = Run::root();
-    run.port(Process).said("a progress line")?;
+    let said = run.port(Process).said("a progress line");
     let measured = run.finish();
+    assert!(said.is_ok_and(|line| AsRef::<str>::as_ref(&line) == "a progress line"));
     assert_eq!(measured.snapshot().calls::<console_ops::Said>(), Calls::new(1));
-    Ok(())
 }
 
 #[test]

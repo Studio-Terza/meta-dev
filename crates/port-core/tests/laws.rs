@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::ExitCode;
 use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
@@ -219,7 +220,7 @@ impl Session {
 }
 
 #[test]
-fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<(), Failed> {
+fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<ExitCode, Failed> {
     let shown: String = Scenario::ALL.iter().map(Scenario::shown).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
 }

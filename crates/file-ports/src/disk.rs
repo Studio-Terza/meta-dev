@@ -7,7 +7,7 @@ use invariants::Ignoring;
 use crate::ignored::Ignored;
 use timer_ports::Wall;
 
-use crate::{Bytes, FileFailure, Files, Kind, Offset, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Offset, Size, Stamps, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
@@ -29,21 +29,24 @@ impl Files for Disk {
         Ok(Bytes::new(bytes))
     }
 
-    fn write(&self, path: &Path, bytes: Bytes) -> Result<(), FileFailure> {
-        Ok(fs::write(path, bytes)?)
+    fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {
+        let filed = Filed::holding(path, &bytes);
+        fs::write(path, bytes)?;
+        Ok(filed)
     }
 
-    fn append(&self, path: &Path, bytes: &Bytes) -> Result<(), FileFailure> {
-        Ok(OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.as_ref())?)
+    fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure> {
+        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.as_ref())?;
+        Ok(Filed::holding(path, bytes))
     }
 
-    fn create_directories(&self, path: &Path) -> Result<(), FileFailure> {
-        Ok(fs::create_dir_all(path)?)
+    fn create_directories(&self, path: &Path) -> Result<Directory, FileFailure> {
+        fs::create_dir_all(path)?;
+        Ok(Directory::at(path))
     }
 
-    fn copy(&self, from: &Path, to: &Path) -> Result<(), FileFailure> {
-        fs::copy(from, to)?;
-        Ok(())
+    fn copy(&self, from: &Path, to: &Path) -> Result<Filed, FileFailure> {
+        Ok(Filed::sized(to, Size::new(fs::copy(from, to)?)))
     }
 
     fn entries(&self, directory: &Path) -> Result<Vec<PathBuf>, FileFailure> {

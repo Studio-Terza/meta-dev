@@ -11,6 +11,7 @@ mod lints;
 mod reading;
 mod source;
 mod spent;
+mod told;
 mod tree;
 mod use_leaf;
 mod walk;
