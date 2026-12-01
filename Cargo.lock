@@ -367,6 +367,7 @@ dependencies = [
  "invariants",
  "lint",
  "proptest",
+ "tempfile",
  "test-failure",
  "timer-ports",
 ]
@@ -1092,6 +1093,7 @@ dependencies = [
  "proptest",
  "serde",
  "strum",
+ "tempfile",
  "test-failure",
  "thiserror",
 ]

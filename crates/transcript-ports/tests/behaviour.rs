@@ -1,10 +1,11 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
+use tempfile::TempDir;
 use test_failure::{Failed, Golden, Passed};
 
-use file_ports::{Bytes, Disk, Files, Memory};
+use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use port_core::{Calls, Run};
@@ -18,13 +19,12 @@ use transcript_ports::{
 
 ignored! {
     enum Ignored {
-        Unseeded => "seeding a fresh in-memory store does not fail; were it to, the read finds no session",
         Refused => "a text the check or parse refuses is the None the case expects",
     }
 }
 
-const DIRECTORY: &str = "/projects/work";
-const SESSION: &str = "/projects/work/s1.jsonl";
+const DIRECTORY: &str = "work";
+const SESSION: &str = "s1.jsonl";
 const FIXTURE: &str = "tests/lines.jsonl";
 const GOLDEN: &str = "tests/lines.txt";
 
@@ -36,11 +36,12 @@ impl Transcript {
     }
 
     fn read(&self, cursor: Cursor) -> Result<Read, Failed> {
-        let memory = Memory::default();
-        memory.create_directories(Path::new(DIRECTORY)).ignoring(Ignored::Unseeded);
-        memory.append(Path::new(SESSION), &Bytes::from(&self.0)).ignoring(Ignored::Unseeded);
+        let scratch = TempDir::new()?;
+        let directory = scratch.path().join(DIRECTORY);
+        Disk.create_directories(&directory)?;
+        Disk.append(&directory.join(SESSION), &Bytes::from(&self.0))?;
         let run = Run::root();
-        let port = run.port(ClaudeCodeDir::new(memory, PathBuf::from(DIRECTORY)));
+        let port = run.port(ClaudeCodeDir::new(Disk, directory));
         let sessions = Transcripts::sessions(&port)?;
         let read = Transcripts::read_from(&port, sessions.first().ok_or("no session")?, cursor)?;
         drop(port);

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
-use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Memory, Offset, Size, Stamp, Stamps, Text};
+use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Offset, Size, Stamp, Stamps, Text};
 use invariants::Ignoring;
 use newtype::Wrapping;
 
@@ -128,22 +128,9 @@ impl Checks {
 }
 
 #[test]
-fn disk_and_the_fake_keep_the_contract_and_answer_path_by_path() -> Result<ExitCode, Failed> {
+fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<ExitCode, Failed> {
     let disk = tempfile::tempdir()?;
-    Passed::all([Checks::kept(&Disk, disk.path()), Checks::kept(&Memory::default(), Path::new("/scratch"))])
-}
-
-#[test]
-fn fake_starts_from_its_entries() -> Result<ExitCode, Failed> {
-    let memory: Memory = [(PathBuf::from("/a/b.txt"), Bytes::from("b"))].into_iter().collect();
-    assert_eq!(memory.kind(Path::new("/a")), Kind::Directory);
-    assert_eq!(memory.entries(Path::new("/a"))?, [PathBuf::from("/a/b.txt")]);
-    assert_eq!(memory.read_text(Path::new("/a/b.txt"))?, Text::new("b".to_owned()));
-    memory.write(Path::new("top.txt"), Bytes::from("top"))?;
-    assert_eq!(memory.kind(Path::new("top.txt")), Kind::File);
-    let empty = Memory::default();
-    empty.write(Path::new("alone.txt"), Bytes::from("alone"))?;
-    Passed::equal(&empty.kind(Path::new("alone.txt")), &Kind::File)
+    Checks::kept(&Disk, disk.path())
 }
 
 #[test]
@@ -220,15 +207,11 @@ impl Tails {
 }
 
 #[test]
-fn read_from_returns_the_bytes_after_the_offset_alike_on_disk_and_in_memory() -> Result<ExitCode, Failed> {
+fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let memory = Memory::default();
-    memory.create_directories(Path::new("/scratch"))?;
     let offsets = (0..16).map(Offset::try_new).collect::<Result<Vec<Offset>, _>>()?;
-    let read = |at| [Tails::of(&Disk, scratch.path(), at), Tails::of(&memory, Path::new("/scratch"), at)];
-    let tails: Vec<[Option<Bytes>; 2]> = offsets.into_iter().map(read).collect();
-    let wanted: Vec<[Option<Bytes>; 2]> = (0..16_usize)
-        .map(|at| [(); 2].map(|()| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))))
-        .collect();
+    let tails: Vec<Option<Bytes>> = offsets.into_iter().map(|at| Tails::of(&Disk, scratch.path(), at)).collect();
+    let wanted: Vec<Option<Bytes>> =
+        (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
     Passed::equal(&tails, &wanted)
 }
