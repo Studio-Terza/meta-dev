@@ -79,8 +79,8 @@ impl Hooks for HiddenTypes {
         let homed: Vec<(Option<String>, &UseLeaf<'_>)> =
             leaves.iter().map(|leaf| (leaf.path().first().map(ToString::to_string), leaf)).collect();
         let found: Vec<Found> =
-            homed.iter().flat_map(|(home, leaf)| self.untyped(home.as_deref(), leaf.end().original())).collect();
-        let imported = homed.into_iter().filter_map(|(home, leaf)| leaf.end().bound().map(Ident::to_string).zip(home));
+            homed.iter().flat_map(|(home, leaf)| self.untyped(home.as_deref(), leaf.end().original)).collect();
+        let imported = homed.into_iter().filter_map(|(home, leaf)| leaf.end().bound.map(Ident::to_string).zip(home));
         self.imported.extend(imported);
         self.found.extend(found);
         Descent::Over

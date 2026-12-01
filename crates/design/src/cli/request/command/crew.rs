@@ -214,7 +214,7 @@ impl<Shown: fmt::Display> From<&Shown> for Prompt {
 }
 
 impl Reply {
-    fn read(printed: &Printed) -> Option<Reply> {
+    fn read(printed: &impl AsRef<str>) -> Option<Reply> {
         let envelope: Envelope = Json::read(printed.as_ref()).ignoring(Ignored::Unreplied)?;
         (envelope.subtype == Subtype::Success).then_some(envelope.result).flatten().map(Reply)
     }

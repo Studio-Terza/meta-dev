@@ -1,0 +1,9 @@
+Violations
+--- out
+test budget: 0 of 37 lines are tests, at most 18% may be
+--- err
+a crate exports exactly what another crate uses:
+src/lib.rs:3: Count is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:10: Count has 2 edges of one shape: inherent made at src/lib.rs:10, inherent new at src/lib.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:22: Count has 3 edges of one shape: inherent fmt at src/lib.rs:22, fmt :: Debug fmt at src/lib.rs:34, fmt :: Display fmt at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -48,7 +48,7 @@ impl Hooks for PortModel<'_> {
         let leaves = UseLeaf::of_tree(&item.tree);
         let firsts: Vec<String> = leaves
             .iter()
-            .filter_map(|leaf| leaf.path().first().copied().or_else(|| leaf.end().original()))
+            .filter_map(|leaf| leaf.path().first().copied().or_else(|| leaf.end().original))
             .filter_map(|first| self.foreign(first))
             .collect();
         let public = match item.vis {

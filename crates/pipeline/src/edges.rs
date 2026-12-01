@@ -42,10 +42,6 @@ impl<From: Ord, To: Ord> Edges<From, To> {
         self.0.values().flatten().collect()
     }
 
-    pub fn bare(&self) -> impl Iterator<Item = &From> {
-        self.0.iter().filter(|(_, targets)| targets.is_empty()).map(|(from, _)| from)
-    }
-
     #[must_use]
     pub fn crowded(self) -> Edges<From, To> {
         Edges(self.0.into_iter().filter(|(_, targets)| targets.len() > 1).collect())

@@ -1,0 +1,13 @@
+Violations
+--- out
+test budget: 0 of 47 lines are tests, at most 18% may be
+--- err
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Shape is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Square is exported but no other crate names it; export it when a user appears
+src/lib.rs:9: Report is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:22: Square has 3 edges of one shape: inherent side at src/lib.rs:22, Shape area at src/lib.rs:12, Shape sides at src/lib.rs:16; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:36: Report has 4 edges of one shape: inherent fielded at src/lib.rs:36, inherent inherent at src/lib.rs:32, inherent passed at src/lib.rs:40, inherent traited at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait
+an edge that needs only a trait takes a generic: a parameter used only through one trait's methods is bounded by that trait:
+src/lib.rs:28: square: Square is used only through Shape's methods; take impl Trait or T: Trait, so the edge is the trait

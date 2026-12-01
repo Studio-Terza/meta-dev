@@ -90,11 +90,7 @@ impl Place {
         self.directory.path().join(".meta").join("design.sqlite")
     }
 
-    fn opened(&self) -> <SqliteOpener as Opens>::Store {
-        self.opened_as::<StreamSchema>()
-    }
-
-    fn opened_as<S: Schema>(&self) -> <SqliteOpener as Opens>::Store {
+    fn opened<S: Schema>(&self) -> <SqliteOpener as Opens>::Store {
         SqliteOpener.file::<S>(self.store())
     }
 
@@ -107,7 +103,7 @@ impl Place {
 fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    let store = run.port(place.opened());
+    let store = run.port(place.opened::<StreamSchema>());
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
     assert!(place.store().metadata().is_ok());
@@ -118,8 +114,8 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
 fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
-    let reopened = run.port(place.opened());
+    assert_eq!(run.port(place.opened::<StreamSchema>()).write(Resumed)?, Written::new(1));
+    let reopened = run.port(place.opened::<StreamSchema>());
     Passed::equal(&Place::cursor(&reopened)?, &Cursor::new(Offset::try_new(7)?))
 }
 
@@ -127,11 +123,11 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, F
 fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
-    let altered = run.port(place.opened_as::<Altered>());
+    assert_eq!(run.port(place.opened::<StreamSchema>()).write(Resumed)?, Written::new(1));
+    let altered = run.port(place.opened::<Altered>());
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.write(Resumed)?, Written::new(1));
-    let restored = run.port(place.opened());
+    let restored = run.port(place.opened::<StreamSchema>());
     Passed::equal(&Place::cursor(&restored)?, &Cursor::default())
 }
 
@@ -148,8 +144,11 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
 -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    let (first, second, memory) =
-        (run.port(place.opened()), run.port(place.opened()), run.port(SqliteOpener.in_memory::<StreamSchema>()));
+    let (first, second, memory) = (
+        run.port(place.opened::<StreamSchema>()),
+        run.port(place.opened::<StreamSchema>()),
+        run.port(SqliteOpener.in_memory::<StreamSchema>()),
+    );
     let (held, claimed) = (first.lock()?, memory.lock()?);
     assert!(matches!((second.lock(), memory.lock()), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
     let _released = held.end()?;

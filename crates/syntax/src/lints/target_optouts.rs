@@ -4,7 +4,7 @@ use crate::finding::{Finding, Findings, Found};
 use crate::hooks::Hooks;
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::Source;
-use crate::workspace::Package;
+use crate::workspace::{Listing, Package, Unopted};
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -38,7 +38,7 @@ impl<'file> Lint<'file> for TargetOptouts {
 impl Fact for OptoutFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
-            package.unopted().iter().map(|target| {
+            Unopted::listed(package).iter().map(|target| {
                 Found::at(target.line(), target.name(), TargetOptouts::FIX)
                     .in_file(TargetOptouts::HEADLINE, package.manifest())
             })

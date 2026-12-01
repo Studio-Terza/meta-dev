@@ -171,10 +171,6 @@ impl Source {
         (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.crate_name())
     }
 
-    pub(crate) fn exporting(&self) -> Option<String> {
-        self.module.reach.exported().and_then(|_exported| self.own_crate())
-    }
-
     pub(crate) fn ported(&self) -> Option<Ported> {
         let last_word = self
             .package

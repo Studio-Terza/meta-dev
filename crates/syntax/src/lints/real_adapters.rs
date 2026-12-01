@@ -125,13 +125,13 @@ impl Hooks for RealAdapters<'_> {
         let leaves = UseLeaf::of_tree(&item.tree);
         let named: Vec<AdapterFact> = leaves
             .iter()
-            .filter_map(|leaf| leaf.end().original().and_then(|name| self.named(leaf.path().first().copied(), name)))
+            .filter_map(|leaf| leaf.end().original.and_then(|name| self.named(leaf.path().first().copied(), name)))
             .collect();
         self.facts.extend(named);
         let imported = leaves.iter().filter_map(|leaf| {
             let crate_name = leaf.path().first()?.to_string();
-            let name = leaf.end().original()?.to_string();
-            Some((leaf.end().bound()?.to_string(), Imported { crate_name, name }))
+            let name = leaf.end().original?.to_string();
+            Some((leaf.end().bound?.to_string(), Imported { crate_name, name }))
         });
         self.imported.extend(imported);
         Descent::Over

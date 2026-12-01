@@ -23,8 +23,8 @@ enum Said<'text> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RepositoryName<'text> {
-    owner: &'text str,
-    name: &'text str,
+    pub owner: &'text str,
+    pub name: &'text str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,18 +36,6 @@ impl<'text> Grammar<'text> for RepositoryName<'text> {
             [Part::Word(owner), Part::Slash, Part::Word(name)] => Some(RepositoryName { owner, name }),
             [Part::Word(_) | Part::Slash, _, _] => None,
         }
-    }
-}
-
-impl<'text> RepositoryName<'text> {
-    #[must_use]
-    pub fn owner(&self) -> &'text str {
-        self.owner
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &'text str {
-        self.name
     }
 }
 
