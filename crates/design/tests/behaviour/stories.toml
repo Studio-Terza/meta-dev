@@ -26,7 +26,7 @@ words = ["ingest"]
 append = ['{"message":{"content":"Ship it.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o2"}']
 
 [[story]]
-name = "words the cli does not know are refused with the usage, and the hook settings print"
+name = "words the cli does not know are refused with the usage, and the hooks install into new workspace settings"
 
 [[story.step]]
 words = ["frobnicate"]
@@ -35,7 +35,7 @@ words = ["frobnicate"]
 words = ["hook"]
 
 [[story.step]]
-words = ["hook", "stop", "--settings"]
+words = ["hook", "stop", "--install"]
 
 [[story.step]]
 words = ["ingest", "--wet"]
@@ -44,7 +44,7 @@ words = ["ingest", "--wet"]
 words = []
 
 [[story.step]]
-words = ["hook", "--settings"]
+words = ["hook", "--install"]
 
 [[story.step]]
 words = ["hook", "stop"]
@@ -632,7 +632,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story]]
@@ -1106,7 +1106,7 @@ detached
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1132,7 +1132,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1150,7 +1150,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1170,7 +1170,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1188,7 +1188,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1207,13 +1207,16 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story]]
-name = "a merge installs design from merged main and writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs"
+name = "a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs"
 queue = "[[item]]\nuninstalled = { merged = 11, step = \"build\" }\n"
 settings = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}'
+
+[[story.step]]
+words = ["hook", "--install"]
 
 [[story.step]]
 words = ["hook", "post-tool-use"]
@@ -1225,7 +1228,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"PreToolUse":[{"matcher":"Agent|SendMessage"}]}}' },
+  { Succeeded = "" },
 ]
 
 [[story.step]]
@@ -1269,7 +1272,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = "not json" },
+  { Refused = "the workspace settings do not read as JSON, so they are left as they are" },
 ]
 
 [[story.step]]
@@ -1319,7 +1322,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
-  { Succeeded = '{"hooks":{"Stop":[]}}' },
+  { Succeeded = "" },
 ]
 
 [[story]]
@@ -1339,22 +1342,12 @@ heard = [
 ]
 
 [[story]]
-name = "workspace settings that do not parse are left as they are and the install is queued"
+name = "workspace settings that do not parse are left as they are and the hook install fails"
 queue = ""
 settings = "not json\n"
 
 [[story.step]]
-words = ["hook", "post-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = "" },
-  { Succeeded = "" },
-  { Succeeded = "" },
-  { Succeeded = "" },
-  { Succeeded = "" },
-  { Succeeded = '{"hooks":{}}' },
-]
+words = ["hook", "--install"]
 
 [[story]]
 name = "in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools"

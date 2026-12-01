@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
-use file_ports::{Filed, Files};
+use file_ports::Files;
 use grammar::git::Worktrees;
 use invariants::Ignoring;
 use store_ports::Store;
@@ -24,7 +24,7 @@ use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::Used;
 use boundary::{Checkout, Landed, State};
-use install::{Installing, Unmade};
+use install::{Installed, Installing, Unmade};
 
 #[derive(Debug)]
 struct Releasing<'used, 'run, F: Files, S: Store> {
@@ -43,7 +43,7 @@ enum Released {
 enum Landing {
     Unmerged,
     Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<Filed, Unmade> },
+    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade> },
 }
 
 #[derive(Debug)]

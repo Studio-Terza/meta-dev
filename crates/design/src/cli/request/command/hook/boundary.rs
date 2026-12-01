@@ -5,13 +5,12 @@ use std::fmt;
 use std::ops::Not;
 use std::path::{Path, PathBuf};
 
-use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use dispatch_ports::Ran;
-use file_ports::Files;
+use file_ports::{Bytes, Files, Kind};
 use grammar::lines::Lines;
-use json_ports::Json;
-use newtype::{Newtype, Ours, Serialize};
+use json_ports::{Fields, Json};
+use newtype::{Enumerated, Newtype, Ours, Serialize};
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
 use transcript_ports::{Body, SessionId, Uuid};
@@ -24,7 +23,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Landed, Local, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Kept, Landed, Local, Named, Queue, Rooted};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
@@ -34,6 +33,8 @@ use invariants::Ignoring;
 #[derive(Debug, serde::Serialize, Ours)]
 pub struct Settings {
     hooks: BTreeMap<HookEvent, Vec<Matcher>>,
+    #[serde(flatten)]
+    rest: Fields,
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -124,13 +125,32 @@ struct Continuing;
 struct Continuation(Option<Continuing>);
 
 impl Settings {
+    const HOOKS: &'static str = "hooks";
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
     const IDENTITY: &'static str = "id";
     const QUICK: Timeout = Timeout::new(60);
 
-    pub fn listed(events: &[HookEvent], harness: &Path) -> Settings {
+    pub fn installed<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<Uttered, Failure> {
+        let harness = Settings::harness(ground, tape)?;
+        let file = ground.kept(Kept::Settings);
+        let configured: Fields = match ground.kind(&file) {
+            Kind::Missing => Fields::default(),
+            Kind::File | Kind::Directory | Kind::Link => {
+                let text = ground.files().read_text(&file).map_err(Failure::Unsaved)?;
+                Json::read(text.as_ref()).map_err(Failure::Unsettled)?
+            }
+        };
+        let settings = Settings::listed(HookEvent::VARIANTS, &harness, configured.without(Settings::HOOKS));
+        let written = Json::Pretty.written(&settings).map_err(Failure::Render)?;
+        file.parent().map(|directory| ground.prepared(directory)).transpose()?;
+        ground.files().write(&file, Bytes::new(format!("{written}\n").into_bytes())).map_err(Failure::Unsaved)?;
+        Ok(Uttered::silent(Ok(Outcome::Settings)))
+    }
+
+    fn listed(events: &[HookEvent], harness: &Path, rest: Fields) -> Settings {
         Settings {
+            rest,
             hooks: events
                 .iter()
                 .map(|event| {
@@ -147,7 +167,7 @@ impl Settings {
         }
     }
 
-    pub fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
+    fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
         let identified = || {
             let ran = tape.spoke(Self::IDENTITY, &["-u"], ground.workspace(), Self::QUICK)?;
             let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Failure::Unidentified)?;
@@ -191,11 +211,6 @@ impl Settings {
                 Some(Tool::Bash | Tool::Briefs) | None => 1800,
             },
         }
-    }
-
-    pub fn written(&self) -> Result<Uttered, Failure> {
-        let json = Json::Pretty.written(self).map_err(Failure::Render)?;
-        Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(Outcome::Settings)))
     }
 }
 

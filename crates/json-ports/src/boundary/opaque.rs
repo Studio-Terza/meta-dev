@@ -5,10 +5,6 @@ use serde_json::{Map, Value};
 use crate::Decode;
 use crate::provenance::{Ours, Provenance};
 
-impl Provenance for Opaque {
-    type Origin = Ours;
-}
-
 impl Provenance for Fields {
     type Origin = Ours;
 }
@@ -21,11 +17,15 @@ invariants::ignored! {
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
-pub struct Opaque(Value);
-
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(transparent)]
 pub struct Fields(Map<String, Value>);
+
+impl Fields {
+    #[must_use]
+    pub fn without(mut self, key: &str) -> Fields {
+        self.0.remove(key);
+        self
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lenient<Read>(Option<Read>);

@@ -60,8 +60,7 @@ pub enum InstallStep {
     Checkout,
     Build,
     Unchecked,
-    Print,
-    Settings,
+    Hooks,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
