@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use dispatch_ports::Shell;
-use file_ports::{Bytes, Filed, Files};
+use file_ports::{FileFailure, Filed, Files};
 use timer_ports::Clock;
 
 use crate::failure::Failure;
@@ -32,13 +32,11 @@ impl<'run, F: Files, C: Clock, S: Shell> Ports<'run, F, C, S> {
         Ok(AsRef::<str>::as_ref(&text).to_owned())
     }
 
-    pub(crate) fn write(&self, path: &Path, text: &str) -> Result<Filed, Failure> {
-        let written = self.files.write(path, Bytes::from(text));
-        written.map_err(|source| Failure::Unwritable { path: path.to_path_buf(), source })
-    }
-
-    pub(crate) fn append(&self, path: &Path, text: &str) -> Result<Filed, Failure> {
-        let appended = self.files.append(path, &Bytes::from(text));
-        appended.map_err(|source| Failure::Unwritable { path: path.to_path_buf(), source })
+    pub(crate) fn filed(
+        &self,
+        path: &Path,
+        filing: impl FnOnce(&F, &Path) -> Result<Filed, FileFailure>,
+    ) -> Result<Filed, Failure> {
+        filing(self.files, path).map_err(|source| Failure::Unwritable { path: path.to_path_buf(), source })
     }
 }

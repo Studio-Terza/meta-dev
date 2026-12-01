@@ -8,9 +8,9 @@ use super::ignored::Ignored;
 
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct Local {
-    checkout: Option<Rooted>,
-    queue: Option<Rooted>,
-    specs: Option<Rooted>,
+    pub checkout: Option<Rooted>,
+    pub queue: Option<Rooted>,
+    pub specs: Option<Rooted>,
 }
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -23,18 +23,6 @@ impl Local {
 
     pub fn read(text: &str) -> Result<Local, TomlFailure> {
         Toml::read(text)
-    }
-
-    pub fn checkout(&self) -> Option<&Rooted> {
-        self.checkout.as_ref()
-    }
-
-    pub fn queue(&self) -> Option<&Rooted> {
-        self.queue.as_ref()
-    }
-
-    pub fn specs(&self) -> Option<&Rooted> {
-        self.specs.as_ref()
     }
 }
 

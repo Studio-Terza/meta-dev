@@ -56,8 +56,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
                 format!("{:?} {:?} -> {:?}\n", spoken.arguments, spoken.fed, ran.map_err(|failed| failed.to_string()))
             })
             .collect();
-        let printed = alone.printed().map(ToString::to_string);
-        format!("{}alone {printed:?} {}\n", ran.concat(), matches!(alone, Ran::Succeeded(_)))
+        format!("{}alone {alone:?}\n", ran.concat())
     };
     let measured = run.finish();
     let snapshot = measured.snapshot();

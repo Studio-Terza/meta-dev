@@ -87,19 +87,19 @@ impl ManualIteration {
 
 impl Hooks for ManualIteration {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        Descent::from(Gate::of(&item.attrs).entered())
+        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
     }
 
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        Descent::from(Gate::of(&item.attrs).entered())
+        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
     }
 
     fn item_fn(&mut self, function: &ItemFn) -> Descent {
-        Descent::from(Gate::of(&function.attrs).entered())
+        Descent::from(Gate::of(&function.attrs).only(Gate::Entered))
     }
 
     fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
-        Descent::from(Gate::of(&function.attrs).entered())
+        Descent::from(Gate::of(&function.attrs).only(Gate::Entered))
     }
 
     fn macro_called(&mut self, _: &Macro) -> Expanded {

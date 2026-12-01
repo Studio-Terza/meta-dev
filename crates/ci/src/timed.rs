@@ -50,7 +50,7 @@ impl Timed {
         let start = self.since.as_deref().map_or(Ok(begun), |mark| Timed::marked(ports, mark, ended))?;
         let spent = Took::from(ended.since(start));
         let verdict = limit.judged(spent)?;
-        let (stage, warn, block) = (&self.stage, limit.warn(), limit.block());
+        let (stage, warn, block) = (&self.stage, limit.warn, limit.block);
         let succeeded = matches!(ran, Ran::Succeeded(_));
         let failed = (!succeeded).then(|| format!("::error::{stage} failed\n"));
         let judged = match verdict {

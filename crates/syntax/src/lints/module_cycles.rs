@@ -252,10 +252,10 @@ impl Hooks for ModuleCycles<'_> {
         let namings: Vec<ModuleFact> = leaves
             .iter()
             .filter_map(|leaf| {
-                let end = leaf.end().original().filter(|ident| *ident != ModuleCycles::OWN);
+                let end = leaf.end().original.filter(|ident| *ident != ModuleCycles::OWN);
                 let last = end.or_else(|| leaf.path().last().copied());
-                let own = leaf.end().original().filter(|ident| *ident == ModuleCycles::OWN);
-                let renamed = leaf.end().bound().filter(|ident| *ident != ModuleCycles::OWN);
+                let own = leaf.end().original.filter(|ident| *ident == ModuleCycles::OWN);
+                let renamed = leaf.end().bound.filter(|ident| *ident != ModuleCycles::OWN);
                 let bound = renamed.or(own.and(leaf.path().last().copied()));
                 let line = last.map_or(item.use_token.span.start().line, |ident| ident.span().start().line);
                 let segments = ModuleCycles::spelled(leaf.path().iter().copied().chain(end));

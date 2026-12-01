@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
-use console_ports::{Environment, Variables};
+use console_ports::Environment;
 use file_ports::Files;
 use invariants::Ignoring;
 use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
@@ -17,6 +17,7 @@ pub enum Kept {
     Store,
     Agents,
     Local,
+    Settings,
 }
 
 #[derive(Clone, Debug)]
@@ -56,10 +57,6 @@ impl Located {
         self.harness.as_deref()
     }
 
-    pub fn settings(&self) -> PathBuf {
-        self.workspace.join(Self::CLAUDE).join(Self::SETTINGS)
-    }
-
     pub fn resolved(&self, path: &Path) -> PathBuf {
         self.home.join(path)
     }
@@ -71,21 +68,19 @@ impl Located {
 
 impl Kept {
     pub fn within(self) -> PathBuf {
-        Path::new(Located::META).join(self.name())
-    }
-
-    fn name(self) -> &'static Path {
-        match self {
-            Kept::Store => Path::new(Located::STORE),
-            Kept::Agents => Path::new(Located::AGENTS),
-            Kept::Local => Path::new(Located::LOCAL),
-        }
+        let (folder, name) = match self {
+            Kept::Store => (Located::META, Located::STORE),
+            Kept::Agents => (Located::META, Located::AGENTS),
+            Kept::Local => (Located::META, Located::LOCAL),
+            Kept::Settings => (Located::CLAUDE, Located::SETTINGS),
+        };
+        Path::new(folder).join(name)
     }
 }
 
 impl Projects {
     pub fn located(
-        variables: &Variables,
+        variables: &impl Environment,
         workspace: Option<&Path>,
         harness: Option<&Path>,
     ) -> Result<Located, Failure> {

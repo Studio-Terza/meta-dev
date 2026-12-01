@@ -1,11 +1,10 @@
 use proc_macro2::Ident;
-use syn::{UseName, UseRename, UseTree};
+use syn::UseTree;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum UseEnd<'tree> {
-    Named(&'tree UseName),
-    Renamed(&'tree UseRename),
-    Glob,
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct UseEnd<'tree> {
+    pub original: Option<&'tree Ident>,
+    pub bound: Option<&'tree Ident>,
 }
 
 #[derive(Debug)]
@@ -35,27 +34,9 @@ impl<'tree> UseLeaf<'tree> {
                 UseLeaf::under(&longer, &segment.tree)
             }
             UseTree::Group(group) => group.items.iter().flat_map(|item| UseLeaf::under(path, item)).collect(),
-            UseTree::Name(name) => leaf(UseEnd::Named(name)),
-            UseTree::Rename(rename) => leaf(UseEnd::Renamed(rename)),
-            UseTree::Glob(_) => leaf(UseEnd::Glob),
-        }
-    }
-}
-
-impl<'tree> UseEnd<'tree> {
-    pub(crate) fn original(self) -> Option<&'tree Ident> {
-        match self {
-            UseEnd::Named(named) => Some(&named.ident),
-            UseEnd::Renamed(renamed) => Some(&renamed.ident),
-            UseEnd::Glob => None,
-        }
-    }
-
-    pub(crate) fn bound(self) -> Option<&'tree Ident> {
-        match self {
-            UseEnd::Named(named) => Some(&named.ident),
-            UseEnd::Renamed(renamed) => Some(&renamed.rename),
-            UseEnd::Glob => None,
+            UseTree::Name(name) => leaf(UseEnd { original: Some(&name.ident), bound: Some(&name.ident) }),
+            UseTree::Rename(rename) => leaf(UseEnd { original: Some(&rename.ident), bound: Some(&rename.rename) }),
+            UseTree::Glob(_) => leaf(UseEnd::default()),
         }
     }
 }

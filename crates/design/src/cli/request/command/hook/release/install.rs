@@ -63,7 +63,7 @@ impl Installing {
         tape: &Tape<'_>,
     ) -> Result<Result<Filed, Unmade>, Asked> {
         let local = ground.local();
-        let placed = match (ground.prepared(tape.scratch()), local.checkout()) {
+        let placed = match (ground.prepared(tape.scratch()), local.checkout) {
             (Err(_unmade), _) => Err(Unmade::from(InstallStep::Checkout)),
             (Ok(_scratch), None) => Err(Unmade::from(InstallStep::Unplaced)),
             (Ok(_scratch), Some(checkout)) => Ok(ground.resolved(checkout.as_ref())),
@@ -117,7 +117,7 @@ impl Installing {
     }
 
     fn hooked<F: Files, S: Store>(ground: &Ground<'_, F, S>, hooks: Opaque) -> Option<Filed> {
-        let file = ground.settings();
+        let file = ground.kept(Kept::Settings);
         let configured: Configured = match ground.kind(&file) {
             Kind::Missing => Configured::default(),
             Kind::File | Kind::Directory | Kind::Link => {
@@ -125,7 +125,7 @@ impl Installing {
                 Json::read(text.as_ref()).ignoring(Ignored::Unhooked)?
             }
         };
-        let written = Json::pretty(&Configured { hooks, rest: configured.rest }).ignoring(Ignored::Unhooked)?;
+        let written = Json::Pretty.written(&Configured { hooks, rest: configured.rest }).ignoring(Ignored::Unhooked)?;
         ground.prepared(file.parent()?).ignoring(Ignored::Unhooked)?;
         ground.files().write(&file, Bytes::new(format!("{written}\n").into_bytes())).ignoring(Ignored::Unhooked)
     }

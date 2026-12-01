@@ -137,19 +137,15 @@ impl Settings {
     }
 
     pub fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
-        ground.harness().map_or_else(
-            || Settings::identified(ground, tape),
-            |configured| Ok(ground.rendered(configured).to_path_buf()),
-        )
-    }
-
-    fn identified<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
-        let ran = tape.spoke(Self::IDENTITY, &["-u"], ground.workspace(), Self::QUICK)?;
-        let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Failure::Unidentified)?;
-        let first = Lines::from(printed.as_ref()).into_iter().next();
-        let user: u32 =
-            first.and_then(|line| line.parse().ignoring(Ignored::Unidentified)).ok_or(Failure::Unidentified)?;
-        Ok(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS)))
+        let identified = || {
+            let ran = tape.spoke(Self::IDENTITY, &["-u"], ground.workspace(), Self::QUICK)?;
+            let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Failure::Unidentified)?;
+            let first = Lines::from(printed.as_ref()).into_iter().next();
+            let user: u32 =
+                first.and_then(|line| line.parse().ignoring(Ignored::Unidentified)).ok_or(Failure::Unidentified)?;
+            Ok(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS)))
+        };
+        ground.harness().map_or_else(identified, |configured| Ok(ground.rendered(configured).to_path_buf()))
     }
 
     const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
@@ -187,7 +183,7 @@ impl Settings {
     }
 
     pub fn written(&self) -> Result<Uttered, Failure> {
-        let json = Json::pretty(self).map_err(Failure::Render)?;
+        let json = Json::Pretty.written(self).map_err(Failure::Render)?;
         Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(Outcome::Settings)))
     }
 }
@@ -290,7 +286,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
 
     fn queued(&self, tape: &Tape<'_>, owners: Vec<Said>) -> Result<Option<Drained>, Asked> {
         let local = self.ground.local();
-        match local.queue().map(|file| (file, self.ground.queue(file))) {
+        match local.queue.as_ref().map(|file| (file, self.ground.queue(file))) {
             Some((file, Ok(queue))) if !queue.items().is_empty() => {
                 self.drained(tape, &local, file, &queue, owners).map(Some)
             }
@@ -307,14 +303,14 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         queue: &Queue,
         owners: Vec<Said>,
     ) -> Result<Drained, Asked> {
-        let listed = match local.checkout().map(|checkout| self.ground.resolved(checkout.as_ref())) {
+        let listed = match local.checkout.as_ref().map(|checkout| self.ground.resolved(checkout.as_ref())) {
             Some(checkout) => Hub::new(&checkout).landed(tape)?,
             None => None,
         };
         let landed = listed.unwrap_or_default();
         let drained = queue.clone().drained(&landed, |path| self.ground.kind(path));
         let changed_from = (drained != *queue).then(|| queue.clone());
-        let naming = Naming { ground: self.ground, specs: local.specs(), owners };
+        let naming = Naming { ground: self.ground, specs: local.specs.as_ref(), owners };
         let shown = drained
             .items()
             .first()

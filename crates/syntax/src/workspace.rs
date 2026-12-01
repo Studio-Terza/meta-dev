@@ -138,6 +138,28 @@ pub(crate) struct Package {
     declared: Vec<Target>,
 }
 
+pub(crate) trait Listing {
+    fn listed(package: &Package) -> &[Feature];
+}
+
+#[derive(Debug)]
+pub(crate) struct Features;
+
+#[derive(Debug)]
+pub(crate) struct Unopted;
+
+impl Listing for Features {
+    fn listed(package: &Package) -> &[Feature] {
+        &package.features
+    }
+}
+
+impl Listing for Unopted {
+    fn listed(package: &Package) -> &[Feature] {
+        &package.unopted
+    }
+}
+
 impl Package {
     pub(crate) fn directory(&self) -> &Path {
         &self.directory
@@ -155,16 +177,8 @@ impl Package {
         &self.manifest
     }
 
-    pub(crate) fn features(&self) -> &[Feature] {
-        &self.features
-    }
-
     pub(crate) fn dependencies(&self) -> &[Dependency] {
         &self.dependencies
-    }
-
-    pub(crate) fn unopted(&self) -> &[Feature] {
-        &self.unopted
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {

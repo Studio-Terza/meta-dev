@@ -18,9 +18,9 @@ struct Limits(BTreeMap<String, Stage>);
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Stage {
-    within: Option<String>,
-    warn: f64,
-    block: f64,
+    pub within: Option<String>,
+    pub warn: f64,
+    pub block: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -40,14 +40,6 @@ impl Stage {
     pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
         let [warn, block] = [self.warn, self.block].map(Duration::try_from_secs_f64);
         Ok(Limit::warned(Took(warn?), Took(block?)).judged(&spent))
-    }
-
-    pub(crate) fn warn(&self) -> f64 {
-        self.warn
-    }
-
-    pub(crate) fn block(&self) -> f64 {
-        self.block
     }
 }
 

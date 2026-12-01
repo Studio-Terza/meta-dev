@@ -118,13 +118,13 @@ impl Used {
     ) -> Result<Reply<'static>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let checkout = local.checkout().map(|checkout| ground.resolved(checkout.as_ref()));
+        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
         let landing = match checkout {
             Some(repository) => Releasing { repository: &repository, pull, ground }.landing(tape)?,
             None => Landing::Unviewed(Holding::from(Held::NoCheckout)),
         };
         let escalated = landing.escalated(ground.rendered(&directory), pull);
-        let recorded = match local.queue() {
+        let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
                 let queue = escalated.iter().cloned().fold(landing.cleared(read.clone()), Queue::with);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())

@@ -300,7 +300,10 @@ impl<'hook> Hub<'hook> {
 
     fn listed(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
         let ran = self.ran(tape, &["pr", "checks", &pull.to_string(), "--json", "name,bucket,link"], Self::QUICK)?;
-        let printed = ran.as_ref().and_then(Ran::printed);
+        let printed = match &ran {
+            Some(Ran::Succeeded(printed) | Ran::Failed(printed, _)) => Some(printed),
+            Some(Ran::Overdue) | None => None,
+        };
         Ok(printed.and_then(|read| Json::read(read.as_ref()).ignoring(Ignored::Unlisted)))
     }
 
