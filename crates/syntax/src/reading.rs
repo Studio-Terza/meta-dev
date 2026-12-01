@@ -71,7 +71,7 @@ impl<'run> Reader<'run> {
     }
 
     pub(crate) fn read(&self, roots: Vec<CrateRoot>) -> Read {
-        let (binaries, others): (Vec<Module>, Vec<Module>) = roots
+        let (libraries, rest): (Vec<Module>, Vec<Module>) = roots
             .into_iter()
             .map(|root| Module {
                 real: Arc::from(root.path()),
@@ -80,9 +80,13 @@ impl<'run> Reader<'run> {
                 kind: root.kind(),
                 nesting: Nesting::Beside,
             })
-            .partition(|module| module.kind == CrateKind::Binary);
-        let libraries = self.claimed_all(others);
-        libraries.joined(self.claimed_all(binaries))
+            .partition(|module| module.kind == CrateKind::Library);
+        let (binaries, others): (Vec<Module>, Vec<Module>) =
+            rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
+        [libraries, others, binaries]
+            .into_iter()
+            .map(|phase| self.claimed_all(phase))
+            .fold(Read::default(), Read::joined)
     }
 
     fn claimed_all(&self, modules: Vec<Module>) -> Read {
