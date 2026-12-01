@@ -107,7 +107,7 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
     assert!(place.store().metadata().is_ok());
-    Passed::when(place.store().with_file_name("design.sqlite-wal").metadata().is_ok())
+    Passed::equal(&place.store().with_file_name("design.sqlite-wal").metadata().is_ok(), &true)
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
     assert!(matches!((second.lock(), memory.lock()), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
     let _released = held.end()?;
     drop(claimed);
-    Passed::when(second.lock().is_ok() && memory.lock().is_ok())
+    Passed::equal(&(second.lock().is_ok(), memory.lock().is_ok()), &(true, true))
 }
 
 struct Stored;
@@ -195,9 +195,7 @@ fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_ch
     assert_eq!(Stored::back::<CheckName>(&check.raw()), Some(check));
     assert!(matches!(PullNumber::from_raw(0), Err(ColumnFailure::Unfit(_))));
     assert!(matches!(PullNumber::from_raw(i64::from(u32::MAX) + 1), Err(ColumnFailure::Unfit(_))));
-    Passed::all(
-        ["", "ci\ntest", "\u{7f}"].map(|refused| {
-            Passed::when(matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))))
-        }),
-    )
+    Passed::all(["", "ci\ntest", "\u{7f}"].map(|refused| {
+        Passed::equal(&matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), &true)
+    }))
 }

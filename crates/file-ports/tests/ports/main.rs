@@ -128,7 +128,7 @@ impl Batches {
     fn on(files: &impl Files, root: &Path) -> Result<ExitCode, Failed> {
         files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
         assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
-        Passed::when(matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))))
+        Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
     }
 }
 
@@ -142,8 +142,9 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let stamped = [Disk.stamps(&written), Disk.stamps(&scratch.path().join("absent.txt"))];
     let dated =
         |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.dated(stamp).into_inner() > WRITTEN_AFTER);
-    Passed::when(
-        matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
+    Passed::equal(
+        &matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
+        &true,
     )
 }
 

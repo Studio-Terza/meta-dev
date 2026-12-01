@@ -22,7 +22,7 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     Passed::all(Disk.entries(&manifest.join(FIXTURES))?.iter().map(|fixture| {
         let name = fixture.file_name().map_or_default(|named| named.to_string_lossy().into_owned());
-        Golden::at(manifest, &format!("{GOLDENS}/{name}.txt")).checked(&Linted::of(fixture)?.to_string())
+        Golden::of(test_failure::fixture!(format!("{GOLDENS}/{name}.txt"))).checked(Linted::of(fixture)?)
     }))
 }
 

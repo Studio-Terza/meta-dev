@@ -210,7 +210,7 @@ impl Story {
     }
 
     fn all() -> Result<Vec<Story>, Failed> {
-        Ok(Cases::read::<Stories>(&Path::new(env!("CARGO_MANIFEST_DIR")).join(STORIES))?.story)
+        Ok(Cases::read::<Stories>(&test_failure::fixture!(STORIES))?.story)
     }
 
     fn shown(&self) -> Result<String, Failed> {
@@ -254,7 +254,7 @@ fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
         Story::joined(running)
     });
     let shown: String = told.into_iter().collect::<Result<_, Untold>>()?;
-    Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
+    Golden::of(test_failure::fixture!(GOLDEN)).checked(shown)
 }
 
 mod ports {
@@ -304,7 +304,10 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
         .map(|root| Design::fed(home.path(), Path::new(env!("CARGO_MANIFEST_DIR")), &["lint", root], ""));
     let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
     Passed::all([
-        Passed::when(settings.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\""))),
+        Passed::equal(
+            &settings.contains(Shown::said(format_args!("--harness \\\"/private/tmp/claude-{user}\\\"")).as_ref()),
+            &true,
+        ),
         Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
     ])
 }

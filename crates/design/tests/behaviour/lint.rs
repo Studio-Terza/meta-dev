@@ -28,7 +28,8 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixtures = Fixtures(manifest.join("tests/.lint"));
     let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
-    let golden = Golden::at(manifest, "tests/behaviour/runs.txt").checked(&shown.collect::<Result<String, Failed>>()?);
+    let golden = Golden::of(test_failure::fixture!("tests/behaviour/runs.txt"))
+        .checked(shown.collect::<Result<String, Failed>>()?);
     let [timed, failed] =
         [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
     let mut err = Vec::new();
@@ -36,7 +37,10 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let unwritten = Lint::from_args([]).verdict(&Disk, &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
-        Passed::when(timed.contains("run:") && !timed.contains(" 0  run:") && failed.contains("find:")),
+        Passed::equal(
+            &[timed.contains("run:"), timed.contains(" 0  run:"), failed.contains("find:")],
+            &[true, false, true],
+        ),
         Passed::equal(
             &(unwritten, String::from_utf8(err)?),
             &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),

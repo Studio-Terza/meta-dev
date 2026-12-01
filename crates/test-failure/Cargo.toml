@@ -13,6 +13,7 @@ bench = false
 [dependencies]
 console-ports = { path = "../console-ports" }
 json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::process::ExitCode;
 use std::sync::mpsc;
 use std::{fs, thread};
@@ -46,7 +45,7 @@ mod ports {
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = Cases::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(CASES))?;
+    let cases: Fixture = Cases::read(&test_failure::fixture!(CASES))?;
     let (sender, receiver) = mpsc::channel();
     thread::scope(|scope| {
         cases.case.iter().for_each(|case| {

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
@@ -39,8 +39,7 @@ impl Spoken {
 #[test]
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
 -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let cases: Fixture = Cases::read(&manifest.join("tests/calls.toml"))?;
+    let cases: Fixture = Cases::read(&test_failure::fixture!("tests/calls.toml"))?;
     let run = Run::root();
     let shown = {
         let shell = run.port(SystemShell);
@@ -63,5 +62,5 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
     assert_eq!(counted, [Calls::new(1); 2]);
     measured.settled()?;
-    Golden::at(manifest, "tests/ran.txt").checked(&shown)
+    Golden::of(test_failure::fixture!("tests/ran.txt")).checked(shown)
 }

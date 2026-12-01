@@ -99,8 +99,7 @@ struct Slugs {
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let slugs: Slugs = Cases::read(&manifest.join(SLUGS))?;
+    let slugs: Slugs = Cases::read(&test_failure::fixture!(SLUGS))?;
     let shown: Vec<String> = slugs
         .workspaces
         .iter()
@@ -110,7 +109,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
             format!("{workspace:?}: {}\n", named.display())
         })
         .collect();
-    Golden::at(manifest, SLUGGED).checked(&shown.concat())
+    Golden::of(test_failure::fixture!(SLUGGED)).checked(shown.concat())
 }
 
 #[test]
@@ -119,7 +118,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
     let read = Transcript(Transcript::fixture()?).read(scratch.path(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
+    Golden::of(test_failure::fixture!(GOLDEN)).checked(shown)
 }
 
 #[test]
