@@ -40,9 +40,9 @@ impl<Name: Decode> Entry<Name> {
         Ok(entry)
     }
 
-    pub fn bound(&self, given: usize) -> Result<(), Unexpanded> {
+    pub fn bound(&self, given: usize) -> Result<usize, Unexpanded> {
         let Parameters::Right(wanted) = self.describe.parameters;
-        (wanted == given).then_some(()).ok_or(Unexpanded::Unbound { wanted, given })
+        (wanted == given).then_some(wanted).ok_or(Unexpanded::Unbound { wanted, given })
     }
 
     #[must_use]

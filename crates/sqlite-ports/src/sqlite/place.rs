@@ -41,7 +41,8 @@ impl Place {
         }
     }
 
-    fn filed(path: &Path, prepare: impl FnOnce(&Path) -> io::Result<()>) -> Result<(), StoreFailure> {
-        path.parent().map(prepare).transpose().map(|_prepared| ()).map_err(StoreFailure::Directory)
+    fn filed(path: &Path, prepare: impl FnOnce(&Path) -> io::Result<()>) -> Result<Option<&Path>, StoreFailure> {
+        let prepared = path.parent().map(|directory| prepare(directory).map(|()| directory));
+        prepared.transpose().map_err(StoreFailure::Directory)
     }
 }

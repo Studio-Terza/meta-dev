@@ -71,7 +71,7 @@ impl Key {
             Key::Checked => input.parse::<keyword::checked>().map(|_| Setting::Checked),
             Key::Expressed(expressed) => expressed
                 .keyword(input)
-                .and_then(|()| input.parse::<Token![=]>())
+                .and_then(|_keyword| input.parse::<Token![=]>())
                 .and_then(|_| input.parse())
                 .map(|expression| Setting::Expressed(expressed, Box::new(expression))),
         }
@@ -79,11 +79,11 @@ impl Key {
 }
 
 impl Expressed {
-    fn keyword(self, input: ParseStream<'_>) -> syn::Result<()> {
+    fn keyword(self, input: ParseStream<'_>) -> syn::Result<Expressed> {
         match self {
-            Expressed::Strategy => input.parse::<keyword::strategy>().map(|_| ()),
-            Expressed::From => input.parse::<keyword::from>().map(|_| ()),
-            Expressed::Generate => input.parse::<keyword::generate>().map(|_| ()),
+            Expressed::Strategy => input.parse::<keyword::strategy>().map(|_| self),
+            Expressed::From => input.parse::<keyword::from>().map(|_| self),
+            Expressed::Generate => input.parse::<keyword::generate>().map(|_| self),
         }
     }
 }

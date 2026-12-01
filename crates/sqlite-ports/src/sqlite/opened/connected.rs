@@ -9,8 +9,8 @@ pub(in super::super) struct Connected<'run> {
     connection: &'run Connection,
 }
 
-#[derive(Debug, Default)]
-struct Bound(Vec<Stored>);
+#[derive(Debug)]
+struct Bound;
 
 impl<'run> Connected<'run> {
     pub(super) fn over(connection: &'run Connection) -> Connected<'run> {
@@ -30,10 +30,8 @@ impl<'run> Connected<'run> {
 }
 
 impl Bound {
-    fn arguments(arguments: Vec<Argument>) -> Result<Vec<Stored>, StoreFailure> {
-        let mut bound = Bound::default();
-        arguments.into_iter().try_for_each(|argument| argument.bound(&mut bound))?;
-        Ok(bound.0)
+    fn arguments(arguments: Vec<Argument>) -> Vec<Stored> {
+        arguments.into_iter().map(Argument::bound::<Bound>).collect()
     }
 
     fn read(stored: ValueRef<'_>) -> Result<Value, StoreFailure> {
@@ -50,19 +48,18 @@ impl Bound {
 }
 
 impl Bind for Bound {
-    fn null(&mut self) -> Result<(), StoreFailure> {
-        self.0.push(Stored::Null);
-        Ok(())
+    type Bound = Stored;
+
+    fn null() -> Stored {
+        Stored::Null
     }
 
-    fn integer(&mut self, integer: i64) -> Result<(), StoreFailure> {
-        self.0.push(Stored::Integer(integer));
-        Ok(())
+    fn integer(integer: i64) -> Stored {
+        Stored::Integer(integer)
     }
 
-    fn text(&mut self, text: String) -> Result<(), StoreFailure> {
-        self.0.push(Stored::Text(text));
-        Ok(())
+    fn text(text: String) -> Stored {
+        Stored::Text(text)
     }
 }
 
@@ -70,14 +67,14 @@ impl Execute for Connected<'_> {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
         let rows = statement
-            .query_map(params_from_iter(Bound::arguments(arguments)?), Connected::row)
+            .query_map(params_from_iter(Bound::arguments(arguments)), Connected::row)
             .map_err(Unexecuted::from)?;
         rows.map(|row| row.map_err(Unexecuted::from).map_err(StoreFailure::from).and_then(|values| values)).collect()
     }
 
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
-        let changed = statement.execute(params_from_iter(Bound::arguments(arguments)?)).map_err(Unexecuted::from)?;
+        let changed = statement.execute(params_from_iter(Bound::arguments(arguments))).map_err(Unexecuted::from)?;
         Ok(Written::new(changed))
     }
 }

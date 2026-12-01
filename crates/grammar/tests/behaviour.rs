@@ -1,6 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::path::Path;
+use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
@@ -39,7 +40,7 @@ impl Lexed<'_> {
 }
 
 #[test]
-fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<(), Failed> {
+fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let texts: Texts = Cases::read(&manifest.join("tests/texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)

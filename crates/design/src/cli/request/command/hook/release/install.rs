@@ -2,7 +2,7 @@ use std::path::Path;
 
 use design_messages::PullNumber;
 use dispatch_ports::Ran;
-use file_ports::{Bytes, Files, Kind};
+use file_ports::{Bytes, Filed, Files, Kind};
 use json_ports::{Fields, Json, Opaque};
 use store_ports::Store;
 use timer_ports::Timeout;
@@ -61,12 +61,12 @@ impl Installing {
         self,
         ground: &Ground<'_, F, S>,
         tape: &Tape<'_>,
-    ) -> Result<Result<(), Unmade>, Asked> {
+    ) -> Result<Result<Filed, Unmade>, Asked> {
         let local = ground.local();
         let placed = match (ground.prepared(tape.scratch()), local.checkout()) {
             (Err(_unmade), _) => Err(Unmade::from(InstallStep::Checkout)),
-            (Ok(()), None) => Err(Unmade::from(InstallStep::Unplaced)),
-            (Ok(()), Some(checkout)) => Ok(ground.resolved(checkout.as_ref())),
+            (Ok(_scratch), None) => Err(Unmade::from(InstallStep::Unplaced)),
+            (Ok(_scratch), Some(checkout)) => Ok(ground.resolved(checkout.as_ref())),
         };
         let printed = match placed {
             Ok(checkout) => Cut::settled(self.printed(tape, ground.workspace(), &checkout))?,
@@ -116,7 +116,7 @@ impl Installing {
         Item::uninstalled(pull.into_inner(), unmade.step, unmade.said.clone())
     }
 
-    fn hooked<F: Files, S: Store>(ground: &Ground<'_, F, S>, hooks: Opaque) -> Option<()> {
+    fn hooked<F: Files, S: Store>(ground: &Ground<'_, F, S>, hooks: Opaque) -> Option<Filed> {
         let file = ground.settings();
         let configured: Configured = match ground.kind(&file) {
             Kind::Missing => Configured::default(),

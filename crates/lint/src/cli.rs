@@ -14,6 +14,7 @@ use crate::finding::Findings;
 use crate::ignored::Ignored;
 use crate::reading::{Read, Reader};
 use crate::spent::{Spent, Stage};
+use crate::told::Told;
 use crate::tree::Tree;
 use crate::walk::Walker;
 use crate::workspace::Workspace;
@@ -75,7 +76,7 @@ impl Cli {
         };
         let decided = Cli::decided(&judged);
         match self.written(judged, out, err) {
-            Ok(()) => decided,
+            Ok(_told) => decided,
             Err(failure) => {
                 writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);
                 Verdict::Refused
@@ -114,17 +115,20 @@ impl Cli {
         failed.or(violated.map(|()| Verdict::Violations)).unwrap_or(Verdict::Clean)
     }
 
-    fn written(&self, judged: Judged, out: &mut impl Write, err: &mut impl Write) -> io::Result<()> {
+    fn written(&self, judged: Judged, out: &mut impl Write, err: &mut impl Write) -> io::Result<Told> {
         let Judged { failures, findings, budget, spent } = judged;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
-        said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
-        findings.written(&Walker::headlines(), err)?;
+        let failed = said.iter().try_fold(Told::default(), |told, failure| {
+            writeln!(err, "{failure}").map(|()| told.joined(Told::line()))
+        })?;
+        let found = findings.written(&Walker::headlines(), err)?;
         budget.exceeded().map_or_else(|| writeln!(out, "{budget}"), |exceeded| writeln!(err, "{exceeded}"))?;
-        match self.mode {
-            Mode::Timings => spent.written(out),
-            Mode::Gate => Ok(()),
-        }
+        let timed = match self.mode {
+            Mode::Timings => spent.written(out)?,
+            Mode::Gate => Told::default(),
+        };
+        Ok(Told::total([failed, found, Told::line(), timed]))
     }
 }
 

@@ -33,8 +33,7 @@ impl Stage {
         stage: &str,
     ) -> Result<Stage, Failure> {
         let limits: Limits = Toml::read(&ports.read(path)?)?;
-        limits.fitted()?;
-        let Limits(mut stages) = limits;
+        let mut stages = limits.fitted()?;
         stages.remove(stage).ok_or_else(|| Failure::Unlimited(stage.to_owned()))
     }
 
@@ -53,7 +52,7 @@ impl Stage {
 }
 
 impl Limits {
-    fn fitted(&self) -> Result<(), Failure> {
+    fn fitted(self) -> Result<BTreeMap<String, Stage>, Failure> {
         let tree: Edges<&str, &str> = Edges::total(self.0.iter().map(|(name, stage)| match &stage.within {
             Some(parent) => Edges::edge(name.as_str(), parent.as_str()),
             None => Edges::node(name.as_str()),
@@ -71,8 +70,8 @@ impl Limits {
             let children = blocks.iter().filter(|(child, _)| tree.ancestors(child).first() == Some(&&parent));
             Duration::total(children.map(|(_, block)| *block))
         };
-        let over = blocks.iter().find(|(name, block)| within(name) > **block);
-        over.map_or(Ok(()), |(name, _)| Err(Failure::Overspent(String::from(*name))))
+        let over = blocks.iter().find(|(name, block)| within(name) > **block).map(|(name, _)| String::from(*name));
+        over.map_or(Ok(self.0), |name| Err(Failure::Overspent(name)))
     }
 }
 

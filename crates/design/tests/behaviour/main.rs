@@ -5,9 +5,10 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, SystemTime};
-use test_failure::{Cases, Failed, Golden};
+use test_failure::{Cases, Failed, Golden, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
@@ -100,15 +101,15 @@ impl Home {
         self.root().join(".claude/projects").join(self.slug()).join("s.jsonl")
     }
 
-    fn appended(&self, records: &[String]) -> Result<(), Failed> {
+    fn appended(&self, records: &[String]) -> Result<PathBuf, Failed> {
         let transcript = self.transcript();
         fs::create_dir_all(transcript.with_file_name(""))?;
         let lines: String = records.iter().flat_map(|record| [record.as_str(), "\n"]).collect();
-        File::options().create(true).append(true).open(transcript)?.write_all(lines.as_bytes())?;
-        Ok(())
+        File::options().create(true).append(true).open(&transcript)?.write_all(lines.as_bytes())?;
+        Ok(transcript)
     }
 
-    fn set(&self, story: &Story) -> Result<(), Failed> {
+    fn set(&self, story: &Story) -> Result<Vec<PathBuf>, Failed> {
         let placed = self.root().join(PLACED);
         let local = self.root().join(WORKSPACE).join(".meta/local.toml");
         fs::write(local, story.local.as_deref().unwrap_or(LOCAL))?;
@@ -127,11 +128,11 @@ impl Home {
             .repositories
             .iter()
             .try_for_each(|repository| fs::create_dir_all(self.root().join(repository).join(".git")))?;
-        story.agents.iter().try_for_each(|agent| self.agent_task(agent))?;
-        story.shells.iter().try_for_each(|shell| self.shell_task(shell))
+        let agents = story.agents.iter().map(|agent| self.agent_task(agent));
+        agents.chain(story.shells.iter().map(|shell| self.shell_task(shell))).collect()
     }
 
-    fn agent_task(&self, task: &Task) -> Result<(), Failed> {
+    fn agent_task(&self, task: &Task) -> Result<PathBuf, Failed> {
         let folder = self.transcript().with_extension("").join("subagents");
         fs::create_dir_all(&folder)?;
         let written = folder.join(&task.file);
@@ -140,14 +141,15 @@ impl Home {
             .write(true)
             .open(&written)?
             .set_modified(SystemTime::from(self.at) - Duration::from_mins(task.quiet))?;
-        Ok(())
+        Ok(written)
     }
 
-    fn shell_task(&self, task: &Task) -> Result<(), Failed> {
+    fn shell_task(&self, task: &Task) -> Result<PathBuf, Failed> {
         let folder = self.root().join(HARNESS).join(self.slug()).join("s/tasks");
         fs::create_dir_all(&folder)?;
-        fs::write(folder.join(&task.file), &task.text)?;
-        Ok(())
+        let written = folder.join(&task.file);
+        fs::write(&written, &task.text)?;
+        Ok(written)
     }
 
     fn heard(&self, step: &Step) -> String {
@@ -243,7 +245,7 @@ impl Story {
 }
 
 #[test]
-fn every_story_says_what_its_golden_says() -> Result<(), Failed> {
+fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let stories = Story::all()?;
     let told: Vec<Result<String, Untold>> = thread::scope(|scope| {
         let running: Vec<thread::ScopedJoinHandle<'_, Result<String, Untold>>> = stories
@@ -289,7 +291,7 @@ mod ports {
 }
 
 #[test]
-fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_input() -> Result<(), Failed> {
+fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_input() -> Result<ExitCode, Failed> {
     let home = TempDir::new()?;
     let slug = Letters::slugged(&home.path().join(WORKSPACE).to_string_lossy());
     fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
@@ -304,6 +306,5 @@ fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_inpu
     );
     let settings = Design::fed(home.path(), &["--workspace", WORKSPACE, "hook", "--settings"], "")?;
     let user = fs::metadata(home.path())?.uid();
-    assert!(String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")));
-    Ok(())
+    Passed::when(String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")))
 }
