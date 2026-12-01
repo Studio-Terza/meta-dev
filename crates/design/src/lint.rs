@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use file_ports::Files;
 use invariants::Ignoring;
-use syntax::{Judged, Shown};
+use syntax::{Half, Judged, Shown};
 
 use ignored::Ignored;
 pub use syntax::Verdict;
@@ -21,6 +21,7 @@ impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
     const SMELLS: &'static str = "--smells";
+    const SEALED: &'static str = "--smells=test";
     const CURRENT: &'static str = ".";
 
     #[must_use]
@@ -35,7 +36,8 @@ impl Lint {
         let given: Vec<OsString> = arguments.into_iter().collect();
         let flag = |argument: &OsString| match argument.to_str() {
             Some(Lint::TIMINGS) => Some(Shown::Timings),
-            Some(Lint::SMELLS) => Some(Shown::Smells),
+            Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
+            Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
             Some(_) | None => None,
         };
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);

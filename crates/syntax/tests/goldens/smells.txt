@@ -6,8 +6,6 @@ smell tune src/held.rs  (owner 5434952e-0000-4000-8000-000000000002, "this file 
 smell tune src/plain.rs Missing (owner 5434952e-0000-4000-8000-000000000004, "the missing thing smells"): no item of that name in the file
 smell tune src/gone.rs Gone (owner 5434952e-0000-4000-8000-000000000005, "this module should go"): no longer in the workspace
 smell tune src/lib.rs whole (owner 5434952e-0000-4000-8000-000000000006, "tests duping prod flow"): fixed by #752
-smell test src/held.rs Shape (owner f434952e-0000-4000-8000-000000000001, "the shape trait is sus"): no lint flags it
-smell test src/plain.rs Plain (owner f434952e-0000-4000-8000-000000000003, "a newtype over a byte is sus"): no lint flags it
 --- err
 a crate exports exactly what another crate uses:
 src/lib.rs:4: Held is exported but no other crate names it; export it when a user appears

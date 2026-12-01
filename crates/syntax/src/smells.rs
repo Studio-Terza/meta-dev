@@ -37,7 +37,7 @@ struct Smell {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display)]
 #[strum(serialize_all = "lowercase")]
-enum Half {
+pub enum Half {
     Tune,
     Test,
 }
@@ -76,7 +76,7 @@ impl Smells {
             .map_err(|source| Failure::Manifest { path: tree.shown(&path).to_path_buf(), source })
     }
 
-    pub(crate) fn judged(self, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
+    pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
             let real = tree.root().join(&smell.path);
             let shown = tree.shown(&real);
@@ -92,11 +92,9 @@ impl Smells {
                 (None, Some(_present), Some(items)) if items.is_empty() => Standing::Unplaced,
                 (None, Some(_present), items) => Standing::Flagged(findings.flagging(&shown, items.as_deref())),
             };
-            Smelled { half: Half::of(&smell.owner), smell, shown, standing }
+            Smelled { half, smell, shown, standing }
         };
-        let mut smelled: Vec<Smelled> = self.smell.into_iter().map(judged).collect();
-        smelled.sort_by_key(|each| each.half);
-        smelled
+        self.smell.into_iter().filter(|smell| Half::of(&smell.owner) == half).map(judged).collect()
     }
 }
 

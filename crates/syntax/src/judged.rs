@@ -10,7 +10,7 @@ use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
-use crate::smells::{Smelled, Smells};
+use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::Walker;
@@ -38,7 +38,7 @@ pub enum Verdict {
 pub enum Shown {
     Gate,
     Timings,
-    Smells,
+    Smells(Half),
 }
 
 impl Judged {
@@ -72,9 +72,13 @@ impl Judged {
                     Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
-                let asked = Some(shown).filter(|wanted| *wanted == Shown::Smells);
-                let (smelled, unread) = match asked.map(|_smells| Smells::read(files, &tree)) {
-                    Some(Ok(smells)) => (smells.judged(&tree, &findings), None),
+                let asked = match shown {
+                    Shown::Smells(half) => Some(half),
+                    Shown::Gate | Shown::Timings => None,
+                };
+                let (smelled, unread) = match asked.map(|half| Smells::read(files, &tree).map(|smells| (half, smells)))
+                {
+                    Some(Ok((half, smells))) => (smells.judged(half, &tree, &findings), None),
                     Some(Err(failure)) => (Vec::new(), Some(failure)),
                     None => (Vec::new(), None),
                 };
@@ -102,7 +106,7 @@ impl Judged {
         smelled.iter().try_for_each(|smell| writeln!(out, "{smell}"))?;
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate | Shown::Smells => Ok(decided),
+            Shown::Gate | Shown::Smells(_) => Ok(decided),
         }
     }
 }

@@ -11,6 +11,8 @@ const FIXTURES: &str = "tests/.fixtures";
 const GOLDENS: &str = "tests/goldens";
 const WORKSPACE: &str = "../..";
 const SMELLS: &str = "--smells";
+const SEALED: &str = "--smells=test";
+const SMELLED: &str = "smells";
 
 #[derive(Debug)]
 struct Linted {
@@ -27,6 +29,13 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
         let linted = Linted::of(fixture, [OsString::from(SMELLS)])?;
         Golden::at(manifest, &format!("{GOLDENS}/{name}.txt")).checked(&linted.to_string())
     }))
+}
+
+#[test]
+fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let linted = Linted::of(&manifest.join(FIXTURES).join(SMELLED), [OsString::from(SEALED)])?;
+    Golden::at(manifest, &format!("{GOLDENS}/{SMELLED}_sealed.txt")).checked(&linted.to_string())
 }
 
 #[test]
