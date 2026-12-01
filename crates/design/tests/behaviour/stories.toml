@@ -264,7 +264,7 @@ records = [
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
@@ -284,13 +284,17 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.\nWorktree: /w/wt\nShared: /w/specs","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [{ Succeeded = '{"subtype":"success","result":"[]"}' }]
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [{ Failed = '{"subtype":"error_during_execution","is_error":true,"result":"refused"}' }]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 in worktree /w/wt.\nWorktree: w/relative","subagent_type":"worker"},"tool_name":"Agent"}'
 
 [[story]]
 name = "a stop without its last message asks about the lead's last stored words"
@@ -1581,7 +1585,7 @@ words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}'
 
 [[story]]
-name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, and the lead and unbriefed agents pass"
+name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
 agents = [
   { file = "agent-abounded-1.jsonl", text = """{"type":"user","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
 {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}

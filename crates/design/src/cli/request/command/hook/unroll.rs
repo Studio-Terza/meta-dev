@@ -52,6 +52,8 @@ enum Refusal {
     Unresolved { written: String },
     Outside { path: PathBuf, worktree: PathBuf },
     Unbounded { written: String, worktree: PathBuf },
+    Unbriefed,
+    Unscoped,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,7 +66,14 @@ struct Placed {
 struct Judging<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
     cwd: &'ground Path,
-    bounds: Option<Bounds>,
+    scope: Scope,
+}
+
+#[derive(Debug)]
+enum Scope {
+    Lead,
+    Bounded(Bounds),
+    Unbriefed,
 }
 
 impl Hook for Running {
@@ -75,11 +84,20 @@ impl Hook for Running {
     ) -> Result<Reply<'_>, Failure> {
         match &self.tool {
             Tool::Bash(input) => {
-                let briefed = self.session.as_ref().zip(self.agent.as_ref());
-                let bounds = briefed.and_then(|(session, agent)| Bounds::briefed(ground, session, agent));
-                Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), bounds }.judged(input))
+                let scope = match &self.agent {
+                    Some(agent) => {
+                        let bounds = self.session.as_ref().and_then(|session| Bounds::briefed(ground, session, agent));
+                        bounds.map_or(Scope::Unbriefed, Scope::Bounded)
+                    }
+                    None => Scope::Lead,
+                };
+                Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), scope }.judged(input))
             }
-            Tool::Agent(brief) | Tool::SendMessage(brief) => brief.told(ground, tape),
+            Tool::Agent(brief) => match brief.bounded() {
+                Some(_briefed) => brief.told(ground, tape),
+                None => Ok(Reply::Deny { reason: Refusal::Unscoped.to_string() }),
+            },
+            Tool::SendMessage(brief) => brief.told(ground, tape),
         }
     }
 }
@@ -95,7 +113,11 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
                 .first()
                 .map(|deletion| Refusal::Unruled(*deletion))
                 .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
-                .or_else(|| self.bounds.as_ref().and_then(|bounds| self.escaped(bounds, plain.named()))),
+                .or_else(|| match &self.scope {
+                    Scope::Lead => None,
+                    Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
+                    Scope::Unbriefed => Some(Refusal::Unbriefed),
+                }),
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
         refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
@@ -236,6 +258,16 @@ impl fmt::Display for Refusal {
                 "Refused: {written} cannot be worked out (a variable that is not set, a ~ or command output), so it \
                  may reach outside your worktree {}. Write the path out absolutely.",
                 worktree.display()
+            ),
+            Refusal::Unbriefed => formatter.write_str(
+                "Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your \
+                 commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a \
+                 `Shared: /absolute/path` line for each read-only shared path.",
+            ),
+            Refusal::Unscoped => formatter.write_str(
+                "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory \
+                 its commands may work in, and a `Shared: /absolute/path` line for each read-only shared path it \
+                 may read. Add them and spawn it again.",
             ),
         }
     }

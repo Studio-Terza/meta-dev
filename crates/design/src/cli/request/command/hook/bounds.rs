@@ -31,7 +31,7 @@ struct Message {
 }
 
 #[derive(Debug, Default)]
-struct Briefed {
+pub struct Briefed {
     worktree: Option<PathBuf>,
     shared: Vec<PathBuf>,
 }
@@ -65,9 +65,12 @@ impl Bounds {
 impl Briefed {
     fn read(recorded: &str) -> Option<Briefed> {
         let record: Record = Json::read(recorded).ignoring(Ignored::Unbriefed)?;
-        let body = record.message?.content.read()?.clone();
+        Briefed::told(record.message?.content.read()?)
+    }
+
+    pub fn told(body: &str) -> Option<Briefed> {
         let briefed =
-            Lines::from(body.as_str()).into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(&line) {
+            Lines::from(body).into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(&line) {
                 Some(Bound::Worktree(path)) => Briefed { worktree: Some(PathBuf::from(path)), ..briefed },
                 Some(Bound::Shared(path)) => {
                     Briefed { shared: briefed.shared.into_iter().chain([PathBuf::from(path)]).collect(), ..briefed }
