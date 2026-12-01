@@ -21,6 +21,12 @@ pub struct Value<'value, 'text> {
     value: &'value DeValue<'text>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Switch {
+    On,
+    Off,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Key<'value> {
     name: &'value str,
@@ -71,8 +77,8 @@ impl<'value, 'text> Value<'value, 'text> {
     }
 
     #[must_use]
-    pub fn flag(self) -> Option<bool> {
-        self.value.as_bool()
+    pub fn switch(self) -> Option<Switch> {
+        self.value.as_bool().map(|on| if on { Switch::On } else { Switch::Off })
     }
 
     #[must_use]

@@ -1,4 +1,4 @@
-use crate::{ColumnFailure, StoreFailure};
+use crate::ColumnFailure;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -17,11 +17,13 @@ pub enum Argument {
 }
 
 pub trait Bind {
-    fn null(&mut self) -> Result<(), StoreFailure>;
+    type Bound;
 
-    fn integer(&mut self, integer: i64) -> Result<(), StoreFailure>;
+    fn null() -> Self::Bound;
 
-    fn text(&mut self, text: String) -> Result<(), StoreFailure>;
+    fn integer(integer: i64) -> Self::Bound;
+
+    fn text(text: String) -> Self::Bound;
 }
 
 pub trait IntoArgument {
@@ -33,11 +35,12 @@ pub trait FromValue: Sized {
 }
 
 impl Argument {
-    pub fn bound(self, bind: &mut impl Bind) -> Result<(), StoreFailure> {
+    #[must_use]
+    pub fn bound<Binding: Bind>(self) -> Binding::Bound {
         match self {
-            Argument::Null => bind.null(),
-            Argument::Integer(integer) => bind.integer(integer),
-            Argument::Text(text) => bind.text(text),
+            Argument::Null => Binding::null(),
+            Argument::Integer(integer) => Binding::integer(integer),
+            Argument::Text(text) => Binding::text(text),
         }
     }
 }

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use invariants::Ignoring;
-use toml_ports::{Document, Key, Table, Value};
+use toml_ports::{Document, Key, Switch, Table, Value};
 use variant_ports::Enumerated;
 
 use super::{
@@ -80,8 +80,8 @@ impl Workspace {
 
     fn expanding(table: Table<'_, '_>) -> Option<()> {
         let library = table.get(Section::Lib.key()).and_then(Value::table);
-        let flagged = library.and_then(|lib| lib.get(Workspace::PROC_MACRO)).and_then(Value::flag);
-        (flagged == Some(true)).then_some(())
+        let switched = library.and_then(|lib| lib.get(Workspace::PROC_MACRO)).and_then(Value::switch);
+        switched.filter(|switch| *switch == Switch::On).map(|_| ())
     }
 
     fn listing<'value>(table: Table<'value, '_>, section: Requires) -> Vec<Listing<'value>> {
@@ -177,9 +177,9 @@ impl Section {
             let file = root.strip_prefix(directory).ignoring(Ignored::Outside).unwrap_or(&root).display().to_string();
             Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
         });
-        let unopted = entries
-            .into_iter()
-            .filter(|entry| !Section::OPT_OUTS.iter().all(|key| entry.get(key).and_then(Value::flag) == Some(false)));
+        let unopted = entries.into_iter().filter(|entry| {
+            !Section::OPT_OUTS.iter().all(|key| entry.get(key).and_then(Value::switch) == Some(Switch::Off))
+        });
         let lined = unopted.map(|entry| Feature {
             name: format!("{shown} target without test, doctest and bench set false"),
             line: entry.keys().into_iter().map(Key::line).min().unwrap_or(1),

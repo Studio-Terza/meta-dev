@@ -7,6 +7,8 @@ use std::time::Duration;
 use pipeline::Measure;
 use timer_ports::Wall;
 
+use crate::told::Told;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
     Run,
@@ -30,9 +32,11 @@ impl Spent {
         made
     }
 
-    pub fn written(&self, out: &mut impl Write) -> io::Result<()> {
+    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
         writeln!(out, "lint timings in microseconds, each stage summed over files and threads:")?;
-        self.0.iter().try_for_each(|(stage, spent)| writeln!(out, "{:>10}  {stage}", spent.as_micros()))
+        self.0.iter().try_fold(Told::line(), |told, (stage, spent)| {
+            writeln!(out, "{:>10}  {stage}", spent.as_micros()).map(|()| told.joined(Told::line()))
+        })
     }
 }
 

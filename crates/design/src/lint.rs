@@ -49,10 +49,8 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let judged = Judged::read(files, working, &self.roots);
-        let decided = judged.decided();
-        match judged.written(self.shown, out, err) {
-            Ok(()) => decided,
+        match Judged::read(files, working, &self.roots).written(self.shown, out, err) {
+            Ok(verdict) => verdict,
             Err(failure) => {
                 writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);
                 Verdict::Refused

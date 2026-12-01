@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
 use port_core::{Calls, Run};
@@ -36,8 +37,8 @@ impl Spoken {
 }
 
 #[test]
-fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline() -> Result<(), Failed>
-{
+fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
+-> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let cases: Fixture = Cases::read(&manifest.join("tests/calls.toml"))?;
     let run = Run::root();

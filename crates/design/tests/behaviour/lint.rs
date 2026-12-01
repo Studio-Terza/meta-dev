@@ -1,10 +1,11 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use design::{Lint, Verdict};
 use file_ports::Disk;
-use test_failure::{Failed, Golden};
+use test_failure::{Failed, Golden, Passed};
 
 const RUNS: [&[&str]; 3] =
     [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
@@ -23,22 +24,24 @@ struct Ran {
 struct Unwritable;
 
 #[test]
-fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<(), Failed> {
+fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixtures = Fixtures(manifest.join("tests/.lint"));
     let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
-    Golden::at(manifest, "tests/behaviour/runs.txt").checked(&shown.collect::<Result<String, Failed>>()?)?;
+    let golden = Golden::at(manifest, "tests/behaviour/runs.txt").checked(&shown.collect::<Result<String, Failed>>()?);
     let [timed, failed] =
         [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
-    assert!(timed.contains("run:") && !timed.contains(" 0  run:") && failed.contains("find:"));
     let mut err = Vec::new();
     let clean = fixtures.0.join("clean");
     let unwritten = Lint::from_args([]).verdict(&Disk, &clean, &mut Unwritable, &mut err);
-    assert_eq!(
-        (unwritten, String::from_utf8(err)?),
-        (Verdict::Refused, "cannot write the output: refused\n".to_owned())
-    );
-    Ok(())
+    Passed::all([
+        golden,
+        Passed::when(timed.contains("run:") && !timed.contains(" 0  run:") && failed.contains("find:")),
+        Passed::equal(
+            &(unwritten, String::from_utf8(err)?),
+            &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),
+        ),
+    ])
 }
 
 impl Fixtures {

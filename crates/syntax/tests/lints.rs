@@ -1,9 +1,10 @@
 use std::fmt;
 use std::path::Path;
+use std::process::ExitCode;
 
 use design::{Lint, Verdict};
 use file_ports::{Disk, Files};
-use test_failure::{Failed, Golden};
+use test_failure::{Failed, Golden, Passed};
 
 const FIXTURES: &str = "tests/.fixtures";
 const GOLDENS: &str = "tests/goldens";
@@ -17,19 +18,18 @@ struct Linted {
 }
 
 #[test]
-fn every_lint_fixture_prints_its_golden_findings() -> Result<(), Failed> {
+fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    Disk.entries(&manifest.join(FIXTURES))?.iter().try_for_each(|fixture| {
+    Passed::all(Disk.entries(&manifest.join(FIXTURES))?.iter().map(|fixture| {
         let name = fixture.file_name().map_or_default(|named| named.to_string_lossy().into_owned());
         Golden::at(manifest, &format!("{GOLDENS}/{name}.txt")).checked(&Linted::of(fixture)?.to_string())
-    })
+    }))
 }
 
 #[test]
-fn the_workspace_the_lint_lives_in_passes_it() -> Result<(), Failed> {
+fn the_workspace_the_lint_lives_in_passes_it() -> Result<ExitCode, Failed> {
     let linted = Linted::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join(WORKSPACE))?;
-    assert_eq!(linted.verdict, Verdict::Clean, "{linted}");
-    Ok(())
+    Passed::equal(&(linted.verdict, linted.err.as_str()), &(Verdict::Clean, ""))
 }
 
 impl Linted {

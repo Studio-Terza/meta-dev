@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use console_ports::{Environment, Variables};
 use design_messages::PullNumber;
-use file_ports::{Bytes, Files, Kind};
+use file_ports::{Bytes, Directory, Filed, Files, Kind};
 use grammar::Grammar;
 use grammar::detail::{Cited, Heading, Spec};
 use grammar::shell::{Merged, Target};
@@ -54,7 +54,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         &self.files
     }
 
-    pub fn prepared(&self, directory: &Path) -> Result<(), Failure> {
+    pub fn prepared(&self, directory: &Path) -> Result<Directory, Failure> {
         self.files.create_directories(directory).map_err(Failure::Files)
     }
 
@@ -69,7 +69,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
             .map_or(Ok(Queue::default()), |text| Toml::read(text.as_ref()).map_err(Failure::Unparsed))
     }
 
-    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<(), Failure> {
+    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<Filed, Failure> {
         let text = Toml::written(queue).map_err(Failure::Unwritten)?;
         self.files.write(&self.resolved(file.as_ref()), Bytes::new(text.into_bytes())).map_err(Failure::Unqueued)
     }
@@ -97,12 +97,12 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         }
     }
 
-    pub fn reread(&self, path: &Path, typed: Typed) -> Result<(), Unread> {
+    pub fn reread(&self, path: &Path, typed: Typed) -> Result<Typed, Unread> {
         let text = self.files.read_text(&self.resolved(path)).map_err(Unread::Unreadable)?;
         match typed {
-            Typed::Local => Local::read(text.as_ref()).map(drop).map_err(Unread::Toml),
-            Typed::Queue => Toml::read::<Queue>(text.as_ref()).map(drop).map_err(Unread::Toml),
-            Typed::Spec => Spec::read(text.as_ref()).map(drop).map_err(Unread::Spec),
+            Typed::Local => Local::read(text.as_ref()).map(|_local| typed).map_err(Unread::Toml),
+            Typed::Queue => Toml::read::<Queue>(text.as_ref()).map(|_queue| typed).map_err(Unread::Toml),
+            Typed::Spec => Spec::read(text.as_ref()).map(|_spec| typed).map_err(Unread::Spec),
         }
     }
 

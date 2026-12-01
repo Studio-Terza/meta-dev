@@ -74,14 +74,14 @@ impl Judged {
         }
     }
 
-    #[must_use]
-    pub fn decided(&self) -> Verdict {
+    fn decided(&self) -> Verdict {
         let failed = self.failures.first().map(|_| Verdict::Refused);
         let violated = self.findings.first().map(|_| ()).or(self.budget.exceeded().map(|_| ()));
         failed.or(violated.map(|()| Verdict::Violations)).unwrap_or(Verdict::Clean)
     }
 
-    pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<()> {
+    pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
+        let decided = self.decided();
         let Judged { failures, findings, budget, spent } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
@@ -89,8 +89,8 @@ impl Judged {
         findings.written(&Walker::headlines(), err)?;
         budget.exceeded().map_or_else(|| writeln!(out, "{budget}"), |exceeded| writeln!(err, "{exceeded}"))?;
         match shown {
-            Shown::Timings => spent.written(out),
-            Shown::Gate => Ok(()),
+            Shown::Timings => spent.written(out).map(|_| decided),
+            Shown::Gate => Ok(decided),
         }
     }
 }

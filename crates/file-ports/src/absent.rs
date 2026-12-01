@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{Bytes, FileFailure, Files, Kind, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Size, Stamps, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -21,19 +21,19 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn write(&self, _path: &Path, _bytes: Bytes) -> Result<(), FileFailure> {
+    fn write(&self, _path: &Path, _bytes: Bytes) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn append(&self, _path: &Path, _bytes: &Bytes) -> Result<(), FileFailure> {
+    fn append(&self, _path: &Path, _bytes: &Bytes) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn create_directories(&self, _path: &Path) -> Result<(), FileFailure> {
+    fn create_directories(&self, _path: &Path) -> Result<Directory, FileFailure> {
         Err(Self::missing())
     }
 
-    fn copy(&self, _from: &Path, _to: &Path) -> Result<(), FileFailure> {
+    fn copy(&self, _from: &Path, _to: &Path) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 

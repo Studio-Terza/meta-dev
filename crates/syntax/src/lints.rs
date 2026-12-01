@@ -1,4 +1,4 @@
-mod bool_methods;
+mod bare_outcomes;
 mod derived_tables;
 mod expression_flow;
 mod hand_measures;
@@ -19,7 +19,7 @@ mod target_optouts;
 mod type_shape;
 mod vec_out_params;
 
-pub(crate) use bool_methods::BoolMethods;
+pub(crate) use bare_outcomes::{BareOutcomes, OutcomeFacts};
 pub(crate) use derived_tables::DerivedTables;
 pub(crate) use expression_flow::ExpressionFlow;
 pub(crate) use hand_measures::HandMeasures;

@@ -10,7 +10,7 @@ use invariants::Ignoring;
 use newtype::Wrapping;
 
 use crate::ignored::Ignored;
-use crate::{Bytes, FileFailure, Files, Kind, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Size, Stamps, Text};
 use locked::Locked;
 use resolved::Resolved;
 
@@ -68,30 +68,31 @@ impl Files for Memory {
         Text::try_from(&self.stored(path)?)
     }
 
-    fn write(&self, path: &Path, bytes: Bytes) -> Result<(), FileFailure> {
+    fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {
         let placed = self.placed(path)?.to_path_buf();
+        let filed = Filed::holding(path, &bytes);
         self.files.held().insert(placed, bytes);
-        Ok(())
+        Ok(filed)
     }
 
-    fn append(&self, path: &Path, bytes: &Bytes) -> Result<(), FileFailure> {
+    fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure> {
         let held = self.stored(path).ignoring(Ignored::Unstored).unwrap_or_default().into_inner();
         let joined = held.into_iter().chain(bytes.as_ref().iter().copied()).collect();
-        self.write(path, Bytes::new(joined))
+        self.write(path, Bytes::new(joined)).map(|_whole| Filed::holding(path, bytes))
     }
 
-    fn create_directories(&self, path: &Path) -> Result<(), FileFailure> {
+    fn create_directories(&self, path: &Path) -> Result<Directory, FileFailure> {
         let blocked = path.ancestors().find(|ancestor| self.files.held().contains_key(*ancestor));
         blocked.map_or_else(
             || {
                 self.directories.held().insert(path.to_path_buf());
-                Ok(())
+                Ok(Directory::at(path))
             },
             |_| Err(FileFailure::Failed(io::Error::from(io::ErrorKind::NotADirectory))),
         )
     }
 
-    fn copy(&self, from: &Path, to: &Path) -> Result<(), FileFailure> {
+    fn copy(&self, from: &Path, to: &Path) -> Result<Filed, FileFailure> {
         self.write(to, self.stored(from)?)
     }
 

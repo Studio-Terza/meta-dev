@@ -390,6 +390,7 @@ dependencies = [
  "file-ports",
  "invariants",
  "proptest",
+ "test-failure",
  "timer-ports",
 ]
 

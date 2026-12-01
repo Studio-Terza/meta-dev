@@ -8,7 +8,7 @@ use dispatch_ports::Ran;
 use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use json_ports::{Decode, Json};
-use timer_ports::{Deadline, Due, Pause, Timeout};
+use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::crew::{Asked, Cut, Tape};
 use super::boundary::{Branch, Branched, Compared, FailedJob, First, JobId, Opened, Pushed};
@@ -274,7 +274,7 @@ impl<'hook> Hub<'hook> {
             .find_map(|_now| {
                 let polled = self.polled(tape, pull);
                 let waited = polled.and_then(|verdict| {
-                    verdict.map_or_else(|| self.waited(tape, pull).map(|()| None), |found| Ok(Some(found)))
+                    verdict.map_or_else(|| self.waited(tape, pull).map(|_woke| None), |found| Ok(Some(found)))
                 });
                 waited.transpose()
             })
@@ -286,13 +286,12 @@ impl<'hook> Hub<'hook> {
         listed.map_or(Ok(None), |checks| Verdict::read(&checks)).map_err(Cut::Failed)
     }
 
-    fn waited(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<(), Cut<UnreadStep>> {
+    fn waited(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Wall, Cut<UnreadStep>> {
         self.ran(tape, &["pr", "checks", &pull.to_string(), "--watch", "--fail-fast"], Self::WATCH)?;
-        tape.paused(Self::POLL)?;
-        Ok(())
+        Ok(tape.paused(Self::POLL)?)
     }
 
-    pub fn requested(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<(), Cut<UnreadStep>> {
+    pub fn requested(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<PullNumber, Cut<UnreadStep>> {
         let listed = self.listed(tape, pull)?.unwrap_or_default();
         let number = pull.to_string();
         let label = |change: &str| self.ran(tape, &["pr", "edit", &number, change, Check::GATE], Self::QUICK);
@@ -300,7 +299,7 @@ impl<'hook> Hub<'hook> {
             label("--remove-label")?;
             label("--add-label")?.as_ref().and_then(Ran::succeeded).is_some()
         };
-        added.then_some(()).ok_or(Cut::Failed(UnreadStep::Label))
+        added.then_some(pull).ok_or(Cut::Failed(UnreadStep::Label))
     }
 
     fn listed(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
