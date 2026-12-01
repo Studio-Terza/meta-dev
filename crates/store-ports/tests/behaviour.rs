@@ -1,5 +1,7 @@
+use std::fs::{self, File};
 use std::num::NonZeroU32;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 use test_failure::Failed;
 
 use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
@@ -89,6 +91,24 @@ impl Place {
         self.directory.path().join(".meta").join("design.sqlite")
     }
 
+    fn shelf(&self) -> PathBuf {
+        self.store().with_extension("")
+    }
+
+    fn shelved(folder: &Path) -> Result<Vec<PathBuf>, Failed> {
+        let mut listed =
+            fs::read_dir(folder)?.map(|entry| entry.map(|found| found.path())).collect::<Result<Vec<_>, _>>()?;
+        listed.sort();
+        Ok(listed)
+    }
+
+    fn aged(files: &[PathBuf], ago: Duration) -> Result<(), Failed> {
+        files.iter().try_for_each(|file| {
+            File::options().write(true).open(file)?.set_modified(SystemTime::now() - ago)?;
+            Ok(())
+        })
+    }
+
     fn opened(&self) -> <SqliteOpener as Opens>::Store {
         self.opened_as::<StreamSchema>()
     }
@@ -109,8 +129,11 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<()
     let store = run.port(place.opened());
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
-    assert!(place.store().metadata().is_ok());
-    assert!(place.store().with_file_name("design.sqlite-wal").metadata().is_ok());
+    assert!(place.store().metadata().is_err());
+    let [stamped] = <[PathBuf; 1]>::try_from(Place::shelved(&place.shelf())?).map_err(|found| format!("{found:?}"))?;
+    let names: Vec<_> =
+        Place::shelved(&stamped)?.into_iter().filter_map(|file| file.file_name().map(ToOwned::to_owned)).collect();
+    assert_eq!(names, ["design.sqlite", "design.sqlite-shm", "design.sqlite-wal"]);
     Ok(())
 }
 
@@ -125,7 +148,7 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<(), Failed>
 }
 
 #[test]
-fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<(), Failed> {
+fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<(), Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
@@ -133,7 +156,31 @@ fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<(), Faile
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.write(Resumed)?, Written::new(1));
     let restored = run.port(place.opened());
-    assert_eq!(Place::cursor(&restored)?, Cursor::default());
+    assert_eq!(Place::cursor(&restored)?, Cursor::new(Offset::try_new(7)?));
+    assert_eq!(Place::shelved(&place.shelf())?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<(), Failed> {
+    let place = Place::new()?;
+    let run = Run::root();
+    assert_eq!(run.port(place.opened_as::<Altered>()).write(Resumed)?, Written::new(1));
+    let [altered] = <[PathBuf; 1]>::try_from(Place::shelved(&place.shelf())?).map_err(|found| format!("{found:?}"))?;
+    let unstamped = [place.store(), place.store().with_extension("sqlite-wal")];
+    unstamped.iter().try_for_each(|file| fs::write(file, []))?;
+    let lately = Duration::from_hours(1);
+    Place::aged(&Place::shelved(&altered)?, lately)?;
+    Place::aged(&unstamped, lately)?;
+    assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
+    assert!(altered.metadata().is_ok() && unstamped.iter().all(|file| file.metadata().is_ok()));
+    let unused = Duration::from_hours(48);
+    Place::aged(&Place::shelved(&altered)?, unused)?;
+    Place::aged(&unstamped, unused)?;
+    let reopened = run.port(place.opened());
+    assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
+    assert!(altered.metadata().is_err() && unstamped.iter().all(|file| file.metadata().is_err()));
+    assert_eq!(Place::shelved(&place.shelf())?.len(), 1);
     Ok(())
 }
 

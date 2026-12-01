@@ -1,5 +1,6 @@
 mod connected;
 
+use std::fmt;
 use std::path::Path;
 
 use digest_ports::Digested;
@@ -25,6 +26,12 @@ impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
         let [first, second, third, fourth, ..] = Digested::of(S::SQL.as_bytes()).bytes();
         Stamped { sql: S::SQL, stamp: i32::from_be_bytes([first, second, third, fourth]) }
+    }
+}
+
+impl fmt::Display for Stamped {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{:08x}", self.stamp)
     }
 }
 
