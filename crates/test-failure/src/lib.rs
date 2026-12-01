@@ -11,11 +11,20 @@ use newtype::Newtype;
 use toml_ports::Toml;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Failed(Shown);
+pub struct Failed(Reason);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Reason(Shown);
 
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
-        Failed(Shown::said(failure))
+        Failed::said(failure)
+    }
+}
+
+impl Failed {
+    fn said(reason: impl fmt::Display) -> Failed {
+        Failed(Reason(Shown::said(reason)))
     }
 }
 
@@ -60,6 +69,20 @@ macro_rules! fixture {
     };
 }
 
+#[macro_export]
+macro_rules! golden {
+    ($relative:expr) => {
+        $crate::Golden::of($crate::fixture!($relative))
+    };
+}
+
+#[macro_export]
+macro_rules! cases {
+    ($relative:expr) => {
+        $crate::Cases::read(&$crate::fixture!($relative))
+    };
+}
+
 impl Fixture {
     #[must_use]
     pub fn at(manifest: Manifest, relative: Relative) -> Fixture {
@@ -89,11 +112,11 @@ impl Machine {
         let text: &str = shown.as_ref();
         let leaked = self.roots.iter().find(|root| text.contains(root.0.to_string_lossy().as_ref()));
         leaked.map_or(Ok(shown), |root| {
-            Err(Failed(Shown::said(format_args!(
+            Err(Failed::said(format_args!(
                 "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",
                 named.0.display(),
                 root.0.display()
-            ))))
+            )))
         })
     }
 }
@@ -112,11 +135,11 @@ impl Golden {
         machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0.0, text))?;
         let golden = fs::read_to_string(&self.0.0)?;
         (golden == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
-            Failed(Shown::said(format_args!(
+            Failed::said(format_args!(
                 "{} differs from what was shown; rerun with {}=1 to record it:\n{rendered}",
                 self.0.0.display(),
                 Machine::RECORD
-            )))
+            ))
         })
     }
 }
@@ -133,7 +156,11 @@ impl Passed {
     pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<ExitCode, Failed> {
         (actual == expected)
             .then_some(ExitCode::SUCCESS)
-            .ok_or_else(|| Failed(Shown::said(format_args!("{actual:?} is not {expected:?}"))))
+            .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
+    }
+
+    pub fn found<Value>(evidence: Option<Value>) -> Result<ExitCode, Failed> {
+        evidence.map(|_value| ExitCode::SUCCESS).ok_or_else(|| Failed::said(Passed::MISSING))
     }
 
     pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
@@ -142,8 +169,9 @@ impl Passed {
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
         let last = checks.into_iter().try_fold(None, |_, check| check.map(Some))?;
-        last.ok_or_else(|| Failed(Shown::said(Passed::NONE)))
+        last.ok_or_else(|| Failed::said(Passed::NONE))
     }
 
     const NONE: &'static str = "no check ran, so nothing passed";
+    const MISSING: &'static str = "the evidence the check looked for was not found";
 }

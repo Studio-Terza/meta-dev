@@ -10,5 +10,9 @@ test = false
 doctest = false
 bench = false
 
+[dev-dependencies]
+console-ports = { path = "../console-ports" }
+newtype = { path = "../newtype" }
+
 [lints]
 workspace = true

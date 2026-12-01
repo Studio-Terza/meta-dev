@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use digest_ports::Hex;
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Spelled};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
 use port_core::Op;
 use store_ports::{Batch, Columns, Execute, Prepared, Query, StoreFailure, Written};
 
@@ -37,8 +37,7 @@ impl Failing {
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
 
-#[derive(Spelled, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(try_from = "String")]
+#[derive(Spelled, Parsed, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CommitSha([u8; 20]);
 
 #[derive(Debug, thiserror::Error)]
@@ -72,14 +71,6 @@ impl FromStr for CommitSha {
 
     fn from_str(text: &str) -> Result<CommitSha, Unhexed> {
         Hex::decoded(text).map(CommitSha).ok_or(Unhexed)
-    }
-}
-
-impl TryFrom<String> for CommitSha {
-    type Error = Unhexed;
-
-    fn try_from(text: String) -> Result<CommitSha, Unhexed> {
-        text.parse()
     }
 }
 

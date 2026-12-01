@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, SystemTime};
-use test_failure::{Cases, Failed, Golden, Passed};
+use test_failure::{Failed, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
@@ -210,7 +210,7 @@ impl Story {
     }
 
     fn all() -> Result<Vec<Story>, Failed> {
-        Ok(Cases::read::<Stories>(&test_failure::fixture!(STORIES))?.story)
+        Ok(test_failure::cases!(STORIES).map(|stories: Stories| stories)?.story)
     }
 
     fn shown(&self) -> Result<String, Failed> {
@@ -254,7 +254,7 @@ fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
         Story::joined(running)
     });
     let shown: String = told.into_iter().collect::<Result<_, Untold>>()?;
-    Golden::of(test_failure::fixture!(GOLDEN)).checked(shown)
+    test_failure::golden!(GOLDEN).checked(shown)
 }
 
 mod ports {

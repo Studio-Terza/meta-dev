@@ -1,3 +1,4 @@
+use grammar::prose::Prose;
 use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
 
 #[derive(Debug, thiserror::Error)]
@@ -22,8 +23,16 @@ impl Checked for Body {
 }
 
 impl Body {
+    const SHORT: usize = 8;
+
     pub fn joined(&self, after: &Body) -> Result<Body, Malformed> {
         Body::try_new(format!("{self} {after}"))
+    }
+
+    pub fn answered(&self, lead: Option<&Body>) -> Result<Option<Body>, Malformed> {
+        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).words() < Body::SHORT);
+        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered());
+        sentence.map(|answered| Body::try_new(String::from(answered))).transpose()
     }
 }
 

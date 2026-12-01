@@ -5,7 +5,7 @@ use std::{fs, thread};
 
 use serde::Deserialize;
 use tempfile::TempDir;
-use test_failure::{Cases, Failed, Passed};
+use test_failure::{Failed, Passed};
 
 const CASES: &str = "tests/cases.toml";
 
@@ -45,7 +45,7 @@ mod ports {
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = Cases::read(&test_failure::fixture!(CASES))?;
+    let cases: Fixture = test_failure::cases!(CASES)?;
     let (sender, receiver) = mpsc::channel();
     thread::scope(|scope| {
         cases.case.iter().for_each(|case| {

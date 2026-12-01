@@ -1,5 +1,5 @@
 use expand::newtype::{
-    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Serializing, Spelled,
+    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
 use expand::port::{Declared, Op, Real, Resource};
 use expand::provenance::{Foreign, Ours};
@@ -65,6 +65,11 @@ pub fn derive_checked_deserialize(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Serialize, attributes(newtype))]
 pub fn derive_serialize(input: TokenStream) -> TokenStream {
     Input::<Serializing>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Parsed)]
+pub fn derive_parsed(input: TokenStream) -> TokenStream {
+    Input::<Parsed>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Spelled)]

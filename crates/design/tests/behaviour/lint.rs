@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use design::{Lint, Verdict};
 use file_ports::Disk;
-use test_failure::{Failed, Golden, Passed};
+use test_failure::{Failed, Passed};
 
 const RUNS: [&[&str]; 3] =
     [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
@@ -28,8 +28,7 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let fixtures = Fixtures(manifest.join("tests/.lint"));
     let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
-    let golden = Golden::of(test_failure::fixture!("tests/behaviour/runs.txt"))
-        .checked(shown.collect::<Result<String, Failed>>()?);
+    let golden = test_failure::golden!("tests/behaviour/runs.txt").checked(shown.collect::<Result<String, Failed>>()?);
     let [timed, failed] =
         [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
     let mut err = Vec::new();

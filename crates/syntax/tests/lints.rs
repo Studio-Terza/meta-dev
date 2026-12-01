@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use design::{Lint, Verdict};
 use file_ports::{Disk, Files};
-use test_failure::{Failed, Golden, Passed};
+use test_failure::{Failed, Passed};
 
 const FIXTURES: &str = "tests/.fixtures";
 const GOLDENS: &str = "tests/goldens";
@@ -22,7 +22,7 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     Passed::all(Disk.entries(&manifest.join(FIXTURES))?.iter().map(|fixture| {
         let name = fixture.file_name().map_or_default(|named| named.to_string_lossy().into_owned());
-        Golden::of(test_failure::fixture!(format!("{GOLDENS}/{name}.txt"))).checked(Linted::of(fixture)?)
+        test_failure::golden!(format!("{GOLDENS}/{name}.txt")).checked(Linted::of(fixture)?)
     }))
 }
 
