@@ -103,7 +103,7 @@ impl Walk {
         let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
         let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
         let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
-        let spelled = |word: &&&Word| Whole::exactly(&word.text) == Some([Spelling::Assignment]);
+        let spelled = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Assignment);
         let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
         let rooted = arguments.filter(|word| Word::rooted(word).is_some()).map(|word| Target::of(word, &self.assigned));
         let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
