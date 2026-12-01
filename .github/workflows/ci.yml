@@ -74,12 +74,7 @@ jobs:
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
       - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
-      # Tests write their scratch files to memory, so a test never waits on the runner's disk while
-      # the restored and freshly linked target/ is still being written back (test-run spikes of 1 to
-      # 4 s fell on file-writing binaries that otherwise take hundredths of a second).
       - run: '"$TIMER" timed ci/limits.toml test-run cargo test --locked --workspace'
-        env:
-          TMPDIR: /dev/shm
       - uses: actions/upload-artifact@v4
         if: always()
         with:
