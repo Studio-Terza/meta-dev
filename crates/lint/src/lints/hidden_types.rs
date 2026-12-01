@@ -13,7 +13,7 @@ use crate::use_leaf::UseLeaf;
 pub(crate) struct HiddenTypes {
     found: Vec<Found>,
     imported: BTreeMap<String, String>,
-    bounded: Vec<Option<()>>,
+    bounded: Vec<Option<String>>,
 }
 
 impl HiddenTypes {
@@ -41,7 +41,7 @@ impl HiddenTypes {
     }
 
     fn untyped<'path>(&self, home: Option<&str>, names: impl IntoIterator<Item = &'path Ident>) -> Vec<Found> {
-        let outside = self.bounded.iter().flatten().next().copied().xor(Some(()));
+        let within = self.bounded.iter().flatten().next();
         let untyped = names.into_iter().filter(|name| {
             let resolved = home.or_else(|| self.imported.get(&name.to_string()).map(String::as_str));
             HiddenTypes::UNTYPED
@@ -55,7 +55,10 @@ impl HiddenTypes {
                 "parse it into typed structs inside a module named boundary",
             )
         });
-        outside.map_or_default(|()| found.collect())
+        match within {
+            Some(_boundary) => Vec::new(),
+            None => found.collect(),
+        }
     }
 }
 
@@ -89,7 +92,7 @@ impl Hooks for HiddenTypes {
     }
 
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        self.bounded.push((module.ident == HiddenTypes::BOUNDARY).then_some(()));
+        self.bounded.push(Some(module.ident.to_string()).filter(|name| name == HiddenTypes::BOUNDARY));
         Descent::Into
     }
 
@@ -119,7 +122,7 @@ impl<'file> Lint<'file> for HiddenTypes {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> HiddenTypes {
-        let bounded = source.module().names().iter().any(|name| name == HiddenTypes::BOUNDARY).then_some(());
+        let bounded = source.module().names().iter().find(|name| *name == HiddenTypes::BOUNDARY).cloned();
         HiddenTypes { found: Vec::new(), imported: BTreeMap::new(), bounded: vec![bounded] }
     }
 

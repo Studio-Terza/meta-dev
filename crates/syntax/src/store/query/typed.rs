@@ -52,7 +52,9 @@ impl Nullability {
         match self {
             Nullability::Present => Presence::Always,
             Nullability::Nullable => Presence::Maybe,
-            Nullability::Described => described.nullable().possible().map_or(Presence::Always, |()| Presence::Maybe),
+            Nullability::Described => {
+                described.nullable().possible().map_or(Presence::Always, |_possible| Presence::Maybe)
+            }
         }
     }
 

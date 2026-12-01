@@ -186,8 +186,8 @@ impl Target {
             .collect()
     }
 
-    fn opaque(&self) -> Option<()> {
-        self.parts.contains(&Part::Opaque).then_some(())
+    fn opaque(&self) -> Option<&Part> {
+        self.parts.iter().find(|part| **part == Part::Opaque)
     }
 }
 

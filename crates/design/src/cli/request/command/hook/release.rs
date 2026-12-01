@@ -252,7 +252,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
         let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
         let status = Self::git(tape, &["status", "--short"], checkout.as_ref())?;
         let printed = status.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unstatused))?;
-        printed.as_ref().is_empty().then_some(()).ok_or_else(|| held(Held::Dirty))?;
+        Some(printed).filter(|clean| clean.as_ref().is_empty()).ok_or_else(|| held(Held::Dirty))?;
         let pushed = landed.pushed(checkout).ok_or_else(|| held(Held::Unpushed))?;
         let removed = Self::git(tape, &["worktree", "remove", Self::HERE], pushed.as_ref())?;
         removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;

@@ -246,8 +246,8 @@ impl Hooks for ModuleCycles<'_> {
     }
 
     fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let rooted = item.leading_colon.is_none().then_some(());
-        let leaves = rooted.map_or_default(|()| UseLeaf::of_tree(&item.tree));
+        let rooted = Some(item).filter(|used| used.leading_colon.is_none());
+        let leaves = rooted.map_or_default(|used| UseLeaf::of_tree(&used.tree));
         let namings: Vec<ModuleFact> = leaves
             .iter()
             .filter_map(|leaf| {
@@ -267,9 +267,9 @@ impl Hooks for ModuleCycles<'_> {
 
     fn path(&mut self, path: &syn::Path) -> Descent {
         let segments = ModuleCycles::spelled(path.segments.iter().map(|segment| &segment.ident));
-        let qualified = (path.leading_colon.is_none() && segments.len() > 1).then_some(());
+        let qualified = Some(&segments).filter(|spelled| path.leading_colon.is_none() && spelled.len() > 1);
         let line = path.segments.first().map_or(0, |segment| segment.ident.span().start().line);
-        let naming = qualified.and_then(|()| self.naming(&segments, None, line));
+        let naming = qualified.and_then(|spelled| self.naming(spelled, None, line));
         self.facts.extend(naming);
         Descent::Into
     }
