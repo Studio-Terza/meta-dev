@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use grammar::test_log::Verdict;
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::{Kind, Test};
@@ -43,12 +44,13 @@ pub(crate) struct Reach {
 
 impl Matrix {
     pub(crate) fn of(ran: &Ran) -> Matrix {
-        let seen = Edges::total(ran.log().tests().cloned().map(Edges::node));
+        let seen = Edges::total(ran.log().runs.iter().map(|run| Edges::node(run.test.clone())));
         let fated = |mutant: &Mutant| BTreeSet::from([mutant.clone()]);
         match ran.fate() {
             Fate::Inventory => Matrix { kills: seen, ..Matrix::default() },
             Fate::Caught(mutant) => {
-                let killed = ran.log().failed().map(|test| Edges::edge(test.clone(), mutant.clone()));
+                let failed = ran.log().runs.iter().filter(|run| run.verdict == Verdict::Failed);
+                let killed = failed.map(|run| Edges::edge(run.test.clone(), mutant.clone()));
                 Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), ..Matrix::default() }
             }
             Fate::Missed(mutant) => Matrix { kills: seen, missed: fated(mutant), ..Matrix::default() },
@@ -72,7 +74,7 @@ impl From<Matrix> for Report {
             missed: matrix.missed.iter().cloned().collect(),
             unattributed: matrix.caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
             golden: golden.into_iter().cloned().collect(),
-            tautological: kills.bare().cloned().collect(),
+            tautological: kills.nodes().filter(|test| killed(test).is_empty()).cloned().collect(),
             redundant: twins
                 .nodes()
                 .filter(|shared| !shared.is_empty())

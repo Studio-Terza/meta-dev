@@ -94,7 +94,7 @@ impl TypeShape {
 
 impl Hooks for TypeShape {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        Descent::from(Gate::inherent(item).entered())
+        Descent::from(Gate::inherent(item).only(Gate::Entered))
     }
 
     fn macro_called(&mut self, _: &Macro) -> Expanded {

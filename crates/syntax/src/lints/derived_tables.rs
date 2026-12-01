@@ -86,21 +86,6 @@ impl DerivedTables {
         unguarded.and_then(|plain| DerivedTables::spelled(&plain.body)).and_then(|_spelling| Variant::matched(&arm.pat))
     }
 
-    fn kept(expr: &Expr) -> Option<Found> {
-        let (variants, shape): (Option<Vec<Variant>>, &str) = match expr {
-            Expr::Array(array) => (
-                array.elems.iter().map(DerivedTables::entry).collect(),
-                "are paired with literals in a hand-kept table",
-            ),
-            Expr::Match(matched) => {
-                let arms: Option<Vec<Vec<Variant>>> = matched.arms.iter().map(DerivedTables::arm).collect();
-                (arms.map(|each| each.into_iter().flatten().collect()), "are mapped to literals by a hand-kept match")
-            }
-            _ => (None, ""),
-        };
-        DerivedTables::flagged(expr, variants.as_deref(), shape)
-    }
-
     fn listed(expr: &Expr) -> Option<Found> {
         let listing: Option<Vec<Variant>> = match expr {
             Expr::Array(array) => array.elems.iter().map(Variant::named).collect(),
@@ -118,7 +103,18 @@ impl DerivedTables {
 
 impl Hooks for DerivedTables {
     fn expr(&mut self, expr: &Expr) -> Descent {
-        self.found.extend(DerivedTables::kept(expr));
+        let (variants, shape): (Option<Vec<Variant>>, &str) = match expr {
+            Expr::Array(array) => (
+                array.elems.iter().map(DerivedTables::entry).collect(),
+                "are paired with literals in a hand-kept table",
+            ),
+            Expr::Match(matched) => {
+                let arms: Option<Vec<Vec<Variant>>> = matched.arms.iter().map(DerivedTables::arm).collect();
+                (arms.map(|each| each.into_iter().flatten().collect()), "are mapped to literals by a hand-kept match")
+            }
+            _ => (None, ""),
+        };
+        self.found.extend(DerivedTables::flagged(expr, variants.as_deref(), shape));
         Descent::Into
     }
 

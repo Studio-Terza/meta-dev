@@ -58,10 +58,6 @@ impl ProcessStarters {
         at.and_then(|index| self.modules.get_mut(index))
     }
 
-    fn admitted(&mut self) -> Option<&mut Module> {
-        self.current().filter(|module| module.ported.is_none())
-    }
-
     fn starts(&self) -> Vec<usize> {
         self.modules
             .iter()
@@ -91,7 +87,7 @@ impl Bound {
     fn of_leaf(leaf: &UseLeaf<'_>) -> Option<Bound> {
         let parent = leaf.path().last()?.to_string();
         let end = leaf.end();
-        let spelled = end.original().zip(end.bound());
+        let spelled = end.original.zip(end.bound);
         spelled.map_or_else(
             || (parent == ProcessStarters::PROCESS).then(|| Bound::Command(ProcessStarters::COMMAND.to_owned())),
             |(original, bound)| Bound::named(&parent, &original.to_string(), bound.to_string()),
@@ -171,13 +167,15 @@ impl Hooks for ProcessStarters {
             line: path.span().start().line,
             segments: path.segments.iter().map(|segment| segment.ident.to_string()).collect(),
         };
-        self.admitted().map_or_default(|module| module.spelled.push(spelled));
+        let admitted = self.current().filter(|module| module.ported.is_none());
+        admitted.map_or_default(|module| module.spelled.push(spelled));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
         let spoken = Run::scanned(invocation.tokens.clone());
-        self.admitted().map_or_default(|module| module.spelled.extend(spoken));
+        let admitted = self.current().filter(|module| module.ported.is_none());
+        admitted.map_or_default(|module| module.spelled.extend(spoken));
         Expanded::Nothing
     }
 }

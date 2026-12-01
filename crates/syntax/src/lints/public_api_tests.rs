@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use syn::{Attribute, ImplItemFn, ItemFn, ItemImpl, ItemMacro, ItemMod, Macro};
 
-use crate::expansion::Expansion;
+use crate::expansion::Invoked;
 use crate::finding::{Finding, Found};
 use crate::gate::{Gate, TestMark};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -52,26 +52,20 @@ impl<'file> PublicApiTests<'file> {
         Some(self.source.place()).filter(|place| *place == Place::Shipped)
     }
 
-    fn unshipped(&self) -> Option<Place> {
-        Some(self.source.place()).filter(|place| *place != Place::Shipped)
-    }
-
     fn seen(&self) -> Option<&'file Source> {
         (self.hidden == 0).then_some(self.source)
     }
 
-    fn walked(&mut self, attributes: &[Attribute], line: usize) -> Option<Gate> {
-        let gate = Gate::of(attributes);
-        let skipped = self.shipped().and_then(|_shipped| gate.skipped());
-        skipped.map_or_default(|_skipped| self.in_source(line));
-        match skipped {
-            Some(_skipped) => None,
-            None => Some(gate),
-        }
-    }
-
     fn entered(&mut self, attributes: &[Attribute], line: usize) -> Option<Gate> {
-        let walked = self.seen().and_then(|_seen| self.walked(attributes, line));
+        let walked = self.seen().and_then(|_seen| {
+            let gate = Gate::of(attributes);
+            let skipped = self.shipped().and_then(|_shipped| gate.only(Gate::Skipped));
+            skipped.map_or_default(|_skipped| self.in_source(line));
+            match skipped {
+                Some(_skipped) => None,
+                None => Some(gate),
+            }
+        });
         self.hidden += usize::from(walked.is_none());
         walked
     }
@@ -100,7 +94,7 @@ impl<'file> PublicApiTests<'file> {
 
     fn emitter(definition: &ItemMacro) -> Option<ApiFact> {
         let name = definition.ident.as_ref()?;
-        Expansion::defining(&definition.mac)?;
+        Some(Invoked::of(&definition.mac)).filter(|invoked| *invoked == Invoked::Defining)?;
         let tested = TestMark::written(definition.mac.tokens.clone()).iter().find_map(TestMark::on).cloned();
         tested.map(|_mark| ApiFact::Emitter(name.to_string()))
     }
@@ -110,7 +104,8 @@ impl Hooks for PublicApiTests<'_> {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
         let walked = self.entered(&module.attrs, module.ident.span().start().line);
         walked.map_or_default(|_walked| {
-            self.unshipped().map_or_default(|_unshipped| self.reached(module));
+            let unshipped = Some(self.source.place()).filter(|place| *place != Place::Shipped);
+            unshipped.map_or_default(|_unshipped| self.reached(module));
             self.inline.push(module.ident.to_string());
         });
         Descent::Into
@@ -158,7 +153,8 @@ impl Hooks for PublicApiTests<'_> {
     }
 
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
-        let called = self.seen().and(self.shipped()).and(Expansion::calling(invocation));
+        let calling = Some(invocation).filter(|call| Invoked::of(call) == Invoked::Calling);
+        let called = self.seen().and(self.shipped()).and(calling);
         let line = invocation.bang_token.span.start().line;
         let marked =
             called.and_then(|call| TestMark::written(call.tokens.clone()).iter().find_map(TestMark::on).cloned());

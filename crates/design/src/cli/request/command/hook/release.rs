@@ -119,7 +119,7 @@ impl Used {
     ) -> Result<Reply<'static>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let repository = local.checkout().map(|checkout| ground.resolved(checkout.as_ref()));
+        let repository = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
         let releasing = Releasing { directory: &directory, repository, pull, ground };
         let landing = match Cut::settled(releasing.landed(tape, &local))? {
             Ok(landed) => match landed.state() {
@@ -132,7 +132,7 @@ impl Used {
             Err(holding) => Landing::Unviewed(holding),
         };
         let escalated = landing.escalated(ground.rendered(&directory), pull);
-        let recorded = match local.queue() {
+        let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
                 let queue = escalated.iter().cloned().fold(landing.cleared(read.clone()), Queue::with);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
@@ -223,7 +223,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
     const HERE: &'static str = ".";
 
     fn landed(&self, tape: &Tape<'_>, local: &Local) -> Result<Landed, Cut<Holding>> {
-        let repository = local.repository().ok_or(Cut::from(Held::NoRepository))?;
+        let repository = local.repository.as_ref().ok_or(Cut::from(Held::NoRepository))?;
         let hub = Hub::new(self.directory, repository);
         hub.viewed(tape, self.pull, "state,headRefName,headRefOid", Holding::from(Held::Unviewed))
     }

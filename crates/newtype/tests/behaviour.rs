@@ -170,7 +170,7 @@ struct Json;
 
 impl Json {
     fn written<Written: json_ports::Encode>(value: &Written) -> Option<String> {
-        json_ports::Json::written(value).ignoring(Ignored::Unserialised)
+        json_ports::Json::Compact.written(value).ignoring(Ignored::Unserialised)
     }
 
     fn read<Read: json_ports::Decode>(text: Option<&str>) -> Option<Read> {

@@ -17,13 +17,13 @@ pub(crate) enum Kind {
 
 #[derive(Debug, Default)]
 pub(crate) struct Log {
-    runs: Vec<Run>,
+    pub runs: Vec<Run>,
 }
 
 #[derive(Debug)]
-struct Run {
-    test: Test,
-    verdict: Verdict,
+pub(crate) struct Run {
+    pub test: Test,
+    pub verdict: Verdict,
 }
 
 #[derive(Debug)]
@@ -54,14 +54,6 @@ impl Log {
     pub(crate) fn read(text: &str) -> Log {
         let reading = Lines::from(text).into_iter().fold(Reading::default(), |reading, line| reading.line(&line));
         Log { runs: reading.runs }
-    }
-
-    pub(crate) fn tests(&self) -> impl Iterator<Item = &Test> {
-        self.runs.iter().map(|run| &run.test)
-    }
-
-    pub(crate) fn failed(&self) -> impl Iterator<Item = &Test> {
-        self.runs.iter().filter(|run| run.verdict == Verdict::Failed).map(|run| &run.test)
     }
 }
 

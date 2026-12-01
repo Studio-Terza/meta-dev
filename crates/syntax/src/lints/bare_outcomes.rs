@@ -111,49 +111,6 @@ impl<'signature> Shape<'signature> {
         })
     }
 
-    fn presence(path: &syn::Path) -> Option<&Ident> {
-        let last = path.segments.last().filter(|last| last.ident == Shape::OPTION)?;
-        let only = Shape::arguments(&last.arguments).next();
-        only.filter(|argument| matches!(argument, Type::Tuple(tuple) if tuple.elems.is_empty())).map(|_| &last.ident)
-    }
-
-    fn made(written: &Expr) -> Option<&Ident> {
-        let (maker, arguments) = match written {
-            Expr::Call(call) => match &*call.func {
-                Expr::Path(called) => (called.path.get_ident().filter(|name| *name == Shape::SOME), &call.args),
-                _ => (None, &call.args),
-            },
-            Expr::MethodCall(call) => (Some(&call.method).filter(|name| *name == Shape::THEN_SOME), &call.args),
-            _ => return None,
-        };
-        let unit = arguments.iter().collect::<Vec<&Expr>>();
-        match unit.as_slice() {
-            [Expr::Tuple(tuple)] if tuple.elems.is_empty() => maker,
-            _ => None,
-        }
-    }
-
-    fn failure(path: &syn::Path) -> Option<&Ident> {
-        let last = path.segments.last().filter(|last| last.ident == Shape::RESULT)?;
-        Shape::arguments(&last.arguments).nth(1).and_then(Shape::last).map(|failure| &failure.ident)
-    }
-
-    fn forged(written: &Expr) -> Option<&Ident> {
-        match written {
-            Expr::Path(constant) => Shape::exit(&constant.path, Shape::SUCCESS),
-            Expr::Call(call) => {
-                let zero = call.args.first().filter(|argument| {
-                    matches!(argument, Expr::Lit(ExprLit { lit: Lit::Int(integer), .. }) if integer.base10_digits() == Shape::ZERO)
-                });
-                match &*call.func {
-                    Expr::Path(called) => zero.and_then(|_| Shape::exit(&called.path, Shape::FROM)),
-                    _ => None,
-                }
-            }
-            _ => None,
-        }
-    }
-
     fn exit<'path>(path: &'path syn::Path, last: &str) -> Option<&'path Ident> {
         let segments: Vec<&'path PathSegment> = path.segments.iter().collect();
         match segments.as_slice() {
@@ -240,10 +197,18 @@ impl Hooks for BareOutcomes<'_> {
     }
 
     fn type_path(&mut self, written: &TypePath) -> Descent {
-        let failure = Shape::failure(&written.path).map(|failure| OutcomeFact::Failure(self.named(failure)));
-        let presence = Shape::presence(&written.path).map(|option| {
+        let last = written.path.segments.last();
+        let arguments = || last.into_iter().flat_map(|segment| Shape::arguments(&segment.arguments));
+        let failure = last
+            .filter(|segment| segment.ident == Shape::RESULT)
+            .and(arguments().nth(1))
+            .and_then(Shape::last)
+            .map(|failure| OutcomeFact::Failure(self.named(&failure.ident)));
+        let unit = arguments().next().filter(|only| matches!(only, Type::Tuple(tuple) if tuple.elems.is_empty()));
+        let option = last.filter(|segment| segment.ident == Shape::OPTION).and(unit).and(last);
+        let presence = option.map(|segment| {
             OutcomeFact::Bare(
-                Found::spanned(option.span(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS)
+                Found::spanned(segment.ident.span(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS)
                     .in_file(BareOutcomes::HEADLINE, self.source.shown()),
             )
         });
@@ -257,13 +222,39 @@ impl Hooks for BareOutcomes<'_> {
 
     fn expr(&mut self, written: &Expr) -> Descent {
         let tested = Some(self.source.place()).filter(|place| *place == Place::Tests);
-        let forged = tested.and_then(|_| Shape::forged(written)).map(|ident| {
+        let forging = match written {
+            Expr::Path(constant) => Shape::exit(&constant.path, Shape::SUCCESS),
+            Expr::Call(call) => {
+                let zero = call.args.first().filter(|argument| {
+                    matches!(argument, Expr::Lit(ExprLit { lit: Lit::Int(integer), .. }) if integer.base10_digits() == Shape::ZERO)
+                });
+                match &*call.func {
+                    Expr::Path(called) => zero.and_then(|_| Shape::exit(&called.path, Shape::FROM)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let (maker, arguments) = match written {
+            Expr::Call(call) => match &*call.func {
+                Expr::Path(called) => (called.path.get_ident().filter(|name| *name == Shape::SOME), Some(&call.args)),
+                _ => (None, None),
+            },
+            Expr::MethodCall(call) => (Some(&call.method).filter(|name| *name == Shape::THEN_SOME), Some(&call.args)),
+            _ => (None, None),
+        };
+        let units: Vec<&Expr> = arguments.into_iter().flatten().collect();
+        let making = match units.as_slice() {
+            [Expr::Tuple(tuple)] if tuple.elems.is_empty() => maker,
+            _ => None,
+        };
+        let forged = tested.and(forging).map(|ident| {
             OutcomeFact::Bare(
                 Found::spanned(ident.span(), format_args!("ExitCode::{ident} written in a test"), BareOutcomes::FORGED)
                     .in_file(BareOutcomes::HEADLINE, self.source.shown()),
             )
         });
-        let made = Shape::made(written).map(|ident| {
+        let made = making.map(|ident| {
             OutcomeFact::Bare(
                 Found::spanned(ident.span(), format_args!("{ident}(()) builds an Option<()>"), BareOutcomes::WITNESS)
                     .in_file(BareOutcomes::HEADLINE, self.source.shown()),
