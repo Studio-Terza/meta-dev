@@ -31,6 +31,7 @@ struct Walk {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
+    named: Vec<Target>,
 }
 
 #[derive(Debug, Default)]
@@ -39,6 +40,7 @@ struct Found {
     edits: Vec<Edit>,
     scripted: Vec<Edited>,
     merges: Vec<Merged>,
+    named: Vec<Target>,
     changed: Option<Changed>,
 }
 
@@ -61,7 +63,7 @@ impl Plain {
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
         let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope.depth))?;
-        Ok(Plain { unruled: walked.unruled, edits: walked.edits, merges: walked.merges })
+        Ok(Plain { unruled: walked.unruled, edits: walked.edits, merges: walked.merges, named: walked.named })
     }
 }
 
@@ -100,15 +102,28 @@ impl Walk {
         let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
         let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
         let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
+        let spelled = |word: &&&Word| Whole::exactly(&word.text) == Some([Spelling::Assignment]);
+        let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
+        let rooted = arguments.filter(|word| Word::rooted(word).is_some()).map(|word| Target::of(word, &self.assigned));
+        let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
         Ok(Walk {
             directory: next,
             unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
             merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
+            named: self.named.into_iter().chain(rooted).chain(found.named).chain(inner_named).collect(),
             edits: self.edits.into_iter().chain(local).chain(scripted).collect(),
             assigned: self.assigned.iter().cloned().chain(assigned).collect(),
         })
+    }
+}
+
+impl Word {
+    fn rooted(&self) -> Option<&Word> {
+        let variable = matches!(self.parts.first(), Some(Part::Variable(_)));
+        let rooted = matches!(self.text.chars().next(), Some('/' | '~'));
+        (variable || rooted).then_some(self)
     }
 }
 
@@ -176,6 +191,7 @@ impl Found {
             edits: self.edits.into_iter().chain(other.edits).collect(),
             scripted: self.scripted.into_iter().chain(other.scripted).collect(),
             merges: self.merges.into_iter().chain(other.merges).collect(),
+            named: self.named.into_iter().chain(other.named).collect(),
             changed: other.changed.or(self.changed),
         }
     }
@@ -234,7 +250,13 @@ impl Found {
 
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
         let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
-        Ok(Found { unruled: plain.unruled, scripted: plain.edits, merges: plain.merges, ..Found::default() })
+        Ok(Found {
+            unruled: plain.unruled,
+            scripted: plain.edits,
+            merges: plain.merges,
+            named: plain.named,
+            ..Found::default()
+        })
     }
 
     fn merged(arguments: &[&Word], assigned: &[Assigned]) -> Found {

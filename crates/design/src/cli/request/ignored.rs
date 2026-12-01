@@ -19,6 +19,7 @@ invariants::ignored! {
         Unhooked => "a workspace settings file that cannot be read, parsed or written keeps its old hooks, and the install is escalated",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the settings are not printed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",
+        Unbriefed => "a subagent transcript or record that cannot be read names no worktree, so its commands are not bounded",
         Unsliced => "a wait's slice is clamped to a minute, so it always fits a pause",
         Unsaid => "a progress line that cannot be written is lost, and the wait goes on to its deadline",
         Unreported => "a DONE reporter that cannot be written or read names no agent to wake on its merge; the merge still lands",

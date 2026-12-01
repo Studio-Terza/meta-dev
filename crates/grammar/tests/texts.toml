@@ -10,6 +10,8 @@ specs = [
     "",
 ]
 slugs = ["/Users/me/my_repo", "abc123", "a.b é", ""]
+# Brief lines bounding where a subagent's commands may reach.
+bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
 # Durations for design wait --for.
 spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 lines = ["", "a\tb\n\nc\r\nd", "\t\tx\t\n"]
@@ -209,4 +211,7 @@ shell = [
     "bash -c 'gh pr merge 3' && echo \"$(gh pr merge 4)\"",
     "ls | xargs gh pr merge",
     "echo gh pr merge 5; gh pr view 6; gh pr checks merge 7",
+    "cd /w/wt && cargo test --manifest-path=/x/Cargo.toml 2>/tmp/err.txt | tee ~/log",
+    "R=/w/wt; ls $R/src \"$HOME/x\" ./rel ../up https://h/p",
+    "/bin/ls /etc && bash -c 'cat /etc/hosts'",
 ]

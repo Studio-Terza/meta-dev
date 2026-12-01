@@ -2,12 +2,15 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
+use design_messages::AgentId;
 use file_ports::{Files, Kind};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
 use store_ports::Store;
+use transcript_ports::SessionId;
 
 use super::super::Ground;
 use super::super::crew::Tape;
+use super::bounds::Bounds;
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
@@ -17,6 +20,10 @@ use crate::{HookEvent, Outcome};
 pub struct Running {
     #[serde(default)]
     cwd: PathBuf,
+    #[serde(rename = "agent_id", default)]
+    agent: Option<AgentId>,
+    #[serde(rename = "session_id", default)]
+    session: Option<SessionId>,
     #[serde(flatten)]
     tool: Tool,
 }
@@ -43,6 +50,8 @@ enum Refusal {
     Wrote(Placed),
     Moved(Placed),
     Unresolved { written: String },
+    Outside { path: PathBuf, worktree: PathBuf },
+    Unbounded { written: String, worktree: PathBuf },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,6 +64,7 @@ struct Placed {
 struct Judging<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
     cwd: &'ground Path,
+    bounds: Option<Bounds>,
 }
 
 impl Hook for Running {
@@ -64,7 +74,11 @@ impl Hook for Running {
         tape: &Tape<'_>,
     ) -> Result<Reply<'_>, Failure> {
         match &self.tool {
-            Tool::Bash(input) => Ok(Judging { ground, cwd: &ground.resolved(&self.cwd) }.judged(input)),
+            Tool::Bash(input) => {
+                let briefed = self.session.as_ref().zip(self.agent.as_ref());
+                let bounds = briefed.and_then(|(session, agent)| Bounds::briefed(ground, session, agent));
+                Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), bounds }.judged(input))
+            }
             Tool::Agent(brief) | Tool::SendMessage(brief) => brief.told(ground, tape),
         }
     }
@@ -80,11 +94,27 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
                 .unruled()
                 .first()
                 .map(|deletion| Refusal::Unruled(*deletion))
-                .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited))),
+                .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
+                .or_else(|| self.bounds.as_ref().and_then(|bounds| self.escaped(bounds, plain.named()))),
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
         refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
             reason: refusal.to_string(),
+        })
+    }
+
+    fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Refusal> {
+        let worktree = || self.ground.rendered(bounds.worktree()).to_path_buf();
+        named.iter().find_map(|written| match self.expanded(written) {
+            Some(text) => {
+                let path = Self::folded(Path::new(&text));
+                let absolute = path.is_absolute().then_some(path)?;
+                bounds.outside(&absolute).map(|outside| Refusal::Outside {
+                    path: self.ground.rendered(outside).to_path_buf(),
+                    worktree: worktree(),
+                })
+            }
+            None => Some(Refusal::Unbounded { written: written.to_string(), worktree: worktree() }),
         })
     }
 
@@ -193,6 +223,19 @@ impl fmt::Display for Refusal {
                 "Refused: a shell write or move onto {written}, whose path cannot be worked out (a variable that is \
                  not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit \
                  files with the Edit or Write tools."
+            ),
+            Refusal::Outside { path, worktree } => write!(
+                formatter,
+                "Refused: {} is outside your worktree {}, your scratchpad and the shared paths your brief names. \
+                 Work only inside them.",
+                path.display(),
+                worktree.display()
+            ),
+            Refusal::Unbounded { written, worktree } => write!(
+                formatter,
+                "Refused: {written} cannot be worked out (a variable that is not set, a ~ or command output), so it \
+                 may reach outside your worktree {}. Write the path out absolutely.",
+                worktree.display()
             ),
         }
     }

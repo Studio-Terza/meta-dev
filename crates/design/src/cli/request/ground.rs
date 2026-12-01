@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use console_ports::{Environment, Variables};
-use design_messages::PullNumber;
+use design_messages::{AgentId, PullNumber};
 use file_ports::{Bytes, Files, Kind};
 use grammar::Grammar;
 use grammar::detail::{Cited, Heading, Spec};
@@ -120,6 +120,14 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
 
     pub fn transcript(&self, session: &SessionId) -> PathBuf {
         self.located.transcript(session)
+    }
+
+    pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> PathBuf {
+        self.located.subagent(session, agent)
+    }
+
+    pub fn scratchpad(&self, session: &SessionId) -> Option<PathBuf> {
+        self.located.scratchpad(session)
     }
 
     pub fn resolved(&self, path: &Path) -> PathBuf {

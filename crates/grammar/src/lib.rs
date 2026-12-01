@@ -1,6 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 pub mod bare;
+pub mod bound;
 pub mod detail;
 pub mod git;
 pub mod letters;

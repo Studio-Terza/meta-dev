@@ -10,6 +10,7 @@ pub struct Plain {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
+    named: Vec<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,6 +134,11 @@ impl Plain {
     #[must_use]
     pub fn merges(&self) -> &[Merged] {
         &self.merges
+    }
+
+    #[must_use]
+    pub fn named(&self) -> &[Target] {
+        &self.named
     }
 }
 
