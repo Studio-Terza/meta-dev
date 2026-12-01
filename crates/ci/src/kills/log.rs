@@ -2,7 +2,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::{TestLine, Verdict};
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
     package: String,
     binary: String,
@@ -43,6 +43,10 @@ impl Test {
 
     pub(crate) fn kind(&self) -> Kind {
         if self.name.contains(Test::GOLDEN) { Kind::Golden } else { Kind::Other }
+    }
+
+    pub(crate) fn binary(&self) -> [&str; 2] {
+        [&self.package, &self.binary]
     }
 }
 

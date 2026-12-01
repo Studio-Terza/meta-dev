@@ -36,8 +36,8 @@ impl Cli {
             [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, unselected, output] if name == Cli::PLAN => {
-                Cli::Plan(Plan::new([workspace, diff, changed, unselected, output].map(PathBuf::from)))
+            [name, workspace, diff, changed, reach, unselected, output] if name == Cli::PLAN => {
+                Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(PathBuf::from)))
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(report, shards))

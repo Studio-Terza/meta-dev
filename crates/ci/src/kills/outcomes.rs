@@ -12,6 +12,12 @@ pub(crate) struct Mutant(String);
 #[derive(Debug)]
 pub(crate) struct Shard;
 
+impl AsRef<str> for Mutant {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Ran {
     scenario: Scenario,
