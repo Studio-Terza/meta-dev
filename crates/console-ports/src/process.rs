@@ -5,10 +5,8 @@ use std::process::ExitCode;
 use crate::{Answer, Environment, Heard, Inherited, Variables};
 use port_core::Real;
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Real, Clone, Copy, Debug, Default)]
 pub struct Process;
-
-impl Real for Process {}
 
 impl Process {
     pub fn stream<Ended>(respond: impl FnOnce(Vec<OsString>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {

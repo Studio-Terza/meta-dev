@@ -44,9 +44,8 @@ impl MarkerHomes<'_> {
 
 impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        let tagged = item.items.iter().find(|member| matches!(member, TraitItem::Type(_)));
         let acting = item.items.iter().find(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)));
-        let marker = tagged.filter(|_tag| acting.is_none()).map(|_tag| self.homed(item.ident.to_string()));
+        let marker = acting.map_or_else(|| Some(self.homed(item.ident.to_string())), |_acting| None);
         self.facts.extend(marker.map(HomeFact::Marker));
         Descent::Into
     }
@@ -64,7 +63,8 @@ impl Hooks for MarkerHomes<'_> {
 }
 
 impl<'file> Lint<'file> for MarkerHomes<'file> {
-    const HEADLINE: &'static str = "a trait that only tags a type with associated types is implemented by its derive or in the crate that defines it";
+    const HEADLINE: &'static str =
+        "a trait with no fns and no consts is implemented by its derive or in the crate that defines it";
     const READS: Reads = Reads::Every;
 
     type Fact = HomeFacts;

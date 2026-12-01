@@ -1,7 +1,7 @@
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Serializing, Spelled,
 };
-use expand::port::{Declared, Op, Resource};
+use expand::port::{Declared, Op, Real, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
@@ -25,6 +25,11 @@ pub fn port(attributes: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_derive(Resource)]
 pub fn derive_resource(input: TokenStream) -> TokenStream {
     Input::<Resource>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Real)]
+pub fn derive_real(input: TokenStream) -> TokenStream {
+    Input::<Real>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Op)]
