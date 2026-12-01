@@ -1,3 +1,4 @@
+use derive::Foreign;
 use logos::Logos;
 
 use crate::detail::Cited;
@@ -9,7 +10,7 @@ enum Head {
     Spec,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct SpecLine<'text> {
     cited: Vec<Cited<'text>>,
 }

@@ -1,3 +1,4 @@
+use derive::Foreign;
 use logos::Logos;
 
 use crate::{Grammar, Whole};
@@ -26,7 +27,7 @@ enum Running<'text> {
     Segment(&'text str),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TestLine<'text> {
     Running { package: &'text str, binary: &'text str },
     Ran { name: &'text str, verdict: Verdict },

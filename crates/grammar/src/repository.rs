@@ -1,3 +1,4 @@
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -13,7 +14,7 @@ enum Said<'text> {
     Break,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpecTrailer<'text>(&'text str);
 
 impl<'text> Grammar<'text> for SpecTrailer<'text> {

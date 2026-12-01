@@ -1,8 +1,9 @@
+use derive::Ours;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::{TestLine, Verdict};
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
     package: String,
     binary: String,

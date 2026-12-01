@@ -1,8 +1,16 @@
-use invariants::Ignoring;
+use invariants::{Ignoring, Ours, Provenance};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Decode;
+
+impl Provenance for Opaque {
+    type Origin = Ours;
+}
+
+impl Provenance for Fields {
+    type Origin = Ours;
+}
 
 invariants::ignored! {
     enum Ignored {

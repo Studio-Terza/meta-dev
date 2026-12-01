@@ -12,7 +12,7 @@ use super::super::super::crew::{Asked, Cut, Tape};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{InstallStep, Item, Kept};
 use invariants::Ignoring;
-use newtype::Wrapping;
+use newtype::{Ours, Wrapping};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Installing {
@@ -36,7 +36,7 @@ struct Printed {
     hooks: Opaque,
 }
 
-#[derive(Debug, Default, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Default, serde::Deserialize, serde::Serialize, Ours)]
 struct Configured {
     #[serde(default)]
     hooks: Opaque,

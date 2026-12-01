@@ -254,8 +254,18 @@ impl Expansion for Input<Serializing> {
         let member = wrapped.field.member();
         let mut generics = wrapped.generics;
         generics.make_where_clause().predicates.push(parse_quote!(#inner: ::serde::Serialize));
+        let mut written = generics.clone();
+        written
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#inner: ::invariants::Provenance<Origin = ::invariants::Ours>));
+        let (owned, owned_arguments, owned_bounds) = written.split_for_impl();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         Ok(quote! {
+            impl #owned ::invariants::Provenance for #name #owned_arguments #owned_bounds {
+                type Origin = ::invariants::Ours;
+            }
+
             impl #implemented ::serde::Serialize for #name #arguments #bounds {
                 fn serialize<Leaving: ::serde::Serializer>(
                     &self,

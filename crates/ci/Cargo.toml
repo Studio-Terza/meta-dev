@@ -19,9 +19,11 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
+derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
+invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }

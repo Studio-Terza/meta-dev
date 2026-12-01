@@ -15,11 +15,12 @@ pub mod test_log;
 mod unlexed;
 
 use invariants::Ignoring;
+use invariants::{Foreign, Provenance};
 use logos::Logos;
 
 use unlexed::Unlexed;
 
-pub trait Grammar<'text>: Sized {
+pub trait Grammar<'text>: Sized + Provenance<Origin = Foreign> {
     fn read(text: &'text str) -> Option<Self>;
 }
 

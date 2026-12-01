@@ -1,7 +1,7 @@
 use console_ports::{Heard, Shown};
 use file_ports::Files;
 use json_ports::{Decode, Fields, Json};
-use newtype::Wrapping;
+use newtype::{Ours, Wrapping};
 use store_ports::Store;
 
 use super::super::Ground;
@@ -22,7 +22,7 @@ pub trait Hook: Decode {
     ) -> Result<Reply<'_>, Failure>;
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 pub struct Told<'hook> {
     #[serde(flatten)]
     said: Telling,
@@ -30,7 +30,7 @@ pub struct Told<'hook> {
     rest: &'hook Fields,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(rename_all = "lowercase")]
 pub enum Telling {
     Prompt(String),
@@ -46,7 +46,7 @@ pub enum Reply<'hook> {
     Context { told: String, outcome: Outcome },
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
 enum Envelope<'reply> {
     Decided {
@@ -59,13 +59,13 @@ enum Envelope<'reply> {
     },
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
 enum Decision {
     #[serde(rename = "block")]
     Block,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
 enum Specific<'reply> {
     Denied {
@@ -90,7 +90,7 @@ enum Specific<'reply> {
     },
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
 enum Permission {
     #[serde(rename = "deny")]
     Deny,

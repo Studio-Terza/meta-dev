@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use derive::Ours;
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::{Kind, Test};
@@ -16,7 +17,7 @@ pipeline::measured! {
     }
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Ours, Debug, serde::Serialize)]
 pub(crate) struct Report {
     caught: usize,
     unviable: usize,
@@ -29,7 +30,7 @@ pub(crate) struct Report {
     kills: Vec<Row>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Row {
     test: Test,
     killed: Vec<Mutant>,

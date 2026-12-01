@@ -11,6 +11,7 @@ use dispatch_ports::Ran;
 use file_ports::Files;
 use grammar::lines::Lines;
 use json_ports::Json;
+use newtype::Ours;
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
 use transcript_ports::{Body, SessionId, Uuid};
@@ -30,19 +31,19 @@ pub use harness::Stopped;
 use harness::{Halt, Harness, Tasks};
 use invariants::Ignoring;
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 pub struct Settings {
     hooks: BTreeMap<HookEvent, Vec<Matcher>>,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 struct Matcher {
     #[serde(skip_serializing_if = "Option::is_none")]
     matcher: Option<Tool>,
     hooks: [Handler; 1],
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
     Bash,
     #[serde(rename = "Agent|SendMessage")]
@@ -51,7 +52,7 @@ enum Tool {
     Edits,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 struct Handler {
     #[serde(rename = "type")]
     kind: &'static str,

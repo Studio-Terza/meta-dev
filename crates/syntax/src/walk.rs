@@ -17,8 +17,8 @@ use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, DerivedTables, ExpressionFlow, ForeignFacts, HandMeasures, HiddenTypes,
     ManualIteration, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi,
-    OptoutFacts, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests, PublicSurface, RealAdapters, RelexedOutput,
-    SurfaceFacts, TargetOptouts, TestOnlyFacts, TypeShape, VecOutParams,
+    OptoutFacts, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests, PublicSurface, RealAdapters, SurfaceFacts,
+    TargetOptouts, TestOnlyFacts, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -297,7 +297,6 @@ nodes!(walker {
         real_adapters: RealAdapters<'file> => AdapterFacts,
         module_cycles: ModuleCycles<'file> => ModuleFacts,
         hand_measures: HandMeasures => Findings,
-        relexed_output: RelexedOutput => Findings,
         port_model: PortModel<'file> => ForeignFacts,
         target_optouts: TargetOptouts => OptoutFacts,
         test_budget: TestBudget => Budget,

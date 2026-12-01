@@ -15,6 +15,7 @@ doctest = false
 bench = false
 
 [dependencies]
+derive = { path = "../derive" }
 invariants = { path = "../invariants" }
 logos.workspace = true
 strum.workspace = true

@@ -90,9 +90,11 @@ name = "ci"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive",
  "dispatch-ports",
  "file-ports",
  "grammar",
+ "invariants",
  "json-ports",
  "pipeline",
  "port-core",
@@ -421,6 +423,7 @@ dependencies = [
 name = "grammar"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "invariants",
  "logos",
  "serde",

@@ -1,6 +1,7 @@
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -92,7 +93,7 @@ enum Logged {
     Word,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissedMutant;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +109,7 @@ enum Segment<'text> {
     Named(&'text str),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Function<'text>(&'text str);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,17 +131,17 @@ pub enum Target<'text> {
     Branch(BranchName<'text>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BranchName<'text>(&'text str);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AgentReport<'text> {
     ended: Ended<'text>,
     target: Target<'text>,
     head: &'text str,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JobLink(NonZeroU64);
 
 impl<'text> Piece<'text> {
