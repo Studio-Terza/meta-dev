@@ -1,6 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::iter;
 use std::path::Path;
+use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Inherited;
@@ -91,7 +92,7 @@ struct Run {
 struct Syntax;
 
 #[test]
-fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<Passed, Failed> {
+fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Failed> {
     let seconds =
         Inherited.variable(OsStr::new(SECONDS)).and_then(|text| text.to_str()?.parse().ignoring(Ignored::Unset));
     let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));

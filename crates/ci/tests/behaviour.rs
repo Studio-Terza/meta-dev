@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::process::ExitCode;
 
 use serde::Deserialize;
 use tempfile::TempDir;
@@ -43,7 +44,7 @@ mod ports {
 }
 
 #[test]
-fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
+fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
     let cases: Fixture = Cases::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(CASES))?;
     let drifted: Vec<Option<String>> = cases.case.iter().map(Case::drifted).collect::<Result<_, Failed>>()?;
     Passed::equal(&drifted.into_iter().flatten().collect::<Vec<String>>(), &Vec::new())

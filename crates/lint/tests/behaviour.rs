@@ -37,7 +37,7 @@ const CASES: [Case<'static>; 4] = [
 ];
 
 #[test]
-fn every_fixture_and_case_prints_its_golden_output() -> Result<Passed, Failed> {
+fn every_fixture_and_case_prints_its_golden_output() -> Result<ExitCode, Failed> {
     let fixtures = Disk.entries(&Case::fixture(ALL))?;
     let names: Vec<String> = fixtures.iter().filter_map(|path| path.file_name()?.to_str().map(str::to_owned)).collect();
     let defaults: Vec<Case<'_>> =
@@ -66,7 +66,7 @@ mod ports {
 }
 
 #[test]
-fn output_that_cannot_be_written_refuses_the_run() -> Result<Passed, Failed> {
+fn output_that_cannot_be_written_refuses_the_run() -> Result<ExitCode, Failed> {
     let mut err = Vec::new();
     let working = Case::fixture("budget_met");
     let verdict = Cli::from_args([]).verdict(&Disk, &working, &mut Unwritable, &mut err);
@@ -81,7 +81,7 @@ impl Case<'_> {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURES).join(name)
     }
 
-    fn checked(&self) -> Result<Passed, Failed> {
+    fn checked(&self) -> Result<ExitCode, Failed> {
         let shown = Shown::ran(&Case::fixture(self.fixture), self.arguments)?.to_string();
         Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), &format!("{GOLDENS}/{}.txt", self.golden)).checked(&shown)
     }

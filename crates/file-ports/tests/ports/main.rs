@@ -2,6 +2,7 @@ mod ignored;
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
 use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Memory, Offset, Size, Stamp, Stamps, Text};
@@ -101,7 +102,7 @@ impl<Port: Files> Contract<'_, Port> {
 struct Checks;
 
 impl Checks {
-    fn on(files: &(impl Files + Sync), root: &Path) -> Result<Passed, Failed> {
+    fn on(files: &(impl Files + Sync), root: &Path) -> Result<ExitCode, Failed> {
         let contract = Contract { files, root: root.to_path_buf() };
         assert_eq!(contract.written_then_read()?.as_ref(), "written");
         assert_eq!(contract.appended()?, Text::new("one two".to_owned()));
@@ -119,7 +120,7 @@ impl Checks {
 }
 
 impl Checks {
-    fn kept(files: &(impl Files + Sync), root: &Path) -> Result<Passed, Failed> {
+    fn kept(files: &(impl Files + Sync), root: &Path) -> Result<ExitCode, Failed> {
         files.create_directories(&root.join("contract"))?;
         files.create_directories(&root.join("batch"))?;
         Passed::all([Checks::on(files, &root.join("contract")), Batches::on(files, &root.join("batch"))])
@@ -127,13 +128,13 @@ impl Checks {
 }
 
 #[test]
-fn disk_and_the_fake_keep_the_contract_and_answer_path_by_path() -> Result<Passed, Failed> {
+fn disk_and_the_fake_keep_the_contract_and_answer_path_by_path() -> Result<ExitCode, Failed> {
     let disk = tempfile::tempdir()?;
     Passed::all([Checks::kept(&Disk, disk.path()), Checks::kept(&Memory::default(), Path::new("/scratch"))])
 }
 
 #[test]
-fn fake_starts_from_its_entries() -> Result<Passed, Failed> {
+fn fake_starts_from_its_entries() -> Result<ExitCode, Failed> {
     let memory: Memory = [(PathBuf::from("/a/b.txt"), Bytes::from("b"))].into_iter().collect();
     assert_eq!(memory.kind(Path::new("/a")), Kind::Directory);
     assert_eq!(memory.entries(Path::new("/a"))?, [PathBuf::from("/a/b.txt")]);
@@ -146,7 +147,7 @@ fn fake_starts_from_its_entries() -> Result<Passed, Failed> {
 }
 
 #[test]
-fn disk_names_a_link() -> Result<Passed, Failed> {
+fn disk_names_a_link() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let target = scratch.path().join("target.txt");
     Disk.write(&target, Bytes::from("t"))?;
@@ -184,7 +185,7 @@ fn absent_holds_nothing_and_takes_nothing() {
 struct Batches;
 
 impl Batches {
-    fn on(files: &impl Files, root: &Path) -> Result<Passed, Failed> {
+    fn on(files: &impl Files, root: &Path) -> Result<ExitCode, Failed> {
         files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
         assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
         Passed::when(matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))))
@@ -194,7 +195,7 @@ impl Batches {
 const WRITTEN_AFTER: i64 = 1_767_225_600_000_000_000;
 
 #[test]
-fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<Passed, Failed> {
+fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let written = scratch.path().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
@@ -219,7 +220,7 @@ impl Tails {
 }
 
 #[test]
-fn read_from_returns_the_bytes_after_the_offset_alike_on_disk_and_in_memory() -> Result<Passed, Failed> {
+fn read_from_returns_the_bytes_after_the_offset_alike_on_disk_and_in_memory() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let memory = Memory::default();
     memory.create_directories(Path::new("/scratch"))?;

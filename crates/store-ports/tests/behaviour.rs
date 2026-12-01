@@ -1,5 +1,6 @@
 use std::num::NonZeroU32;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
 use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
@@ -103,7 +104,7 @@ impl Place {
 }
 
 #[test]
-fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Passed, Failed> {
+fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let store = run.port(place.opened());
@@ -114,7 +115,7 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Pa
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Failed> {
+fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
@@ -123,7 +124,7 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Fai
 }
 
 #[test]
-fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<Passed, Failed> {
+fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
@@ -135,7 +136,7 @@ fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<Passed, F
 }
 
 #[test]
-fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
+fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener.in_memory::<StreamSchema>());
     assert!(store.write(HalfWritten).is_err());
@@ -144,7 +145,7 @@ fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
 
 #[test]
 fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped()
--> Result<Passed, Failed> {
+-> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let (first, second, memory) =
@@ -188,7 +189,7 @@ fn every_named_column_reads_back_as_its_variant() {
 }
 
 #[test]
-fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Passed, Failed> {
+fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<ExitCode, Failed> {
     let pull = NonZeroU32::new(u32::MAX).map(PullNumber::new);
     let check = CheckName::try_new("CI / test (macos)".to_owned())?;
     assert_eq!(pull.and_then(|number| Stored::back::<PullNumber>(&number.raw())), pull);

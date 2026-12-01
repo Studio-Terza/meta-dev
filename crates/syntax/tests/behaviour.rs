@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use console_ports::Inherited;
 use proc_macro2::TokenStream;
@@ -187,7 +188,7 @@ impl<'ast> Visit<'ast> for Queries {
 }
 
 #[test]
-fn every_cached_query_is_what_the_schema_describes_and_no_other_is_cached() -> Result<Passed, Failed> {
+fn every_cached_query_is_what_the_schema_describes_and_no_other_is_cached() -> Result<ExitCode, Failed> {
     let cache = Cache::found();
     let queries = cache.queries()?;
     let wanted = cache.regenerated(&queries)?;
@@ -210,7 +211,7 @@ const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "T
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
 
 #[test]
-fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<Passed, Failed> {
+fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
     let entry: Entry<String> = serde_json::from_str(TWO_PARAMETERS)?;
     let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
     let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));

@@ -5,6 +5,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, SystemTime};
 use test_failure::{Cases, Failed, Golden, Passed};
@@ -244,7 +245,7 @@ impl Story {
 }
 
 #[test]
-fn every_story_says_what_its_golden_says() -> Result<Passed, Failed> {
+fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let stories = Story::all()?;
     let told: Vec<Result<String, Untold>> = thread::scope(|scope| {
         let running: Vec<thread::ScopedJoinHandle<'_, Result<String, Untold>>> = stories
@@ -290,7 +291,7 @@ mod ports {
 }
 
 #[test]
-fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_input() -> Result<Passed, Failed> {
+fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_input() -> Result<ExitCode, Failed> {
     let home = TempDir::new()?;
     let slug = Letters::slugged(&home.path().join(WORKSPACE).to_string_lossy());
     fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;

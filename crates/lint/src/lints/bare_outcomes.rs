@@ -6,14 +6,14 @@ use std::sync::Arc;
 use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::{
-    GenericArgument, ImplItemFn, ItemEnum, ItemFn, ItemImpl, ItemStruct, PathArguments, PathSegment, ReturnType,
-    Signature, TraitItemFn, Type, TypePath,
+    Expr, ExprLit, GenericArgument, ImplItemFn, ItemEnum, ItemFn, ItemImpl, ItemStruct, Lit, PathArguments,
+    PathSegment, ReturnType, Signature, TraitItemFn, Type, TypePath,
 };
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Fact, Lint, Reads};
-use crate::source::Source;
+use crate::source::{Place, Source};
 use crate::workspace::Package;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,6 +59,10 @@ impl<'signature> Shape<'signature> {
     const RESULT: &'static str = "Result";
     const OPTION: &'static str = "Option";
     const ERROR: &'static str = "Error";
+    const EXIT: &'static str = "ExitCode";
+    const SUCCESS: &'static str = "SUCCESS";
+    const FROM: &'static str = "from";
+    const ZERO: &'static str = "0";
 
     fn of(output: &'signature ReturnType) -> Shape<'signature> {
         let returned = match output {
@@ -108,9 +112,34 @@ impl<'signature> Shape<'signature> {
         let last = path.segments.last().filter(|last| last.ident == Shape::RESULT)?;
         Shape::arguments(&last.arguments).nth(1).and_then(Shape::last).map(|failure| &failure.ident)
     }
+
+    fn forged(written: &Expr) -> Option<&Ident> {
+        match written {
+            Expr::Path(constant) => Shape::exit(&constant.path, Shape::SUCCESS),
+            Expr::Call(call) => {
+                let zero = call.args.first().filter(|argument| {
+                    matches!(argument, Expr::Lit(ExprLit { lit: Lit::Int(integer), .. }) if integer.base10_digits() == Shape::ZERO)
+                });
+                match &*call.func {
+                    Expr::Path(called) => zero.and_then(|_| Shape::exit(&called.path, Shape::FROM)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn exit<'path>(path: &'path syn::Path, last: &str) -> Option<&'path Ident> {
+        let segments: Vec<&'path PathSegment> = path.segments.iter().collect();
+        match segments.as_slice() {
+            [.., owner, tail] if owner.ident == Shape::EXIT && tail.ident == last => Some(&tail.ident),
+            _ => None,
+        }
+    }
 }
 
 impl BareOutcomes<'_> {
+    const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
 
     fn signed(&mut self, signature: &Signature, signed: Signed) -> Descent {
@@ -191,6 +220,18 @@ impl Hooks for BareOutcomes<'_> {
 
     fn item_struct(&mut self, item: &ItemStruct) -> Descent {
         self.declared(&item.ident)
+    }
+
+    fn expr(&mut self, written: &Expr) -> Descent {
+        let tested = Some(self.source.place()).filter(|place| *place == Place::Tests);
+        let forged = tested.and_then(|_| Shape::forged(written)).map(|ident| {
+            OutcomeFact::Bare(
+                Found::spanned(ident.span(), format_args!("ExitCode::{ident} written in a test"), BareOutcomes::FORGED)
+                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
+            )
+        });
+        self.facts.extend(forged);
+        Descent::Into
     }
 
     fn item_enum(&mut self, item: &ItemEnum) -> Descent {

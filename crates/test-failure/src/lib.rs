@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{ExitCode, Termination};
+use std::process::ExitCode;
 use std::sync::OnceLock;
 
 use console_ports::Inherited;
@@ -18,9 +18,8 @@ impl<Failure: fmt::Display> From<Failure> for Failed {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 #[non_exhaustive]
-#[must_use]
 pub struct Passed;
 
 #[derive(Debug)]
@@ -69,12 +68,12 @@ impl Golden {
         Golden(manifest.join(relative))
     }
 
-    pub fn checked(&self, shown: &str) -> Result<Passed, Failed> {
+    pub fn checked(&self, shown: &str) -> Result<ExitCode, Failed> {
         let machine = Machine::read();
         let vetted = machine.unleaked(&self.0, shown)?;
         machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0, vetted))?;
         let golden = fs::read_to_string(&self.0)?;
-        (golden == vetted).then_some(Passed).ok_or_else(|| {
+        (golden == vetted).then_some(ExitCode::SUCCESS).ok_or_else(|| {
             Failed(format!(
                 "{} differs from what was shown; rerun with {}=1 to record it:\n{shown}",
                 self.0.display(),
@@ -92,29 +91,25 @@ impl Cases {
 }
 
 impl Passed {
-    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Passed, Failed> {
-        (actual == expected).then_some(Passed).ok_or_else(|| Failed(format!("{actual:?} is not {expected:?}")))
+    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<ExitCode, Failed> {
+        (actual == expected)
+            .then_some(ExitCode::SUCCESS)
+            .ok_or_else(|| Failed(format!("{actual:?} is not {expected:?}")))
     }
 
-    pub fn when(condition: bool) -> Result<Passed, Failed> {
-        condition.then_some(Passed).ok_or_else(|| Failed(Passed::UNMET.to_owned()))
+    pub fn when(condition: bool) -> Result<ExitCode, Failed> {
+        condition.then_some(ExitCode::SUCCESS).ok_or_else(|| Failed(Passed::UNMET.to_owned()))
     }
 
-    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Passed, Failed> {
-        outcome.map(|_value| Passed).map_err(Failed::from)
+    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
+        outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
     }
 
-    pub fn all(checks: impl IntoIterator<Item = Result<Passed, Failed>>) -> Result<Passed, Failed> {
+    pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
         let last = checks.into_iter().try_fold(None, |_, check| check.map(Some))?;
         last.ok_or_else(|| Failed(Passed::NONE.to_owned()))
     }
 
     const UNMET: &'static str = "the test's condition did not hold";
     const NONE: &'static str = "no check ran, so nothing passed";
-}
-
-impl Termination for Passed {
-    fn report(self) -> ExitCode {
-        ExitCode::SUCCESS
-    }
 }

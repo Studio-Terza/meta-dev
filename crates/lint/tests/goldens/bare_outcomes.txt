@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 0 of 26 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:26: fn tested; make it an associated function or a method
@@ -21,3 +20,6 @@ src/lib.rs:11: fn flagged -> bool; return what the check established or a receip
 src/lib.rs:12: fn refusal -> Option<Refusal>; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:22: fn passes -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:26: fn tested -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+tests/forged.rs:6: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+test budget: 17 of 43 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

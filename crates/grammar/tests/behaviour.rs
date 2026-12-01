@@ -1,6 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::path::Path;
+use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
@@ -14,7 +15,7 @@ use grammar::test_log::TestLine;
 use proptest::prelude::{Just, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::{Config, RngSeed};
 use serde::Deserialize;
-use test_failure::{Cases, Failed, Golden, Passed};
+use test_failure::{Cases, Failed, Golden};
 
 #[derive(Debug, Deserialize)]
 struct Texts {
@@ -38,7 +39,7 @@ impl Lexed<'_> {
 }
 
 #[test]
-fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, Failed> {
+fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let texts: Texts = Cases::read(&manifest.join("tests/texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)
