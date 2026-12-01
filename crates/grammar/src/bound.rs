@@ -1,8 +1,9 @@
+use derive::Foreign;
 use logos::Logos;
 
 use crate::{Grammar, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bound<'text> {
     #[regex(r"Worktree: /[^\n]*", |lexer| lexer.slice().get(Bound::WORKTREE.len()..), allow_greedy = true)]
     Worktree(&'text str),

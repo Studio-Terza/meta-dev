@@ -3,10 +3,8 @@ pub trait Clock {}
 
 pub trait Files {}
 
-#[derive(Debug)]
+#[derive(port_core::Real, Debug)]
 pub struct SystemClock;
-
-impl port_core::Real for SystemClock {}
 
 #[derive(Debug)]
 pub struct Fake;

@@ -1,7 +1,7 @@
 use console_ports::{Heard, Shown};
 use file_ports::Files;
 use json_ports::{Decode, Fields, Json};
-use newtype::Wrapping;
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use store_ports::Store;
 
 use super::super::Ground;
@@ -22,7 +22,7 @@ pub trait Hook: Decode {
     ) -> Result<Reply<'_>, Failure>;
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 pub struct Told<'hook> {
     #[serde(flatten)]
     said: Telling,
@@ -30,12 +30,18 @@ pub struct Told<'hook> {
     rest: &'hook Fields,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(rename_all = "lowercase")]
 pub enum Telling {
-    Prompt(String),
-    Message(String),
+    Prompt(Briefing),
+    Message(Briefing),
 }
+
+#[derive(Newtype, Serialize, Debug)]
+pub struct Briefing(String);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Reason<'reply>(&'reply str);
 
 #[derive(Debug)]
 pub enum Reply<'hook> {
@@ -46,12 +52,12 @@ pub enum Reply<'hook> {
     Context { told: String, outcome: Outcome },
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
 enum Envelope<'reply> {
     Decided {
         decision: Decision,
-        reason: &'reply str,
+        reason: Reason<'reply>,
     },
     Specific {
         #[serde(rename = "hookSpecificOutput")]
@@ -59,13 +65,13 @@ enum Envelope<'reply> {
     },
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
 enum Decision {
     #[serde(rename = "block")]
     Block,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
 enum Specific<'reply> {
     Denied {
@@ -74,7 +80,7 @@ enum Specific<'reply> {
         #[serde(rename = "permissionDecision")]
         decision: Permission,
         #[serde(rename = "permissionDecisionReason")]
-        reason: &'reply str,
+        reason: Reason<'reply>,
     },
     Rewritten {
         #[serde(rename = "hookEventName")]
@@ -86,11 +92,11 @@ enum Specific<'reply> {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "additionalContext")]
-        context: &'reply str,
+        context: Reason<'reply>,
     },
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
 enum Permission {
     #[serde(rename = "deny")]
     Deny,
@@ -124,15 +130,19 @@ impl Reply<'_> {
     fn envelope(&self) -> Option<Envelope<'_>> {
         match self {
             Reply::Pass(_) => None,
-            Reply::Block { reason } => Some(Envelope::Decided { decision: Decision::Block, reason }),
+            Reply::Block { reason } => Some(Envelope::Decided { decision: Decision::Block, reason: Reason(reason) }),
             Reply::Deny { reason } => Some(Envelope::Specific {
-                output: Specific::Denied { event: HookEvent::PreToolUse, decision: Permission::Deny, reason },
+                output: Specific::Denied {
+                    event: HookEvent::PreToolUse,
+                    decision: Permission::Deny,
+                    reason: Reason(reason),
+                },
             }),
             Reply::Rewrite { input } => {
                 Some(Envelope::Specific { output: Specific::Rewritten { event: HookEvent::PreToolUse, input } })
             }
             Reply::Context { told, .. } => Some(Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: told },
+                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told) },
             }),
         }
     }

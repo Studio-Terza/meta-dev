@@ -1,15 +1,8 @@
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed, Whole};
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Part<'text> {
-    #[regex("[A-Za-z0-9_.-]+", |lexer| lexer.slice())]
-    Word(&'text str),
-    #[token("/")]
-    Slash,
-}
+use crate::{Grammar, Unlexed};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Said<'text> {
@@ -21,23 +14,8 @@ enum Said<'text> {
     Break,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RepositoryName<'text> {
-    pub owner: &'text str,
-    pub name: &'text str,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpecTrailer<'text>(&'text str);
-
-impl<'text> Grammar<'text> for RepositoryName<'text> {
-    fn read(text: &'text str) -> Option<RepositoryName<'text>> {
-        match Whole::exactly(text)? {
-            [Part::Word(owner), Part::Slash, Part::Word(name)] => Some(RepositoryName { owner, name }),
-            [Part::Word(_) | Part::Slash, _, _] => None,
-        }
-    }
-}
 
 impl<'text> Grammar<'text> for SpecTrailer<'text> {
     fn read(message: &'text str) -> Option<SpecTrailer<'text>> {

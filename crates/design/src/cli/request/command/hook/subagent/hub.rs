@@ -5,7 +5,6 @@ use std::path::Path;
 
 use design_messages::{CheckName, CommitSha, PullNumber};
 use dispatch_ports::Ran;
-use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use json_ports::{Decode, Json};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
@@ -13,12 +12,11 @@ use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 use super::super::super::crew::{Asked, Cut, Tape};
 use super::boundary::{Branch, Branched, Compared, FailedJob, First, JobId, Opened, Pushed};
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Landed, Repository, UnreadStep};
+use crate::cli::request::{Detail, Landed, UnreadStep};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hub<'hook> {
-    directory: &'hook Path,
-    repository: &'hook Repository,
+    checkout: &'hook Path,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -138,7 +136,7 @@ pub enum Unopened {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Body<'spec>(&'spec Attachment);
+struct Body<'spec>(&'spec Detail);
 
 #[derive(Debug, serde::Deserialize)]
 struct Found {
@@ -175,18 +173,18 @@ impl<'hook> Hub<'hook> {
     const LANDED: &'static str = "100";
     const UNLOGGED: &'static str = "(the log could not be read)";
     const BASE: &'static str = "main";
+    const REPOSITORY: &'static str = "repos/{owner}/{repo}";
+    const OWNER: &'static str = "owner={owner}";
+    const NAME: &'static str = "name={repo}";
     const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
                                   {ref(qualifiedName:$ref){target{oid}}}}";
 
-    pub fn new(directory: &'hook Path, repository: &'hook Repository) -> Hub<'hook> {
-        Hub { directory, repository }
+    pub fn new(checkout: &'hook Path) -> Hub<'hook> {
+        Hub { checkout }
     }
 
     fn ran(&self, tape: &Tape<'_>, arguments: &[&str], timeout: Timeout) -> Result<Option<Ran>, Asked> {
-        let named = self.repository.to_string();
-        let scoped = (arguments.first() != Some(&Self::API)).then_some(["-R", named.as_str()]);
-        let spoken: Vec<&str> = arguments.iter().copied().chain(scoped.into_iter().flatten()).collect();
-        tape.spoke(Self::PROGRAM, &spoken, self.directory, timeout)
+        tape.spoke(Self::PROGRAM, arguments, self.checkout, timeout)
     }
 
     fn read<T: Decode, Unread>(&self, tape: &Tape<'_>, arguments: &[&str], unread: Unread) -> Result<T, Cut<Unread>> {
@@ -213,7 +211,7 @@ impl<'hook> Hub<'hook> {
         Ok(Cut::settled(self.read(tape, &asked, UnreadStep::Landed))?.ignoring(Ignored::Undrained))
     }
 
-    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Attachment, Cut<Unopened>> {
+    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<Unopened>> {
         let held = self.remote(tape, branched.branch())?;
         held.filter(|pushed| *pushed == branched.head()).ok_or(Cut::Failed(Unopened::Unpushed(held)))?;
         let first = self.first(tape, branched.head())?;
@@ -224,7 +222,7 @@ impl<'hook> Hub<'hook> {
         &self,
         tape: &Tape<'_>,
         branched: &Branched,
-        spec: &Attachment,
+        spec: &Detail,
         title: &str,
     ) -> Result<Pushed, Cut<Unopened>> {
         let branch = branched.branch().to_string();
@@ -239,15 +237,13 @@ impl<'hook> Hub<'hook> {
     fn remote(&self, tape: &Tape<'_>, branch: &Branch) -> Result<Option<CommitSha>, Cut<Unopened>> {
         let reference = format!("ref=refs/heads/{branch}");
         let query = format!("query={}", Self::REMOTE);
-        let owner = format!("owner={}", self.repository.owner);
-        let name = format!("name={}", self.repository.name);
-        let asked = [Self::API, "graphql", "-F", &owner, "-F", &name, "-f", &reference, "-f", &query];
+        let asked = [Self::API, "graphql", "-F", Self::OWNER, "-F", Self::NAME, "-f", &reference, "-f", &query];
         let found: Found = self.read(tape, &asked, Unopened::Unread(UnreadStep::Remote))?;
         Ok(found.data.repository.reference.map(|targeted| targeted.target.oid))
     }
 
     fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<Unopened>> {
-        let compare = format!("repos/{}/compare/{}...{head}", self.repository, Self::BASE);
+        let compare = format!("{}/compare/{}...{head}", Self::REPOSITORY, Self::BASE);
         let unread = Unopened::Unread(UnreadStep::Commits);
         self.read::<Compared, _>(tape, &[Self::API, &compare], unread)?.first().ok_or(Cut::Failed(unread))
     }
@@ -262,7 +258,7 @@ impl<'hook> Hub<'hook> {
     }
 
     pub fn lacking(&self, tape: &Tape<'_>, head: CommitSha) -> Result<Vec<String>, Asked> {
-        let compare = format!("repos/{}/compare/{head}...{}", self.repository, Self::BASE);
+        let compare = format!("{}/compare/{head}...{}", Self::REPOSITORY, Self::BASE);
         let read = Cut::settled(self.read::<Compared, _>(tape, &[Self::API, &compare], UnreadStep::Lacking))?;
         Ok(read.ignoring(Ignored::Unlacked).map_or_default(Compared::titles))
     }

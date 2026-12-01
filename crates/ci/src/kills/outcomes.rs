@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use json_ports::Json;
+use newtype::{Deserialize, Newtype, Serialize};
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize)]
-#[serde(transparent)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
 
 #[derive(Debug)]

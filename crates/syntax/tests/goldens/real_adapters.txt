@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 3 of 21 lines are tests, at most 18% may be
+test budget: 3 of 19 lines are tests, at most 18% may be
 --- err
 a crate exports exactly what another crate uses:
 clock-ports/src/lib.rs:4: Files is exported but no other crate names it; export it when a user appears
@@ -12,3 +12,5 @@ app/tests/story.rs:1: names clock_ports::SystemClock, a port's real adapter; bui
 app/tests/story.rs:2: a test implements clock_ports::ClockFiller, a port's trait, outside its crate; record the input and feed it through the production pipeline
 app/tests/story.rs:2: a test implements clock_ports::Files, a port's trait, outside its crate; record the input and feed it through the production pipeline
 app/tests/story.rs:2: a test implements clock_ports::Clock, a port's trait, outside its crate; record the input and feed it through the production pipeline
+a trait with no fns and no consts is implemented by its derive or in the crate that defines it:
+app/tests/story.rs:2: impl Clock by hand; derive it, or implement it in the crate that defines the trait

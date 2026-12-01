@@ -17,10 +17,12 @@ use super::failure::Failure;
 use command::Command;
 pub use command::{Answer, Asked, Crew, Tape};
 pub use ground::Ground;
-pub use local::{Local, Repository, Rooted};
+pub use local::{Local, Rooted};
 use projects::Projects;
 pub use projects::{Kept, Located};
-pub use queue::{Blocker, Cause, Held, InstallStep, Item, Landed, Named, Queue, Target, UnreadStep};
+pub use queue::{
+    Blocker, BranchName, Cause, Detail, Held, InstallStep, Item, Landed, Named, Queue, Target, UnreadStep,
+};
 pub use typed::{Typed, Unread};
 
 #[derive(Debug)]

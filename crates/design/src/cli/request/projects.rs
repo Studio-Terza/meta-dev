@@ -1,5 +1,3 @@
-mod slug;
-
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
@@ -7,12 +5,10 @@ use console_ports::Environment;
 use design_messages::AgentId;
 use file_ports::Files;
 use invariants::Ignoring;
-use newtype::Wrapping;
-use transcript_ports::{ClaudeCodeDir, SessionId};
+use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use crate::cli::failure::Failure;
-use slug::Slug;
 
 #[derive(Debug)]
 pub struct Projects;
@@ -110,9 +106,9 @@ impl Projects {
             .or(current)
             .ok_or(Failure::Unset(OsString::from("PWD")))?;
         let root = Self::resolved(&chosen);
-        let slug = Slug::try_from(root.as_path())?;
+        let slug = root.to_str().map(ProjectSlug::of).ok_or_else(|| Failure::Unreadable(root.clone()))?;
         Ok(Located {
-            transcripts: home.join(Located::CLAUDE).join("projects").join(slug.into_inner()),
+            transcripts: home.join(Located::CLAUDE).join("projects").join(slug),
             workspace: root,
             harness: harness.map(|named| home.join(named)),
             home,

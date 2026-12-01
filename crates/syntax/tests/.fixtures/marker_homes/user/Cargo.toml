@@ -1,0 +1,10 @@
+[package]
+name = "user"
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+home = { path = "../home" }

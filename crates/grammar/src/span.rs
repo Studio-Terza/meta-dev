@@ -1,3 +1,4 @@
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -11,7 +12,7 @@ enum Piece {
     Seconds(u32),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span(u32);
 
 impl Grammar<'_> for Span {

@@ -1,3 +1,4 @@
+use derive::Foreign;
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
 
@@ -38,10 +39,10 @@ struct Named<'text> {
     name: &'text str,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TaskNotice<'text>(&'text str);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TaskFile<'text>(Stem<'text>);
 
 impl<'text> Piece<'text> {

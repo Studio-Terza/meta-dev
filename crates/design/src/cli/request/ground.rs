@@ -5,10 +5,8 @@ use std::path::{Path, PathBuf};
 use console_ports::{Environment, Variables};
 use design_messages::{AgentId, PullNumber};
 use file_ports::{Bytes, Directory, Filed, Files, Kind};
-use grammar::Grammar;
-use grammar::detail::{Cited, Heading, Spec};
+use grammar::detail::{Heading, Spec};
 use grammar::shell::{Merged, Target};
-use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use port_core::{Port, Run};
 use store_ports::Store;
@@ -18,7 +16,7 @@ use transcript_ports::{ClaudeCodeDir, SessionId};
 use super::ignored::Ignored;
 use super::local::{Local, Rooted};
 use super::projects::{Kept, Located};
-use super::queue::Queue;
+use super::queue::{Detail, Queue};
 use super::typed::{Typed, Unread};
 use crate::cli::failure::Failure;
 
@@ -74,11 +72,9 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.files.write(&self.resolved(file.as_ref()), Bytes::new(text.into_bytes())).map_err(Failure::Unqueued)
     }
 
-    pub fn titled(&self, specs: &Rooted, spec: &Attachment) -> Option<Heading> {
-        let written = spec.to_string();
-        let cited = Cited::read(&written)?;
-        let text = self.files.read_text(&self.resolved(&specs.spec(cited.project()))).ignoring(Ignored::Untitled)?;
-        Spec::read(text.as_ref()).ignoring(Ignored::Untitled)?.heading(cited.detail()).cloned()
+    pub fn titled(&self, specs: &Rooted, spec: &Detail) -> Option<Heading> {
+        let text = self.files.read_text(&self.resolved(&specs.spec(spec.project()))).ignoring(Ignored::Untitled)?;
+        Spec::read(text.as_ref()).ignoring(Ignored::Untitled)?.heading(spec.detail()).cloned()
     }
 
     pub fn written(&self, path: &Path) -> Option<Typed> {

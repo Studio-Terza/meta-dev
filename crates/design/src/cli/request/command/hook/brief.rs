@@ -10,7 +10,7 @@ use super::super::crew::Tape;
 use super::super::ingest::Ingest;
 use super::answers::{Answers, Moment};
 use super::bounds::Briefed;
-use super::reply::{Reply, Telling, Told};
+use super::reply::{Briefing, Reply, Telling, Told};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::{HookEvent, Outcome};
@@ -67,8 +67,8 @@ impl Said {
 
     fn telling(&self, text: String) -> Telling {
         match self {
-            Said::Prompt(_) => Telling::Prompt(text),
-            Said::Message(_) => Telling::Message(text),
+            Said::Prompt(_) => Telling::Prompt(Briefing::new(text)),
+            Said::Message(_) => Telling::Message(Briefing::new(text)),
         }
     }
 }

@@ -1,3 +1,4 @@
+use derive::Foreign;
 use logos::Logos;
 
 use crate::{Grammar, Whole};
@@ -8,7 +9,7 @@ enum Lexeme {
     Bare,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bare;
 
 impl Grammar<'_> for Bare {

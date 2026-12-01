@@ -97,6 +97,6 @@ impl Installing {
 
     pub fn item(self, unmade: &Unmade) -> Item {
         let pull = self.pull;
-        Item::uninstalled(pull.into_inner(), unmade.step, unmade.said.clone())
+        Item::uninstalled(pull, unmade.step, unmade.said.clone())
     }
 }
