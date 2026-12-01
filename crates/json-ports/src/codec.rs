@@ -1,4 +1,4 @@
-use invariants::{Ours, Provenance};
+use crate::provenance::{Ours, Provenance};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

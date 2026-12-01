@@ -1,0 +1,9 @@
+Violations
+--- out
+test budget: 0 of 33 lines are tests, at most 18% may be
+--- err
+a crate exports exactly what another crate uses:
+user/src/lib.rs:4: Derived is exported but no other crate names it; export it when a user appears
+user/src/lib.rs:6: Hand is exported but no other crate names it; export it when a user appears
+a trait that only tags a type with associated types is implemented by its derive or in the crate that defines it:
+user/src/lib.rs:8: impl Tagged by hand; derive it, or implement it in the crate that defines the trait

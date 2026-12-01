@@ -1,8 +1,4 @@
-mod provenance;
-
 use std::fmt;
-
-pub use provenance::{Foreign, Ours, Provenance};
 
 pub trait Ignore: Copy + fmt::Display {}
 

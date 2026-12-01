@@ -258,8 +258,8 @@ impl Expansion for Input<Serializing> {
         let (owned, owned_arguments, owned_bounds) = written.split_for_impl();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         Ok(quote! {
-            impl #owned ::invariants::Provenance for #name #owned_arguments #owned_bounds {
-                type Origin = ::invariants::Ours;
+            impl #owned ::json_ports::Provenance for #name #owned_arguments #owned_bounds {
+                type Origin = ::json_ports::Ours;
             }
 
             impl #implemented ::serde::Serialize for #name #arguments #bounds {

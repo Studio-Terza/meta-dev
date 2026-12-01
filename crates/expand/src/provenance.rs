@@ -29,11 +29,11 @@ impl Ours {
         let predicates = &mut generics.make_where_clause().predicates;
         predicates.extend(
             held.iter()
-                .map(|field| -> WherePredicate { parse_quote!(#field: ::invariants::Provenance<Origin = #origin>) }),
+                .map(|field| -> WherePredicate { parse_quote!(#field: ::json_ports::Provenance<Origin = #origin>) }),
         );
         let (implemented, arguments, bounds) = generics.split_for_impl();
         quote! {
-            impl #implemented ::invariants::Provenance for #name #arguments #bounds {
+            impl #implemented ::json_ports::Provenance for #name #arguments #bounds {
                 type Origin = #origin;
             }
         }
@@ -43,13 +43,13 @@ impl Ours {
 impl Expansion for Input<Ours> {
     fn expansion(self) -> syn::Result<TokenStream> {
         let input = self.into_inner();
-        Ok(Ours::origin(&input, &quote!(::invariants::Ours), &Ours::held(&input.data)))
+        Ok(Ours::origin(&input, &quote!(::json_ports::Ours), &Ours::held(&input.data)))
     }
 }
 
 impl Expansion for Input<Foreign> {
     fn expansion(self) -> syn::Result<TokenStream> {
         let input = self.into_inner();
-        Ok(Ours::origin(&input, &quote!(::invariants::Foreign), &[]))
+        Ok(Ours::origin(&input, &quote!(::json_ports::Foreign), &[]))
     }
 }

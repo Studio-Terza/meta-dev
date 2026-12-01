@@ -15,7 +15,7 @@ pub mod test_log;
 mod unlexed;
 
 use invariants::Ignoring;
-use invariants::{Foreign, Provenance};
+use json_ports::{Foreign, Provenance};
 use logos::Logos;
 
 use unlexed::Unlexed;

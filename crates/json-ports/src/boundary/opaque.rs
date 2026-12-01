@@ -1,8 +1,9 @@
-use invariants::{Ignoring, Ours, Provenance};
+use invariants::Ignoring;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Decode;
+use crate::provenance::{Ours, Provenance};
 
 impl Provenance for Opaque {
     type Origin = Ours;
