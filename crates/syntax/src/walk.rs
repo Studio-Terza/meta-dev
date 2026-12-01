@@ -15,10 +15,10 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts, HandMeasures,
-    HiddenTypes, ManualIteration, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
-    NoTestOnlyApi, OneEdge, OptoutFacts, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
-    RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TypeShape, VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
+    HandMeasures, HiddenTypes, ManualIteration, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn,
+    NoFreeFns, NoTestOnlyApi, OneEdge, OptoutFacts, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests,
+    PublicSurface, RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -271,6 +271,7 @@ nodes!(walker {
         hand_measures: HandMeasures => Findings,
         port_model: PortModel<'file> => ForeignFacts,
         one_edge: OneEdge<'file> => EdgeFacts,
+        trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         target_optouts: TargetOptouts => OptoutFacts,
         test_budget: TestBudget => Budget,
     ]
