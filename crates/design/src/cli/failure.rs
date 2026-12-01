@@ -15,7 +15,7 @@ use crate::Outcome;
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings))"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>))"
     )]
     Usage,
     #[error("the environment does not name {0:?}")]

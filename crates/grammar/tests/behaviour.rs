@@ -9,6 +9,7 @@ use grammar::letters::Letters;
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::shell::Plain;
+use grammar::span::Span;
 use grammar::spec_line::{Attachment, Line};
 use grammar::test_log::TestLine;
 use proptest::prelude::{Just, Strategy, any, prop_assert_eq, prop_oneof, proptest};
@@ -22,6 +23,7 @@ struct Texts {
     cited: Vec<String>,
     specs: Vec<String>,
     slugs: Vec<String>,
+    spans: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
     stems: Vec<String>,
@@ -54,6 +56,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<(), Fail
             format!("{each:?}")
         }))
         .chain(Lexed("slug", &texts.slugs).shown(|text| format!("{:?}", Letters::slugged(text))))
+        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
         .chain(Lexed("lines", &texts.lines).shown(|text| {
             let lines: Vec<String> = Lines::from(text).into_iter().collect();
             let kept: Vec<String> = KeptLines::from(text).into_iter().collect();

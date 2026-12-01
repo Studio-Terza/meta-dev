@@ -171,6 +171,7 @@ impl Home {
     fn call(&self, start: Wall, asked: &Asked) -> String {
         match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
+            Asked::Said(line) => format!("say {line}\n"),
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {

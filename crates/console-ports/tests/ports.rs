@@ -2,7 +2,8 @@ use std::ffi::{OsStr, OsString};
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Complaint, Environment, Inherited, Process, Shown, Variables};
+use console_ports::{Answer, Complaint, Console, Environment, Inherited, Process, Shown, Variables, console_ops};
+use port_core::{Calls, Run};
 
 #[test]
 fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
@@ -18,6 +19,15 @@ fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
     assert_eq!(AsRef::<str>::as_ref(AsRef::<Shown>::as_ref(&answer)), "ab");
     assert_eq!(AsRef::<str>::as_ref(AsRef::<Complaint>::as_ref(&answer)), "c");
     assert_eq!(answer.code(), ExitCode::FAILURE);
+}
+
+#[test]
+fn the_process_says_a_line_on_standard_output_as_it_goes() -> std::io::Result<()> {
+    let run = Run::root();
+    run.port(Process).said("a progress line")?;
+    let measured = run.finish();
+    assert_eq!(measured.snapshot().calls::<console_ops::Said>(), Calls::new(1));
+    Ok(())
 }
 
 #[test]

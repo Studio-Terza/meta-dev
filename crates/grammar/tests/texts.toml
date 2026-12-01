@@ -10,6 +10,8 @@ specs = [
     "",
 ]
 slugs = ["/Users/me/my_repo", "abc123", "a.b é", ""]
+# Durations for design wait --for.
+spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 lines = ["", "a\tb\n\nc\r\nd", "\t\tx\t\n"]
 notices = [
     "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>",

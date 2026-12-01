@@ -9,7 +9,7 @@ use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
     Process::tell(|arguments| {
-        let uttered = Cli::new(&Process).rooted(Agents::new(SystemClock, SystemShell), arguments.into_iter());
+        let uttered = Cli::new(&Process).rooted(Agents::new(SystemClock, SystemShell, Process), arguments.into_iter());
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         Answer::reported(uttered.ended()).showing(shown)
     })

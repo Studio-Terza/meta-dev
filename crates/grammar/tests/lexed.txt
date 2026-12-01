@@ -19,6 +19,18 @@ slug "/Users/me/my_repo": "-Users-me-my-repo"
 slug "abc123": "abc123"
 slug "a.b é": "a-b--"
 slug "": ""
+span "90s": Some(90)
+span "45m": Some(2700)
+span "2h": Some(7200)
+span "1h30m": Some(5400)
+span "0s": Some(0)
+span "5": None
+span "m": None
+span "1d": None
+span "": None
+span "4294967295s": Some(4294967295)
+span "4294967295h": None
+span "1h 5m": None
 lines "": [] [] []
 lines "a\tb\n\nc\r\nd": ["a\tb", "", "c\r", "d"] ["a\tb\n", "\n", "c\r\n", "d"] [["a", "b"], [], ["c\r"], ["d"]]
 lines "\t\tx\t\n": ["\t\tx\t"] ["\t\tx\t\n"] [["x"]]

@@ -1,13 +1,17 @@
 mod crew;
 mod hook;
 mod ingest;
+mod wait;
 
 use std::path::PathBuf;
 
 use console_ports::{Environment, Heard, Shown};
 use file_ports::Files;
+use grammar::Grammar;
+use grammar::span::Span;
 use newtype::Enumerated;
 use store_ports::{Opens, Store};
+use timer_ports::{Timeout, Wall};
 
 use super::Ground;
 use super::persistence::Persistence;
@@ -17,11 +21,13 @@ use crate::{HookEvent, Outcome};
 pub use crew::{Answer, Asked, Crew, Tape};
 use hook::Hooked;
 use ingest::Ingest;
+use wait::Waiting;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Ingest(Persistence),
     Hook(Hooked),
+    Wait(Waiting),
 }
 
 impl Command {
@@ -29,12 +35,22 @@ impl Command {
     const DRY_RUN: &'static str = "--dry-run";
     const HOOK: &'static str = "hook";
     const SETTINGS: &'static str = "--settings";
+    const WAIT: &'static str = "wait";
+    const UNTIL: &'static str = "--until";
+    const FOR: &'static str = "--for";
 
     pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
         match words {
             [Self::INGEST] => Ok(Command::Ingest(Persistence::File)),
             [Self::INGEST, Self::DRY_RUN] => Ok(Command::Ingest(Persistence::DryRun)),
             [Self::HOOK, Self::SETTINGS] => Ok(Command::Hook(Hooked::Settings)),
+            [Self::WAIT, Self::UNTIL, at] => {
+                Wall::read(at).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
+            }
+            [Self::WAIT, Self::FOR, span] => {
+                let timeout = Span::read(span).map(|read| Timeout::new(read.seconds()));
+                timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
+            }
             [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
             _ => Err(Failure::Usage),
         }
@@ -44,13 +60,14 @@ impl Command {
         match self {
             Command::Ingest(persistence) => persistence.opened(path, opens),
             Command::Hook(_) => Persistence::File.opened(path, opens),
+            Command::Wait(_) => Persistence::DryRun.opened(path, opens),
         }
     }
 
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Settings) => Ok(None),
+            Command::Ingest(_) | Command::Hook(Hooked::Settings) | Command::Wait(_) => Ok(None),
         }
     }
 
@@ -64,6 +81,7 @@ impl Command {
             Command::Ingest(_) => Ingest::read(ground.store(), &ground.transcripts())
                 .map(|tally| Uttered::new(Shown::said(tally), Ok(Outcome::Ingested))),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
+            Command::Wait(waiting) => waiting.waited(tape),
         }
     }
 }

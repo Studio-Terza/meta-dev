@@ -51,6 +51,29 @@ words = ["hook", "stop"]
 input = "not json"
 
 [[story]]
+name = "a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read"
+
+[[story.step]]
+words = ["wait", "--for", "2m30s"]
+heard = ["Said", { Paused = 60 }, { Paused = 60 }, { Paused = 30 }]
+
+[[story.step]]
+words = ["wait", "--for", "1h"]
+heard = ["Said", { Paused = 1230 }, "Said", { Paused = 60 }, { Paused = 2400 }]
+
+[[story.step]]
+words = ["wait", "--until", "2020-01-01T00:00:00Z"]
+
+[[story.step]]
+words = ["wait", "--for", "1d"]
+
+[[story.step]]
+words = ["wait", "--until", "tomorrow"]
+
+[[story.step]]
+words = ["wait", "--for"]
+
+[[story]]
 name = "a continuing stop passes at once"
 
 [[story.step]]

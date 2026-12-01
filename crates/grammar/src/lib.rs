@@ -11,6 +11,7 @@ pub mod prose;
 pub mod report;
 pub mod repository;
 pub mod shell;
+pub mod span;
 pub mod spec_line;
 pub mod test_log;
 mod unlexed;
