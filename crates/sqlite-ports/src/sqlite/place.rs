@@ -107,6 +107,7 @@ impl Unused {
         let touched = files
             .iter()
             .filter_map(|file| fs::metadata(file).and_then(|meta| meta.modified()).ignoring(Ignored::Unshelved));
-        touched.max().filter(|last| *last < self.before).map(|_last| files)
+        let last = touched.max()?;
+        self.before.duration_since(last).map(|_unused| files).ignoring(Ignored::Touched)
     }
 }
