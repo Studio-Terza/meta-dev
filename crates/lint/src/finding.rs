@@ -6,6 +6,8 @@ use std::sync::Arc;
 use pipeline::Measure;
 use proc_macro2::Span;
 
+use crate::told::Told;
+
 #[derive(Debug)]
 pub(crate) struct Found {
     line: usize,
@@ -46,16 +48,19 @@ impl Findings {
         self.0.first()
     }
 
-    pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<()> {
+    pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Told> {
         let rank = |finding: &Finding| headlines.iter().position(|headline| *headline == finding.headline);
         self.0.sort_by(|earlier, later| {
             (rank(earlier), &earlier.path, earlier.found.line).cmp(&(rank(later), &later.path, later.found.line))
         });
-        self.0.chunk_by(|earlier, later| earlier.headline == later.headline).try_for_each(|group| {
-            group.first().map_or(Ok(()), |leading| writeln!(err, "{}:", leading.headline))?;
-            group.iter().try_for_each(|finding| {
+        self.0.chunk_by(|earlier, later| earlier.headline == later.headline).try_fold(Told::default(), |told, group| {
+            let headed = group
+                .first()
+                .map_or(Ok(Told::default()), |leading| writeln!(err, "{}:", leading.headline).map(|()| Told::line()))?;
+            group.iter().try_fold(told.joined(headed), |listed, finding| {
                 let Found { line, problem, fix } = &finding.found;
                 writeln!(err, "{}:{line}: {problem}; {fix}", finding.path.display())
+                    .map(|()| listed.joined(Told::line()))
             })
         })
     }

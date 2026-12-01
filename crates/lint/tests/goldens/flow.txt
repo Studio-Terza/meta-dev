@@ -58,8 +58,9 @@ src/lib.rs:114: test code in src; move it to the package's tests directory and c
 shipped code has no test-only API:
 src/lib.rs:90: visible item gated on test; remove the gate and test through the real public API
 src/lib.rs:115: visible item gated on test; remove the gate and test through the real public API
-a function returning bool forgets what it found and makes the caller branch on a flag:
-src/lib.rs:123: fn inner_flag -> bool; return an enum to match on, an Option or Result carrying the value, or a proof type such as NonEmpty
-src/lib.rs:150: fn probe -> bool; return an enum to match on, an Option or Result carrying the value, or a proof type such as NonEmpty
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option of a failure:
+src/lib.rs:115: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+src/lib.rs:123: fn inner_flag -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+src/lib.rs:150: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/lib.rs:120: dyn trait object; take a generic, return impl Trait, or list the known types in an enum

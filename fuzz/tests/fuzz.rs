@@ -11,6 +11,7 @@ use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
 use proptest::test_runner::{Config, TestCaseError, TestError, TestRunner};
+use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {
@@ -90,15 +91,17 @@ struct Run {
 struct Syntax;
 
 #[test]
-fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<(), TestError<Input>> {
+fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<Passed, Failed> {
     let seconds =
         Inherited.variable(OsStr::new(SECONDS)).and_then(|text| text.to_str()?.parse().ignoring(Ignored::Unset));
     let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));
     let inputs = Input::all();
-    iter::repeat_with(Wall::now).take_while(|now| *now < deadline).try_for_each(|_| {
-        TestRunner::new(Config { cases: BATCH, failure_persistence: None, ..Config::default() })
-            .run(&inputs, Input::checked)
-    })
+    Passed::all(iter::repeat_with(Wall::now).take_while(|now| *now < deadline).map(|_| {
+        let batch: Result<(), TestError<Input>> =
+            TestRunner::new(Config { cases: BATCH, failure_persistence: None, ..Config::default() })
+                .run(&inputs, |input| input.checked().map(|_run| ()));
+        Passed::succeeded(batch)
+    }))
 }
 
 impl Input {
@@ -146,7 +149,7 @@ impl Input {
         Run { verdict, err }
     }
 
-    fn checked(self) -> Result<(), TestCaseError> {
+    fn checked(self) -> Result<Run, TestCaseError> {
         let run = self.run();
         prop_assert_eq!(&run, &self.run(), "two runs of the runner disagreed");
         prop_assert_eq!(
@@ -155,7 +158,7 @@ impl Input {
             "a run explains itself exactly when it fails: {}",
             run.err.escape_ascii()
         );
-        Ok(())
+        Ok(run)
     }
 }
 

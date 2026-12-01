@@ -1,7 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::path::{Path, PathBuf};
-use test_failure::{Failed, Golden};
+use test_failure::{Failed, Golden, Passed};
 
 use file_ports::{Bytes, Disk, Files, Memory};
 use grammar::lines::KeptLines;
@@ -90,7 +90,7 @@ impl Transcript {
 }
 
 #[test]
-fn every_fixture_line_reads_as_its_golden_classification() -> Result<(), Failed> {
+fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
     let read = Transcript(Transcript::fixture()?).read(Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
@@ -98,16 +98,15 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<(), Failed>
 }
 
 #[test]
-fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<(), Failed> {
+fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
     let lines: Vec<String> = KeptLines::from(Transcript::fixture()?.as_str()).into_iter().take(4).collect();
     let text = lines.concat();
-    (0..=text.len()).try_for_each(|cut| {
+    Passed::all((0..=text.len()).map(|cut| {
         let first = Transcript(text.chars().take(cut).collect()).read(Cursor::default())?;
         let second = Transcript(text.clone()).read(first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
-        assert_eq!(together, ["1", "2"], "cut at {cut}");
-        Ok(())
-    })
+        Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
+    }))
 }
 
 proptest! {

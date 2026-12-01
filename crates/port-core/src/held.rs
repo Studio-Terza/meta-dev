@@ -52,10 +52,10 @@ impl<'run, R: Release> Held<'run, R> {
         Held { resource, holding: Holding::Held, run }
     }
 
-    pub fn end(mut self) -> Result<(), R::Failure> {
+    pub fn end(mut self) -> Result<ReleaseReceipt, R::Failure> {
         match std::mem::replace(&mut self.holding, Holding::Released) {
             Holding::Held => self.run.released(&mut self.resource),
-            Holding::Released => Ok(()),
+            Holding::Released => Ok(ReleaseReceipt(R::RELEASE)),
         }
     }
 }
@@ -75,15 +75,16 @@ impl<R: Release> DerefMut for Held<'_, R> {
 }
 
 impl Run {
-    fn released<R: Release>(&self, resource: &mut R) -> Result<(), R::Failure> {
+    fn released<R: Release>(&self, resource: &mut R) -> Result<ReleaseReceipt, R::Failure> {
         resource
             .release(Pass::minted())
             .map(|receipt| self.receipted(receipt))
             .map_err(|failure| self.unreleased::<R>(failure))
     }
 
-    fn receipted(&self, ReleaseReceipt(released): ReleaseReceipt) {
-        self.count(released);
+    fn receipted(&self, receipt: ReleaseReceipt) -> ReleaseReceipt {
+        self.count(receipt.0);
+        receipt
     }
 
     fn unreleased<R: Release>(&self, failure: R::Failure) -> R::Failure {
@@ -93,7 +94,7 @@ impl Run {
 
     fn dropped<R: Release>(&self, resource: &mut R) {
         match self.released(resource) {
-            Ok(()) => (),
+            Ok(_receipt) => (),
             Err(failure) => self.fail(R::NAME, &failure),
         }
     }

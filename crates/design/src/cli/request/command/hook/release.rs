@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
-use file_ports::Files;
+use file_ports::{Filed, Files};
 use grammar::git::Worktrees;
 use invariants::Ignoring;
 use newtype::Wrapping;
@@ -44,7 +44,7 @@ enum Released {
 enum Landing {
     Unmerged,
     Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<(), Unmade> },
+    Merged { released: Result<Released, Holding>, installed: Result<Filed, Unmade> },
 }
 
 #[derive(Debug)]
@@ -157,7 +157,7 @@ impl Landing {
                     Err(holding) => Some(held(holding)),
                 };
                 let uninstalled = match installed {
-                    Ok(()) => None,
+                    Ok(_settings) => None,
                     Err(unmade) => Some(Installing::new(pull).item(unmade)),
                 };
                 kept.into_iter().chain(uninstalled).collect()
@@ -167,7 +167,7 @@ impl Landing {
 
     fn cleared(&self, queue: Queue) -> Queue {
         match self {
-            Landing::Merged { installed: Ok(()), .. } => queue.installed(),
+            Landing::Merged { installed: Ok(_settings), .. } => queue.installed(),
             Landing::Merged { installed: Err(_), .. } | Landing::Unmerged | Landing::Unviewed(_) => queue,
         }
     }
@@ -178,8 +178,8 @@ impl Landing {
             Landing::Unviewed(_)
             | Landing::Merged { released: Err(_), .. }
             | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
-            Landing::Merged { released: Ok(Released::Removed), installed: Ok(()) } => Outcome::Released,
-            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(()) } => Outcome::Installed,
+            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings) } => Outcome::Released,
+            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings) } => Outcome::Installed,
         }
     }
 }

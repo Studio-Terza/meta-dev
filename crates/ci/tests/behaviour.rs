@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 use tempfile::TempDir;
-use test_failure::{Cases, Failed};
+use test_failure::{Cases, Failed, Passed};
 
 const CASES: &str = "tests/cases.toml";
 
@@ -43,11 +43,10 @@ mod ports {
 }
 
 #[test]
-fn every_case_exits_prints_and_writes_as_expected() -> Result<(), Failed> {
+fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
     let cases: Fixture = Cases::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(CASES))?;
     let drifted: Vec<Option<String>> = cases.case.iter().map(Case::drifted).collect::<Result<_, Failed>>()?;
-    assert_eq!(drifted.into_iter().flatten().collect::<Vec<String>>(), Vec::<String>::new());
-    Ok(())
+    Passed::equal(&drifted.into_iter().flatten().collect::<Vec<String>>(), &Vec::new())
 }
 
 impl Case {

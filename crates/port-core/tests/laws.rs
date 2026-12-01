@@ -6,7 +6,7 @@ use newtype::Wrapping;
 use port_core::{
     Calls, Counted, Held, Measured, Metered, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, port,
 };
-use test_failure::{Failed, Golden};
+use test_failure::{Failed, Golden, Passed};
 
 ignored! {
     enum Ignored {
@@ -219,7 +219,7 @@ impl Session {
 }
 
 #[test]
-fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<(), Failed> {
+fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<Passed, Failed> {
     let shown: String = Scenario::ALL.iter().map(Scenario::shown).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
 }

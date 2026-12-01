@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 use std::path::PathBuf;
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 
 use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
 use file_ports::Offset;
@@ -103,29 +103,27 @@ impl Place {
 }
 
 #[test]
-fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<(), Failed> {
+fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let store = run.port(place.opened());
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
     assert!(place.store().metadata().is_ok());
-    assert!(place.store().with_file_name("design.sqlite-wal").metadata().is_ok());
-    Ok(())
+    Passed::when(place.store().with_file_name("design.sqlite-wal").metadata().is_ok())
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<(), Failed> {
+fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
     let reopened = run.port(place.opened());
-    assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
-    Ok(())
+    Passed::equal(&Place::cursor(&reopened)?, &Cursor::new(Offset::try_new(7)?))
 }
 
 #[test]
-fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<(), Failed> {
+fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened()).write(Resumed)?, Written::new(1));
@@ -133,31 +131,29 @@ fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<(), Faile
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.write(Resumed)?, Written::new(1));
     let restored = run.port(place.opened());
-    assert_eq!(Place::cursor(&restored)?, Cursor::default());
-    Ok(())
+    Passed::equal(&Place::cursor(&restored)?, &Cursor::default())
 }
 
 #[test]
-fn a_failing_statement_rolls_back_the_whole_batch() -> Result<(), Failed> {
+fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener.in_memory::<StreamSchema>());
     assert!(store.write(HalfWritten).is_err());
-    assert_eq!(Place::cursor(&store)?, Cursor::default());
-    Ok(())
+    Passed::equal(&Place::cursor(&store)?, &Cursor::default())
 }
 
 #[test]
-fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped() -> Result<(), Failed> {
+fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped()
+-> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let (first, second, memory) =
         (run.port(place.opened()), run.port(place.opened()), run.port(SqliteOpener.in_memory::<StreamSchema>()));
     let (held, claimed) = (first.lock()?, memory.lock()?);
     assert!(matches!((second.lock(), memory.lock()), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
-    held.end()?;
+    let _released = held.end()?;
     drop(claimed);
-    assert!(second.lock().is_ok() && memory.lock().is_ok());
-    Ok(())
+    Passed::when(second.lock().is_ok() && memory.lock().is_ok())
 }
 
 struct Stored;
@@ -192,15 +188,16 @@ fn every_named_column_reads_back_as_its_variant() {
 }
 
 #[test]
-fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<(), Failed> {
+fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Passed, Failed> {
     let pull = NonZeroU32::new(u32::MAX).map(PullNumber::new);
     let check = CheckName::try_new("CI / test (macos)".to_owned())?;
     assert_eq!(pull.and_then(|number| Stored::back::<PullNumber>(&number.raw())), pull);
     assert_eq!(Stored::back::<CheckName>(&check.raw()), Some(check));
     assert!(matches!(PullNumber::from_raw(0), Err(ColumnFailure::Unfit(_))));
     assert!(matches!(PullNumber::from_raw(i64::from(u32::MAX) + 1), Err(ColumnFailure::Unfit(_))));
-    for refused in ["", "ci\ntest", "\u{7f}"] {
-        assert!(matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), "{refused:?}");
-    }
-    Ok(())
+    Passed::all(
+        ["", "ci\ntest", "\u{7f}"].map(|refused| {
+            Passed::when(matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))))
+        }),
+    )
 }

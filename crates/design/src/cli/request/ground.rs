@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use console_ports::{Environment, Variables};
-use file_ports::{Bytes, Files, Kind};
+use file_ports::{Bytes, Directory, Filed, Files, Kind};
 use grammar::Grammar;
 use grammar::detail::{Cited, Heading};
 use grammar::lines::Lines;
@@ -51,7 +51,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         &self.files
     }
 
-    pub fn prepared(&self, directory: &Path) -> Result<(), Failure> {
+    pub fn prepared(&self, directory: &Path) -> Result<Directory, Failure> {
         self.files.create_directories(directory).map_err(Failure::Files)
     }
 
@@ -66,7 +66,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
             .map_or(Ok(Queue::default()), |text| Toml::read(text.as_ref()).map_err(Failure::Unparsed))
     }
 
-    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<(), Failure> {
+    pub fn queued(&self, file: &Rooted, queue: &Queue) -> Result<Filed, Failure> {
         let text = Toml::written(queue).map_err(Failure::Unwritten)?;
         self.files.write(&self.resolved(file.as_ref()), Bytes::new(text.into_bytes())).map_err(Failure::Unqueued)
     }

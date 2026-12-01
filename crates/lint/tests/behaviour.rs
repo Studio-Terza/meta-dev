@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use file_ports::{Disk, Files};
 use lint::{Cli, Verdict};
-use test_failure::{Failed, Golden};
+use test_failure::{Failed, Golden, Passed};
 
 const FIXTURES: &str = "tests/.fixtures";
 const GOLDENS: &str = "tests/goldens";
@@ -37,12 +37,12 @@ const CASES: [Case<'static>; 4] = [
 ];
 
 #[test]
-fn every_fixture_and_case_prints_its_golden_output() -> Result<(), Failed> {
+fn every_fixture_and_case_prints_its_golden_output() -> Result<Passed, Failed> {
     let fixtures = Disk.entries(&Case::fixture(ALL))?;
     let names: Vec<String> = fixtures.iter().filter_map(|path| path.file_name()?.to_str().map(str::to_owned)).collect();
     let defaults: Vec<Case<'_>> =
         names.iter().map(|name| Case { golden: name, fixture: name, arguments: &[] }).collect();
-    defaults.iter().chain(CASES.iter()).try_for_each(Case::checked)
+    Passed::all(defaults.iter().chain(CASES.iter()).map(Case::checked))
 }
 
 #[test]
@@ -66,12 +66,14 @@ mod ports {
 }
 
 #[test]
-fn output_that_cannot_be_written_refuses_the_run() -> Result<(), Failed> {
+fn output_that_cannot_be_written_refuses_the_run() -> Result<Passed, Failed> {
     let mut err = Vec::new();
     let working = Case::fixture("budget_met");
     let verdict = Cli::from_args([]).verdict(&Disk, &working, &mut Unwritable, &mut err);
-    assert_eq!((verdict, String::from_utf8(err)?), (Verdict::Refused, "cannot write the output: refused\n".to_owned()));
-    Ok(())
+    Passed::equal(
+        &(verdict, String::from_utf8(err)?),
+        &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),
+    )
 }
 
 impl Case<'_> {
@@ -79,7 +81,7 @@ impl Case<'_> {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURES).join(name)
     }
 
-    fn checked(&self) -> Result<(), Failed> {
+    fn checked(&self) -> Result<Passed, Failed> {
         let shown = Shown::ran(&Case::fixture(self.fixture), self.arguments)?.to_string();
         Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), &format!("{GOLDENS}/{}.txt", self.golden)).checked(&shown)
     }

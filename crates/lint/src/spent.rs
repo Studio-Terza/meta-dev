@@ -6,6 +6,8 @@ use std::mem;
 use pipeline::Measure;
 use timer_ports::{Elapsed, Wall};
 
+use crate::told::Told;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Stage {
     Run,
@@ -27,9 +29,11 @@ impl Spent {
         made
     }
 
-    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<()> {
+    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
         writeln!(out, "lint timings in milliseconds, each stage summed over files and threads:")?;
-        self.0.iter().try_for_each(|(stage, elapsed)| writeln!(out, "{elapsed:>7}  {stage}"))
+        self.0.iter().try_fold(Told::line(), |told, (stage, elapsed)| {
+            writeln!(out, "{elapsed:>7}  {stage}").map(|()| told.joined(Told::line()))
+        })
     }
 }
 

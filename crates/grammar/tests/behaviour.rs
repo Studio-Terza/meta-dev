@@ -14,7 +14,7 @@ use grammar::test_log::TestLine;
 use proptest::prelude::{Just, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::{Config, RngSeed};
 use serde::Deserialize;
-use test_failure::{Cases, Failed, Golden};
+use test_failure::{Cases, Failed, Golden, Passed};
 
 #[derive(Debug, Deserialize)]
 struct Texts {
@@ -38,7 +38,7 @@ impl Lexed<'_> {
 }
 
 #[test]
-fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<(), Failed> {
+fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, Failed> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let texts: Texts = Cases::read(&manifest.join("tests/texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)

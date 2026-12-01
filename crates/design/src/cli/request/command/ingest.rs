@@ -43,7 +43,7 @@ impl<'ports, T: Transcripts, S: Store> Ingest<'ports, T, S> {
             })
             .map(|(session, cursor)| ingest.session(session, cursor))
             .collect::<Result<Vec<Tally>, Failure>>()?;
-        lock.end()?;
+        let _released = lock.end()?;
         Ok(Tally::total(ingested))
     }
 
