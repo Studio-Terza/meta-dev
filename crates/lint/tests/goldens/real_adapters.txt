@@ -2,6 +2,8 @@ Violations
 --- out
 test budget: 3 of 21 lines are tests, at most 18% may be
 --- err
+a crate exports exactly what another crate uses:
+clock-ports/src/lib.rs:4: Files is exported but no other crate names it; export it when a user appears
 a port's real adapter is named only in a binary's main.rs and in its own port crate's tests, and only that crate's tests implement its traits:
 app/src/lib.rs:1: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a binary's main.rs
 app/src/lib.rs:3: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a binary's main.rs

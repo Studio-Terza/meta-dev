@@ -12,7 +12,7 @@ use syn::Item;
 
 use crate::failure::Failure;
 use crate::gate::Gate;
-use crate::source::{ModulePath, Source};
+use crate::source::{ModulePath, Reach, Source};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::{Facts, Walker};
@@ -52,6 +52,7 @@ struct Declared {
     inline: Vec<String>,
     path: Option<String>,
     gate: Gate,
+    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -98,7 +99,7 @@ impl<'run> Reader<'run> {
         let parsed = spent.timed(Stage::Parse, || syn::parse_file(&text));
         match parsed {
             Ok(file) => {
-                let declared = Reader::declared(&file.items, &[], module.path.gate());
+                let declared = Reader::declared(&file.items, &[], module.path.gate(), module.path.reach());
                 let children: Vec<Result<Module, Failure>> =
                     declared.iter().map(|declaration| self.child(module, declaration)).collect();
                 let source = Source::new(
@@ -129,7 +130,7 @@ impl<'run> Reader<'run> {
         here.joined(below)
     }
 
-    fn declared(items: &[Item], inline: &[String], gate: Gate) -> Vec<Declared> {
+    fn declared(items: &[Item], inline: &[String], gate: Gate, reach: Reach) -> Vec<Declared> {
         let modules = items.iter().filter_map(|item| match item {
             Item::Mod(module) => Some(module),
             _ => None,
@@ -137,17 +138,19 @@ impl<'run> Reader<'run> {
         modules
             .flat_map(|module| {
                 let gated = gate.and(Gate::of(&module.attrs));
+                let reached = reach.and(Reach::of(&module.vis));
                 let name = module.ident.to_string();
                 match &module.content {
                     Some((_, inner)) => {
                         let deeper: Vec<String> = inline.iter().cloned().chain([name]).collect();
-                        Reader::declared(inner, &deeper, gated)
+                        Reader::declared(inner, &deeper, gated, reached)
                     }
                     None => vec![Declared {
                         name,
                         inline: inline.to_vec(),
                         path: Tree::path_attribute(&module.attrs),
                         gate: gated,
+                        reach: reached,
                     }],
                 }
             })
@@ -182,7 +185,11 @@ impl<'run> Reader<'run> {
             if chosen.file_name() == Some(OsStr::new(Reader::MODULE_FILE)) { Nesting::Beside } else { Nesting::Below };
         Ok(Module {
             real: Arc::from(chosen),
-            path: parent.path.child(declared.inline.iter().cloned().chain([declared.name.clone()]), declared.gate),
+            path: parent.path.child(
+                declared.inline.iter().cloned().chain([declared.name.clone()]),
+                declared.gate,
+                declared.reach,
+            ),
             package: Arc::clone(&parent.package),
             kind: parent.kind,
             nesting,
