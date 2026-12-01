@@ -162,11 +162,10 @@ impl Package {
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
-        let named = self.crate_name();
         let expanders = packages.iter().filter(|package| package.expanding.is_some());
         let expanded = expanders
             .flat_map(|package| package.expands_with.iter().chain([&package.name]))
-            .any(|name| *name == self.name || *name == named);
+            .any(|name| *name == self.name);
         if expanded { Stage::Expansion } else { Stage::Run }
     }
 }
