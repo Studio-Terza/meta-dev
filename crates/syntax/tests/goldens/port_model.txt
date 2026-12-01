@@ -1,0 +1,14 @@
+Violations
+--- out
+test budget: 0 of 12 lines are tests, at most 18% may be
+--- err
+a crate exports exactly what another crate uses:
+first/src/lib.rs:3: serde is exported but no other crate names it; export it when a user appears
+no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+first/src/lib.rs:5: Table is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
+a foreign crate named in code lives in exactly one port crate per stage, expansion or run:
+expander/Cargo.toml:6: quote is a foreign interface named in the code of expander, generated; confine it to one port crate that wraps it in our own types, and depend on that crate
+first/Cargo.toml:5: serde is a foreign interface named in the code of first, second; confine it to one port crate that wraps it in our own types, and depend on that crate
+first/src/lib.rs:3: pub use of serde; wrap what callers need in the port's own types instead of re-exporting the library
+generated/Cargo.toml:5: quote is a foreign interface named in the code of expander, generated; confine it to one port crate that wraps it in our own types, and depend on that crate
+second/Cargo.toml:6: serde is a foreign interface named in the code of first, second; confine it to one port crate that wraps it in our own types, and depend on that crate

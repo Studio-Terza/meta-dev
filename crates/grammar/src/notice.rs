@@ -13,14 +13,23 @@ enum Piece<'text> {
     Open,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stem<'text> {
-    #[regex("agent-a[0-9a-f]{16}", |lexer| lexer.slice().get(Stem::AGENT..))]
     Background(&'text str),
-    #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", Stem::teammate)]
     Teammate(Named<'text>),
-    #[regex("[^/]+", |lexer| lexer.slice(), priority = 1)]
     Plain(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Backgrounded<'text> {
+    #[regex("agent-a[0-9a-f]{16}", |lexer| lexer.slice().get(Stem::AGENT..))]
+    Id(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Teamed<'text> {
+    #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", Stem::teammate)]
+    Named(Named<'text>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +59,19 @@ impl<'text> Stem<'text> {
     const NAMED: usize = "agent-a".len();
     const HASH: usize = "-0123456789abcdef".len();
 
-    fn teammate(lexer: &Lexer<'text, Stem<'text>>) -> Option<Named<'text>> {
+    const DIRECTORY: char = '/';
+
+    fn of(stem: &'text str) -> Option<Stem<'text>> {
+        let background =
+            Whole::exactly(stem).map(|[Backgrounded::Id(id)]: [Backgrounded<'text>; 1]| Stem::Background(id));
+        background
+            .or_else(|| Whole::exactly(stem).map(|[Teamed::Named(named)]: [Teamed<'text>; 1]| Stem::Teammate(named)))
+            .or_else(|| {
+                Some(stem).filter(|plain| !plain.is_empty() && !plain.contains(Stem::DIRECTORY)).map(Stem::Plain)
+            })
+    }
+
+    fn teammate(lexer: &Lexer<'text, Teamed<'text>>) -> Option<Named<'text>> {
         let slice = lexer.slice();
         let id = slice.get(Self::AGENT..)?;
         let name = slice.get(Self::NAMED..slice.len().saturating_sub(Self::HASH))?;
@@ -76,7 +97,7 @@ impl<'text> TaskNotice<'text> {
 
 impl<'text> Grammar<'text> for TaskFile<'text> {
     fn read(stem: &'text str) -> Option<TaskFile<'text>> {
-        Whole::exactly(stem).map(|[only]| TaskFile(only))
+        Stem::of(stem).map(TaskFile)
     }
 }
 

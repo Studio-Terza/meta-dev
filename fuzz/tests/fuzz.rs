@@ -5,9 +5,9 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Inherited;
+use design::{Lint, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
-use lint::{Cli, Verdict};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
@@ -150,7 +150,7 @@ impl Input {
 
     fn run(root: &Path) -> Run {
         let mut err = Vec::new();
-        let verdict = Cli::from_args([OsString::from(ROOT)]).verdict(&Disk, root, &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(&Disk, root, &mut Vec::new(), &mut err);
         Run { verdict, err }
     }
 

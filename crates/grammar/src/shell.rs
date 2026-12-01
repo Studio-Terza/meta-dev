@@ -1,5 +1,6 @@
 mod lexeme;
 mod reading;
+mod spelled;
 mod walk;
 
 use std::fmt;
@@ -111,12 +112,6 @@ enum Expanding {
     #[default]
     Literal,
     Expanded,
-}
-
-#[derive(Debug)]
-struct Prefixed<'text, Token> {
-    token: Token,
-    rest: &'text str,
 }
 
 impl Plain {

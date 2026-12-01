@@ -1,0 +1,9 @@
+[workspace]
+
+[package]
+name = "clean"
+
+[lib]
+test = false
+doctest = false
+bench = false

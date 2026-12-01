@@ -183,7 +183,7 @@ dependencies = [
 name = "derive"
 version = "0.1.0"
 dependencies = [
- "syntax",
+ "expand",
 ]
 
 [[package]]
@@ -206,6 +206,7 @@ dependencies = [
  "sqlite-ports",
  "store-ports",
  "strum",
+ "syntax",
  "tempfile",
  "test-failure",
  "thiserror",
@@ -282,6 +283,28 @@ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys",
+]
+
+[[package]]
+name = "expand"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "digest-ports",
+ "hex",
+ "invariants",
+ "json-ports",
+ "proc-macro2",
+ "quote",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "strum",
+ "syn 2.0.119",
+ "test-failure",
+ "thiserror",
+ "variant-ports",
 ]
 
 [[package]]
@@ -363,9 +386,9 @@ name = "fuzz"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "design",
  "file-ports",
  "invariants",
- "lint",
  "proptest",
  "tempfile",
  "test-failure",
@@ -526,25 +549,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lint"
-version = "0.1.0"
-dependencies = [
- "console-ports",
- "file-ports",
- "invariants",
- "pipeline",
- "proc-macro2",
- "ra-ap-rustc_lexer",
- "rayon",
- "strum",
- "syn 2.0.119",
- "test-failure",
- "thiserror",
- "timer-ports",
- "toml",
-]
-
-[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -632,7 +636,6 @@ checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 name = "pipeline"
 version = "0.1.0"
 dependencies = [
- "derive",
  "proptest",
 ]
 
@@ -959,21 +962,19 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
- "console-ports",
- "digest-ports",
- "hex",
+ "design",
+ "file-ports",
  "invariants",
- "json-ports",
+ "pipeline",
  "proc-macro2",
- "quote",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
+ "ra-ap-rustc_lexer",
+ "rayon",
  "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
+ "timer-ports",
+ "toml-ports",
  "variant-ports",
 ]
 

@@ -1,0 +1,11 @@
+[package]
+name = "generated"
+
+[dependencies]
+quote = "1"
+toml = "1"
+
+[lib]
+test = false
+doctest = false
+bench = false
