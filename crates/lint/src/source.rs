@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use invariants::Ignoring;
+use syn::Visibility;
 
 use crate::gate::Gate;
 use crate::ignored::Ignored;
@@ -14,10 +15,15 @@ pub(crate) enum Place {
     Elsewhere,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    Exported,
+    Internal,
+}
+
 #[derive(Debug)]
 struct Location {
     kind: CrateKind,
-    library: Option<()>,
 }
 
 #[derive(Clone, Debug)]
@@ -25,6 +31,7 @@ pub(crate) struct ModulePath {
     root: Arc<Path>,
     names: Vec<String>,
     gate: Gate,
+    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -40,31 +47,52 @@ pub(crate) struct Source {
 
 impl Location {
     const SOURCE: &'static str = "src";
-    const LIBRARY: &'static str = "lib.rs";
 
     fn of(package: &Package, real: &Path, fallback: CrateKind) -> Location {
         let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or(real);
         let parts: Vec<String> =
             inside.components().map(|component| component.as_os_str().to_string_lossy().into_owned()).collect();
         let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
-        match (parts.as_slice(), target) {
-            ([source, rest @ ..], _) if source == Location::SOURCE => {
-                Location { kind: CrateKind::Library, library: (rest == [Location::LIBRARY]).then_some(()) }
-            }
-            (_, Some(folder)) => Location { kind: CrateKind::from(folder), library: None },
-            _ => Location { kind: fallback, library: None },
+        match (parts.first(), target) {
+            (Some(source), _) if source == Location::SOURCE => Location { kind: CrateKind::Library },
+            (_, Some(folder)) => Location { kind: CrateKind::from(folder) },
+            _ => Location { kind: fallback },
         }
+    }
+}
+
+impl Reach {
+    pub(crate) fn of(visibility: &Visibility) -> Reach {
+        match visibility {
+            Visibility::Public(_) => Reach::Exported,
+            Visibility::Restricted(_) | Visibility::Inherited => Reach::Internal,
+        }
+    }
+
+    pub(crate) fn and(self, inner: Reach) -> Reach {
+        match self {
+            Reach::Exported => inner,
+            Reach::Internal => Reach::Internal,
+        }
+    }
+
+    pub(crate) fn exported(self) -> Option<()> {
+        (self == Reach::Exported).then_some(())
     }
 }
 
 impl ModulePath {
     pub(crate) fn root(root: Arc<Path>) -> ModulePath {
-        ModulePath { root, names: Vec::new(), gate: Gate::Entered }
+        ModulePath { root, names: Vec::new(), gate: Gate::Entered, reach: Reach::Exported }
     }
 
-    pub(crate) fn child(&self, below: impl IntoIterator<Item = String>, gate: Gate) -> ModulePath {
+    pub(crate) fn child(&self, below: impl IntoIterator<Item = String>, gate: Gate, reach: Reach) -> ModulePath {
         let names = self.names.iter().cloned().chain(below).collect();
-        ModulePath { root: Arc::clone(&self.root), names, gate }
+        ModulePath { root: Arc::clone(&self.root), names, gate, reach }
+    }
+
+    pub(crate) fn reach(&self) -> Reach {
+        self.reach
     }
 
     pub(crate) fn gate(&self) -> Gate {
@@ -128,10 +156,6 @@ impl Source {
         }
     }
 
-    pub(crate) fn library_root(&self) -> Option<()> {
-        self.location.library
-    }
-
     pub(crate) fn binary_root(&self) -> Option<()> {
         let main = self.real.file_name().filter(|name| *name == Source::MAIN);
         main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| ())
@@ -139,6 +163,10 @@ impl Source {
 
     pub(crate) fn own_crate(&self) -> Option<String> {
         (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.crate_name())
+    }
+
+    pub(crate) fn exporting(&self) -> Option<String> {
+        self.module.reach.exported().and_then(|()| self.own_crate())
     }
 
     pub(crate) fn ported(&self) -> Option<()> {

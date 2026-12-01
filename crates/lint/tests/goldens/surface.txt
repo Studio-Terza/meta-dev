@@ -5,6 +5,9 @@ test budget: 4 of 50 lines are tests, at most 18% may be
 free functions are not allowed; make them associated functions or methods:
 provider/src/inner.rs:9: fn own; make it an associated function or a method
 a crate exports exactly what another crate uses:
+consumer/src/extras.rs:1: Extra is exported but no other crate names it; export it when a user appears
 consumer/src/lib.rs:4: extras is exported but no other crate names it; export it when a user appears
 provider/src/lib.rs:5: Alias is exported but no other crate names it; export it when a user appears
 provider/src/lib.rs:5: Unnamed is exported but no other crate names it; export it when a user appears
+provider/src/shapes.rs:1: Shape is exported but no other crate names it; export it when a user appears
+provider/src/shapes.rs:2: deeper is exported but no other crate names it; export it when a user appears
