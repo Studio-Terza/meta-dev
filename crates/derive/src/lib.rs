@@ -1,10 +1,10 @@
 use proc_macro::TokenStream;
-use syntax::newtype::{
+use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Serializing, Spelled,
 };
-use syntax::port::{Declared, Op, Resource};
-use syntax::store::{Columns, Query};
-use syntax::{Expansion, Input};
+use expand::port::{Declared, Op, Resource};
+use expand::store::{Columns, Query};
+use expand::{Expansion, Input};
 
 #[proc_macro_attribute]
 pub fn port(attributes: TokenStream, item: TokenStream) -> TokenStream {

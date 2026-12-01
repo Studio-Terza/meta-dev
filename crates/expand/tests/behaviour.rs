@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use syn::parse::{ParseStream, Parser};
 use syn::visit::Visit;
 use syn::{LitStr, Macro, Token, Type};
-use syntax::store::Entry;
+use expand::store::Entry;
 use test_failure::Failed;
 
 #[derive(Debug)]
@@ -192,7 +192,7 @@ fn every_cached_query_is_what_the_schema_describes_and_no_other_is_cached() -> R
     assert_eq!(
         unrecorded,
         BTreeSet::new(),
-        "the .sqlx cache drifted from the schema; rewrite it with FIXTURE_RECORD=1 cargo test -p syntax"
+        "the .sqlx cache drifted from the schema; rewrite it with FIXTURE_RECORD=1 cargo test -p expand"
     );
     queries.iter().try_for_each(|query| Entry::<String>::found(query).map(|_entry| ()))?;
     Ok(())

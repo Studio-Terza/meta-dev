@@ -137,7 +137,7 @@ dependencies = [
 name = "derive"
 version = "0.1.0"
 dependencies = [
- "syntax",
+ "expand",
 ]
 
 [[package]]
@@ -237,6 +237,27 @@ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys",
+]
+
+[[package]]
+name = "expand"
+version = "0.1.0"
+dependencies = [
+ "digest-ports",
+ "hex",
+ "invariants",
+ "json-ports",
+ "proc-macro2",
+ "quote",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "strum",
+ "syn",
+ "test-failure",
+ "thiserror",
+ "variant-ports",
 ]
 
 [[package]]
@@ -785,27 +806,17 @@ name = "syntax"
 version = "0.1.0"
 dependencies = [
  "design",
- "digest-ports",
  "file-ports",
- "hex",
  "invariants",
- "json-ports",
  "pipeline",
  "proc-macro2",
- "quote",
  "ra-ap-rustc_lexer",
  "rayon",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "strum",
  "syn",
  "test-failure",
  "thiserror",
  "timer-ports",
  "toml-ports",
- "variant-ports",
 ]
 
 [[package]]

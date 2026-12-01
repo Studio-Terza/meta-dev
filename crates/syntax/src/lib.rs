@@ -1,5 +1,4 @@
 mod budget;
-mod expanded;
 mod expansion;
 mod failure;
 mod finding;
@@ -9,19 +8,15 @@ mod ignored;
 mod judged;
 mod lint;
 mod lints;
-pub mod newtype;
 mod pool;
-pub mod port;
 mod reading;
 mod source;
 mod spent;
-pub mod store;
 mod tree;
 mod use_leaf;
 mod walk;
 mod workspace;
 
-pub use expanded::{Expansion, Input};
 pub use failure::Failure;
 pub use judged::{Judged, Shown, Verdict};
 pub use pool::Pool;
