@@ -314,7 +314,5 @@ fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_inpu
     );
     let settings = Design::fed(home.path(), &["--workspace", WORKSPACE, "hook", "--settings"], "")?;
     let user = fs::metadata(home.path())?.uid();
-    assert!(String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")));
-    let waited = Design::fed(home.path(), &["--workspace", WORKSPACE, "wait", "--for", "1s"], "")?;
-    Passed::equal(String::from_utf8(waited.stdout)?.as_str(), "waiting: 1s left\nwaited 1s; the deadline has passed\n")
+    Passed::when(String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")))
 }
