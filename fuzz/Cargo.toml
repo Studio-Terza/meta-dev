@@ -24,6 +24,7 @@ design = { path = "../crates/design" }
 file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }
 proptest.workspace = true
+tempfile.workspace = true
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }
 

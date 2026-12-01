@@ -19,6 +19,11 @@ impl Filed {
     pub(crate) fn sized(path: &Path, size: Size) -> Filed {
         Filed { path: path.to_path_buf(), size }
     }
+
+    #[must_use]
+    pub fn size(&self) -> Size {
+        self.size
+    }
 }
 
 impl Directory {

@@ -1,8 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use invariants::Ignoring;
-
-use crate::ignored::Ignored;
 use crate::{Bytes, Directory, FileFailure, Filed, Kind, Offset, Size, Stamps, Text};
 
 pub trait Files {
@@ -10,10 +7,7 @@ pub trait Files {
 
     fn read_text(&self, path: &Path) -> Result<Text, FileFailure>;
 
-    fn read_from(&self, path: &Path, offset: Offset) -> Result<Bytes, FileFailure> {
-        let skipped = usize::try_from(offset.position()).ignoring(Ignored::BeyondRange).unwrap_or(usize::MAX);
-        self.read(path).map(|bytes| Bytes::new(bytes.as_ref().iter().skip(skipped).copied().collect()))
-    }
+    fn read_from(&self, path: &Path, offset: Offset) -> Result<Bytes, FileFailure>;
 
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure>;
 
