@@ -1,21 +1,38 @@
-use invariants::Ignoring;
 use logos::Logos;
 
 use crate::report::BranchName;
-use crate::{Grammar, Unlexed};
+use crate::{Grammar, Whole};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Porcelain<'text> {
+    Path(&'text str),
+    Head(&'text str),
+    Branch(&'text str),
+    Other,
+}
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Porcelain<'text> {
-    #[regex("worktree [^\n]+", |lexer| lexer.slice().get(9..), priority = 8, allow_greedy = true)]
-    Path(&'text str),
-    #[regex("HEAD [0-9a-f]{40}", |lexer| lexer.slice().get(5..), priority = 8)]
-    Head(&'text str),
-    #[regex("branch refs/heads/[^\n]+", |lexer| lexer.slice().get(18..), priority = 8, allow_greedy = true)]
-    Branch(&'text str),
-    #[regex("[^\n]+", allow_greedy = true)]
-    Other,
+enum Lined<'text> {
+    #[regex("[^\n]+", |lexer| lexer.slice(), allow_greedy = true)]
+    Line(&'text str),
     #[token("\n")]
     Break,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    #[token("worktree ")]
+    Worktree,
+    #[token("HEAD ")]
+    Head,
+    #[token("branch refs/heads/")]
+    Branch,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Commit<'text> {
+    #[regex("[0-9a-f]{40}", |lexer| lexer.slice())]
+    Sha(&'text str),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,9 +47,27 @@ pub struct Worktrees<'text>(Vec<Worktree<'text>>);
 
 impl<'text> From<&'text str> for Worktrees<'text> {
     fn from(listed: &'text str) -> Worktrees<'text> {
-        Porcelain::lexer(listed)
-            .filter_map(|line| line.ignoring(Unlexed::NotThisGrammar))
+        let lines: Vec<Lined<'text>> = Whole::tokens(listed).unwrap_or_default();
+        lines
+            .into_iter()
+            .filter_map(|lined| match lined {
+                Lined::Line(line) => Some(Porcelain::of(line)),
+                Lined::Break => None,
+            })
             .fold(Worktrees::default(), Worktrees::heard)
+    }
+}
+
+impl<'text> Porcelain<'text> {
+    fn of(line: &'text str) -> Porcelain<'text> {
+        let keyed = Whole::prefixed::<Key>(line).filter(|prefixed| !prefixed.rest.is_empty());
+        match keyed.map(|prefixed| (prefixed.token, prefixed.rest)) {
+            Some((Key::Worktree, path)) => Porcelain::Path(path),
+            Some((Key::Head, sha)) => Whole::exactly(sha)
+                .map_or(Porcelain::Other, |[Commit::Sha(head)]: [Commit<'text>; 1]| Porcelain::Head(head)),
+            Some((Key::Branch, branch)) => Porcelain::Branch(branch),
+            None => Porcelain::Other,
+        }
     }
 }
 
@@ -45,9 +80,7 @@ impl<'text> Worktrees<'text> {
             }
             (Porcelain::Head(head), Some(open)) => vec![Worktree { head: Some(head), ..open }],
             (Porcelain::Branch(branch), Some(open)) => vec![Worktree { branch: BranchName::read(branch), ..open }],
-            (Porcelain::Head(_) | Porcelain::Branch(_) | Porcelain::Other | Porcelain::Break, open) => {
-                open.into_iter().collect()
-            }
+            (Porcelain::Head(_) | Porcelain::Branch(_) | Porcelain::Other, open) => open.into_iter().collect(),
         };
         Worktrees(listed.into_iter().chain(kept).collect())
     }

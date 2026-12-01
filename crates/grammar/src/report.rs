@@ -7,24 +7,61 @@ use logos::Logos;
 use crate::detail::Cited;
 use crate::{Grammar, Unlexed, Whole};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Piece<'text> {
+    Ended(Word),
+    Pull(NonZeroU32),
+    Branch(&'text str),
+    Head(&'text str),
+    Blocker(Blocker),
+    Function(&'text str),
+    Detail(&'text str),
+}
+
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip r"[ \t\r\n]+")]
-enum Piece<'text> {
+enum Worded<'text> {
+    #[regex(r"[^ \t\r\n]+", |lexer| lexer.slice())]
+    Word(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Keyed {
     #[token("DONE", |_lexer| Word::Done)]
     #[token("BLOCKED", |_lexer| Word::Blocked)]
     Ended(Word),
-    #[regex("#[0-9]+", |lexer| lexer.slice().get(1..).and_then(Piece::numbered))]
-    Pull(NonZeroU32),
-    #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |lexer| lexer.slice())]
-    Branch(&'text str),
-    #[regex("[0-9a-fA-F]{40}", |lexer| lexer.slice())]
-    Head(&'text str),
     #[token("design", |_lexer| Blocker::Design)]
     #[token("question", |_lexer| Blocker::Question)]
     #[token("ci", |_lexer| Blocker::Infrastructure)]
     Blocker(Blocker),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Numbered {
+    #[regex("#[0-9]+", |lexer| lexer.slice().get(1..).and_then(Piece::numbered))]
+    Pull(NonZeroU32),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Branched<'text> {
+    #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |lexer| lexer.slice())]
+    Branch(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Hashed<'text> {
+    #[regex("[0-9a-fA-F]{40}", |lexer| lexer.slice())]
+    Head(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Pathed<'text> {
     #[regex("[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)+", |lexer| lexer.slice())]
     Function(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Detailed<'text> {
     #[regex("[a-z0-9-]+#D[0-9]+", |lexer| lexer.slice())]
     Detail(&'text str),
 }
@@ -104,6 +141,28 @@ impl<'text> Piece<'text> {
         digits.parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange)
     }
 
+    fn words(text: &'text str) -> Option<Vec<Piece<'text>>> {
+        let words: Vec<Worded<'text>> = Whole::tokens(text)?;
+        words.into_iter().map(|Worded::Word(word)| Piece::of(word)).collect()
+    }
+
+    fn of(word: &'text str) -> Option<Piece<'text>> {
+        let keyed = Whole::exactly(word).map(|[keyed]: [Keyed; 1]| match keyed {
+            Keyed::Ended(ended) => Piece::Ended(ended),
+            Keyed::Blocker(blocker) => Piece::Blocker(blocker),
+        });
+        keyed
+            .or_else(|| Whole::exactly(word).map(|[Numbered::Pull(pull)]: [Numbered; 1]| Piece::Pull(pull)))
+            .or_else(|| {
+                Whole::exactly(word).map(|[Branched::Branch(branch)]: [Branched<'text>; 1]| Piece::Branch(branch))
+            })
+            .or_else(|| Whole::exactly(word).map(|[Hashed::Head(head)]: [Hashed<'text>; 1]| Piece::Head(head)))
+            .or_else(|| Whole::exactly(word).map(|[Pathed::Function(path)]: [Pathed<'text>; 1]| Piece::Function(path)))
+            .or_else(|| {
+                Whole::exactly(word).map(|[Detailed::Detail(cited)]: [Detailed<'text>; 1]| Piece::Detail(cited))
+            })
+    }
+
     fn target(self) -> Option<Target<'text>> {
         match self {
             Piece::Pull(pull) => Some(Target::Pull(pull)),
@@ -129,7 +188,7 @@ impl<'text> Piece<'text> {
 
 impl<'text> Grammar<'text> for BranchName<'text> {
     fn read(text: &'text str) -> Option<BranchName<'text>> {
-        match Whole::exactly(text)? {
+        match <[Piece<'text>; 1]>::try_from(Piece::words(text)?).ignoring(Unlexed::OtherShape)? {
             [Piece::Branch(branch)] => Some(BranchName(branch)),
             [
                 Piece::Ended(_)
@@ -145,7 +204,7 @@ impl<'text> Grammar<'text> for BranchName<'text> {
 
 impl<'text> Grammar<'text> for Function<'text> {
     fn read(text: &'text str) -> Option<Function<'text>> {
-        match Whole::exactly(text)? {
+        match <[Piece<'text>; 1]>::try_from(Piece::words(text)?).ignoring(Unlexed::OtherShape)? {
             [Piece::Function(function)] => Some(Function(function)),
             [
                 Piece::Ended(_)
@@ -179,7 +238,7 @@ impl Linked {
 
 impl<'text> Grammar<'text> for AgentReport<'text> {
     fn read(text: &'text str) -> Option<AgentReport<'text>> {
-        match Whole::tokens(text)?.as_slice() {
+        match Piece::words(text)?.as_slice() {
             [Piece::Ended(word), aimed, Piece::Head(head), rest @ ..] => {
                 let ended = Piece::ended(*word, rest)?;
                 aimed.target().map(|target| AgentReport { ended, target, head })
