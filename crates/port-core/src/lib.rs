@@ -7,7 +7,7 @@ mod run;
 mod snapshot;
 
 pub use calls::Calls;
-pub use derive::{Op, Resource, port};
+pub use derive::{Op, Real, Resource, port};
 pub use held::{Held, Release, ReleaseReceipt, Released, Resource};
 pub use op::{Op, OpName, Pass};
 pub use port::{Acquired, Holds, Meter, Metered, Port};

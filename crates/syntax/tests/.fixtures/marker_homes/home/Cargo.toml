@@ -1,0 +1,7 @@
+[package]
+name = "home"
+
+[lib]
+test = false
+doctest = false
+bench = false

@@ -3,6 +3,11 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Decode;
+use crate::provenance::{Ours, Provenance};
+
+impl Provenance for Fields {
+    type Origin = Ours;
+}
 
 invariants::ignored! {
     enum Ignored {

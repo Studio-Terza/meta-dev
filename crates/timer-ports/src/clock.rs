@@ -11,10 +11,8 @@ pub trait Clock {
     fn paused(&self, pause: Pause) -> Wall;
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemClock;
-
-impl Real for SystemClock {}
 
 impl ClockFiller for SystemClock {
     fn now(&self, _pass: Pass<'_, clock_ops::Now>) -> Wall {

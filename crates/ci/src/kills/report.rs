@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use derive::Ours;
 use grammar::test_log::Verdict;
+use newtype::{Display, Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::{Kind, Test};
@@ -17,10 +19,10 @@ pipeline::measured! {
     }
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Ours, Debug, serde::Serialize)]
 pub(crate) struct Report {
-    caught: usize,
-    unviable: usize,
+    caught: Count,
+    unviable: Count,
     missed: Vec<Mutant>,
     unattributed: Vec<Mutant>,
     golden: Vec<Test>,
@@ -30,7 +32,10 @@ pub(crate) struct Report {
     kills: Vec<Row>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Newtype, Display, Serialize, Clone, Copy, Debug)]
+struct Count(usize);
+
+#[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Row {
     test: Test,
     killed: Vec<Mutant>,
@@ -69,8 +74,8 @@ impl From<Matrix> for Report {
         let killed = |test: &Test| kills.targets(test).cloned().unwrap_or_default();
         let twins = kills.neighbourhoods().crowded();
         Report {
-            caught: matrix.caught.len(),
-            unviable: matrix.unviable.len(),
+            caught: Count(matrix.caught.len()),
+            unviable: Count(matrix.unviable.len()),
             missed: matrix.missed.iter().cloned().collect(),
             unattributed: matrix.caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
             golden: golden.into_iter().cloned().collect(),

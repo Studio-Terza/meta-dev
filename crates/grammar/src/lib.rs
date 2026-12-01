@@ -3,7 +3,6 @@
 pub mod bare;
 pub mod detail;
 pub mod git;
-pub mod letters;
 pub mod lines;
 pub mod mutant;
 pub mod notice;
@@ -14,15 +13,14 @@ pub mod shell;
 pub mod spec_line;
 pub mod test_log;
 mod unlexed;
-mod unspelled;
 
 use invariants::Ignoring;
+use json_ports::{Foreign, Provenance};
 use logos::Logos;
 
 use unlexed::Unlexed;
-pub use unspelled::Unspelled;
 
-pub trait Grammar<'text>: Sized {
+pub trait Grammar<'text>: Sized + Provenance<Origin = Foreign> {
     fn read(text: &'text str) -> Option<Self>;
 }
 

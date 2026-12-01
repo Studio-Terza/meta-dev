@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 use tempfile::TempDir;
-use test_failure::{Failed, Golden, Passed};
+use test_failure::{Cases, Failed, Golden, Passed};
 
 use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
@@ -13,8 +13,8 @@ use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
 use transcript_ports::transcripts_ops::{ReadFrom, Sessions};
 use transcript_ports::{
-    Authorship, Body, ClaudeCodeDir, Cursor, Instant, Kind, Line, Read, Record, SessionId, Skipped, Transcripts,
-    Unrecognised,
+    Authorship, Body, ClaudeCodeDir, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped,
+    Transcripts, Unrecognised,
 };
 
 ignored! {
@@ -27,6 +27,8 @@ const DIRECTORY: &str = "work";
 const SESSION: &str = "s1.jsonl";
 const FIXTURE: &str = "tests/lines.jsonl";
 const GOLDEN: &str = "tests/lines.txt";
+const SLUGS: &str = "tests/slugs.toml";
+const SLUGGED: &str = "tests/slugs.txt";
 
 struct Transcript(String);
 
@@ -88,6 +90,27 @@ impl Transcript {
             })
             .collect()
     }
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Slugs {
+    workspaces: Vec<String>,
+}
+
+#[test]
+fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let slugs: Slugs = Cases::read(&manifest.join(SLUGS))?;
+    let shown: Vec<String> = slugs
+        .workspaces
+        .iter()
+        .map(|workspace| {
+            let slug = ProjectSlug::of(workspace);
+            let named: &Path = slug.as_ref();
+            format!("{workspace:?}: {}\n", named.display())
+        })
+        .collect();
+    Golden::at(manifest, SLUGGED).checked(&shown.concat())
 }
 
 #[test]

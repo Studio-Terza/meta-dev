@@ -177,8 +177,8 @@ impl Json {
         text.and_then(|json| json_ports::Json::read(json).ignoring(Ignored::Unserialised))
     }
 
-    fn word(text: &String) -> Option<Word> {
-        Json::read(Json::written(text).as_deref())
+    fn word(text: &str) -> Option<Word> {
+        Json::read(Json::written(&Wrapper::new(text.to_owned())).as_deref())
     }
 
     fn built(text: &&str) -> Result<String, Empty> {
@@ -203,7 +203,7 @@ proptest! {
         let built = Word::try_new(text.clone()).ignoring(Ignored::Refused);
         let read = built.as_ref().and_then(|made| Json::read::<Word>(Json::written(made).as_deref()));
         prop_assert_eq!([Json::word(&text), read], [built.clone(), built]);
-        prop_assert_eq!(Json::written(&Rounds::new(number)), Json::written(&number));
+        prop_assert_eq!(Json::written(&Rounds::new(number)), Some(number.to_string()));
         prop_assert!(Small::checked(&small.into_inner()).is_ok());
         prop_assert!(Digest::checked(&digest.into_inner()).is_ok());
         prop_assert!(even.into_inner().is_multiple_of(2));

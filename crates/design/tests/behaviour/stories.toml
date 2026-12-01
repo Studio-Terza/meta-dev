@@ -322,10 +322,10 @@ D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
 """
 queue = '''
 [[item]]
-spec = "tools-retirement#D1"
+spec = { project = "tools-retirement", detail = 1 }
 
 [[item]]
-spec = "tools-retirement#D3"
+spec = { project = "tools-retirement", detail = 3 }
 
 [[item]]
 pull = 42
@@ -346,10 +346,10 @@ escalation = { at = { branch = "design/x" }, cause = { unread = "open" }, from =
 escalation = { at = { branch = "design/queue" }, cause = "blocked", from = "agent" }
 
 [[item]]
-escalation = { at = { pull = 43 }, cause = { blocker = { design = "design::cli::Cli::rooted" } }, from = "agent" }
+escalation = { at = { pull = 43 }, cause = { blocker = { design = ["design", "cli", "Cli", "rooted"] } }, from = "agent" }
 
 [[item]]
-escalation = { at = { pull = 43 }, cause = { blocker = { question = "tools-retirement#D3" } }, from = "agent" }
+escalation = { at = { pull = 43 }, cause = { blocker = { question = { project = "tools-retirement", detail = 3 } } }, from = "agent" }
 
 [[item]]
 escalation = { cause = { unread = "ending" }, from = "placed/gone" }
@@ -1039,7 +1039,7 @@ name = "a workspace whose local settings name no specs escalates without guessin
 queue = ""
 local = """
 queue = "placed/queue.toml"
-repository = "o/r"
+checkout = "work/main"
 """
 
 [[story.step]]
@@ -1054,7 +1054,7 @@ heard = [
 name = "local settings naming no queue refuse to escalate"
 queue = ""
 local = """
-repository = "o/r"
+checkout = "work/main"
 """
 
 [[story.step]]
@@ -1062,7 +1062,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
 
 [[story]]
-name = "local settings with no repository escalate a done without gh"
+name = "local settings with no checkout escalate a done without gh"
 queue = ""
 local = """
 queue = "placed/queue.toml"
@@ -1286,11 +1286,10 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = ["Unrun"]
 
 [[story]]
-name = "local settings naming no checkout queue the release and the install without running git in the caller's directory"
+name = "local settings naming no checkout queue the release without running gh or git in the caller's directory"
 queue = ""
 local = """
 queue = "placed/queue.toml"
-repository = "o/r"
 """
 
 [[story.step]]
@@ -1330,7 +1329,6 @@ heard = [
 name = "a merge with no queue named blocks naming what it would have queued"
 queue = ""
 local = """
-repository = "o/r"
 checkout = "work/main"
 """
 
@@ -1457,32 +1455,6 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = ["Unrun"]
 
 [[story]]
-name = "a block on a function that is not a path does not parse"
-records = [
-  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
-  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
-]
-queue = "[[item]]\nescalation = { cause = { blocker = { design = \"rooted\" } }, from = \"agent\" }\n"
-
-[[story.step]]
-words = ["hook", "stop"]
-input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
-heard = ["Unrun"]
-
-[[story]]
-name = "a block on a question that names no spec detail does not parse"
-records = [
-  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
-  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
-]
-queue = "[[item]]\nescalation = { cause = { blocker = { question = \"what next?\" } }, from = \"agent\" }\n"
-
-[[story.step]]
-words = ["hook", "stop"]
-input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
-heard = ["Unrun"]
-
-[[story]]
 name = "a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number releases nothing"
 queue = ""
 
@@ -1527,7 +1499,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","t
 
 [[story]]
 name = "a write that leaves the local settings unreadable is blocked, and a queue and spec that read pass"
-queue = "[[item]]\nspec = \"unify#D13\"\n"
+queue = "[[item]]\nspec = { project = \"unify\", detail = 13 }\n"
 spec = "# tools-retirement\n\nD1 Keep only what works\nD2 experiments\nDone with D13b, said in prose\n"
 
 [[story.step]]
@@ -1543,8 +1515,8 @@ words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
 
 [[story]]
-name = "local settings whose repository is not owner/name are blocked when written"
-local = "queue = \"placed/queue.toml\"\nrepository = \"o\"\n"
+name = "local settings whose checkout is not a path are blocked when written"
+local = "queue = \"placed/queue.toml\"\ncheckout = 7\n"
 
 [[story.step]]
 words = ["hook", "post-tool-use"]

@@ -9,7 +9,17 @@ specs = [
     "D9\tTabbed",
     "",
 ]
-slugs = ["/Users/me/my_repo", "abc123", "a.b é", ""]
+# First lines of pull request bodies: only a spec line closes the spec items it cites.
+spec_lines = [
+    "spec: tools-retirement#D1, tools-retirement#D2",
+    "spec: none",
+    "spec: owner 4c371128",
+    "repair: main",
+    "Spec: a#D1",
+    "the spec: a#D1",
+    "spec:a#D1",
+    "",
+]
 lines = ["", "a\tb\n\nc\r\nd", "\t\tx\t\n"]
 notices = [
     "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>",

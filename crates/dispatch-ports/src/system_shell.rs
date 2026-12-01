@@ -13,10 +13,8 @@ use crate::ignored::Ignored;
 use crate::shell::Output;
 use crate::{Call, Complained, DispatchFailure, Printed, Ran, ShellFiller, shell_ops};
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemShell;
-
-impl Real for SystemShell {}
 
 #[derive(Debug)]
 struct Running {
