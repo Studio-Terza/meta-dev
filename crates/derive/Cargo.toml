@@ -12,7 +12,7 @@ doctest = false
 bench = false
 
 [dependencies]
-syntax = { path = "../syntax" }
+expand = { path = "../expand" }
 
 [lints]
 workspace = true

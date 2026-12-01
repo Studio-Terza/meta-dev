@@ -1,5 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+mod lint;
+
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Write;
@@ -282,11 +284,11 @@ mod ports {
     pub struct Design;
 
     impl Design {
-        pub fn fed(home: &Path, arguments: &[&str], input: &str) -> Result<Output, Failed> {
+        pub fn fed(home: &Path, at: &Path, arguments: &[&str], input: &str) -> Result<Output, Failed> {
             let mut child = Command::new(env!("CARGO_BIN_EXE_design"))
                 .env("HOME", home)
-                .env("PWD", home)
-                .current_dir(home)
+                .env("PWD", at)
+                .current_dir(at)
                 .args(arguments)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -299,20 +301,28 @@ mod ports {
 }
 
 #[test]
-fn the_design_binary_wires_the_real_ports_and_reads_its_event_from_standard_input() -> Result<ExitCode, Failed> {
+fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
     let home = TempDir::new()?;
     let slug = Letters::slugged(&home.path().join(WORKSPACE).to_string_lossy());
     fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
     fs::create_dir_all(home.path().join(WORKSPACE))?;
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
     let ran = ["--workspace", WORKSPACE, "hook", "pre-tool-use"];
-    let [fed_edit, fed_garbage] = [edit, "not json"].map(|input| Design::fed(home.path(), &ran, input));
+    let [fed_edit, fed_garbage] = [edit, "not json"].map(|input| Design::fed(home.path(), home.path(), &ran, input));
     let [denied, unreadable] = [fed_edit?, fed_garbage?];
     assert_eq!(
         (denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
         (Some(0_i32), false, Some(1_i32), true)
     );
-    let settings = Design::fed(home.path(), &["--workspace", WORKSPACE, "hook", "--settings"], "")?;
+    let settings = Design::fed(home.path(), home.path(), &["--workspace", WORKSPACE, "hook", "--settings"], "")?;
     let user = fs::metadata(home.path())?.uid();
-    Passed::when(String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")))
+    let linted = ["/nowhere", "."]
+        .map(|root| Design::fed(home.path(), Path::new(env!("CARGO_MANIFEST_DIR")), &["lint", root], ""));
+    let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
+    Passed::all([
+        Passed::when(
+            String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")),
+        ),
+        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+    ])
 }
