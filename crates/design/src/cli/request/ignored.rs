@@ -21,6 +21,6 @@ invariants::ignored! {
         Outside => "a path outside home has no home-relative form, so it is shown as given",
         Unreported => "a DONE reporter that cannot be written or read names no agent to wake on its merge; the merge still lands",
         Unplain => "a command that is not plain shell was refused before it ran, so it merged nothing to release",
-        Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so the merge queue refuses it and its release is skipped",
+        Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so its release is skipped",
     }
 }

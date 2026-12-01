@@ -1,16 +1,15 @@
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
-use design_messages::{MergeQueue, PullNumber};
 use file_ports::{Files, Kind};
-use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Merged, Plain, Target, Unreadable};
+use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
 use store_ports::Store;
 
 use super::super::Ground;
 use super::super::crew::Tape;
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
-use super::subagent::{Ci, Hub, Unlisted};
 use crate::cli::failure::Failure;
 use crate::{HookEvent, Outcome};
 
@@ -44,9 +43,6 @@ enum Refusal {
     Wrote(Placed),
     Moved(Placed),
     Unresolved { written: String },
-    Unnamed { written: Option<String> },
-    Held { pull: PullNumber, earlier: PullNumber },
-    Unlisted { pull: PullNumber },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +64,7 @@ impl Hook for Running {
         tape: &Tape<'_>,
     ) -> Result<Reply<'_>, Failure> {
         match &self.tool {
-            Tool::Bash(input) => Judging { ground, cwd: &ground.resolved(&self.cwd) }.judged(input, tape),
+            Tool::Bash(input) => Ok(Judging { ground, cwd: &ground.resolved(&self.cwd) }.judged(input)),
             Tool::Agent(brief) | Tool::SendMessage(brief) => brief.told(ground, tape),
         }
     }
@@ -77,58 +73,19 @@ impl Hook for Running {
 impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     const REPOSITORY: &'static str = ".git";
 
-    fn judged(&self, input: &Input, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
+    fn judged(&self, input: &Input) -> Reply<'static> {
         let command = input.command.as_deref().unwrap_or_default();
         let refused = match Plain::read(command) {
-            Ok(plain) => {
-                let unsafe_edit = plain
-                    .unruled()
-                    .first()
-                    .map(|deletion| Refusal::Unruled(*deletion))
-                    .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)));
-                match unsafe_edit {
-                    Some(refusal) => Some(refusal),
-                    None => self.queued(plain.merges(), tape)?,
-                }
-            }
+            Ok(plain) => plain
+                .unruled()
+                .first()
+                .map(|deletion| Refusal::Unruled(*deletion))
+                .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited))),
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
-        Ok(refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
+        refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
             reason: refusal.to_string(),
-        }))
-    }
-
-    fn queued(&self, merges: &[Merged], tape: &Tape<'_>) -> Result<Option<Refusal>, Failure> {
-        merges.iter().try_fold(None, |refused, merged| match refused {
-            Some(refusal) => Ok(Some(refusal)),
-            None => match self.ground.merged(merged) {
-                Some(pull) => self.held(pull, tape),
-                None => Ok(Some(Refusal::Unnamed { written: merged.pull().map(ToString::to_string) })),
-            },
         })
-    }
-
-    fn held(&self, pull: PullNumber, tape: &Tape<'_>) -> Result<Option<Refusal>, Failure> {
-        let queue = self.ground.store().read(MergeQueue)?;
-        let ahead: Vec<PullNumber> = queue.into_iter().take_while(|queued| *queued != pull).collect();
-        let local = self.ground.local();
-        match (ahead.first(), local.repository()) {
-            (Some(_first), Some(repository)) => {
-                let hub = Hub::new(self.cwd, repository);
-                match hub.open(tape)? {
-                    Ok(open) => {
-                        ahead.iter().filter(|earlier| open.contains(earlier)).try_fold(None, |held, earlier| match held
-                        {
-                            Some(refusal) => Ok(Some(refusal)),
-                            None => Ok((hub.ci(tape, *earlier)? == Ci::Running)
-                                .then_some(Refusal::Held { pull, earlier: *earlier })),
-                        })
-                    }
-                    Err(Unlisted) => Ok(Some(Refusal::Unlisted { pull })),
-                }
-            }
-            (None, _) | (_, None) => Ok(None),
-        }
     }
 
     fn refusal(&self, edited: &Edited) -> Option<Refusal> {
@@ -171,7 +128,8 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     }
 
     fn expanded(&self, target: &Target) -> Option<String> {
-        self.ground.expanded(target)
+        target
+            .resolved(|name| self.ground.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned)))
     }
 
     fn folded(path: &Path) -> PathBuf {
@@ -235,22 +193,6 @@ impl fmt::Display for Refusal {
                 "Refused: a shell write or move onto {written}, whose path cannot be worked out (a variable that is \
                  not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit \
                  files with the Edit or Write tools."
-            ),
-            Refusal::Unnamed { written } => {
-                write!(formatter, "Refused: this `gh pr merge` names no pull request by number")?;
-                written.as_ref().map_or(Ok(()), |word| write!(formatter, " (`{word}` does not read as one)"))?;
-                write!(formatter, ", so the merge queue cannot place it. Name the pull request by its number.")
-            }
-            Refusal::Held { pull, earlier } => write!(
-                formatter,
-                "Refused: #{earlier} is ahead of #{pull} in the merge queue, since its agent reported DONE first, \
-                 and CI is still running on its head. Merge #{earlier} once it is green; #{pull} may merge once \
-                 #{earlier} merges or its CI fails."
-            ),
-            Refusal::Unlisted { pull } => write!(
-                formatter,
-                "Refused: the open pull requests could not be listed, so the merge queue cannot tell whether one \
-                 ahead of #{pull} still has CI running. Retry the merge."
             ),
         }
     }
