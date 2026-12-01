@@ -116,13 +116,6 @@ impl Grammar<'_> for Heading {
     }
 }
 
-impl Heading {
-    #[must_use]
-    pub fn detail(&self) -> NonZeroU32 {
-        self.detail
-    }
-}
-
 impl Spec {
     pub fn read(text: &str) -> Result<Spec, Unheaded> {
         let headings = Lines::from(text).into_iter().enumerate().filter_map(|(at, line)| {
