@@ -2,22 +2,22 @@ use std::path::Path;
 
 use design_messages::PullNumber;
 use dispatch_ports::Ran;
-use file_ports::{Bytes, Filed, Files, Kind};
-use json_ports::{Fields, Json, Opaque};
+use file_ports::Files;
 use store_ports::Store;
 use timer_ports::Timeout;
 
 use super::super::super::Ground;
 use super::super::super::crew::{Asked, Cut, Tape};
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{InstallStep, Item, Kept};
-use invariants::Ignoring;
 use newtype::Wrapping;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Installing {
     pull: PullNumber,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Installed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unmade {
@@ -29,19 +29,6 @@ impl From<InstallStep> for Unmade {
     fn from(step: InstallStep) -> Unmade {
         Unmade { step, said: None }
     }
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Printed {
-    hooks: Opaque,
-}
-
-#[derive(Debug, Default, serde::Deserialize, serde::Serialize)]
-struct Configured {
-    #[serde(default)]
-    hooks: Opaque,
-    #[serde(flatten)]
-    rest: Fields,
 }
 
 impl Installing {
@@ -61,21 +48,20 @@ impl Installing {
         self,
         ground: &Ground<'_, F, S>,
         tape: &Tape<'_>,
-    ) -> Result<Result<Filed, Unmade>, Asked> {
+    ) -> Result<Result<Installed, Unmade>, Asked> {
         let local = ground.local();
         let placed = match (ground.prepared(tape.scratch()), local.checkout) {
             (Err(_unmade), _) => Err(Unmade::from(InstallStep::Checkout)),
             (Ok(_scratch), None) => Err(Unmade::from(InstallStep::Unplaced)),
             (Ok(_scratch), Some(checkout)) => Ok(ground.resolved(checkout.as_ref())),
         };
-        let printed = match placed {
-            Ok(checkout) => Cut::settled(self.printed(tape, ground.workspace(), &checkout))?,
-            Err(unmade) => Err(unmade),
-        };
-        Ok(printed.and_then(|hooks| Self::hooked(ground, hooks).ok_or(Unmade::from(InstallStep::Settings))))
+        match placed {
+            Ok(checkout) => Cut::settled(self.hooked(tape, ground.workspace(), &checkout)),
+            Err(unmade) => Ok(Err(unmade)),
+        }
     }
 
-    fn printed(self, tape: &Tape<'_>, workspace: &Path, repository: &Path) -> Result<Opaque, Cut<Unmade>> {
+    fn hooked(self, tape: &Tape<'_>, workspace: &Path, repository: &Path) -> Result<Installed, Cut<Unmade>> {
         let checkout = workspace.join(Kept::Agents.within()).join(format!("{}{}", Self::CHECKOUT, self.pull));
         let path = checkout.to_string_lossy();
         let quick = |program, arguments: &[&str], directory, step| {
@@ -88,10 +74,8 @@ impl Installing {
         let removing = ["worktree", "remove", "--force", &path];
         let removed = Self::ran(tape, Self::GIT, &removing, repository, Self::QUICK, InstallStep::Unchecked)?;
         built.and(removed).map_err(Cut::Failed)?;
-        let settings = ["--workspace", Self::HERE, "hook", "--settings"];
-        let printed = quick(Self::DESIGN, &settings, workspace, InstallStep::Print)?;
-        let read: Printed = Json::read(&printed).map_err(|_unprinted| Cut::Failed(Unmade::from(InstallStep::Print)))?;
-        Ok(read.hooks)
+        quick(Self::DESIGN, &["--workspace", Self::HERE, "hook", "--install"], workspace, InstallStep::Hooks)?;
+        Ok(Installed)
     }
 
     fn ran(
@@ -114,19 +98,5 @@ impl Installing {
     pub fn item(self, unmade: &Unmade) -> Item {
         let pull = self.pull;
         Item::uninstalled(pull.into_inner(), unmade.step, unmade.said.clone())
-    }
-
-    fn hooked<F: Files, S: Store>(ground: &Ground<'_, F, S>, hooks: Opaque) -> Option<Filed> {
-        let file = ground.kept(Kept::Settings);
-        let configured: Configured = match ground.kind(&file) {
-            Kind::Missing => Configured::default(),
-            Kind::File | Kind::Directory | Kind::Link => {
-                let text = ground.files().read_text(&file).ignoring(Ignored::Unhooked)?;
-                Json::read(text.as_ref()).ignoring(Ignored::Unhooked)?
-            }
-        };
-        let written = Json::Pretty.written(&Configured { hooks, rest: configured.rest }).ignoring(Ignored::Unhooked)?;
-        ground.prepared(file.parent()?).ignoring(Ignored::Unhooked)?;
-        ground.files().write(&file, Bytes::new(format!("{written}\n").into_bytes())).ignoring(Ignored::Unhooked)
     }
 }

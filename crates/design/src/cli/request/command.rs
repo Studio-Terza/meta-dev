@@ -28,13 +28,13 @@ impl Command {
     const INGEST: &'static str = "ingest";
     const DRY_RUN: &'static str = "--dry-run";
     const HOOK: &'static str = "hook";
-    const SETTINGS: &'static str = "--settings";
+    const INSTALL: &'static str = "--install";
 
     pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
         match words {
             [Self::INGEST] => Ok(Command::Ingest(Persistence::File)),
             [Self::INGEST, Self::DRY_RUN] => Ok(Command::Ingest(Persistence::DryRun)),
-            [Self::HOOK, Self::SETTINGS] => Ok(Command::Hook(Hooked::Settings)),
+            [Self::HOOK, Self::INSTALL] => Ok(Command::Hook(Hooked::Install)),
             [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
             _ => Err(Failure::Usage),
         }
@@ -50,7 +50,7 @@ impl Command {
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Settings) => Ok(None),
+            Command::Ingest(_) | Command::Hook(Hooked::Install) => Ok(None),
         }
     }
 

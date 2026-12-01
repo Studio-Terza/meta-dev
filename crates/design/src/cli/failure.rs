@@ -15,7 +15,7 @@ use crate::Outcome;
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings)) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name {0:?}")]
@@ -48,6 +48,10 @@ pub enum Failure {
     Unidentified,
     #[error("cannot render the hook settings: {0}")]
     Render(#[source] JsonFailure),
+    #[error("the workspace settings do not read as JSON, so they are left as they are: {0}")]
+    Unsettled(#[source] JsonFailure),
+    #[error("cannot read or write the workspace settings: {0}")]
+    Unsaved(#[source] FileFailure),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
     #[error("a resource was not released cleanly: {0}")]
