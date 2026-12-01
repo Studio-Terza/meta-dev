@@ -23,6 +23,7 @@ strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

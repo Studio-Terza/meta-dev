@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use console_ports::Inherited;
 use design::{Lint, Verdict};
-use file_ports::{Bytes, Memory};
+use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
 use proptest::test_runner::{Config, TestCaseError, TestError, TestRunner};
+use tempfile::TempDir;
 use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 
@@ -21,7 +22,8 @@ ignored! {
     }
 }
 
-const ROOT: &str = "/fuzzed";
+const ROOT: &str = ".";
+const MANIFEST_FILE: &str = "Cargo.toml";
 const MANIFEST: &str = "[package]\nname = \"fuzzed\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
 const FILES: [&str; 3] = ["src/lib.rs", "src/main.rs", "tests/fuzzed.rs"];
 const LEAVES: [&str; 13] = [
@@ -137,22 +139,25 @@ impl Input {
         .boxed()
     }
 
-    fn run(&self) -> Run {
-        let root = Path::new(ROOT);
-        let files: Memory = [
-            (root.join("Cargo.toml"), Bytes::new(self.manifest.clone())),
-            (root.join(self.file), Bytes::new(self.source.clone())),
-        ]
-        .into_iter()
-        .collect();
+    fn placed(&self) -> Result<TempDir, FileFailure> {
+        let root = TempDir::new()?;
+        let source = root.path().join(self.file);
+        source.parent().map(|directory| Disk.create_directories(directory)).transpose()?;
+        Disk.write(&root.path().join(MANIFEST_FILE), Bytes::new(self.manifest.clone()))?;
+        Disk.write(&source, Bytes::new(self.source.clone()))?;
+        Ok(root)
+    }
+
+    fn run(root: &Path) -> Run {
         let mut err = Vec::new();
-        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(&files, Path::new(""), &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(&Disk, root, &mut Vec::new(), &mut err);
         Run { verdict, err }
     }
 
     fn checked(self) -> Result<Run, TestCaseError> {
-        let run = self.run();
-        prop_assert_eq!(&run, &self.run(), "two runs of the runner disagreed");
+        let root = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
+        let run = Input::run(root.path());
+        prop_assert_eq!(&run, &Input::run(root.path()), "two runs of the runner disagreed");
         prop_assert_eq!(
             run.err.is_empty(),
             run.verdict == Verdict::Clean,
