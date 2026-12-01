@@ -2,15 +2,17 @@ Violations
 --- out
 --- err
 free functions are not allowed; make them associated functions or methods:
-src/lib.rs:33: fn tested; make it an associated function or a method
+src/lib.rs:43: fn tested; make it an associated function or a method
+types carry their meaning: no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:19: tuple in a signature or field; values that travel together are a struct
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Switch is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: Refusal is exported but no other crate names it; export it when a user appears
 src/lib.rs:3: Reading is exported but no other crate names it; export it when a user appears
-src/lib.rs:20: Marked is exported but no other crate names it; export it when a user appears
-src/lib.rs:28: Check is exported but no other crate names it; export it when a user appears
+src/lib.rs:30: Marked is exported but no other crate names it; export it when a user appears
+src/lib.rs:38: Check is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
-src/lib.rs:33: test code in src; move it to the package's tests directory and call the public API from there
+src/lib.rs:43: test code in src; move it to the package's tests directory and call the public API from there
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/lib.rs:6: fn is_on -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:7: fn is_off -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
@@ -22,9 +24,10 @@ src/lib.rs:12: fn refusal -> Option<Refusal>; return what the check established 
 src/lib.rs:15: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:15: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:16: then_some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
-src/lib.rs:21: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
-src/lib.rs:29: fn passes -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-src/lib.rs:33: fn tested -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+src/lib.rs:27: fn after -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+src/lib.rs:31: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+src/lib.rs:39: fn passes -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+src/lib.rs:43: fn tested -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 tests/forged.rs:6: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
 tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-test budget: 17 of 50 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+test budget: 17 of 60 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
