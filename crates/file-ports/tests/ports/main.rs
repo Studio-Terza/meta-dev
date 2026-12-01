@@ -23,7 +23,8 @@ impl<Port: Files> Contract<'_, Port> {
 
     fn written_then_read(&self) -> Result<Text, FileFailure> {
         let path = self.at("note.txt");
-        self.files.write(&path, Bytes::from("written"))?;
+        let filed = self.files.write(&path, Bytes::from("written"))?;
+        assert_eq!(filed.size(), self.files.size(&path)?);
         assert_eq!(self.files.read(&path)?, Bytes::from("written"));
         self.files.read_text(&path)
     }
