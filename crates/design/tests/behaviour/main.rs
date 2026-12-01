@@ -306,15 +306,14 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
         (denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
         (Some(0_i32), false, Some(1_i32), true)
     );
-    let settings = Design::fed(home.path(), home.path(), &["--workspace", WORKSPACE, "hook", "--settings"], "")?;
+    Design::fed(home.path(), home.path(), &["--workspace", WORKSPACE, "hook", "--install"], "")?;
+    let settings = fs::read_to_string(home.path().join(WORKSPACE).join(".claude/settings.local.json"))?;
     let user = fs::metadata(home.path())?.uid();
     let linted = ["/nowhere", "."]
         .map(|root| Design::fed(home.path(), Path::new(env!("CARGO_MANIFEST_DIR")), &["lint", root], ""));
     let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
     Passed::all([
-        Passed::when(
-            String::from_utf8(settings.stdout)?.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\"")),
-        ),
+        Passed::when(settings.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\""))),
         Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
     ])
 }

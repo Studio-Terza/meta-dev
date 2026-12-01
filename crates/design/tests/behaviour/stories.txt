@@ -22,18 +22,22 @@ authorship owner 1
 written 2
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 
-## words the cli does not know are refused with the usage, and the hook settings print
+## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
-$ hook stop --settings < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+$ hook stop --install < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
-$ hook --settings < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+$ hook --install < 
+Ok(Settings) ExitCode(unix_exit_status(0)) ""
+$ hook stop < not json
+Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "cannot read the hook input: expected ident at line 1 column 2\n"
+settings:
 {
   "hooks": {
     "Stop": [
@@ -104,9 +108,6 @@ $ hook --settings <
     ]
   }
 }
-Ok(Settings) ExitCode(unix_exit_status(0)) ""
-$ hook stop < not json
-Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "cannot read the hook input: expected ident at line 1 column 2\n"
 
 ## a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read
 $ wait --for 2m30s < 
@@ -128,11 +129,11 @@ $ wait --until 2020-01-01T00:00:00Z <
 waited 0s; the deadline has passed
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --settings) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -756,7 +757,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 queue:
 [[item]]
 
@@ -769,12 +770,6 @@ pull = 13
 
 [[item]]
 pull = 12
-settings:
-{
-  "hooks": {
-    "Stop": []
-  }
-}
 
 ## a red done is sent back with each failed job's log tail, a repeat failure is escalated, and a green between them clears the repeat
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -1317,7 +1312,7 @@ Ok(Released) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -1331,7 +1326,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
@@ -1343,17 +1338,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
@@ -1363,7 +1348,17 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
++60 git worktree list --porcelain in work/main
++60 git status --short in work/wt-open-pr
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
@@ -1374,7 +1369,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 queue:
 [[item]]
 
@@ -1410,14 +1405,10 @@ merged = 12
 path = "work/wt-open-pr"
 held = "unremoved"
 merged = 12
-settings:
-{
-  "hooks": {
-    "Stop": []
-  }
-}
 
-## a merge installs design from merged main and writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs
+## a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs
+$ hook --install < 
+Ok(Settings) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
@@ -1426,7 +1417,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
@@ -1454,12 +1445,12 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the fetch step failed, saying \"fatal: cannot lock ref 'refs/remotes/origin/main'\\n\" (closes when a later merge installs)\n- design not installed after #12 merged: the checkout step failed (closes when a later merge installs)\n- design not installed after #12 merged: the build step failed, saying \"error: could not compile `design`\" (closes when a later merge installs)\n- design not installed after #12 merged: the print step failed (closes when a later merge installs)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the fetch step failed, saying \"fatal: cannot lock ref 'refs/remotes/origin/main'\\n\" (closes when a later merge installs)\n- design not installed after #12 merged: the checkout step failed (closes when a later merge installs)\n- design not installed after #12 merged: the build step failed, saying \"error: could not compile `design`\" (closes when a later merge installs)\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later merge installs)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body -R o/r in work/.meta/agents
 queue:
@@ -1489,13 +1480,75 @@ said = "error: could not compile `design`"
 
 [item.uninstalled]
 merged = 12
-step = "print"
+step = "hooks"
+said = "the workspace settings do not read as JSON, so they are left as they are"
 settings:
 {
   "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook stop",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook subagent-stop",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
-        "matcher": "Agent|SendMessage"
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 30
+          }
+        ]
       }
     ]
   },
@@ -1543,16 +1596,10 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-743
 +120 git worktree remove --force work/.meta/agents/install-743 in work/main
-+120 design --workspace . hook --settings in work
++120 design --workspace . hook --install in work
 queue:
 [[item]]
 spec = "unify#D13b"
-settings:
-{
-  "hooks": {
-    "Stop": []
-  }
-}
 
 ## a merge with no queue named blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
@@ -1563,22 +1610,10 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 git fetch origin main in work/main
 queue:
 
-## workspace settings that do not parse are left as they are and the install is queued
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid -R o/r
-+60 git worktree list --porcelain in work/main
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --settings in work
+## workspace settings that do not parse are left as they are and the hook install fails
+$ hook --install < 
+Err("the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2\n"
 queue:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "settings"
 settings:
 not json
 
