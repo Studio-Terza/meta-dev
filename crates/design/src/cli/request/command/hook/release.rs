@@ -9,7 +9,6 @@ use dispatch_ports::Ran;
 use file_ports::{Filed, Files};
 use grammar::git::Worktrees;
 use invariants::Ignoring;
-use newtype::Wrapping;
 use store_ports::Store;
 use timer_ports::Timeout;
 use toml_ports::Toml;
@@ -171,7 +170,7 @@ impl Landing {
     fn escalated(&self, directory: &Path, pull: PullNumber) -> Vec<Item> {
         let held = |holding: &Holding| {
             let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            Item::kept(worktree, holding.held, pull.into_inner())
+            Item::kept(worktree, holding.held, pull)
         };
         match self {
             Landing::Unmerged => Vec::new(),

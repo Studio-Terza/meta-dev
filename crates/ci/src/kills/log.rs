@@ -2,13 +2,23 @@ use derive::Ours;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::{TestLine, Verdict};
+use newtype::{Deserialize, Newtype, Serialize};
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
-    package: String,
-    binary: String,
-    name: String,
+    package: Package,
+    binary: BinaryName,
+    name: TestName,
 }
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Package(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct BinaryName(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct TestName(String);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -43,11 +53,11 @@ impl Test {
     const GOLDEN: &'static str = "golden";
 
     pub(crate) fn kind(&self) -> Kind {
-        if self.name.contains(Test::GOLDEN) { Kind::Golden } else { Kind::Other }
+        if self.name.0.contains(Test::GOLDEN) { Kind::Golden } else { Kind::Other }
     }
 
     pub(crate) fn binary(&self) -> [&str; 2] {
-        [&self.package, &self.binary]
+        [&self.package.0, &self.binary.0]
     }
 }
 
@@ -76,6 +86,10 @@ impl Reading {
 
 impl Binary {
     fn test(&self, name: &str) -> Test {
-        Test { package: self.package.clone(), binary: self.binary.clone(), name: name.to_owned() }
+        Test {
+            package: Package(self.package.clone()),
+            binary: BinaryName(self.binary.clone()),
+            name: TestName(name.to_owned()),
+        }
     }
 }

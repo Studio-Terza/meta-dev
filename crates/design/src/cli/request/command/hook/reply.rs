@@ -1,7 +1,7 @@
 use console_ports::{Heard, Shown};
 use file_ports::Files;
 use json_ports::{Decode, Fields, Json};
-use newtype::{Ours, Wrapping};
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use store_ports::Store;
 
 use super::super::Ground;
@@ -33,9 +33,15 @@ pub struct Told<'hook> {
 #[derive(Debug, serde::Serialize, Ours)]
 #[serde(rename_all = "lowercase")]
 pub enum Telling {
-    Prompt(String),
-    Message(String),
+    Prompt(Briefing),
+    Message(Briefing),
 }
+
+#[derive(Newtype, Serialize, Debug)]
+pub struct Briefing(String);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Reason<'reply>(&'reply str);
 
 #[derive(Debug)]
 pub enum Reply<'hook> {
@@ -51,7 +57,7 @@ pub enum Reply<'hook> {
 enum Envelope<'reply> {
     Decided {
         decision: Decision,
-        reason: &'reply str,
+        reason: Reason<'reply>,
     },
     Specific {
         #[serde(rename = "hookSpecificOutput")]
@@ -74,7 +80,7 @@ enum Specific<'reply> {
         #[serde(rename = "permissionDecision")]
         decision: Permission,
         #[serde(rename = "permissionDecisionReason")]
-        reason: &'reply str,
+        reason: Reason<'reply>,
     },
     Rewritten {
         #[serde(rename = "hookEventName")]
@@ -86,7 +92,7 @@ enum Specific<'reply> {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "additionalContext")]
-        context: &'reply str,
+        context: Reason<'reply>,
     },
 }
 
@@ -124,15 +130,19 @@ impl Reply<'_> {
     fn envelope(&self) -> Option<Envelope<'_>> {
         match self {
             Reply::Pass(_) => None,
-            Reply::Block { reason } => Some(Envelope::Decided { decision: Decision::Block, reason }),
+            Reply::Block { reason } => Some(Envelope::Decided { decision: Decision::Block, reason: Reason(reason) }),
             Reply::Deny { reason } => Some(Envelope::Specific {
-                output: Specific::Denied { event: HookEvent::PreToolUse, decision: Permission::Deny, reason },
+                output: Specific::Denied {
+                    event: HookEvent::PreToolUse,
+                    decision: Permission::Deny,
+                    reason: Reason(reason),
+                },
             }),
             Reply::Rewrite { input } => {
                 Some(Envelope::Specific { output: Specific::Rewritten { event: HookEvent::PreToolUse, input } })
             }
             Reply::Context { told, .. } => Some(Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: told },
+                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told) },
             }),
         }
     }

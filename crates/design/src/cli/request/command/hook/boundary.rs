@@ -11,7 +11,7 @@ use dispatch_ports::Ran;
 use file_ports::Files;
 use grammar::lines::Lines;
 use json_ports::Json;
-use newtype::Ours;
+use newtype::{Newtype, Ours, Serialize};
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
 use transcript_ports::{Body, SessionId, Uuid};
@@ -55,10 +55,22 @@ enum Tool {
 #[derive(Debug, serde::Serialize, Ours)]
 struct Handler {
     #[serde(rename = "type")]
-    kind: &'static str,
-    command: String,
-    timeout: u32,
+    kind: Handling,
+    command: Command,
+    timeout: Seconds,
 }
+
+#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
+#[serde(rename_all = "lowercase")]
+enum Handling {
+    Command,
+}
+
+#[derive(Newtype, Serialize, Debug)]
+struct Command(String);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Seconds(u32);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Stopping {
@@ -112,7 +124,6 @@ struct Continuing;
 struct Continuation(Option<Continuing>);
 
 impl Settings {
-    const KIND: &'static str = "command";
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
     const IDENTITY: &'static str = "id";
@@ -158,12 +169,12 @@ impl Settings {
 
     fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Path) -> Handler {
         Handler {
-            kind: Settings::KIND,
-            command: format!(
+            kind: Handling::Command,
+            command: Command(format!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
                 harness.display()
-            ),
-            timeout: Settings::seconds(event, matcher),
+            )),
+            timeout: Seconds(Settings::seconds(event, matcher)),
         }
     }
 

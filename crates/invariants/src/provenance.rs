@@ -1,6 +1,4 @@
 use std::collections::BTreeMap;
-use std::num::{NonZeroU32, NonZeroU64};
-use std::path::{Path, PathBuf};
 
 pub trait Provenance {
     type Origin;
@@ -11,16 +9,6 @@ pub enum Ours {}
 
 #[derive(Debug)]
 pub enum Foreign {}
-
-macro_rules! ours {
-    ($($written:ty),+ $(,)?) => {
-        $(impl Provenance for $written {
-            type Origin = Ours;
-        })+
-    };
-}
-
-ours!(str, String, bool, u8, u16, u32, u64, usize, i32, i64, NonZeroU32, NonZeroU64, Path, PathBuf);
 
 impl<Borrowed: Provenance + ?Sized> Provenance for &Borrowed {
     type Origin = Borrowed::Origin;

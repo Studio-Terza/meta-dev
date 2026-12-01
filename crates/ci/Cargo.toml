@@ -25,6 +25,7 @@ file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 timer-ports = { path = "../timer-ports" }

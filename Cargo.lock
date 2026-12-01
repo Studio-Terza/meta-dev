@@ -96,6 +96,7 @@ dependencies = [
  "grammar",
  "invariants",
  "json-ports",
+ "newtype",
  "pipeline",
  "port-core",
  "serde",
