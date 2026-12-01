@@ -9,8 +9,8 @@ use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use port_core::{Calls, Run};
-use proptest::prelude::{any, prop_assert_eq, proptest};
-use proptest::test_runner::{Config, RngSeed};
+use proptest::prelude::{any, prop_assert_eq};
+use proptest::test_runner::{Config, RngSeed, TestRunner};
 use transcript_ports::transcripts_ops::{ReadFrom, Sessions};
 use transcript_ports::{
     Authorship, Body, ClaudeCodeDir, Cursor, Instant, Kind, Line, Read, Record, SessionId, Skipped, Transcripts,
@@ -112,21 +112,24 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     }))
 }
 
-proptest! {
-    #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
-    #[test]
-    fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display(kind in "[a-z]{1,8}-unheard", block in "[a-z]{1,8}_unheard", instant in any::<Instant>(), named in any::<Kind>(), session in any::<SessionId>()) {
+#[test]
+fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
+    let scratch = TempDir::new()?;
+    let cases = ("[a-z]{1,8}-unheard", "[a-z]{1,8}_unheard", any::<Instant>(), any::<Kind>(), any::<SessionId>());
+    let config = Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() };
+    let ran = TestRunner::new(config).run(&cases, |(kind, block, instant, named, session)| {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!("{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n");
-        let scratch = TempDir::new()?;
         let shown = |text: String| Transcript(text).read(scratch.path(), Cursor::default()).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
         prop_assert_eq!(shown(unknown), Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]));
         prop_assert_eq!(shown(blocked), Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()]));
         prop_assert_eq!(Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), Some(instant));
         prop_assert_eq!(Kind::try_new(named.to_string()).ignoring(Ignored::Refused), Some(named));
         prop_assert_eq!(SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), Some(session));
-    }
+        Ok(())
+    });
+    Passed::succeeded(ran)
 }
 
 #[test]
