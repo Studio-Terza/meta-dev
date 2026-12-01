@@ -8,7 +8,7 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::{Place, Source};
-use crate::workspace::{Listed, Package};
+use crate::workspace::{Features, Listing, Package};
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -193,7 +193,7 @@ impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
 impl Fact for TestOnlyFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
-            package.listed(Listed::Features).iter().filter_map(|feature| {
+            Features::listed(package).iter().filter_map(|feature| {
                 NoTestOnlyApi::testing(feature.name()).map(|_word| {
                     Found::at(
                         feature.line(),
