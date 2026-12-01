@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use design_messages::{CommitSha, PullNumber};
-use grammar::Grammar;
-use grammar::git::{MergeCommand, Worktree};
+use grammar::git::Worktree;
+use grammar::shell::Plain;
 use invariants::Ignoring;
 
 use file_ports::Files;
@@ -15,19 +15,29 @@ use crate::cli::request::ignored::Ignored;
 #[derive(Debug, serde::Deserialize)]
 pub struct Used {
     cwd: PathBuf,
-    #[serde(default)]
-    tool_input: Input,
+    #[serde(flatten)]
+    tool: Tool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "tool_name", content = "tool_input")]
+pub enum Tool {
+    Bash(Input),
+    Edit(Edited),
+    MultiEdit(Edited),
+    Write(Edited),
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
-struct Input {
+pub struct Input {
     #[serde(default)]
-    command: Merge,
+    command: Option<String>,
 }
 
-#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "Option<String>")]
-struct Merge(Option<PullNumber>);
+#[derive(Debug, serde::Deserialize)]
+pub struct Edited {
+    file_path: PathBuf,
+}
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Landed {
@@ -56,8 +66,8 @@ pub struct Checkout {
 }
 
 impl Used {
-    pub fn merged(&self) -> Option<PullNumber> {
-        self.tool_input.command.0
+    pub fn tool(&self) -> &Tool {
+        &self.tool
     }
 
     pub fn directory(&self) -> &Path {
@@ -65,9 +75,17 @@ impl Used {
     }
 }
 
-impl From<Option<String>> for Merge {
-    fn from(command: Option<String>) -> Merge {
-        Merge(command.as_deref().and_then(MergeCommand::read).map(|merge| PullNumber::new(merge.pull())))
+impl Input {
+    pub fn merged<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Option<PullNumber> {
+        let command = self.command.as_deref()?;
+        let plain = Plain::read(command).ignoring(Ignored::Unplain)?;
+        plain.merges().iter().find_map(|merged| ground.merged(merged))
+    }
+}
+
+impl AsRef<Path> for Edited {
+    fn as_ref(&self) -> &Path {
+        &self.file_path
     }
 }
 

@@ -1,6 +1,14 @@
 # Texts each grammar reads, keyed by what they are; tests/lexed.txt holds what each reads them as.
 bare = ["abc", "_a-9", "msg:1", "a b", "-a", "", "abc\n"]
 cited = ["process-rebuild#D1", "process-rebuild#D1, process-rebuild#D2", "a#D1,b#D2 c", "none", ""]
+# Spec files: every line opening with D and a digit must be a detail heading.
+specs = [
+    "# p\n\nD1 Keep (owner a): b\nD2 x\nsaid D3 here\nD2 experiments\nDone, and Dx too\n",
+    "D1 a\n\nD13b Levels backtest (labels)",
+    "D7\nD8 b",
+    "D9\tTabbed",
+    "",
+]
 slugs = ["/Users/me/my_repo", "abc123", "a.b é", ""]
 lines = ["", "a\tb\n\nc\r\nd", "\t\tx\t\n"]
 notices = [
@@ -192,4 +200,11 @@ shell = [
     "echo a > $(echo x)",
     "find . -exec rm {}",
     "cat <<A >out\nx\nA\necho $(cd /w && echo b > c)",
+    "gh pr merge 739 --merge -R o/r",
+    "cd /w && gh pr merge -R o/r --squash --match-head-commit c6a8 '743'",
+    "N=12; /opt/bin/gh pr merge --repo=o/r $N",
+    "gh pr merge --auto",
+    "bash -c 'gh pr merge 3' && echo \"$(gh pr merge 4)\"",
+    "ls | xargs gh pr merge",
+    "echo gh pr merge 5; gh pr view 6; gh pr checks merge 7",
 ]

@@ -19,5 +19,8 @@ invariants::ignored! {
         Unhooked => "a workspace settings file that cannot be read, parsed or written keeps its old hooks, and the install is escalated",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the settings are not printed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",
-        Unreported => "a DONE reporter that cannot be written or read names no agent to wake on its merge; the merge still lands",    }
+        Unreported => "a DONE reporter that cannot be written or read names no agent to wake on its merge; the merge still lands",
+        Unplain => "a command that is not plain shell was refused before it ran, so it merged nothing to release",
+        Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so its release is skipped",
+    }
 }

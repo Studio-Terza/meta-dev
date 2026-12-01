@@ -20,8 +20,9 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, Item, Local, Queue};
+use crate::cli::request::{Held, Item, Local, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
+use boundary::Tool;
 pub use boundary::Used;
 use boundary::{Checkout, Landed, State};
 use install::{Installing, Unmade};
@@ -61,6 +62,13 @@ struct Woken {
 }
 
 #[derive(Debug)]
+struct Misread {
+    typed: Typed,
+    path: PathBuf,
+    read: Unread,
+}
+
+#[derive(Debug)]
 struct Holding {
     held: Held,
     worktree: Option<PathBuf>,
@@ -73,7 +81,32 @@ impl Hook for Used {
         tape: &Tape<'_>,
     ) -> Result<Reply<'_>, Failure> {
         let untouched = || Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)));
-        self.merged().map_or_else(untouched, |pull| self.released(pull, ground, tape))
+        match self.tool() {
+            Tool::Bash(input) => input.merged(ground).map_or_else(untouched, |pull| self.released(pull, ground, tape)),
+            Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
+                let path = ground.resolved(edited.as_ref());
+                let reread = ground.written(&path).map(|typed| (typed, ground.reread(&path, typed)));
+                Ok(match reread {
+                    Some((typed, Err(read))) => {
+                        let misread = Misread { typed, path: ground.rendered(&path).to_path_buf(), read };
+                        Reply::Block { reason: misread.to_string() }
+                    }
+                    Some((_, Ok(()))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
+                })
+            }
+        }
+    }
+}
+
+impl fmt::Display for Misread {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Misread { typed, path, read } = self;
+        write!(
+            formatter,
+            "{} does not read as {typed}, so the hooks that read it will fail: {read}\nFix {} until it reads.",
+            path.display(),
+            path.display()
+        )
     }
 }
 
