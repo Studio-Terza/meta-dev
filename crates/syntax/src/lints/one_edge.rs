@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
 use proc_macro2::{Group, TokenStream, TokenTree};
-use quote::ToTokens;
-use syn::{FnArg, ImplItemFn, ItemImpl, Macro, ReturnType, Type};
+use quote::{ToTokens, quote};
+use syn::{FnArg, ImplItemFn, ItemImpl, Macro, Type};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -26,8 +26,7 @@ pub(crate) struct Shape {
     root: Arc<Path>,
     node: String,
     receiver: Receiver,
-    taken: Vec<String>,
-    returned: String,
+    written: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -41,6 +40,7 @@ pub(crate) struct Method {
 #[derive(Debug)]
 struct Impl {
     node: TokenStream,
+    shown: String,
     colour: Option<String>,
 }
 
@@ -96,7 +96,8 @@ impl Impl {
 impl Hooks for OneEdge<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let colour = item.trait_.as_ref().map(|(_, path, _)| path.to_token_stream().to_string());
-        self.impls.push(Impl { node: Impl::bare(&item.self_ty).to_token_stream(), colour });
+        let node = Impl::bare(&item.self_ty).to_token_stream();
+        self.impls.push(Impl { shown: node.to_string(), node, colour });
         Descent::Into
     }
 
@@ -107,20 +108,16 @@ impl Hooks for OneEdge<'_> {
     fn impl_item_fn(&mut self, method: &ImplItemFn) -> Descent {
         let signature = &method.sig;
         let edge = self.impls.last().map(|within| {
-            let typed = signature.inputs.iter().filter_map(|argument| match argument {
-                FnArg::Typed(typed) => Some(within.written(typed.ty.to_token_stream()).to_string()),
+            let taken = signature.inputs.iter().filter_map(|argument| match argument {
+                FnArg::Typed(typed) => Some(&typed.ty),
                 FnArg::Receiver(_) => None,
             });
-            let returned = match &signature.output {
-                ReturnType::Type(_, returned) => within.written(returned.to_token_stream()).to_string(),
-                ReturnType::Default => String::new(),
-            };
+            let output = &signature.output;
             let shape = Shape {
                 root: Arc::clone(self.source.module().crate_root()),
-                node: within.node.to_string(),
+                node: within.shown.clone(),
                 receiver: Receiver::of(signature.inputs.first()),
-                taken: typed.collect(),
-                returned,
+                written: within.written(quote!(#(#taken),* #output)).to_string(),
             };
             let place = Method {
                 colour: within.colour.clone(),
