@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 63 lines are tests, at most 18% may be
+test budget: 0 of 64 lines are tests, at most 18% may be
 --- err
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Kind is exported but no other crate names it; export it when a user appears
@@ -15,11 +15,12 @@ src/lib.rs:21: ONE is exported but no other crate names it; export it when a use
 src/lib.rs:22: ACROSS is exported but no other crate names it; export it when a user appears
 src/lib.rs:23: VALUES is exported but no other crate names it; export it when a user appears
 src/lib.rs:24: IMPORTED is exported but no other crate names it; export it when a user appears
+src/lib.rs:25: CALLED is exported but no other crate names it; export it when a user appears
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
-src/lib.rs:34: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
-src/lib.rs:36: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+src/lib.rs:35: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+src/lib.rs:37: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum:
 src/lib.rs:16: Kind's variants are listed by hand in a constant; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
 src/lib.rs:17: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
 src/lib.rs:18: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
-src/lib.rs:28: Kind's variants are mapped to literals by a hand-kept match; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
+src/lib.rs:29: Kind's variants are mapped to literals by a hand-kept match; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum

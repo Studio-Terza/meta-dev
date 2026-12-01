@@ -1,0 +1,8 @@
+Violations
+--- out
+--- err
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Named is exported but no other crate names it; export it when a user appears
+tests go through public APIs:
+tests/through.rs:2: test file includes a module from src with #[path]; call the public API instead
+test budget: 2 of 6 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

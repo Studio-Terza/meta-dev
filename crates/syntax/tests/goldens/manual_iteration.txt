@@ -1,10 +1,11 @@
 Violations
 --- out
-test budget: 0 of 30 lines are tests, at most 18% may be
+test budget: 0 of 37 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/accumulating.rs:1: fn f; make it an associated function or a method
 src/counter.rs:1: fn f; make it an associated function or a method
+src/diverging.rs:1: fn f; make it an associated function or a method
 src/filtered.rs:1: fn f; make it an associated function or a method
 src/mutable.rs:1: fn f; make it an associated function or a method
 src/working.rs:1: fn f; make it an associated function or a method
@@ -14,6 +15,7 @@ src/filtered.rs:1: fn f; give the collection a type that owns its rules
 control flow is an expression; every branch yields the value the function returns:
 src/accumulating.rs:2: for loop; drive the iterator with combinators, const fns excepted
 src/counter.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/diverging.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/filtered.rs:2: for loop; drive the iterator with combinators, const fns excepted
 src/filtered.rs:3: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 src/working.rs:2: for loop; drive the iterator with combinators, const fns excepted
@@ -27,3 +29,4 @@ src/lib.rs:2: accumulating is exported but no other crate names it; export it wh
 src/lib.rs:3: filtered is exported but no other crate names it; export it when a user appears
 src/lib.rs:4: counter is exported but no other crate names it; export it when a user appears
 src/lib.rs:5: working is exported but no other crate names it; export it when a user appears
+src/lib.rs:6: diverging is exported but no other crate names it; export it when a user appears
