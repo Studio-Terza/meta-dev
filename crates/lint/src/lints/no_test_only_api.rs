@@ -30,7 +30,7 @@ enum Hidden {
 
 impl Hidden {
     fn of(attributes: &[Attribute]) -> Option<Hidden> {
-        let gated = Gate::of(attributes).entered().xor(Some(())).map(|()| Hidden::GatedOnTest);
+        let gated = Gate::of(attributes).skipped().map(|_skipped| Hidden::GatedOnTest);
         gated.or_else(|| attributes.iter().find_map(Hidden::hiding))
     }
 
@@ -65,15 +65,12 @@ impl NoTestOnlyApi<'_> {
     const FEATURE: &'static str = "feature";
     const FEATURE_FIX: &'static str = "remove the feature and test through the API every build has";
 
-    fn testing(feature: &str) -> Option<()> {
+    fn testing(feature: &str) -> Option<String> {
         let letters: Vec<char> = feature.chars().collect();
-        letters
-            .chunk_by(|left, right| left.is_alphanumeric() == right.is_alphanumeric())
-            .any(|word| {
-                let spelled: String = word.iter().collect();
-                NoTestOnlyApi::TEST_WORDS.contains(&spelled.as_str())
-            })
-            .then_some(())
+        letters.chunk_by(|left, right| left.is_alphanumeric() == right.is_alphanumeric()).find_map(|word| {
+            let spelled: String = word.iter().collect();
+            NoTestOnlyApi::TEST_WORDS.contains(&spelled.as_str()).then_some(spelled)
+        })
     }
 
     fn features(tokens: TokenStream) -> Vec<Found> {
@@ -83,7 +80,7 @@ impl NoTestOnlyApi<'_> {
                 match Lit::new(value.clone()) {
                     Lit::Str(feature) => {
                         let name = feature.value();
-                        NoTestOnlyApi::testing(&name).map(|()| {
+                        NoTestOnlyApi::testing(&name).map(|_word| {
                             Found::spanned(key.span(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
                         })
                     }
@@ -99,15 +96,15 @@ impl NoTestOnlyApi<'_> {
         keyed.chain(nested.flatten()).collect()
     }
 
-    fn shown(&self) -> Option<()> {
+    fn shown(&self) -> Option<&Source> {
         let open = self.gates.iter().all(|gate| *gate == Gate::Entered);
-        (open && self.source.place() == Place::Shipped).then_some(())
+        Some(self.source).filter(|source| open && source.place() == Place::Shipped)
     }
 
     fn hidden(&mut self, attributes: &[Attribute], enclosing: Option<Hidden>, visibility: &Visibility) {
         let found = self
             .shown()
-            .and_then(|()| Hidden::of(attributes).or(enclosing))
+            .and_then(|_shown| Hidden::of(attributes).or(enclosing))
             .and_then(|hidden| hidden.found(visibility));
         self.found.extend(found);
     }
@@ -197,7 +194,7 @@ impl Fact for TestOnlyFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
             package.features().iter().filter_map(|feature| {
-                NoTestOnlyApi::testing(feature.name()).map(|()| {
+                NoTestOnlyApi::testing(feature.name()).map(|_word| {
                     Found::at(
                         feature.line(),
                         format_args!("test feature {}", feature.name()),

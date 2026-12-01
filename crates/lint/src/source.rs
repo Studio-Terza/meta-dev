@@ -16,6 +16,12 @@ pub(crate) enum Place {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ported {
+    Package,
+    Module,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reach {
     Exported,
     Internal,
@@ -76,8 +82,8 @@ impl Reach {
         }
     }
 
-    pub(crate) fn exported(self) -> Option<()> {
-        (self == Reach::Exported).then_some(())
+    pub(crate) fn exported(self) -> Option<Reach> {
+        Some(self).filter(|reach| *reach == Reach::Exported)
     }
 }
 
@@ -156,9 +162,9 @@ impl Source {
         }
     }
 
-    pub(crate) fn binary_root(&self) -> Option<()> {
+    pub(crate) fn binary_root(&self) -> Option<&Path> {
         let main = self.real.file_name().filter(|name| *name == Source::MAIN);
-        main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| ())
+        main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real)
     }
 
     pub(crate) fn own_crate(&self) -> Option<String> {
@@ -166,10 +172,10 @@ impl Source {
     }
 
     pub(crate) fn exporting(&self) -> Option<String> {
-        self.module.reach.exported().and_then(|()| self.own_crate())
+        self.module.reach.exported().and_then(|_exported| self.own_crate())
     }
 
-    pub(crate) fn ported(&self) -> Option<()> {
+    pub(crate) fn ported(&self) -> Option<Ported> {
         let last_word = self
             .package
             .name()
@@ -180,6 +186,6 @@ impl Source {
             .flat_map(char::to_lowercase);
         let named = self.place() == Place::Shipped && last_word.eq(Source::PORTS.chars().rev());
         let module = self.module.names.iter().any(|segment| segment == Source::PORTS);
-        (named || module).then_some(())
+        named.then_some(Ported::Package).or_else(|| module.then_some(Ported::Module))
     }
 }

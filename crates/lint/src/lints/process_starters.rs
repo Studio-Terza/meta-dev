@@ -5,7 +5,7 @@ use syn::{ItemMod, ItemUse, Macro, Path};
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Lint, Reads};
-use crate::source::Source;
+use crate::source::{Ported, Source};
 use crate::use_leaf::UseLeaf;
 
 #[derive(Debug)]
@@ -16,7 +16,7 @@ pub(crate) struct ProcessStarters {
 
 #[derive(Debug, Default)]
 struct Module {
-    ported: Option<()>,
+    ported: Option<Ported>,
     imports: Vec<Bound>,
     spelled: Vec<Spelled>,
 }
@@ -49,7 +49,7 @@ impl ProcessStarters {
     const STD: &'static str = "std";
     const OWN: &'static str = "self";
 
-    fn scanning(ported: Option<()>) -> ProcessStarters {
+    fn scanning(ported: Option<Ported>) -> ProcessStarters {
         ProcessStarters { modules: vec![Module { ported, ..Module::default() }], open: vec![0] }
     }
 
@@ -72,18 +72,18 @@ impl ProcessStarters {
 
 impl Spelled {
     fn started(&self, imports: &[Bound]) -> Option<usize> {
-        let (last, rest) = self.segments.split_last()?;
-        (last == ProcessStarters::NEW).then_some(())?;
+        let (_new, rest) = self.segments.split_last().filter(|(last, _)| *last == ProcessStarters::NEW)?;
         let (owner, ahead) = rest.split_last()?;
-        let imported = imports.contains(&Bound::Command(owner.clone())).then_some(());
+        let command = Bound::Command(owner.clone());
+        let imported = imports.iter().find(|bound| **bound == command).map(|_bound| self.line);
         let qualified = ahead
             .last()
             .filter(|_| owner == ProcessStarters::COMMAND)
             .filter(|module| {
                 *module == ProcessStarters::PROCESS || imports.contains(&Bound::Process((*module).clone()))
             })
-            .map(|_| ());
-        imported.or(qualified).map(|()| self.line)
+            .map(|_module| self.line);
+        imported.or(qualified)
     }
 }
 
@@ -99,14 +99,14 @@ impl Bound {
     }
 
     fn named(parent: &str, original: &str, bound: String) -> Option<Bound> {
-        let in_process = (parent == ProcessStarters::PROCESS).then_some(());
-        let command = in_process.filter(|()| original == ProcessStarters::COMMAND);
-        let itself = in_process.filter(|()| original == ProcessStarters::OWN);
-        let from_std = (parent == ProcessStarters::STD && original == ProcessStarters::PROCESS).then_some(());
+        let in_process = parent == ProcessStarters::PROCESS;
+        let itself = in_process && original == ProcessStarters::OWN;
+        let from_std = parent == ProcessStarters::STD && original == ProcessStarters::PROCESS;
         let module_name =
             if bound == ProcessStarters::OWN { ProcessStarters::PROCESS.to_owned() } else { bound.clone() };
-        let module = itself.or(from_std).map(|()| Bound::Process(module_name));
-        command.map(|()| Bound::Command(bound)).or(module)
+        let module = (itself || from_std).then_some(Bound::Process(module_name));
+        let command = (in_process && original == ProcessStarters::COMMAND).then_some(Bound::Command(bound));
+        command.or(module)
     }
 }
 
@@ -125,11 +125,8 @@ impl Run {
                 Run { found: found.into_iter().chain(Run::scanned(group.stream())).collect(), ..Run::default() }
             }
             TokenTree::Ident(ident) => {
-                let joined = self.segments.first().map_or(Some(()), |_| (self.colons == Run::SEPARATOR).then_some(()));
-                let run = match joined {
-                    Some(()) => self,
-                    None => self.ended(),
-                };
+                let joined = self.segments.is_empty() || self.colons == Run::SEPARATOR;
+                let run = if joined { self } else { self.ended() };
                 Run {
                     line: run.line.or(Some(ident.span().start().line)),
                     segments: run.segments.into_iter().chain([ident.to_string()]).collect(),
@@ -152,7 +149,7 @@ impl Run {
 
 impl Hooks for ProcessStarters {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let named = (module.ident == ProcessStarters::PORTS).then_some(());
+        let named = (module.ident == ProcessStarters::PORTS).then_some(Ported::Module);
         let ported = named.or(self.current().and_then(|enclosing| enclosing.ported));
         self.open.push(self.modules.len());
         self.modules.push(Module { ported, ..Module::default() });

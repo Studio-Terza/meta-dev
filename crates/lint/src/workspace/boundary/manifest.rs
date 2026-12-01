@@ -15,7 +15,7 @@ struct Members {
 #[derive(Debug)]
 pub(crate) struct Manifest {
     directory: PathBuf,
-    packaged: Option<()>,
+    packaged: Option<PathBuf>,
     members: Option<Members>,
     depends: Vec<PathBuf>,
 }
@@ -34,13 +34,16 @@ impl Members {
         Members { listed: names("members"), excluded: names("exclude") }
     }
 
-    fn admits(&self, relative: &Path) -> Option<()> {
-        let matched =
-            |patterns: &[String]| patterns.iter().any(|pattern| Members::matches(pattern, relative).is_some());
-        (matched(&self.listed) && !matched(&self.excluded)).then_some(())
+    fn admits(&self, relative: &Path) -> Option<&String> {
+        let excluded = Members::matching(&self.excluded, relative);
+        Members::matching(&self.listed, relative).filter(|_| excluded.is_none())
     }
 
-    fn matches(pattern: &str, relative: &Path) -> Option<()> {
+    fn matching<'list>(patterns: &'list [String], relative: &Path) -> Option<&'list String> {
+        patterns.iter().find(|pattern| Members::matches(pattern, relative).is_some())
+    }
+
+    fn matches<'pattern>(pattern: &'pattern str, relative: &Path) -> Option<&'pattern str> {
         let wanted: Vec<Component<'_>> =
             Path::new(pattern).components().filter(|part| matches!(part, Component::Normal(_))).collect();
         let found: Vec<Component<'_>> = relative.components().collect();
@@ -49,18 +52,19 @@ impl Members {
             let spelled: Vec<char> = part.as_os_str().to_string_lossy().chars().collect();
             Members::fits(&letters, &spelled).is_some()
         });
-        (wanted.len() == found.len() && fitting).then_some(())
+        (wanted.len() == found.len() && fitting).then_some(pattern)
     }
 
-    fn fits(pattern: &[char], text: &[char]) -> Option<()> {
-        match pattern.split_first() {
-            None => text.is_empty().then_some(()),
+    fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
+        let fitted = match pattern.split_first() {
+            None => Some(text).filter(|rest| rest.is_empty()),
             Some((&Members::ANY, rest)) => Members::fits(rest, text).or_else(|| Members::fits(pattern, text.get(1..)?)),
             Some((letter, rest)) => {
                 let (first, tail) = text.split_first()?;
-                (first == letter).then_some(()).and_then(|()| Members::fits(rest, tail))
+                Some(first).filter(|found| *found == letter).and_then(|_| Members::fits(rest, tail))
             }
-        }
+        };
+        fitted.map(|_| text)
     }
 }
 
@@ -78,7 +82,8 @@ impl Manifest {
             .filter_map(|path| path.get_ref().as_str())
             .map(|path| Tree::lexical(&directory.join(path)))
             .collect();
-        Manifest { packaged: table.get("package").map(|_| ()), members: workspace.map(Members::of), depends, directory }
+        let packaged = table.get("package").map(|_| directory.clone());
+        Manifest { packaged, members: workspace.map(Members::of), depends, directory }
     }
 
     pub(crate) fn admitted(manifests: &[Manifest]) -> BTreeSet<PathBuf> {
@@ -112,7 +117,8 @@ impl Manifest {
             })
             .map(|manifest| manifest.directory.clone())
             .collect();
-        let packaged = |path: &PathBuf| by_directory.get(path.as_path()).and_then(|manifest| manifest.packaged);
+        let packaged =
+            |path: &PathBuf| by_directory.get(path.as_path()).and_then(|manifest| manifest.packaged.as_ref());
         let widened = iter::successors(Some(listed), |known| {
             let users = known.iter().filter_map(|path| by_directory.get(path.as_path())).chain([&self]);
             let depended: BTreeSet<PathBuf> = users

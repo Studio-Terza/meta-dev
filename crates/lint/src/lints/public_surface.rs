@@ -88,9 +88,9 @@ impl Reader {
         }
     }
 
-    fn counts(self, class: Reader) -> Option<()> {
+    fn counts(self, class: Reader) -> Option<Reader> {
         let read = class != Reader::Neither && (self == class || self == Reader::Own);
-        read.then_some(())
+        read.then_some(self)
     }
 }
 
@@ -120,10 +120,10 @@ impl PublicSurface<'_> {
         items
             .iter()
             .flat_map(|item| match item {
-                Item::Use(used) => PublicSurface::shown(&used.vis).map_or_default(|()| {
+                Item::Use(used) => PublicSurface::shown(&used.vis).map_or_default(|_exported| {
                     UseLeaf::of_tree(&used.tree).into_iter().filter_map(|leaf| leaf.end().bound().cloned()).collect()
                 }),
-                Item::Mod(module) => PublicSurface::shown(&module.vis).map_or_default(|()| {
+                Item::Mod(module) => PublicSurface::shown(&module.vis).map_or_default(|_exported| {
                     let inner = module.content.as_ref().map_or_default(|(_, inner)| PublicSurface::exported(inner));
                     [module.ident.clone()].into_iter().chain(inner).collect()
                 }),
@@ -145,7 +145,7 @@ impl PublicSurface<'_> {
     }
 
     fn named(visibility: &Visibility, ident: &Ident) -> Vec<Ident> {
-        PublicSurface::shown(visibility).map_or_default(|()| vec![ident.clone()])
+        PublicSurface::shown(visibility).map_or_default(|_exported| vec![ident.clone()])
     }
 
     fn derived(attributes: &[Attribute]) -> Option<Ident> {
@@ -155,7 +155,7 @@ impl PublicSurface<'_> {
         named.first().and_then(|first| first.path().get_ident().cloned())
     }
 
-    fn shown(visibility: &Visibility) -> Option<()> {
+    fn shown(visibility: &Visibility) -> Option<Reach> {
         Reach::of(visibility).exported()
     }
 
@@ -191,7 +191,7 @@ impl PublicSurface<'_> {
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: &syn::File) -> Descent {
         self.source.exporting().map_or_default(|crate_name| self.exports(&crate_name, &file.items));
-        Descent::from((self.reader != Reader::Neither).then_some(()))
+        Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
 
     fn item_use(&mut self, item: &ItemUse) -> Descent {
@@ -372,7 +372,7 @@ impl Fact for SurfaceFacts {
             .iter()
             .filter_map(|(crate_name, reached, reader)| {
                 let read = classes.get(crate_name).and_then(|class| reader.counts(*class));
-                read.map(|()| (*crate_name, *reached))
+                read.map(|_reader| (*crate_name, *reached))
             })
             .collect();
         let named: Edges<&str, &str> = Edges::total(counted.iter().filter_map(|(crate_name, reached)| match reached {

@@ -58,7 +58,7 @@ src/lib.rs:114: test code in src; move it to the package's tests directory and c
 shipped code has no test-only API:
 src/lib.rs:90: visible item gated on test; remove the gate and test through the real public API
 src/lib.rs:115: visible item gated on test; remove the gate and test through the real public API
-a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option of a failure:
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/lib.rs:115: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:123: fn inner_flag -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:150: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type

@@ -101,7 +101,7 @@ struct Stop {
 #[derive(Debug)]
 enum Drained {
     Unread(String),
-    Read { file: Rooted, queue: Queue, changed: Option<()>, shown: Option<String> },
+    Read { file: Rooted, queue: Queue, changed_from: Option<Queue>, shown: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,8 +280,8 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         self.ground.store().write(Overran::from(fresh.clone())).ignoring(Ignored::Unanswered);
         let shown = queue.and_then(|drained| match drained {
             Drained::Unread(said) => Some(said),
-            Drained::Read { file, queue: kept, changed, shown } => {
-                changed.map(|()| self.ground.queued(&file, &kept).ignoring(Ignored::Unrewritten));
+            Drained::Read { file, queue: kept, changed_from, shown } => {
+                changed_from.map(|_before| self.ground.queued(&file, &kept).ignoring(Ignored::Unrewritten));
                 shown
             }
         });
@@ -313,13 +313,13 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         };
         let landed = listed.unwrap_or_default();
         let drained = queue.clone().drained(&landed, |path| self.ground.kind(path));
-        let changed = (drained != *queue).then_some(());
+        let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground: self.ground, specs: local.specs(), owners };
         let shown = drained
             .items()
             .first()
             .map(|_open| Queued { queue: &drained, landed: &landed, naming: &naming }.to_string());
-        Ok(Drained::Read { file: file.clone(), queue: drained, changed, shown })
+        Ok(Drained::Read { file: file.clone(), queue: drained, changed_from, shown })
     }
 }
 

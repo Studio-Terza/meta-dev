@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use invariants::Ignoring;
-use proc_macro2::{Group, TokenStream, TokenTree};
+use proc_macro2::{Group, Punct, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
@@ -15,22 +15,27 @@ pub(crate) struct Expansion(Vec<Stmt>);
 
 impl Expansion {
     const DOLLAR: char = '$';
+    const RULES: &'static str = "macro_rules";
     const REPEATS: [char; 3] = ['*', '+', '?'];
 
     pub(crate) fn of(invocation: &Macro) -> Expansion {
         let bodies = Expansion::defining(invocation)
-            .map_or_else(|| vec![invocation.tokens.clone()], |()| Expansion::transcribers(invocation.tokens.clone()));
+            .map_or_else(|| vec![invocation.tokens.clone()], |rules| Expansion::transcribers(rules.tokens.clone()));
         Expansion(bodies.into_iter().flat_map(Expansion::statements).collect())
     }
 
     pub(crate) fn substituted(invocation: &Macro) -> Expansion {
         let bodies =
-            Expansion::defining(invocation).map_or_default(|()| Expansion::transcribers(invocation.tokens.clone()));
+            Expansion::defining(invocation).map_or_default(|rules| Expansion::transcribers(rules.tokens.clone()));
         Expansion(bodies.into_iter().map(Expansion::unvaried).flat_map(Expansion::statements).collect())
     }
 
-    pub(crate) fn defining(invocation: &Macro) -> Option<()> {
-        invocation.path.is_ident("macro_rules").then_some(())
+    pub(crate) fn defining(invocation: &Macro) -> Option<&Macro> {
+        Some(invocation).filter(|rules| rules.path.is_ident(Expansion::RULES))
+    }
+
+    pub(crate) fn calling(invocation: &Macro) -> Option<&Macro> {
+        Some(invocation).filter(|call| !call.path.is_ident(Expansion::RULES))
     }
 
     pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
@@ -76,14 +81,14 @@ impl Expansion {
         match tree {
             TokenTree::Group(group) => repeated.map_or_else(
                 || vec![TokenTree::Group(Group::new(group.delimiter(), Expansion::unvaried(group.stream())))],
-                |()| Expansion::unvaried(group.stream()).into_iter().collect(),
+                |_dollar| Expansion::unvaried(group.stream()).into_iter().collect(),
             ),
             TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => vec![tree.clone()],
         }
     }
 
     fn dropped(trees: &[TokenTree]) -> BTreeSet<usize> {
-        let dollars = trees.iter().enumerate().filter_map(|(at, tree)| Expansion::dollar(tree).map(|()| at));
+        let dollars = trees.iter().enumerate().filter_map(|(at, tree)| Expansion::dollar(tree).map(|_dollar| at));
         dollars
             .flat_map(|at| {
                 let repeated = trees.get(at + 1).and_then(|next| match next {
@@ -104,9 +109,9 @@ impl Expansion {
         })
     }
 
-    fn dollar(tree: &TokenTree) -> Option<()> {
+    fn dollar(tree: &TokenTree) -> Option<&Punct> {
         match tree {
-            TokenTree::Punct(mark) => (mark.as_char() == Expansion::DOLLAR).then_some(()),
+            TokenTree::Punct(mark) => Some(mark).filter(|dollar| dollar.as_char() == Expansion::DOLLAR),
             TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) => None,
         }
     }

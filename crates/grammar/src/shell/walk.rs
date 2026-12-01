@@ -308,7 +308,7 @@ impl Found {
     fn cd(arguments: &[&Word], assigned: &[Assigned]) -> Found {
         let target = Found::paths(arguments).next().map(|word| Target::of(word, assigned));
         let changed = target.map_or(Changed::Unknown, |step| match step.opaque() {
-            Some(()) => Changed::Unknown,
+            Some(_opaque) => Changed::Unknown,
             None => Changed::To(step),
         });
         Found { changed: Some(changed), ..Found::default() }
