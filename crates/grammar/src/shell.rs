@@ -9,6 +9,12 @@ use std::path::Path;
 pub struct Plain {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
+    merges: Vec<Merged>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Merged {
+    pull: Option<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,6 +128,18 @@ impl Plain {
     #[must_use]
     pub fn edits(&self) -> &[Edited] {
         &self.edits
+    }
+
+    #[must_use]
+    pub fn merges(&self) -> &[Merged] {
+        &self.merges
+    }
+}
+
+impl Merged {
+    #[must_use]
+    pub fn pull(&self) -> Option<&Target> {
+        self.pull.as_ref()
     }
 }
 

@@ -4,6 +4,7 @@ use std::num::NonZeroU32;
 use invariants::Ignoring;
 use logos::Logos;
 
+use crate::lines::Lines;
 use crate::{Grammar, Unlexed, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,24 @@ enum Mark<'text> {
 enum Listed<'text> {
     #[regex("[a-z0-9-]+#D[0-9]+", |lexer| lexer.slice())]
     Cite(&'text str),
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Opening {
+    #[regex("D[0-9][^ \t]*")]
+    Detail,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spec {
+    headings: Vec<Heading>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("line {line}: `{opening}` opens a spec detail, but the line is not D<number>, a space and the detail's title")]
+pub struct Unheaded {
+    line: usize,
+    opening: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,10 +116,20 @@ impl Grammar<'_> for Heading {
     }
 }
 
-impl Heading {
+impl Spec {
+    pub fn read(text: &str) -> Result<Spec, Unheaded> {
+        let headings = Lines::from(text).into_iter().enumerate().filter_map(|(at, line)| {
+            let mut lexer = Opening::lexer(&line);
+            let opened = lexer.next() == Some(Ok(Opening::Detail));
+            let opening = lexer.slice().to_owned();
+            opened.then(|| Heading::read(&line).ok_or(Unheaded { line: at + 1, opening }))
+        });
+        Ok(Spec { headings: headings.collect::<Result<_, Unheaded>>()? })
+    }
+
     #[must_use]
-    pub fn detail(&self) -> NonZeroU32 {
-        self.detail
+    pub fn heading(&self, detail: NonZeroU32) -> Option<&Heading> {
+        self.headings.iter().find(|heading| heading.detail == detail)
     }
 }
 

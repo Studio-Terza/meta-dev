@@ -1,10 +1,11 @@
+use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use grammar::Grammar;
 use grammar::repository::RepositoryName;
 use invariants::Ignoring;
-use toml_ports::Toml;
+use toml_ports::{Toml, TomlFailure};
 
 use super::ignored::Ignored;
 
@@ -32,7 +33,11 @@ pub struct Unrepositoried;
 
 impl Local {
     pub fn written(text: &str) -> Local {
-        Toml::read(text).ignoring(Ignored::Unconfigured).unwrap_or_default()
+        Local::read(text).ignoring(Ignored::Unconfigured).unwrap_or_default()
+    }
+
+    pub fn read(text: &str) -> Result<Local, TomlFailure> {
+        Toml::read(text)
     }
 
     pub fn repository(&self) -> Option<&Repository> {
@@ -88,5 +93,9 @@ impl Rooted {
 
     pub fn spec(&self, project: &str) -> PathBuf {
         self.0.join(project).with_extension(Rooted::SPEC)
+    }
+
+    pub fn project(file: &Path) -> Option<&OsStr> {
+        file.extension().filter(|extension| *extension == Rooted::SPEC).and_then(|_extension| file.file_stem())
     }
 }

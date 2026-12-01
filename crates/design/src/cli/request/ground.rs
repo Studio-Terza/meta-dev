@@ -1,11 +1,13 @@
 use std::ffi::{OsStr, OsString};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use console_ports::{Environment, Variables};
+use design_messages::PullNumber;
 use file_ports::{Bytes, Directory, Filed, Files, Kind};
 use grammar::Grammar;
-use grammar::detail::{Cited, Heading};
-use grammar::lines::Lines;
+use grammar::detail::{Cited, Heading, Spec};
+use grammar::shell::{Merged, Target};
 use grammar::spec_line::Attachment;
 use invariants::Ignoring;
 use port_core::{Port, Run};
@@ -17,6 +19,7 @@ use super::ignored::Ignored;
 use super::local::{Local, Rooted};
 use super::projects::{Kept, Located};
 use super::queue::Queue;
+use super::typed::{Typed, Unread};
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
@@ -75,10 +78,32 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         let written = spec.to_string();
         let cited = Cited::read(&written)?;
         let text = self.files.read_text(&self.resolved(&specs.spec(cited.project()))).ignoring(Ignored::Untitled)?;
-        Lines::from(text.as_ref())
-            .into_iter()
-            .filter_map(|line| Heading::read(&line))
-            .find(|heading| heading.detail() == cited.detail())
+        Spec::read(text.as_ref()).ignoring(Ignored::Untitled)?.heading(cited.detail()).cloned()
+    }
+
+    pub fn written(&self, path: &Path) -> Option<Typed> {
+        let file = self.resolved(path);
+        let local = self.local();
+        let queue = local.queue().map(|queue| self.resolved(queue.as_ref()));
+        let specs = local.specs().map(|specs| self.resolved(specs.as_ref()));
+        let spec =
+            specs.filter(|folder| file.parent() == Some(folder.as_path())).and_then(|_folder| Rooted::project(&file));
+        if file == self.configuration() {
+            Some(Typed::Local)
+        } else if queue.as_ref() == Some(&file) {
+            Some(Typed::Queue)
+        } else {
+            spec.map(|_project| Typed::Spec)
+        }
+    }
+
+    pub fn reread(&self, path: &Path, typed: Typed) -> Result<Typed, Unread> {
+        let text = self.files.read_text(&self.resolved(path)).map_err(Unread::Unreadable)?;
+        match typed {
+            Typed::Local => Local::read(text.as_ref()).map(|_local| typed).map_err(Unread::Toml),
+            Typed::Queue => Toml::read::<Queue>(text.as_ref()).map(|_queue| typed).map_err(Unread::Toml),
+            Typed::Spec => Spec::read(text.as_ref()).map(|_spec| typed).map_err(Unread::Spec),
+        }
     }
 
     pub fn workspace(&self) -> &Path {
@@ -106,8 +131,21 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     }
 
     pub fn local(&self) -> Local {
-        let text = self.files.read_text(&self.located.kept(Kept::Local)).ignoring(Ignored::Unconfigured);
+        let text = self.files.read_text(&self.configuration()).ignoring(Ignored::Unconfigured);
         text.map_or_default(|read| Local::written(read.as_ref()))
+    }
+
+    pub fn configuration(&self) -> PathBuf {
+        self.located.kept(Kept::Local)
+    }
+
+    pub fn expanded(&self, target: &Target) -> Option<String> {
+        target.resolved(|name| self.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned)))
+    }
+
+    pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
+        let written = self.expanded(merged.pull()?)?;
+        written.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn transcripts(&self) -> Port<'run, ClaudeCodeDir<F>>

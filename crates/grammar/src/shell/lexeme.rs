@@ -172,6 +172,8 @@ pub(super) enum Spelling {
     Tee,
     #[regex(r"([^/\x00]*/)*mv", allow_greedy = true)]
     Mv,
+    #[regex(r"([^/\x00]*/)*gh", allow_greedy = true)]
+    Gh,
     #[token("cd")]
     #[token("pushd")]
     Cd,
@@ -222,6 +224,28 @@ pub(super) enum Argued {
     #[regex(r"-[A-Za-z]*c[A-Za-z]*", priority = 3)]
     Script,
     #[regex(r"[-+][^\x00]*", allow_greedy = true, priority = 1)]
+    Flag,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Merging {
+    #[token("pr")]
+    Pr,
+    #[token("merge")]
+    Merge,
+    #[token("-A")]
+    #[token("-b")]
+    #[token("-F")]
+    #[token("-t")]
+    #[token("-R")]
+    #[token("--author-email")]
+    #[token("--body")]
+    #[token("--body-file")]
+    #[token("--subject")]
+    #[token("--repo")]
+    #[token("--match-head-commit")]
+    Valued,
+    #[regex(r"-[^\x00]*", allow_greedy = true, priority = 1)]
     Flag,
 }
 
