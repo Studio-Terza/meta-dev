@@ -64,3 +64,5 @@ src/lib.rs:123: fn inner_flag -> bool; return what the check established or a re
 src/lib.rs:150: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/lib.rs:120: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
+one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:37: Flow has 2 edges of one shape: inherent gated at src/lib.rs:37, inherent hidden at src/lib.rs:85; keep one method per shape: merge them, or name what differs in a type or a trait
