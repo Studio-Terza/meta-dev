@@ -1,0 +1,1494 @@
+[[smell]]
+owner = "529d3b1a-a212-4d58-8f9e-dd409b70308d"
+words = "this smells like tests duping prod flow"
+path = "crates/syntax/tests/lints.rs"
+item = "the_workspace_the_lint_lives_in_passes_it"
+fixed = 752
+
+[[smell]]
+owner = "fde34450-9dcb-4082-97d5-6e75c673e0e5"
+words = "we're plagued everywhere with vacuous tests"
+path = "crates/ci/src/kills/report.rs"
+item = "Report"
+
+[[smell]]
+owner = "1de87524-f124-4f05-b183-c79fd2d73680"
+words = "we don't write vacuous tests"
+path = "crates/ci/src/kills/report.rs"
+item = "Row"
+
+[[smell]]
+owner = "1de87524-f124-4f05-b183-c79fd2d73680"
+words = "a test that never kills a mutant oughtn't exist"
+path = "crates/ci/src/kills/report.rs"
+item = "killed"
+
+[[smell]]
+owner = "38a36843-fceb-4eff-82bd-8e3c7a52b886"
+words = "\"pinning\" tests are conceptually terrible"
+path = "crates/ci/src/kills/report.rs"
+item = "pinning"
+
+[[smell]]
+owner = "38a36843-fceb-4eff-82bd-8e3c7a52b886"
+words = "it's bloat"
+path = "crates/ci/src/kills/report.rs"
+item = "pinning"
+
+[[smell]]
+owner = "f5e4d4b5-7afb-4160-b7a9-ba471e88f5f9"
+words = "pinning tests are like the most useless shit"
+path = "crates/ci/src/kills/report.rs"
+item = "pinning"
+
+[[smell]]
+owner = "d088c6d4-0e8c-4d39-b245-650292d65fda"
+words = "agents usually write tautological tests"
+path = "crates/ci/src/kills/report.rs"
+item = "tautological"
+
+[[smell]]
+owner = "feaf15bb-f756-4951-9479-d981def57ac3"
+words = "our cap system is too coarse"
+path = "crates/ci/src/limits.rs"
+item = "Limits"
+
+[[smell]]
+owner = "f4580373-7288-44aa-a6b8-4b59303b0f99"
+words = "why is manually setting an exit code even a concern at all?"
+path = "crates/ci/src/main.rs"
+item = "main"
+
+[[smell]]
+owner = "168737f3-29e4-42f5-9e8d-a6aa2f842739"
+words = "plan changes looks a bit weird"
+path = "crates/ci/src/mutants.rs"
+item = "Changed"
+
+[[smell]]
+owner = "66ed0e27-9731-4704-8a4e-2f33cb0c0916"
+words = "plan changes looks a bit weird"
+path = "crates/ci/src/mutants.rs"
+item = "Changed"
+
+[[smell]]
+owner = "9bc46219-566a-47a5-8af6-a6d2fb78d4de"
+words = "pub struct Changed(Vec<String>);"
+path = "crates/ci/src/mutants.rs"
+item = "Changed"
+
+[[smell]]
+owner = "9bc46219-566a-47a5-8af6-a6d2fb78d4de"
+words = "the latter violates the one-struct-per-file rule"
+path = "crates/ci/src/mutants.rs"
+item = "Changed"
+
+[[smell]]
+owner = "a0055ce0-540f-46a7-acd1-8135eb00b4d1"
+words = "validation-shaped mutants"
+path = "crates/ci/src/mutants.rs"
+item = "Changed"
+
+[[smell]]
+owner = "3afe7bdb-de2a-4c90-b7e6-2887e7b1438a"
+words = "this is confusing"
+path = "crates/ci/src/mutants.rs"
+item = "Killers"
+
+[[smell]]
+owner = "0a3b902a-20ee-4923-9d7b-5f4314d8e856"
+words = "why is the mutant even viable?"
+path = "crates/ci/src/mutants.rs"
+item = "Mutant"
+
+[[smell]]
+owner = "0c5d94dc-00f5-4126-9116-28f4a4acbf70"
+words = "the fact that the mutants weren't unviable is a smell to me"
+path = "crates/ci/src/mutants.rs"
+item = "Mutant"
+
+[[smell]]
+owner = "12db197a-e1eb-415c-9672-9fe901a1ee22"
+words = "sus"
+path = "crates/ci/src/mutants.rs"
+item = "Mutant"
+
+[[smell]]
+owner = "168737f3-29e4-42f5-9e8d-a6aa2f842739"
+words = "plan changes looks a bit weird"
+path = "crates/ci/src/mutants.rs"
+item = "Plan"
+
+[[smell]]
+owner = "4509eeb8-56aa-4c27-872f-a2cc55c450eb"
+words = "this is probably an architecture problem, we didn't design it right"
+path = "crates/ci/src/mutants.rs"
+item = "Plan"
+
+[[smell]]
+owner = "468b0b82-3e83-40cb-a90d-13584903d680"
+words = "plan changes looks a bit weird"
+path = "crates/ci/src/mutants.rs"
+item = "Plan"
+
+[[smell]]
+owner = "fb719438-8d6a-4c6a-929e-967b4481525e"
+words = "full mutants run is insanely expensive"
+path = "crates/ci/src/mutants.rs"
+item = "Plan"
+
+[[smell]]
+owner = "35ee73c7-0324-4fc1-857e-9a7d8bcb128b"
+words = "build time is slow enough"
+path = "crates/ci/src/timed.rs"
+item = "Timed"
+
+[[smell]]
+owner = "e5191b64-d384-4807-ba04-06559d53e212"
+words = "we're just measuring a shitty heuristic"
+path = "crates/ci/src/timed.rs"
+item = "Timed"
+
+[[smell]]
+owner = "894ea3e5-8e5e-47d9-a957-9524e542e58f"
+words = "has no business vibing up an exit code"
+path = "crates/console-ports/src/answer/boundary.rs"
+item = "ExitCode"
+
+[[smell]]
+owner = "281a1f7a-714c-4d01-938c-2d8dd4c3ecbe"
+words = "the most obvious technical debt both times was process spawning"
+path = "crates/console-ports/src/process.rs"
+item = "Process"
+
+[[smell]]
+owner = "c986df17-1211-4956-b416-76117cecf60d"
+words = "we spawn a bajillion processes for no good reason"
+path = "crates/console-ports/src/process.rs"
+item = "Process"
+
+[[smell]]
+owner = "f6484f7e-da35-4b23-a80c-e2243474fe5f"
+words = "I suspect we can trim pretty aggressively"
+path = "crates/console-ports/src/process.rs"
+item = "Process"
+
+[[smell]]
+owner = "f4580373-7288-44aa-a6b8-4b59303b0f99"
+words = "why is manually setting an exit code even a concern at all?"
+path = "crates/console-ports/src/process.rs"
+item = "tell"
+
+[[smell]]
+owner = "38525168-684e-4d7c-9475-d652d8315a44"
+words = "I'm still not happy with it"
+path = "crates/design-messages/src/cursors.rs"
+item = "Cursors"
+
+[[smell]]
+owner = "78ca12c0-3a93-4445-ad5a-4468a351d96e"
+words = "we have 2 more traits"
+path = "crates/design-messages/src/failed_checks/boundary.rs"
+item = "CommitSha"
+
+[[smell]]
+owner = "87373a27-ca02-4fb6-81f7-2a6b4ef2fd89"
+words = "or is there a real case where we want to handroll it"
+path = "crates/design-messages/src/failed_checks/boundary.rs"
+item = "FromStr"
+
+[[smell]]
+owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
+words = "blanket ban of tryfrom<primitive>"
+path = "crates/design-messages/src/failed_checks/boundary.rs"
+item = "TryFrom"
+
+[[smell]]
+owner = "d3617628-6ddf-4837-a9d1-1df239e70857"
+words = "add include_str to the string twiddling ban"
+path = "crates/design-messages/src/stream_schema.rs"
+item = "include_str"
+
+[[smell]]
+owner = "04cd7ed6-13f7-4c19-9996-90a44b67254a"
+words = "the way we manage the lead's memory is also clearly really broken"
+path = "crates/design/src/cli/request/command/crew.rs"
+item = "Crew"
+
+[[smell]]
+owner = "1241f22b-b68c-48f1-9208-fd4bdf173240"
+words = "the code and vibes we did do arguably backfired"
+path = "crates/design/src/cli/request/command/crew.rs"
+item = "Crew"
+
+[[smell]]
+owner = "caa44426-cf10-43ce-abca-5ebe3d48c6e0"
+words = "this is fundamentally sus"
+path = "crates/design/src/cli/request/command/crew.rs"
+item = "Crew"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/design/src/cli/request/command/crew.rs"
+item = "RefCell"
+
+[[smell]]
+owner = "e35a1385-8785-4f92-8287-99dad3acab77"
+words = "the \"now\" tracker was pretty fallible"
+path = "crates/design/src/cli/request/command/crew.rs"
+item = "now"
+
+[[smell]]
+owner = "2e6f3171-732b-420c-a092-4f5d1c1aff4f"
+words = "the hook needs a rewrite to the simplest viable version"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hook"
+
+[[smell]]
+owner = "34c97b9d-d85c-4265-8365-294cc5cd9703"
+words = "fix the hook"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hooked"
+
+[[smell]]
+owner = "3c84f560-d3f2-4d38-be25-91300502ebdd"
+words = "no string data anywhere"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hooked"
+
+[[smell]]
+owner = "ecdac1c2-4fe3-4e41-8630-fe3b35b90112"
+words = "half-baked designs (eg the tool hooks that nag) that don't really work"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hooked"
+
+[[smell]]
+owner = "f0653359-7770-4152-b31e-01965fcec218"
+words = "so the annoying hook stops firing"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hooked"
+
+[[smell]]
+owner = "fdae4eb1-a62b-4455-8c0f-4304e644bd8e"
+words = "stop hook is useless and at this point a known bad design"
+path = "crates/design/src/cli/request/command/hook.rs"
+item = "Hooked"
+
+[[smell]]
+owner = "5e38165b-fda5-48a1-a498-099fd92c221f"
+words = "whatever we're doing now is a stopgap"
+path = "crates/design/src/cli/request/command/hook/boundary.rs"
+item = "STALLED"
+
+[[smell]]
+owner = "fdae4eb1-a62b-4455-8c0f-4304e644bd8e"
+words = "stop hook is useless and at this point a known bad design"
+path = "crates/design/src/cli/request/command/hook/boundary.rs"
+item = "Stop"
+
+[[smell]]
+owner = "e35a1385-8785-4f92-8287-99dad3acab77"
+words = "the \"now\" tracker was pretty fallible"
+path = "crates/design/src/cli/request/command/hook/boundary/harness.rs"
+item = "Harness"
+
+[[smell]]
+owner = "5e38165b-fda5-48a1-a498-099fd92c221f"
+words = "whatever we're doing now is a stopgap"
+path = "crates/design/src/cli/request/command/hook/boundary/harness/boundary.rs"
+item = "Stalled"
+
+[[smell]]
+owner = "35a7c09c-0d73-4023-9497-5c03edccffa9"
+words = "instead of leaning on git"
+path = "crates/design/src/cli/request/command/hook/release.rs"
+item = "PROGRAM"
+
+[[smell]]
+owner = "bd164999-48a3-4f8e-b8fe-157fcdfb3ee7"
+words = "should be a local config thing specified in a gitignored way"
+path = "crates/design/src/cli/request/command/hook/release.rs"
+item = "Worktrees"
+
+[[smell]]
+owner = "9df4972b-096e-48fc-91a7-698b193d5a3f"
+words = "disk bloat"
+path = "crates/design/src/cli/request/command/hook/release.rs"
+item = "worktree"
+
+[[smell]]
+owner = "35a7c09c-0d73-4023-9497-5c03edccffa9"
+words = "instead of leaning on git"
+path = "crates/design/src/cli/request/command/hook/release/install.rs"
+item = "GIT"
+
+[[smell]]
+owner = "35a7c09c-0d73-4023-9497-5c03edccffa9"
+words = "this seems fragile, bug-prone, and a lot of work"
+path = "crates/design/src/cli/request/command/hook/release/install.rs"
+item = "GIT"
+
+[[smell]]
+owner = "61ea6943-11fb-4e1d-97ec-4b7cb1e4824b"
+words = "rather than bandaiding the `git worktree add`"
+path = "crates/design/src/cli/request/command/hook/release/install.rs"
+item = "Installing"
+
+[[smell]]
+owner = "70169c12-1196-4aff-b616-c6d27cbb5f71"
+words = "can we trim aggressively here too?"
+path = "crates/design/src/cli/request/command/hook/release/install.rs"
+item = "Installing"
+
+[[smell]]
+owner = "459f00e4-b292-4b16-a257-29737a6be778"
+words = "the agent's architecture is very obviously a dead-end"
+path = "crates/design/src/cli/request/command/hook/subagent.rs"
+item = "Desk"
+
+[[smell]]
+owner = "6db3f0fa-440d-4bed-8206-9b33123eb6c2"
+words = "subagent transcripts are second-class"
+path = "crates/design/src/cli/request/command/hook/subagent/hub.rs"
+item = "Hub"
+
+[[smell]]
+owner = "3eeaad7f-1296-4ee8-9076-2d982dc570c4"
+words = "dumb cap"
+path = "crates/design/src/cli/request/command/hook/subagent/hub.rs"
+item = "LANDED"
+
+[[smell]]
+owner = "fe820835-35c8-4a08-93ea-12f914505fdc"
+words = "gh calls are a recurring problem"
+path = "crates/design/src/cli/request/command/hook/subagent/hub.rs"
+item = "PROGRAM"
+
+[[smell]]
+owner = "e97a5888-126c-4e50-af62-a4a1b71c6607"
+words = "graphql is kind of inherently sus"
+path = "crates/design/src/cli/request/command/hook/subagent/hub.rs"
+item = "REMOTE"
+
+[[smell]]
+owner = "e97a5888-126c-4e50-af62-a4a1b71c6607"
+words = "graphql is kind of inherently sus"
+path = "crates/design/src/cli/request/command/hook/subagent/hub.rs"
+item = "remote"
+
+[[smell]]
+owner = "9f6766d6-1662-49a3-ab56-50cc5ec99c6e"
+words = "it shouldn't be up to the agent"
+path = "crates/design/src/cli/request/command/hook/unroll.rs"
+item = "Plain"
+
+[[smell]]
+owner = "3eeaad7f-1296-4ee8-9076-2d982dc570c4"
+words = "dumb cap"
+path = "crates/design/src/cli/request/ignored.rs"
+item = "Unlisted"
+
+[[smell]]
+owner = "78ca12c0-3a93-4445-ad5a-4468a351d96e"
+words = "we have 2 more traits"
+path = "crates/design/src/cli/request/local.rs"
+item = "Repository"
+
+[[smell]]
+owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
+words = "blanket ban of tryfrom<primitive>"
+path = "crates/design/src/cli/request/projects/slug.rs"
+item = "TryFrom"
+
+[[smell]]
+owner = "c7471e35-c391-440e-a332-6263d01c372e"
+words = "as DRY/elegant as possible"
+path = "crates/design/src/cli/request/queue.rs"
+item = "Escalation"
+
+[[smell]]
+owner = "3d4d2419-3f7c-4420-8bbf-16d518a2d840"
+words = "kludge"
+path = "crates/design/src/cli/request/queue.rs"
+item = "eight"
+
+[[smell]]
+owner = "c125edad-5bc5-4a7a-a7ba-47f1a0a99a8c"
+words = "I don't really like the (X, T) -> T builder shape"
+path = "crates/design/src/cli/uttered.rs"
+item = "Uttered"
+
+[[smell]]
+owner = "c125edad-5bc5-4a7a-a7ba-47f1a0a99a8c"
+words = "a typestated T<CurrentState> builder is pareto-better than an untypestated T"
+path = "crates/design/src/cli/uttered.rs"
+item = "Uttered"
+
+[[smell]]
+owner = "f4580373-7288-44aa-a6b8-4b59303b0f99"
+words = "why is manually setting an exit code even a concern at all?"
+path = "crates/design/src/main.rs"
+item = "main"
+
+[[smell]]
+owner = "30f9910b-57ff-44c1-b157-06e6101b568a"
+words = "we've never actually gotten rid of it properly"
+path = "crates/design/tests/behaviour/main.rs"
+item = "tools-retirement"
+
+[[smell]]
+owner = "281a1f7a-714c-4d01-938c-2d8dd4c3ecbe"
+words = "the most obvious technical debt both times was process spawning"
+path = "crates/dispatch-ports/src/system_shell.rs"
+item = "SystemShell"
+
+[[smell]]
+owner = "413f2ef8-729c-434c-bc86-827630313dbb"
+words = "spawning processes is sus"
+path = "crates/dispatch-ports/src/system_shell.rs"
+item = "SystemShell"
+
+[[smell]]
+owner = "7f21c3b6-035b-488f-bb34-18788f58c08a"
+words = "spawning 752 processes in our test suite"
+path = "crates/dispatch-ports/src/system_shell.rs"
+item = "SystemShell"
+
+[[smell]]
+owner = "fe820835-35c8-4a08-93ea-12f914505fdc"
+words = "gh calls are a recurring problem"
+path = "crates/dispatch-ports/src/system_shell.rs"
+item = "SystemShell"
+
+[[smell]]
+owner = "459f00e4-b292-4b16-a257-29737a6be778"
+words = "the keyword thing is exactly the same pattern that has been hurting us"
+path = "crates/expand/src/newtype/settings/setting.rs"
+item = "keyword"
+
+[[smell]]
+owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
+words = "blanket ban of tryfrom<primitive>"
+path = "crates/expand/src/newtype/wrapped/expansion.rs"
+item = "TryFrom"
+
+[[smell]]
+owner = "97d24ac3-5fd5-4513-963b-a65d22de801f"
+words = "as a filesystem thing it seems weird"
+path = "crates/expand/src/store/cache.rs"
+item = "CacheFile"
+
+[[smell]]
+owner = "8d60e6a7-b1ac-43f7-b694-f47021127e21"
+words = "sql should go through sqlx"
+path = "crates/expand/src/store/cache/boundary.rs"
+item = "sql"
+
+[[smell]]
+owner = "835ad4c6-b88f-4622-a6f7-9817133e52b5"
+words = "we need to wrap sqlx and expose our own interface for non-port use"
+path = "crates/expand/src/store/cache/boundary.rs"
+item = "sqlx"
+
+[[smell]]
+owner = "f041d0f9-ab4f-412b-af7d-b40db2571ab0"
+words = "sqlx column types are primitives and we don't want our code to touch those"
+path = "crates/expand/src/store/cache/boundary/declared.rs"
+item = "Column"
+
+[[smell]]
+owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
+words = "blanket ban of tryfrom<primitive>"
+path = "crates/expand/src/store/query/typed.rs"
+item = "TryFrom"
+
+[[smell]]
+owner = "2c806a25-14c7-470f-a0be-bab1c35f1823"
+words = "why is it blocked by text types?"
+path = "crates/file-ports/src/text.rs"
+item = "Text"
+
+[[smell]]
+owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
+words = "blanket ban of tryfrom<primitive>"
+path = "crates/file-ports/src/text.rs"
+item = "TryFrom"
+
+[[smell]]
+owner = "bd164999-48a3-4f8e-b8fe-157fcdfb3ee7"
+words = "should be a local config thing specified in a gitignored way"
+path = "crates/grammar/src/git.rs"
+item = "Worktrees"
+
+[[smell]]
+owner = "79ec20b2-db2a-456e-b71d-726e64c8b70a"
+words = "why do we return &str at all?"
+path = "crates/grammar/src/letters.rs"
+item = "spelled"
+
+[[smell]]
+owner = "5ca34cde-c503-40af-94d3-7bebc21028ae"
+words = "that feels like a bad lexing design"
+path = "crates/grammar/src/lib.rs"
+item = "lexer"
+
+[[smell]]
+owner = "9adc09a7-e290-4b87-b9ca-781ac9808ff0"
+words = "didn't already catch the strs and Strings and Vec<String>s"
+path = "crates/grammar/src/lines.rs"
+item = "Fields"
+
+[[smell]]
+owner = "9adc09a7-e290-4b87-b9ca-781ac9808ff0"
+words = "didn't already catch the strs and Strings and Vec<String>s"
+path = "crates/grammar/src/lines.rs"
+item = "KeptLines"
+
+[[smell]]
+owner = "9adc09a7-e290-4b87-b9ca-781ac9808ff0"
+words = "didn't already catch the strs and Strings and Vec<String>s"
+path = "crates/grammar/src/lines.rs"
+item = "Lines"
+
+[[smell]]
+owner = "3b1dd204-ab1a-4e21-9b73-38f4b7d8cfe0"
+words = "we need more aggressive lints and categorization around prose"
+path = "crates/grammar/src/prose.rs"
+item = "Logos"
+
+[[smell]]
+owner = "1840c91b-3f97-4444-b44d-fead5dd8ccc0"
+words = "prose files that you write and maintain, that drift or get misinterpreted vs the transcript"
+path = "crates/grammar/src/prose.rs"
+item = "Prose"
+
+[[smell]]
+owner = "58dae84e-720f-463c-90ff-aed72005e9fe"
+words = "ban worker prose"
+path = "crates/grammar/src/prose.rs"
+item = "Prose"
+
+[[smell]]
+owner = "89f1659e-66a2-499d-b8b4-f55855a531ff"
+words = "prose is always a smell"
+path = "crates/grammar/src/prose.rs"
+item = "Prose"
+
+[[smell]]
+owner = "8d4b93b6-d93f-49af-b0ff-07b9aa7d613a"
+words = "we need to purge prose, especially prose files and prose from agents"
+path = "crates/grammar/src/prose.rs"
+item = "Prose"
+
+[[smell]]
+owner = "d1f5b6a3-6eb3-475c-9a68-c6e0d763463e"
+words = "unstructured prose (too many degrees of freedom, low adherence to reality)"
+path = "crates/grammar/src/prose.rs"
+item = "Prose"
+
+[[smell]]
+owner = "27882268-dac4-4c1c-aaa6-6095acdc1334"
+words = "rather than whack-a-moling random commands like we were doing before"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "5ca34cde-c503-40af-94d3-7bebc21028ae"
+words = "that feels like a bad lexing design"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "5d442033-c9ff-4b86-9413-874fe2008d40"
+words = "running the lexer over every single unicode character is surreal"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "6038082a-d26b-46f6-9b2c-8fbe47cf7978"
+words = "handrolling a tokenizer seems sus"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "6038082a-d26b-46f6-9b2c-8fbe47cf7978"
+words = "it's just a bunch of regexes and other string twiddling, which is even more sus"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "6ece48d1-3da2-47c3-8b63-c96c8fd8b597"
+words = "string twiddling is like so sus"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Lexeme"
+
+[[smell]]
+owner = "3b7fd22a-cf40-4d9b-96a5-6c93122f3c59"
+words = "dumb token equality check"
+path = "crates/grammar/src/shell/lexeme.rs"
+item = "Logos"
+
+[[smell]]
+owner = "3c84f560-d3f2-4d38-be25-91300502ebdd"
+words = "why are strings still all over the place?"
+path = "crates/grammar/src/shell/reading.rs"
+item = "UNBODIED"
+
+[[smell]]
+owner = "87373a27-ca02-4fb6-81f7-2a6b4ef2fd89"
+words = "or is there a real case where we want to handroll it"
+path = "crates/grammar/src/shell/spelled.rs"
+item = "FromStr"
+
+[[smell]]
+owner = "fe820835-35c8-4a08-93ea-12f914505fdc"
+words = "gh calls are a recurring problem"
+path = "crates/grammar/src/shell/spelled.rs"
+item = "Gh"
+
+[[smell]]
+owner = "8be338e6-1257-4664-8731-39f0d824c4a5"
+words = "real parsing is always superior to string twiddling"
+path = "crates/grammar/src/shell/spelled.rs"
+item = "spelled"
+
+[[smell]]
+owner = "57a009cc-dfb5-4297-accb-d53d15252e07"
+words = "they can add indirection to make code harder to understand"
+path = "crates/invariants/src/lib.rs"
+item = "invariants"
+
+[[smell]]
+owner = "c56f3835-fe21-41f1-a2f7-31e1eee24a87"
+words = "the values should prob be newtyped"
+path = "crates/json-ports/src/boundary/object.rs"
+item = "Value"
+
+[[smell]]
+owner = "673813ba-766f-47c3-90e3-c339599a7520"
+words = "instead of primitives"
+path = "crates/newtype/src/boundary/plain.rs"
+item = "Newtype"
+
+[[smell]]
+owner = "5800a1b1-6826-4f6a-aba5-4aec5c9f6054"
+words = "even strings suck"
+path = "crates/newtype/tests/behaviour.rs"
+item = "String"
+
+[[smell]]
+owner = "d7961ba1-3b60-4933-a047-f9ae696d6360"
+words = "one big sprawling graph"
+path = "crates/pipeline/src/edges.rs"
+item = "Edges"
+
+[[smell]]
+owner = "fb71021a-6400-4972-937b-f4ed446cd855"
+words = "turn as many edges that are struct methods, into edges that are traits"
+path = "crates/pipeline/src/edges.rs"
+item = "Edges"
+
+[[smell]]
+owner = "feaf15bb-f756-4951-9479-d981def57ac3"
+words = "our cap system is too coarse"
+path = "crates/pipeline/src/limit.rs"
+item = "Limit"
+
+[[smell]]
+owner = "066e44d1-a701-4429-98a2-84abe158de1a"
+words = "this is awkward in itself"
+path = "crates/pipeline/src/measure.rs"
+item = "Measure"
+
+[[smell]]
+owner = "1241f22b-b68c-48f1-9208-fd4bdf173240"
+words = "the implementation of measurements was always pretty ad-hoc"
+path = "crates/pipeline/src/measure.rs"
+item = "Measure"
+
+[[smell]]
+owner = "1241f22b-b68c-48f1-9208-fd4bdf173240"
+words = "we never really made a properly typestated measurement framework"
+path = "crates/pipeline/src/measure.rs"
+item = "Measure"
+
+[[smell]]
+owner = "f9906868-1df2-4e26-8d93-099235a90f94"
+words = "a lot of measurements aren't actionable"
+path = "crates/pipeline/src/measure.rs"
+item = "Measure"
+
+[[smell]]
+owner = "57a009cc-dfb5-4297-accb-d53d15252e07"
+words = "they can add indirection to make code harder to understand"
+path = "crates/pipeline/src/measured.rs"
+item = "measured"
+
+[[smell]]
+owner = "43458c39-a102-4ad3-9132-32413900f3da"
+words = "all the laws/roundtrip/properties etc ones want to be traits/derives"
+path = "crates/pipeline/tests/laws.rs"
+item = "every_std_measure_has_an_identity_and_joins_associatively"
+
+[[smell]]
+owner = "1241f22b-b68c-48f1-9208-fd4bdf173240"
+words = "token cost was measured, but kind of ad-hoc"
+path = "crates/port-core/src/run.rs"
+item = "Measured"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/port-core/src/run.rs"
+item = "Mutex"
+
+[[smell]]
+owner = "a2049c22-0d21-4e24-845f-b0959707be53"
+words = "another smell is const ALL"
+path = "crates/port-core/tests/laws.rs"
+item = "ALL"
+
+[[smell]]
+owner = "9adc09a7-e290-4b87-b9ca-781ac9808ff0"
+words = "test helpers are usually sus"
+path = "crates/port-core/tests/laws.rs"
+item = "Scenario"
+
+[[smell]]
+owner = "43458c39-a102-4ad3-9132-32413900f3da"
+words = "all the laws/roundtrip/properties etc ones want to be traits/derives"
+path = "crates/port-core/tests/laws.rs"
+item = "every_scenario_counts_and_releases_as_its_golden_says"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/sqlite-ports/src/sqlite.rs"
+item = "Mutex"
+
+[[smell]]
+owner = "8d60e6a7-b1ac-43f7-b694-f47021127e21"
+words = "sql should go through sqlx"
+path = "crates/sqlite-ports/src/sqlite.rs"
+item = "Sqlite"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/sqlite-ports/src/sqlite/place.rs"
+item = "Mutex"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/store-ports/src/store_lock.rs"
+item = "Mutex"
+
+[[smell]]
+owner = "77e57b07-7585-4e7b-b83a-a56b89a79402"
+words = "sus"
+path = "crates/store-ports/src/store_lock.rs"
+item = "StoreLock"
+
+[[smell]]
+owner = "a7c2df83-65a8-413a-9f3f-137c73310eff"
+words = "do we even want to allow handwritten display"
+path = "crates/syntax/src/budget.rs"
+item = "Budget"
+
+[[smell]]
+owner = "54cbc53b-7fc7-4523-ad29-3568422efcf6"
+words = "lints with numbers or exceptions"
+path = "crates/syntax/src/budget.rs"
+item = "PERCENT_OF_LINES"
+
+[[smell]]
+owner = "f8719387-b593-40a2-b626-212312536cd2"
+words = "it's set at a pretty arbitrary 18%"
+path = "crates/syntax/src/budget.rs"
+item = "PERCENT_OF_LINES"
+
+[[smell]]
+owner = "1241f22b-b68c-48f1-9208-fd4bdf173240"
+words = "questionable how extensible/generalizable it would have been to a consumer of the repo"
+path = "crates/syntax/src/budget.rs"
+item = "TestBudget"
+
+[[smell]]
+owner = "539fb090-93e5-44dc-acd5-38b865cfded6"
+words = "do we even want display then?"
+path = "crates/syntax/src/finding.rs"
+item = "Display"
+
+[[smell]]
+owner = "03eb9b7d-26bb-4450-a803-ad9ea791f98b"
+words = "that's a lot of hook friction"
+path = "crates/syntax/src/hooks.rs"
+item = "Hooks"
+
+[[smell]]
+owner = "d1059ac3-593a-4f94-8977-be64fe7939d0"
+words = "can hooks be rust?"
+path = "crates/syntax/src/hooks.rs"
+item = "Hooks"
+
+[[smell]]
+owner = "e09e5282-7df8-4c26-bdce-f74c336c2601"
+words = "macros should be encapsulated by traits"
+path = "crates/syntax/src/hooks.rs"
+item = "Hooks"
+
+[[smell]]
+owner = "57a009cc-dfb5-4297-accb-d53d15252e07"
+words = "they can add indirection to make code harder to understand"
+path = "crates/syntax/src/hooks.rs"
+item = "hooks"
+
+[[smell]]
+owner = "529409bc-4188-41fb-997c-c20fa9add16c"
+words = "exceptions to lints are always a smell"
+path = "crates/syntax/src/ignored.rs"
+item = "Ignored"
+
+[[smell]]
+owner = "7843235c-f00e-4101-ab81-2f87ffb8a34c"
+words = "skeptical about hand-maintaining a list of exceptions"
+path = "crates/syntax/src/ignored.rs"
+item = "Ignored"
+
+[[smell]]
+owner = "832565e2-3d55-4caf-bcf8-67acad99da90"
+words = "we ignore all 3 in static analysis"
+path = "crates/syntax/src/ignored.rs"
+item = "Ignored"
+
+[[smell]]
+owner = "894ea3e5-8e5e-47d9-a957-9524e542e58f"
+words = "has no business vibing up an exit code"
+path = "crates/syntax/src/judged.rs"
+item = "ExitCode"
+
+[[smell]]
+owner = "b7584cfe-6d06-42de-ad7c-ae268607d9e8"
+words = "force every implicit algebra to become explicit"
+path = "crates/syntax/src/lint.rs"
+item = "Fact"
+
+[[smell]]
+owner = "0c16e136-6800-4c5f-bc41-2ca1d0a697b5"
+words = "decompose rule into those 4 things"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "1454a7d7-54da-48e5-99af-957195a3c937"
+words = "the rule thing still kind of smells to me"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "53095dfb-310e-4873-aed4-9c108ba280a3"
+words = "our lint system would never have been built in its current form"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "a7548a47-2e81-4131-aae7-cb3b10737bfc"
+words = "increasingly worried about our lint system's DRYness"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "ad5763f3-211d-4fc6-b2fe-5594ba30f220"
+words = "you usually have to rewrite the trait system"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "dd11004e-374d-4e52-8d77-56bb9490983c"
+words = "are we duplicating work or using any superlinear algo?"
+path = "crates/syntax/src/lint.rs"
+item = "Lint"
+
+[[smell]]
+owner = "4d867cad-b7fb-4e24-8fbd-2ef923a3e4dc"
+words = "trying to do too much at once"
+path = "crates/syntax/src/lint.rs"
+item = "findings"
+
+[[smell]]
+owner = "57a009cc-dfb5-4297-accb-d53d15252e07"
+words = "they can add indirection to make code harder to understand"
+path = "crates/syntax/src/lint.rs"
+item = "style"
+
+[[smell]]
+owner = "4fbb0d33-cf3d-4f14-8bfe-eb28523a98ec"
+words = "view fewer traits for a given variety of behavior as more elegant"
+path = "crates/syntax/src/lints.rs"
+item = "no_dyn"
+
+[[smell]]
+owner = "413f2ef8-729c-434c-bc86-827630313dbb"
+words = "spawning processes is sus"
+path = "crates/syntax/src/lints.rs"
+item = "process_starters"
+
+[[smell]]
+owner = "7d4e020e-4274-4bfd-a911-79c2761a42c0"
+words = "I hate stuff that returns bool or string"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "BareOutcomes"
+
+[[smell]]
+owner = "7da6c01c-f6eb-41f3-9286-dabc7e40d5e0"
+words = "blanket ban Result<(), E>, bool, and Option<E>"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "BareOutcomes"
+
+[[smell]]
+owner = "904bca41-2497-432d-9ccc-836061453d26"
+words = "very easy to cheat with it"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "BareOutcomes"
+
+[[smell]]
+owner = "d6761dc5-1e3b-4f34-b7ab-1bcfc7d866f7"
+words = "there's def a smell around option/result"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "BareOutcomes"
+
+[[smell]]
+owner = "7d344aee-3040-4ec7-a663-482d8ff4fd72"
+words = "bools were everywhere"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "FLAG"
+
+[[smell]]
+owner = "5b9995cc-a720-419b-afe8-acbfa4c991b4"
+words = "rather than remain per file"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "Shape"
+
+[[smell]]
+owner = "d6761dc5-1e3b-4f34-b7ab-1bcfc7d866f7"
+words = "which are ugly in an ordinary non-sus way"
+path = "crates/syntax/src/lints/bare_outcomes.rs"
+item = "then_some"
+
+[[smell]]
+owner = "5337a262-b0d1-48fd-9d04-1b71966185e1"
+words = "tests being excluded is especially sus"
+path = "crates/syntax/src/lints/derived_tables.rs"
+item = "DerivedTables"
+
+[[smell]]
+owner = "d9d371a3-13ce-4b37-9e24-a1a0404065f2"
+words = "didn't get caught by our DRY/graph/elegance lints"
+path = "crates/syntax/src/lints/derived_tables.rs"
+item = "DerivedTables"
+
+[[smell]]
+owner = "5b9995cc-a720-419b-afe8-acbfa4c991b4"
+words = "rather than remain per file"
+path = "crates/syntax/src/lints/derived_tables.rs"
+item = "distinct"
+
+[[smell]]
+owner = "74377cce-f6d9-4b28-9c64-58eaf6eea54b"
+words = "assume they're plain data without side effects"
+path = "crates/syntax/src/lints/expression_flow.rs"
+item = "ExpressionFlow"
+
+[[smell]]
+owner = "ccce1a26-9bae-4c0f-abf9-ebbe591dfa5b"
+words = "messy duplicated control flow that won't be caught by this"
+path = "crates/syntax/src/lints/expression_flow.rs"
+item = "ExpressionFlow"
+
+[[smell]]
+owner = "d9332d07-0df7-4681-8592-c01c580edf9f"
+words = "messy duplicated control flow that won't be caught by this"
+path = "crates/syntax/src/lints/expression_flow.rs"
+item = "ExpressionFlow"
+
+[[smell]]
+owner = "acaafb47-75d7-4926-b2e9-c383d42a9223"
+words = "hand impls are always prone to subtle bugs"
+path = "crates/syntax/src/lints/hand_measures.rs"
+item = "HandMeasures"
+
+[[smell]]
+owner = "d52c1e02-4924-43e5-beea-a2263e22e4ba"
+words = "numbers in general are sus"
+path = "crates/syntax/src/lints/hand_measures.rs"
+item = "HandMeasures"
+
+[[smell]]
+owner = "d9d62e54-b21a-42d1-b568-e1b252b95e66"
+words = "hand-rolled non-genericized things slip through"
+path = "crates/syntax/src/lints/hand_measures.rs"
+item = "HandMeasures"
+
+[[smell]]
+owner = "f4ecc282-3afe-4b9d-961b-600e46b2f5a9"
+words = "not rolling your own logic"
+path = "crates/syntax/src/lints/hand_measures.rs"
+item = "HandMeasures"
+
+[[smell]]
+owner = "f9906868-1df2-4e26-8d93-099235a90f94"
+words = "a lot of measurements aren't actionable"
+path = "crates/syntax/src/lints/hand_measures.rs"
+item = "HandMeasures"
+
+[[smell]]
+owner = "1a94177f-1779-4954-a22c-940208bcf6fc"
+words = "things like Any/Value/etc weren't flagged"
+path = "crates/syntax/src/lints/hidden_types.rs"
+item = "Any"
+
+[[smell]]
+owner = "e7419902-f0de-4b34-94cc-b111608996c7"
+words = "two types that share a subset with similar behavior"
+path = "crates/syntax/src/lints/hidden_types.rs"
+item = "HiddenTypes"
+
+[[smell]]
+owner = "1a94177f-1779-4954-a22c-940208bcf6fc"
+words = "things like Any/Value/etc weren't flagged"
+path = "crates/syntax/src/lints/hidden_types.rs"
+item = "Value"
+
+[[smell]]
+owner = "529409bc-4188-41fb-997c-c20fa9add16c"
+words = "as far as I can tell it failed"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "58340468-ad4d-45c4-a052-2eff0e26cd32"
+words = "there's a lot that can and should be deduplicated"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "previous attempts also net-added like a lot of code"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "we also need to avoid codifying existing bloat"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "a445cec0-5d15-4dba-8cf5-c541e5afb191"
+words = "unending fight against architecture bloat"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "c8aa74c9-54fd-40c3-aae6-781608b407ac"
+words = "smells like"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "d7961ba1-3b60-4933-a047-f9ae696d6360"
+words = "one big sprawling graph"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "d9bed920-fec3-49bf-a31d-cfef60101dfc"
+words = "banning function cycles outside SMs and algebras"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "fc68c21b-2aaa-4d08-a561-25a53d794daa"
+words = "the graph lints were designed to stop exactly this kind of duplicated work but it survived"
+path = "crates/syntax/src/lints/module_cycles.rs"
+item = "ModuleCycles"
+
+[[smell]]
+owner = "5ca34cde-c503-40af-94d3-7bebc21028ae"
+words = "that feels like a bad lexing design"
+path = "crates/syntax/src/lints/no_comments.rs"
+item = "Lexed"
+
+[[smell]]
+owner = "af6aee59-a52a-4b96-a56f-d6c650d48382"
+words = "comments are banned outright"
+path = "crates/syntax/src/lints/no_comments.rs"
+item = "NoComments"
+
+[[smell]]
+owner = "159186d1-204d-4fb5-a88a-97eeed65bf7f"
+words = "dyn was masking a deeper smell"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "5434952e-63c8-49fa-837e-a8ea73ef1be2"
+words = "dyn is almost always a smell"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "5434952e-63c8-49fa-837e-a8ea73ef1be2"
+words = "we should ban it"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "67a9ab53-1c54-46d8-8b39-43a8c8081d71"
+words = "ban dyn"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "a1a769ee-e0a8-47a1-b8fc-ee6d990c1430"
+words = "lint dodges"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "a2614639-da61-4eca-9c16-f5707b00b6c7"
+words = "stuff like dyn/any/etc would have been caught by that"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "d9d62e54-b21a-42d1-b568-e1b252b95e66"
+words = "hand-rolled non-genericized things slip through"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "e57849ee-df0e-4f4c-a17d-72fc038a6639"
+words = "lint dodges"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "f3f66bf4-7ea1-48ff-826c-f09674e61423"
+words = "dyn is generally bad for performance and ergonomics"
+path = "crates/syntax/src/lints/no_dyn.rs"
+item = "NoDyn"
+
+[[smell]]
+owner = "3c84f560-d3f2-4d38-be25-91300502ebdd"
+words = "free functions that weren't #[test]"
+path = "crates/syntax/src/lints/no_free_fns.rs"
+item = "NoFreeFns"
+
+[[smell]]
+owner = "59ac4a94-ddb6-4b76-a93b-daa3e055b1ef"
+words = "free fns should be banned entirely"
+path = "crates/syntax/src/lints/no_free_fns.rs"
+item = "NoFreeFns"
+
+[[smell]]
+owner = "ad689b8b-1b2f-466f-b816-c5c5f11b7519"
+words = "code should ship with its implementor always"
+path = "crates/syntax/src/lints/no_test_only_api.rs"
+item = "NoTestOnlyApi"
+
+[[smell]]
+owner = "bd9e1df6-bd59-40fa-837d-8c1c167bdfd9"
+words = "blanket ban primitives/foreign types from type params"
+path = "crates/syntax/src/lints/port_model.rs"
+item = "ForeignFact"
+
+[[smell]]
+owner = "8a0ae695-1e43-4f7a-b035-32f23bb6d1a5"
+words = "traits with one implementor, which kind of smell"
+path = "crates/syntax/src/lints/port_model.rs"
+item = "PortModel"
+
+[[smell]]
+owner = "b49bd5ac-95f4-4e21-94c6-9acc2020c43e"
+words = "port split makes sense"
+path = "crates/syntax/src/lints/port_model.rs"
+item = "PortModel"
+
+[[smell]]
+owner = "d4c76a83-d917-48cb-a074-6ffa4b649c7c"
+words = "needs to be way stricter"
+path = "crates/syntax/src/lints/port_model.rs"
+item = "PortModel"
+
+[[smell]]
+owner = "fc68c21b-2aaa-4d08-a561-25a53d794daa"
+words = "the graph lints were designed to stop exactly this kind of duplicated work but it survived"
+path = "crates/syntax/src/lints/port_model.rs"
+item = "PortModel"
+
+[[smell]]
+owner = "7f21c3b6-035b-488f-bb34-18788f58c08a"
+words = "spawning 752 processes in our test suite"
+path = "crates/syntax/src/lints/process_starters.rs"
+item = "ProcessStarters"
+
+[[smell]]
+owner = "816d5f58-afa3-4fac-8014-1e7df7fd40a1"
+words = "each test spawned a process?"
+path = "crates/syntax/src/lints/process_starters.rs"
+item = "ProcessStarters"
+
+[[smell]]
+owner = "a1847c6c-b747-445f-8459-97ce3d2531cc"
+words = "spinning up almost a thousand processes (!!!) is inherently noisy and expensive"
+path = "crates/syntax/src/lints/process_starters.rs"
+item = "ProcessStarters"
+
+[[smell]]
+owner = "f6484f7e-da35-4b23-a80c-e2243474fe5f"
+words = "I suspect we can trim pretty aggressively"
+path = "crates/syntax/src/lints/process_starters.rs"
+item = "ProcessStarters"
+
+[[smell]]
+owner = "b02874bc-4f7a-42e3-b2e3-9860836b5233"
+words = "lints against certain varieties of test ugliness"
+path = "crates/syntax/src/lints/public_api_tests.rs"
+item = "PublicApiTests"
+
+[[smell]]
+owner = "529409bc-4188-41fb-997c-c20fa9add16c"
+words = "as far as I can tell it failed"
+path = "crates/syntax/src/lints/public_surface.rs"
+item = "PublicSurface"
+
+[[smell]]
+owner = "58340468-ad4d-45c4-a052-2eff0e26cd32"
+words = "there's a lot that can and should be deduplicated"
+path = "crates/syntax/src/lints/public_surface.rs"
+item = "PublicSurface"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "previous attempts also net-added like a lot of code"
+path = "crates/syntax/src/lints/public_surface.rs"
+item = "PublicSurface"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "we also need to avoid codifying existing bloat"
+path = "crates/syntax/src/lints/public_surface.rs"
+item = "PublicSurface"
+
+[[smell]]
+owner = "ae86f352-d0a1-4f93-9897-8880d9212971"
+words = "unused pub items in libraries"
+path = "crates/syntax/src/lints/public_surface.rs"
+item = "PublicSurface"
+
+[[smell]]
+owner = "d4c76a83-d917-48cb-a074-6ffa4b649c7c"
+words = "needs to be way stricter"
+path = "crates/syntax/src/lints/real_adapters.rs"
+item = "RealAdapters"
+
+[[smell]]
+owner = "7843235c-f00e-4101-ab81-2f87ffb8a34c"
+words = "skeptical about hand-maintaining a list of exceptions"
+path = "crates/syntax/src/lints/target_optouts.rs"
+item = "TargetOptouts"
+
+[[smell]]
+owner = "c8b48cd7-8ffd-443a-8e97-d122050ac9f5"
+words = "exceptions are sus and bad"
+path = "crates/syntax/src/lints/target_optouts.rs"
+item = "TargetOptouts"
+
+[[smell]]
+owner = "f6381b73-c885-4f20-b231-19f1c4b35907"
+words = "feel free to drop code that's not ours"
+path = "crates/syntax/src/lints/target_optouts.rs"
+item = "TargetOptouts"
+
+[[smell]]
+owner = "7d344aee-3040-4ec7-a663-482d8ff4fd72"
+words = "bools were everywhere"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "BOOL_FIX"
+
+[[smell]]
+owner = "833e87a6-2c21-46a2-877f-fbe8d3e8d1af"
+words = "get rid of all this boilerplate"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "Shapes"
+
+[[smell]]
+owner = "35fc93fb-89e7-491f-806e-d763107e3a95"
+words = "blanket ban those 3 shapes"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "7d4e020e-4274-4bfd-a911-79c2761a42c0"
+words = "primitives are sus (vs newtypes)"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "833e87a6-2c21-46a2-877f-fbe8d3e8d1af"
+words = "get rid of all this boilerplate"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "904bca41-2497-432d-9ccc-836061453d26"
+words = "repeated_shapes is sus"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "d473782c-4fc2-46a3-b64f-ea32e6954fae"
+words = "bools are often symptoms of messy control flow"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "dde684d2-8bb6-44bf-b504-f423e64857ee"
+words = "it felt locally misdesigned"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "e7419902-f0de-4b34-94cc-b111608996c7"
+words = "spaghetti tends to do this automatically since it makes each type slightly custom"
+path = "crates/syntax/src/lints/type_shape.rs"
+item = "TypeShape"
+
+[[smell]]
+owner = "0ba104e9-ee62-43d7-8105-9d490f06efd4"
+words = "rather than a pool plus rejections-at-spawn"
+path = "crates/syntax/src/pool.rs"
+item = "Pool"
+
+[[smell]]
+owner = "58226aca-0122-401a-a9a4-2bb2ceae1280"
+words = "pretty skeptical of that approach"
+path = "crates/syntax/src/reading.rs"
+item = "Mutex"
+
+[[smell]]
+owner = "529409bc-4188-41fb-997c-c20fa9add16c"
+words = "as far as I can tell it failed"
+path = "crates/syntax/src/spent.rs"
+item = "Stage"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "previous attempts also net-added like a lot of code"
+path = "crates/syntax/src/spent.rs"
+item = "Stage"
+
+[[smell]]
+owner = "58d66dca-9924-44a0-b462-35c9263b990b"
+words = "we also need to avoid codifying existing bloat"
+path = "crates/syntax/src/spent.rs"
+item = "Stage"
+
+[[smell]]
+owner = "5c35a028-6f0b-4421-ab59-4e4f95203093"
+words = "local filetree info should never live on remote"
+path = "crates/syntax/src/tree.rs"
+item = "Tree"
+
+[[smell]]
+owner = "b8fe7694-da54-4c92-bb94-67147acdddda"
+words = "the filetree is a mess"
+path = "crates/syntax/src/tree.rs"
+item = "Tree"
+
+[[smell]]
+owner = "2660847a-b3f0-4262-9655-6e8a88a85dc4"
+words = "we need to restructure the tdb as a tree"
+path = "crates/syntax/src/tree.rs"
+item = "tree"
+
+[[smell]]
+owner = "80e5f102-09de-485b-8c86-842f1646fdb3"
+words = "unifying the syntax walks is a real cost"
+path = "crates/syntax/src/walk.rs"
+item = "Walker"
+
+[[smell]]
+owner = "e698268b-42fe-4888-ada3-bf08e974c8e8"
+words = "a dupe of the equivalence engine"
+path = "crates/syntax/src/walk.rs"
+item = "Walker"
+
+[[smell]]
+owner = "57a009cc-dfb5-4297-accb-d53d15252e07"
+words = "they can add indirection to make code harder to understand"
+path = "crates/syntax/src/walk.rs"
+item = "walker"
+
+[[smell]]
+owner = "e09e5282-7df8-4c26-bdce-f74c336c2601"
+words = "macros should be encapsulated by traits"
+path = "crates/syntax/src/walk.rs"
+item = "walker"
+
+[[smell]]
+owner = "13c4c009-fb38-4d56-b22c-2d8b1ecfd791"
+words = "one shouldn't have to know about totally unrelated things"
+path = "crates/syntax/src/workspace.rs"
+item = "Feature"
+
+[[smell]]
+owner = "d7d93c0b-5e2f-4267-9c2a-b8fda2f4934b"
+words = "workspace structure consolidation also should be explored"
+path = "crates/syntax/src/workspace.rs"
+item = "Workspace"
+
+[[smell]]
+owner = "c451a969-e376-42d2-a5df-3e6dd865f371"
+words = "what are we really adding with our own test?"
+path = "crates/syntax/tests/lints.rs"
+item = "Linted"
+
+[[smell]]
+owner = "8b9ee0f1-5817-49fb-80c6-42987710b8e5"
+words = "we had an abortive attempt to spin off fixture testing into a generalized golden framework"
+path = "crates/test-failure/src/lib.rs"
+item = "golden"
+
+[[smell]]
+owner = "7fb97448-7986-4287-8b6b-30e2695306c4"
+words = "implies datetime math is buggy"
+path = "crates/timer-ports/src/elapsed.rs"
+item = "Elapsed"
+
+[[smell]]
+owner = "4478aec0-a319-4dca-9377-7912a410f8e7"
+words = "no way to distinguish between static datetimes and dynamic datetimes"
+path = "crates/timer-ports/src/wall.rs"
+item = "Wall"
+
+[[smell]]
+owner = "7fb97448-7986-4287-8b6b-30e2695306c4"
+words = "implies datetime math is buggy"
+path = "crates/timer-ports/src/wall.rs"
+item = "Wall"
+
+[[smell]]
+owner = "67f7f722-7bff-4750-945c-225f0bb41947"
+words = "dancing around the fact"
+path = "crates/transcript-ports/src/uuid.rs"
+item = "Uuid"
+
+[[smell]]
+owner = "4bf248bc-246e-49c6-909a-1dfc3cd0c283"
+words = "stress tests are inherently always somewhat sus"
+path = "fuzz/tests/fuzz.rs"
+item = "LONGEST"
