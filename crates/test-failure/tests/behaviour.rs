@@ -32,6 +32,17 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
 }
 
 #[test]
+fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Result<ExitCode, Failed> {
+    let directory = TempDir::new()?;
+    let root: PathBuf = std::env::temp_dir().components().collect();
+    let shown = format!("nested = /h{0}/x\nsibling = {0}-x\n", root.display());
+    fs::write(directory.path().join("golden.txt"), &shown)?;
+    let fixture =
+        Fixture::at(Manifest::new(directory.path().to_path_buf()), Relative::new(PathBuf::from("golden.txt")));
+    Golden::of(fixture).checked(&shown)
+}
+
+#[test]
 fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<ExitCode, Failed> {
     let refused: Result<u8, &str> = Err("refused");
     let verdicts = [
