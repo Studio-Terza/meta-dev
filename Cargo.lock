@@ -1070,6 +1070,7 @@ name = "syntax"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive",
  "design",
  "file-ports",
  "invariants",

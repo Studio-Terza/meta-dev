@@ -46,6 +46,7 @@ impl HandMachines {
     }
 }
 
+#[derive::hooked]
 impl Hooks for HandMachines {
     fn item_use(&mut self, item: &ItemUse) -> Descent {
         let leaves = UseLeaf::of_tree(&item.tree);

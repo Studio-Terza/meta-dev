@@ -17,6 +17,7 @@ doctest = false
 bench = false
 
 [dependencies]
+derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 pipeline = { path = "../pipeline" }

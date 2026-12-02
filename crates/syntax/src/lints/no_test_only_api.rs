@@ -110,6 +110,7 @@ impl NoTestOnlyApi<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for NoTestOnlyApi<'_> {
     fn item(&mut self, item: &Item) -> Descent {
         let head = match item {

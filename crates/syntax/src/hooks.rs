@@ -19,6 +19,16 @@ pub(crate) enum Expanded {
     Nothing,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Hook {
+    Written,
+    Inherited,
+}
+
+impl Expanded {
+    pub(crate) const INHERITED: Expanded = Expanded::Path;
+}
+
 impl<Entered> From<Option<Entered>> for Descent {
     fn from(entered: Option<Entered>) -> Descent {
         entered.map_or(Descent::Over, |_entered| Descent::Into)
@@ -77,7 +87,30 @@ macro_rules! hooks {
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
+        #[derive(Clone, Copy, Debug)]
+        pub(crate) struct Hooked {
+            $(
+                pub $hook: Hook,
+                pub $left: Hook,
+            )*
+            $(
+                pub $gated_hook: Hook,
+                pub $gated_left: Hook,
+            )*
+            pub macro_called: Hook,
+        }
+
+        impl Hooked {
+            pub(crate) const INHERITED: Hooked = Hooked {
+                $($hook: Hook::Inherited, $left: Hook::Inherited,)*
+                $($gated_hook: Hook::Inherited, $gated_left: Hook::Inherited,)*
+                macro_called: Hook::Inherited,
+            };
+        }
+
         pub(crate) trait Hooks {
+            const HOOKED: Hooked;
+
             $(
                 fn $hook(&mut self, _: &$node) -> Descent {
                     Descent::Into
@@ -95,7 +128,7 @@ macro_rules! hooks {
             )*
 
             fn macro_called(&mut self, _: &Macro) -> Expanded {
-                Expanded::Path
+                Expanded::INHERITED
             }
         }
     };

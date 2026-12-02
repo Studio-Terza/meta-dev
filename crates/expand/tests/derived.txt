@@ -22,3 +22,9 @@ protocol #[protocol(name = Constant)] struct Spoken;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
 protocol struct Unmarked;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+hooked impl Hooks for Quiet {}
+  impl Hooks for Quiet { const HOOKED : crate :: hooks :: Hooked = crate :: hooks :: Hooked { .. crate :: hooks :: Hooked :: INHERITED } ; }
+hooked impl Hooks for Paths { fn path(&mut self, _: &Path) -> Descent { Descent::Into } fn left_path(&mut self, _: &Path) {} }
+  impl Hooks for Paths { fn path (& mut self , _ : & Path) -> Descent { Descent :: Into } fn left_path (& mut self , _ : & Path) { } const HOOKED : crate :: hooks :: Hooked = crate :: hooks :: Hooked { path : crate :: hooks :: Hook :: Written , left_path : crate :: hooks :: Hook :: Written , .. crate :: hooks :: Hooked :: INHERITED } ; }
+hooked impl Hooks for Bundled { const HOOKED: Hooked = Hooked::INHERITED; }
+  :: core :: compile_error ! { "a hooked impl holds only hooks, so the walk knows each one it calls" }

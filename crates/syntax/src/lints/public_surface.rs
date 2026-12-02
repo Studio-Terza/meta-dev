@@ -182,6 +182,7 @@ impl PublicSurface<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: &syn::File) -> Descent {
         let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
@@ -333,17 +334,12 @@ impl SurfaceFacts {
 
     fn reached<'facts>(
         interface: Option<&'facts Edges<&'facts str, &'facts str>>,
-        known: BTreeSet<&'facts str>,
+        mut known: BTreeSet<&'facts str>,
         holder: &'facts str,
     ) -> BTreeSet<&'facts str> {
-        match (!known.contains(holder)).then_some(holder) {
-            None => known,
-            Some(fresh) => {
-                let held = interface.and_then(|edges| edges.targets(&fresh)).into_iter().flatten().copied();
-                let grown = known.into_iter().chain([fresh]).collect();
-                held.fold(grown, |reach, next| SurfaceFacts::reached(interface, reach, next))
-            }
-        }
+        let fresh = known.insert(holder).then_some(interface).flatten();
+        let held = fresh.and_then(|edges| edges.targets(&holder)).into_iter().flatten().copied();
+        held.fold(known, |reach, next| SurfaceFacts::reached(interface, reach, next))
     }
 }
 
@@ -388,14 +384,23 @@ impl Fact for SurfaceFacts {
                 }
                 SurfaceFact::Export { .. } | SurfaceFact::Sighting { .. } => None,
             }));
+        let live: BTreeMap<&str, BTreeSet<&str>> = self
+            .0
+            .iter()
+            .filter_map(|fact| match fact {
+                SurfaceFact::Export { crate_name, .. } => Some(crate_name.as_str()),
+                SurfaceFact::Sighting { .. } | SurfaceFact::Interface { .. } => None,
+            })
+            .filter(|exporter| !globbed.contains(exporter))
+            .collect::<BTreeSet<&str>>()
+            .into_iter()
+            .map(|exporter| (exporter, SurfaceFacts::live(&named, interface.get(exporter), exporter)))
+            .collect();
         self.0
             .iter()
             .filter_map(|fact| match fact {
                 SurfaceFact::Export { crate_name, name, path, line } => {
-                    let unnamed = Some(crate_name.as_str())
-                        .filter(|exporter| !globbed.contains(exporter))
-                        .map(|exporter| SurfaceFacts::live(&named, interface.get(exporter), exporter))
-                        .filter(|names| !names.contains(name.as_str()));
+                    let unnamed = live.get(crate_name.as_str()).filter(|names| !names.contains(name.as_str()));
                     unnamed.map(|_| {
                         Found::at(
                             *line,
