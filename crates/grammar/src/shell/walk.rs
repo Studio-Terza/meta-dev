@@ -4,10 +4,10 @@ use pipeline::{Frontier, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
-use super::spelled::{Argued, Gitting, Merging, PerlFlag, SedFlag, Spelling};
+use super::spelled::{Argued, Flag, Gitting, Merging, SedFlag, Spelling};
 use super::{
-    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Merged, Part, Plain, Pushed, Simple, Target,
-    Unreadable, Word,
+    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed, Simple,
+    Target, Unreadable, Word,
 };
 use crate::{Prefixed, Whole};
 
@@ -68,6 +68,7 @@ struct Walk {
     directory: Directory,
     assigned: Vec<Assigned>,
     unruled: Vec<Deletion>,
+    interpreted: Vec<Interpreter>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
     pushes: Vec<Pushed>,
@@ -77,6 +78,7 @@ struct Walk {
 #[derive(Debug, Default)]
 struct Found {
     unruled: Vec<Deletion>,
+    interpreted: Vec<Interpreter>,
     edits: Vec<Edit>,
     scripted: Vec<Edited>,
     merges: Vec<Merged>,
@@ -106,6 +108,7 @@ impl Plain {
         let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope.depth))?;
         Ok(Plain {
             unruled: walked.unruled,
+            interpreted: walked.interpreted,
             edits: walked.edits,
             merges: walked.merges,
             pushes: walked.pushes,
@@ -148,6 +151,7 @@ impl Walk {
         let inner_edits = scripts.iter().flat_map(|plain| plain.edits.iter().cloned());
         let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
         let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
+        let inner_interpreted = scripts.iter().flat_map(|plain| plain.interpreted.iter().copied());
         let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
         let inner_pushes = scripts.iter().flat_map(|plain| plain.pushes.iter().cloned());
         let pushed = found.pushes.into_iter().chain(inner_pushes).map(|pushes| pushes.beneath(here));
@@ -160,6 +164,7 @@ impl Walk {
         Ok(Walk {
             directory: next,
             unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
+            interpreted: self.interpreted.into_iter().chain(found.interpreted).chain(inner_interpreted).collect(),
             merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
             pushes: self.pushes.into_iter().chain(pushed).collect(),
             named: self.named.into_iter().chain(rooted).chain(found.named).chain(inner_named).collect(),
@@ -245,8 +250,7 @@ impl Found {
                         [..] => Ok(Found::default()),
                     }
                 }
-                Some(Spelling::Sed) => Ok(Found::edited(arguments, Editor::Sed)),
-                Some(Spelling::Perl) => Ok(Found::edited(arguments, Editor::Perl)),
+                Some(Spelling::Sed) => Ok(Found::edited(arguments)),
                 Some(Spelling::Tee) => {
                     let edits =
                         Found::paths(arguments).map(|path| Edit::Wrote(Target::of(path, scope.assigned))).collect();
@@ -281,8 +285,12 @@ impl Found {
                     }
                     [] | [_] | [_, _, ..] => Found::default(),
                 }),
-                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Xargs) | None => {
+                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Xargs) => {
                     Ok(Found::default())
+                }
+                None => {
+                    let interpreted = Interpreter::of(&head.text).into_iter().collect();
+                    Ok(Found { interpreted, ..Found::default() })
                 }
             },
             None => Ok(Found::default()),
@@ -296,6 +304,7 @@ impl Found {
     fn joined(self, other: Found) -> Found {
         Found {
             unruled: self.unruled.into_iter().chain(other.unruled).collect(),
+            interpreted: self.interpreted.into_iter().chain(other.interpreted).collect(),
             edits: self.edits.into_iter().chain(other.edits).collect(),
             scripted: self.scripted.into_iter().chain(other.scripted).collect(),
             merges: self.merges.into_iter().chain(other.merges).collect(),
@@ -335,6 +344,7 @@ impl Found {
         let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
         Ok(Found {
             unruled: plain.unruled,
+            interpreted: plain.interpreted,
             scripted: plain.edits,
             merges: plain.merges,
             pushes: plain.pushes,
@@ -359,19 +369,16 @@ impl Found {
         pipeline::Walk::walked(Pushing { remaining: arguments, at: directory, assigned })
     }
 
-    fn edited(arguments: &[&Word], editor: Editor) -> Found {
-        let in_place = arguments.iter().any(|word| match editor {
-            Editor::Sed => SedFlag::of(&word.text) == Some(SedFlag::InPlace),
-            Editor::Perl => PerlFlag::of(&word.text) == Some(PerlFlag::InPlace),
-        });
-        let edits = in_place.then_some(Edit::InPlace(editor)).into_iter().collect();
+    fn edited(arguments: &[&Word]) -> Found {
+        let in_place = arguments.iter().any(|word| SedFlag::of(&word.text) == Some(SedFlag::InPlace));
+        let edits = in_place.then_some(Edit::InPlace(Editor::Sed)).into_iter().collect();
         Found { edits, ..Found::default() }
     }
 
     fn paths<'words, 'word>(
         arguments: &'words [&'word Word],
     ) -> impl Iterator<Item = &'word Word> + use<'words, 'word> {
-        arguments.iter().copied().filter(|word| PerlFlag::of(&word.text).is_none())
+        arguments.iter().copied().filter(|word| Flag::of(&word.text).is_none())
     }
 }
 

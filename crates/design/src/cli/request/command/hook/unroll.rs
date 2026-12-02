@@ -6,7 +6,7 @@ use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
 use file_ports::{Files, Kind};
-use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
+use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
 use machine::{Driven, Ended, Played, Tape};
 use store_ports::Store;
 use transcript_ports::SessionId;
@@ -52,6 +52,7 @@ struct Written(String);
 enum Refusal {
     Unreadable(Unreadable),
     Unruled(Deletion),
+    Interpreted(Interpreter),
     InPlace(Editor),
     Wrote(Placed),
     Moved(Placed),
@@ -119,6 +120,7 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
                 .unruled()
                 .first()
                 .map(|deletion| Refusal::Unruled(*deletion))
+                .or_else(|| plain.interpreted().first().map(|interpreter| Refusal::Interpreted(*interpreter)))
                 .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
                 .or_else(|| match &self.scope {
                     Scope::Lead => None,
@@ -208,6 +210,12 @@ impl fmt::Display for Refusal {
                 "Refused: `{deletion}` here is run through another command or on arguments that are not literal, so \
                  the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run \
                  each `{deletion}` as its own plain top-level command with literal paths."
+            ),
+            Refusal::Interpreted(interpreter) => write!(
+                formatter,
+                "Refused: `{interpreter}` is an interpreter, and agents' commands run none. Change files \
+                 only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and \
+                 git."
             ),
             Refusal::InPlace(editor) => write!(
                 formatter,

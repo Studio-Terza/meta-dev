@@ -1412,7 +1412,7 @@ path = "work/wt-open-pr"
 held = "unremoved"
 merged = 12
 
-## a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs
+## a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later install, on a merge or by hand, clears it
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -1425,7 +1425,6 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
@@ -1465,16 +1464,12 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later merge installs)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later install succeeds, on a merge or by hand with `design hook --install`)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+$ hook --install < 
+Ok(Settings) ExitCode(unix_exit_status(0)) ""
 queue:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "hooks"
-said = "the workspace settings do not read as JSON, so they are left as they are"
 settings:
 {
   "hooks": {
@@ -1555,6 +1550,94 @@ settings:
   }
 }
 
+## a hand hook install closes the failed installs in the queue and keeps its other items
+$ hook --install < 
+Ok(Settings) ExitCode(unix_exit_status(0)) ""
+queue:
+[[item]]
+
+[item.ruling]
+asked = "0123abcd"
+settings:
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook stop",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook subagent-stop",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+
+## a hook install whose queue holds a step spelling it no longer reads fails loudly and leaves the settings and the queue as they are
+$ hook --install < 
+Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n\n"
+queue:
+[[item]]
+uninstalled = { merged = 11, step = "fetched" }
+settings:
+{"hooks":{"Stop":"old"}}
 ## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone
 $ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
@@ -1623,12 +1706,22 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 queue:
 
-## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
+## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Respelled) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3434343434343434343434343434343434343434
++60 gh pr edit 34 --body spec: graph#D6 (part)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+queue:
+
+## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view --json number,headRefOid,body
 +60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030
-+60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3
++60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -1706,6 +1799,25 @@ queue:
 settings:
 not json
 
+## an interpreter as a command word anywhere in a plain command list is refused toward the edit tools and plain commands, and one named only as an argument passes
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"python3 -c 'open(\"x\",\"w\").write(\"a\")'"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `python3` is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && python edit.py"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `python` is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(node -e 1)"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `node` is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs ruby fix.rb"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `ruby` is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"/usr/bin/perl -pi -e 's/a/b/' x"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `perl` is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+
 ## in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i 's/a/b/' x"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `sed -i` edits a file in place. Edit files only with the Edit or Write tools."}}
@@ -1713,8 +1825,8 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for f in a; do perl -pi -e 's/a/b/' $f; done"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission (it stopped at `for`). Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs perl -pi -e 's/a/b/'"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `perl -pi` edits a file in place. Edit files only with the Edit or Write tools."}}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs sed -i 's/a/b/'"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `sed -i` edits a file in place. Edit files only with the Edit or Write tools."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > $HOME/repo/src/x.rs"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write into repo/src/x.rs, under the repository at repo. Write files there only with the Edit or Write tools."}}

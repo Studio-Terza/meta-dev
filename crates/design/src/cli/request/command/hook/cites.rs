@@ -46,15 +46,15 @@ impl Cites {
 impl Citation {
     fn joined(held: Vec<Citation>, cited: Citation) -> Vec<Citation> {
         if held.iter().any(|earlier| earlier.detail == cited.detail) {
-            held.into_iter().map(|earlier| earlier.completed(&cited)).collect()
+            held.into_iter().map(|earlier| earlier.parted(&cited)).collect()
         } else {
             held.into_iter().chain([cited]).collect()
         }
     }
 
-    fn completed(self, cited: &Citation) -> Citation {
+    fn parted(self, cited: &Citation) -> Citation {
         let delivery = match cited.delivery {
-            Delivery::Complete if self.detail == cited.detail => Delivery::Complete,
+            Delivery::Partial if self.detail == cited.detail => Delivery::Partial,
             Delivery::Complete | Delivery::Partial => self.delivery,
         };
         Citation { delivery, ..self }

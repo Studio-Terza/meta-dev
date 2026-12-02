@@ -111,8 +111,7 @@ impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
         let unqueued = landing.escalated(Queue::default(), &rendered, pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
-                let cleared = landing.cleared(read.clone());
-                let drained = cleared.drained(landed, |given| ground.kind(&ground.resolved(given)));
+                let drained = read.clone().drained(landed, |given| ground.kind(&ground.resolved(given)));
                 let queue = landing.escalated(drained, &rendered, pull);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
             }),
@@ -209,13 +208,6 @@ impl Landing {
                     Err(unmade) => kept.uninstalled(pull, unmade.step, unmade.said.clone()),
                 }
             }
-        }
-    }
-
-    fn cleared(&self, queue: Queue) -> Queue {
-        match self {
-            Landing::Merged { installed: Ok(_settings), .. } => queue.installed(),
-            Landing::Merged { installed: Err(_), .. } | Landing::Unmerged | Landing::Unviewed(_) => queue,
         }
     }
 
