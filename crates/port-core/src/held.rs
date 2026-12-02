@@ -1,7 +1,9 @@
-use std::error::Error;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
+use invariants::Ignoring;
+
+use super::ignored::Ignored;
 use super::op::{Op, OpName, Pass};
 use super::run::Run;
 
@@ -11,7 +13,7 @@ pub trait Resource: Sized {
 }
 
 pub trait Release: Resource {
-    type Failure: Error + Send + Sync + 'static;
+    type Failure;
 
     fn release(&mut self, pass: Pass<'_, Released<Self>>) -> Result<ReleaseReceipt, Self::Failure>;
 }
@@ -76,34 +78,17 @@ impl<R: Release> DerefMut for Held<'_, R> {
 
 impl Run {
     fn released<R: Release>(&self, resource: &mut R) -> Result<ReleaseReceipt, R::Failure> {
-        resource
-            .release(Pass::minted())
-            .map(|receipt| self.receipted(receipt))
-            .map_err(|failure| self.unreleased::<R>(failure))
-    }
-
-    fn receipted(&self, receipt: ReleaseReceipt) -> ReleaseReceipt {
-        self.count(receipt.0);
-        receipt
-    }
-
-    fn unreleased<R: Release>(&self, failure: R::Failure) -> R::Failure {
         self.count(R::RELEASE);
-        failure
-    }
-
-    fn dropped<R: Release>(&self, resource: &mut R) {
-        match self.released(resource) {
-            Ok(_receipt) => (),
-            Err(failure) => self.fail(R::NAME, &failure),
-        }
+        resource.release(Pass::minted())
     }
 }
 
 impl<R: Release> Drop for Held<'_, R> {
     fn drop(&mut self) {
         match std::mem::replace(&mut self.holding, Holding::Released) {
-            Holding::Held => self.run.dropped(&mut self.resource),
+            Holding::Held => {
+                let _receipt = self.run.released(&mut self.resource).ignoring(Ignored::Unreleased);
+            }
             Holding::Released => (),
         }
     }

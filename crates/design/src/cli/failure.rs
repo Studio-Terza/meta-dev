@@ -4,13 +4,11 @@ use std::path::PathBuf;
 
 use file_ports::FileFailure;
 use json_ports::JsonFailure;
-use port_core::{ReleaseFailures, Snapshot};
 use store_ports::{Busy, StoreFailure, Unlock};
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
 use super::request::Asked;
-use crate::Outcome;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -54,33 +52,10 @@ pub enum Failure {
     Unsaved(#[source] FileFailure),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
-    #[error("a resource was not released cleanly: {0}")]
-    Released(#[from] ReleaseFailures),
-    #[error("{command}; on the way out, a resource was not released cleanly either: {released}")]
-    Unreleased { command: Box<Failure>, released: ReleaseFailures },
 }
 
 impl From<Asked> for Failure {
     fn from(_asked: Asked) -> Failure {
         Failure::Unanswered
-    }
-}
-
-impl Failure {
-    pub fn settled(
-        outcome: Result<Outcome, Failure>,
-        released: Result<Snapshot, ReleaseFailures>,
-    ) -> Result<Outcome, Failure> {
-        match released {
-            Ok(_snapshot) => outcome,
-            Err(failures) => Err(Failure::unreleased(outcome, failures)),
-        }
-    }
-
-    fn unreleased(outcome: Result<Outcome, Failure>, failures: ReleaseFailures) -> Failure {
-        match outcome {
-            Ok(_done) => Failure::Released(failures),
-            Err(command) => Failure::Unreleased { command: Box::new(command), released: failures },
-        }
     }
 }

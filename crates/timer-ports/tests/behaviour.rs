@@ -49,7 +49,6 @@ fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
         [paused >= first, clock.now() >= paused]
     };
     assert_eq!(forward, [true, true]);
-    let measured = run.finish();
-    let snapshot = measured.snapshot();
+    let snapshot = run.finish();
     assert_eq!([snapshot.calls::<clock_ops::Now>(), snapshot.calls::<clock_ops::Paused>()], [2, 1].map(Calls::new));
 }

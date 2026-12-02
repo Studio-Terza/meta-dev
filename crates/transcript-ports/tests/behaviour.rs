@@ -8,6 +8,7 @@ use test_failure::{Cases, Failed, Golden, Passed};
 use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
+use newtype::Wrapping;
 use port_core::{Calls, Run};
 use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
@@ -25,7 +26,7 @@ ignored! {
 
 const DIRECTORY: &str = "work";
 const SESSION: &str = "s1.jsonl";
-const FIXTURE: &str = "tests/lines.jsonl";
+const FIXTURE: &str = include_str!("lines.jsonl");
 const GOLDEN: &str = "tests/lines.txt";
 const SLUGS: &str = "tests/slugs.toml";
 const SLUGGED: &str = "tests/slugs.txt";
@@ -33,10 +34,6 @@ const SLUGGED: &str = "tests/slugs.txt";
 struct Transcript(String);
 
 impl Transcript {
-    fn fixture() -> Result<String, Failed> {
-        Ok(Disk.read_text(&Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE))?.as_ref().to_owned())
-    }
-
     fn read(&self, scratch: &Path, cursor: Cursor) -> Result<Read, Failed> {
         let directory = scratch.join(DIRECTORY);
         Disk.create_directories(&directory)?;
@@ -46,13 +43,12 @@ impl Transcript {
         let sessions = Transcripts::sessions(&port)?;
         let read = Transcripts::read_from(&port, sessions.first().ok_or("no session")?, cursor)?;
         drop(port);
-        let measured = run.finish();
-        let calls = [measured.snapshot().calls::<Sessions>(), measured.snapshot().calls::<ReadFrom>()];
+        let snapshot = run.finish();
+        let calls = [snapshot.calls::<Sessions>(), snapshot.calls::<ReadFrom>()];
         assert_eq!(
             (sessions.first().map(|session| session.stem().to_string()), calls),
             (Some("s1".to_owned()), [Calls::new(1); 2])
         );
-        measured.settled()?;
         Ok(read)
     }
 
@@ -116,7 +112,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
     let scratch = TempDir::new()?;
-    let read = Transcript(Transcript::fixture()?).read(scratch.path(), Cursor::default())?;
+    let read = Transcript(FIXTURE.to_owned()).read(scratch.path(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
@@ -124,12 +120,12 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let lines: Vec<String> = KeptLines::from(Transcript::fixture()?.as_str()).into_iter().take(4).collect();
+    let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
     let text = lines.concat();
-    let scratch = TempDir::new()?;
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Transcript(text.chars().take(cut).collect()).read(scratch.path(), Cursor::default())?;
-        let second = Transcript(text.clone()).read(scratch.path(), first.cursor())?;
+        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
+        let resumed = usize::try_from(first.cursor().into_inner().position())?;
+        let second = Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
@@ -137,14 +133,13 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
 
 #[test]
 fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
-    let scratch = TempDir::new()?;
     let cases = ("[a-z]{1,8}-unheard", "[a-z]{1,8}_unheard", any::<Instant>(), any::<Kind>(), any::<SessionId>());
     let config = Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() };
     let ran = TestRunner::new(config).run(&cases, |(kind, block, instant, named, session)| {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!("{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n");
-        let shown = |text: String| Transcript(text).read(scratch.path(), Cursor::default()).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
+        let shown = |text: String| Read::complete(text.as_bytes(), Cursor::default()).map_err(Failed::from).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
         prop_assert_eq!(shown(unknown), Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]));
         prop_assert_eq!(shown(blocked), Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()]));
         prop_assert_eq!(Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), Some(instant));
