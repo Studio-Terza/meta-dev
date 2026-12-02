@@ -391,7 +391,7 @@ impl Drained {
         landed: &[Listed],
     ) -> Drained {
         let local = ground.local();
-        let drained = queue.clone().drained(landed, |given| ground.kind(&ground.resolved(given)));
+        let drained = queue.clone().drained(landed, None, |given| ground.kind(&ground.resolved(given)));
         let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground, specs: local.specs.as_ref(), owners };
         let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming }));

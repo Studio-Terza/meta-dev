@@ -32,8 +32,12 @@ pub(crate) struct Queue {
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
 #[edge(on = Cleared, to = Absent, by = Absent::closed)]
-#[serde(transparent)]
-pub(crate) struct Awaited(Detail);
+pub(crate) struct Awaited {
+    project: Project,
+    detail: DetailNumber,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    landed: Option<Vec<PullNumber>>,
+}
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
 #[edge(on = Cleared, to = Absent, by = Absent::closed)]
@@ -246,18 +250,29 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Given) -> Kind) -> Queue {
+    pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
+        let citing: Vec<Citation> = settled
+            .iter()
+            .flat_map(|listed| {
+                Detail::cited(listed).into_iter().map(|detail| Citation { detail, pull: listed.number() })
+            })
+            .collect();
+        let earlier: Vec<Citation> = citing.iter().filter(|citation| Some(citation.pull) != merging).cloned().collect();
+        let specs = self.specs.into_iter().map(|(detail, awaited)| (detail, awaited.seen(&earlier))).collect();
+        let queue = Queue { specs, ..self };
+        let closed =
+            |citation: &Citation| queue.specs.get(&citation.detail).and_then(|awaited| awaited.closed(citation));
         let gone = |path: &WorkDirectory| kind(&Given::new(path.0.clone())) == Kind::Missing;
-        let stranded = self.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
+        let stranded = queue.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
         let closing = Closing {
-            cited: settled.iter().flat_map(|listed| Detail::cited(listed)).collect(),
+            cited: citing.iter().filter_map(closed).collect(),
             watched: settled.iter().map(|listed| listed.number()).collect(),
             scoped: settled.iter().flat_map(|listed| Scope::landed(listed)).chain(stranded.cloned()).collect(),
-            removed: self.worktrees.keys().filter(|path| gone(path)).cloned().collect(),
-            ruled: self.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
+            removed: queue.worktrees.keys().filter(|path| gone(path)).cloned().collect(),
+            ruled: queue.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
         };
-        closing.closed(self)
+        closing.closed(queue)
     }
 
     #[must_use]
@@ -296,6 +311,12 @@ impl Queue {
     }
 }
 
+#[derive(Clone, Debug)]
+struct Citation {
+    detail: Detail,
+    pull: PullNumber,
+}
+
 #[derive(Debug)]
 struct Closing {
     cited: Vec<Detail>,
@@ -326,9 +347,24 @@ impl Scope {
     }
 }
 
+impl Awaited {
+    fn seen(self, earlier: &[Citation]) -> Awaited {
+        let awaiting = Detail::from(&self);
+        let citing =
+            || earlier.iter().filter(|citation| citation.detail == awaiting).map(|citation| citation.pull).collect();
+        let Awaited { project, detail, landed } = self;
+        Awaited { project, detail, landed: Some(landed.unwrap_or_else(citing)) }
+    }
+
+    fn closed(&self, citation: &Citation) -> Option<Detail> {
+        let new = self.landed.iter().flatten().all(|before| *before != citation.pull);
+        new.then(|| citation.detail.clone())
+    }
+}
+
 impl From<&Awaited> for Detail {
     fn from(awaited: &Awaited) -> Detail {
-        awaited.0.clone()
+        Detail { project: awaited.project.clone(), detail: awaited.detail }
     }
 }
 

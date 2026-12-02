@@ -358,10 +358,10 @@ D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
 """
 queue = '''
 [[item]]
-spec = { project = "tools-retirement", detail = 1 }
+spec = { project = "tools-retirement", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "tools-retirement", detail = 3 }
+spec = { project = "tools-retirement", detail = 3, landed = [] }
 
 [[item]]
 pull = 42
@@ -420,7 +420,7 @@ heard = [
 ]
 
 [[story]]
-name = "a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none"
+name = "a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none"
 queue = '''
 [[item]]
 spec = { project = "install", detail = 3 }
@@ -447,8 +447,34 @@ spec = { project = "lints-now", detail = 11 }
 [[story.step]]
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [{ Succeeded = "[]" }]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '[{"number":759,"state":"MERGED","title":"D3 The new binary writes its own hooks","headRefName":"install/self-hooks","body":"spec: install#D3\n\nGenerated"},{"number":756,"state":"MERGED","title":"graph D1 and D4","headRefName":"graph/one-edge","body":"Spec: graph#D1, graph#D4\n\nD1 one-edge"},{"number":757,"state":"MERGED","title":"D19 We never lex our own output","headRefName":"grammar/own-output","body":"spec: process-rebuild#D19, lints-now#D9"},{"number":760,"state":"CLOSED","title":"Abandoned","headRefName":"lint/abandoned","body":"spec: lints-now#D10"},{"number":761,"state":"MERGED","title":"Prose first","headRefName":"lint/prose","body":"Fixes the lint.\nspec: lints-now#D11"}]' },
+]
+
+[[story]]
+name = "a detail queued again after a merge closed it stays until a new pull request closes it"
+queue = '''
+[[item]]
+spec = { project = "transcript-design", detail = 5 }
+'''
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '[{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
+]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '[{"number":790,"state":"MERGED","title":"A running shell is live","headRefName":"hook/live","body":"spec: transcript-design#D5\n\nGenerated"},{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
 ]
 
 [[story]]
@@ -909,10 +935,10 @@ heard = [
 name = "a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and a detail cited only as a part stays"
 queue = '''
 [[item]]
-spec = { project = "graph", detail = 1 }
+spec = { project = "graph", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 4 }
+spec = { project = "graph", detail = 4, landed = [] }
 
 [[item]]
 spec = { project = "graph", detail = 7 }

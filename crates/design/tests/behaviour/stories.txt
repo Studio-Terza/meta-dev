@@ -527,6 +527,7 @@ queue:
 [item.spec]
 project = "tools-retirement"
 detail = 3
+landed = []
 
 [[item]]
 pull = 43
@@ -567,7 +568,11 @@ merged = 41
 [item.ruling]
 asked = "4c371128"
 
-## a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
+## a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- graph#D1 graph#D1 (closes when its pull request merges)\n- graph#D4 graph#D4 (closes when its pull request merges)\n- install#D3 install#D3 (closes when its pull request merges)\n- lints-now#D9 lints-now#D9 (closes when its pull request merges)\n- lints-now#D10 lints-now#D10 (closes when its pull request merges)\n- lints-now#D11 lints-now#D11 (closes when its pull request merges)\n- process-rebuild#D19 process-rebuild#D19 (closes when its pull request merges)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- lints-now#D10 lints-now#D10 (closes when its pull request merges)\n- lints-now#D11 lints-now#D11 (closes when its pull request merges)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -578,12 +583,25 @@ queue:
 [item.spec]
 project = "lints-now"
 detail = 10
+landed = []
 
 [[item]]
 
 [item.spec]
 project = "lints-now"
 detail = 11
+landed = []
+
+## a detail queued again after a merge closed it stays until a new pull request closes it
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- transcript-design#D5 transcript-design#D5 (closes when its pull request merges)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+queue:
 
 ## a queue that does not parse, or holds free text, is named in the stall and left as it is
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -941,6 +959,7 @@ queue:
 [item.spec]
 project = "graph"
 detail = 7
+landed = []
 
 ## a red done is sent back with each failed job's log tail, a repeat failure is escalated, and a green between them clears the repeat
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -1775,14 +1794,14 @@ merged = 12
 
 ## a merge whose release cannot be queued, because the queue does not parse, blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
@@ -1925,7 +1944,7 @@ queue:
 
 ## a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
-{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix placed/queue.toml until it reads."}
+{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix placed/queue.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}
 {"decision":"block","reason":"placed/specs/tools-retirement.md does not read as the spec, so the hooks that read it will fail: line 4: `D13b` opens a spec detail, but the line is not D<number>, a space and the detail's title\nFix placed/specs/tools-retirement.md until it reads."}

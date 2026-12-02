@@ -111,7 +111,7 @@ impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
         let unqueued = landing.escalated(Queue::default(), &rendered, pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
-                let drained = read.clone().drained(landed, |given| ground.kind(&ground.resolved(given)));
+                let drained = read.clone().drained(landed, Some(pull), |given| ground.kind(&ground.resolved(given)));
                 let queue = landing.escalated(drained, &rendered, pull);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
             }),
