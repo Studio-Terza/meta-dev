@@ -1,14 +1,21 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
-use design::{Lint, Root, Verdict};
 use file_ports::Disk;
+use lint::{Lint, Root, Verdict};
+use newtype::{Display, Newtype};
 use test_failure::{Failed, Passed};
 
-use super::words::{Spot, Text};
+const WORKSPACE: &str = "work";
+
+#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
+struct Text(String);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Spot(PathBuf);
 
 const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
@@ -25,6 +32,31 @@ struct Ran {
 
 #[derive(Debug)]
 struct Unwritable;
+
+#[derive(Debug)]
+struct Design;
+
+#[test]
+fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
+    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let home = Spot(manifest.0.join("tests/.home"));
+    let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
+    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
+    let ran = words(&["--workspace", WORKSPACE, "hook", "pre-tool-use"]);
+    let [fed_edit, fed_garbage] =
+        [edit, "not json"].map(|input| Design::fed(&home, &manifest, &ran, &Text(input.to_owned())));
+    let [denied, unreadable] = [fed_edit?, fed_garbage?];
+    let linted = ["nowhere", "tests/.lint/clean"]
+        .map(|root| Design::fed(&home, &manifest, &words(&["lint", root]), &Text::default()));
+    let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
+    Passed::all([
+        Passed::equal(
+            &(denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
+            &(Some(0_i32), false, Some(1_i32), true),
+        ),
+        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+    ])
+}
 
 #[test]
 fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
@@ -80,6 +112,22 @@ impl Ran {
             self.out,
             self.err
         ))
+    }
+}
+
+impl Design {
+    fn fed(home: &Spot, at: &Spot, arguments: &[Text], input: &Text) -> Result<Output, Failed> {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_design"))
+            .env("HOME", &home.0)
+            .env("PWD", &at.0)
+            .current_dir(&at.0)
+            .args(arguments.iter().map(|word| &word.0))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        child.stdin.take().ok_or("the child's stdin is not piped")?.write_all(input.0.as_bytes())?;
+        Ok(child.wait_with_output()?)
     }
 }
 

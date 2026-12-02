@@ -40,7 +40,7 @@ pub(super) enum Cleaned<'ground> {
 }
 
 impl Installing {
-    const PACKAGE: &'static str = "crates/design";
+    const PACKAGE: &'static str = "crates/lint";
     const CHECKOUT: &'static str = "install-";
 
     pub(super) fn started(releasing: Releasing<'_>, released: Result<Released, Holding>) -> Begun<'_> {

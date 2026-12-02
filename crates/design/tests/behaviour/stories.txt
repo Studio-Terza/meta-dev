@@ -1396,7 +1396,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -1426,7 +1426,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-764 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-764
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-764
 +120 git worktree remove --force work/.meta/agents/install-764 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2297,7 +2297,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2318,7 +2318,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2348,7 +2348,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2376,7 +2376,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2411,7 +2411,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2448,7 +2448,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2571,7 +2571,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2631,7 +2631,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2656,7 +2656,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2901,7 +2901,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2943,7 +2943,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -2961,7 +2961,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-13 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-13
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-13
 +120 git worktree remove --force work/.meta/agents/install-13 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
@@ -3046,7 +3046,7 @@ read placed/queue.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-743
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-743
 +120 git worktree remove --force work/.meta/agents/install-743 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main

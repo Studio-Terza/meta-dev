@@ -1,0 +1,39 @@
+[package]
+name = "lint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "design"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+console-ports = { path = "../console-ports" }
+design = { path = "../design" }
+digest-ports = { path = "../digest-ports" }
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
+invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+sqlite-ports = { path = "../sqlite-ports" }
+store-ports = { path = "../store-ports" }
+syntax = { path = "../syntax" }
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

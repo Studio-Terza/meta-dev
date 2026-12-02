@@ -35,7 +35,7 @@ variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 console-ports = { path = "../console-ports" }
-design = { path = "../design" }
+lint = { path = "../lint" }
 test-failure = { path = "../test-failure" }
 
 [lints]
