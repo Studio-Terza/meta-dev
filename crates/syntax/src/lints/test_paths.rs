@@ -33,7 +33,8 @@ impl TestPaths {
         Path::new(written).components().try_fold(base, |depth, step| match step {
             Component::ParentDir => depth.checked_sub(1),
             Component::Normal(_) => depth.checked_add(1),
-            Component::CurDir | Component::RootDir | Component::Prefix(_) => Some(depth),
+            Component::CurDir => Some(depth),
+            Component::RootDir | Component::Prefix(_) => None,
         })
     }
 }

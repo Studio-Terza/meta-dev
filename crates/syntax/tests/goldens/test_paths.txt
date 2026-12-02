@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 32 of 34 lines are tests, at most 18% may be
+test budget: 33 of 35 lines are tests, at most 18% may be
 --- err
 a crate exports exactly what another crate uses:
 corpus/src/lib.rs:1: SHIPPED is exported but no other crate names it; export it when a user appears
@@ -13,6 +13,7 @@ corpus/tests/included.rs:2: test path "../../../other/src/lib.rs" leaves its cra
 corpus/tests/included.rs:9: test path "../../other/src/lib.rs" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 corpus/tests/reads.rs:1: test path "../.." leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 corpus/tests/reads.rs:3: test path "inner/../../sibling" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
-corpus/tests/reads.rs:10: test path ".." leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
+corpus/tests/reads.rs:4: test path "/etc/hosts" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
+corpus/tests/reads.rs:11: test path ".." leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 test budget:
-corpus/Cargo.toml:1: test budget: 32 of 34 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+corpus/Cargo.toml:1: test budget: 33 of 35 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

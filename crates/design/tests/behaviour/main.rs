@@ -308,7 +308,7 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     Design::fed(home.path(), home.path(), &["--workspace", WORKSPACE, "hook", "--install"], "")?;
     let settings = fs::read_to_string(home.path().join(WORKSPACE).join(".claude/settings.local.json"))?;
     let user = fs::metadata(home.path())?.uid();
-    let linted = ["/nowhere", "tests/.lint/clean"]
+    let linted = ["nowhere", "tests/.lint/clean"]
         .map(|root| Design::fed(home.path(), Path::new(env!("CARGO_MANIFEST_DIR")), &["lint", root], ""));
     let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
     Passed::all([

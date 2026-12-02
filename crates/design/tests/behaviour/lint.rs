@@ -8,7 +8,7 @@ use file_ports::Disk;
 use test_failure::{Failed, Golden, Passed};
 
 const RUNS: [&[&str]; 4] =
-    [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
+    [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 #[derive(Debug)]
 struct Fixtures(PathBuf);
@@ -30,7 +30,7 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
     let golden = Golden::at(manifest, "tests/behaviour/runs.txt").checked(&shown.collect::<Result<String, Failed>>()?);
     let [timed, failed] =
-        [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
+        [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "nowhere"])?.out];
     let mut err = Vec::new();
     let clean = fixtures.0.join("clean");
     let unwritten = Lint::from_args([]).verdict(&Disk, &clean, &mut Unwritable, &mut err);
