@@ -33,6 +33,16 @@ enum Mark<'text> {
 enum Listed<'text> {
     #[regex("[a-z0-9-]+#D[0-9]+", |lexer| lexer.slice())]
     Cite(&'text str),
+    #[token("(part)")]
+    Part,
+}
+
+#[derive(strum::Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delivery {
+    #[strum(serialize = "")]
+    Complete,
+    #[strum(serialize = " (part)")]
+    Partial,
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +67,7 @@ pub struct Unheaded {
 pub struct Cited<'text> {
     project: &'text str,
     detail: NonZeroU32,
+    delivery: Delivery,
 }
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
@@ -68,7 +79,9 @@ pub struct Heading {
 impl<'text> Grammar<'text> for Cited<'text> {
     fn read(text: &'text str) -> Option<Cited<'text>> {
         match Whole::exactly(text)? {
-            [Cite::Project(project), Cite::Detail(detail)] => Some(Cited { project, detail }),
+            [Cite::Project(project), Cite::Detail(detail)] => {
+                Some(Cited { project, detail, delivery: Delivery::Complete })
+            }
             [Cite::Project(_) | Cite::Detail(_), _] => None,
         }
     }
@@ -77,10 +90,27 @@ impl<'text> Grammar<'text> for Cited<'text> {
 impl<'text> Cited<'text> {
     #[must_use]
     pub fn each(text: &'text str) -> Vec<Cited<'text>> {
-        Listed::lexer(text)
-            .filter_map(|listed| listed.ignoring(Unlexed::NotThisGrammar))
-            .filter_map(|Listed::Cite(cite)| Cited::read(cite))
+        let listed: Vec<Listed<'text>> =
+            Listed::lexer(text).filter_map(|token| token.ignoring(Unlexed::NotThisGrammar)).collect();
+        let following = listed.iter().skip(1).map(Some).chain([None]);
+        listed
+            .iter()
+            .zip(following)
+            .filter_map(|(token, next)| match (token, next) {
+                (Listed::Cite(cite), Some(Listed::Part)) => Cited::read(cite).map(Cited::partial),
+                (Listed::Cite(cite), _) => Cited::read(cite),
+                (Listed::Part, _) => None,
+            })
             .collect()
+    }
+
+    fn partial(self) -> Cited<'text> {
+        Cited { delivery: Delivery::Partial, ..self }
+    }
+
+    #[must_use]
+    pub fn delivery(&self) -> Delivery {
+        self.delivery
     }
 
     fn numbered(digits: &str) -> Option<NonZeroU32> {

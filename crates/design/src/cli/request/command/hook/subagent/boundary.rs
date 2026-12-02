@@ -5,15 +5,13 @@ use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use gh_ports::{CommitMessage, JobId};
 use git_ports::Branch;
 use grammar::Grammar;
-use grammar::detail::Cited;
 use grammar::lines::Lines;
 use grammar::report::{AgentReport, Ended, Target};
-use grammar::repository::SpecTrailer;
 use invariants::Ignoring;
 use transcript_ports::Body;
 
+use crate::cli::request::Blocker;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Blocker, Detail};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Finishing {
@@ -68,7 +66,6 @@ pub struct Branched {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
-    spec: Option<Detail>,
     title: Title,
 }
 
@@ -166,10 +163,6 @@ impl Branched {
 }
 
 impl First {
-    pub fn spec(&self) -> Option<&Detail> {
-        self.spec.as_ref()
-    }
-
     pub fn title(self) -> Title {
         self.title
     }
@@ -178,10 +171,7 @@ impl First {
 impl From<&CommitMessage> for First {
     fn from(said: &CommitMessage) -> First {
         let message: &str = said.as_ref();
-        First {
-            spec: SpecTrailer::read(message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
-            title: Title::new(Lines::from(message).into_iter().next().unwrap_or_default()),
-        }
+        First { title: Title::new(Lines::from(message).into_iter().next().unwrap_or_default()) }
     }
 }
 

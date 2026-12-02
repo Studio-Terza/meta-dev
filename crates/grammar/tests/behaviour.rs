@@ -8,6 +8,7 @@ use grammar::bound::{Bound, Envelope};
 use grammar::detail::{Cited, Spec};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
+use grammar::repository::SpecTrailer;
 use grammar::shell::Plain;
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
@@ -29,6 +30,7 @@ struct Texts {
     stems: Vec<String>,
     shell: Vec<String>,
     logs: Vec<String>,
+    trailers: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -50,8 +52,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             Err(unheaded) => format!("Err({unheaded})"),
         }))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
-            let each: Vec<String> =
-                Cited::each(text).iter().map(|cited| format!("{} {}", cited.project(), cited.detail())).collect();
+            let each: Vec<String> = Cited::each(text)
+                .iter()
+                .map(|cited| format!("{} {} {:?}", cited.project(), cited.detail(), cited.delivery()))
+                .collect();
             format!("{each:?}")
         }))
         .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
@@ -76,6 +80,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("stem", &texts.stems).shown(|text| format!("{:?}", TaskFile::read(text).map(|file| file.ids()))))
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Plain::read(text))))
         .chain(Lexed("line", &texts.logs).shown(|text| format!("{:?}", TestLine::read(text))))
+        .chain(Lexed("trailers", &texts.trailers).shown(|text| {
+            let each: Vec<&str> = SpecTrailer::each(text).iter().map(SpecTrailer::value).collect();
+            format!("{each:?} {:?}", SpecTrailer::read(text).map(|last| last.value()))
+        }))
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

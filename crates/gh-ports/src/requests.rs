@@ -4,7 +4,9 @@ use design_messages::{CommitSha, PullNumber};
 use git_ports::Branch;
 use port_core::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run, Running};
+use crate::answers::{
+    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
+};
 
 #[derive(Debug)]
 struct Gh;
@@ -82,6 +84,31 @@ pub enum Compare {
     Ahead { head: CommitSha },
     #[request(words("api", format!("{}/compare/{head}...{}", Gh::REPOSITORY, Gh::BASE)))]
     Behind { head: CommitSha },
+}
+
+#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid"),
+    answer = json(Vec<Open>),
+)]
+pub struct OpenPulls;
+
+#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "update-branch", pull), answer = ran)]
+pub struct BranchUpdate {
+    pub pull: PullNumber,
+}
+
+#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "view", "--json", "number,headRefOid,body"), answer = json(Described))]
+pub struct CheckedOutPull;
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "edit", pull, "--body", body), answer = ran)]
+pub struct BodyEdit {
+    pub pull: PullNumber,
+    pub body: String,
 }
 
 #[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]

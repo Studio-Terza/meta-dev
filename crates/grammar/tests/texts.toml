@@ -1,6 +1,16 @@
 # Texts each grammar reads, keyed by what they are; tests/lexed.txt holds what each reads them as.
 bare = ["abc", "_a-9", "msg:1", "a b", "-a", "", "abc\n"]
-cited = ["process-rebuild#D1", "process-rebuild#D1, process-rebuild#D2", "a#D1,b#D2 c", "none", ""]
+cited = [
+    "process-rebuild#D1",
+    "process-rebuild#D1, process-rebuild#D2",
+    "a#D1,b#D2 c",
+    "none",
+    "",
+    "graph#D6 (part)",
+    "graph#D6 (part), graph#D7",
+    "(part) graph#D6",
+    "graph#D6 (whole)",
+]
 # Spec files: every line opening with D and a digit must be a detail heading.
 specs = [
     "# p\n\nD1 Keep (owner a): b\nD2 x\nsaid D3 here\nD2 experiments\nDone, and Dx too\n",
@@ -237,4 +247,16 @@ shell = [
     "cd /w/wt && cargo test --manifest-path=/x/Cargo.toml 2>/t/err.txt | tee ~/log",
     "R=/w/wt; ls $R/src \"$HOME/x\" ./rel ../up https://h/p",
     "/bin/ls /etc && bash -c 'cat /etc/hosts'",
+    "git push",
+    "cd /w/wt && git push -u origin HEAD",
+    "git -C /w/wt push && git -C rel -c x=y --no-pager push origin b",
+    "W=/w; git -C $W/wt push; git -C $(pwd) push",
+    "cd /w && bash -c 'cd wt && git push' && git -C",
+    "git commit -m push; git log push; echo git push",
+]
+trailers = [
+    "Title\n\nBody.\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: C <c@x>",
+    "Title\n\nSpec: a#D1, b#D2",
+    "Spec:a#D1\nthe Spec: b#D2",
+    "",
 ]

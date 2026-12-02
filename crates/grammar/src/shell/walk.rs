@@ -1,9 +1,9 @@
 use super::lexeme::Assigning;
 use super::reading::Reading;
-use super::spelled::{Argued, Merging, PerlFlag, SedFlag, Spelling};
+use super::spelled::{Argued, Gitting, Merging, PerlFlag, SedFlag, Spelling};
 use super::{
-    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Merged, Part, Plain, Simple, Target, Unreadable,
-    Word,
+    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Merged, Part, Plain, Pushed, Simple, Target,
+    Unreadable, Word,
 };
 use crate::{Prefixed, Whole};
 
@@ -32,6 +32,7 @@ struct Walk {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
+    pushes: Vec<Pushed>,
     named: Vec<Target>,
 }
 
@@ -41,6 +42,7 @@ struct Found {
     edits: Vec<Edit>,
     scripted: Vec<Edited>,
     merges: Vec<Merged>,
+    pushes: Vec<Pushed>,
     named: Vec<Target>,
     changed: Option<Changed>,
 }
@@ -64,7 +66,13 @@ impl Plain {
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
         let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope.depth))?;
-        Ok(Plain { unruled: walked.unruled, edits: walked.edits, merges: walked.merges, named: walked.named })
+        Ok(Plain {
+            unruled: walked.unruled,
+            edits: walked.edits,
+            merges: walked.merges,
+            pushes: walked.pushes,
+            named: walked.named,
+        })
     }
 }
 
@@ -103,6 +111,8 @@ impl Walk {
         let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
         let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
         let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
+        let inner_pushes = scripts.iter().flat_map(|plain| plain.pushes.iter().cloned());
+        let pushed = found.pushes.into_iter().chain(inner_pushes).map(|pushes| pushes.beneath(here));
         let spelled = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Assignment);
         let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
         let rooted = arguments.filter(|word| Word::rooted(word).is_some()).map(|word| Target::of(word, &self.assigned));
@@ -113,6 +123,7 @@ impl Walk {
             directory: next,
             unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
             merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
+            pushes: self.pushes.into_iter().chain(pushed).collect(),
             named: self.named.into_iter().chain(rooted).chain(found.named).chain(inner_named).collect(),
             edits: self.edits.into_iter().chain(local).chain(scripted).collect(),
             assigned: self.assigned.iter().cloned().chain(assigned).collect(),
@@ -164,7 +175,10 @@ impl Found {
                 Some(Spelling::Rm) => Ok(Found::deleted(Deletion::Rm, arguments, depth)),
                 Some(Spelling::Rmdir) => Ok(Found::deleted(Deletion::Rmdir, arguments, depth)),
                 Some(Spelling::Cargo) => Ok(Found::deleted(Deletion::CargoClean, arguments, depth)),
-                Some(Spelling::Git) => Ok(Found::deleted(Deletion::GitClean, arguments, depth)),
+                Some(Spelling::Git) => {
+                    let pushes = Found::pushed(arguments, Directory::Started, scope.assigned).into_iter().collect();
+                    Ok(Found { pushes, ..Found::deleted(Deletion::GitClean, arguments, depth) })
+                }
                 Some(Spelling::Find) => {
                     let deleting = arguments.iter().any(|word| Argued::of(&word.text) == Some(Argued::Delete));
                     let deleted = if deleting {
@@ -241,6 +255,7 @@ impl Found {
             edits: self.edits.into_iter().chain(other.edits).collect(),
             scripted: self.scripted.into_iter().chain(other.scripted).collect(),
             merges: self.merges.into_iter().chain(other.merges).collect(),
+            pushes: self.pushes.into_iter().chain(other.pushes).collect(),
             named: self.named.into_iter().chain(other.named).collect(),
             changed: other.changed.or(self.changed),
         }
@@ -277,6 +292,7 @@ impl Found {
             unruled: plain.unruled,
             scripted: plain.edits,
             merges: plain.merges,
+            pushes: plain.pushes,
             named: plain.named,
             ..Found::default()
         })
@@ -288,6 +304,24 @@ impl Found {
             Some(Merging::Valued) => Found::positional(rest.get(1..).unwrap_or_default()),
             Some(Merging::Flag) => Found::positional(rest),
             Some(Merging::Pr | Merging::Merge) | None => Some(first),
+        }
+    }
+
+    fn pushed(arguments: &[&Word], directory: Directory, assigned: &[Assigned]) -> Option<Pushed> {
+        let (first, rest) = arguments.split_first()?;
+        match Gitting::of(&first.text)? {
+            Gitting::Push => Some(Pushed { directory }),
+            Gitting::Directed => {
+                let (target, after) = rest.split_first()?;
+                let step = Target::of(target, assigned);
+                let changed = match step.opaque() {
+                    Some(_opaque) => Changed::Unknown,
+                    None => Changed::To(step),
+                };
+                Found::pushed(after, directory.changed(changed), assigned)
+            }
+            Gitting::Valued => Found::pushed(rest.get(1..).unwrap_or_default(), directory, assigned),
+            Gitting::Flag => Found::pushed(rest, directory, assigned),
         }
     }
 

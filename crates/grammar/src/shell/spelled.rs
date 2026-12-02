@@ -129,6 +129,18 @@ pub(super) enum Merging {
     Flag,
 }
 
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Gitting {
+    #[strum(serialize = "push")]
+    Push,
+    #[strum(serialize = "-C")]
+    Directed,
+    #[strum(serialize = "-c", serialize = "--git-dir", serialize = "--work-tree", serialize = "--namespace")]
+    Valued,
+    #[strum(disabled)]
+    Flag,
+}
+
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Assigned {
     #[regex(r"[A-Za-z_][A-Za-z0-9_]*\+?=[^\x00]*", allow_greedy = true)]
@@ -246,5 +258,12 @@ impl Merging {
     pub(super) fn of(text: &str) -> Option<Merging> {
         let spelled = Written::spelled(text);
         spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Merging::Flag))
+    }
+}
+
+impl Gitting {
+    pub(super) fn of(text: &str) -> Option<Gitting> {
+        let spelled = Written::spelled(text);
+        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Gitting::Flag))
     }
 }

@@ -79,6 +79,25 @@ pub struct Listed {
 }
 
 #[derive(Debug, serde::Deserialize)]
+pub struct Open {
+    number: PullNumber,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Described {
+    number: PullNumber,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    body: PullBody,
+}
+
+#[derive(Newtype, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(transparent)]
+pub struct PullBody(String);
+
+#[derive(Debug, serde::Deserialize)]
 #[serde(transparent)]
 pub struct HeadName(String);
 
@@ -292,6 +311,35 @@ impl Listed {
     }
 }
 
+impl Open {
+    #[must_use]
+    pub fn number(&self) -> PullNumber {
+        self.number
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+}
+
+impl Described {
+    #[must_use]
+    pub fn number(&self) -> PullNumber {
+        self.number
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+
+    #[must_use]
+    pub fn body(&self) -> &PullBody {
+        &self.body
+    }
+}
+
 impl Found {
     #[must_use]
     pub fn head(self) -> Option<CommitSha> {
@@ -300,6 +348,11 @@ impl Found {
 }
 
 impl Compared {
+    #[must_use]
+    pub fn behind(self) -> Option<Compared> {
+        (!self.commits.is_empty()).then_some(self)
+    }
+
     #[must_use]
     pub fn messages(self) -> Vec<CommitMessage> {
         self.commits.into_iter().map(|committed| committed.commit.message).collect()

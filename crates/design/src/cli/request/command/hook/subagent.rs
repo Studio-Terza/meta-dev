@@ -192,10 +192,11 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     }
 
     fn opened(&self, branched: &Branched, hub: Hub<'_>, tape: &Tape<'_>) -> Result<Pushed, Cut<UnreadStep>> {
-        let spec = hub.cited(tape, branched)?;
+        let cites = hub.cited(tape, branched)?;
         let specs = self.local.specs.as_ref().ok_or(Cut::Failed(UnreadStep::NoSpecs))?;
-        let title = self.ground.titled(specs, &spec).ok_or(Cut::Failed(UnreadStep::Detail))?;
-        hub.opened(tape, branched, &spec, &Title::new(title.to_string()))
+        let spec = cites.first().ok_or(Cut::Failed(UnreadStep::Spec))?;
+        let title = self.ground.titled(specs, spec).ok_or(Cut::Failed(UnreadStep::Detail))?;
+        hub.opened(tape, branched, &cites, &Title::new(title.to_string()))
     }
 
     fn done(

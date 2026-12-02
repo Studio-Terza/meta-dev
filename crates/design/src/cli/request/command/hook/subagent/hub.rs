@@ -13,10 +13,11 @@ use json_ports::JsonFailure;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::crew::{Asked, Cut, Tape};
+use super::super::cites::Cites;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Place, Title};
+use crate::cli::request::{Place, Title};
 use git_ports::Branch;
 
 #[derive(Clone, Copy, Debug)]
@@ -37,7 +38,7 @@ pub struct Tip {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Body<'spec>(&'spec Detail);
+struct Body<'cites>(&'cites Cites);
 
 impl<'hook> Hub<'hook> {
     const QUICK: Timeout = Timeout::new(60);
@@ -76,30 +77,25 @@ impl<'hook> Hub<'hook> {
         Ok(Cut::settled(self.read(tape, &PullList, UnreadStep::Landed))?.ignoring(Ignored::Undrained))
     }
 
-    pub fn cited(self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<UnreadStep>> {
-        let first = self.first(tape, branched.head())?;
-        first.spec().cloned().ok_or(Cut::Failed(UnreadStep::Spec))
+    pub fn cited(self, tape: &Tape<'_>, branched: &Branched) -> Result<Cites, Cut<UnreadStep>> {
+        let unread = UnreadStep::Commits;
+        let messages = Compared::messages(self.read(tape, &Compare::Ahead { head: branched.head() }, unread)?);
+        messages.first().map(|_first| Cites::read(&messages)).ok_or(Cut::Failed(unread))
     }
 
     pub fn opened(
         self,
         tape: &Tape<'_>,
         branched: &Branched,
-        spec: &Detail,
+        cites: &Cites,
         title: &Title,
     ) -> Result<Pushed, Cut<UnreadStep>> {
         let branch = branched.branch().clone();
         let unopened = UnreadStep::Open;
-        let created = PullCreate { branch: branch.clone(), title: title.to_string(), body: Body(spec).to_string() };
+        let created = PullCreate { branch: branch.clone(), title: title.to_string(), body: Body(cites).to_string() };
         self.spoke(tape, &created, Self::QUICK)?.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(unopened))?;
         let opened = self.read(tape, &BranchPull { branch }, unopened)?;
         Ok(Pushed::new(Opened::pull(opened), branched.head()))
-    }
-
-    fn first(self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
-        let unread = UnreadStep::Commits;
-        let messages = Compared::messages(self.read(tape, &Compare::Ahead { head }, unread)?);
-        messages.first().map(First::from).ok_or(Cut::Failed(unread))
     }
 
     pub fn tip(self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
@@ -160,11 +156,14 @@ impl<'hook> Hub<'hook> {
         let listed = self.listed(tape, pull)?.unwrap_or_default();
         let added = Hub::started(&listed).is_some() || {
             self.superseded(tape, branch, pushed.head())?;
-            self.spoke(tape, &LabelEdit::Removed { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
-            let labelled = self.spoke(tape, &LabelEdit::Added { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
-            labelled.as_ref().and_then(Ran::succeeded).is_some()
+            self.labelled(tape, pull)?.as_ref().and_then(Ran::succeeded).is_some()
         };
         added.then_some(pull).ok_or(Cut::Failed(UnreadStep::Label))
+    }
+
+    pub fn labelled(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Ran>, Asked> {
+        self.spoke(tape, &LabelEdit::Removed { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
+        self.spoke(tape, &LabelEdit::Added { pull, label: Self::GATE.to_owned() }, Self::QUICK)
     }
 
     fn superseded(self, tape: &Tape<'_>, branch: &Branch, head: CommitSha) -> Result<Vec<RunCancel>, Asked> {
@@ -241,6 +240,6 @@ impl Tip {
 
 impl fmt::Display for Body<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "spec: {}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", self.0)
+        write!(formatter, "{}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", self.0)
     }
 }
