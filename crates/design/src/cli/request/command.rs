@@ -3,7 +3,7 @@ mod hook;
 mod ingest;
 mod wait;
 
-use std::path::PathBuf;
+use super::place::Place;
 
 use console_ports::{Environment, Heard, Shown};
 use file_ports::Files;
@@ -56,7 +56,7 @@ impl Command {
         }
     }
 
-    pub fn opened<O: Opens>(self, path: PathBuf, opens: &O) -> O::Store {
+    pub fn opened<O: Opens>(self, path: Place, opens: &O) -> O::Store {
         match self {
             Command::Ingest(persistence) => persistence.opened(path, opens),
             Command::Hook(_) => Persistence::File.opened(path, opens),

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use crate::cli::request::Given;
 
 use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use gh_ports::JobId;
@@ -19,7 +19,7 @@ pub struct Finishing {
     reminder: Reminder,
     #[serde(rename = "last_assistant_message", default)]
     said: Said,
-    cwd: PathBuf,
+    cwd: Given,
     #[serde(rename = "agent_id", default)]
     agent: Option<AgentId>,
 }
@@ -85,7 +85,7 @@ impl Finishing {
         self.reminder
     }
 
-    pub fn directory(&self) -> &Path {
+    pub fn directory(&self) -> &Given {
         &self.cwd
     }
 

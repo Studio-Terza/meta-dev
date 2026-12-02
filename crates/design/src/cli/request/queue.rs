@@ -1,7 +1,7 @@
 use std::fmt;
 use std::num::NonZeroU32;
 use std::ops::Not;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
@@ -9,7 +9,9 @@ use gh_ports::{Listed, PullState};
 use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::spec_line::SpecLine;
-use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize, Wrapping};
+
+use super::place::Given;
 
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Queue {
@@ -201,7 +203,7 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Queue {
+    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Given) -> Kind) -> Queue {
         Queue { items: self.items.into_iter().filter(|item| item.closed(landed, &kind).is_none()).collect() }
     }
 
@@ -226,23 +228,23 @@ impl Queue {
 }
 
 impl Item {
-    pub fn escalated(at: Option<Target>, cause: Cause, from: &Path) -> Item {
-        Item::Escalation(Escalated { at, cause, from: WorkDirectory(from.to_path_buf()) })
+    pub fn escalated(at: Option<Target>, cause: Cause, from: &Given) -> Item {
+        Item::Escalation(Escalated { at, cause, from: WorkDirectory(from.inner().clone()) })
     }
 
-    pub fn kept(path: PathBuf, held: Held, merged: PullNumber) -> Item {
-        Item::Worktree(Kept { path: WorkDirectory(path), held, merged })
+    pub fn kept(path: &Given, held: Held, merged: PullNumber) -> Item {
+        Item::Worktree(Kept { path: WorkDirectory(path.inner().clone()), held, merged })
     }
 
-    pub fn uninstalled(merged: PullNumber, step: InstallStep, said: Option<String>) -> Item {
-        Item::Uninstalled(Uninstalled { merged, step, said: said.map(Complaint) })
+    pub fn uninstalled(merged: PullNumber, step: InstallStep, said: Option<Complaint>) -> Item {
+        Item::Uninstalled(Uninstalled { merged, step, said })
     }
 
     pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Listed], named: &'shown N) -> Shown<'shown, N> {
         Shown { item: self, landed, named }
     }
 
-    fn closed(&self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Option<Closed> {
+    fn closed(&self, landed: &[Listed], kind: impl Fn(&Given) -> Kind) -> Option<Closed> {
         match self {
             Item::Spec(cited) => landed.iter().find_map(|listed| Closed::merged(listed, cited)),
             Item::Pull(pull) | Item::Escalation(Escalated { at: Some(Target::Pull(pull)), .. }) => {
@@ -252,7 +254,7 @@ impl Item {
                 landed.iter().find_map(|listed| listed.headed(&branch.0)).and_then(Closed::settled)
             }
             Item::Escalation(Escalated { at: None, from: path, .. }) | Item::Worktree(Kept { path, .. }) => {
-                (kind(&path.0) == Kind::Missing).then_some(Closed)
+                (kind(&Given::new(path.0.clone())) == Kind::Missing).then_some(Closed)
             }
             Item::Ruling(Ruling { ruled, .. }) => ruled.as_ref().map(|_ruled| Closed),
             Item::Uninstalled(_) => None,

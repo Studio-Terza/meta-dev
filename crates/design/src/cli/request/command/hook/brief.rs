@@ -53,7 +53,7 @@ impl Brief {
 
 impl Brief {
     pub fn bounded(&self) -> Option<Briefed> {
-        Briefed::told(self.said.body()?.as_ref())
+        Briefed::told(self.said.body()?)
     }
 }
 

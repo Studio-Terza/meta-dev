@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use console_ports::Console;
@@ -8,7 +7,9 @@ use invariants::Ignoring;
 use pipeline::Measure;
 use timer_ports::{Clock, Deadline, Elapsed, Pause, Timeout, Wall};
 
+use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use newtype::Wrapping;
 
 #[derive(Debug)]
 pub struct Crew<'ports, C: Clock, G: Shell, T: Console> {
@@ -45,7 +46,7 @@ enum Recorded {
 #[derive(Debug)]
 pub struct Tape<'heard> {
     start: Wall,
-    scratch: PathBuf,
+    scratch: Place,
     heard: &'heard [Answer],
     read: Cell<usize>,
     asked: RefCell<Vec<Asked>>,
@@ -84,7 +85,7 @@ impl<'ports, C: Clock, G: Shell, T: Console> Crew<'ports, C, G, T> {
 }
 
 impl<'heard> Tape<'heard> {
-    pub fn new(start: Wall, scratch: PathBuf, heard: &'heard [Answer]) -> Tape<'heard> {
+    pub fn new(start: Wall, scratch: Place, heard: &'heard [Answer]) -> Tape<'heard> {
         Tape { start, scratch, heard, read: Cell::default(), asked: RefCell::default() }
     }
 
@@ -96,7 +97,7 @@ impl<'heard> Tape<'heard> {
         Tape::elapsed(self.start, self.heard.get(..self.read.get()).unwrap_or_default())
     }
 
-    pub fn scratch(&self) -> &Path {
+    pub fn scratch(&self) -> &Place {
         &self.scratch
     }
 
@@ -115,21 +116,22 @@ impl<'heard> Tape<'heard> {
     pub fn spoke<Spoken: Command>(
         &self,
         command: &Spoken,
-        directory: &Path,
+        directory: &Place,
         timeout: Timeout,
     ) -> Result<Spoken::Answer, Asked> {
-        let call = command.call(directory.to_path_buf(), Deadline::after(self.now(), timeout));
+        let call = command.call(directory.inner().clone(), Deadline::after(self.now(), timeout));
         Ok(Spoken::answer(self.heard(Asked::Ran(vec![call]))?.ran.first().and_then(Option::as_ref)))
     }
 
     pub fn fanned<Spoken: Command>(
         &self,
         commands: &[Spoken],
-        directory: &Path,
+        directory: &Place,
         timeout: Timeout,
     ) -> Result<Vec<Spoken::Answer>, Asked> {
         let deadline = Deadline::after(self.now(), timeout);
-        let calls: Vec<Call> = commands.iter().map(|command| command.call(directory.to_path_buf(), deadline)).collect();
+        let calls: Vec<Call> =
+            commands.iter().map(|command| command.call(directory.inner().clone(), deadline)).collect();
         let ran = match calls.first() {
             Some(_first) => self.heard(Asked::Ran(calls))?.ran.as_slice(),
             None => &[],

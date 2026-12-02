@@ -87,8 +87,12 @@ impl Heard for Changes {
 
 impl Changes {
     #[must_use]
-    pub fn dirty(self) -> Option<Vec<String>> {
-        let Changes(changed) = self;
-        (!changed.is_empty()).then_some(changed)
+    pub fn dirty(self) -> Option<Changes> {
+        (!self.0.is_empty()).then_some(self)
+    }
+
+    #[must_use]
+    pub fn lines(&self) -> &[String] {
+        &self.0
     }
 }

@@ -2,7 +2,6 @@ mod boundary;
 mod install;
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
@@ -20,15 +19,16 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, Item, Queue, Typed, Unread};
+use crate::cli::request::{Given, Held, Item, Place, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use install::{Installed, Installing, Unmade};
+use newtype::Wrapping;
 
 #[derive(Debug)]
 struct Releasing<'used, 'run, F: Files, S: Store> {
-    repository: &'used Path,
+    repository: &'used Place,
     pull: PullNumber,
     ground: &'used Ground<'run, F, S>,
 }
@@ -62,14 +62,14 @@ struct Woken {
 #[derive(Debug)]
 struct Misread {
     typed: Typed,
-    path: PathBuf,
+    path: Given,
     read: Unread,
 }
 
 #[derive(Debug)]
 struct Holding {
     held: Held,
-    worktree: Option<PathBuf>,
+    worktree: Option<Given>,
 }
 
 impl Hook for Used {
@@ -82,11 +82,11 @@ impl Hook for Used {
         match self.tool() {
             Tool::Bash(input) => input.merged(ground).map_or_else(untouched, |pull| self.released(pull, ground, tape)),
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
-                let path = ground.resolved(edited.as_ref());
-                let reread = ground.written(&path).map(|typed| (typed, ground.reread(&path, typed)));
+                let path = edited.file();
+                let reread = ground.written(path).map(|typed| (typed, ground.reread(path, typed)));
                 Ok(match reread {
                     Some((typed, Err(read))) => {
-                        let misread = Misread { typed, path: ground.rendered(&path).to_path_buf(), read };
+                        let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
                         Reply::Block { reason: misread.to_string() }
                     }
                     Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
@@ -102,8 +102,8 @@ impl fmt::Display for Misread {
         write!(
             formatter,
             "{} does not read as {typed}, so the hooks that read it will fail: {read}\nFix {} until it reads.",
-            path.display(),
-            path.display()
+            path.inner().display(),
+            path.inner().display()
         )
     }
 }
@@ -117,12 +117,12 @@ impl Used {
     ) -> Result<Reply<'static>, Failure> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
+        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         let landing = match checkout {
             Some(repository) => Releasing { repository: &repository, pull, ground }.landing(tape)?,
             None => Landing::Unviewed(Holding::from(Held::NoCheckout)),
         };
-        let escalated = landing.escalated(ground.rendered(&directory), pull);
+        let escalated = landing.escalated(&ground.rendered(&directory), pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
                 let queue = escalated.iter().cloned().fold(landing.cleared(read.clone()), Queue::with);
@@ -167,11 +167,8 @@ impl fmt::Display for Woken {
 }
 
 impl Landing {
-    fn escalated(&self, directory: &Path, pull: PullNumber) -> Vec<Item> {
-        let held = |holding: &Holding| {
-            let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            Item::kept(worktree, holding.held, pull)
-        };
+    fn escalated(&self, directory: &Given, pull: PullNumber) -> Vec<Item> {
+        let held = |holding: &Holding| Item::kept(holding.worktree.as_ref().unwrap_or(directory), holding.held, pull);
         match self {
             Landing::Unmerged => Vec::new(),
             Landing::Unviewed(holding) => vec![held(holding)],
@@ -233,7 +230,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
             .map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found, self.repository))
     }
 
-    fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Path) -> Result<Option<Checkout>, Cut<Holding>> {
+    fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Place) -> Result<Option<Checkout>, Cut<Holding>> {
         let listing =
             tape.spoke(&WorktreeList, repository, Self::QUICK)?.map_err(|_unrun| Cut::from(Held::Unlisted))?;
         let listed = Listing::worktrees(&listing);
@@ -245,15 +242,15 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
         tape: &Tape<'_>,
         landed: &Landed,
         checkout: &Checkout,
-        repository: &Path,
+        repository: &Place,
     ) -> Result<Released, Cut<Holding>> {
-        let worktree = self.ground.rendered(checkout.as_ref());
-        let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
+        let worktree = self.ground.rendered(checkout.place());
+        let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.clone()) });
         let status =
-            tape.spoke(&StatusShort, checkout.as_ref(), Self::QUICK)?.map_err(|_unrun| held(Held::Unstatused))?;
+            tape.spoke(&StatusShort, checkout.place(), Self::QUICK)?.map_err(|_unrun| held(Held::Unstatused))?;
         Changes::dirty(status).map_or(Ok(()), |_changed| Err(held(Held::Dirty)))?;
         let pushed = checkout.pushed(landed).ok_or_else(|| held(Held::Unpushed))?;
-        let removed = tape.spoke(&WorktreeRemove::Here, pushed.as_ref(), Self::QUICK)?;
+        let removed = tape.spoke(&WorktreeRemove::Here, pushed.place(), Self::QUICK)?;
         removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;
         tape.spoke(&BranchDelete { branch: landed.branch().clone() }, repository, Self::QUICK)?;
         Ok(Released::Removed)

@@ -3,11 +3,11 @@ mod ground;
 mod ignored;
 mod local;
 mod persistence;
+mod place;
 mod projects;
 mod queue;
+mod shell_line;
 mod typed;
-
-use std::path::PathBuf;
 
 use console_ports::{Argument, Variables};
 use store_ports::Opens;
@@ -16,23 +16,27 @@ use super::failure::Failure;
 use command::Command;
 pub use command::{Answer, Asked, Crew, Tape};
 pub use ground::Ground;
-pub use local::{Local, Rooted};
+pub use local::Local;
+pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
-pub use queue::{Blocker, BranchName, Cause, Detail, Held, InstallStep, Item, Named, Queue, Target, UnreadStep};
+pub use queue::{
+    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, Item, Named, Queue, Target, UnreadStep,
+};
+pub use shell_line::ShellLine;
 pub use typed::{Typed, Unread};
 
 #[derive(Debug)]
 pub struct Request {
     command: Command,
-    workspace: Option<PathBuf>,
-    harness: Option<PathBuf>,
+    workspace: Option<Given>,
+    harness: Option<Given>,
 }
 
 #[derive(Debug)]
 struct Words {
     spoken: Vec<Argument>,
-    flagged: Option<PathBuf>,
+    flagged: Option<Given>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +55,7 @@ impl Request {
     }
 
     pub fn located(&self, variables: &Variables) -> Result<Located, Failure> {
-        Projects::located(variables, self.workspace.as_deref(), self.harness.as_deref())
+        Projects::located(variables, self.workspace.as_ref(), self.harness.as_ref())
     }
 
     pub fn opened<O: Opens>(&self, located: &Located, opens: &O) -> O::Store {
@@ -81,9 +85,10 @@ impl Words {
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {
-                [_flag, path, rest @ ..] => {
-                    Ok(Words { spoken: before.iter().chain(rest).cloned().collect(), flagged: Some(path.path()) })
-                }
+                [_flag, path, rest @ ..] => Ok(Words {
+                    spoken: before.iter().chain(rest).cloned().collect(),
+                    flagged: Some(Given::new(path.path())),
+                }),
                 [] | [_] => Err(Failure::Usage),
             }
         })

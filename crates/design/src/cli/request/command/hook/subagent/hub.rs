@@ -1,6 +1,5 @@
 use std::fmt;
 use std::iter;
-use std::path::Path;
 
 use design_messages::{CheckName, CommitSha, PullNumber};
 use dispatch_ports::{Command, Ran, Unanswered};
@@ -14,14 +13,14 @@ use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::crew::{Asked, Cut, Tape};
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
-use crate::cli::request::Detail;
 use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Detail, Place};
 use git_ports::Branch;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hub<'hook> {
-    checkout: &'hook Path,
+    checkout: &'hook Place,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,12 +45,12 @@ impl<'hook> Hub<'hook> {
     const UNLOGGED: &'static str = "(the log could not be read)";
     const GATE: &'static str = "mutants";
 
-    pub fn new(checkout: &'hook Path) -> Hub<'hook> {
+    pub fn new(checkout: &'hook Place) -> Hub<'hook> {
         Hub { checkout }
     }
 
     fn spoke<Spoken: Command>(
-        &self,
+        self,
         tape: &Tape<'_>,
         command: &Spoken,
         timeout: Timeout,
@@ -60,7 +59,7 @@ impl<'hook> Hub<'hook> {
     }
 
     pub fn read<Spoken, Read, Failed>(
-        &self,
+        self,
         tape: &Tape<'_>,
         command: &Spoken,
         failed: Failed,
@@ -71,17 +70,17 @@ impl<'hook> Hub<'hook> {
         self.spoke(tape, command, Self::QUICK)?.map_err(|_unread| Cut::Failed(failed))
     }
 
-    pub fn landed(&self, tape: &Tape<'_>) -> Result<Option<Vec<Listed>>, Asked> {
+    pub fn landed(self, tape: &Tape<'_>) -> Result<Option<Vec<Listed>>, Asked> {
         Ok(Cut::settled(self.read(tape, &PullList, UnreadStep::Landed))?.ignoring(Ignored::Undrained))
     }
 
-    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<UnreadStep>> {
+    pub fn cited(self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<UnreadStep>> {
         let first = self.first(tape, branched.head())?;
         first.spec().cloned().ok_or(Cut::Failed(UnreadStep::Spec))
     }
 
     pub fn opened(
-        &self,
+        self,
         tape: &Tape<'_>,
         branched: &Branched,
         spec: &Detail,
@@ -95,13 +94,13 @@ impl<'hook> Hub<'hook> {
         Ok(Pushed::new(Opened::pull(opened), branched.head()))
     }
 
-    fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
+    fn first(self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
         let unread = UnreadStep::Commits;
         let messages = Compared::messages(self.read(tape, &Compare::Ahead { head }, unread)?);
         messages.into_iter().next().map(First::from).ok_or(Cut::Failed(unread))
     }
 
-    pub fn tip(&self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
+    pub fn tip(self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
         match at {
             At::Pull(pushed) => {
                 let viewed = self.read(tape, &PullHead { pull: pushed.pull() }, UnreadStep::Head)?;
@@ -115,18 +114,18 @@ impl<'hook> Hub<'hook> {
         }
     }
 
-    pub fn mergeable(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Merge, Cut<UnreadStep>> {
+    pub fn mergeable(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Merge, Cut<UnreadStep>> {
         self.read(tape, &PullMerging { pull }, UnreadStep::Mergeable).map(Merging::merge)
     }
 
-    pub fn lacking(&self, tape: &Tape<'_>, head: CommitSha) -> Result<Vec<String>, Asked> {
+    pub fn lacking(self, tape: &Tape<'_>, head: CommitSha) -> Result<Vec<String>, Asked> {
         let read = Cut::settled(self.read(tape, &Compare::Behind { head }, UnreadStep::Lacking))?;
         Ok(read.ignoring(Ignored::Unlacked).map_or_default(|compared| {
             compared.messages().into_iter().map(|message| First::from(message).title()).collect()
         }))
     }
 
-    pub fn settled(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Verdict, Cut<UnreadStep>> {
+    pub fn settled(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Verdict, Cut<UnreadStep>> {
         let deadline = Deadline::after(tape.now(), Self::WATCH);
         iter::repeat_with(|| tape.now())
             .take_while(|now| deadline.due(*now) == Due::Pending)
@@ -140,17 +139,17 @@ impl<'hook> Hub<'hook> {
             .unwrap_or(Err(Cut::Failed(UnreadStep::Overdue)))
     }
 
-    fn polled(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Verdict>, Cut<UnreadStep>> {
+    fn polled(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Verdict>, Cut<UnreadStep>> {
         let listed = self.listed(tape, pull)?;
         listed.map_or(Ok(None), |checks| Verdict::read(&checks)).map_err(Cut::Failed)
     }
 
-    fn waited(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Wall, Cut<UnreadStep>> {
+    fn waited(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Wall, Cut<UnreadStep>> {
         self.spoke(tape, &ChecksWatch { pull }, Self::WATCH)?;
         Ok(tape.paused(Self::POLL)?)
     }
 
-    pub fn requested(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<PullNumber, Cut<UnreadStep>> {
+    pub fn requested(self, tape: &Tape<'_>, pull: PullNumber) -> Result<PullNumber, Cut<UnreadStep>> {
         let listed = self.listed(tape, pull)?.unwrap_or_default();
         let added = Hub::gate(&listed).is_some() || {
             self.spoke(tape, &LabelEdit::Removed { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
@@ -160,11 +159,11 @@ impl<'hook> Hub<'hook> {
         added.then_some(pull).ok_or(Cut::Failed(UnreadStep::Label))
     }
 
-    fn listed(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
+    fn listed(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
         Ok(self.spoke(tape, &ChecksList { pull }, Self::QUICK)?.ignoring(Ignored::Unlisted))
     }
 
-    pub fn gated(&self, tape: &Tape<'_>, head: CommitSha) -> Result<Option<CheckName>, Cut<UnreadStep>> {
+    pub fn gated(self, tape: &Tape<'_>, head: CommitSha) -> Result<Option<CheckName>, Cut<UnreadStep>> {
         let runs = self.read(tape, &RunList { commit: head }, UnreadStep::Runs)?;
         runs.iter()
             .flat_map(Run::earlier)
@@ -173,7 +172,7 @@ impl<'hook> Hub<'hook> {
             .transpose()
     }
 
-    pub fn log(&self, tape: &Tape<'_>, job: JobId) -> Result<String, Asked> {
+    pub fn log(self, tape: &Tape<'_>, job: JobId) -> Result<String, Asked> {
         let ran = self.spoke(tape, &JobLog { job }, Self::QUICK)?;
         Ok(ran.as_ref().and_then(Ran::succeeded).map_or_else(|| Self::UNLOGGED.to_owned(), ToString::to_string))
     }

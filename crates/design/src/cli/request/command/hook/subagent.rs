@@ -2,7 +2,6 @@ mod boundary;
 mod hub;
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
 use dispatch_ports::Ran;
@@ -22,13 +21,14 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Cause as Escalation, Item, Local, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Given, Item, Local, Place, Target};
 use crate::{HookEvent, Outcome};
 pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
 use gh_ports::Merge;
 pub use hub::Hub;
 use hub::Verdict;
+use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -50,9 +50,9 @@ struct Untyped;
 #[derive(Debug)]
 enum Unsettled {
     Unheld(Option<CommitSha>),
-    Merging(PathBuf),
-    Dirty(PathBuf, Vec<String>),
-    Unpushed(PathBuf, Option<CommitSha>),
+    Merging(Given),
+    Dirty(Given, Changes),
+    Unpushed(Given, Option<CommitSha>),
 }
 
 #[derive(Debug)]
@@ -71,7 +71,7 @@ struct Stalled {
 struct Desk<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
     local: &'ground Local,
-    directory: &'ground Path,
+    directory: &'ground Place,
     agent: Option<&'ground AgentId>,
 }
 
@@ -96,7 +96,7 @@ impl Hook for Finishing {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
         let desk = Desk { ground, local: &local, directory: &directory, agent: self.agent() };
-        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
+        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         match (self.said(), self.reminder(), resolved) {
             (Said::Typed(report), _reminder, Some(checkout)) => desk.reported(report, &checkout, tape),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
@@ -116,7 +116,7 @@ impl Hook for Finishing {
 impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     const QUICK: Timeout = Timeout::new(60);
 
-    fn reported(&self, report: &Report, checkout: &Path, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
+    fn reported(&self, report: &Report, checkout: &Place, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
         let at = report.at();
         let hub = Hub::new(checkout);
         match Cut::settled(self.settled(at, hub, checkout, tape))? {
@@ -133,7 +133,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         &self,
         at: &At,
         hub: Hub<'_>,
-        checkout: &Path,
+        checkout: &Place,
         tape: &Tape<'_>,
     ) -> Result<Option<Unsettled>, Cut<UnreadStep>> {
         let tip = hub.tip(tape, at)?;
@@ -159,12 +159,12 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         head: CommitSha,
         tape: &Tape<'_>,
     ) -> Result<Option<Unsettled>, Cut<UnreadStep>> {
-        let shown = self.ground.rendered(worktree.as_ref()).to_path_buf();
-        let merging = tape.spoke(&MergeHead, worktree.as_ref(), Self::QUICK)?;
+        let shown = self.ground.rendered(worktree.place());
+        let merging = tape.spoke(&MergeHead, worktree.place(), Self::QUICK)?;
         if merging.as_ref().and_then(Ran::succeeded).is_some() {
             Ok(Some(Unsettled::Merging(shown)))
         } else {
-            let status = tape.spoke(&StatusShort, worktree.as_ref(), Self::QUICK)?;
+            let status = tape.spoke(&StatusShort, worktree.place(), Self::QUICK)?;
             let read = status.map_err(|_unrun| Cut::Failed(UnreadStep::Status))?;
             Ok(match Changes::dirty(read) {
                 Some(dirty) => Some(Unsettled::Dirty(shown, dirty)),
@@ -246,7 +246,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
 
     fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Result<Reply<'static>, Failure> {
         let file = self.local.queue.as_ref().ok_or(Failure::Unplaced)?;
-        let item = Item::escalated(at.map(Target::from), escalation, self.ground.rendered(self.directory));
+        let item = Item::escalated(at.map(Target::from), escalation, &self.ground.rendered(self.directory));
         let queue = self.ground.queue(file)?.with(item);
         self.ground.queued(file, &queue)?;
         Ok(Reply::Pass(Outcome::Escalated))
@@ -377,23 +377,26 @@ impl fmt::Display for Sent<'_> {
             }
             Unsettled::Unheld(None) => write!(formatter, "{named} is not on the remote."),
             Unsettled::Merging(worktree) => {
-                write!(formatter, "Worktree {} is in an unfinished merge; finish it and commit.", worktree.display())
+                let shown = worktree.inner().display();
+                write!(formatter, "Worktree {shown} is in an unfinished merge; finish it and commit.")
             }
             Unsettled::Dirty(worktree, _changed) => write!(
                 formatter,
                 "Worktree {} has uncommitted changes; commit them, or delete what should not be kept.",
-                worktree.display()
+                worktree.inner().display()
             ),
             Unsettled::Unpushed(worktree, Some(held)) => {
-                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.display())
+                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.inner().display())
             }
             Unsettled::Unpushed(worktree, None) => {
-                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.display())
+                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.inner().display())
             }
         }?;
         write!(formatter, " Push, then end with the same line naming the full sha of the pushed head.")?;
         match unsettled {
-            Unsettled::Dirty(_worktree, changed) => changed.iter().try_for_each(|line| write!(formatter, "\n{line}")),
+            Unsettled::Dirty(_worktree, changed) => {
+                changed.lines().iter().try_for_each(|line| write!(formatter, "\n{line}"))
+            }
             Unsettled::Unheld(_) | Unsettled::Merging(_) | Unsettled::Unpushed(..) => Ok(()),
         }
     }
