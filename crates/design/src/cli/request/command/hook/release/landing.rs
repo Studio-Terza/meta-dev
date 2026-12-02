@@ -176,7 +176,8 @@ impl<'ground> Settled<'ground> {
             |unplaced| Recording { pull, unqueued: unqueued.clone(), unplaced, told, outcome: landing.outcome() };
         match (&local.queue, queue) {
             (Some(file), Ok(read)) => {
-                let drained = read.clone().drained(landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
+                let drained =
+                    read.clone().drained(landed, Some(pull), |given| gone.get(given).copied().unwrap_or(Kind::File));
                 let patch = Queue::between(&read, &landing.escalated(drained, &rendered, pull));
                 Emitted::new(Some(Patched { file: ground.resolved(file), patch }), Vec::new())
                     .applied(recording(Ok(())))

@@ -606,10 +606,10 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Read = '''
 [[item]]
-spec = { project = "tools-retirement", detail = 1 }
+spec = { project = "tools-retirement", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "tools-retirement", detail = 3 }
+spec = { project = "tools-retirement", detail = 3, landed = [] }
 
 [[item]]
 pull = 42
@@ -660,10 +660,10 @@ D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
 ''' }] },
   { All = ['Written', { Read = '''
 [[item]]
-spec = { project = "tools-retirement", detail = 1 }
+spec = { project = "tools-retirement", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "tools-retirement", detail = 3 }
+spec = { project = "tools-retirement", detail = 3, landed = [] }
 
 [[item]]
 pull = 42
@@ -777,7 +777,7 @@ D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
 ]
 
 [[story]]
-name = 'a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none'
+name = 'a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -792,49 +792,100 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Read = '''
 [[item]]
-spec = { project = "install", detail = 3 }
+spec = { project = "install", detail = 3, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 1 }
+spec = { project = "graph", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 4 }
+spec = { project = "graph", detail = 4, landed = [] }
 
 [[item]]
-spec = { project = "process-rebuild", detail = 19 }
+spec = { project = "process-rebuild", detail = 19, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 9 }
+spec = { project = "lints-now", detail = 9, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 10 }
+spec = { project = "lints-now", detail = 10, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 11 }
+spec = { project = "lints-now", detail = 11, landed = [] }
 ''' }, { Rows = [] }, 'Written'] },
   { Succeeded = '[{"number":759,"state":"MERGED","title":"D3 The new binary writes its own hooks","headRefName":"install/self-hooks","body":"spec: install#D3\n\nGenerated"},{"number":756,"state":"MERGED","title":"graph D1 and D4","headRefName":"graph/one-edge","body":"Spec: graph#D1, graph#D4\n\nD1 one-edge"},{"number":757,"state":"MERGED","title":"D19 We never lex our own output","headRefName":"grammar/own-output","body":"spec: process-rebuild#D19, lints-now#D9"},{"number":760,"state":"CLOSED","title":"Abandoned","headRefName":"lint/abandoned","body":"spec: lints-now#D10"},{"number":761,"state":"MERGED","title":"Prose first","headRefName":"lint/prose","body":"Fixes the lint.\nspec: lints-now#D11"}]' },
   { All = ['Missing', 'Missing', 'Missing', 'Missing'] },
   { All = ['Written', { Read = '''
 [[item]]
-spec = { project = "install", detail = 3 }
+spec = { project = "install", detail = 3, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 1 }
+spec = { project = "graph", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 4 }
+spec = { project = "graph", detail = 4, landed = [] }
 
 [[item]]
-spec = { project = "process-rebuild", detail = 19 }
+spec = { project = "process-rebuild", detail = 19, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 9 }
+spec = { project = "lints-now", detail = 9, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 10 }
+spec = { project = "lints-now", detail = 10, landed = [] }
 
 [[item]]
-spec = { project = "lints-now", detail = 11 }
+spec = { project = "lints-now", detail = 11, landed = [] }
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
+name = 'a detail queued again after a merge closed it stays until a new pull request closes it'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '' }] },
+  { All = [{ Rows = [] }, { Rows = [] }, { Rows = [] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Read = '''
+[[item]]
+spec = { project = "transcript-design", detail = 5 }
+''' }, { Rows = [] }, 'Written'] },
+  { Succeeded = '[{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
+  { All = ['Missing'] },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = { project = "transcript-design", detail = 5 }
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '' }] },
+  { All = [{ Rows = [] }, { Rows = [] }, { Rows = [] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Read = '''
+[[item]]
+spec = { project = "transcript-design", detail = 5, landed = [685] }
+''' }, { Rows = [] }, 'Written'] },
+  { Succeeded = '[{"number":790,"state":"MERGED","title":"A running shell is live","headRefName":"hook/live","body":"spec: transcript-design#D5\n\nGenerated"},{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
+  { All = [] },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = { project = "transcript-design", detail = 5, landed = [685] }
 ''' }] },
   { All = ['Written', 'Written'] },
 ]
@@ -1628,10 +1679,10 @@ checkout = "work/main"
 ''' },
   { Read = '''
 [[item]]
-spec = { project = "graph", detail = 1 }
+spec = { project = "graph", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 4 }
+spec = { project = "graph", detail = 4, landed = [] }
 
 [[item]]
 spec = { project = "graph", detail = 7 }
@@ -1657,10 +1708,10 @@ escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work
   { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
-spec = { project = "graph", detail = 1 }
+spec = { project = "graph", detail = 1, landed = [] }
 
 [[item]]
-spec = { project = "graph", detail = 4 }
+spec = { project = "graph", detail = 4, landed = [] }
 
 [[item]]
 spec = { project = "graph", detail = 7 }
