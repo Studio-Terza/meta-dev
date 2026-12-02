@@ -4,15 +4,12 @@ use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
-use proc_macro2::Ident;
-use syn::{
-    Expr, ExprLit, GenericArgument, ImplItemFn, ItemEnum, ItemFn, ItemImpl, ItemStruct, Lit, PathArguments,
-    PathSegment, ReturnType, Signature, TraitItemFn, Type, TypePath,
-};
-
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{
+    Enum, Expr, ExprKind, Function, Held, Impl, LiteralKind, Name, Segment, Signature, Struct, Type, TypePath,
+};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -52,15 +49,15 @@ enum Signed {
 enum Shape<'signature> {
     Flag,
     Unit,
-    Optional(&'signature Ident),
+    Optional(Name<'signature>),
     Valued,
 }
 
 #[derive(Debug)]
 struct Read<'signature> {
-    unit: Option<&'signature Type>,
-    named: Option<&'signature Ident>,
-    nested: Option<&'signature PathSegment>,
+    unit: Option<Type<'signature>>,
+    named: Option<Name<'signature>>,
+    nested: Option<Segment<'signature>>,
 }
 
 impl<'signature> Shape<'signature> {
@@ -75,19 +72,15 @@ impl<'signature> Shape<'signature> {
     const SOME: &'static str = "Some";
     const THEN_SOME: &'static str = "then_some";
 
-    fn of(output: &'signature ReturnType) -> Shape<'signature> {
-        let returned = match output {
-            ReturnType::Type(_, returned) => Shape::last(returned),
-            ReturnType::Default => None,
-        };
-        returned.map_or(Shape::Valued, Shape::shaped)
+    fn of(output: Option<Type<'signature>>) -> Shape<'signature> {
+        output.and_then(Type::last).map_or(Shape::Valued, Shape::shaped)
     }
 
-    fn shaped(outer: &'signature PathSegment) -> Shape<'signature> {
-        let peeled = iter::successors(Some(outer), |segment| Shape::read(segment).nested);
+    fn shaped(outer: Segment<'signature>) -> Shape<'signature> {
+        let peeled = iter::successors(Some(outer), |segment| Shape::read(*segment).nested);
         let last = peeled.last().unwrap_or(outer);
         let Read { unit, named, nested } = Shape::read(last);
-        match (&last.ident, unit, named, nested) {
+        match (last.name(), unit, named, nested) {
             (ident, _, _, _) if ident == Shape::FLAG => Shape::Flag,
             (ident, Some(_), _, _) if ident == Shape::RESULT => Shape::Unit,
             (ident, None, Some(failure), None) if ident == Shape::OPTION => Shape::Optional(failure),
@@ -95,40 +88,22 @@ impl<'signature> Shape<'signature> {
         }
     }
 
-    fn read(last: &'signature PathSegment) -> Read<'signature> {
-        let first = Shape::arguments(&last.arguments).next();
-        let unit = first.filter(|argument| matches!(argument, Type::Tuple(tuple) if tuple.elems.is_empty()));
-        let named = first.and_then(Shape::last).map(|segment| &segment.ident);
-        let wrapping = Some(&last.ident).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
+    fn read(last: Segment<'signature>) -> Read<'signature> {
+        let first = last.types().next();
+        let unit = first.filter(|argument| argument.tuple().is_some_and(|tuple| tuple.width() == 0));
+        let named = first.and_then(Type::last).map(Segment::name);
+        let wrapping = Some(last.name()).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
         let nested = wrapping
             .and(first)
-            .and_then(Shape::last)
-            .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.ident == outcome));
+            .and_then(Type::last)
+            .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.name() == outcome));
         Read { unit, named, nested }
     }
 
-    fn last(written: &Type) -> Option<&PathSegment> {
-        match written {
-            Type::Path(TypePath { qself: None, path }) => path.segments.last(),
-            _ => None,
-        }
-    }
-
-    fn arguments(arguments: &PathArguments) -> impl Iterator<Item = &Type> {
-        let angled = match arguments {
-            PathArguments::AngleBracketed(angled) => Some(angled.args.iter()),
-            PathArguments::None | PathArguments::Parenthesized(_) => None,
-        };
-        angled.into_iter().flatten().filter_map(|argument| match argument {
-            GenericArgument::Type(written) => Some(written),
-            _ => None,
-        })
-    }
-
-    fn exit<'path>(path: &'path syn::Path, last: &str) -> Option<&'path Ident> {
-        let segments: Vec<&'path PathSegment> = path.segments.iter().collect();
+    fn exit<'path>(path: crate::model::Path<'path>, last: &str) -> Option<Name<'path>> {
+        let segments: Vec<Name<'_>> = path.names().collect();
         match segments.as_slice() {
-            [.., owner, tail] if owner.ident == Shape::EXIT && tail.ident == last => Some(&tail.ident),
+            [.., owner, tail] if *owner == Shape::EXIT && *tail == last => Some(*tail),
             _ => None,
         }
     }
@@ -140,147 +115,124 @@ impl BareOutcomes<'_> {
     const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
 
-    fn signed(&mut self, signature: &Signature, signed: Signed) -> Descent {
-        let found = Some(signed).filter(|whose| *whose == Signed::Ours).and_then(|_| self.shaped(signature));
-        self.facts.extend(found);
-        Descent::Into
-    }
-
-    fn shaped(&self, signature: &Signature) -> Option<OutcomeFact> {
-        let name = &signature.ident;
-        match Shape::of(&signature.output) {
-            Shape::Flag => Some(self.bare(name, format_args!("fn {name} -> bool"))),
-            Shape::Unit => Some(self.bare(name, format_args!("fn {name} -> Result<(), _>"))),
+    fn shaped(&self, signature: Signature<'_>) -> Option<OutcomeFact> {
+        let name = signature.name();
+        match Shape::of(signature.output()) {
+            Shape::Flag => Some(self.bare(name.line(), format_args!("fn {name} -> bool"), BareOutcomes::FIX)),
+            Shape::Unit => Some(self.bare(name.line(), format_args!("fn {name} -> Result<(), _>"), BareOutcomes::FIX)),
             Shape::Optional(failure) => Some(OutcomeFact::Optional {
                 failure: self.named(failure),
-                function: name.to_string(),
+                function: name.text(),
                 path: Arc::clone(self.source.shown()),
-                line: name.span().start().line,
+                line: name.line(),
             }),
             Shape::Valued => None,
         }
     }
 
-    fn bare(&self, name: &Ident, problem: impl fmt::Display) -> OutcomeFact {
-        OutcomeFact::Bare(
-            Found::spanned(name.span(), problem, BareOutcomes::FIX)
-                .in_file(BareOutcomes::HEADLINE, self.source.shown()),
-        )
+    fn bare(&self, line: usize, problem: impl fmt::Display, fix: &'static str) -> OutcomeFact {
+        OutcomeFact::Bare(Found::at(line, problem, fix).in_file(BareOutcomes::HEADLINE, self.source.shown()))
     }
 
-    fn enclosing(&self) -> Signed {
-        self.impls.last().copied().unwrap_or(Signed::Ours)
+    fn named(&self, ident: Name<'_>) -> Named {
+        Named { crate_name: self.source.package().crate_name(), name: ident.text() }
     }
 
-    fn named(&self, ident: &Ident) -> Named {
-        Named { crate_name: self.source.package().crate_name(), name: ident.to_string() }
-    }
-
-    fn declared(&mut self, ident: &Ident) -> Descent {
+    fn declared(&mut self, ident: Name<'_>) -> Descent {
         self.facts.push(OutcomeFact::Declared(self.named(ident)));
         Descent::Into
+    }
+
+    fn unit(written: Expr<'_>) -> Option<Expr<'_>> {
+        Some(written).filter(|unit| matches!(unit.kind(), ExprKind::Tuple(tuple) if tuple.iter().len() == 0))
     }
 }
 
 #[derive::hooked]
 impl Hooks for BareOutcomes<'_> {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let implemented = item.trait_.as_ref().and_then(|(_, named, _)| named.segments.last());
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let implemented = item.implemented().and_then(|path| path.names().next_back());
         let failure = implemented
-            .filter(|last| last.ident == Shape::ERROR)
-            .and_then(|_| Shape::last(&item.self_ty))
-            .map(|failure| OutcomeFact::Failure(self.named(&failure.ident)));
+            .filter(|last| *last == Shape::ERROR)
+            .and_then(|_| item.ty().last())
+            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
         self.facts.extend(failure);
         self.impls.push(implemented.map_or(Signed::Ours, |_| Signed::Theirs));
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.impls.pop();
     }
 
-    fn item_fn(&mut self, function: &ItemFn) -> Descent {
-        self.signed(&function.sig, Signed::Ours)
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let enclosing = self.impls.last().copied().filter(|_| function.held() == Held::Member);
+        let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
+        self.facts.extend(ours.and_then(|signature| self.shaped(signature)));
+        Descent::Into
     }
 
-    fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
-        self.signed(&function.sig, self.enclosing())
-    }
-
-    fn trait_item_fn(&mut self, function: &TraitItemFn) -> Descent {
-        self.signed(&function.sig, Signed::Ours)
-    }
-
-    fn type_path(&mut self, written: &TypePath) -> Descent {
-        let last = written.path.segments.last();
-        let arguments = || last.into_iter().flat_map(|segment| Shape::arguments(&segment.arguments));
+    fn type_path(&mut self, written: TypePath<'_>) -> Descent {
+        let last = written.path().last();
+        let arguments = || last.into_iter().flat_map(Segment::types);
         let failure = last
-            .filter(|segment| segment.ident == Shape::RESULT)
+            .filter(|segment| segment.name() == Shape::RESULT)
             .and(arguments().nth(1))
-            .and_then(Shape::last)
-            .map(|failure| OutcomeFact::Failure(self.named(&failure.ident)));
-        let unit = arguments().next().filter(|only| matches!(only, Type::Tuple(tuple) if tuple.elems.is_empty()));
-        let option = last.filter(|segment| segment.ident == Shape::OPTION).and(unit).and(last);
-        let presence = option.map(|segment| {
-            OutcomeFact::Bare(
-                Found::spanned(segment.ident.span(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS)
-                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
-            )
-        });
+            .and_then(Type::last)
+            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
+        let unit = arguments().next().and_then(Type::tuple).filter(|tuple| tuple.width() == 0);
+        let option = last.filter(|segment| segment.name() == Shape::OPTION).and(unit).and(last);
+        let presence = option
+            .map(|segment| self.bare(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
         self.facts.extend(failure.into_iter().chain(presence));
         Descent::Into
     }
 
-    fn item_struct(&mut self, item: &ItemStruct) -> Descent {
-        self.declared(&item.ident)
+    fn structure(&mut self, item: Struct<'_>) -> Descent {
+        self.declared(item.name())
     }
 
-    fn expr(&mut self, written: &Expr) -> Descent {
+    fn expr(&mut self, written: Expr<'_>) -> Descent {
         let tested = Some(self.source.place()).filter(|place| *place == Place::Tests);
-        let forging = match written {
-            Expr::Path(constant) => Shape::exit(&constant.path, Shape::SUCCESS),
-            Expr::Call(call) => {
-                let zero = call.args.first().filter(|argument| {
-                    matches!(argument, Expr::Lit(ExprLit { lit: Lit::Int(integer), .. }) if integer.base10_digits() == Shape::ZERO)
+        let forging = match written.kind() {
+            ExprKind::Path(constant) => Shape::exit(constant, Shape::SUCCESS),
+            ExprKind::Call(call) => {
+                let zero = call.args().next().filter(|argument| {
+                    matches!(argument.kind(), ExprKind::Lit(literal) if matches!(literal.kind(), LiteralKind::Integer(digits) if digits == Shape::ZERO))
                 });
-                match &*call.func {
-                    Expr::Path(called) => zero.and_then(|_| Shape::exit(&called.path, Shape::FROM)),
+                match call.func().kind() {
+                    ExprKind::Path(called) => zero.and_then(|_| Shape::exit(called, Shape::FROM)),
                     _ => None,
                 }
             }
             _ => None,
         };
-        let (maker, arguments) = match written {
-            Expr::Call(call) => match &*call.func {
-                Expr::Path(called) => (called.path.get_ident().filter(|name| *name == Shape::SOME), Some(&call.args)),
-                _ => (None, None),
+        let (maker, arguments): (Option<Name<'_>>, Vec<Expr<'_>>) = match written.kind() {
+            ExprKind::Call(call) => match call.func().kind() {
+                ExprKind::Path(called) => (called.single().filter(|name| *name == Shape::SOME), call.args().collect()),
+                _ => (None, Vec::new()),
             },
-            Expr::MethodCall(call) => (Some(&call.method).filter(|name| *name == Shape::THEN_SOME), Some(&call.args)),
-            _ => (None, None),
+            ExprKind::MethodCall(call) => {
+                (Some(call.method()).filter(|name| *name == Shape::THEN_SOME), call.args().collect())
+            }
+            _ => (None, Vec::new()),
         };
-        let units: Vec<&Expr> = arguments.into_iter().flatten().collect();
-        let making = match units.as_slice() {
-            [Expr::Tuple(tuple)] if tuple.elems.is_empty() => maker,
+        let making = match arguments.as_slice() {
+            [only] => BareOutcomes::unit(*only).and(maker),
             _ => None,
         };
         let forged = tested.and(forging).map(|ident| {
-            OutcomeFact::Bare(
-                Found::spanned(ident.span(), format_args!("ExitCode::{ident} written in a test"), BareOutcomes::FORGED)
-                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
-            )
+            self.bare(ident.line(), format_args!("ExitCode::{ident} written in a test"), BareOutcomes::FORGED)
         });
         let made = making.map(|ident| {
-            OutcomeFact::Bare(
-                Found::spanned(ident.span(), format_args!("{ident}(()) builds an Option<()>"), BareOutcomes::WITNESS)
-                    .in_file(BareOutcomes::HEADLINE, self.source.shown()),
-            )
+            self.bare(ident.line(), format_args!("{ident}(()) builds an Option<()>"), BareOutcomes::WITNESS)
         });
         self.facts.extend(forged.into_iter().chain(made));
         Descent::Into
     }
 
-    fn item_enum(&mut self, item: &ItemEnum) -> Descent {
-        self.declared(&item.ident)
+    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+        self.declared(item.name())
     }
 }
 

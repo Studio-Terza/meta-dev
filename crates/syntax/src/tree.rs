@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use file_ports::{Files, Kind, Text};
 use invariants::Ignoring;
-use syn::{Attribute, Expr, ExprLit, Lit, Meta, MetaNameValue};
+use syn::Attribute;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
+use crate::model::Attributes;
 
 #[derive(Debug, Default)]
 struct Level {
@@ -130,13 +131,7 @@ impl Tree {
     }
 
     pub(crate) fn path_attribute(attributes: &[Attribute]) -> Option<String> {
-        let named = attributes.iter().filter(|attribute| attribute.path().is_ident(Tree::PATH_ATTRIBUTE));
-        named.into_iter().find_map(|attribute| match &attribute.meta {
-            Meta::NameValue(MetaNameValue { value: Expr::Lit(ExprLit { lit: Lit::Str(path), .. }), .. }) => {
-                Some(path.value())
-            }
-            Meta::NameValue(_) | Meta::Path(_) | Meta::List(_) => None,
-        })
+        Attributes::from(attributes).text(Tree::PATH_ATTRIBUTE).map(|text| text.value)
     }
 
     pub(crate) fn lexical(path: &Path) -> PathBuf {

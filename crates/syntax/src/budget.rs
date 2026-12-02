@@ -2,13 +2,12 @@ use std::fmt;
 use std::sync::Arc;
 
 use pipeline::{Limit, Verdict};
-use syn::spanned::Spanned;
-use syn::{ItemMod, Macro};
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -50,22 +49,21 @@ impl Fact for Budget {
 
 #[derive::hooked]
 impl Hooks for TestBudget {
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let skipped = Gate::of(&module.attrs).only(Gate::Skipped);
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        let skipped = module.attributes().gate().only(Gate::Skipped);
         skipped.map_or_default(|_skipped| {
-            let span = module.span();
-            let outermost = (self.gated == 0).then(|| span.end().line - span.start().line + 1);
+            let outermost = (self.gated == 0).then(|| module.lines());
             self.test_lines += outermost.unwrap_or_default();
             self.gated += 1;
         });
         Descent::Into
     }
 
-    fn left_item_mod(&mut self, module: &ItemMod) {
-        self.gated -= usize::from(Gate::of(&module.attrs) == Gate::Skipped);
+    fn left_module(&mut self, module: Module<'_>) {
+        self.gated -= usize::from(module.attributes().gate() == Gate::Skipped);
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Nothing
     }
 }

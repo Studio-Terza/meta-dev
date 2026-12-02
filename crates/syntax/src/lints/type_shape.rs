@@ -1,16 +1,10 @@
-use invariants::Ignoring;
-use syn::punctuated::Punctuated;
-use syn::spanned::Spanned;
-use syn::visit::{self, Visit};
-use syn::{
-    Attribute, Field, FnArg, GenericArgument, Generics, ImplItem, ItemEnum, ItemImpl, ItemStruct, ItemType, Macro,
-    Meta, PathArguments, PathSegment, ReturnType, Signature, Token, Type, TypePath, TypeTuple,
-};
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::ignored::Ignored;
 use crate::lint::{Lint, Reads};
+use crate::model::{
+    Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
+    TypePath,
+};
 use crate::source::Source;
 use crate::workspace::Charter;
 
@@ -94,44 +88,32 @@ impl Shapes {
     ];
     const FIX: &'static str = "wrap it in a newtype";
 
-    fn of(root: &Type, leaves: Leaves) -> Shapes {
+    fn of(leaves: Leaves, walk: impl FnOnce(&mut Shapes)) -> Shapes {
         let mut shapes = Shapes { leaves, found: Vec::new(), primitives: Vec::new() };
-        shapes.visit_type(root);
-        shapes
-    }
-
-    fn bounded(generics: &Generics) -> Shapes {
-        let mut shapes = Shapes { leaves: Leaves::Refused(Position::Bound), found: Vec::new(), primitives: Vec::new() };
-        shapes.visit_generics(generics);
+        walk(&mut shapes);
         shapes
     }
 }
 
-impl<'ast> Visit<'ast> for Shapes {
-    fn visit_type_tuple(&mut self, tuple: &'ast TypeTuple) {
-        self.found.extend(tuple.elems.first().map(|_| Shape::TUPLE));
-        visit::visit_type_tuple(self, tuple);
+#[derive::hooked]
+impl Hooks for Shapes {
+    fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
+        self.found.extend((tuple.width() > 0).then_some(Shape::TUPLE));
+        Descent::Into
     }
 
-    fn visit_type_path(&mut self, path: &'ast TypePath) {
-        let result = path.path.segments.last().filter(|segment| segment.ident == "Result");
-        let error = result
-            .and_then(|segment| match &segment.arguments {
-                PathArguments::AngleBracketed(arguments) => arguments.args.iter().nth(1),
-                PathArguments::None | PathArguments::Parenthesized(_) => None,
-            })
-            .and_then(|argument| match argument {
-                GenericArgument::Type(error) => TypeShape::last_named(error, "String"),
-                _ => None,
-            });
+    fn type_path(&mut self, path: TypePath<'_>) -> Descent {
+        let last = path.path().last();
+        let result = last.filter(|segment| segment.name() == "Result");
+        let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
         self.found.extend(error.map(|_string| Shape::STRING_ERROR));
-        let leaf = path.path.segments.last().filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.ident == leaf));
+        let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
         let position = match self.leaves {
             Leaves::Refused(position) => Some(position),
             Leaves::Wrapped => None,
         };
         self.primitives.extend(leaf.and(position));
-        visit::visit_type_path(self, path);
+        Descent::Into
     }
 }
 
@@ -149,113 +131,72 @@ impl TypeShape {
         }));
     }
 
-    fn rooted<'ty>(&mut self, roots: impl Iterator<Item = &'ty Type>, leaves: Leaves) -> Descent {
-        roots.for_each(|root| self.take(root.span().start().line, Shapes::of(root, leaves)));
+    fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
+        roots.for_each(|root| self.take(root.line(), Shapes::of(leaves, |shapes| shapes.walked(root))));
         Descent::Into
     }
 
-    fn fielded<'field>(&mut self, fields: impl Iterator<Item = &'field Field>, leaves: Leaves) -> Descent {
-        let listed: Vec<&Field> = fields.collect();
+    fn fielded<'field>(&mut self, fields: impl Iterator<Item = Field<'field>>, leaves: Leaves) -> Descent {
+        let listed: Vec<Field<'field>> = fields.collect();
         let flagged = match leaves {
             Leaves::Wrapped => Vec::new(),
             Leaves::Refused(_) => listed.clone(),
         };
         let flags = flagged.into_iter().filter_map(|field| {
-            let span = field.ident.as_ref().map_or_else(|| field.ty.span(), syn::Ident::span);
-            TypeShape::last_named(&field.ty, "bool")
-                .map(|_flag| Found::spanned(span, "bool field", TypeShape::BOOL_FIX))
+            field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
         });
         self.found.extend(flags);
-        self.rooted(listed.into_iter().map(|field| &field.ty), leaves)
+        self.rooted(listed.into_iter().map(Field::ty), leaves)
     }
 
-    fn generic(&mut self, generics: &Generics) {
-        self.take(generics.span().start().line, Shapes::bounded(generics));
+    fn generic(&mut self, generics: Generics<'_>) {
+        self.take(generics.line(), Shapes::of(Leaves::Refused(Position::Bound), |shapes| shapes.walked(generics)));
     }
 
-    fn last_named<'ty>(ty: &'ty Type, name: &str) -> Option<&'ty PathSegment> {
-        match ty {
-            Type::Path(TypePath { path, .. }) => path.segments.last().filter(|segment| segment.ident == name),
-            _ => None,
-        }
-    }
-
-    fn wrapping(attributes: &[Attribute]) -> Leaves {
-        let derives = attributes.iter().filter(|attribute| attribute.path().is_ident(TypeShape::DERIVE));
-        let newtype = derives
-            .filter_map(|derive| {
-                derive.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
-            })
-            .flatten()
-            .find(|meta| {
-                meta.path()
-                    .segments
-                    .last()
-                    .is_some_and(|last| TypeShape::WRAPPERS.iter().any(|named| last.ident == named))
-            });
+    fn wrapping(attributes: Attributes<'_>) -> Leaves {
+        let derived = attributes.derives(TypeShape::DERIVE);
+        let newtype = derived.iter().find(|derive| TypeShape::WRAPPERS.iter().any(|named| *derive == named));
         newtype.map_or(Leaves::Refused(Position::Field), |_newtype| Leaves::Wrapped)
     }
 }
 
 #[derive::hooked]
 impl Hooks for TypeShape {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let arguments = item.trait_.iter().flat_map(|(_, path, _)| path.segments.iter()).flat_map(|segment| {
-            match &segment.arguments {
-                PathArguments::AngleBracketed(arguments) => arguments
-                    .args
-                    .iter()
-                    .filter_map(|argument| match argument {
-                        GenericArgument::Type(ty) => Some(ty),
-                        _ => None,
-                    })
-                    .collect::<Vec<&Type>>(),
-                PathArguments::None | PathArguments::Parenthesized(_) => Vec::new(),
-            }
-        });
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);
         self.rooted(arguments, Leaves::Refused(Position::TypeArgument));
-        let associated = item.items.iter().filter_map(|member| match member {
-            ImplItem::Type(associated) => Some(&associated.ty),
-            _ => None,
-        });
-        self.rooted(associated, Leaves::Refused(Position::Associated));
-        self.generic(&item.generics);
-        self.implementing.push(item.trait_.as_ref().map_or(Implementing::Inherent, |_trait| Implementing::Trait));
+        self.rooted(item.associated(), Leaves::Refused(Position::Associated));
+        self.generic(item.generics());
+        self.implementing.push(item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait));
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.implementing.pop();
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 
-    fn item_struct(&mut self, item: &ItemStruct) -> Descent {
-        self.generic(&item.generics);
-        self.fielded(item.fields.iter(), TypeShape::wrapping(&item.attrs))
+    fn structure(&mut self, item: Struct<'_>) -> Descent {
+        self.generic(item.generics());
+        self.fielded(item.fields(), TypeShape::wrapping(item.attributes()))
     }
 
-    fn item_enum(&mut self, item: &ItemEnum) -> Descent {
-        self.generic(&item.generics);
-        self.fielded(item.variants.iter().flat_map(|variant| variant.fields.iter()), Leaves::Refused(Position::Field))
+    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+        self.generic(item.generics());
+        self.fielded(item.fields(), Leaves::Refused(Position::Field))
     }
 
-    fn item_type(&mut self, item: &ItemType) -> Descent {
-        self.rooted([&*item.ty].into_iter(), Leaves::Refused(Position::Alias))
+    fn alias(&mut self, item: Alias<'_>) -> Descent {
+        self.rooted([item.ty()].into_iter(), Leaves::Refused(Position::Alias))
     }
 
-    fn signature(&mut self, signature: &Signature) -> Descent {
-        self.generic(&signature.generics);
-        let inputs = signature.inputs.iter().filter_map(|input| match input {
-            FnArg::Typed(typed) => Some(&*typed.ty),
-            FnArg::Receiver(_) => None,
-        });
-        let output = match &signature.output {
-            ReturnType::Type(_, returned) => Some(&**returned),
-            ReturnType::Default => None,
-        };
+    fn signature(&mut self, signature: Signature<'_>) -> Descent {
+        self.generic(signature.generics());
+        let inputs = signature.parameters().map(Parameter::ty);
+        let output = signature.output();
         let position = match self.implementing.last() {
             Some(Implementing::Trait) => Position::TraitSignature,
             Some(Implementing::Inherent) | None => Position::Signature,

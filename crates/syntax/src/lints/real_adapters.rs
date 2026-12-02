@@ -2,17 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
-use invariants::Ignoring;
-use proc_macro2::Ident;
-use syn::punctuated::Punctuated;
-use syn::{Attribute, ItemImpl, ItemStruct, ItemTrait, ItemUse, Macro, Meta, Path as Named, Token, Type};
-
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::ignored::Ignored;
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Impl, Macro, Name, Struct, Trait, Use};
 use crate::source::{Place, Source};
-use crate::use_leaf::UseLeaf;
 use crate::workspace::Package;
 
 #[derive(Debug)]
@@ -57,46 +51,31 @@ impl RealAdapters<'_> {
     const FIX: &'static str = "build over a double here, and wire the real adapter in a binary's main.rs";
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
-    fn doubled(&self, item: &ItemImpl) -> Option<AdapterFact> {
+    fn doubled(&self, item: Impl<'_>) -> Option<AdapterFact> {
         Some(self.source.place()).filter(|place| *place == Place::Tests)?;
-        let (_negated, trait_path, _for) = item.trait_.as_ref()?;
-        let last = trait_path.segments.last().map(|segment| &segment.ident)?;
-        let written = match trait_path.segments.first().map(|segment| &segment.ident) {
-            Some(first) if trait_path.segments.len() > 1 => {
-                Some(Imported { crate_name: first.to_string(), name: last.to_string() })
+        let trait_path = item.implemented()?;
+        let last = trait_path.names().next_back()?;
+        let written = match trait_path.names().next() {
+            Some(first) if trait_path.names().len() > 1 => {
+                Some(Imported { crate_name: first.text(), name: last.text() })
             }
-            Some(_) | None => self.imported.get(&last.to_string()).cloned(),
+            Some(_) | None => self.imported.get(&last.text()).cloned(),
         }?;
         (written.crate_name != self.source.package().crate_name()).then(|| AdapterFact::Doubled {
             crate_name: written.crate_name,
             name: written.name,
             path: Arc::clone(self.source.shown()),
-            line: last.span().start().line,
+            line: last.line(),
         })
     }
 
-    fn derived(attributes: &[Attribute]) -> Option<Named> {
-        let derives = attributes.iter().filter(|attribute| attribute.path().is_ident(RealAdapters::DERIVE));
-        derives
-            .filter_map(|derive| {
-                derive.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
-            })
-            .flatten()
-            .map(|meta| meta.path().clone())
-            .find(|path| path.segments.last().is_some_and(|last| last.ident == RealAdapters::MARK))
+    fn marked(item: Impl<'_>) -> Option<Name<'_>> {
+        item.implemented()?.names().next_back().filter(|mark| *mark == RealAdapters::MARK)?;
+        item.ty().path()?.names().next_back()
     }
 
-    fn marked(item: &ItemImpl) -> Option<&Ident> {
-        let (_negated, trait_path, _for) = item.trait_.as_ref()?;
-        trait_path.segments.last().filter(|mark| mark.ident == RealAdapters::MARK)?;
-        match item.self_ty.as_ref() {
-            Type::Path(adapter) => adapter.path.segments.last().map(|segment| &segment.ident),
-            _ => None,
-        }
-    }
-
-    fn named(&self, first: Option<&Ident>, name: &Ident) -> Option<AdapterFact> {
-        let crate_name = first?.to_string();
+    fn named(&self, first: Option<Name<'_>>, name: Name<'_>) -> Option<AdapterFact> {
+        let crate_name = first?.text();
         let admitted = match &self.admitted {
             Admitted::Everything => true,
             Admitted::Own(own) => *own == crate_name,
@@ -104,42 +83,42 @@ impl RealAdapters<'_> {
         };
         (!admitted).then(|| AdapterFact::Named {
             crate_name,
-            name: name.to_string(),
+            name: name.text(),
             path: Arc::clone(self.source.shown()),
-            line: name.span().start().line,
+            line: name.line(),
         })
     }
 }
 
 #[derive::hooked]
 impl Hooks for RealAdapters<'_> {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let real = self.source.ported().and_then(|_ported| RealAdapters::marked(item));
-        let fact = real.map(|adapter| AdapterFact::Real {
-            crate_name: self.source.package().crate_name(),
-            name: adapter.to_string(),
-        });
+        let fact = real
+            .map(|adapter| AdapterFact::Real { crate_name: self.source.package().crate_name(), name: adapter.text() });
         let doubled = self.doubled(item);
         self.facts.extend(fact.into_iter().chain(doubled));
         Descent::Into
     }
 
-    fn item_struct(&mut self, item: &ItemStruct) -> Descent {
-        let real = self.source.ported().and_then(|_ported| RealAdapters::derived(&item.attrs));
+    fn structure(&mut self, item: Struct<'_>) -> Descent {
+        let derived = item.attributes().derives(RealAdapters::DERIVE);
+        let real = self.source.ported().and(derived.iter().find(|derive| **derive == RealAdapters::MARK));
         let fact = real.map(|_derived| AdapterFact::Real {
             crate_name: self.source.package().crate_name(),
-            name: item.ident.to_string(),
+            name: item.name().text(),
         });
         self.facts.extend(fact);
         Descent::Into
     }
 
-    fn item_trait(&mut self, item: &ItemTrait) -> Descent {
+    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let crate_name = self.source.package().crate_name();
-        let declared = item.ident.to_string();
-        let ported = item.attrs.iter().any(|attribute| {
-            attribute.path().segments.last().is_some_and(|segment| segment.ident == RealAdapters::PORT)
-        });
+        let declared = item.name().text();
+        let ported = item
+            .attributes()
+            .iter()
+            .any(|attribute| attribute.path().names().next_back().is_some_and(|last| last == RealAdapters::PORT));
         let filled = ported.then(|| format!("{declared}{}", RealAdapters::FILLER));
         let ports =
             self.source.ported().map(|_ported| [Some(declared), filled].into_iter().flatten()).into_iter().flatten();
@@ -147,30 +126,29 @@ impl Hooks for RealAdapters<'_> {
         Descent::Into
     }
 
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let leaves = item.leaves();
         let named: Vec<AdapterFact> = leaves
             .iter()
             .filter_map(|leaf| leaf.end().original.and_then(|name| self.named(leaf.path().first().copied(), name)))
             .collect();
         self.facts.extend(named);
         let imported = leaves.iter().filter_map(|leaf| {
-            let crate_name = leaf.path().first()?.to_string();
-            let name = leaf.end().original?.to_string();
-            Some((leaf.end().bound?.to_string(), Imported { crate_name, name }))
+            let crate_name = leaf.path().first()?.text();
+            let name = leaf.end().original?.text();
+            Some((leaf.end().bound?.text(), Imported { crate_name, name }))
         });
         self.imported.extend(imported);
         Descent::Over
     }
 
-    fn path(&mut self, path: &syn::Path) -> Descent {
-        let first = path.segments.first().map(|segment| &segment.ident);
-        let named = path.segments.iter().nth(1).and_then(|second| self.named(first, &second.ident));
+    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+        let named = path.names().nth(1).and_then(|second| self.named(path.names().next(), second));
         self.facts.extend(named);
         Descent::Into
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Surface
     }
 }

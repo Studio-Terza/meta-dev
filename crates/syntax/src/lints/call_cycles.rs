@@ -4,14 +4,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
-use quote::ToTokens;
-use syn::{Expr, ExprMethodCall, ImplItemFn, ItemFn, ItemImpl, Type};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Expr, ExprKind, Function, Held, Impl, MethodCall, Name};
 use crate::source::Source;
-use crate::tokens::Tokens;
 use crate::workspace::Package;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -63,13 +61,6 @@ impl CallCycles<'_> {
                                through State::next; a walk over a structure is a derived traversal (syn's Visit, an \
                                iterator, a derive), not hand recursion";
 
-    fn owner(written: &Type) -> Option<String> {
-        match Tokens::bare(written) {
-            Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
-            _ => None,
-        }
-    }
-
     fn callable(&self, owner: Option<String>, name: String, via: Option<String>) -> Callable {
         Callable { root: Arc::clone(self.source.module().crate_root()), owner, name, via }
     }
@@ -95,59 +86,64 @@ impl CallCycles<'_> {
 
 #[derive::hooked]
 impl Hooks for CallCycles<'_> {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        self.owners.push(CallCycles::owner(&item.self_ty));
-        self.traits.push(item.trait_.as_ref().map(|(_, path, _)| path.to_token_stream().to_string()));
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        self.owners.push(item.ty().bare().last().map(|segment| segment.name().text()));
+        self.traits.push(item.implemented().map(crate::model::Path::written));
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.owners.pop();
         self.traits.pop();
     }
 
-    fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
-        self.defined(function.sig.ident.to_string(), function.sig.ident.span().start().line)
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let name = function.signature().name();
+        match function.held() {
+            Held::Free => {
+                self.owners.push(None);
+                self.traits.push(None);
+                self.defined(name.text(), name.line())
+            }
+            Held::Member => self.defined(name.text(), name.line()),
+            Held::Declared => Descent::Into,
+        }
     }
 
-    fn left_impl_item_fn(&mut self, _: &ImplItemFn) {
-        self.open.pop();
+    fn left_function(&mut self, function: Function<'_>) {
+        match function.held() {
+            Held::Free => {
+                self.open.pop();
+                self.owners.pop();
+                self.traits.pop();
+            }
+            Held::Member => {
+                self.open.pop();
+            }
+            Held::Declared => {}
+        }
     }
 
-    fn item_fn(&mut self, function: &ItemFn) -> Descent {
-        self.owners.push(None);
-        self.traits.push(None);
-        self.defined(function.sig.ident.to_string(), function.sig.ident.span().start().line)
-    }
-
-    fn left_item_fn(&mut self, _: &ItemFn) {
-        self.open.pop();
-        self.owners.pop();
-        self.traits.pop();
-    }
-
-    fn expr_method_call(&mut self, call: &ExprMethodCall) -> Descent {
-        let on_self = matches!(&*call.receiver, Expr::Path(path) if path.path.is_ident(CallCycles::SELF_VALUE));
+    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+        let on_self = matches!(call.receiver().kind(), ExprKind::Path(path) if path.single().is_some_and(|name| name == CallCycles::SELF_VALUE));
         let owner = self.owners.last().cloned().flatten();
         let via = self.traits.last().cloned().flatten();
-        let line = call.method.span().start().line;
-        let fact = on_self.then(|| self.call(owner, call.method.to_string(), line, via)).flatten();
+        let method = call.method();
+        let fact = on_self.then(|| self.call(owner, method.text(), method.line(), via)).flatten();
         self.facts.extend(fact);
         Descent::Into
     }
 
-    fn expr(&mut self, expr: &Expr) -> Descent {
-        let function = match expr {
-            Expr::Call(call) => match &*call.func {
-                Expr::Path(function) => Some(&function.path),
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
+        let function = match expr.kind() {
+            ExprKind::Call(call) => match call.func().kind() {
+                ExprKind::Path(function) => Some(function),
                 _ => None,
             },
             _ => None,
         };
-        let segments: Vec<String> =
-            function.map_or_default(|path| path.segments.iter().map(|segment| segment.ident.to_string()).collect());
-        let line =
-            function.and_then(|path| path.segments.last()).map_or(0, |segment| segment.ident.span().start().line);
+        let segments: Vec<String> = function.map_or_default(crate::model::Path::spelled);
+        let line = function.and_then(|path| path.names().next_back()).map_or(0, Name::line);
         let current = self.owners.last().cloned().flatten();
         let via = self.traits.last().cloned().flatten();
         let fact = match segments.as_slice() {

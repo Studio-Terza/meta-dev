@@ -8,6 +8,7 @@ mod ignored;
 mod judged;
 mod lint;
 mod lints;
+mod model;
 mod pool;
 mod reading;
 mod smells;
@@ -16,7 +17,6 @@ mod spent;
 mod tokens;
 mod told;
 mod tree;
-mod use_leaf;
 mod walk;
 mod workspace;
 

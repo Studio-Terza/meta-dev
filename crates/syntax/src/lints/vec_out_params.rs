@@ -1,12 +1,9 @@
 use std::iter;
 
-use syn::spanned::Spanned;
-use syn::{FnArg, GenericArgument, ItemImpl, Macro, PathArguments, Signature, Type, TypePath};
-
 use crate::finding::Found;
-use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
+use crate::model::{Impl, Macro, Segment, Signature, Type};
 
 #[derive(Debug, Default)]
 pub(crate) struct VecOutParams {
@@ -16,54 +13,28 @@ pub(crate) struct VecOutParams {
 impl VecOutParams {
     const FIX: &'static str = "give the collection a type that owns its rules";
 
-    fn vec_out(parameter: &Type) -> Option<&syn::PathSegment> {
-        let unwrapped = iter::successors(Some(parameter), |layer| {
-            VecOutParams::last_named(layer, "Option")
-                .and_then(|option| match &option.arguments {
-                    PathArguments::AngleBracketed(arguments) => arguments.args.first(),
-                    PathArguments::None | PathArguments::Parenthesized(_) => None,
-                })
-                .and_then(|argument| match argument {
-                    GenericArgument::Type(inner) => Some(inner),
-                    _ => None,
-                })
-        });
-        match unwrapped.last()? {
-            Type::Reference(reference) => {
-                reference.mutability.and_then(|_| VecOutParams::last_named(&reference.elem, "Vec"))
-            }
-            _ => None,
-        }
-    }
-
-    fn last_named<'ty>(ty: &'ty Type, name: &str) -> Option<&'ty syn::PathSegment> {
-        match ty {
-            Type::Path(TypePath { path, .. }) => path.segments.last().filter(|segment| segment.ident == name),
-            _ => None,
-        }
+    fn vec_out(parameter: Type<'_>) -> Option<Segment<'_>> {
+        let unwrapped =
+            iter::successors(Some(parameter), |layer| layer.named("Option").and_then(|option| option.types().next()));
+        unwrapped.last()?.mutable().and_then(|target| target.named("Vec"))
     }
 }
 
 #[derive::hooked]
 impl Hooks for VecOutParams {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        Descent::from(Gate::inherent(item).only(Gate::Entered))
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 
-    fn signature(&mut self, signature: &Signature) -> Descent {
-        let name = &signature.ident;
-        let parameters = signature.inputs.iter().filter_map(|input| match input {
-            FnArg::Typed(typed) => Some(typed),
-            FnArg::Receiver(_) => None,
-        });
-        let out = parameters.filter(|parameter| VecOutParams::vec_out(&parameter.ty).is_some());
-        let found: Vec<Found> = out
-            .map(|parameter| Found::spanned(parameter.pat.span(), format_args!("fn {name}"), VecOutParams::FIX))
-            .collect();
+    fn signature(&mut self, signature: Signature<'_>) -> Descent {
+        let name = signature.name();
+        let out = signature.parameters().filter(|parameter| VecOutParams::vec_out(parameter.ty()).is_some());
+        let found: Vec<Found> =
+            out.map(|parameter| Found::at(parameter.line(), format_args!("fn {name}"), VecOutParams::FIX)).collect();
         self.found.extend(found);
         Descent::Over
     }

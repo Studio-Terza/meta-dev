@@ -5,15 +5,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
-use proc_macro2::{Ident, TokenStream, TokenTree};
-use syn::visit::Visit;
-use syn::{Expr, ExprField, ExprMethodCall, ExprPath, FnArg, ImplItemFn, ItemImpl, Macro, Pat, Type};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Block, Expr, ExprKind, Function, Held, Identity, Impl, Macro, MethodCall, Name, Token, Type};
 use crate::source::Source;
-use crate::tokens::Tokens;
 use crate::workspace::Package;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -39,120 +36,116 @@ pipeline::measured! {
 }
 
 #[derive(Debug)]
-struct Impl {
+struct Within {
     node: Option<String>,
     colour: Option<String>,
 }
 
 #[derive(Debug)]
 struct Uses<'name> {
-    name: &'name Ident,
+    name: Name<'name>,
     found: Vec<Option<String>>,
+    claimed: Vec<Identity>,
 }
 
 #[derive(Debug)]
 pub(crate) struct TraitBoundParams<'file> {
     source: &'file Source,
-    impls: Vec<Impl>,
+    impls: Vec<Within>,
     facts: BoundFacts,
 }
 
 impl TraitBoundParams<'_> {
     const FIX: &'static str = "take impl Trait or T: Trait, so the edge is the trait";
 
-    fn named(written: &Type) -> Option<String> {
-        match Tokens::bare(written) {
-            Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
-            _ => None,
-        }
+    fn named(written: Type<'_>) -> Option<String> {
+        written.bare().path().and_then(|path| path.names().next_back()).map(Name::text)
     }
 }
 
-impl Uses<'_> {
-    fn of<'expr>(&self, expr: &'expr Expr) -> Option<&'expr Ident> {
-        let peeled = iter::successors(Some(expr), |layer| match layer {
-            Expr::Paren(paren) => Some(&*paren.expr),
-            Expr::Reference(reference) => Some(&*reference.expr),
+impl<'name> Uses<'name> {
+    fn of<'expr>(&self, expr: Expr<'expr>) -> Option<Expr<'expr>> {
+        let peeled = iter::successors(Some(expr), |layer| match layer.kind() {
+            ExprKind::Paren(inner) => Some(inner),
+            ExprKind::Reference(reference) => Some(reference.expr()),
             _ => None,
         });
-        match peeled.last()? {
-            Expr::Path(path) => path.path.get_ident().filter(|ident| *ident == self.name),
+        peeled.last().filter(|last| self.named(*last).is_some())
+    }
+
+    fn named<'expr>(&self, expr: Expr<'expr>) -> Option<Name<'expr>> {
+        match expr.kind() {
+            ExprKind::Path(path) => path.single().filter(|ident| *ident == self.name),
             _ => None,
         }
     }
 
-    fn mentioned(&self, tokens: TokenStream) -> Option<Ident> {
-        Tokens::streams(tokens).into_iter().flatten().find_map(|tree| match tree {
-            TokenTree::Ident(ident) => Some(ident).filter(|found| found == self.name),
-            TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-        })
+    fn walked(name: Name<'name>, body: Option<Block<'_>>) -> Vec<Option<String>> {
+        let mut uses = Uses { name, found: Vec::new(), claimed: Vec::new() };
+        body.map_or_default(|block| uses.walked(block));
+        uses.found
     }
 }
 
-impl<'ast> Visit<'ast> for Uses<'_> {
-    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        let found = self.of(&call.receiver).map(|_| Some(call.method.to_string()));
-        let unmatched = found.is_none().then_some(&*call.receiver);
-        self.found.extend(found);
-        unmatched.into_iter().chain(&call.args).for_each(|expr| self.visit_expr(expr));
+#[derive::hooked]
+impl Hooks for Uses<'_> {
+    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+        let receiver = self.of(call.receiver());
+        self.claimed.extend(receiver.map(Expr::id));
+        self.found.extend(receiver.map(|_| Some(call.method().text())));
+        Descent::Into
     }
 
-    fn visit_expr_field(&mut self, field: &'ast ExprField) {
-        let found = self.of(&field.base).map(|_| None);
-        let unmatched = found.is_none().then_some(&*field.base);
-        self.found.extend(found);
-        unmatched.map_or_default(|base| self.visit_expr(base));
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
+        let unclaimed = Some(expr).filter(|path| !self.claimed.contains(&path.id()));
+        self.found.extend(unclaimed.and_then(|path| self.named(path)).map(|_| None));
+        Descent::Into
     }
 
-    fn visit_expr_path(&mut self, path: &'ast ExprPath) {
-        self.found.extend(path.path.get_ident().filter(|ident| *ident == self.name).map(|_| None));
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        self.found.extend(self.mentioned(invocation.tokens.clone()).map(|_| None));
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let (levels, name) = (invocation.tokens().levels(), self.name.text());
+        let mentioned = levels.iter().flatten().find(|token| matches!(token, Token::Word(word) if *word == name));
+        self.found.extend(mentioned.map(|_| None));
+        Expanded::Nothing
     }
 }
 
 #[derive::hooked]
 impl Hooks for TraitBoundParams<'_> {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let colour = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-        let node = TraitBoundParams::named(&item.self_ty);
-        self.impls.push(Impl { node, colour: colour.map(|last| last.ident.to_string()) });
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let colour = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
+        let node = TraitBoundParams::named(item.ty());
+        self.impls.push(Within { node, colour });
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.impls.pop();
     }
 
-    fn impl_item_fn(&mut self, method: &ImplItemFn) -> Descent {
-        let within = self.impls.last();
+    fn function(&mut self, method: Function<'_>) -> Descent {
+        let signature = method.signature();
+        let within = self.impls.last().filter(|_| method.held() == Held::Member);
         let called = within.and_then(|open| open.node.clone()).map(|ty| {
             let colour = within.and_then(|open| open.colour.clone());
-            Edges::edge(Called { ty, name: method.sig.ident.to_string() }, colour)
+            Edges::edge(Called { ty, name: signature.name().text() }, colour)
         });
         let inherent = within.filter(|open| open.colour.is_none());
-        let params = inherent.into_iter().flat_map(|_| &method.sig.inputs).filter_map(|argument| match argument {
-            FnArg::Typed(typed) => match &*typed.pat {
-                Pat::Ident(bound) => TraitBoundParams::named(&typed.ty).map(|ty| (&bound.ident, ty)),
-                _ => None,
-            },
-            FnArg::Receiver(_) => None,
-        });
-        let uses = params.map(|(name, ty)| {
-            let mut uses = Uses { name, found: Vec::new() };
-            uses.visit_block(&method.block);
+        let params = inherent.into_iter().flat_map(|_| signature.parameters());
+        let uses = params.filter_map(|parameter| {
+            let name = parameter.binding()?;
+            let ty = TraitBoundParams::named(parameter.ty())?;
             let place = Arc::clone(self.source.shown());
-            let param = Param { ty, name: name.to_string(), path: place, line: name.span().start().line };
-            Edges::total(uses.found.into_iter().map(|found| Edges::edge(param.clone(), found)))
+            let param = Param { ty, name: name.text(), path: place, line: name.line() };
+            let used = Uses::walked(name, method.body());
+            Some(Edges::total(used.into_iter().map(|found| Edges::edge(param.clone(), found))))
         });
         let found = BoundFacts { uses: Edges::total(uses), colours: called.unwrap_or_default() };
         self.facts = mem::take(&mut self.facts).joined(found);
         Descent::Into
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Path
     }
 }

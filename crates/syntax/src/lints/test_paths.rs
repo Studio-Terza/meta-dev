@@ -3,22 +3,19 @@ use std::iter;
 use std::path::{Component, Path};
 
 use invariants::Ignoring;
-use syn::{
-    Attribute, Expr, ExprCall, ExprLit, ExprMethodCall, ExprPath, ExprReference, ImplItemConst, ItemConst, ItemMod,
-    Lit, LitStr, Macro, Meta, MetaNameValue,
-};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Reads};
+use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
 
 #[derive(Debug)]
 pub(crate) struct TestPaths {
     place: Place,
     from: Base,
-    consts: BTreeMap<String, LitStr>,
+    consts: BTreeMap<String, Text>,
     named: Vec<String>,
     found: Vec<Found>,
 }
@@ -48,42 +45,32 @@ impl TestPaths {
         })
     }
 
-    fn judged(&mut self, base: usize, text: &LitStr) {
-        self.found.extend(TestPaths::leaving(base, text));
-    }
-
-    fn leaving(base: usize, text: &LitStr) -> Option<Found> {
-        let leaving = Some(text).filter(|written| TestPaths::landed(base, &written.value()).is_none());
+    fn leaving(base: usize, text: &Text) -> Option<Found> {
+        let leaving = Some(text).filter(|written| TestPaths::landed(base, &written.value).is_none());
         leaving.map(|written| {
-            Found::spanned(
-                written.span(),
-                format_args!("test path {:?} leaves its crate", written.value()),
-                TestPaths::FIX,
-            )
+            Found::at(written.line, format_args!("test path {:?} leaves its crate", written.value), TestPaths::FIX)
         })
     }
 
-    fn argued(&mut self, argument: &Expr) {
-        let peeled = iter::successors(Some(argument), |layer| match layer {
-            Expr::Reference(ExprReference { expr, .. }) => Some(&**expr),
+    fn argued(&mut self, argument: Expr<'_>) {
+        let peeled = iter::successors(Some(argument), |layer| match layer.kind() {
+            ExprKind::Reference(reference) => Some(reference.expr()),
             _ => None,
         });
-        match peeled.last() {
-            Some(Expr::Lit(ExprLit { lit: Lit::Str(text), .. })) => self.judged(0, text),
-            Some(Expr::Path(ExprPath { path, .. })) => {
-                self.named.extend(path.segments.last().map(|last| last.ident.to_string()));
+        match peeled.last().map(Expr::kind) {
+            Some(ExprKind::Lit(literal)) => {
+                self.found.extend(TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text)));
             }
+            Some(ExprKind::Path(path)) => self.named.extend(path.names().next_back().map(Name::text)),
             _ => {}
         }
     }
 
-    fn entry(expr: &Expr) -> Option<Vec<&Expr>> {
-        match expr {
-            Expr::Call(ExprCall { func, args, .. }) => {
-                let named = match &**func {
-                    Expr::Path(ExprPath { path, .. }) => {
-                        Some(path.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<String>>())
-                    }
+    fn entry(expr: Expr<'_>) -> Option<Vec<Expr<'_>>> {
+        match expr.kind() {
+            ExprKind::Call(call) => {
+                let named = match call.func().kind() {
+                    ExprKind::Path(path) => Some(path.spelled()),
                     _ => None,
                 };
                 let called = named.filter(|segments| {
@@ -91,12 +78,17 @@ impl TestPaths {
                     let filed = segments.iter().rev().nth(1).is_some_and(|module| module == TestPaths::FILES);
                     filed || TestPaths::CALLED.iter().any(|entry| entry.as_slice() == tail.as_slice())
                 });
-                called.map(|_called| args.iter().collect())
+                called.map(|_called| call.args().collect())
             }
-            Expr::MethodCall(ExprMethodCall { method, args, .. }) => {
-                (method == TestPaths::JOIN).then(|| args.iter().collect())
-            }
+            ExprKind::MethodCall(call) => (call.method() == TestPaths::JOIN).then(|| call.args().collect()),
             _ => None,
+        }
+    }
+
+    fn literal(kind: LiteralKind) -> Option<Text> {
+        match kind {
+            LiteralKind::Text(text) => Some(text),
+            LiteralKind::Integer(_) | LiteralKind::Flag | LiteralKind::Other => None,
         }
     }
 }
@@ -123,56 +115,39 @@ impl Base {
 
 #[derive::hooked]
 impl Hooks for TestPaths {
-    fn expr(&mut self, expr: &Expr) -> Descent {
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);
         entered.into_iter().flatten().for_each(|argument| self.argued(argument));
         Descent::Into
     }
 
-    fn attribute(&mut self, attribute: &Attribute) -> Descent {
-        let written =
-            match &attribute.meta {
-                Meta::NameValue(MetaNameValue {
-                    path, value: Expr::Lit(ExprLit { lit: Lit::Str(text), .. }), ..
-                }) if path.is_ident(TestPaths::PATH_ATTRIBUTE) => Some(text),
-                Meta::NameValue(_) | Meta::Path(_) | Meta::List(_) => None,
-            };
-        let tested = written.filter(|_| self.place == Place::Tests);
+    fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
+        let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
         let base = self.from.attributed();
-        self.found.extend(tested.and_then(|text| TestPaths::leaving(base, text)));
+        self.found.extend(tested.and_then(|text| TestPaths::leaving(base, &text)));
         Descent::Over
     }
 
-    fn item_const(&mut self, item: &ItemConst) -> Descent {
-        self.consts.extend(TestPaths::literal(&item.expr).map(|text| (item.ident.to_string(), text.clone())));
-        Descent::Into
-    }
-
-    fn impl_item_const(&mut self, item: &ImplItemConst) -> Descent {
-        self.consts.extend(TestPaths::literal(&item.expr).map(|text| (item.ident.to_string(), text.clone())));
-        Descent::Into
-    }
-
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        self.from.inline += module.content.iter().count();
-        Descent::Into
-    }
-
-    fn left_item_mod(&mut self, module: &ItemMod) {
-        self.from.inline -= module.content.iter().count();
-    }
-
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
-        Expanded::Surface
-    }
-}
-
-impl TestPaths {
-    fn literal(expr: &Expr) -> Option<&LitStr> {
-        match expr {
-            Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Some(text),
+    fn constant(&mut self, constant: Constant<'_>) -> Descent {
+        let text = match constant.value().kind() {
+            ExprKind::Lit(literal) => TestPaths::literal(literal.kind()),
             _ => None,
-        }
+        };
+        self.consts.extend(text.map(|written| (constant.name().text(), written)));
+        Descent::Into
+    }
+
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        self.from.inline += module.items().iter().count();
+        Descent::Into
+    }
+
+    fn left_module(&mut self, module: Module<'_>) {
+        self.from.inline -= module.items().iter().count();
+    }
+
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Surface
     }
 }
 

@@ -1,10 +1,7 @@
-use proc_macro2::{TokenStream, TokenTree};
-use syn::{Macro, TypeTraitObject};
-
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
-use crate::tokens::Tokens;
+use crate::model::{Macro, Token, TraitObject};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoDyn {
@@ -14,35 +11,24 @@ pub(crate) struct NoDyn {
 impl NoDyn {
     const KEYWORD: &'static str = "dyn";
 
-    fn written(tokens: TokenStream) -> Vec<Found> {
-        Tokens::streams(tokens)
-            .into_iter()
-            .flatten()
-            .filter_map(|tree| match tree {
-                TokenTree::Ident(ident) if ident == NoDyn::KEYWORD => Some(NoDyn::flagged(ident.span())),
-                TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-            })
-            .collect()
-    }
-
-    fn flagged(span: proc_macro2::Span) -> Found {
-        Found::spanned(
-            span,
-            "dyn trait object",
-            "take a generic, return impl Trait, or list the known types in an enum",
-        )
+    fn flagged(line: usize) -> Found {
+        Found::at(line, "dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
     }
 }
 
 #[derive::hooked]
 impl Hooks for NoDyn {
-    fn type_trait_object(&mut self, object: &TypeTraitObject) -> Descent {
-        self.found.extend(object.dyn_token.map(|keyword| NoDyn::flagged(keyword.span)));
+    fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
+        self.found.extend(object.line().map(NoDyn::flagged));
         Descent::Into
     }
 
-    fn macro_called(&mut self, invocation: &Macro) -> Expanded {
-        self.found.extend(NoDyn::written(invocation.tokens.clone()));
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let written = invocation.tokens().levels().into_iter().flatten().filter_map(|token| match token {
+            Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
+            Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
+        });
+        self.found.extend(written);
         Expanded::Nothing
     }
 }

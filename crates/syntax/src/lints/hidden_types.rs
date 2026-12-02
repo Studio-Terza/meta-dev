@@ -1,13 +1,10 @@
 use std::collections::BTreeMap;
 
-use proc_macro2::Ident;
-use syn::{ExprMethodCall, ItemMod, ItemType, ItemUse, Macro, Path};
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Lint, Reads};
+use crate::model::{Alias, Macro, MethodCall, Module, Name, Path, Use, UseLeaf};
 use crate::source::Source;
-use crate::use_leaf::UseLeaf;
 
 #[derive(Debug)]
 pub(crate) struct HiddenTypes {
@@ -30,27 +27,27 @@ impl HiddenTypes {
     ];
     const BOUNDARY: &'static str = "boundary";
 
-    fn erased(name: &Ident) -> Option<Found> {
+    fn erased(name: Name<'_>) -> Option<Found> {
         HiddenTypes::ERASING.iter().any(|erasing| name == erasing).then(|| {
-            Found::spanned(
-                name.span(),
+            Found::at(
+                name.line(),
                 format_args!("{name} erases a type"),
                 "take a generic or name an enum of the known types",
             )
         })
     }
 
-    fn untyped<'path>(&self, home: Option<&str>, names: impl IntoIterator<Item = &'path Ident>) -> Vec<Found> {
+    fn untyped<'path>(&self, home: Option<&str>, names: impl IntoIterator<Item = Name<'path>>) -> Vec<Found> {
         let within = self.bounded.iter().flatten().next();
         let untyped = names.into_iter().filter(|name| {
-            let resolved = home.or_else(|| self.imported.get(&name.to_string()).map(String::as_str));
+            let resolved = home.or_else(|| self.imported.get(&name.text()).map(String::as_str));
             HiddenTypes::UNTYPED
                 .iter()
-                .any(|(crate_name, type_name)| resolved == Some(*crate_name) && *name == type_name)
+                .any(|(crate_name, type_name)| resolved == Some(*crate_name) && name == type_name)
         });
         let found = untyped.map(|name| {
-            Found::spanned(
-                name.span(),
+            Found::at(
+                name.line(),
                 format_args!("{name} is untyped data outside a boundary module"),
                 "parse it into typed structs inside a module named boundary",
             )
@@ -64,54 +61,53 @@ impl HiddenTypes {
 
 #[derive::hooked]
 impl Hooks for HiddenTypes {
-    fn path(&mut self, path: &Path) -> Descent {
-        let names: Vec<&Ident> = path.segments.iter().map(|segment| &segment.ident).collect();
-        let (first, rest) = names.split_first().map_or((None, &[][..]), |(first, rest)| (Some(*first), rest));
-        let home = first.map(ToString::to_string);
-        let erased = names.iter().filter_map(|name| HiddenTypes::erased(name));
-        let untyped = self.untyped(None, first).into_iter().chain(self.untyped(home.as_deref(), rest.iter().copied()));
+    fn path(&mut self, path: Path<'_>) -> Descent {
+        let first = path.names().next();
+        let home = first.map(Name::text);
+        let erased = path.names().filter_map(HiddenTypes::erased);
+        let untyped = self.untyped(None, first).into_iter().chain(self.untyped(home.as_deref(), path.names().skip(1)));
         let found: Vec<Found> = erased.chain(untyped).collect();
         self.found.extend(found);
         Descent::Into
     }
 
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let leaves = item.leaves();
         let homed: Vec<(Option<String>, &UseLeaf<'_>)> =
-            leaves.iter().map(|leaf| (leaf.path().first().map(ToString::to_string), leaf)).collect();
+            leaves.iter().map(|leaf| (leaf.path().first().map(|home| home.text()), leaf)).collect();
         let found: Vec<Found> =
             homed.iter().flat_map(|(home, leaf)| self.untyped(home.as_deref(), leaf.end().original)).collect();
-        let imported = homed.into_iter().filter_map(|(home, leaf)| leaf.end().bound.map(Ident::to_string).zip(home));
+        let imported = homed.into_iter().filter_map(|(home, leaf)| leaf.end().bound.map(Name::text).zip(home));
         self.imported.extend(imported);
         self.found.extend(found);
         Descent::Over
     }
 
-    fn expr_method_call(&mut self, call: &ExprMethodCall) -> Descent {
-        self.found.extend(HiddenTypes::erased(&call.method));
+    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+        self.found.extend(HiddenTypes::erased(call.method()));
         Descent::Into
     }
 
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        self.bounded.push(Some(module.ident.to_string()).filter(|name| name == HiddenTypes::BOUNDARY));
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        self.bounded.push(Some(module.name().text()).filter(|name| name == HiddenTypes::BOUNDARY));
         Descent::Into
     }
 
-    fn left_item_mod(&mut self, _: &ItemMod) {
+    fn left_module(&mut self, _: Module<'_>) {
         self.bounded.pop();
     }
 
-    fn item_type(&mut self, alias: &ItemType) -> Descent {
-        let name = &alias.ident;
-        self.found.extend([Found::spanned(
-            name.span(),
+    fn alias(&mut self, alias: Alias<'_>) -> Descent {
+        let name = alias.name();
+        self.found.extend([Found::at(
+            name.line(),
             format_args!("type {name} renames a type"),
             "name the type itself, or make the alias a newtype",
         )]);
         Descent::Into
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 }

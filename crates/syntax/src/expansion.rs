@@ -10,6 +10,7 @@ use syn::{Block, Expr, Macro, Stmt, Token};
 
 use crate::hooks::Expanded;
 use crate::ignored::Ignored;
+use crate::model::Invoked;
 use crate::tokens::{Rebuilt, Tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,12 +18,6 @@ pub(crate) enum Phase {
     Statements(Invoked),
     Substituted,
     Path,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Invoked {
-    Defining,
-    Calling,
 }
 
 #[derive(Debug)]
@@ -36,14 +31,6 @@ impl Phase {
             | (Expanded::Path, Phase::Path) => Some(expanded),
             _ => None,
         }
-    }
-}
-
-impl Invoked {
-    const RULES: &'static str = "macro_rules";
-
-    pub(crate) fn of(invocation: &Macro) -> Invoked {
-        if invocation.path.is_ident(Invoked::RULES) { Invoked::Defining } else { Invoked::Calling }
     }
 }
 
