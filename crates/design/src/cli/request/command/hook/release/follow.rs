@@ -3,7 +3,7 @@ use std::fmt;
 use design_messages::AgentId;
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{
-    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, LabelEdit, Open, OpenPulls, PullNumber,
+    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, MutantsDispatch, Open, OpenPulls, PullNumber,
 };
 use invariants::Ignoring;
 use json_ports::JsonFailure;
@@ -28,12 +28,6 @@ pub struct Owned {
 
 #[derive(Debug)]
 pub struct Respelled(pub Vec<PullNumber>);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Labelled {
-    Removed,
-    Added,
-}
 
 #[derive(Debug)]
 pub struct Pushes<K> {
@@ -105,7 +99,7 @@ where
     Done(K::Next),
     Comparing(Comparing<K>),
     Updating(Updating<K>),
-    Unlabelling(Unlabelling<K>),
+    Dispatching(Dispatching<K>),
 }
 
 #[derive(State, Debug)]
@@ -128,7 +122,7 @@ where
     #[asks]
     behind: Compare,
     opens: Opens<K>,
-    pull: PullNumber,
+    open: Open,
 }
 
 #[derive(State, Debug)]
@@ -140,31 +134,18 @@ where
     #[asks]
     update: BranchUpdate,
     opens: Opens<K>,
-    pull: PullNumber,
+    open: Open,
 }
 
 #[derive(State, Debug)]
-#[state(to = Relabelling<K>, by = Unlabelling::unlabelled)]
-pub struct Unlabelling<K: Edge<Vec<Followed>>>
+#[state(to = Following<K>, by = Dispatching::dispatched)]
+pub struct Dispatching<K: Edge<Vec<Followed>>>
 where
     K::Next: Driven,
 {
     #[asks]
-    edit: LabelEdit,
+    dispatch: MutantsDispatch,
     opens: Opens<K>,
-    pull: PullNumber,
-}
-
-#[derive(State, Debug)]
-#[state(to = Following<K>, by = Relabelling::relabelled)]
-pub struct Relabelling<K: Edge<Vec<Followed>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    edit: LabelEdit,
-    opens: Opens<K>,
-    pull: PullNumber,
 }
 
 impl<K: Edge<Respelled>> Pushes<K>
@@ -238,8 +219,6 @@ impl<K: Edge<Vec<Followed>>> Opens<K>
 where
     K::Next: Driven,
 {
-    const GATE: &'static str = "mutants";
-
     pub fn begun(place: Place, then: K) -> Listing<K> {
         let pulls = OpenPulls { directory: place.inner().clone() };
         Listing { pulls, opens: Opens { place, open: Vec::new(), followed: Vec::new(), then } }
@@ -251,7 +230,7 @@ where
             Some((first, rest)) => {
                 let behind = Compare::Behind { head: first.head(), directory: place.inner().clone() };
                 let opens = Opens { place, open: rest.to_vec(), followed, then };
-                Following::Comparing(Comparing { behind, opens, pull: first.number() })
+                Following::Comparing(Comparing { behind, opens, open: first.clone() })
             }
             None => Following::Done(then.take(followed)),
         }
@@ -262,12 +241,8 @@ where
         Opens { followed: all, ..self }.next()
     }
 
-    fn label(&self, pull: PullNumber, edit: Labelled) -> LabelEdit {
-        let (label, directory) = (String::from(Self::GATE), self.place.inner().clone());
-        match edit {
-            Labelled::Removed => LabelEdit::Removed { pull, label, directory },
-            Labelled::Added => LabelEdit::Added { pull, label, directory },
-        }
+    fn dispatch(&self, open: &Open) -> MutantsDispatch {
+        MutantsDispatch { branch: open.branch().clone(), pull: open.number(), directory: self.place.inner().clone() }
     }
 }
 
@@ -286,11 +261,11 @@ where
     K::Next: Driven,
 {
     fn compared(self, compared: Result<Compared, Unanswered<JsonFailure>>) -> Following<K> {
-        let Comparing { opens, pull, .. } = self;
+        let Comparing { opens, open, .. } = self;
         match compared.ignoring(Ignored::Uncompared).and_then(Compared::behind) {
             Some(_lacking) => {
-                let update = BranchUpdate { pull, directory: opens.place.inner().clone() };
-                Following::Updating(Updating { update, opens, pull })
+                let update = BranchUpdate { pull: open.number(), directory: opens.place.inner().clone() };
+                Following::Updating(Updating { update, opens, open })
             }
             None => opens.next(),
         }
@@ -302,33 +277,21 @@ where
     K::Next: Driven,
 {
     fn updated(self, ran: Option<Ran>) -> Following<K> {
-        let Updating { opens, pull, .. } = self;
+        let Updating { opens, open, .. } = self;
         match ran.and_then(Ran::printed) {
-            Some(_updated) => {
-                Following::Unlabelling(Unlabelling { edit: opens.label(pull, Labelled::Removed), opens, pull })
-            }
-            None => opens.with(Followed::Behind(pull)),
+            Some(_updated) => Following::Dispatching(Dispatching { dispatch: opens.dispatch(&open), opens }),
+            None => opens.with(Followed::Behind(open.number())),
         }
     }
 }
 
-impl<K: Edge<Vec<Followed>>> Unlabelling<K>
+impl<K: Edge<Vec<Followed>>> Dispatching<K>
 where
     K::Next: Driven,
 {
-    fn unlabelled(self, _unlabelled: Option<Ran>) -> Relabelling<K> {
-        let Unlabelling { opens, pull, .. } = self;
-        Relabelling { edit: opens.label(pull, Labelled::Added), opens, pull }
-    }
-}
-
-impl<K: Edge<Vec<Followed>>> Relabelling<K>
-where
-    K::Next: Driven,
-{
-    fn relabelled(self, _labelled: Option<Ran>) -> Following<K> {
-        let Relabelling { opens, pull, .. } = self;
-        opens.with(Followed::Updated(pull))
+    fn dispatched(self, _dispatched: Option<Ran>) -> Following<K> {
+        let Dispatching { dispatch, opens } = self;
+        opens.with(Followed::Updated(dispatch.pull))
     }
 }
 

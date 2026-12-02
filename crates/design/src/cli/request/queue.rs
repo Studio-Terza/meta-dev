@@ -155,7 +155,7 @@ pub(crate) enum UnreadStep {
     Ending,
     Head,
     Mergeable,
-    Label,
+    Dispatch,
     Overdue,
     Checks,
     NoCheckout,
