@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use syn::visit::{self, Visit};
 use syn::{
@@ -209,10 +209,28 @@ macro_rules! lineup {
             }
         }
 
+        #[derive(Debug, Default)]
+        struct Reductions {
+            $($lint: OnceLock<Vec<Finding>>,)*
+        }
+
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
                 let Facts { $($lint),* } = self;
-                [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
+                let reductions = Reductions::default();
+                rayon::scope(|scope| {
+                    $(
+                        let reduced = &reductions.$lint;
+                        scope.spawn(move |_| {
+                            reduced.get_or_init(|| Fact::findings($lint, packages));
+                        });
+                    )*
+                });
+                let Reductions { $($lint),* } = reductions;
+                [$($lint.into_inner().unwrap_or_default(),)* TargetOptouts::findings(packages)]
+                    .into_iter()
+                    .flatten()
+                    .collect()
             }
         }
 
