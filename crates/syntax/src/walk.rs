@@ -11,11 +11,11 @@ use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, EdgeFacts,
-    ExpressionFlow, ForeignFacts, HandMachines, HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration,
-    MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge,
-    OutcomeFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts,
-    RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
-    VecOutParams,
+    ExpressionFlow, ForeignFacts, GoldenFacts, GoldenTests, HandMachines, HandMeasures, HiddenLoops, HiddenTypes,
+    HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
+    NoTestOnlyApi, OneEdge, OutcomeFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests,
+    PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -316,6 +316,7 @@ nodes!(walker {
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         test_paths: TestPaths => Findings,
         store_queries: StoreQueries => QueryFacts,
+        golden_tests: GoldenTests<'file> => GoldenFacts,
         test_budget: TestBudget => Budget,
     ]
 });

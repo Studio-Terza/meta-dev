@@ -2,12 +2,13 @@ mod cache;
 mod ignored;
 mod root;
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use console_ports::Argument;
 use file_ports::Files;
 use invariants::Ignoring;
+use json_ports::Json;
 use newtype::Wrapping;
 use syntax::{Half, Judged, Shown};
 
@@ -21,12 +22,20 @@ pub struct Lint {
     roots: Vec<Root>,
     shown: Shown,
     recording: Recording,
+    listing: Listing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Listing {
+    Findings,
+    Goldens,
 }
 
 impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
     const RECORD: &'static str = "--record-queries";
+    const GOLDENS: &'static str = "--goldens";
     const SMELLS: &'static str = "--smells";
     const SEALED: &'static str = "--smells=test";
     const CURRENT: &'static str = ".";
@@ -48,18 +57,20 @@ impl Lint {
             Some(_) | None => None,
         };
         let recorded = |argument: &Argument| (argument.text() == Some(Lint::RECORD)).then_some(Recording::Recorded);
+        let listed = |argument: &Argument| (argument.text() == Some(Lint::GOLDENS)).then_some(Listing::Goldens);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
         let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
+        let listing = given.iter().find_map(listed).unwrap_or(Listing::Findings);
         let named: Vec<Root> = given
             .iter()
-            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
+            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none() && listed(argument).is_none())
             .map(|argument| Root::new(argument.path()))
             .collect();
         let roots = match named.first() {
             Some(_) => named,
             None => vec![Root::new(PathBuf::from(Lint::CURRENT))],
         };
-        Lint { roots, shown, recording }
+        Lint { roots, shown, recording, listing }
     }
 
     pub fn verdict(
@@ -76,7 +87,19 @@ impl Lint {
             .iter()
             .flat_map(|root| Cache::new(files, working, root).drifts(&judged, self.recording))
             .collect();
-        let written = judged.written(self.shown, out, err).and_then(|verdict| {
+        let listed = match self.listing {
+            Listing::Goldens => {
+                Some(Json::Pretty.written(&judged.goldens().iter().collect::<Vec<_>>()).map_err(io::Error::other))
+            }
+            Listing::Findings => None,
+        };
+        let judging = match listed {
+            Some(goldens) => goldens
+                .and_then(|json| writeln!(out, "{json}"))
+                .and_then(|()| judged.written(self.shown, &mut io::sink(), err)),
+            None => judged.written(self.shown, out, err),
+        };
+        let written = judging.and_then(|verdict| {
             drifts.iter().try_for_each(|drift| writeln!(err, "{drift}"))?;
             Ok(match (verdict, drifts.first()) {
                 (Verdict::Clean, Some(_drifted)) => Verdict::Violations,

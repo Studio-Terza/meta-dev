@@ -6,7 +6,7 @@ use grammar::test_log::Verdict;
 use newtype::{Display, Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
-use crate::kills::log::{Kind, Test};
+use crate::kills::log::Test;
 use crate::kills::outcomes::{Fate, Mutant, Ran};
 
 pipeline::measured! {
@@ -64,11 +64,11 @@ impl Matrix {
     }
 }
 
-impl From<Matrix> for Report {
-    fn from(matrix: Matrix) -> Report {
+impl Report {
+    pub(crate) fn judged(matrix: &Matrix, goldens: &BTreeSet<Test>) -> Report {
         let kills = &matrix.kills;
         let attributed = kills.reached();
-        let golden: Vec<&Test> = kills.nodes().filter(|test| test.kind() == Kind::Golden).collect();
+        let golden: Vec<&Test> = kills.nodes().filter(|test| goldens.contains(test)).collect();
         let noticed: BTreeSet<Mutant> =
             golden.iter().filter_map(|test| kills.targets(test)).flatten().cloned().collect();
         let killed = |test: &Test| kills.targets(test).cloned().unwrap_or_default();
@@ -88,7 +88,7 @@ impl From<Matrix> for Report {
                 .collect(),
             pinning: kills
                 .nodes()
-                .filter(|test| test.kind() == Kind::Other)
+                .filter(|test| !goldens.contains(test))
                 .filter(|test| killed(test).first().is_some() && killed(test).is_disjoint(&noticed))
                 .cloned()
                 .collect(),

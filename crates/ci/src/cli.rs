@@ -37,8 +37,8 @@ impl Cli {
             [name, workspace, diff, changed, reach, unselected, output] if name == Cli::PLAN => {
                 Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(Cli::file)))
             }
-            [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
-                Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
+            [name, report, goldens, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
+                Cli::Kills(Kills::new(Cli::file(report), Cli::file(goldens), shards.iter().map(Cli::file).collect()))
             }
             _ => Cli::Usage,
         }

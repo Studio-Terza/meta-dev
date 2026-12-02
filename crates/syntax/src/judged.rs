@@ -9,7 +9,7 @@ use pipeline::Measure;
 use crate::budget::Budget;
 use crate::failure::Failure;
 use crate::finding::Findings;
-use crate::lints::QueryFacts;
+use crate::lints::{GoldenTest, QueryFacts};
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
@@ -25,6 +25,7 @@ pipeline::measured! {
         findings: Findings,
         budget: Budget,
         queries: QueryFacts,
+        goldens: BTreeSet<GoldenTest>,
         smelled: Vec<Smelled>,
         spent: Spent,
     }
@@ -75,6 +76,7 @@ impl Judged {
                     Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let queries = facts.store_queries.asked();
+                let goldens = facts.golden_tests.listed();
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
@@ -87,7 +89,7 @@ impl Judged {
                     None => (Vec::new(), None),
                 };
                 let failures = unparsed.into_iter().chain(unread).collect();
-                Judged { failures, findings, budget, queries, smelled, spent: spent.joined(reading) }
+                Judged { failures, findings, budget, queries, goldens, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
@@ -96,6 +98,11 @@ impl Judged {
     #[must_use]
     pub fn queries(&self) -> &BTreeSet<String> {
         self.queries.queries()
+    }
+
+    #[must_use]
+    pub fn goldens(&self) -> &BTreeSet<GoldenTest> {
+        &self.goldens
     }
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {

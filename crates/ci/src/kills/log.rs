@@ -27,12 +27,6 @@ pub(crate) struct Binary {
     binary: BinaryName,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kind {
-    Golden,
-    Other,
-}
-
 #[derive(Debug, Default)]
 pub(crate) struct Log {
     pub runs: Vec<Run>,
@@ -51,12 +45,6 @@ struct Reading {
 }
 
 impl Test {
-    const GOLDEN: &'static str = "golden";
-
-    pub(crate) fn kind(&self) -> Kind {
-        if self.name.0.contains(Test::GOLDEN) { Kind::Golden } else { Kind::Other }
-    }
-
     pub(crate) fn binary(&self) -> Binary {
         Binary { package: self.package.clone(), binary: self.binary.clone() }
     }

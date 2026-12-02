@@ -280,14 +280,21 @@ out = """
 """
 appended = { "output" = "shards=[0,1,2]\n" }
 
-# The kill matrix reads each shard's outcomes, then each outcome's log, then writes its report: m1 is
-# caught by the golden test and two twins, so all three are redundant; m2 by a test no golden test
-# notices; m3 times out with no named test failing, m4 is missed and m5 is unviable. A test that fails
-# before any binary is named is nobody's kill. The shard is read twice, as one mutant in two shards'
-# logs would be.
+# The kill matrix reads the golden tests the lint listed, each shard's outcomes, then each outcome's
+# log, then writes its report: m1 is caught by the golden test and two twins, so all three are
+# redundant; m2 by a test no golden test notices; m3 times out with no named test failing, m4 is
+# missed and m5 is unviable. A test that fails before any binary is named is nobody's kill. A test is
+# golden by the list, never by its name. The shard is read twice, as one mutant in two shards' logs
+# would be.
 [[case]]
-arguments = ["kill-matrix", "report.json", ".", "."]
+arguments = ["kill-matrix", "report.json", "goldens.json", ".", "."]
 heard = [
+  { Read = '''
+[
+  { "package": "ci", "binary": "behaviour", "name": "every_case_holds" },
+  { "package": "lint", "binary": "behaviour", "name": "never_ran" }
+]
+''' },
   { Read = '''
 {
   "outcomes": [
@@ -306,7 +313,7 @@ test orphan ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 
 running 1 test
-test every_case_as_its_golden_says ... ok
+test every_case_holds ... ok
 
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 
@@ -318,7 +325,7 @@ test never_kills ... ignored
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_holds ... FAILED
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -351,7 +358,7 @@ test never_kills ... ok
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_holds ... FAILED
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -378,7 +385,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
     {
       "package": "ci",
       "binary": "behaviour",
-      "name": "every_case_as_its_golden_says"
+      "name": "every_case_holds"
     }
   ],
   "tautological": [
@@ -393,7 +400,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
       {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_holds"
       },
       {
         "package": "lint",
@@ -419,7 +426,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
       "test": {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_holds"
       },
       "killed": [
         "a.rs:1:1: m1"
@@ -468,25 +475,41 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
 '''
 
 [[case]]
-arguments = ["kill-matrix", "report.json"]
+arguments = ["kill-matrix", "report.json", "goldens.json"]
 code = 1
 err = "usage: ci timed "
 
 [[case]]
-arguments = ["kill-matrix", "report.json", "."]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
 heard = [{ Unreadable = "No such file or directory (os error 2)" }]
+code = 1
+err = "cannot read goldens.json: No such file or directory"
+
+[[case]]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
+heard = [{ Read = '[{ "package": "ci" }]' }]
+code = 1
+err = "cannot read the golden tests in goldens.json: "
+
+[[case]]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
+heard = [{ Read = "[]" }, { Unreadable = "No such file or directory (os error 2)" }]
 code = 1
 err = "cannot read ./outcomes.json: No such file or directory"
 
 [[case]]
-arguments = ["kill-matrix", "report.json", "."]
-heard = [{ Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Shrugged", "log_path": "baseline.log" }] }' }]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
+heard = [
+  { Read = "[]" },
+  { Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Shrugged", "log_path": "baseline.log" }] }' },
+]
 code = 1
 err = "cannot read the outcomes in ./outcomes.json: "
 
 [[case]]
-arguments = ["kill-matrix", "report.json", "."]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
 heard = [
+  { Read = "[]" },
   { Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" }] }' },
   { Unreadable = "No such file or directory (os error 2)" },
 ]
@@ -496,8 +519,9 @@ err = "cannot read ./baseline.log: No such file or directory"
 # A test is in the matrix if any run names it: one only the baseline ran, one only a missed
 # mutant's run reached and one only an unviable mutant's run reached are all tautological.
 [[case]]
-arguments = ["kill-matrix", "report.json", "."]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
 heard = [
+  { Read = "[]" },
   { Read = '''
 {
   "outcomes": [
@@ -525,8 +549,8 @@ code = 0
 out = "kill matrix: 0 mutants caught, 0 by no named test, 1 missed, 1 unviable; 3 tests, 0 golden: 3 tautological, 0 in 0 redundant groups, 0 pinning\n"
 
 [[case]]
-arguments = ["kill-matrix", "report.json", "."]
-heard = [{ Read = '{ "outcomes": [] }' }, "Written"]
+arguments = ["kill-matrix", "report.json", "goldens.json", "."]
+heard = [{ Read = "[]" }, { Read = '{ "outcomes": [] }' }, "Written"]
 code = 0
 out = "kill matrix: 0 mutants caught, 0 by no named test, 0 missed, 0 unviable; 0 tests, 0 golden: 0 tautological, 0 in 0 redundant groups, 0 pinning\n"
 written = { "report.json" = '''
@@ -544,7 +568,7 @@ written = { "report.json" = '''
 ''' }
 
 [[case]]
-arguments = ["kill-matrix", "absent/report.json", "."]
-heard = [{ Read = '{ "outcomes": [] }' }, { Unwritable = "No such file or directory (os error 2)" }]
+arguments = ["kill-matrix", "absent/report.json", "goldens.json", "."]
+heard = [{ Read = "[]" }, { Read = '{ "outcomes": [] }' }, { Unwritable = "No such file or directory (os error 2)" }]
 code = 1
 err = "cannot write absent/report.json: No such file or directory"

@@ -1,7 +1,7 @@
 $ design lint workspace
 Violations
 --- out
-test budget: 36 of 80 lines are tests, at most 18% may be
+test budget: 42 of 86 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 workspace/app/benches/timed.rs:1: fn timed; make it an associated function or a method
@@ -38,7 +38,7 @@ workspace/app/src/lib.rs:14: test code in src; move it to the package's tests di
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:
-workspace/app/Cargo.toml:1: test budget: 36 of 80 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+workspace/app/Cargo.toml:1: test budget: 42 of 86 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 $ design lint nowhere bad_manifest/notes
 Refused
 --- out
@@ -49,7 +49,7 @@ no Rust sources found under bad_manifest/notes
 $ design lint workspace/app workspace/store-ports
 Violations
 --- out
-test budget: 36 of 78 lines are tests, at most 18% may be
+test budget: 42 of 84 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 workspace/app/benches/timed.rs:1: fn timed; make it an associated function or a method
@@ -84,7 +84,7 @@ workspace/app/src/lib.rs:14: test code in src; move it to the package's tests di
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:
-workspace/app/Cargo.toml:1: test budget: 36 of 72 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+workspace/app/Cargo.toml:1: test budget: 42 of 78 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 $ design lint queries
 Violations
 --- out
@@ -94,3 +94,55 @@ a crate exports exactly what another crate uses:
 queries/src/lib.rs:1: People is exported but no other crate names it; export it when a user appears
 queries/.sqlx/query-f6b19b06cd166d8ceb762dfe36821508b0fdaa05ebe8cf6497c177deae0f1d8c.json: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries
 queries/.sqlx/query-orphaned.json: the query cache holds a query no code asks for; remove it
+$ design lint --goldens workspace
+Violations
+--- out
+[
+  {
+    "package": "app",
+    "binary": "flows",
+    "name": "checked"
+  },
+  {
+    "package": "app",
+    "binary": "suite",
+    "name": "nested::compared"
+  }
+]
+--- err
+free functions are not allowed; make them associated functions or methods:
+workspace/app/benches/timed.rs:1: fn timed; make it an associated function or a method
+workspace/app/build.rs:2: fn helper; make it an associated function or a method
+workspace/app/examples/shown.rs:1: fn shown; make it an associated function or a method
+workspace/app/src/again.rs:1: fn again; make it an associated function or a method
+workspace/app/src/bin/single.rs:1: fn single; make it an associated function or a method
+workspace/app/src/elsewhere/placed.rs:1: fn placed; make it an associated function or a method
+workspace/app/src/flat/below.rs:1: fn below; make it an associated function or a method
+workspace/app/src/inline/beside.rs:1: fn beside; make it an associated function or a method
+workspace/app/src/inline/deep.rs:1: fn deep; make it an associated function or a method
+workspace/app/src/nested/child.rs:1: fn child; make it an associated function or a method
+workspace/app/src/sibling.rs:1: fn sibling; make it an associated function or a method
+workspace/app/tests/flows.rs:1: fn helper; make it an associated function or a method
+workspace/app/tests/flows.rs:7: fn cased; make it an associated function or a method
+workspace/app/tests/flows.rs:9: fn listed; make it an associated function or a method
+workspace/app/tests/suite/main.rs:2: fn suite; make it an associated function or a method
+workspace/app/tests/suite/ports.rs:1: fn spawn; make it an associated function or a method
+workspace/linked/src/lib.rs:1: fn linked; make it an associated function or a method
+workspace/scratch/target/kept/src/lib.rs:1: fn kept; make it an associated function or a method
+control flow is an expression; every branch yields the value the function returns:
+workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators, const fns excepted
+workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
+workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
+workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+only ports start processes:
+workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
+a crate exports exactly what another crate uses:
+workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
+workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
+tests go through public APIs:
+workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
+shipped code has no test-only API:
+workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
+test budget:
+workspace/app/Cargo.toml:1: test budget: 42 of 86 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

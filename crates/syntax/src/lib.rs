@@ -21,4 +21,5 @@ mod walk;
 mod workspace;
 
 pub use judged::{Judged, Shown, Verdict};
+pub use lints::GoldenTest;
 pub use smells::Half;

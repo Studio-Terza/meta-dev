@@ -2,7 +2,7 @@ fn helper() {
     loop {}
 }
 #[test]
-fn checked() {}
+fn checked() { test_failure::Golden::of(shown).checked(""); }
 #[rstest]
 fn cased() {}
 #[test_case]

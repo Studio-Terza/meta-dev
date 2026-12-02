@@ -11,7 +11,7 @@ use crate::named::{File, Program, Row, StageName};
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error(
-        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <shard>..."
+        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <goldens> <shard>..."
     )]
     Usage,
     #[error("cannot read {}: {said}", .path.inner().display())]
@@ -38,6 +38,8 @@ pub(crate) enum Failure {
     Mutants(#[from] JsonFailure),
     #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
     Outcomes { path: File, source: JsonFailure },
+    #[error("cannot read the golden tests in {}: {source}", .path.inner().display())]
+    Goldens { path: File, source: JsonFailure },
     #[error("cannot write the kill report: {0}")]
     Unserialized(JsonFailure),
     #[error("cannot write a step output: {0}")]

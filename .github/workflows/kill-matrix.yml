@@ -60,8 +60,10 @@ jobs:
         with:
           pattern: kill-shard-*
           path: ${{ runner.temp }}/shards
+      - name: the golden tests, read from each test's code by the lint
+        run: cargo run --locked -q --bin design -- lint --goldens . > "$RUNNER_TEMP/goldens.json"
       - name: the kill matrix, reduced to tautological, redundant and pinning tests and missed mutants
-        run: cargo run --locked -q --bin ci -- kill-matrix "$RUNNER_TEMP/kill-report.json" "$RUNNER_TEMP"/shards/*
+        run: cargo run --locked -q --bin ci -- kill-matrix "$RUNNER_TEMP/kill-report.json" "$RUNNER_TEMP/goldens.json" "$RUNNER_TEMP"/shards/*
       - uses: actions/upload-artifact@v4
         with:
           name: kill-report

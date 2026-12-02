@@ -21,8 +21,13 @@ struct Text(String);
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Spot(PathBuf);
 
-const RUNS: [&[&str]; 4] =
-    [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
+const RUNS: [&[&str]; 5] = [
+    &["workspace"],
+    &["nowhere", "bad_manifest/notes"],
+    &["workspace/app", "workspace/store-ports"],
+    &["queries"],
+    &["--goldens", "workspace"],
+];
 
 #[derive(Debug)]
 struct Fixtures(Spot);
