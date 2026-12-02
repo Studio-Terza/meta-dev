@@ -8,6 +8,7 @@ use test_failure::{Cases, Failed, Golden, Passed};
 use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
+use newtype::Wrapping;
 use port_core::{Calls, Run};
 use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
@@ -110,7 +111,8 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
+    let scratch = TempDir::new()?;
+    let read = Transcript(FIXTURE.to_owned()).read(scratch.path(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
@@ -120,10 +122,10 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
     let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
     let text = lines.concat();
-    let scratch = TempDir::new()?;
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Transcript(text.chars().take(cut).collect()).read(scratch.path(), Cursor::default())?;
-        let second = Transcript(text.clone()).read(scratch.path(), first.cursor())?;
+        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
+        let resumed = usize::try_from(first.cursor().into_inner().position())?;
+        let second = Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
