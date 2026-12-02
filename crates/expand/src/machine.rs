@@ -75,15 +75,13 @@ impl Expansion for Input<Keyed> {
         let maps = Keyed::maps(&input)?;
         let held = maps.iter().map(|Map { field, key, state, .. }| {
             quote! {
-                impl ::machine::Holds<#state, #key> for #name {
+                impl ::machine::Keyed<#state, #key> for #name {
                     fn taken(&mut self, key: &#key) -> ::core::option::Option<#state> {
                         self.#field.remove(key)
                     }
-                }
 
-                impl ::machine::Place<#name, #key> for #state {
-                    fn placed(self, collection: &mut #name, key: #key) -> #key {
-                        collection.#field.insert(::core::clone::Clone::clone(&key), self);
+                    fn placed(&mut self, key: #key, state: #state) -> #key {
+                        self.#field.insert(::core::clone::Clone::clone(&key), state);
                         key
                     }
                 }
@@ -98,8 +96,6 @@ impl Expansion for Input<Keyed> {
             quote!(Entry::#variant(state) => { collection.#field.insert(<#key as ::core::convert::From<&_>>::from(&state), state); })
         });
         Ok(quote! {
-            impl ::machine::Keyed for #name {}
-
             #(#held)*
 
             const _: () = {

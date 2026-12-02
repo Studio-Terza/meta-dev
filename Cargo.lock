@@ -52,7 +52,7 @@ name = "cargo-ports"
 version = "0.1.0"
 dependencies = [
  "dispatch-ports",
- "port-core",
+ "machine",
  "timer-ports",
 ]
 
@@ -121,7 +121,7 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "json-ports",
- "port-core",
+ "machine",
  "serde",
  "thiserror",
  "timer-ports",
@@ -269,7 +269,7 @@ name = "design-ports"
 version = "0.1.0"
 dependencies = [
  "dispatch-ports",
- "port-core",
+ "machine",
  "timer-ports",
 ]
 
@@ -463,8 +463,8 @@ dependencies = [
  "git-ports",
  "grammar",
  "json-ports",
+ "machine",
  "newtype",
- "port-core",
  "serde",
  "timer-ports",
 ]
@@ -475,7 +475,7 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "grammar",
- "port-core",
+ "machine",
  "serde",
  "thiserror",
  "timer-ports",
@@ -561,8 +561,8 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "grammar",
+ "machine",
  "newtype",
- "port-core",
  "thiserror",
  "timer-ports",
 ]
@@ -673,6 +673,9 @@ name = "machine"
 version = "0.1.0"
 dependencies = [
  "derive",
+ "dispatch-ports",
+ "serde",
+ "timer-ports",
 ]
 
 [[package]]

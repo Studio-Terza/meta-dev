@@ -792,6 +792,43 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = '[{"number":12,"state":"MERGED","title":"Open the pull request","headRefName":"design/other","body":"spec: tools-retirement#D2"},{"number":13,"state":"OPEN","title":"Still open","headRefName":"design/open","body":""}]' },
+]
+
+[[story]]
+name = "a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and an uncited detail stays"
+queue = '''
+[[item]]
+spec = { project = "graph", detail = 1 }
+
+[[item]]
+spec = { project = "graph", detail = 4 }
+
+[[item]]
+spec = { project = "graph", detail = 7 }
+
+[[item]]
+spec = { project = "lints-now", detail = 12 }
+
+[[item]]
+pull = 756
+
+[[item]]
+escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work/agent" }
+'''
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 764 --merge"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"ports/typed-releases","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '[{"number":764,"state":"MERGED","title":"D12 Releases are typed per resource","headRefName":"ports/typed-releases","body":"spec: lints-now#D12\n\nGenerated"},{"number":756,"state":"MERGED","title":"D1 One edge","headRefName":"lint/graph","body":"Spec: graph#D1, graph#D4\n\nGenerated"}]' },
 ]
 
 [[story]]
@@ -1293,6 +1330,7 @@ input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_me
 [[story]]
 name = "a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone"
 queue = ""
+repositories = ["work/agent"]
 
 [[story.step]]
 words = ["hook", "post-tool-use"]
@@ -1320,6 +1358,7 @@ detached
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1346,6 +1385,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1364,6 +1404,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1384,6 +1425,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1402,6 +1444,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1421,6 +1464,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]
@@ -1442,6 +1486,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1451,6 +1496,7 @@ heard = [
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: cannot lock ref 'refs/remotes/origin/main'\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1461,6 +1507,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Failed = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1473,6 +1520,7 @@ heard = [
   { Succeeded = "" },
   { Refused = "error: could not compile `design`" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1486,6 +1534,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Refused = "the workspace settings do not read as JSON, so they are left as they are" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1523,6 +1572,7 @@ heard = [
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: not a git repository (or any of the parent directories): .git\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1536,6 +1586,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]
@@ -1552,6 +1603,7 @@ heard = [
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: not a git repository (or any of the parent directories): .git\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]

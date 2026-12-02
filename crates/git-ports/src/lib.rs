@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use dispatch_ports::{Heard, Printed};
 use grammar::git::Worktrees;
 use grammar::lines::Lines;
-use port_core::Request;
+use machine::Request;
 
 pub use branch::{Branch, Unbranched};
 
@@ -17,49 +17,71 @@ struct Git;
 
 impl Git {
     const PROGRAM: &'static str = "git";
+    const QUICK: u32 = 60;
+    const NETWORK: u32 = 120;
 }
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("fetch", "origin", "main"), answer = ran)]
-pub struct Fetch;
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("fetch", "origin", "main"), timeout = Git::NETWORK, answer = ran)]
+pub struct Fetch {
+    pub directory: PathBuf,
+}
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("worktree", "add", "--detach", checkout.display(), "origin/main"), answer = ran)]
+#[request(
+    program = Git::PROGRAM,
+    words("worktree", "add", "--detach", checkout.display(), "origin/main"),
+    timeout = Git::NETWORK,
+    answer = ran,
+)]
 pub struct WorktreeAdd {
     pub checkout: PathBuf,
+    pub directory: PathBuf,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, answer = ran)]
 pub enum WorktreeRemove {
-    #[request(words("worktree", "remove", "."))]
-    Here,
-    #[request(words("worktree", "remove", "--force", checkout.display()))]
-    Forced { checkout: PathBuf },
+    #[request(words("worktree", "remove", "."), timeout = Git::QUICK)]
+    Here { directory: PathBuf },
+    #[request(words("worktree", "remove", "--force", checkout.display()), timeout = Git::NETWORK)]
+    Forced { checkout: PathBuf, directory: PathBuf },
 }
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), answer = heard(Listing))]
-pub struct WorktreeList;
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = heard(Listing))]
+pub struct WorktreeList {
+    pub directory: PathBuf,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listing(Printed);
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("status", "--short"), answer = heard(Changes))]
-pub struct StatusShort;
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("status", "--short"), timeout = Git::QUICK, answer = heard(Changes))]
+pub struct StatusShort {
+    pub directory: PathBuf,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Changes(Vec<String>);
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("rev-parse", "--verify", "--quiet", "MERGE_HEAD"), answer = ran)]
-pub struct MergeHead;
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Git::PROGRAM,
+    words("rev-parse", "--verify", "--quiet", "MERGE_HEAD"),
+    timeout = Git::QUICK,
+    answer = ran,
+)]
+pub struct MergeHead {
+    pub directory: PathBuf,
+}
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("branch", "-D", branch), answer = ran)]
+#[request(program = Git::PROGRAM, words("branch", "-D", branch), timeout = Git::QUICK, answer = ran)]
 pub struct BranchDelete {
     pub branch: Branch,
+    pub directory: PathBuf,
 }
 
 impl Heard for Listing {

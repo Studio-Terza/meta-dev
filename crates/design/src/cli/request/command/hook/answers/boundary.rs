@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Not;
+use std::path::Path;
 
 use design_messages::{Quote, Said, Unabridged};
 use json_ports::{Decode, Json};
@@ -62,13 +63,13 @@ impl Asked {
         Selecting { asked: self, shown: shown.iter().map(ToString::to_string).collect() }
     }
 
-    pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
+    pub fn reading<'history>(&self, history: &'history [Said], scratch: &Path) -> Reading<'history> {
         let chunks: Vec<&[Said]> = history.chunks(Reading::CHUNK).collect();
         let prompts = chunks
             .iter()
             .map(|chunk| {
                 let whole: Vec<Unabridged<'_>> = chunk.iter().map(Unabridged::from).collect();
-                Prompt::from(&self.selecting(&whole))
+                Prompt::new(&self.selecting(&whole), scratch)
             })
             .collect();
         Reading { chunks, prompts }

@@ -13,7 +13,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Cases, Failed, Golden, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
-use design::{Answer, Asked, Cli, Failure};
+use design::{Cli, Failure};
+use machine::{Answered, Asked};
 use newtype::Wrapping;
 use serde::Deserialize;
 use tempfile::TempDir;
@@ -67,7 +68,7 @@ struct Step {
     #[serde(default)]
     input: String,
     #[serde(default)]
-    heard: Vec<Answer>,
+    heard: Vec<Answered>,
     #[serde(default)]
     append: Vec<String>,
 }

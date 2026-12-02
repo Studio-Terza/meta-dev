@@ -9,14 +9,14 @@ use std::ffi::OsString;
 use console_ports::{ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
+use machine::{Answered, Asked, Played, Tape};
 use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
 pub use failure::Failure;
-pub use request::{Answer, Asked};
-use request::{Crew, Ground, Kept, Located, Request, Tape};
+use request::{Crew, Ground, Located, Request};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
@@ -71,7 +71,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         &self,
         arguments: impl Iterator<Item = OsString>,
         start: Wall,
-        answers: &[Answer],
+        answers: &[Answered],
     ) -> Uttered<Settled> {
         let run = Run::root();
         let uttered = match self.invoked(arguments) {
@@ -96,7 +96,7 @@ impl Invoked {
         run: &Run,
         crew: &Crew<'_, port_core::Port<'_, C>, port_core::Port<'_, G>, port_core::Port<'_, T>>,
         start: Wall,
-        answers: Vec<Answer>,
+        answers: Vec<Answered>,
     ) -> Uttered {
         let uttered = self.passed(run, start, &answers);
         match AsRef::<[Asked]>::as_ref(&uttered).get(answers.len()) {
@@ -108,15 +108,16 @@ impl Invoked {
         }
     }
 
-    fn passed(&self, run: &Run, start: Wall, answers: &[Answer]) -> Uttered {
+    fn passed(&self, run: &Run, start: Wall, answers: &[Answered]) -> Uttered {
         let Invoked { request, located, heard, variables } = self;
-        let tape = Tape::new(start, located.kept(Kept::Agents), answers);
         let store = run.port(request.opened(located, &SqliteOpener));
         let ground = Ground::new(run, Disk, located.clone(), &store, variables);
-        let uttered = match request.command().written(heard.as_ref(), &ground, &tape) {
-            Ok(uttered) => uttered,
-            Err(failure) => Uttered::silent(Err(failure)),
+        let Played { asked, ended } = request.command().written(heard.as_ref(), &ground, Tape::new(start, answers));
+        let uttered = match ended {
+            Some(Ok(uttered)) => uttered,
+            Some(Err(failure)) => Uttered::silent(Err(failure)),
+            None => Uttered::silent(Err(Failure::Unanswered)),
         };
-        uttered.asking(tape.asked())
+        uttered.asking(asked)
     }
 }

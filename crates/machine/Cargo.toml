@@ -12,6 +12,9 @@ bench = false
 
 [dependencies]
 derive = { path = "../derive" }
+dispatch-ports = { path = "../dispatch-ports" }
+serde.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

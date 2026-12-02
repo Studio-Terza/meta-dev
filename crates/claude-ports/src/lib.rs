@@ -1,10 +1,11 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 use dispatch_ports::{Heard, Printed};
 use json_ports::{Json, JsonFailure};
-use port_core::Request;
+use machine::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
@@ -14,10 +15,12 @@ use port_core::Request;
         "--tools", "", "--model", "haiku",
     ),
     fed = said,
+    timeout = 120,
     answer = heard(Reply),
 )]
 pub struct Prompt {
     said: String,
+    directory: PathBuf,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,9 +48,9 @@ enum Subtype {
     Other,
 }
 
-impl<Shown: fmt::Display> From<&Shown> for Prompt {
-    fn from(shown: &Shown) -> Prompt {
-        Prompt { said: shown.to_string() }
+impl Prompt {
+    pub fn new(shown: &impl fmt::Display, directory: &Path) -> Prompt {
+        Prompt { said: shown.to_string(), directory: directory.to_path_buf() }
     }
 }
 

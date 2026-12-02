@@ -1,62 +1,97 @@
 mod boundary;
 mod install;
+mod landing;
 
+use std::convert::Infallible;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use design_messages::{AgentId, PullNumber, Reporter};
-use dispatch_ports::Ran;
+use design_messages::PullNumber;
+use dispatch_ports::{Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{Landed, PullLanded, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
-use invariants::Ignoring;
+use json_ports::JsonFailure;
+use machine::{Driven, Ended, Next, Played, State, Tape};
 use store_ports::Store;
-use timer_ports::Timeout;
-use toml_ports::Toml;
 
 use super::super::Ground;
-use super::super::crew::{Asked, Cut, Tape};
 use super::reply::{Hook, Reply};
-use super::subagent::Hub;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, Queue, Typed, Unread};
+use crate::cli::request::{Held, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
-use install::{Installed, Installing, Unmade};
+use install::{Begun, Installing};
+use landing::{Holding, Landing, Released, Releasing};
 
-#[derive(Debug)]
-struct Releasing<'used, 'run, F: Files, S: Store> {
-    repository: &'used Path,
-    pull: PullNumber,
-    ground: &'used Ground<'run, F, S>,
+#[derive(Next, Debug)]
+enum Viewed<'ground, F: Files, S: Store> {
+    Locating(Locating<'ground, F, S>),
+    Ended(Ended<Result<Reply<'static>, Failure>>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Released {
-    Removed,
-    Untouched,
+#[derive(Next, Debug)]
+enum Located<'ground, F: Files, S: Store> {
+    Inspecting(Inspecting<'ground, F, S>),
+    Installing(Begun<'ground, F, S>),
 }
 
-#[derive(Debug)]
-enum Landing {
-    Unmerged,
-    Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade> },
+#[derive(Next, Debug)]
+enum Inspected<'ground, F: Files, S: Store> {
+    Removing(Removing<'ground, F, S>),
+    Installing(Begun<'ground, F, S>),
 }
 
-#[derive(Debug)]
-struct Unrecorded {
-    pull: PullNumber,
-    unqueued: Queue,
-    failure: Failure,
+#[derive(Next, Debug)]
+enum Removed<'ground, F: Files, S: Store> {
+    Deleting(Deleting<'ground, F, S>),
+    Installing(Begun<'ground, F, S>),
 }
 
-#[derive(Debug)]
-struct Woken {
-    pull: PullNumber,
-    agent: AgentId,
+#[derive(State, Debug)]
+#[state(to = Viewed<'ground, F, S>, by = Viewing::viewed)]
+struct Viewing<'ground, F: Files, S: Store> {
+    #[asks]
+    landed: PullLanded,
+    releasing: Releasing<'ground, F, S>,
+}
+
+#[derive(State, Debug)]
+#[state(to = Located<'ground, F, S>, by = Locating::located)]
+struct Locating<'ground, F: Files, S: Store> {
+    #[asks]
+    worktrees: WorktreeList,
+    releasing: Releasing<'ground, F, S>,
+    landed: Landed,
+}
+
+#[derive(State, Debug)]
+#[state(to = Inspected<'ground, F, S>, by = Inspecting::inspected)]
+struct Inspecting<'ground, F: Files, S: Store> {
+    #[asks]
+    status: StatusShort,
+    releasing: Releasing<'ground, F, S>,
+    landed: Landed,
+    checkout: Checkout,
+}
+
+#[derive(State, Debug)]
+#[state(to = Removed<'ground, F, S>, by = Removing::removed)]
+struct Removing<'ground, F: Files, S: Store> {
+    #[asks]
+    removal: WorktreeRemove,
+    releasing: Releasing<'ground, F, S>,
+    landed: Landed,
+    worktree: PathBuf,
+}
+
+#[derive(State, Debug)]
+#[state(to = Begun<'ground, F, S>, by = Deleting::deleted)]
+struct Deleting<'ground, F: Files, S: Store> {
+    #[asks]
+    deletion: BranchDelete,
+    releasing: Releasing<'ground, F, S>,
 }
 
 #[derive(Debug)]
@@ -66,31 +101,29 @@ struct Misread {
     read: Unread,
 }
 
-#[derive(Debug)]
-struct Holding {
-    held: Held,
-    worktree: Option<PathBuf>,
-}
-
 impl Hook for Used {
     fn answered<F: Files + Clone, S: Store>(
         &self,
         ground: &Ground<'_, F, S>,
-        tape: &Tape<'_>,
-    ) -> Result<Reply<'_>, Failure> {
-        let untouched = || Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)));
+        tape: Tape<'_>,
+    ) -> Played<Result<Reply<'_>, Failure>> {
+        let untouched = || Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse))));
         match self.tool() {
-            Tool::Bash(input) => input.merged(ground).map_or_else(untouched, |pull| self.released(pull, ground, tape)),
+            Tool::Bash(input) => match input.merged(ground) {
+                Some(pull) => self.released(pull, ground, tape),
+                None => untouched().driven(tape),
+            },
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
                 let path = ground.resolved(edited.as_ref());
                 let reread = ground.written(&path).map(|typed| (typed, ground.reread(&path, typed)));
-                Ok(match reread {
+                Ended(Ok(match reread {
                     Some((typed, Err(read))) => {
                         let misread = Misread { typed, path: ground.rendered(&path).to_path_buf(), read };
                         Reply::Block { reason: misread.to_string() }
                     }
                     Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
-                })
+                }))
+                .driven(tape)
             }
         }
     }
@@ -113,158 +146,106 @@ impl Used {
         &self,
         pull: PullNumber,
         ground: &Ground<'_, F, S>,
-        tape: &Tape<'_>,
-    ) -> Result<Reply<'static>, Failure> {
+        tape: Tape<'_>,
+    ) -> Played<Result<Reply<'static>, Failure>> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
         let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
-        let landing = match checkout {
-            Some(repository) => Releasing { repository: &repository, pull, ground }.landing(tape)?,
-            None => Landing::Unviewed(Holding::from(Held::NoCheckout)),
-        };
-        let rendered = ground.rendered(&directory);
-        let unqueued = landing.escalated(Queue::default(), rendered, pull);
-        let recorded = match &local.queue {
-            Some(file) => ground.queue(file).and_then(|read| {
-                let queue = landing.escalated(landing.cleared(read.clone()), rendered, pull);
-                (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
-            }),
-            None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
-        };
-        let woken = match landing {
-            Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
-            Landing::Unmerged | Landing::Unviewed(_) => None,
-        };
-        Ok(match (recorded, woken) {
-            (Err(failure), _woken) => Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() },
-            (Ok(()), Some(agent)) => {
-                Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() }
-            }
-            (Ok(()), None) => Reply::Pass(landing.outcome()),
-        })
-    }
-}
-
-impl fmt::Display for Unrecorded {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Unrecorded { pull, unqueued, failure } = self;
-        write!(formatter, "The release of #{pull} could not be recorded in the queue: {failure}")?;
-        match Toml::written(unqueued) {
-            Ok(items) if unqueued.open().is_some() => {
-                write!(formatter, "\nFix the queue, then add what the release would have queued:\n{items}")
-            }
-            Ok(_) | Err(_) => Ok(()),
+        if let Some(repository) = checkout {
+            let landed = PullLanded { pull, directory: repository.clone() };
+            Viewing { landed, releasing: Releasing { ground, repository, directory, pull } }.driven(tape)
+        } else {
+            let landing = Landing::Unviewed(Holding::from(Held::NoCheckout));
+            Ended(Ok(Releasing::finished(ground, &directory, pull, &landing, &[]))).driven(tape)
         }
     }
 }
 
-impl fmt::Display for Woken {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Merged #{} → {}", self.pull, self.agent)
+impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
+    fn installing(self, released: Result<Released, Holding>) -> Begun<'ground, F, S> {
+        Installing::begun(self, released)
+    }
+
+    fn held(self, held: Held, worktree: &Path) -> Begun<'ground, F, S> {
+        let rendered = self.ground.rendered(worktree).to_path_buf();
+        self.installing(Err(Holding::kept(held, rendered)))
     }
 }
 
-impl Landing {
-    fn escalated(&self, queue: Queue, directory: &Path, pull: PullNumber) -> Queue {
-        let held = |holding_in: Queue, holding: &Holding| {
-            let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            holding_in.kept(worktree, holding.held, pull)
-        };
-        match self {
-            Landing::Unmerged => queue,
-            Landing::Unviewed(holding) => held(queue, holding),
-            Landing::Merged { released, installed } => {
-                let kept = match released {
-                    Ok(_released) => queue,
-                    Err(holding) => held(queue, holding),
-                };
-                match installed {
-                    Ok(_settings) => kept,
-                    Err(unmade) => Installing::new(pull).queued(kept, unmade),
-                }
-            }
-        }
-    }
-
-    fn cleared(&self, queue: Queue) -> Queue {
-        match self {
-            Landing::Merged { installed: Ok(_settings), .. } => queue.installed(),
-            Landing::Merged { installed: Err(_), .. } | Landing::Unmerged | Landing::Unviewed(_) => queue,
-        }
-    }
-
-    fn outcome(&self) -> Outcome {
-        match self {
-            Landing::Unmerged => Outcome::Hooked(HookEvent::PostToolUse),
-            Landing::Unviewed(_)
-            | Landing::Merged { released: Err(_), .. }
-            | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
-            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings) } => Outcome::Released,
-            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings) } => Outcome::Installed,
-        }
-    }
-}
-
-impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
-    const QUICK: Timeout = Timeout::new(60);
-
-    fn landing(&self, tape: &Tape<'_>) -> Result<Landing, Asked> {
-        Ok(match Cut::settled(self.landed(tape))? {
+impl<'ground, F: Files, S: Store> Viewing<'ground, F, S> {
+    fn viewed(self, viewed: Result<Landed, Unanswered<JsonFailure>>) -> Viewed<'ground, F, S> {
+        let releasing = self.releasing;
+        match viewed {
             Ok(landed) => match landed.state() {
-                PullState::Merged => Landing::Merged {
-                    released: Cut::settled(self.released(tape, &landed))?,
-                    installed: Installing::new(self.pull).installed(self.ground, tape)?,
-                },
-                PullState::Open | PullState::Closed => Landing::Unmerged,
+                PullState::Merged => Viewed::Locating(Locating {
+                    worktrees: WorktreeList { directory: releasing.repository.clone() },
+                    releasing,
+                    landed,
+                }),
+                PullState::Open | PullState::Closed => Viewed::Ended(releasing.ended(&Landing::Unmerged)),
             },
-            Err(holding) => Landing::Unviewed(holding),
-        })
-    }
-
-    fn landed(&self, tape: &Tape<'_>) -> Result<Landed, Cut<Holding>> {
-        Hub::new(self.repository).read(tape, &PullLanded { pull: self.pull }, Holding::from(Held::Unviewed))
-    }
-
-    fn released(&self, tape: &Tape<'_>, landed: &Landed) -> Result<Released, Cut<Holding>> {
-        self.checkout(tape, landed, self.repository)?
-            .map_or(Ok(Released::Untouched), |found| self.freed(tape, landed, &found, self.repository))
-    }
-
-    fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Path) -> Result<Option<Checkout>, Cut<Holding>> {
-        let listing =
-            tape.spoke(&WorktreeList, repository, Self::QUICK)?.map_err(|_unrun| Cut::from(Held::Unlisted))?;
-        let listed = Listing::worktrees(&listing);
-        Ok(Checkout::found(landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, self.ground))))
-    }
-
-    fn freed(
-        &self,
-        tape: &Tape<'_>,
-        landed: &Landed,
-        checkout: &Checkout,
-        repository: &Path,
-    ) -> Result<Released, Cut<Holding>> {
-        let worktree = self.ground.rendered(checkout.as_ref());
-        let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
-        let status =
-            tape.spoke(&StatusShort, checkout.as_ref(), Self::QUICK)?.map_err(|_unrun| held(Held::Unstatused))?;
-        Changes::dirty(status).map_or(Ok(()), |_changed| Err(held(Held::Dirty)))?;
-        let pushed = checkout.pushed(landed).ok_or_else(|| held(Held::Unpushed))?;
-        let removed = tape.spoke(&WorktreeRemove::Here, pushed.as_ref(), Self::QUICK)?;
-        removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;
-        tape.spoke(&BranchDelete { branch: landed.branch().clone() }, repository, Self::QUICK)?;
-        Ok(Released::Removed)
+            Err(_unviewed) => Viewed::Ended(releasing.ended(&Landing::Unviewed(Holding::from(Held::Unviewed)))),
+        }
     }
 }
 
-impl From<Held> for Holding {
-    fn from(held: Held) -> Holding {
-        Holding { held, worktree: None }
+impl<'ground, F: Files, S: Store> Locating<'ground, F, S> {
+    fn located(self, answered: Result<Listing, Unanswered<Infallible>>) -> Located<'ground, F, S> {
+        let Locating { releasing, landed, .. } = self;
+        let ground = releasing.ground;
+        let found = answered.map(|listing| {
+            let listed = Listing::worktrees(&listing);
+            Checkout::found(&landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, ground)))
+        });
+        match found {
+            Ok(Some(checkout)) => Located::Inspecting(Inspecting {
+                status: StatusShort { directory: checkout.as_ref().to_path_buf() },
+                releasing,
+                landed,
+                checkout,
+            }),
+            Ok(None) => Located::Installing(releasing.installing(Ok(Released::Untouched))),
+            Err(_unlisted) => Located::Installing(releasing.installing(Err(Holding::from(Held::Unlisted)))),
+        }
     }
 }
 
-impl From<Held> for Cut<Holding> {
-    fn from(held: Held) -> Cut<Holding> {
-        Cut::Failed(Holding::from(held))
+impl<'ground, F: Files, S: Store> Inspecting<'ground, F, S> {
+    fn inspected(self, status: Result<Changes, Unanswered<Infallible>>) -> Inspected<'ground, F, S> {
+        let Inspecting { releasing, landed, checkout, .. } = self;
+        let worktree = checkout.as_ref().to_path_buf();
+        let kept = match status.map(Changes::dirty) {
+            Err(_unrun) => Some(Held::Unstatused),
+            Ok(Some(_changed)) => Some(Held::Dirty),
+            Ok(None) => checkout.pushed(&landed).map_or(Some(Held::Unpushed), |_pushed| None),
+        };
+        match kept {
+            Some(held) => Inspected::Installing(releasing.held(held, &worktree)),
+            None => Inspected::Removing(Removing {
+                removal: WorktreeRemove::Here { directory: worktree.clone() },
+                releasing,
+                landed,
+                worktree,
+            }),
+        }
+    }
+}
+
+impl<'ground, F: Files, S: Store> Removing<'ground, F, S> {
+    fn removed(self, removed: Option<Ran>) -> Removed<'ground, F, S> {
+        let Removing { releasing, landed, worktree, .. } = self;
+        match removed.and_then(Ran::printed) {
+            Some(_printed) => Removed::Deleting(Deleting {
+                deletion: BranchDelete { branch: landed.branch().clone(), directory: releasing.repository.clone() },
+                releasing,
+            }),
+            None => Removed::Installing(releasing.held(Held::Unremoved, &worktree)),
+        }
+    }
+}
+
+impl<'ground, F: Files, S: Store> Deleting<'ground, F, S> {
+    fn deleted(self, _deleted: Option<Ran>) -> Begun<'ground, F, S> {
+        self.releasing.installing(Ok(Released::Removed))
     }
 }

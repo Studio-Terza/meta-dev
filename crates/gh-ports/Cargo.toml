@@ -20,7 +20,7 @@ git-ports = { path = "../git-ports" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
-port-core = { path = "../port-core" }
+machine = { path = "../machine" }
 serde.workspace = true
 timer-ports = { path = "../timer-ports" }
 

@@ -5,11 +5,11 @@ use std::path::{Component, Path, PathBuf};
 use design_messages::AgentId;
 use file_ports::{Files, Kind};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
+use machine::{Driven, Ended, Played, Tape};
 use store_ports::Store;
 use transcript_ports::SessionId;
 
 use super::super::Ground;
-use super::super::crew::Tape;
 use super::bounds::Bounds;
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
@@ -80,8 +80,8 @@ impl Hook for Running {
     fn answered<F: Files + Clone, S: Store>(
         &self,
         ground: &Ground<'_, F, S>,
-        tape: &Tape<'_>,
-    ) -> Result<Reply<'_>, Failure> {
+        tape: Tape<'_>,
+    ) -> Played<Result<Reply<'_>, Failure>> {
         match &self.tool {
             Tool::Bash(input) => {
                 let scope = match &self.agent {
@@ -91,11 +91,11 @@ impl Hook for Running {
                     }
                     None => Scope::Lead,
                 };
-                Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), scope }.judged(input))
+                Ended(Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), scope }.judged(input))).driven(tape)
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
-                None => Ok(Reply::Deny { reason: Refusal::Unscoped.to_string() }),
+                None => Ended(Ok(Reply::Deny { reason: Refusal::Unscoped.to_string() })).driven(tape),
             },
             Tool::SendMessage(brief) => brief.told(ground, tape),
         }

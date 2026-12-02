@@ -9,7 +9,7 @@ use gh_ports::{Listed, PullState};
 use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::spec_line::SpecLine;
-use machine::{Absent, Edge, Holds, Keyed, Place};
+use machine::{Absent, Edge, Keyed};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
 
 #[derive(Clone, Debug, Default, Keyed, Ours, PartialEq, Eq)]
@@ -277,19 +277,19 @@ impl Queue {
     fn opened<S, K>(mut self, key: K, state: S) -> Queue
     where
         Absent: Edge<S, Next = S>,
-        S: Place<Queue, K>,
+        Queue: Keyed<S, K>,
     {
-        let _opened = self.apply::<Absent, S, K>(key, state);
+        let _opened = Keyed::<Absent, K>::apply(&mut self, key, state);
         self
     }
 
     fn closed<S, K>(self, keys: Vec<K>) -> Queue
     where
-        Queue: Holds<S, K>,
+        Queue: Keyed<S, K>,
         S: Edge<Cleared, Next = Absent>,
     {
         keys.into_iter().fold(self, |mut queue, key| {
-            let _closed = queue.apply::<S, Cleared, K>(key, Cleared);
+            let _closed = Keyed::<S, K>::apply(&mut queue, key, Cleared);
             queue
         })
     }

@@ -1,10 +1,10 @@
 use std::marker::PhantomData;
 
 use console_ports::Shown;
+use machine::Asked;
 use port_core::Snapshot;
 
 use super::failure::Failure;
-use super::request::Asked;
 use crate::Outcome;
 
 #[derive(Debug)]

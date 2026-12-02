@@ -105,6 +105,14 @@ impl Ran {
             Ran::Failed(..) | Ran::Overdue => None,
         }
     }
+
+    #[must_use]
+    pub fn printed(self) -> Option<Printed> {
+        match self {
+            Ran::Succeeded(printed) => Some(printed),
+            Ran::Failed(..) | Ran::Overdue => None,
+        }
+    }
 }
 
 impl AsRef<str> for Printed {

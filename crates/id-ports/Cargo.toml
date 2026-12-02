@@ -17,7 +17,7 @@ bench = false
 dispatch-ports = { path = "../dispatch-ports" }
 grammar = { path = "../grammar" }
 newtype = { path = "../newtype" }
-port-core = { path = "../port-core" }
+machine = { path = "../machine" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

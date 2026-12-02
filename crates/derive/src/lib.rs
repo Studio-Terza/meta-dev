@@ -5,6 +5,7 @@ use expand::newtype::{
 };
 use expand::port::{Declared, Op, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
+use expand::state::{Next, State};
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
 use proc_macro::TokenStream;
@@ -17,6 +18,16 @@ pub fn derive_edge(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Keyed, attributes(keyed))]
 pub fn derive_keyed(input: TokenStream) -> TokenStream {
     Input::<Keyed>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(State, attributes(state, asks))]
+pub fn derive_state(input: TokenStream) -> TokenStream {
+    Input::<State>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Next)]
+pub fn derive_next(input: TokenStream) -> TokenStream {
+    Input::<Next>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Ours)]
