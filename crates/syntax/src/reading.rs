@@ -83,13 +83,14 @@ impl<'run> Reader<'run> {
             .partition(|module| module.kind == CrateKind::Library);
         let (binaries, others): (Vec<Module>, Vec<Module>) =
             rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
-        [libraries, others, binaries]
+        let files: Vec<Read> = [libraries, others, binaries]
             .into_iter()
-            .map(|phase| self.below(Read::default(), phase.into_iter().map(Ok).collect()))
-            .fold(Read::default(), Read::joined)
+            .flat_map(|phase| self.below(phase.into_iter().map(Ok).collect()))
+            .collect();
+        files.into_par_iter().reduce(Read::default, Read::joined)
     }
 
-    fn parsed(&self, module: &Module) -> Read {
+    fn parsed(&self, module: &Module) -> Vec<Read> {
         let shown = self.tree.shown(&module.real);
         let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
         let mut spent = Spent::default();
@@ -108,26 +109,27 @@ impl<'run> Reader<'run> {
                     text,
                 );
                 let facts = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
-                self.below(Read { failures: Vec::new(), facts, spent }, children)
+                [Read { failures: Vec::new(), facts, spent }].into_iter().chain(self.below(children)).collect()
             }
-            Err(source) => {
-                Read::failed(Failure::Parse { path: shown.to_path_buf(), line: source.span().start().line, source })
-            }
+            Err(source) => vec![Read::failed(Failure::Parse {
+                path: shown.to_path_buf(),
+                line: source.span().start().line,
+                source,
+            })],
         }
     }
 
-    fn below(&self, here: Read, children: Vec<Result<Module, Failure>>) -> Read {
-        let below = children
+    fn below(&self, children: Vec<Result<Module, Failure>>) -> Vec<Read> {
+        children
             .into_par_iter()
-            .map(|child| match child {
+            .flat_map_iter(|child| match child {
                 Ok(found) => {
                     let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&found.real));
-                    if fresh { self.parsed(&found) } else { Read::default() }
+                    if fresh { self.parsed(&found) } else { Vec::new() }
                 }
-                Err(failure) => Read::failed(failure),
+                Err(failure) => vec![Read::failed(failure)],
             })
-            .reduce(Read::default, Read::joined);
-        here.joined(below)
+            .collect()
     }
 
     fn declared(items: &[Item], inline: &[String], gate: Gate, reach: Reach) -> Vec<Declared> {

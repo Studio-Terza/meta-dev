@@ -100,6 +100,7 @@ impl<'file> PublicApiTests<'file> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PublicApiTests<'_> {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
         let walked = self.entered(&module.attrs, module.ident.span().start().line);

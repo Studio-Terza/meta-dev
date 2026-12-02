@@ -34,14 +34,18 @@ impl Measure for () {
 }
 
 impl<Item> Measure for Vec<Item> {
-    fn joined(self, other: Vec<Item>) -> Vec<Item> {
-        self.into_iter().chain(other).collect()
+    fn joined(mut self, other: Vec<Item>) -> Vec<Item> {
+        self.extend(other);
+        self
     }
 }
 
 impl<Item: Ord> Measure for BTreeSet<Item> {
     fn joined(self, other: BTreeSet<Item>) -> BTreeSet<Item> {
-        self.into_iter().chain(other).collect()
+        other.into_iter().fold(self, |mut joined, item| {
+            drop(joined.replace(item));
+            joined
+        })
     }
 }
 

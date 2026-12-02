@@ -110,6 +110,7 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for TraitBoundParams<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let colour = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());

@@ -14,3 +14,8 @@ protocol = [
     "#[protocol(name = Constant)] struct Spoken;",
     "struct Unmarked;",
 ]
+hooked = [
+    "impl Hooks for Quiet {}",
+    "impl Hooks for Paths { fn path(&mut self, _: &Path) -> Descent { Descent::Into } fn left_path(&mut self, _: &Path) {} }",
+    "impl Hooks for Bundled { const HOOKED: Hooked = Hooked::INHERITED; }",
+]

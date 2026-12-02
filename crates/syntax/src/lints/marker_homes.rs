@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use syn::spanned::Spanned;
 use syn::{ItemImpl, ItemTrait, TraitItem};
 
 use crate::finding::{Finding, Found};
@@ -40,8 +39,15 @@ impl MarkerHomes<'_> {
     fn homed(&self, name: String) -> Homed {
         Homed { package: self.source.package().name().to_owned(), name }
     }
+
+    fn line(item: &ItemImpl) -> usize {
+        let attribute = item.attrs.first().and_then(|attribute| attribute.pound_token.spans.first().copied());
+        let keyword = item.defaultness.map(|default| default.span).or(item.unsafety.map(|unsafety| unsafety.span));
+        attribute.or(keyword).unwrap_or(item.impl_token.span).start().line
+    }
 }
 
+#[derive::hooked]
 impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
         let acting = item.items.iter().find(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)));
@@ -55,7 +61,7 @@ impl Hooks for MarkerHomes<'_> {
         let fact = implemented.map(|last| HomeFact::Implemented {
             at: self.homed(last.ident.to_string()),
             path: Arc::clone(self.source.shown()),
-            line: item.span().start().line,
+            line: MarkerHomes::line(item),
         });
         self.facts.extend(fact);
         Descent::Into

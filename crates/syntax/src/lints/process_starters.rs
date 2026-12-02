@@ -1,6 +1,5 @@
 use invariants::Ignoring;
 use proc_macro2::{TokenStream, TokenTree};
-use syn::spanned::Spanned;
 use syn::{Expr, ExprCall, ItemMod, ItemUse, LitStr, Macro, Path};
 
 use crate::finding::{Findings, Found};
@@ -55,6 +54,12 @@ impl ProcessStarters {
     const ENVIRONMENT: &'static str = "env";
     const BINARY: &'static str = "CARGO_BIN_EXE_";
 
+    fn line(path: &Path) -> usize {
+        let colon = path.leading_colon.and_then(|colon| colon.spans.first().copied());
+        let first = colon.or_else(|| path.segments.first().map(|segment| segment.ident.span()));
+        first.map_or_default(|span| span.start().line)
+    }
+
     fn scanning(ported: Option<Ported>, own: Vec<String>) -> ProcessStarters {
         ProcessStarters { ported, modules: vec![Module::default()], open: vec![0], own, wired: Vec::new() }
     }
@@ -62,7 +67,7 @@ impl ProcessStarters {
     fn own_binary(&self, call: &ExprCall) -> Option<usize> {
         let Expr::Path(function) = call.func.as_ref() else { return None };
         let named: Vec<String> = function.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-        let spelled = Spelled { line: function.path.span().start().line, segments: named };
+        let spelled = Spelled { line: ProcessStarters::line(&function.path), segments: named };
         let imports: Vec<Bound> = self.modules.iter().flat_map(|module| module.imports.clone()).collect();
         let line = spelled.started(&imports)?;
         let [Expr::Macro(argument)] = call.args.iter().collect::<Vec<&Expr>>()[..] else { return None };
@@ -163,6 +168,7 @@ impl Run {
     }
 }
 
+#[derive::hooked]
 impl Hooks for ProcessStarters {
     fn item_mod(&mut self, _: &ItemMod) -> Descent {
         self.open.push(self.modules.len());
@@ -182,7 +188,7 @@ impl Hooks for ProcessStarters {
 
     fn path(&mut self, path: &Path) -> Descent {
         let spelled = Spelled {
-            line: path.span().start().line,
+            line: ProcessStarters::line(path),
             segments: path.segments.iter().map(|segment| segment.ident.to_string()).collect(),
         };
         self.current().map_or_default(|module| module.spelled.push(spelled));

@@ -43,6 +43,7 @@ impl PortModel<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PortModel<'_> {
     fn item_use(&mut self, item: &ItemUse) -> Descent {
         let leaves = UseLeaf::of_tree(&item.tree);
