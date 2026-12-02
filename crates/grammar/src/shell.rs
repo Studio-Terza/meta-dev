@@ -9,6 +9,7 @@ use std::path::Path;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plain {
     unruled: Vec<Deletion>,
+    interpreted: Vec<Interpreter>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
     pushes: Vec<Pushed>,
@@ -48,7 +49,15 @@ pub enum Deletion {
 pub enum Editor {
     #[strum(serialize = "sed -i")]
     Sed,
-    #[strum(serialize = "perl -pi")]
+}
+
+#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+pub enum Interpreter {
+    Python,
+    Python3,
+    Node,
+    Ruby,
     Perl,
 }
 
@@ -125,6 +134,11 @@ impl Plain {
     #[must_use]
     pub fn unruled(&self) -> &[Deletion] {
         &self.unruled
+    }
+
+    #[must_use]
+    pub fn interpreted(&self) -> &[Interpreter] {
+        &self.interpreted
     }
 
     #[must_use]
