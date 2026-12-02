@@ -4,7 +4,7 @@ use design_messages::{CommitSha, PullNumber};
 use git_ports::Branch;
 use port_core::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run};
+use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run, Running};
 
 #[derive(Debug)]
 struct Gh;
@@ -12,6 +12,7 @@ struct Gh;
 impl Gh {
     const PROGRAM: &'static str = "gh";
     const BASE: &'static str = "main";
+    const MUTANTS: &'static str = "mutants.yml";
     const REPOSITORY: &'static str = "repos/{owner}/{repo}";
     const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
                                   {ref(qualifiedName:$ref){target{oid}}}}";
@@ -110,6 +111,22 @@ pub struct RunList {
     pub commit: CommitSha,
 }
 
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "databaseId,headSha,status"),
+    answer = json(Vec<Running>),
+)]
+pub struct MutantsRuns {
+    pub branch: Branch,
+}
+
+#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("run", "cancel", run), answer = ran)]
+pub struct RunCancel {
+    run: NonZeroU64,
+}
+
 #[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("run", "view", run, "--attempt", number, "--json", "jobs"), answer = json(Attempted))]
 pub struct RunAttempt {
@@ -121,6 +138,13 @@ pub struct RunAttempt {
 #[request(program = Gh::PROGRAM, words("run", "view", "--job", job, "--log-failed"), answer = ran)]
 pub struct JobLog {
     pub job: JobId,
+}
+
+impl Running {
+    #[must_use]
+    pub fn superseded(&self, head: CommitSha) -> Option<RunCancel> {
+        self.live().filter(|held| *held != head).map(|_held| RunCancel { run: self.id() })
+    }
 }
 
 impl Run {
