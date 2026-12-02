@@ -164,16 +164,10 @@ enum Saved {
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Next, Debug)]
-enum Cleared {
-    Applying(Applying<Clearing>),
-    Ended(Ended<Result<Uttered, Failure>>),
-}
-
 #[derive(Edge, Debug)]
 #[edge(on = Applied, to = Ended<Result<Uttered, Failure>>, by = Clearing::cleared)]
 struct Clearing {
-    outcome: Outcome,
+    saved: Result<(), Failure>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -258,20 +252,15 @@ impl Settings {
         cleared: Option<Patched>,
         made: Option<Result<Written, Refusal>>,
         wrote: Result<Written, Refusal>,
-    ) -> Cleared {
-        match made.unwrap_or(Ok(Written)).and(wrote) {
-            Ok(_saved) => {
-                Cleared::Applying(Emitted::new(cleared, Vec::new()).applied(Clearing { outcome: Outcome::Settings }))
-            }
-            Err(refused) => Cleared::Ended(Ended(Err(Failure::Unsaved(refused)))),
-        }
+    ) -> Applying<Clearing> {
+        let saved = made.unwrap_or(Ok(Written)).and(wrote).map(|_saved| ()).map_err(Failure::Unsaved);
+        Emitted::new(cleared.filter(|_patched| saved.is_ok()), Vec::new()).applied(Clearing { saved })
     }
 }
 
 impl Clearing {
     fn cleared(self, applied: Applied) -> Ended<Result<Uttered, Failure>> {
-        let Applied { queued, .. } = applied;
-        Ended(queued.map(|()| Uttered::silent(Ok(self.outcome))))
+        Ended(self.saved.and(applied.queued).map(|()| Uttered::silent(Ok(Outcome::Settings))))
     }
 }
 
