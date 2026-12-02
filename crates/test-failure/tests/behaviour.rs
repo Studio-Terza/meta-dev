@@ -44,5 +44,6 @@ fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<Exit
         Passed::all([]),
     ]
     .map(|verdict| verdict.is_ok());
-    Passed::equal(&verdicts, &[true, false, true, false, true, false, false])
+    assert_eq!(verdicts, [true, false, true, false, true, false, false]);
+    Passed::succeeded(Ok::<[bool; 7], &str>(verdicts))
 }
