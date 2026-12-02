@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 156 lines are tests, at most 18% may be
+test budget: 0 of 163 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:42: fn inner; make it an associated function or a method
@@ -56,6 +56,8 @@ src/lib.rs:133: for loop; drive the iterator with combinators, const fns excepte
 src/lib.rs:136: for loop; drive the iterator with combinators, const fns excepted
 src/lib.rs:143: for loop; drive the iterator with combinators, const fns excepted
 src/lib.rs:152: for loop; drive the iterator with combinators, const fns excepted
+src/lib.rs:159: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/lib.rs:160: assignment to a local; build the value in one expression or give its type an updater method
 iterators are driven by combinators, not by hand:
 src/lib.rs:49: loop that only accumulates; extend or collect from an iterator instead
 src/lib.rs:59: mutable iterator local; drive it with combinators such as format, collect, or fold
