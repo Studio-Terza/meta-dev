@@ -2,16 +2,14 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
-use dispatch_ports::Shell;
-use file_ports::Files;
+use file_ports::Text;
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::{Edges, Limit, Measure, Verdict};
-use timer_ports::{Clock, Elapsed};
+use timer_ports::Elapsed;
 use toml_ports::Toml;
 
 use crate::failure::Failure;
-use crate::named::{File, StageName};
-use crate::ports::Ports;
+use crate::named::StageName;
 
 #[derive(Debug, serde::Deserialize)]
 struct Limits(BTreeMap<StageName, Stage>);
@@ -37,12 +35,8 @@ impl Seconds {
 }
 
 impl Stage {
-    pub(crate) fn read(
-        ports: &Ports<'_, impl Files, impl Clock, impl Shell>,
-        file: &File,
-        stage: &StageName,
-    ) -> Result<Stage, Failure> {
-        let limits: Limits = Toml::read(ports.read(file)?.read())?;
+    pub(crate) fn read(text: &Text, stage: &StageName) -> Result<Stage, Failure> {
+        let limits: Limits = Toml::read(text.read())?;
         let mut stages = limits.fitted()?;
         stages.remove(stage).ok_or_else(|| Failure::Unlimited(stage.clone()))
     }

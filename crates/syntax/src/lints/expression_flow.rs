@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 
 use invariants::Ignoring;
 use proc_macro2::Ident;
@@ -58,10 +59,13 @@ impl ExpressionFlow {
     }
 
     fn assigned_local(place: &Expr) -> Option<&Ident> {
-        match place {
-            Expr::Field(field) => ExpressionFlow::assigned_local(&field.base),
-            Expr::Index(index) => ExpressionFlow::assigned_local(&index.expr),
-            Expr::Paren(paren) => ExpressionFlow::assigned_local(&paren.expr),
+        let peeled = iter::successors(Some(place), |layer| match layer {
+            Expr::Field(field) => Some(&*field.base),
+            Expr::Index(index) => Some(&*index.expr),
+            Expr::Paren(paren) => Some(&*paren.expr),
+            _ => None,
+        });
+        match peeled.last()? {
             Expr::Path(path) => path.path.get_ident().filter(|ident| *ident != "self"),
             _ => None,
         }

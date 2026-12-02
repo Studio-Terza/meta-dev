@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -119,31 +120,45 @@ impl PublicSurface<'_> {
     }
 
     fn exported(items: &[Item]) -> Vec<Ident> {
-        items
-            .iter()
-            .flat_map(|item| match item {
-                Item::Use(used) => PublicSurface::shown(&used.vis).map_or_default(|_exported| {
-                    UseLeaf::of_tree(&used.tree).into_iter().filter_map(|leaf| leaf.end().bound.cloned()).collect()
-                }),
-                Item::Mod(module) => PublicSurface::shown(&module.vis).map_or_default(|_exported| {
-                    let inner = module.content.as_ref().map_or_default(|(_, inner)| PublicSurface::exported(inner));
-                    [module.ident.clone()].into_iter().chain(inner).collect()
-                }),
-                Item::Const(constant) => PublicSurface::named(&constant.vis, &constant.ident),
-                Item::Enum(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::Fn(function) => {
-                    let derived = PublicSurface::derived(&function.attrs);
-                    PublicSurface::named(&function.vis, derived.as_ref().unwrap_or(&function.sig.ident))
-                }
-                Item::Static(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::Struct(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::Trait(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::TraitAlias(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::Type(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                Item::Union(declared) => PublicSurface::named(&declared.vis, &declared.ident),
-                _ => Vec::new(),
-            })
-            .collect()
+        let levels = iter::successors(Some(vec![items]), |level| {
+            let deeper: Vec<&[Item]> = level
+                .iter()
+                .flat_map(|scope| scope.iter())
+                .filter_map(|item| match item {
+                    Item::Mod(module) => PublicSurface::shown(&module.vis)
+                        .and(module.content.as_ref())
+                        .map(|(_, inner)| inner.as_slice()),
+                    _ => None,
+                })
+                .collect();
+            match deeper.as_slice() {
+                [] => None,
+                [_, ..] => Some(deeper),
+            }
+        });
+        levels.flatten().flat_map(|scope| scope.iter().flat_map(PublicSurface::names)).collect()
+    }
+
+    fn names(item: &Item) -> Vec<Ident> {
+        match item {
+            Item::Use(used) => PublicSurface::shown(&used.vis).map_or_default(|_exported| {
+                UseLeaf::of_tree(&used.tree).into_iter().filter_map(|leaf| leaf.end().bound.cloned()).collect()
+            }),
+            Item::Mod(module) => PublicSurface::named(&module.vis, &module.ident),
+            Item::Const(constant) => PublicSurface::named(&constant.vis, &constant.ident),
+            Item::Enum(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::Fn(function) => {
+                let derived = PublicSurface::derived(&function.attrs);
+                PublicSurface::named(&function.vis, derived.as_ref().unwrap_or(&function.sig.ident))
+            }
+            Item::Static(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::Struct(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::Trait(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::TraitAlias(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::Type(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            Item::Union(declared) => PublicSurface::named(&declared.vis, &declared.ident),
+            _ => Vec::new(),
+        }
     }
 
     fn named(visibility: &Visibility, ident: &Ident) -> Vec<Ident> {
@@ -328,18 +343,9 @@ impl SurfaceFacts {
         interface: Option<&'facts Edges<&'facts str, &'facts str>>,
         crate_name: &'facts str,
     ) -> BTreeSet<&'facts str> {
-        let start = named.targets(&crate_name).into_iter().flatten().copied();
-        start.fold(BTreeSet::new(), |known, name| SurfaceFacts::reached(interface, known, name))
-    }
-
-    fn reached<'facts>(
-        interface: Option<&'facts Edges<&'facts str, &'facts str>>,
-        mut known: BTreeSet<&'facts str>,
-        holder: &'facts str,
-    ) -> BTreeSet<&'facts str> {
-        let fresh = known.insert(holder).then_some(interface).flatten();
-        let held = fresh.and_then(|edges| edges.targets(&holder)).into_iter().flatten().copied();
-        held.fold(known, |reach, next| SurfaceFacts::reached(interface, reach, next))
+        let start = named.targets(&crate_name).into_iter().flatten();
+        let empty = Edges::default();
+        interface.unwrap_or(&empty).reachable(start).into_iter().copied().collect()
     }
 }
 

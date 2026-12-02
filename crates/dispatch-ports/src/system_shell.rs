@@ -1,11 +1,11 @@
 use std::io::{self, Read, Write};
-use std::iter;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
+use pipeline::{Frontier, Walk, Walked};
 use port_core::{Pass, Real};
 use timer_ports::{Deadline, Due, Wall};
 
@@ -28,6 +28,29 @@ struct Running {
 enum Waited {
     Exited(ExitStatus),
     Overdue,
+}
+
+#[derive(Debug)]
+struct Polling<'child> {
+    child: &'child mut Child,
+    deadline: Deadline,
+}
+
+impl<'child> Frontier for Polling<'child> {
+    type Reached = Result<Waited, DispatchFailure>;
+
+    fn stepped(self) -> Walked<Polling<'child>, Result<Waited, DispatchFailure>> {
+        let Polling { child, deadline } = self;
+        match (deadline.due(Wall::now()), child.try_wait()) {
+            (Due::Passed, _) => Walked::Reached(Ok(Waited::Overdue)),
+            (Due::Pending, Ok(Some(status))) => Walked::Reached(Ok(Waited::Exited(status))),
+            (Due::Pending, Ok(None)) => {
+                thread::sleep(SystemShell::POLL);
+                Walked::Going(Polling { child, deadline })
+            }
+            (Due::Pending, Err(failure)) => Walked::Reached(Err(DispatchFailure::Collect(failure))),
+        }
+    }
 }
 
 impl SystemShell {
@@ -88,17 +111,7 @@ impl SystemShell {
     }
 
     fn waited(child: &mut Child, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        iter::repeat_with(Wall::now)
-            .take_while(|now| deadline.due(*now) == Due::Pending)
-            .find_map(|_| match child.try_wait() {
-                Ok(Some(status)) => Some(Ok(Waited::Exited(status))),
-                Ok(None) => {
-                    thread::sleep(SystemShell::POLL);
-                    None
-                }
-                Err(failure) => Some(Err(DispatchFailure::Collect(failure))),
-            })
-            .unwrap_or(Ok(Waited::Overdue))
+        Walk::walked(Polling { child, deadline })
     }
 
     fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<String, DispatchFailure> {

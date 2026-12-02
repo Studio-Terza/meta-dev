@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use file_ports::Kind;
 use gh_ports::{CheckName, Listed, PullNumber, PullState};
 use grammar::Grammar;
-use grammar::detail::Cited;
+use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
-use machine::{Absent, Edge, Holds, Keyed, Place};
+use machine::{Absent, Edge, Keyed};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
 
 use super::place::Given;
@@ -279,19 +279,19 @@ impl Queue {
     fn opened<S, K>(mut self, key: K, state: S) -> Queue
     where
         Absent: Edge<S, Next = S>,
-        S: Place<Queue, K>,
+        Queue: Keyed<S, K>,
     {
-        let _opened = self.apply::<Absent, S, K>(key, state);
+        let _opened = Keyed::<Absent, K>::apply(&mut self, key, state);
         self
     }
 
     fn closed<S, K>(self, keys: Vec<K>) -> Queue
     where
-        Queue: Holds<S, K>,
+        Queue: Keyed<S, K>,
         S: Edge<Cleared, Next = Absent>,
     {
         keys.into_iter().fold(self, |mut queue, key| {
-            let _closed = queue.apply::<S, Cleared, K>(key, Cleared);
+            let _closed = Keyed::<S, K>::apply(&mut queue, key, Cleared);
             queue
         })
     }
@@ -368,7 +368,8 @@ impl Detail {
         let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
         let first = merged.and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
-        line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect())
+        let complete = |cited: &&Cited<'_>| cited.delivery() == Delivery::Complete;
+        line.map_or_default(|read| read.cited().iter().filter(complete).copied().map(Detail::from).collect())
     }
 }
 

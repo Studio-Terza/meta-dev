@@ -1,7 +1,11 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use port_core::Request;
+use std::path::PathBuf;
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = "design", words("--workspace", ".", "hook", "--install"), answer = ran)]
-pub struct HookInstall;
+use machine::Request;
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = "design", words("--workspace", ".", "hook", "--install"), timeout = 120, answer = ran)]
+pub struct HookInstall {
+    pub directory: PathBuf,
+}

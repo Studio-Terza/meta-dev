@@ -7,14 +7,14 @@ pub(crate) mod uttered;
 use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
+use machine::{Answered, Crew, Played, Tape};
 use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
 pub use failure::Failure;
-pub use request::{Answer, Asked};
-use request::{Crew, Ground, Kept, Located, Request, Tape};
+use request::{Ground, Located, Request};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
@@ -57,9 +57,9 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
         let console = run.port(agents.console);
-        let crew = Crew::new(&clock, &shell, &console);
+        let crew = Crew::new(&clock, &shell, &console, &Disk);
         let uttered = match self.invoked(arguments) {
-            Ok(invoked) => invoked.replayed(&run, &crew, crew.now(), Vec::new()),
+            Ok(invoked) => Invoked::uttered(crew.played(|tape| invoked.played(&run, tape))),
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
@@ -69,11 +69,11 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         &self,
         arguments: impl Iterator<Item = Argument>,
         start: Wall,
-        answers: &[Answer],
+        answers: &[Answered],
     ) -> Uttered<Settled> {
         let run = Run::root();
         let uttered = match self.invoked(arguments) {
-            Ok(invoked) => invoked.passed(&run, start, answers),
+            Ok(invoked) => Invoked::uttered(invoked.played(&run, Tape::new(start, answers))),
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
@@ -89,32 +89,20 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn replayed<C: ClockFiller, G: ShellFiller, T: ConsoleFiller>(
-        &self,
-        run: &Run,
-        crew: &Crew<'_, port_core::Port<'_, C>, port_core::Port<'_, G>, port_core::Port<'_, T>>,
-        start: Wall,
-        answers: Vec<Answer>,
-    ) -> Uttered {
-        let uttered = self.passed(run, start, &answers);
-        match AsRef::<[Asked]>::as_ref(&uttered).get(answers.len()) {
-            Some(next) => {
-                let answer = crew.performed(start, &answers, next);
-                self.replayed(run, crew, start, [answers, vec![answer]].concat())
-            }
-            None => uttered,
-        }
-    }
-
-    fn passed(&self, run: &Run, start: Wall, answers: &[Answer]) -> Uttered {
+    fn played(&self, run: &Run, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
         let Invoked { request, located, heard, variables } = self;
-        let tape = Tape::new(start, located.kept(Kept::Agents), answers);
         let store = run.port(request.opened(located, &SqliteOpener));
         let ground = Ground::new(run, Disk, located.clone(), &store, variables);
-        let uttered = match request.command().written(heard.as_ref(), &ground, &tape) {
-            Ok(uttered) => uttered,
-            Err(failure) => Uttered::silent(Err(failure)),
+        request.command().written(heard.as_ref(), &ground, tape)
+    }
+
+    fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {
+        let Played { asked, ended } = played;
+        let uttered = match ended {
+            Some(Ok(uttered)) => uttered,
+            Some(Err(failure)) => Uttered::silent(Err(failure)),
+            None => Uttered::silent(Err(Failure::Unanswered)),
         };
-        uttered.asking(tape.asked())
+        uttered.asking(asked)
     }
 }

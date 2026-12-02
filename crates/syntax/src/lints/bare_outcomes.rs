@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::fmt;
+use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -55,6 +56,13 @@ enum Shape<'signature> {
     Valued,
 }
 
+#[derive(Debug)]
+struct Read<'signature> {
+    unit: Option<&'signature Type>,
+    named: Option<&'signature Ident>,
+    nested: Option<&'signature PathSegment>,
+}
+
 impl<'signature> Shape<'signature> {
     const FLAG: &'static str = "bool";
     const RESULT: &'static str = "Result";
@@ -75,7 +83,19 @@ impl<'signature> Shape<'signature> {
         returned.map_or(Shape::Valued, Shape::shaped)
     }
 
-    fn shaped(last: &'signature PathSegment) -> Shape<'signature> {
+    fn shaped(outer: &'signature PathSegment) -> Shape<'signature> {
+        let peeled = iter::successors(Some(outer), |segment| Shape::read(segment).nested);
+        let last = peeled.last().unwrap_or(outer);
+        let Read { unit, named, nested } = Shape::read(last);
+        match (&last.ident, unit, named, nested) {
+            (ident, _, _, _) if ident == Shape::FLAG => Shape::Flag,
+            (ident, Some(_), _, _) if ident == Shape::RESULT => Shape::Unit,
+            (ident, None, Some(failure), None) if ident == Shape::OPTION => Shape::Optional(failure),
+            _ => Shape::Valued,
+        }
+    }
+
+    fn read(last: &'signature PathSegment) -> Read<'signature> {
         let first = Shape::arguments(&last.arguments).next();
         let unit = first.filter(|argument| matches!(argument, Type::Tuple(tuple) if tuple.elems.is_empty()));
         let named = first.and_then(Shape::last).map(|segment| &segment.ident);
@@ -84,13 +104,7 @@ impl<'signature> Shape<'signature> {
             .and(first)
             .and_then(Shape::last)
             .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.ident == outcome));
-        match (&last.ident, unit, named, nested) {
-            (ident, _, _, _) if ident == Shape::FLAG => Shape::Flag,
-            (ident, Some(_), _, _) if ident == Shape::RESULT => Shape::Unit,
-            (_, _, _, Some(inner)) => Shape::shaped(inner),
-            (ident, None, Some(failure), None) if ident == Shape::OPTION => Shape::Optional(failure),
-            _ => Shape::Valued,
-        }
+        Read { unit, named, nested }
     }
 
     fn last(written: &Type) -> Option<&PathSegment> {

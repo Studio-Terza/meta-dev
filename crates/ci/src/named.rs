@@ -21,4 +21,8 @@ impl File {
     pub(crate) fn joined(&self, below: &File) -> File {
         File(self.0.join(&below.0))
     }
+
+    pub(crate) fn asked(&self) -> machine::File {
+        machine::File::new(self.0.clone())
+    }
 }

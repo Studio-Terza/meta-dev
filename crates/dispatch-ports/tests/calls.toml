@@ -17,6 +17,13 @@ program = "sh"
 arguments = ["-c", "cat; printf 'read nothing'"]
 seconds = 3
 
+# A call that hands its output on prints to the terminal, so nothing is captured.
+[[call]]
+program = "sh"
+arguments = ["-c", "printf 'handed to the terminal'"]
+seconds = 3
+output = "inherited"
+
 [[call]]
 program = "tail"
 arguments = ["-f", "/dev/null"]

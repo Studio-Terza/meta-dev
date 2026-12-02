@@ -16,6 +16,7 @@ use toml_ports::Toml;
 use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::ignored::Ignored;
+use crate::tokens::Tokens;
 use crate::tree::Tree;
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -119,9 +120,8 @@ impl Named<'_> {
     }
 
     fn last(written: &Type) -> Option<&Ident> {
-        match written {
+        match Tokens::bare(written) {
             Type::Path(path) => path.path.segments.last().map(|segment| &segment.ident),
-            Type::Reference(reference) => Named::last(&reference.elem),
             _ => None,
         }
     }

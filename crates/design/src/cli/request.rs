@@ -14,7 +14,6 @@ use store_ports::Opens;
 
 use super::failure::Failure;
 use command::Command;
-pub use command::{Answer, Asked, Crew, Tape};
 pub use ground::Ground;
 pub use local::Local;
 pub use place::{Given, Place};

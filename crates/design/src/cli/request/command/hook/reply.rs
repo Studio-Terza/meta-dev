@@ -1,11 +1,11 @@
 use console_ports::{Heard, Shown};
 use file_ports::Files;
 use json_ports::{Decode, Fields, Json};
+use machine::{Played, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use store_ports::Store;
 
 use super::super::Ground;
-use super::super::crew::Tape;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
@@ -18,8 +18,8 @@ pub trait Hook: Decode {
     fn answered<F: Files + Clone, S: Store>(
         &self,
         ground: &Ground<'_, F, S>,
-        tape: &Tape<'_>,
-    ) -> Result<Reply<'_>, Failure>;
+        tape: Tape<'_>,
+    ) -> Played<Result<Reply<'_>, Failure>>;
 }
 
 #[derive(Debug, serde::Serialize, Ours)]

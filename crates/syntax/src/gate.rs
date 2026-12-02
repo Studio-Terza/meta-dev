@@ -5,6 +5,7 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, ItemImpl, Meta, MetaList, Token};
 
 use crate::ignored::Ignored;
+use crate::tokens::Tokens;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Gate {
@@ -82,13 +83,14 @@ impl TestMark {
     }
 
     pub(crate) fn written(tokens: TokenStream) -> Vec<Attribute> {
-        let trees: Vec<TokenTree> = tokens.into_iter().collect();
-        let here = trees.iter().zip(trees.iter().skip(1)).filter_map(|(mark, body)| TestMark::attribute(mark, body));
-        let nested = trees.iter().filter_map(|tree| match tree {
-            TokenTree::Group(group) => Some(TestMark::written(group.stream())),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-        });
-        here.chain(nested.flatten()).collect()
+        Tokens::streams(tokens)
+            .into_iter()
+            .flat_map(|stream| {
+                let trees: Vec<TokenTree> = stream.into_iter().collect();
+                let pairs = trees.iter().zip(trees.iter().skip(1));
+                pairs.filter_map(|(mark, body)| TestMark::attribute(mark, body)).collect::<Vec<Attribute>>()
+            })
+            .collect()
     }
 
     fn attribute(mark: &TokenTree, body: &TokenTree) -> Option<Attribute> {

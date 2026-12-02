@@ -198,18 +198,14 @@ impl Edges {
     }
 
     fn reach<'edge>(onward: &BTreeMap<&[String], Vec<&'edge [String]>>, start: &[String]) -> BTreeSet<&'edge [String]> {
-        let first = onward.get(start).into_iter().flatten().copied();
-        first.fold(BTreeSet::new(), |known, module| Edges::reached(onward, known, module))
-    }
-
-    fn reached<'edge>(
-        onward: &BTreeMap<&[String], Vec<&'edge [String]>>,
-        mut known: BTreeSet<&'edge [String]>,
-        module: &'edge [String],
-    ) -> BTreeSet<&'edge [String]> {
-        let fresh = known.insert(module).then(|| onward.get(module)).flatten();
-        let next = fresh.into_iter().flatten().copied();
-        next.fold(known, |reach, to| Edges::reached(onward, reach, to))
+        let first: BTreeSet<&[String]> = onward.get(start).into_iter().flatten().copied().collect();
+        let grown = iter::successors(Some(first), |known| {
+            let next: BTreeSet<&[String]> =
+                known.iter().flat_map(|module| onward.get(*module).into_iter().flatten().copied()).collect();
+            let fresh: Vec<&[String]> = next.difference(known).copied().collect();
+            fresh.first().map(|_| known.iter().copied().chain(fresh.iter().copied()).collect())
+        });
+        grown.last().unwrap_or_default()
     }
 
     fn cycle(&self, cycle: &BTreeSet<Vec<String>>) -> Option<Finding> {

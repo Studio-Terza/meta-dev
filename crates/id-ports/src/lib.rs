@@ -1,15 +1,18 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::num::ParseIntError;
+use std::path::PathBuf;
 
 use dispatch_ports::{Heard, Printed};
 use grammar::lines::Lines;
+use machine::Request;
 use newtype::{Display, Newtype};
-use port_core::Request;
 
-#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = "id", words("-u"), answer = heard(Uid))]
-pub struct UserId;
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = "id", words("-u"), timeout = 60, answer = heard(Uid))]
+pub struct UserId {
+    pub directory: PathBuf,
+}
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Uid(u32);

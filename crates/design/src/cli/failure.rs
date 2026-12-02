@@ -6,8 +6,6 @@ use store_ports::{Busy, StoreFailure, Unlock};
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
-use super::request::Asked;
-
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
@@ -52,10 +50,4 @@ pub enum Failure {
     Unsaved(#[source] FileFailure),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
-}
-
-impl From<Asked> for Failure {
-    fn from(_asked: Asked) -> Failure {
-        Failure::Unanswered
-    }
 }

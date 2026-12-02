@@ -13,7 +13,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
-use design::{Answer, Asked, Cli, Failure};
+use design::{Cli, Failure};
+use machine::{Answered, Asked};
 use newtype::Wrapping;
 use serde::Deserialize as Deserialized;
 use tempfile::TempDir;
@@ -83,7 +84,7 @@ struct Step {
     #[serde(default)]
     input: Text,
     #[serde(default)]
-    heard: Vec<Answer>,
+    heard: Vec<Answered>,
     #[serde(default)]
     append: Vec<Text>,
 }
@@ -194,7 +195,11 @@ impl Home {
         let root = self.root().0;
         Text(match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
-            Asked::Said(line) => format!("say {}\n", line.read()),
+            Asked::Said(line) => format!("say {line}\n"),
+            Asked::Read(path) => format!("read {}\n", path.inner().display()),
+            Asked::Wrote(path, text) | Asked::Appended(path, text) => {
+                format!("file {}:\n{text}\n", path.inner().display())
+            }
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {

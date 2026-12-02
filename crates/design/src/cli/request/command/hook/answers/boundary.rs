@@ -4,11 +4,13 @@ use std::ops::Not;
 
 use design_messages::{Quote, Said, Unabridged};
 use json_ports::{Decode, Json};
+use newtype::Wrapping;
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Prompt, Reply};
 use console_ports::Shown;
 
+use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
@@ -63,13 +65,13 @@ impl Asked {
         Selecting { asked: self, shown: shown.iter().map(Shown::said).collect() }
     }
 
-    pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
+    pub fn reading<'history>(&self, history: &'history [Said], scratch: &Place) -> Reading<'history> {
         let chunks: Vec<&[Said]> = history.chunks(Reading::CHUNK).collect();
         let prompts = chunks
             .iter()
             .map(|chunk| {
                 let whole: Vec<Unabridged<'_>> = chunk.iter().map(Unabridged::from).collect();
-                Prompt::from(&self.selecting(&whole))
+                Prompt::new(&self.selecting(&whole), scratch.inner())
             })
             .collect();
         Reading { chunks, prompts }

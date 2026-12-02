@@ -79,7 +79,7 @@ pub struct Listed {
     body: String,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
 pub struct Open {
     number: PullNumber,
     #[serde(rename = "headRefOid")]
