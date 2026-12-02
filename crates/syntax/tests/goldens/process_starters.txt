@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 4 of 38 lines are tests, at most 18% may be
+test budget: 14 of 49 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/built_only.rs:2: fn f; make it an associated function or a method
@@ -18,6 +18,10 @@ src/ports.rs:3: starts a std::process::Command; move it behind a port: a crate w
 src/qualified.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 src/renamed.rs:3: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 tests/spawns.rs:3: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
+tests/spawns.rs:10: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
+tests/spawns.rs:11: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
+tests/spawns.rs:12: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
+tests/spawns.rs:13: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
 src/lib.rs:1: imported is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: qualified is exported but no other crate names it; export it when a user appears
@@ -26,3 +30,7 @@ src/lib.rs:4: built_only is exported but no other crate names it; export it when
 src/lib.rs:5: other_command is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: ports is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: selfed is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+tests/spawns.rs:12: Spawns has 6 edges of one shape: inherent constant at tests/spawns.rs:12, inherent foreign at tests/spawns.rs:10, inherent own at tests/spawns.rs:8, inherent package at tests/spawns.rs:9, inherent program at tests/spawns.rs:11, inherent variable at tests/spawns.rs:13; keep one method per shape: merge them, or name what differs in a type or a trait
+test budget:
+Cargo.toml:1: test budget: 14 of 49 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

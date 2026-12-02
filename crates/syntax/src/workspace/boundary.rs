@@ -33,6 +33,7 @@ impl Workspace {
     const METADATA: &'static str = "metadata";
     const PORT: &'static str = "port";
     const OWNS: &'static str = "owns";
+    const NAME: &'static str = "name";
     const PATH: &'static str = "path";
 
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
@@ -70,6 +71,7 @@ impl Workspace {
             dependencies: Workspace::dependencies(table),
             built: Workspace::built(table),
             claims: Workspace::claims(table),
+            binaries: Workspace::binaries(table, named),
             expands_with: Workspace::local(table, Requires::Dependencies),
             unopted: Workspace::unopted(tree, Read { directory: &directory, named }, table),
             declared: Workspace::declared(&directory, table),
@@ -80,6 +82,12 @@ impl Workspace {
 
     fn string<'value>(value: Value<'value, '_>, key: &str) -> Option<&'value str> {
         value.table().and_then(|table| table.get(key)).and_then(Value::text)
+    }
+
+    fn binaries(table: Table<'_, '_>, named: &str) -> Vec<String> {
+        let declared = table.get(Section::Bin.key()).map_or_default(Value::each);
+        let listed = declared.into_iter().filter_map(|target| Workspace::string(target, Workspace::NAME));
+        [named].into_iter().chain(listed).map(str::to_owned).collect()
     }
 
     fn claims(table: Table<'_, '_>) -> Vec<Claim> {

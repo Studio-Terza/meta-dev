@@ -169,6 +169,7 @@ pub(crate) struct Package {
     dependencies: Vec<Dependency>,
     built: Built,
     claims: Vec<Claim>,
+    binaries: Vec<String>,
     expands_with: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
@@ -218,6 +219,10 @@ impl Package {
 
     pub(crate) fn claims(&self) -> &[Claim] {
         &self.claims
+    }
+
+    pub(crate) fn binaries(&self) -> &[String] {
+        &self.binaries
     }
 
     pub(crate) fn manifest(&self) -> &Arc<Path> {
