@@ -912,7 +912,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -934,7 +934,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-764 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-764
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-764
 +120 git worktree remove --force work/.meta/agents/install-764 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1342,7 +1342,7 @@ Ok(Released) ExitCode(unix_exit_status(0)) ""
 +60 git branch -D design/open-pr in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1357,7 +1357,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1370,19 +1370,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1394,7 +1382,19 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 git status --short in work/wt-open-pr
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 git status --short in work/wt-open-pr
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1407,7 +1407,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 git worktree remove . in work/wt-open-pr
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1436,7 +1436,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1460,7 +1460,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1470,7 +1470,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1670,7 +1670,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1702,7 +1702,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1715,7 +1715,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-13 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-13
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-13
 +120 git worktree remove --force work/.meta/agents/install-13 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
@@ -1789,7 +1789,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-743
++1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-743
 +120 git worktree remove --force work/.meta/agents/install-743 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main

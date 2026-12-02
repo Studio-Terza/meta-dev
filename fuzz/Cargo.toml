@@ -20,9 +20,9 @@ required-features = ["campaign"]
 
 [dev-dependencies]
 console-ports = { path = "../crates/console-ports" }
-design = { path = "../crates/design" }
 file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }
+lint = { path = "../crates/lint" }
 newtype = { path = "../crates/newtype" }
 pipeline = { path = "../crates/pipeline" }
 proptest.workspace = true
