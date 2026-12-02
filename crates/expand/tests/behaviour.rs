@@ -1,8 +1,11 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use expand::port::Real;
+use expand::edge::Edge;
+use expand::machine::Keyed;
+use expand::port::{Real, Request};
 use expand::provenance::{Foreign, Ours};
+use expand::state::{Next, State};
 use expand::store::Entry;
 use expand::{Expansion, Input};
 use proc_macro2::TokenStream;
@@ -16,6 +19,11 @@ struct Derived {
     ours: Vec<String>,
     foreign: Vec<String>,
     real: Vec<String>,
+    edge: Vec<String>,
+    keyed: Vec<String>,
+    state: Vec<String>,
+    next: Vec<String>,
+    request: Vec<String>,
 }
 
 #[test]
@@ -51,6 +59,11 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .map(|item| expanded("ours", item, Input::<Ours>::derived))
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
+        .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
+        .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
+        .chain(derived.state.iter().map(|item| expanded("state", item, Input::<State>::derived)))
+        .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
+        .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
         .collect::<Result<String, Failed>>()?;
     Golden::at(manifest, "tests/derived.txt").checked(&shown)
 }

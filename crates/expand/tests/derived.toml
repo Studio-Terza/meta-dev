@@ -7,3 +7,58 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+edge = [
+    "#[edge(from = Absent, on = Opened, by = Absent::opened)] #[edge(on = Cleared, to = Absent, by = Absent::closed)] struct Opened { pull: u8 }",
+    "#[edge(on = Option<Answers>, to = Ended<Reply<'brief>>, by = Rewriting::rewritten)] struct Rewriting<'brief> { body: &'brief str }",
+    "#[edge(on = Cleared, by = Open::closed)] struct Open;",
+    "#[edge(on = Cleared, to = Absent)] struct Unstepped;",
+    "#[edge(at = Cleared, by = Open::closed)] struct Misnamed;",
+]
+keyed = [
+    "#[keyed(list = \"item\")] struct Queue { #[keyed(tag = \"pull\")] pulls: BTreeMap<PullNumber, Watched> }",
+    "#[keyed(list = \"item\")] struct Untagged { pulls: BTreeMap<PullNumber, Watched> }",
+    "#[keyed(list = \"item\")] struct Unmapped { #[keyed(tag = \"pull\")] pulls: Vec<Watched> }",
+    "struct Unlisted { #[keyed(tag = \"pull\")] pulls: BTreeMap<PullNumber, Watched> }",
+    "#[keyed(list = \"item\")] enum Branches { One }",
+    "#[keyed(list = \"item\")] struct Tupled(#[keyed(tag = \"pull\")] BTreeMap<PullNumber, Watched>);",
+]
+state = [
+    "#[state(to = Viewed, by = Viewing::viewed)] struct Viewing { #[asks] head: PullHead, kept: u8 }",
+    "#[state(to = Step<Polling<'ground, F>, Reply>, by = Polling::polled)] struct Polling<'ground, F: Files> { #[asks] checks: ChecksList, ground: &'ground F }",
+    "struct Unmarked { #[asks] head: PullHead }",
+    "#[state(to = Viewed, by = Unasked::step)] struct Unasked { head: PullHead }",
+    "#[state(to = Viewed, by = Twice::step)] struct Twice { #[asks] head: PullHead, #[asks] tail: PullHead }",
+    "#[state(to = Viewed, by = Tupled::step)] struct Tupled(#[asks] PullHead);",
+    "#[state(to = Viewed, by = Branching::step)] enum Branching { One }",
+    "#[state(from = Absent, to = Viewed, by = Sourced::step)] struct Sourced { #[asks] head: PullHead }",
+    "#[state(on = Cleared, to = Viewed, by = Fed::step)] struct Fed { #[asks] head: PullHead }",
+    "#[state(by = Aimless::step)] struct Aimless { #[asks] head: PullHead }",
+    "#[state(to = Viewed)] struct Stepless { #[asks] head: PullHead }",
+]
+next = [
+    "enum Watched { Passed(Ended<Reply>), Telling(Telling), Pausing(Pausing) }",
+    "enum Begun<'ground, F: Files> { Heading(Heading<'ground, F>), Remote(Remote<'ground, F>) }",
+    "enum Plain { Passed(machine::Ended<Reply>) }",
+    "enum Bare { Passed(Ended) }",
+    "enum Unit { Passed(Ended<Reply>), Done }",
+    "enum Named { Passed { reply: Ended<Reply> } }",
+    "enum Pair { Passed(Ended<Reply>, Telling) }",
+    "enum Empty {}",
+    "struct Single(Telling);",
+]
+request = [
+    "#[request(program = \"gh\", words(\"pr\", \"view\", pull), timeout = 60, answer = json(Head))] struct PullHead { pull: u8, directory: PathBuf }",
+    "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
+    "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply))] struct Prompt { said: String, directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Unplaced { pull: u8 }",
+    "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Placeless;",
+    "#[request(words(\"pr\"), timeout = 60, answer = ran)] struct Programless { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\"), timeout = 60)] struct Answerless { directory: PathBuf }",
+    "#[request(program = \"gh\", timeout = 60, answer = ran)] struct Wordless { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = ran)] struct Tupled(PathBuf);",
+    "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = json)] struct Unread { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = text)] struct Untyped { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\"), retries = 2, answer = ran)] struct Unknown { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = ran)] union Merged { directory: u8 }",
+]
