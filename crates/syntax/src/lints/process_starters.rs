@@ -12,6 +12,7 @@ use crate::use_leaf::UseLeaf;
 
 #[derive(Debug)]
 pub(crate) struct ProcessStarters {
+    ported: Option<Ported>,
     modules: Vec<Module>,
     open: Vec<usize>,
     own: Vec<String>,
@@ -20,7 +21,6 @@ pub(crate) struct ProcessStarters {
 
 #[derive(Debug, Default)]
 struct Module {
-    ported: Option<Ported>,
     imports: Vec<Bound>,
     spelled: Vec<Spelled>,
 }
@@ -56,7 +56,7 @@ impl ProcessStarters {
     const BINARY: &'static str = "CARGO_BIN_EXE_";
 
     fn scanning(ported: Option<Ported>, own: Vec<String>) -> ProcessStarters {
-        ProcessStarters { modules: vec![Module { ported, ..Module::default() }], open: vec![0], own, wired: Vec::new() }
+        ProcessStarters { ported, modules: vec![Module::default()], open: vec![0], own, wired: Vec::new() }
     }
 
     fn own_binary(&self, call: &ExprCall) -> Option<usize> {
@@ -78,8 +78,8 @@ impl ProcessStarters {
     }
 
     fn starts(&self) -> Vec<usize> {
-        self.modules
-            .iter()
+        let unported = self.modules.iter().filter(|_module| self.ported.is_none());
+        unported
             .flat_map(|module| module.spelled.iter().filter_map(|spelled| spelled.started(&module.imports)))
             .filter(|line| !self.wired.contains(line))
             .collect()
@@ -165,9 +165,8 @@ impl Run {
 
 impl Hooks for ProcessStarters {
     fn item_mod(&mut self, _: &ItemMod) -> Descent {
-        let ported = self.current().and_then(|enclosing| enclosing.ported);
         self.open.push(self.modules.len());
-        self.modules.push(Module { ported, ..Module::default() });
+        self.modules.push(Module::default());
         Descent::Into
     }
 
@@ -186,8 +185,7 @@ impl Hooks for ProcessStarters {
             line: path.span().start().line,
             segments: path.segments.iter().map(|segment| segment.ident.to_string()).collect(),
         };
-        let admitted = self.current().filter(|module| module.ported.is_none());
-        admitted.map_or_default(|module| module.spelled.push(spelled));
+        self.current().map_or_default(|module| module.spelled.push(spelled));
         Descent::Into
     }
 
@@ -202,8 +200,7 @@ impl Hooks for ProcessStarters {
 
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
         let spoken = Run::scanned(invocation.tokens.clone());
-        let admitted = self.current().filter(|module| module.ported.is_none());
-        admitted.map_or_default(|module| module.spelled.extend(spoken));
+        self.current().map_or_default(|module| module.spelled.extend(spoken));
         Expanded::Nothing
     }
 }

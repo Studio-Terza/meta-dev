@@ -30,28 +30,39 @@ pub enum Command {
     Wait(Waiting),
 }
 
-impl Command {
-    const INGEST: &'static str = "ingest";
-    const DRY_RUN: &'static str = "--dry-run";
-    const HOOK: &'static str = "hook";
-    const INSTALL: &'static str = "--install";
-    const WAIT: &'static str = "wait";
-    const UNTIL: &'static str = "--until";
-    const FOR: &'static str = "--for";
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+enum Word {
+    #[strum(serialize = "ingest")]
+    Ingest,
+    #[strum(serialize = "hook")]
+    Hook,
+    #[strum(serialize = "wait")]
+    Wait,
+    #[strum(serialize = "--dry-run")]
+    DryRun,
+    #[strum(serialize = "--install")]
+    Install,
+    #[strum(serialize = "--until")]
+    Until,
+    #[strum(serialize = "--for")]
+    For,
+}
 
+impl Command {
     pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
-        match words {
-            [verb] if verb == Self::INGEST => Ok(Command::Ingest(Persistence::File)),
-            [verb, flag] if verb == Self::INGEST && flag == Self::DRY_RUN => Ok(Command::Ingest(Persistence::DryRun)),
-            [verb, flag] if verb == Self::HOOK && flag == Self::INSTALL => Ok(Command::Hook(Hooked::Install)),
-            [verb, flag, at] if verb == Self::WAIT && flag == Self::UNTIL => {
+        let heard: Vec<Option<Word>> = words.iter().map(Word::heard).collect();
+        match (heard.as_slice(), words) {
+            ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
+            ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
+            ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
+            ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [verb, flag, span] if verb == Self::WAIT && flag == Self::FOR => {
+            ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
                 let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [verb, event] if verb == Self::HOOK => Hooked::named(event).map(Command::Hook),
+            ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
             _ => Err(Failure::Usage),
         }
     }
@@ -83,6 +94,12 @@ impl Command {
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
         }
+    }
+}
+
+impl Word {
+    fn heard(spoken: &Argument) -> Option<Word> {
+        Word::VARIANTS.iter().find(|known| spoken == <&str>::from(**known)).copied()
     }
 }
 
