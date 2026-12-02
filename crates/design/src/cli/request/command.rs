@@ -1,8 +1,10 @@
 mod backtest;
 mod crew;
 mod hook;
+mod ideals;
 mod ingest;
 mod levels;
+mod scoped;
 
 use std::path::PathBuf;
 
@@ -19,8 +21,10 @@ use crate::{HookEvent, Outcome};
 use backtest::Backtest;
 pub use crew::{Answer, Asked, Crew, Tape};
 use hook::Hooked;
+use ideals::Consolidate;
 use ingest::Ingest;
 use levels::Label;
+use scoped::Scoped;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -28,6 +32,8 @@ pub enum Command {
     Hook(Hooked),
     Label(Label),
     Backtest(Backtest),
+    Ideals(Consolidate),
+    Scoped(Scoped),
 }
 
 impl Command {
@@ -37,6 +43,8 @@ impl Command {
     const SETTINGS: &'static str = "--settings";
     const LABEL: &'static str = "label";
     const BACKTEST: &'static str = "backtest";
+    const IDEALS: &'static str = "ideals";
+    const SCOPED: &'static str = "scoped";
 
     pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
         match words {
@@ -45,6 +53,10 @@ impl Command {
             [Self::HOOK, Self::SETTINGS] => Ok(Command::Hook(Hooked::Settings)),
             [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
             [Self::LABEL, levels] => Ok(Command::Label(Label::new(PathBuf::from(levels)))),
+            [Self::IDEALS, ideals] => Ok(Command::Ideals(Consolidate::new(PathBuf::from(ideals)))),
+            [Self::SCOPED, ideals, log, cutoff, specs, pulls, slice, every, offset] => {
+                Scoped::spoken([ideals, log, cutoff, specs, pulls, slice, every, offset]).map(Command::Scoped)
+            }
             [Self::BACKTEST, levels, log, cutoff, pairs, slice, every, offset] => {
                 Backtest::spoken([levels, log, cutoff, pairs, slice, every, offset]).map(Command::Backtest)
             }
@@ -55,14 +67,21 @@ impl Command {
     pub fn opened<O: Opens>(&self, path: PathBuf, opens: &O) -> O::Store {
         match self {
             Command::Ingest(persistence) => persistence.opened(path, opens),
-            Command::Hook(_) | Command::Label(_) | Command::Backtest(_) => Persistence::File.opened(path, opens),
+            Command::Hook(_) | Command::Label(_) | Command::Backtest(_) | Command::Ideals(_) | Command::Scoped(_) => {
+                Persistence::File.opened(path, opens)
+            }
         }
     }
 
     pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Settings) | Command::Label(_) | Command::Backtest(_) => Ok(None),
+            Command::Ingest(_)
+            | Command::Hook(Hooked::Settings)
+            | Command::Label(_)
+            | Command::Backtest(_)
+            | Command::Ideals(_)
+            | Command::Scoped(_) => Ok(None),
         }
     }
 
@@ -78,6 +97,8 @@ impl Command {
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Label(label) => label.answered(ground, tape),
             Command::Backtest(backtest) => backtest.answered(ground, tape),
+            Command::Ideals(ideals) => ideals.answered(ground, tape),
+            Command::Scoped(scoped) => scoped.answered(ground, tape),
         }
     }
 }

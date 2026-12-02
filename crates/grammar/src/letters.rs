@@ -19,6 +19,13 @@ impl Letters {
             .map(|(letter, range)| Letter::spelled(letter, text.get(range).unwrap_or_default()))
             .collect()
     }
+
+    pub fn words(text: &str) -> impl Iterator<Item = &str> {
+        Letter::lexer(text)
+            .spanned()
+            .filter(|(letter, _range)| *letter == Ok(Letter::Kept))
+            .filter_map(|(_letter, range)| text.get(range))
+    }
 }
 
 impl Letter {

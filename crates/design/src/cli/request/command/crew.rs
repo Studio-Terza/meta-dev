@@ -210,6 +210,12 @@ impl<Shown: fmt::Display> From<&Shown> for Prompt {
     }
 }
 
+impl Prompt {
+    pub fn prefixed(&self, prefix: &impl fmt::Display) -> Prompt {
+        Prompt(format!("{prefix}\n\n{}", self.0))
+    }
+}
+
 impl Reply {
     fn read(printed: &Printed) -> Option<Reply> {
         let envelope: Envelope = Json::read(printed.as_ref()).ignoring(Ignored::Unreplied)?;
