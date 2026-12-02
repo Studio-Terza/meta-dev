@@ -64,7 +64,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
             Ok(invoked) => invoked.replayed(&run, &crew, crew.now(), Vec::new()),
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        uttered.settled(run.finish().settled())
+        uttered.settled(run.finish())
     }
 
     pub fn recorded(
@@ -78,7 +78,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
             Ok(invoked) => invoked.passed(&run, start, answers),
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        uttered.settled(run.finish().settled())
+        uttered.settled(run.finish())
     }
 
     fn invoked(&self, arguments: impl Iterator<Item = OsString>) -> Result<Invoked, Failure> {
