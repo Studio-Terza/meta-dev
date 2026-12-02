@@ -48,6 +48,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "cargo-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "port-core",
+ "timer-ports",
+]
+
+[[package]]
 name = "cc"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -104,6 +113,18 @@ dependencies = [
  "thiserror",
  "timer-ports",
  "toml-ports",
+]
+
+[[package]]
+name = "claude-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "json-ports",
+ "port-core",
+ "serde",
+ "thiserror",
+ "timer-ports",
 ]
 
 [[package]]
@@ -192,11 +213,17 @@ dependencies = [
 name = "design"
 version = "0.1.0"
 dependencies = [
+ "cargo-ports",
+ "claude-ports",
  "console-ports",
  "design-messages",
+ "design-ports",
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
+ "git-ports",
  "grammar",
+ "id-ports",
  "invariants",
  "json-ports",
  "newtype",
@@ -233,6 +260,15 @@ dependencies = [
  "store-ports",
  "thiserror",
  "transcript-ports",
+]
+
+[[package]]
+name = "design-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "port-core",
+ "timer-ports",
 ]
 
 [[package]]
@@ -421,6 +457,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "gh-ports"
+version = "0.1.0"
+dependencies = [
+ "design-messages",
+ "dispatch-ports",
+ "git-ports",
+ "grammar",
+ "json-ports",
+ "newtype",
+ "port-core",
+ "serde",
+ "timer-ports",
+]
+
+[[package]]
+name = "git-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "grammar",
+ "port-core",
+ "serde",
+ "thiserror",
+ "timer-ports",
+]
+
+[[package]]
 name = "grammar"
 version = "0.1.0"
 dependencies = [
@@ -492,6 +555,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "id-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "grammar",
+ "newtype",
+ "port-core",
+ "thiserror",
+ "timer-ports",
 ]
 
 [[package]]

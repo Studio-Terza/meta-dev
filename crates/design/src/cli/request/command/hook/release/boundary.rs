@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use design_messages::{CommitSha, PullNumber};
+use gh_ports::Landed;
+use git_ports::Branch;
 use grammar::git::Worktree;
 use grammar::shell::Plain;
 use invariants::Ignoring;
@@ -9,7 +11,6 @@ use file_ports::Files;
 use store_ports::Store;
 
 use super::super::super::Ground;
-use super::super::subagent::Branch;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug, serde::Deserialize)]
@@ -37,25 +38,6 @@ pub struct Input {
 #[derive(Debug, serde::Deserialize)]
 pub struct Edited {
     file_path: PathBuf,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Landed {
-    state: State,
-    #[serde(rename = "headRefName")]
-    branch: Branch,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    #[serde(rename = "MERGED")]
-    Merged,
-    #[serde(rename = "OPEN")]
-    Open,
-    #[serde(rename = "CLOSED")]
-    Closed,
 }
 
 #[derive(Debug)]
@@ -89,25 +71,15 @@ impl AsRef<Path> for Edited {
     }
 }
 
-impl Landed {
-    pub fn state(&self) -> State {
-        self.state
-    }
-
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    pub fn found(&self, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
-        checkouts.into_iter().find_map(|checkout| checkout.on(&self.branch))
-    }
-
-    pub fn pushed<'checkout>(&self, checkout: &'checkout Checkout) -> Option<&'checkout Checkout> {
-        (checkout.head == Some(self.head)).then_some(checkout)
-    }
-}
-
 impl Checkout {
+    pub fn found(landed: &Landed, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
+        checkouts.into_iter().find_map(|checkout| checkout.on(landed.branch()))
+    }
+
+    pub fn pushed(&self, landed: &Landed) -> Option<&Checkout> {
+        (self.head == Some(landed.head())).then_some(self)
+    }
+
     pub fn new<F: Files, S: Store>(listed: &Worktree<'_>, ground: &Ground<'_, F, S>) -> Checkout {
         Checkout {
             path: ground.resolved(Path::new(listed.path())),

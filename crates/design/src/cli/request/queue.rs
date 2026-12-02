@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 
 use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
+use gh_ports::{Listed, PullState};
 use grammar::Grammar;
 use grammar::detail::Cited;
-use grammar::lines::Lines;
 use grammar::spec_line::SpecLine;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
 
@@ -170,26 +170,6 @@ pub struct Ruling {
 #[newtype(checked)]
 pub struct MessageRef(String);
 
-#[derive(Debug, serde::Deserialize)]
-pub struct Landed {
-    number: PullNumber,
-    state: Settled,
-    title: String,
-    #[serde(rename = "headRefName")]
-    branch: String,
-    body: String,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-enum Settled {
-    #[serde(rename = "MERGED")]
-    Merged,
-    #[serde(rename = "CLOSED")]
-    Closed,
-    #[serde(rename = "OPEN")]
-    Open,
-}
-
 #[derive(Debug, thiserror::Error)]
 #[error("a message id is eight or more hexadecimal digits")]
 pub struct Unreferenced;
@@ -203,7 +183,7 @@ pub trait Named {
 #[derive(Debug)]
 pub struct Shown<'shown, N: Named> {
     item: &'shown Item,
-    landed: &'shown [Landed],
+    landed: &'shown [Listed],
     named: &'shown N,
 }
 
@@ -221,7 +201,7 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Landed], kind: impl Fn(&Path) -> Kind) -> Queue {
+    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Queue {
         Queue { items: self.items.into_iter().filter(|item| item.closed(landed, &kind).is_none()).collect() }
     }
 
@@ -258,18 +238,18 @@ impl Item {
         Item::Uninstalled(Uninstalled { merged, step, said: said.map(Complaint) })
     }
 
-    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
+    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Listed], named: &'shown N) -> Shown<'shown, N> {
         Shown { item: self, landed, named }
     }
 
-    fn closed(&self, landed: &[Landed], kind: impl Fn(&Path) -> Kind) -> Option<Closed> {
+    fn closed(&self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Option<Closed> {
         match self {
-            Item::Spec(cited) => landed.iter().find(|pull| pull.merged(cited).is_some()).map(|_merged| Closed),
+            Item::Spec(cited) => landed.iter().find_map(|listed| Closed::merged(listed, cited)),
             Item::Pull(pull) | Item::Escalation(Escalated { at: Some(Target::Pull(pull)), .. }) => {
-                landed.iter().find(|listed| listed.number == *pull).and_then(Landed::settled)
+                landed.iter().find(|listed| listed.number() == *pull).and_then(Closed::settled)
             }
             Item::Escalation(Escalated { at: Some(Target::Branch(branch)), .. }) => {
-                landed.iter().find(|listed| listed.branch == branch.0).and_then(Landed::settled)
+                landed.iter().find_map(|listed| listed.headed(&branch.0)).and_then(Closed::settled)
             }
             Item::Escalation(Escalated { at: None, from: path, .. }) | Item::Worktree(Kept { path, .. }) => {
                 (kind(&path.0) == Kind::Missing).then_some(Closed)
@@ -280,23 +260,25 @@ impl Item {
     }
 }
 
-impl Landed {
-    fn settled(&self) -> Option<Closed> {
-        match self.state {
-            Settled::Merged | Settled::Closed => Some(Closed),
-            Settled::Open => None,
+impl Closed {
+    fn settled(listed: &Listed) -> Option<Closed> {
+        match listed.state() {
+            PullState::Merged | PullState::Closed => Some(Closed),
+            PullState::Open => None,
         }
     }
 
-    fn merged(&self, wanted: &Detail) -> Option<Closed> {
-        let first = Lines::from(self.body.as_str()).into_iter().next()?;
+    fn merged(listed: &Listed, wanted: &Detail) -> Option<Closed> {
+        let first = listed.summary()?;
         let line = SpecLine::read(&first)?;
         let found = line.cited().iter().copied().map(Detail::from).find(|landed| landed == wanted);
-        found.and((self.state == Settled::Merged).then_some(Closed))
+        found.and((listed.state() == PullState::Merged).then_some(Closed))
     }
+}
 
-    fn titled(landed: &[Landed], pull: PullNumber) -> String {
-        let title = landed.iter().find(|listed| listed.number == pull).map(|listed| format!(" {}", listed.title));
+impl<N: Named> Shown<'_, N> {
+    fn titled(landed: &[Listed], pull: PullNumber) -> String {
+        let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
         format!("#{pull}{}", title.unwrap_or_default())
     }
 }
@@ -397,12 +379,12 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 write!(formatter, "- {cited} {line} (closes when its pull request merges)")
             }
             Item::Pull(pull) => {
-                write!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))
+                write!(formatter, "- {} (closes when it merges or closes)", Self::titled(landed, *pull))
             }
             Item::Escalation(Escalated { at, cause, from }) => {
                 write!(formatter, "- agent outcome: {cause}")?;
                 match at {
-                    Some(Target::Pull(pull)) => write!(formatter, " on {}", Landed::titled(landed, *pull)),
+                    Some(Target::Pull(pull)) => write!(formatter, " on {}", Self::titled(landed, *pull)),
                     Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
                     None => Ok(()),
                 }?;
@@ -416,7 +398,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 formatter,
                 "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
                 path.0.display(),
-                Landed::titled(landed, *merged)
+                Self::titled(landed, *merged)
             ),
             Item::Ruling(Ruling { asked, .. }) => {
                 let said = named.owner(&asked.0).map_or_else(String::new, |text| format!(": \"{text}\""));
@@ -432,7 +414,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                     formatter,
                     "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
                      installs)",
-                    Landed::titled(landed, *merged)
+                    Self::titled(landed, *merged)
                 )
             }
         }
