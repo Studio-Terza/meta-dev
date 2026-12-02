@@ -6,7 +6,7 @@ use dispatch_ports::Ran;
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Step, Tape, asks};
+use machine::{Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Step, Tape, steps};
 use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::Wall;
@@ -41,6 +41,7 @@ enum Finished {
     Ended(Ended<Result<Answer, Failure>>),
 }
 
+#[steps]
 impl Timed {
     const CURRENT: &'static str = ".";
 
@@ -81,58 +82,58 @@ impl Timed {
         };
         Ok(told.showing(judged.annotation()))
     }
-}
 
-#[asks(limits: Read)]
-fn limiting(timed: Timed, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
-    let limited = read
-        .map_err(|said| Failure::Unreadable { path: timed.limits.clone(), said })
-        .and_then(|text| Stage::read(&text, &timed.stage));
-    match limited {
-        Ok(limit) => {
-            let spawn = Spawn {
-                program: machine::Program::new(timed.program.inner().clone()),
-                arguments: timed
-                    .arguments
-                    .iter()
-                    .map(|argument| machine::Word::new(argument.inner().clone()))
-                    .collect(),
-                directory: machine::File::new(PathBuf::from(Timed::CURRENT)),
-            };
-            Step::Next(Spawning { spawn, timed, limit })
+    #[asks(limits: Read)]
+    fn limiting(timed: Timed, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
+        let limited = read
+            .map_err(|said| Failure::Unreadable { path: timed.limits.clone(), said })
+            .and_then(|text| Stage::read(&text, &timed.stage));
+        match limited {
+            Ok(limit) => {
+                let spawn = Spawn {
+                    program: machine::Program::new(timed.program.inner().clone()),
+                    arguments: timed
+                        .arguments
+                        .iter()
+                        .map(|argument| machine::Word::new(argument.inner().clone()))
+                        .collect(),
+                    directory: machine::File::new(PathBuf::from(Timed::CURRENT)),
+                };
+                Step::Next(Spawning { spawn, timed, limit })
+            }
+            Err(failure) => Step::Ended(Ended(Err(failure))),
         }
-        Err(failure) => Step::Ended(Ended(Err(failure))),
     }
-}
 
-#[asks(spawn: Spawn)]
-fn spawning(timed: Timed, limit: Stage, spawned: Spawned) -> Finished {
-    let Spawned { ran: finished, took, ended } = spawned;
-    match (finished, timed.since.clone()) {
-        (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
-        (Ok(ran), Some(mark)) => {
-            Finished::Marking(Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended })
+    #[asks(spawn: Spawn)]
+    fn spawning(timed: Timed, limit: Stage, spawned: Spawned) -> Finished {
+        let Spawned { ran: finished, took, ended } = spawned;
+        match (finished, timed.since.clone()) {
+            (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
+            (Ok(ran), Some(mark)) => {
+                Finished::Marking(Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended })
+            }
+            (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
         }
-        (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
     }
-}
 
-#[asks(mark: Read)]
-fn marking(
-    file: File,
-    timed: Timed,
-    limit: Stage,
-    ran: Ran,
-    ended: Wall,
-    read: Result<Text, Refusal>,
-) -> Ended<Result<Answer, Failure>> {
-    let unmarked = || Failure::Unmarked(file.clone());
-    let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
-        let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
-        let seconds = first.parse::<f64>().map_err(|_unparsed| unmarked())?;
-        Wall::from_seconds(seconds).filter(|start| *start <= ended).ok_or_else(unmarked)
-    });
-    Ended(started.and_then(|start| timed.judged(&limit, &ran, Took::from(ended.since(start)))))
+    #[asks(mark: Read)]
+    fn marking(
+        file: &File,
+        timed: &Timed,
+        limit: &Stage,
+        ran: &Ran,
+        ended: Wall,
+        read: Result<Text, Refusal>,
+    ) -> Ended<Result<Answer, Failure>> {
+        let unmarked = || Failure::Unmarked(file.clone());
+        let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
+            let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
+            let seconds = first.parse::<f64>().map_err(|_unparsed| unmarked())?;
+            Wall::from_seconds(seconds).filter(|start| *start <= ended).ok_or_else(unmarked)
+        });
+        Ended(started.and_then(|start| timed.judged(limit, ran, Took::from(ended.since(start)))))
+    }
 }
 
 impl Unfinished<'_> {

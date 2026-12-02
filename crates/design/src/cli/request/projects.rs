@@ -49,8 +49,8 @@ impl Located {
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
 
-    pub fn transcripts(&self) -> &Place {
-        &self.transcripts
+    pub fn listing(&self) -> machine::List {
+        machine::List(self.transcripts.file())
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

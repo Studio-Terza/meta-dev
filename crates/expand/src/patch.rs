@@ -11,16 +11,27 @@ impl Patch {
     const UNNAMED: &'static str = "Patch derives on a struct of named fields";
     const MAP: &'static str = "BTreeMap";
 
-    fn keyed(written: &Type) -> Option<(&Type, &Type)> {
+    fn keyed(written: &Type) -> Option<Slot<'_>> {
         let Type::Path(path) = written else { return None };
         let last = path.path.segments.last().filter(|segment| segment.ident == Patch::MAP)?;
         let PathArguments::AngleBracketed(angled) = &last.arguments else { return None };
-        let mut types = angled.args.iter().filter_map(|argument| match argument {
-            GenericArgument::Type(argued) => Some(argued),
-            _ => None,
-        });
-        Some((types.next()?, types.next()?))
+        let types: Vec<&Type> = angled
+            .args
+            .iter()
+            .filter_map(|argument| match argument {
+                GenericArgument::Type(argued) => Some(argued),
+                _ => None,
+            })
+            .collect();
+        let [key, state] = types.as_slice() else { return None };
+        Some(Slot { key, state })
     }
+}
+
+#[derive(Debug)]
+struct Slot<'field> {
+    key: &'field Type,
+    state: &'field Type,
 }
 
 impl Expansion for Input<Patch> {
@@ -35,7 +46,7 @@ impl Expansion for Input<Patch> {
         let declared = fields.iter().map(|(field, written)| {
             Patch::keyed(written).map_or_else(
                 || quote!(#field: ::core::option::Option<#written>),
-                |(key, state)| quote!(#field: ::std::collections::BTreeMap<#key, ::core::option::Option<#state>>),
+                |Slot { key, state }| quote!(#field: ::std::collections::BTreeMap<#key, ::core::option::Option<#state>>),
             )
         });
         let between = fields.iter().map(|(field, written)| {

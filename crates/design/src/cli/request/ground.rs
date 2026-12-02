@@ -53,8 +53,8 @@ impl<'run> Ground<'run> {
         self.located.harness()
     }
 
-    pub fn transcripts(&self) -> &Place {
-        self.located.transcripts()
+    pub fn listing(&self) -> machine::List {
+        self.located.listing()
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

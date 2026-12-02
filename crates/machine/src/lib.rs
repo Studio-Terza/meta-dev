@@ -5,12 +5,16 @@ mod crew;
 mod ignored;
 mod keyed;
 mod state;
+mod statement;
+mod stored;
 
 pub use asked::{
-    Aged, Answered, Append, Asked, Commit, Fanned, Fetch, File, List, Lock, Make, Program, Read, ReadFrom, Reason,
-    Refusal, Request, Say, Spawn, Spawned, Stat, Statement, Tail, Unlock, Word, Write, Written,
+    Aged, Answered, Append, Asked, Fanned, File, List, Lock, Make, Program, Read, ReadFrom, Reason, Refusal, Request,
+    Say, Spawn, Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
 };
 pub use crew::{Crew, Stores, Unstored};
-pub use derive::{Edge, Keyed, Next, Patch, Request, asks};
+pub use derive::{Edge, Keyed, Next, Patch, Request, steps};
 pub use keyed::{Absent, Edge, Keyed, Patch};
-pub use state::{Driven, Ended, Played, State, Step, Tape};
+pub use state::{Boxed, Driven, Ended, Played, State, Step, Tape};
+pub use statement::{Commit, Statement};
+pub use stored::Fetch;

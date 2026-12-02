@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, asks};
+use machine::{Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, steps};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -59,6 +59,7 @@ impl Kills {
     }
 }
 
+#[steps]
 impl Gathered {
     fn following(self) -> Followed {
         let Gathered { kills, outcomes, ran } = self;
@@ -93,35 +94,35 @@ impl Gathered {
         let shards = if outcomes.is_empty() { kills.shards.into_iter().skip(1).collect() } else { kills.shards };
         Gathered { kills: Kills { shards, ..kills }, outcomes, ran }.following()
     }
-}
 
-#[asks(read: Read)]
-fn opening(file: File, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
-    let listed = read
-        .map_err(|said| Failure::Unreadable { path: file.clone(), said })
-        .and_then(|text| Shard::outcomes(file, &text));
-    match listed {
-        Ok(outcomes) => gathered.opened(outcomes),
-        Err(failure) => Followed::Ended(Ended(Err(failure))),
-    }
-}
-
-#[asks(read: Read)]
-fn logging(file: File, outcome: Outcome, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
-    match read {
-        Ok(text) => {
-            let Gathered { kills, outcomes, ran } = gathered;
-            let logged = ran.into_iter().chain([outcome.ran(&text)]).collect();
-            Gathered { kills, outcomes: Vec::new(), ran: logged }.opened(outcomes)
+    #[asks(read: Read)]
+    fn opening(file: File, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+        let listed = read
+            .map_err(|said| Failure::Unreadable { path: file.clone(), said })
+            .and_then(|text| Shard::outcomes(file, &text));
+        match listed {
+            Ok(outcomes) => gathered.opened(outcomes),
+            Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
-        Err(said) => Followed::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
     }
-}
 
-#[asks(write: Write)]
-fn reporting(file: File, summary: Shown, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-    let answered = written.map(|Written| Answer::new(ExitCode::SUCCESS).showing(summary));
-    Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
+    #[asks(read: Read)]
+    fn logging(file: File, outcome: Outcome, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+        match read {
+            Ok(text) => {
+                let Gathered { kills, outcomes, ran } = gathered;
+                let logged = ran.into_iter().chain([outcome.ran(&text)]).collect();
+                Gathered { kills, outcomes: Vec::new(), ran: logged }.opened(outcomes)
+            }
+            Err(said) => Followed::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
+        }
+    }
+
+    #[asks(write: Write)]
+    fn reporting(file: File, summary: Shown, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let answered = written.map(|Written| Answer::new(ExitCode::SUCCESS).showing(summary));
+        Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
+    }
 }
 
 impl Pipeline for KillMatrix {

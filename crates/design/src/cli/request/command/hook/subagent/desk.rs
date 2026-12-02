@@ -5,12 +5,12 @@ use design_messages::AgentId;
 use gh_ports::CommitSha;
 use git_ports::Changes;
 use invariants::Ignoring;
-use machine::{Commit, Driven, Edge, Ended, Next};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Next};
 use newtype::Wrapping;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
-use super::super::emit::{Applied, Applying, Emitted};
+use super::super::emit::{Applied, Applying, Emitted, Patched};
 use super::super::reply::Reply;
 use super::boundary::{At, FailedJob};
 use crate::cli::failure::Failure;
@@ -18,12 +18,21 @@ use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target, Title};
 use crate::{HookEvent, Outcome};
 
-pub(super) type Finished = Applying<Concluding>;
+#[derive(Next, Debug)]
+pub(super) enum Finished {
+    Applying(Applying<Concluding>),
+}
 
 #[derive(Next, Debug)]
 pub(super) enum Then<S: Driven<Ended = Result<Reply<'static>, Failure>>> {
-    Finished(Finished),
+    Finished(Boxed<Finished>),
     Next(S),
+}
+
+impl<S: Driven<Ended = Result<Reply<'static>, Failure>>> Then<S> {
+    pub(super) fn finished(finished: Finished) -> Then<S> {
+        Then::Finished(Boxed::new(finished))
+    }
 }
 
 #[derive(Edge, Debug)]
@@ -54,20 +63,22 @@ impl Desk<'_> {
         let from = self.ground.rendered(&self.directory);
         let patch = Queue::escalation(at.map(Target::from), escalation, &from);
         match self.queue() {
-            Some(place) => Emitted::new(Some((place, patch)), commits)
-                .applied(Concluding { reply: Ok(Reply::Pass(Outcome::Escalated)) }),
+            Some(file) => Desk::emitted(Some(Patched { file, patch }), Ok(Reply::Pass(Outcome::Escalated)), commits),
             None => Desk::finished(Err(Failure::Unplaced), commits),
         }
     }
 
     pub(super) fn cleared(&self, passed: &[Target], commits: Vec<Commit>) -> Finished {
-        let queue = self.queue().map(|place| (place, Queue::clearing(passed)));
-        Emitted::new(queue, commits)
-            .applied(Concluding { reply: Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop))) })
+        let queue = self.queue().map(|file| Patched { file, patch: Queue::clearing(passed) });
+        Desk::emitted(queue, Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop))), commits)
     }
 
     pub(super) fn finished(reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
-        Emitted::new(None, commits).applied(Concluding { reply })
+        Desk::emitted(None, reply, commits)
+    }
+
+    fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
+        Finished::Applying(Emitted::new(queue, commits).applied(Concluding { reply }))
     }
 
     fn queue(&self) -> Option<Place> {

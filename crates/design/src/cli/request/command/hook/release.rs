@@ -12,7 +12,7 @@ use file_ports::Text;
 use gh_ports::{Landed, PullLanded, PullNumber, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
-use machine::{Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, asks};
+use machine::{Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
@@ -32,7 +32,14 @@ struct Merging<'ground> {
     cwd: &'ground Given,
     pushed: Vec<Place>,
     ground: &'ground Ground<'ground>,
-    merged: Option<(PullNumber, Local, Result<Queue, Failure>)>,
+    merged: Option<Merged>,
+}
+
+#[derive(Debug)]
+struct Merged {
+    pull: PullNumber,
+    local: Local,
+    queue: Result<Queue, Failure>,
 }
 
 #[derive(Next, Debug)]
@@ -91,25 +98,10 @@ impl Hook for Used {
             }
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
                 let path = edited.file().clone();
-                Rereading { asks: (local, Read(ground.resolved(&path).file())), ground, path }.driven(tape)
+                Rereading { local, edited: Read(ground.resolved(&path).file()), ground, path }.driven(tape)
             }
         }
     }
-}
-
-#[asks(asks: (Read, Read))]
-fn rereading<'ground>(
-    ground: &'ground Ground<'ground>,
-    path: Given,
-    (local, read): (Result<Text, Refusal>, Result<Text, Refusal>),
-) -> Ended<Result<Reply<'static>, Failure>> {
-    Ended(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(read))) {
-        Some((typed, Err(read))) => {
-            let misread = Misread { typed, path: ground.rendered(&ground.resolved(&path)), read };
-            Reply::Block { reason: Shown::said(misread) }
-        }
-        Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
-    }))
 }
 
 impl fmt::Display for Misread {
@@ -124,24 +116,6 @@ impl fmt::Display for Misread {
     }
 }
 
-#[asks(local: Read)]
-fn opening<'ground>(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Queueing<'ground> {
-    let local = Local::heard(read);
-    let queue = local.queue.as_ref().map(|file| Read(merging.ground.resolved(file).file()));
-    Queueing { queue, merging, pull, local }
-}
-
-#[asks(queue: Option<Read>)]
-fn queueing<'ground>(
-    merging: Merging<'ground>,
-    pull: PullNumber,
-    local: Local,
-    read: Option<Result<Text, Refusal>>,
-) -> Pushing<Merging<'ground>> {
-    let queue = read.map_or(Ok(Queue::default()), Queue::heard);
-    Merging { merged: Some((pull, local, queue)), ..merging }.pushes()
-}
-
 impl<'ground> Merging<'ground> {
     fn pushes(self) -> Pushing<Merging<'ground>> {
         let pushed = self.pushed.clone();
@@ -153,13 +127,13 @@ impl<'ground> Merging<'ground> {
         let Respelled(pulls) = respelled;
         let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
         let directory = ground.resolved(cwd);
-        let Some((pull, local, queue)) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
+        let Some(Merged { pull, local, queue }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
         let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         let repository = checkout.clone().unwrap_or_else(|| directory.clone());
         let releasing = Releasing { ground, repository, directory, pull, local, queue };
         match checkout {
-            Some(repository) => {
-                Started::Viewing(Viewing { landed: PullLanded { pull, directory: repository.into_inner() }, releasing })
+            Some(main) => {
+                Started::Viewing(Viewing { landed: PullLanded { pull, directory: main.into_inner() }, releasing })
             }
             None => {
                 Started::Settling(releasing.settling(Landing::Unviewed(Holding::from(Held::NoCheckout)), Vec::new()))
@@ -170,7 +144,7 @@ impl<'ground> Merging<'ground> {
 
 impl<'ground> Releasing<'ground> {
     fn installing(self, released: Result<Released, Holding>) -> Begun<'ground> {
-        Installing::begun(self, released)
+        Installing::started(self, released)
     }
 
     fn held(self, held: Held, worktree: &Place) -> Begun<'ground> {
@@ -179,83 +153,121 @@ impl<'ground> Releasing<'ground> {
     }
 }
 
-#[asks(landed: PullLanded)]
-fn viewing<'ground>(releasing: Releasing<'ground>, viewed: Result<Landed, Unanswered<JsonFailure>>) -> Viewed<'ground> {
-    match viewed {
-        Ok(landed) => match landed.state() {
-            PullState::Merged => {
-                let worktrees = WorktreeList { directory: releasing.repository.inner().clone() };
-                Viewed::Locating(Locating { worktrees, releasing, landed })
+#[steps]
+impl<'ground> Merging<'ground> {
+    #[asks(local: Read, edited: Read)]
+    fn rereading(
+        ground: &'ground Ground<'ground>,
+        path: &Given,
+        local: Result<Text, Refusal>,
+        edited: Result<Text, Refusal>,
+    ) -> Ended<Result<Reply<'static>, Failure>> {
+        Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(edited))) {
+            Some((typed, Err(read))) => {
+                let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
+                Reply::Block { reason: Shown::said(misread) }
             }
-            PullState::Open | PullState::Closed => Viewed::Settling(releasing.settling(Landing::Unmerged, Vec::new())),
-        },
-        Err(_unviewed) => {
-            Viewed::Settling(releasing.settling(Landing::Unviewed(Holding::from(Held::Unviewed)), Vec::new()))
+            Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
+        }))
+    }
+
+    #[asks(local: Read)]
+    fn opening(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Queueing<'ground> {
+        let local = Local::heard(read);
+        let queue = local.queue.as_ref().map(|file| Read(merging.ground.resolved(file).file()));
+        Queueing { queue, merging, pull, local }
+    }
+
+    #[asks(queue: Option<Read>)]
+    fn queueing(
+        merging: Merging<'ground>,
+        pull: PullNumber,
+        local: Local,
+        read: Option<Result<Text, Refusal>>,
+    ) -> Pushing<Merging<'ground>> {
+        let queue = read.map_or(Ok(Queue::default()), Queue::heard);
+        Merging { merged: Some(Merged { pull, local, queue }), ..merging }.pushes()
+    }
+
+    #[asks(landed: PullLanded)]
+    fn viewing(releasing: Releasing<'ground>, viewed: Result<Landed, Unanswered<JsonFailure>>) -> Viewed<'ground> {
+        match viewed {
+            Ok(landed) => match landed.state() {
+                PullState::Merged => {
+                    let worktrees = WorktreeList { directory: releasing.repository.inner().clone() };
+                    Viewed::Locating(Locating { worktrees, releasing, landed })
+                }
+                PullState::Open | PullState::Closed => {
+                    Viewed::Settling(releasing.settling(Landing::Unmerged, Vec::new()))
+                }
+            },
+            Err(_unviewed) => {
+                Viewed::Settling(releasing.settling(Landing::Unviewed(Holding::from(Held::Unviewed)), Vec::new()))
+            }
         }
     }
-}
 
-#[asks(worktrees: WorktreeList)]
-fn locating<'ground>(
-    releasing: Releasing<'ground>,
-    landed: Landed,
-    answered: Result<Listing, Unanswered<Infallible>>,
-) -> Located<'ground> {
-    let ground = releasing.ground;
-    let found = answered.map(|listing| {
-        let listed = Listing::worktrees(&listing);
-        Checkout::found(&landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, ground)))
-    });
-    match found {
-        Ok(Some(checkout)) => {
-            let status = StatusShort { directory: checkout.place().inner().clone() };
-            Located::Inspecting(Inspecting { status, releasing, landed, checkout })
+    #[asks(worktrees: WorktreeList)]
+    fn locating(
+        releasing: Releasing<'ground>,
+        landed: Landed,
+        answered: Result<Listing, Unanswered<Infallible>>,
+    ) -> Located<'ground> {
+        let ground = releasing.ground;
+        let found = answered.map(|listing| {
+            let listed = Listing::worktrees(&listing);
+            Checkout::found(&landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, ground)))
+        });
+        match found {
+            Ok(Some(checkout)) => {
+                let status = StatusShort { directory: checkout.place().inner().clone() };
+                Located::Inspecting(Inspecting { status, releasing, landed, checkout })
+            }
+            Ok(None) => Located::Installing(releasing.installing(Ok(Released::Untouched))),
+            Err(_unlisted) => Located::Installing(releasing.installing(Err(Holding::from(Held::Unlisted)))),
         }
-        Ok(None) => Located::Installing(releasing.installing(Ok(Released::Untouched))),
-        Err(_unlisted) => Located::Installing(releasing.installing(Err(Holding::from(Held::Unlisted)))),
     }
-}
 
-#[asks(status: StatusShort)]
-fn inspecting<'ground>(
-    releasing: Releasing<'ground>,
-    landed: Landed,
-    checkout: Checkout,
-    status: Result<Changes, Unanswered<Infallible>>,
-) -> Inspected<'ground> {
-    let worktree = checkout.place().clone();
-    let kept = match status.map(Changes::dirty) {
-        Err(_unrun) => Some(Held::Unstatused),
-        Ok(Some(_changed)) => Some(Held::Dirty),
-        Ok(None) => checkout.pushed(&landed).map_or(Some(Held::Unpushed), |_pushed| None),
-    };
-    match kept {
-        Some(held) => Inspected::Installing(releasing.held(held, &worktree)),
-        None => {
+    #[asks(status: StatusShort)]
+    fn inspecting(
+        releasing: Releasing<'ground>,
+        landed: Landed,
+        checkout: &Checkout,
+        status: Result<Changes, Unanswered<Infallible>>,
+    ) -> Inspected<'ground> {
+        let worktree = checkout.place().clone();
+        let kept = match status.map(Changes::dirty) {
+            Err(_unrun) => Some(Held::Unstatused),
+            Ok(Some(_changed)) => Some(Held::Dirty),
+            Ok(None) => checkout.pushed(&landed).map_or(Some(Held::Unpushed), |_pushed| None),
+        };
+        if let Some(held) = kept {
+            Inspected::Installing(releasing.held(held, &worktree))
+        } else {
             let removal = WorktreeRemove::Here { directory: worktree.inner().clone() };
             Inspected::Removing(Removing { removal, releasing, landed, worktree })
         }
     }
-}
 
-#[asks(removal: WorktreeRemove)]
-fn removing<'ground>(
-    releasing: Releasing<'ground>,
-    landed: Landed,
-    worktree: Place,
-    removed: Option<Ran>,
-) -> Removed<'ground> {
-    match removed.and_then(Ran::printed) {
-        Some(_printed) => {
-            let deletion =
-                BranchDelete { branch: landed.branch().clone(), directory: releasing.repository.inner().clone() };
-            Removed::Deleting(Deleting { deletion, releasing })
+    #[asks(removal: WorktreeRemove)]
+    fn removing(
+        releasing: Releasing<'ground>,
+        landed: &Landed,
+        worktree: &Place,
+        removed: Option<Ran>,
+    ) -> Removed<'ground> {
+        match removed.and_then(Ran::printed) {
+            Some(_printed) => {
+                let deletion =
+                    BranchDelete { branch: landed.branch().clone(), directory: releasing.repository.inner().clone() };
+                Removed::Deleting(Deleting { deletion, releasing })
+            }
+            None => Removed::Installing(releasing.held(Held::Unremoved, worktree)),
         }
-        None => Removed::Installing(releasing.held(Held::Unremoved, &worktree)),
     }
-}
 
-#[asks(deletion: BranchDelete)]
-fn deleting<'ground>(releasing: Releasing<'ground>, _deleted: Option<Ran>) -> Begun<'ground> {
-    releasing.installing(Ok(Released::Removed))
+    #[asks(deletion: BranchDelete)]
+    fn deleting(releasing: Releasing<'ground>, _deleted: Option<Ran>) -> Begun<'ground> {
+        releasing.installing(Ok(Released::Removed))
+    }
 }

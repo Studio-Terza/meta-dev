@@ -22,8 +22,8 @@ impl Harness {
         let written = transcript.inner();
         let stem = written.file_stem();
         let slug = written.parent().and_then(Path::file_name);
-        let tasks = root.zip(slug).zip(stem).map(|((root, project), session)| {
-            root.joined(&Given::new([project, session, OsStr::new(Self::TASKS)].iter().collect()))
+        let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
+            harness.joined(&Given::new([project, session, OsStr::new(Self::TASKS)].iter().collect()))
         });
         let subagents = Place::new(written.with_extension("").join(Self::SUBAGENTS));
         tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()

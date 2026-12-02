@@ -1,17 +1,15 @@
-mod store;
-
 use std::path::PathBuf;
 use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
-use file_ports::{Bytes, Kind, Stamp, Text};
+use file_ports::{Bytes, Kind, Size, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
+use store_ports::Value;
 use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
 
-use store::{Cell, Value};
-pub use store::{Commit, Fetch, Statement};
+use crate::statement::{Cell, Statement};
 
 pub trait Request {
     type Answer;
@@ -27,8 +25,8 @@ pub enum Asked {
     Paused(Pause),
     Said(Shown),
     Read(File),
-    ReadFrom(File, u64),
-    Tailed(File, u64),
+    ReadFrom(File, Size),
+    Tailed(File, Size),
     Statted(File),
     Listed(File),
     Made(File),
@@ -47,12 +45,18 @@ pub enum Answered {
     Ran(Elapsed, Vec<Result<Ran, Refusal>>),
     Waited(Elapsed),
     Filed(Result<Bytes, Refusal>),
-    Tailed(Result<(Bytes, Aged), Refusal>),
+    Tailed(Result<Tailed, Refusal>),
     Kind(Kind),
     Listed(Result<Vec<File>, Refusal>),
     Rows(Result<Vec<Vec<Value>>, Refusal>),
     Committed(Result<store_ports::Written, Refusal>),
     All(Vec<Answered>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tailed {
+    pub bytes: Bytes,
+    pub aged: Aged,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,11 +113,14 @@ enum Recorded {
     Missing,
     Tailed { text: Recording, born: Minutes, touched: Minutes },
     Kind(Kinded),
-    Listed(Vec<PathBuf>),
+    Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
-    Committed(usize),
+    Committed(Changed),
     All(Vec<Answered>),
 }
+
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Changed(usize);
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -134,10 +141,10 @@ pub struct Fanned<R>(pub Vec<R>);
 pub struct Read(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadFrom(pub File, pub u64);
+pub struct ReadFrom(pub File, pub Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tail(pub File, pub u64);
+pub struct Tail(pub File, pub Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stat(pub File);
@@ -207,11 +214,22 @@ impl Answered {
         filed.clone()
     }
 
-    fn gathered(&self, asked: &[Asked], at: usize) -> Answered {
-        let Answered::All(each) = self else { return Answered::idle() };
-        let position = asked.iter().take(at).filter(|earlier| !earlier.idle()).count();
-        let idle = asked.get(at).is_none_or(Asked::idle);
-        each.get(position).filter(|_asked| !idle).cloned().unwrap_or_else(Answered::idle)
+    pub(crate) fn refused(&self) -> Refusal {
+        let Answered::Filed(Err(refused)) = self else { return Refusal::Unrecorded };
+        refused.clone()
+    }
+
+    #[must_use]
+    pub fn split(&self, asked: &[Asked]) -> Vec<Answered> {
+        let Answered::All(leaves) = self else { return vec![self.clone()] };
+        let split = asked.iter().scan(leaves.as_slice(), |rest, child| {
+            let width = if let Asked::All(each) = child { each.len() } else { 1 };
+            let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
+            *rest = left;
+            let Asked::All(_) = child else { return Some(taken.first().cloned().unwrap_or_else(Answered::idle)) };
+            Some(Answered::All(taken.to_vec()))
+        });
+        split.collect()
     }
 
     pub(crate) fn idle() -> Answered {
@@ -319,33 +337,9 @@ impl<R: Request> Request for Vec<R> {
 
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
         let asked: Vec<Asked> = self.iter().map(|request| request.asked(now)).collect();
-        self.iter().enumerate().map(|(at, request)| request.heard(&answered.gathered(&asked, at), now)).collect()
+        self.iter().zip(answered.split(&asked)).map(|(request, one)| request.heard(&one, now)).collect()
     }
 }
-
-macro_rules! gathered {
-    ($($request:ident $at:tt),+) => {
-        impl<$($request: Request),+> Request for ($($request,)+) {
-            type Answer = ($($request::Answer,)+);
-
-            fn asked(&self, now: Wall) -> Asked {
-                Asked::gathered(vec![$(self.$at.asked(now)),+])
-            }
-
-            fn heard(&self, answered: &Answered, now: Wall) -> Self::Answer {
-                let asked = [$(self.$at.asked(now)),+];
-                ($(self.$at.heard(&answered.gathered(&asked, $at), now),)+)
-            }
-        }
-    };
-}
-
-gathered!(A 0, B 1);
-gathered!(A 0, B 1, C 2);
-gathered!(A 0, B 1, C 2, D 3);
-gathered!(A 0, B 1, C 2, D 3, E 4);
-gathered!(A 0, B 1, C 2, D 3, E 4, F 5);
-gathered!(A 0, B 1, C 2, D 3, E 4, F 5, G 6);
 
 impl<R: Request> Request for Option<R> {
     type Answer = Option<R::Answer>;
@@ -361,29 +355,13 @@ impl<R: Request> Request for Option<R> {
 
 impl Asked {
     #[must_use]
-    pub fn idle(&self) -> bool {
-        match self {
-            Asked::All(each) => each.iter().all(Asked::idle),
-            Asked::Ran(_)
-            | Asked::Paused(_)
-            | Asked::Said(_)
-            | Asked::Read(_)
-            | Asked::ReadFrom(..)
-            | Asked::Tailed(..)
-            | Asked::Statted(_)
-            | Asked::Listed(_)
-            | Asked::Made(_)
-            | Asked::Wrote(..)
-            | Asked::Appended(..)
-            | Asked::Fetched(_)
-            | Asked::Committed(_)
-            | Asked::Locked(_)
-            | Asked::Unlocked(_) => false,
-        }
+    pub fn gathered(each: Vec<Asked>) -> Asked {
+        Asked::All(each.into_iter().flat_map(Asked::leaves).collect())
     }
 
-    fn gathered(each: Vec<Asked>) -> Asked {
-        Asked::All(each.into_iter().filter(|asked| !asked.idle()).collect())
+    fn leaves(self) -> Vec<Asked> {
+        let Asked::All(each) = self else { return vec![self] };
+        each
     }
 }
 
@@ -413,14 +391,14 @@ impl Request for ReadFrom {
 }
 
 impl Request for Tail {
-    type Answer = Result<(Bytes, Aged), Refusal>;
+    type Answer = Result<Tailed, Refusal>;
 
     fn asked(&self, _: Wall) -> Asked {
         Asked::Tailed(self.0.clone(), self.1)
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<(Bytes, Aged), Refusal> {
-        let Answered::Tailed(tailed) = answered else { return Err(Refusal::Unrecorded) };
+    fn heard(&self, answered: &Answered, _: Wall) -> Result<Tailed, Refusal> {
+        let Answered::Tailed(tailed) = answered else { return Err(answered.refused()) };
         tailed.clone()
     }
 }
@@ -446,7 +424,7 @@ impl Request for List {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Vec<File>, Refusal> {
-        let Answered::Listed(listed) = answered else { return Err(Refusal::Unrecorded) };
+        let Answered::Listed(listed) = answered else { return Err(answered.refused()) };
         listed.clone()
     }
 }
@@ -547,14 +525,17 @@ impl From<Recorded> for Answered {
             Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
             Recorded::Tailed { text, born, touched } => {
                 let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
-                Answered::Tailed(Ok((Bytes::new(text.0.into_bytes()), Aged::new(aged(born), aged(touched)))))
+                let bytes = Bytes::new(text.0.into_bytes());
+                Answered::Tailed(Ok(Tailed { bytes, aged: Aged::new(aged(born), aged(touched)) }))
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
-            Recorded::Listed(paths) => Answered::Listed(Ok(paths.into_iter().map(File).collect())),
+            Recorded::Listed(paths) => {
+                Answered::Listed(Ok(paths.into_iter().map(|path| File(PathBuf::from(path.0))).collect()))
+            }
             Recorded::Rows(rows) => {
                 Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
             }
-            Recorded::Committed(rows) => Answered::Committed(Ok(store_ports::Written::new(rows))),
+            Recorded::Committed(rows) => Answered::Committed(Ok(store_ports::Written::new(rows.0))),
             Recorded::All(each) => Answered::All(each),
         }
     }

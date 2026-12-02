@@ -7,7 +7,7 @@ use gh_ports::{
 };
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Driven, Edge, Next, asks};
+use machine::{Driven, Edge, Next, steps};
 use newtype::Wrapping;
 
 use super::super::cites::Cites;
@@ -93,54 +93,6 @@ where
     }
 }
 
-#[asks(viewed: CheckedOutPull)]
-pub fn describing<K: Edge<Respelled>>(
-    pushes: Pushes<K>,
-    place: Place,
-    viewed: Result<Described, Unanswered<JsonFailure>>,
-) -> Pushing<K>
-where
-    K::Next: Driven,
-{
-    match viewed.ignoring(Ignored::Unrespelled) {
-        Some(described) => {
-            let ahead = Compare::Ahead { head: described.head(), directory: place.inner().clone() };
-            Pushing::Respelling(Respelling { ahead, pushes, place, described })
-        }
-        None => pushes.next(),
-    }
-}
-
-#[asks(ahead: Compare)]
-pub fn respelling<K: Edge<Respelled>>(
-    pushes: Pushes<K>,
-    place: Place,
-    described: Described,
-    compared: Result<Compared, Unanswered<JsonFailure>>,
-) -> Pushing<K>
-where
-    K::Next: Driven,
-{
-    let read = compared.ignoring(Ignored::Unrespelled);
-    match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
-        Some(respelled) => {
-            let directory = place.inner().clone();
-            let edit = BodyEdit { pull: described.number(), body: respelled.into_inner(), directory };
-            Pushing::Spelling(Spelling { edit, pushes })
-        }
-        None => pushes.next(),
-    }
-}
-
-#[asks(edit: BodyEdit)]
-pub fn spelling<K: Edge<Respelled>>(edit: BodyEdit, pushes: Pushes<K>, _edited: Option<Ran>) -> Pushing<K>
-where
-    K::Next: Driven,
-{
-    let respelled = pushes.respelled.iter().copied().chain([edit.pull]).collect();
-    Pushes { respelled, ..pushes }.next()
-}
-
 impl<K: Edge<Vec<Followed>>> Opens<K>
 where
     K::Next: Driven,
@@ -178,70 +130,123 @@ where
     }
 }
 
-#[asks(pulls: OpenPulls)]
-pub fn listing<K: Edge<Vec<Followed>>>(
-    opens: Opens<K>,
-    listed: Result<Vec<Open>, Unanswered<JsonFailure>>,
-) -> Following<K>
-where
-    K::Next: Driven,
-{
-    let open = listed.ignoring(Ignored::Unfollowed).unwrap_or_default();
-    Opens { open, ..opens }.next()
-}
-
-#[asks(behind: Compare)]
-pub fn comparing<K: Edge<Vec<Followed>>>(
-    opens: Opens<K>,
-    pull: PullNumber,
-    compared: Result<Compared, Unanswered<JsonFailure>>,
-) -> Following<K>
-where
-    K::Next: Driven,
-{
-    match compared.ignoring(Ignored::Uncompared).and_then(Compared::behind) {
-        Some(_lacking) => {
-            let update = BranchUpdate { pull, directory: opens.place.inner().clone() };
-            Following::Updating(Updating { update, opens, pull })
-        }
-        None => opens.next(),
-    }
-}
-
-#[asks(update: BranchUpdate)]
-pub fn updating<K: Edge<Vec<Followed>>>(opens: Opens<K>, pull: PullNumber, ran: Option<Ran>) -> Following<K>
-where
-    K::Next: Driven,
-{
-    match ran.and_then(Ran::printed) {
-        Some(_updated) => {
-            Following::Unlabelling(Unlabelling { edit: opens.label(pull, Labelled::Removed), opens, pull })
-        }
-        None => opens.with(Followed::Behind(pull)),
-    }
-}
-
-#[asks(edit: LabelEdit)]
-pub fn unlabelling<K: Edge<Vec<Followed>>>(
-    opens: Opens<K>,
-    pull: PullNumber,
-    _unlabelled: Option<Ran>,
-) -> Relabelling<K>
-where
-    K::Next: Driven,
-{
-    Relabelling { edit: opens.label(pull, Labelled::Added), opens, pull }
-}
-
-#[asks(edit: LabelEdit)]
-pub fn relabelling<K: Edge<Vec<Followed>>>(opens: Opens<K>, pull: PullNumber, _labelled: Option<Ran>) -> Following<K>
-where
-    K::Next: Driven,
-{
-    opens.with(Followed::Updated(pull))
-}
-
+#[steps]
 impl Followed {
+    #[asks(viewed: CheckedOutPull)]
+    pub fn describing<K: Edge<Respelled>>(
+        pushes: Pushes<K>,
+        place: Place,
+        viewed: Result<Described, Unanswered<JsonFailure>>,
+    ) -> Pushing<K>
+    where
+        K::Next: Driven,
+    {
+        match viewed.ignoring(Ignored::Unrespelled) {
+            Some(described) => {
+                let ahead = Compare::Ahead { head: described.head(), directory: place.inner().clone() };
+                Pushing::Respelling(Respelling { ahead, pushes, place, described })
+            }
+            None => pushes.next(),
+        }
+    }
+
+    #[asks(ahead: Compare)]
+    pub fn respelling<K: Edge<Respelled>>(
+        pushes: Pushes<K>,
+        place: &Place,
+        described: &Described,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Pushing<K>
+    where
+        K::Next: Driven,
+    {
+        let read = compared.ignoring(Ignored::Unrespelled);
+        match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
+            Some(respelled) => {
+                let directory = place.inner().clone();
+                let edit = BodyEdit { pull: described.number(), body: respelled.into_inner(), directory };
+                Pushing::Spelling(Spelling { edit, pushes })
+            }
+            None => pushes.next(),
+        }
+    }
+
+    #[asks(edit: BodyEdit)]
+    pub fn spelling<K: Edge<Respelled>>(edit: &BodyEdit, pushes: Pushes<K>, _edited: Option<Ran>) -> Pushing<K>
+    where
+        K::Next: Driven,
+    {
+        let respelled = pushes.respelled.iter().copied().chain([edit.pull]).collect();
+        Pushes { respelled, ..pushes }.next()
+    }
+
+    #[asks(pulls: OpenPulls)]
+    pub fn listing<K: Edge<Vec<Followed>>>(
+        opens: Opens<K>,
+        listed: Result<Vec<Open>, Unanswered<JsonFailure>>,
+    ) -> Following<K>
+    where
+        K::Next: Driven,
+    {
+        let open = listed.ignoring(Ignored::Unfollowed).unwrap_or_default();
+        Opens { open, ..opens }.next()
+    }
+
+    #[asks(behind: Compare)]
+    pub fn comparing<K: Edge<Vec<Followed>>>(
+        opens: Opens<K>,
+        pull: PullNumber,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Following<K>
+    where
+        K::Next: Driven,
+    {
+        match compared.ignoring(Ignored::Uncompared).and_then(Compared::behind) {
+            Some(_lacking) => {
+                let update = BranchUpdate { pull, directory: opens.place.inner().clone() };
+                Following::Updating(Updating { update, opens, pull })
+            }
+            None => opens.next(),
+        }
+    }
+
+    #[asks(update: BranchUpdate)]
+    pub fn updating<K: Edge<Vec<Followed>>>(opens: Opens<K>, pull: PullNumber, ran: Option<Ran>) -> Following<K>
+    where
+        K::Next: Driven,
+    {
+        match ran.and_then(Ran::printed) {
+            Some(_updated) => {
+                Following::Unlabelling(Unlabelling { edit: opens.label(pull, Labelled::Removed), opens, pull })
+            }
+            None => opens.with(Followed::Behind(pull)),
+        }
+    }
+
+    #[asks(edit: LabelEdit)]
+    pub fn unlabelling<K: Edge<Vec<Followed>>>(
+        opens: Opens<K>,
+        pull: PullNumber,
+        _unlabelled: Option<Ran>,
+    ) -> Relabelling<K>
+    where
+        K::Next: Driven,
+    {
+        Relabelling { edit: opens.label(pull, Labelled::Added), opens, followed: Followed::Updated(pull) }
+    }
+
+    #[asks(edit: LabelEdit)]
+    pub fn relabelling<K: Edge<Vec<Followed>>>(
+        opens: Opens<K>,
+        followed: Followed,
+        _labelled: Option<Ran>,
+    ) -> Following<K>
+    where
+        K::Next: Driven,
+    {
+        opens.with(followed)
+    }
+
     pub fn pull(self) -> PullNumber {
         match self {
             Followed::Updated(pull) | Followed::Behind(pull) => pull,

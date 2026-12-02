@@ -11,9 +11,9 @@ use timer_ports::{Timeout, Wall};
 
 use super::Ground;
 use super::persistence::Persistence;
-use crate::HookEvent;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
+use crate::{HookEvent, Outcome};
 use hook::Hooked;
 pub use ingest::Ingest;
 use ingest::Told;
@@ -77,7 +77,7 @@ impl Command {
         tape: Tape<'_>,
     ) -> Played<Result<Uttered, Failure>> {
         match self {
-            Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told).driven(tape),
+            Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
         }

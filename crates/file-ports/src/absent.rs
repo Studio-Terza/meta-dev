@@ -2,7 +2,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{
+    Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text, Trailing,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -26,7 +28,7 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn tail(&self, _path: &Path, _length: u64) -> Result<(Bytes, Stamps), FileFailure> {
+    fn tail(&self, _path: &Path, _length: u64) -> Result<Trailing, FileFailure> {
         Err(Self::missing())
     }
 

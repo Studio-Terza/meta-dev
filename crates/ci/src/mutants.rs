@@ -11,7 +11,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, asks};
+use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, steps};
 use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 
@@ -101,6 +101,7 @@ struct Planned<'plan> {
     shards: Shards,
 }
 
+#[steps]
 impl Plan {
     const PER_SHARD: usize = 120;
 
@@ -137,47 +138,49 @@ impl Plan {
         let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan);
         Ok(Selection { names, output, answer })
     }
-}
 
-#[asks(read: Read)]
-fn gathering(
-    file: File,
-    plan: Plan,
-    read_so_far: Vec<Result<Text, Failure>>,
-    answered: Result<Text, Refusal>,
-) -> Gathered {
-    let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
-    let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
-    let following = plan.inputs().get(texts.len()).map(|next| (*next).clone());
-    match following {
-        Some(next) => Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, plan, read_so_far: texts }),
-        None => match Plan::selection(texts) {
-            Ok(Selection { names, output, answer }) => {
-                let write = Write(plan.unselected.asked(), names);
-                let append = Append(plan.output.asked(), output);
-                Gathered::Writing(Writing { write, append, plan, answer })
+    #[asks(read: Read)]
+    fn gathering(
+        file: File,
+        plan: Plan,
+        read_so_far: Vec<Result<Text, Failure>>,
+        answered: Result<Text, Refusal>,
+    ) -> Gathered {
+        let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
+        let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
+        let following = plan.inputs().get(texts.len()).map(|next| (*next).clone());
+        match following {
+            Some(next) => {
+                Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, plan, read_so_far: texts })
             }
-            Err(failure) => Gathered::Ended(Ended(Err(failure))),
-        },
+            None => match Plan::selection(texts) {
+                Ok(Selection { names, output, answer }) => {
+                    let write = Write(plan.unselected.asked(), names);
+                    let append = Append(plan.output.asked(), output);
+                    Gathered::Writing(Writing { write, append, plan, answer })
+                }
+                Err(failure) => Gathered::Ended(Ended(Err(failure))),
+            },
+        }
     }
-}
 
-#[asks(write: Write)]
-fn writing(
-    append: Append,
-    plan: Plan,
-    answer: Answer,
-    written: Result<Written, Refusal>,
-) -> Step<Appending, Result<Answer, Failure>> {
-    match written {
-        Ok(Written) => Step::Next(Appending { append, plan, answer }),
-        Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
+    #[asks(write: Write)]
+    fn writing(
+        append: Append,
+        plan: Plan,
+        answer: Answer,
+        written: Result<Written, Refusal>,
+    ) -> Step<Appending, Result<Answer, Failure>> {
+        match written {
+            Ok(Written) => Step::Next(Appending { append, plan, answer }),
+            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
+        }
     }
-}
 
-#[asks(append: Append)]
-fn appending(plan: Plan, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-    Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
+    #[asks(append: Append)]
+    fn appending(plan: Plan, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
+    }
 }
 
 impl Listed {

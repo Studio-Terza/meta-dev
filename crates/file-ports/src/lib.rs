@@ -20,5 +20,5 @@ pub use files::Files;
 pub use kind::Kind;
 pub use locked::{LockFailure, Locked, Unlocked};
 pub use size::Size;
-pub use stamps::{Stamp, Stamps};
+pub use stamps::{Stamp, Stamps, Trailing};
 pub use text::Text;

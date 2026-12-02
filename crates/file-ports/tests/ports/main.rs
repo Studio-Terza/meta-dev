@@ -233,8 +233,9 @@ fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Re
     let scratch = tempfile::tempdir()?;
     let path = scratch.path().join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails = [3, 10, 16].map(|length| Disk.tail(&path, length).map(|(bytes, _stamps)| bytes).ok());
-    let (_bytes, stamps) = Disk.tail(&path, 0)?;
+    let tails =
+        [3, 10, 16].map(|length| Disk.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
+    let stamps = Disk.tail(&path, 0)?.stamps;
     let absent = Checks::named(&Disk.tail(&scratch.path().join("absent.txt"), 1));
     Passed::all([
         Passed::equal(

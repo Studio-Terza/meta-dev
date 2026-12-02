@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said as History};
 use invariants::Ignoring;
 use json_ports::{Fields, Lenient};
-use machine::{Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, Tape, Written, asks};
+use machine::{Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, Tape, Written, steps};
 use transcript_ports::Body;
 
 use super::super::Ground;
@@ -61,11 +61,13 @@ impl Brief {
     }
 }
 
+#[steps]
 impl<'brief> Rewriting<'brief> {
     fn ingested(self, ingested: Result<Tally, Failure>) -> Ingested<'brief> {
         match ingested {
             Ok(_tally) => Ingested::Gathering(Gathering {
-                asks: (Make(self.scratch.file()), Fetch(OwnerHistory)),
+                scratch: Make(self.scratch.file()),
+                owners: Fetch(OwnerHistory),
                 rewriting: self,
             }),
             Err(failure) => Ingested::Ended(Ended(Err(failure))),
@@ -78,20 +80,21 @@ impl<'brief> Rewriting<'brief> {
             Reply::Rewrite { input: Told::new(said, &self.brief.rest) }
         })))
     }
-}
 
-#[asks(asks: (Make, Fetch<OwnerHistory>))]
-fn gathering<'brief>(
-    rewriting: Rewriting<'brief>,
-    (made, history): (Result<Written, Refusal>, Result<Vec<History>, Refusal>),
-) -> Search<Rewriting<'brief>> {
-    match (made, history.ignoring(Ignored::Unanswered)) {
-        (Err(refused), _history) => Search::Found(Ended(Err(Failure::Refused(refused)))),
-        (Ok(_made), Some(history)) => {
-            let scratch = rewriting.scratch.clone();
-            Answers::searched(&scratch, rewriting.body, Moment::Briefing, &history, rewriting)
+    #[asks(scratch: Make, owners: Fetch<OwnerHistory>)]
+    fn gathering(
+        rewriting: Rewriting<'brief>,
+        made: Result<Written, Refusal>,
+        owners: Result<Vec<History>, Refusal>,
+    ) -> Search<Rewriting<'brief>> {
+        match (made, owners.ignoring(Ignored::Unanswered)) {
+            (Err(refused), _history) => Search::Found(Ended(Err(Failure::Refused(refused)))),
+            (Ok(_made), Some(history)) => {
+                let scratch = rewriting.scratch.clone();
+                Answers::searched(&scratch, rewriting.body, Moment::Briefing, &history, rewriting)
+            }
+            (Ok(_made), None) => Search::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
         }
-        (Ok(_made), None) => Search::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
     }
 }
 

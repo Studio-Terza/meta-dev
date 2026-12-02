@@ -23,7 +23,7 @@ pub fn derive_keyed(input: TokenStream) -> TokenStream {
 }
 
 #[proc_macro_attribute]
-pub fn asks(attributes: TokenStream, item: TokenStream) -> TokenStream {
+pub fn steps(attributes: TokenStream, item: TokenStream) -> TokenStream {
     expand::step::Step::expanded(attributes.into(), item.into()).into()
 }
 

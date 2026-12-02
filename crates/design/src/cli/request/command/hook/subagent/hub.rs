@@ -15,7 +15,7 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Commit, Fetch, Next, Read, Refusal, asks};
+use machine::{Commit, Fetch, Next, Read, Refusal, steps};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::cites::Cites;
@@ -134,82 +134,6 @@ impl<'ground> Citing<'ground> {
     }
 }
 
-#[asks(compare: Compare)]
-pub(super) fn citing<'ground>(
-    opening: Opening<'ground>,
-    compared: Result<Compared, Unanswered<JsonFailure>>,
-) -> Then<Titling<'ground>> {
-    let cites = match compared.map(Compared::messages) {
-        Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
-        Err(_unread) => Err(UnreadStep::Commits),
-    };
-    let titling = cites.and_then(|read| {
-        let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
-        let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
-        let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
-        Ok((spec, Body(read), detail))
-    });
-    match titling {
-        Ok((spec, body, detail)) => Then::Next(Titling { spec, opening, body, detail }),
-        Err(step) => Then::Finished(opening.unread(step)),
-    }
-}
-
-#[asks(spec: Read)]
-pub(super) fn titling<'ground>(
-    opening: Opening<'ground>,
-    body: Body,
-    detail: Detail,
-    read: Result<Text, Refusal>,
-) -> Then<Creating<'ground>> {
-    match read.ignoring(Ignored::Untitled).and_then(|spec| detail.titled(&spec)) {
-        Some(title) => {
-            let create = PullCreate {
-                branch: opening.branched.branch().clone(),
-                title: title.to_string(),
-                body: body.to_string(),
-                directory: opening.checkout.inner().clone(),
-            };
-            Then::Next(Creating { create, opening })
-        }
-        None => Then::Finished(opening.unread(UnreadStep::Detail)),
-    }
-}
-
-impl Opening<'_> {
-    fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step), Vec::new())
-    }
-}
-
-#[asks(create: PullCreate)]
-pub(super) fn creating<'ground>(opening: Opening<'ground>, created: Option<Ran>) -> Then<Numbering<'ground>> {
-    match created.and_then(Ran::printed) {
-        Some(_printed) => {
-            let pull =
-                BranchPull { branch: opening.branched.branch().clone(), directory: opening.checkout.inner().clone() };
-            Then::Next(Numbering { pull, opening })
-        }
-        None => Then::Finished(opening.unread(UnreadStep::Open)),
-    }
-}
-
-#[asks(pull: BranchPull)]
-pub(super) fn numbering<'ground>(
-    opening: Opening<'ground>,
-    answered: Result<Opened, Unanswered<JsonFailure>>,
-) -> Then<Checking<'ground>> {
-    match answered {
-        Ok(opened) => {
-            let Opening { desk, checkout, branched } = opening;
-            let pushed = Pushed::new(Opened::pull(opened), branched.head());
-            let passed = vec![Target::from(&pushed), Target::from(&branched)];
-            Then::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
-        }
-        Err(_unread) => Then::Finished(opening.unread(UnreadStep::Open)),
-    }
-}
-
 impl<'ground> Watched<'ground> {
     const WATCH: Timeout = Timeout::new(20 * 60);
     const POLL: Pause = Pause::new(10);
@@ -275,7 +199,7 @@ impl<'ground> Watched<'ground> {
     }
 
     fn concluded(self, ending: Ending, failing: Option<Failing>) -> Concluded<'ground> {
-        let failed = |failing: Option<Failing>| failing.into_iter().map(Commit::of);
+        let failed = |recorded: Option<Failing>| recorded.into_iter().map(Commit::of);
         match ending {
             Ending::Stop => {
                 let reported =
@@ -318,177 +242,255 @@ impl<'ground> Checking<'ground> {
         let failed = Fetch(FailedBefore::new(pushed.pull(), pushed.head()));
         let merging = PullMerging { pull: pushed.pull(), directory: checkout.inner().clone() };
         let watched = Watched { desk, checkout, branch, pushed, passed, before: Vec::new() };
-        Checking { asks: (failed, merging), watched }
+        Checking { failed, merging, unread: watched }
     }
 }
 
-#[asks(asks: (Fetch<FailedBefore>, PullMerging))]
-pub(super) fn checking<'ground>(
-    watched: Watched<'ground>,
-    (failed, merging): (Result<Vec<CheckName>, Refusal>, Result<Merging, Unanswered<JsonFailure>>),
-) -> Merged<'ground> {
-    let watched = Watched { before: failed.ignoring(Ignored::Unremembered).unwrap_or_default(), ..watched };
-    match merging.map(Merging::merge) {
-        Ok(Merge::Stale) => {
-            let compare = Compare::Behind { head: watched.pushed.head(), directory: watched.checkout.inner().clone() };
-            Merged::Lacking(Lacking { compare, watched })
+#[steps]
+impl<'ground> Opening<'ground> {
+    fn unread(&self, step: UnreadStep) -> Finished {
+        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step), Vec::new())
+    }
+
+    #[asks(compare: Compare)]
+    pub(super) fn citing(
+        opening: Opening<'ground>,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Then<Titling<'ground>> {
+        let cites = match compared.map(Compared::messages) {
+            Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
+            Err(_unread) => Err(UnreadStep::Commits),
+        };
+        let titling = cites.and_then(|read| {
+            let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
+            let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
+            let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
+            Ok((spec, Body(read), detail))
+        });
+        match titling {
+            Ok((spec, body, detail)) => Then::Next(Titling { spec, opening, body, detail }),
+            Err(step) => Then::finished(opening.unread(step)),
         }
-        Ok(Merge::Current) => Merged::Gating(Gating { checks: watched.listed(), watched }),
-        Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),
     }
-}
 
-#[asks(compare: Compare)]
-pub(super) fn lacking<'ground>(
-    watched: Watched<'ground>,
-    compared: Result<Compared, Unanswered<JsonFailure>>,
-) -> Concluded<'ground> {
-    let lacking = compared
-        .ignoring(Ignored::Unlacked)
-        .map_or_default(|read| read.messages().iter().map(|message| First::from(message).title()).collect());
-    watched.concluded(Ending::MergeMain { lacking }, None)
-}
-
-#[asks(checks: ChecksList)]
-pub(super) fn gating<'ground>(
-    watched: Watched<'ground>,
-    listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
-) -> Gated<'ground> {
-    let checks = listed.ignoring(Ignored::Unlisted).unwrap_or_default();
-    if Verdict::started(&checks).is_some() {
-        Gated::Polling(watched.polling())
-    } else {
-        let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.inner().clone() };
-        Gated::Superseding(Superseding { runs, watched })
-    }
-}
-
-#[asks(runs: MutantsRuns)]
-pub(super) fn superseding<'ground>(
-    watched: Watched<'ground>,
-    listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>,
-) -> Cancelled<'ground> {
-    let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
-    let cancels: Vec<RunCancel> =
-        runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), watched.checkout.inner())).collect();
-    watched.cancelling(&cancels)
-}
-
-#[asks(cancel: RunCancel)]
-pub(super) fn cancelling<'ground>(
-    rest: Vec<RunCancel>,
-    watched: Watched<'ground>,
-    _cancelled: Option<Ran>,
-) -> Cancelled<'ground> {
-    watched.cancelling(&rest)
-}
-
-#[asks(edit: LabelEdit)]
-pub(super) fn unlabelling<'ground>(watched: Watched<'ground>, _unlabelled: Option<Ran>) -> Labelling<'ground> {
-    Labelling { edit: watched.labelled(Labelled::Added), watched }
-}
-
-#[asks(edit: LabelEdit)]
-pub(super) fn labelling<'ground>(watched: Watched<'ground>, labelled: Option<Ran>) -> Then<Polling<'ground>> {
-    match labelled.and_then(Ran::printed) {
-        Some(_printed) => Then::Next(watched.polling()),
-        None => Then::Finished(watched.unread(UnreadStep::Label)),
-    }
-}
-
-#[asks(checks: ChecksList)]
-pub(super) fn polling<'ground>(
-    watched: Watched<'ground>,
-    deadline: Deadline,
-    listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
-) -> Polled<'ground> {
-    let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
-    match read {
-        Ok(Some(verdict)) => {
-            let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
-            Polled::Holding(Holding { head, watched, verdict })
+    #[asks(spec: Read)]
+    pub(super) fn titling(
+        opening: Opening<'ground>,
+        body: &Body,
+        detail: &Detail,
+        read: Result<Text, Refusal>,
+    ) -> Then<Creating<'ground>> {
+        match read.ignoring(Ignored::Untitled).and_then(|spec| detail.titled(&spec)) {
+            Some(title) => {
+                let create = PullCreate {
+                    branch: opening.branched.branch().clone(),
+                    title: title.to_string(),
+                    body: body.to_string(),
+                    directory: opening.checkout.inner().clone(),
+                };
+                Then::Next(Creating { create, opening })
+            }
+            None => Then::finished(opening.unread(UnreadStep::Detail)),
         }
-        Ok(None) => {
-            let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
-            Polled::Watching(Watching { watch, watched, deadline })
+    }
+
+    #[asks(create: PullCreate)]
+    pub(super) fn creating(opening: Opening<'ground>, created: Option<Ran>) -> Then<Numbering<'ground>> {
+        match created.and_then(Ran::printed) {
+            Some(_printed) => {
+                let pull = BranchPull {
+                    branch: opening.branched.branch().clone(),
+                    directory: opening.checkout.inner().clone(),
+                };
+                Then::Next(Numbering { pull, opening })
+            }
+            None => Then::finished(opening.unread(UnreadStep::Open)),
         }
-        Err(step) => Polled::Finished(watched.unread(step)),
     }
-}
 
-#[asks(head: PullHead)]
-pub(super) fn holding<'ground>(
-    watched: Watched<'ground>,
-    verdict: Verdict,
-    viewed: Result<Head, Unanswered<JsonFailure>>,
-) -> Held<'ground> {
-    match viewed.map(Head::head) {
-        Ok(held) if held == watched.pushed.head() => Held::Judged(watched.judged(verdict)),
-        Ok(moved) => Held::Finished(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved)))),
-        Err(_unread) => Held::Finished(watched.unread(UnreadStep::Head)),
-    }
-}
-
-#[asks(watch: ChecksWatch)]
-pub(super) fn watching<'ground>(
-    watched: Watched<'ground>,
-    deadline: Deadline,
-    _watched: Option<Ran>,
-) -> Pausing<'ground> {
-    Pausing { pause: Watched::POLL, watched, deadline }
-}
-
-#[asks(pause: Pause)]
-pub(super) fn pausing<'ground>(watched: Watched<'ground>, deadline: Deadline, now: Wall) -> Then<Polling<'ground>> {
-    match deadline.due(now) {
-        Due::Pending => Then::Next(Polling { checks: watched.listed(), watched, deadline }),
-        Due::Passed => Then::Finished(watched.unread(UnreadStep::Overdue)),
-    }
-}
-
-#[asks(runs: RunList)]
-pub(super) fn running<'ground>(
-    watched: Watched<'ground>,
-    failing: Failing,
-    listed: Result<Vec<Run>, Unanswered<JsonFailure>>,
-) -> Attempts<'ground> {
-    match listed {
-        Ok(runs) => {
-            let attempts: Vec<RunAttempt> = runs.iter().flat_map(|run| run.earlier(watched.checkout.inner())).collect();
-            watched.attempts(&attempts, failing)
+    #[asks(pull: BranchPull)]
+    pub(super) fn numbering(
+        opening: Opening<'ground>,
+        answered: Result<Opened, Unanswered<JsonFailure>>,
+    ) -> Then<Checking<'ground>> {
+        match answered {
+            Ok(opened) => {
+                let Opening { desk, checkout, branched } = opening;
+                let pushed = Pushed::new(Opened::pull(opened), branched.head());
+                let passed = vec![Target::from(&pushed), Target::from(&branched)];
+                Then::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
+            }
+            Err(_unread) => Then::finished(opening.unread(UnreadStep::Open)),
         }
-        Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Runs)),
     }
-}
 
-#[asks(attempt: RunAttempt)]
-pub(super) fn attempting<'ground>(
-    rest: Vec<RunAttempt>,
-    watched: Watched<'ground>,
-    failing: Failing,
-    attempted: Result<Attempted, Unanswered<JsonFailure>>,
-) -> Attempts<'ground> {
-    match attempted.map(Attempted::gated) {
-        Ok(Some(gate)) => {
-            Attempts::Concluded(watched.concluded(Ending::Escalate(Escalation::GatedRerun(gate)), Some(failing)))
+    #[asks(failed: Fetch<FailedBefore>, merging: PullMerging)]
+    pub(super) fn checking(
+        unread: Watched<'ground>,
+        failed: Result<Vec<CheckName>, Refusal>,
+        merging: Result<Merging, Unanswered<JsonFailure>>,
+    ) -> Merged<'ground> {
+        let watched = Watched { before: failed.ignoring(Ignored::Unremembered).unwrap_or_default(), ..unread };
+        match merging.map(Merging::merge) {
+            Ok(Merge::Stale) => {
+                let compare =
+                    Compare::Behind { head: watched.pushed.head(), directory: watched.checkout.inner().clone() };
+                Merged::Lacking(Lacking { compare, watched })
+            }
+            Ok(Merge::Current) => Merged::Gating(Gating { checks: watched.listed(), watched }),
+            Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),
         }
-        Ok(None) => watched.attempts(&rest, failing),
-        Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Attempt)),
     }
-}
 
-#[asks(log: JobLog)]
-pub(super) fn logging<'ground>(
-    jobs: Vec<FailedJob>,
-    excerpts: Vec<Excerpt>,
-    watched: Watched<'ground>,
-    failing: Option<Failing>,
-    ran: Option<Ran>,
-) -> Concluded<'ground> {
-    let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::UNLOGGED.to_owned()));
-    let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
-    let excerpted = current.map(|failed| Excerpt::excerpted(failed, &log));
-    watched.logging(rest, excerpts.into_iter().chain(excerpted).collect(), failing)
+    #[asks(compare: Compare)]
+    pub(super) fn lacking(
+        watched: Watched<'ground>,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Concluded<'ground> {
+        let lacking = compared
+            .ignoring(Ignored::Unlacked)
+            .map_or_default(|read| read.messages().iter().map(|message| First::from(message).title()).collect());
+        watched.concluded(Ending::MergeMain { lacking }, None)
+    }
+
+    #[asks(checks: ChecksList)]
+    pub(super) fn gating(
+        watched: Watched<'ground>,
+        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
+    ) -> Gated<'ground> {
+        let checks = listed.ignoring(Ignored::Unlisted).unwrap_or_default();
+        if Verdict::started(&checks).is_some() {
+            Gated::Polling(watched.polling())
+        } else {
+            let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.inner().clone() };
+            Gated::Superseding(Superseding { runs, watched })
+        }
+    }
+
+    #[asks(runs: MutantsRuns)]
+    pub(super) fn superseding(
+        watched: Watched<'ground>,
+        listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>,
+    ) -> Cancelled<'ground> {
+        let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
+        let cancels: Vec<RunCancel> =
+            runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), watched.checkout.inner())).collect();
+        watched.cancelling(&cancels)
+    }
+
+    #[asks(cancel: RunCancel)]
+    pub(super) fn cancelling(
+        rest: &[RunCancel],
+        watched: Watched<'ground>,
+        _cancelled: Option<Ran>,
+    ) -> Cancelled<'ground> {
+        watched.cancelling(rest)
+    }
+
+    #[asks(edit: LabelEdit)]
+    pub(super) fn unlabelling(watched: Watched<'ground>, _unlabelled: Option<Ran>) -> Labelling<'ground> {
+        Labelling { edit: watched.labelled(Labelled::Added), watched }
+    }
+
+    #[asks(edit: LabelEdit)]
+    pub(super) fn labelling(watched: Watched<'ground>, labelled: Option<Ran>) -> Then<Polling<'ground>> {
+        match labelled.and_then(Ran::printed) {
+            Some(_printed) => Then::Next(watched.polling()),
+            None => Then::finished(watched.unread(UnreadStep::Label)),
+        }
+    }
+
+    #[asks(checks: ChecksList)]
+    pub(super) fn polling(
+        watched: Watched<'ground>,
+        deadline: Deadline,
+        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
+    ) -> Polled<'ground> {
+        let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
+        match read {
+            Ok(Some(verdict)) => {
+                let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
+                Polled::Holding(Holding { head, watched, verdict })
+            }
+            Ok(None) => {
+                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
+                Polled::Watching(Watching { watch, watched, deadline })
+            }
+            Err(step) => Polled::Finished(watched.unread(step)),
+        }
+    }
+
+    #[asks(head: PullHead)]
+    pub(super) fn holding(
+        watched: Watched<'ground>,
+        verdict: Verdict,
+        viewed: Result<Head, Unanswered<JsonFailure>>,
+    ) -> Held<'ground> {
+        match viewed.map(Head::head) {
+            Ok(held) if held == watched.pushed.head() => Held::Judged(watched.judged(verdict)),
+            Ok(moved) => Held::Finished(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved)))),
+            Err(_unread) => Held::Finished(watched.unread(UnreadStep::Head)),
+        }
+    }
+
+    #[asks(watch: ChecksWatch)]
+    pub(super) fn watching(watched: Watched<'ground>, deadline: Deadline, _ran: Option<Ran>) -> Pausing<'ground> {
+        Pausing { pause: Watched::POLL, watched, deadline }
+    }
+
+    #[asks(pause: Pause)]
+    pub(super) fn pausing(watched: Watched<'ground>, deadline: Deadline, now: Wall) -> Then<Polling<'ground>> {
+        match deadline.due(now) {
+            Due::Pending => Then::Next(Polling { checks: watched.listed(), watched, deadline }),
+            Due::Passed => Then::finished(watched.unread(UnreadStep::Overdue)),
+        }
+    }
+
+    #[asks(runs: RunList)]
+    pub(super) fn running(
+        watched: Watched<'ground>,
+        failing: Failing,
+        listed: Result<Vec<Run>, Unanswered<JsonFailure>>,
+    ) -> Attempts<'ground> {
+        match listed {
+            Ok(runs) => {
+                let attempts: Vec<RunAttempt> =
+                    runs.iter().flat_map(|run| run.earlier(watched.checkout.inner())).collect();
+                watched.attempts(&attempts, failing)
+            }
+            Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Runs)),
+        }
+    }
+
+    #[asks(attempt: RunAttempt)]
+    pub(super) fn attempting(
+        rest: &[RunAttempt],
+        watched: Watched<'ground>,
+        failing: Failing,
+        attempted: Result<Attempted, Unanswered<JsonFailure>>,
+    ) -> Attempts<'ground> {
+        match attempted.map(Attempted::gated) {
+            Ok(Some(gate)) => {
+                Attempts::Concluded(watched.concluded(Ending::Escalate(Escalation::GatedRerun(gate)), Some(failing)))
+            }
+            Ok(None) => watched.attempts(rest, failing),
+            Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Attempt)),
+        }
+    }
+
+    #[asks(log: JobLog)]
+    pub(super) fn logging(
+        jobs: &[FailedJob],
+        excerpts: Vec<Excerpt>,
+        watched: Watched<'ground>,
+        failing: Option<Failing>,
+        ran: Option<Ran>,
+    ) -> Concluded<'ground> {
+        let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::UNLOGGED.to_owned()));
+        let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
+        let excerpted = current.map(|failed| Excerpt::excerpted(failed, &log));
+        watched.logging(rest, excerpts.into_iter().chain(excerpted).collect(), failing)
+    }
 }
 
 impl Verdict {

@@ -6,7 +6,9 @@ use std::time::SystemTime;
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{
+    Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text, Trailing,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
@@ -28,10 +30,10 @@ impl Files for Disk {
         Ok(Bytes::new(bytes))
     }
 
-    fn tail(&self, path: &Path, length: u64) -> Result<(Bytes, Stamps), FileFailure> {
+    fn tail(&self, path: &Path, length: u64) -> Result<Trailing, FileFailure> {
         let metadata = fs::metadata(path)?;
         let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
-        Ok((self.read_from(path, metadata.len().saturating_sub(length))?, stamps))
+        Ok(Trailing { bytes: self.read_from(path, metadata.len().saturating_sub(length))?, stamps })
     }
 
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {

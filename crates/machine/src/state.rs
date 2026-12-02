@@ -54,18 +54,16 @@ impl<'heard> Tape<'heard> {
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
         let Tape { now, heard, asked: before } = self;
         let asks = state.asks();
-        let asking = asks.asked(now);
-        if asking.idle() {
-            let answer = asks.heard(&Answered::idle(), now);
-            return state.next(answer).driven(Tape { now, heard, asked: before });
-        }
-        let asked = before.into_iter().chain([asking]).collect();
-        match heard.split_first() {
-            Some((first, rest)) => {
+        match (asks.asked(now), heard.split_first()) {
+            (Asked::All(each), _first) if each.is_empty() => {
+                state.next(asks.heard(&Answered::idle(), now)).driven(Tape { now, heard, asked: before })
+            }
+            (asking, Some((first, rest))) => {
                 let later = now.after(first.took());
+                let asked = before.into_iter().chain([asking]).collect();
                 state.next(asks.heard(first, later)).driven(Tape { now: later, heard: rest, asked })
             }
-            None => Played { asked, ended: None },
+            (asking, None) => Played { asked: before.into_iter().chain([asking]).collect(), ended: None },
         }
     }
 }
@@ -81,6 +79,23 @@ impl<S: State> Driven for S {
 
     fn driven(self, tape: Tape<'_>) -> Played<Self::Ended> {
         tape.played(self)
+    }
+}
+
+#[derive(Debug)]
+pub struct Boxed<D>(Box<D>);
+
+impl<D> Boxed<D> {
+    pub fn new(driven: D) -> Boxed<D> {
+        Boxed(Box::new(driven))
+    }
+}
+
+impl<D: Driven> Driven for Boxed<D> {
+    type Ended = D::Ended;
+
+    fn driven(self, tape: Tape<'_>) -> Played<D::Ended> {
+        (*self.0).driven(tape)
     }
 }
 

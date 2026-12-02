@@ -148,7 +148,7 @@ impl Output {
     }
 
     pub fn tail(&self) -> Tail {
-        Tail(self.path.file(), self.runner.tail().into_inner())
+        Tail(self.path.file(), self.runner.tail())
     }
 }
 

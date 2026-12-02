@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use machine::{Driven, Ended, Next, Played, Say, Tape, asks};
+use machine::{Driven, Ended, Next, Played, Say, Tape, steps};
 use newtype::Wrapping;
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -49,6 +49,7 @@ impl Waiting {
     }
 }
 
+#[steps]
 impl Watch {
     const SLICE: u32 = 60;
     const PROGRESS: Timeout = Timeout::new(20 * 60);
@@ -70,16 +71,16 @@ impl Watch {
             }
         }
     }
-}
 
-#[asks(said: Say)]
-fn telling(pause: Pause, watch: Watch, now: Wall) -> Pausing {
-    Pausing { pause, watch: Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch } }
-}
+    #[asks(said: Say)]
+    fn telling(pause: Pause, watch: Watch, now: Wall) -> Pausing {
+        Pausing { pause, watch: Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch } }
+    }
 
-#[asks(pause: Pause)]
-fn pausing(watch: Watch, now: Wall) -> Watched {
-    watch.watched(now)
+    #[asks(pause: Pause)]
+    fn pausing(watch: Watch, now: Wall) -> Watched {
+        watch.watched(now)
+    }
 }
 
 impl fmt::Display for Left {
