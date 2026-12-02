@@ -1,6 +1,7 @@
 $ design lint workspace
 Violations
 --- out
+test budget: 36 of 80 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 workspace/app/benches/timed.rs:1: fn timed; make it an associated function or a method
@@ -34,7 +35,8 @@ workspace/app/src/lib.rs:11: test code in src; move it to the package's tests di
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
-test budget: 36 of 80 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+test budget:
+workspace/app/Cargo.toml:1: test budget: 36 of 80 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 $ design lint /nowhere bad_manifest/notes
 Refused
 --- out
@@ -45,6 +47,7 @@ no Rust sources found under bad_manifest/notes
 $ design lint workspace/app workspace/store-ports
 Violations
 --- out
+test budget: 36 of 78 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 workspace/app/benches/timed.rs:1: fn timed; make it an associated function or a method
@@ -76,4 +79,5 @@ workspace/app/src/lib.rs:11: test code in src; move it to the package's tests di
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
-test budget: 36 of 78 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+test budget:
+workspace/app/Cargo.toml:1: test budget: 36 of 72 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

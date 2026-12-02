@@ -210,32 +210,10 @@ impl<'text> Grammar<'text> for BranchName<'text> {
     }
 }
 
-impl<'text> Grammar<'text> for Function<'text> {
-    fn read(text: &'text str) -> Option<Function<'text>> {
-        match <[Piece<'text>; 1]>::try_from(Piece::words(text)?).ignoring(Unlexed::OtherShape)? {
-            [Piece::Function(function)] => Some(Function(function)),
-            [
-                Piece::Ended(_)
-                | Piece::Pull(_)
-                | Piece::Branch(_)
-                | Piece::Head(_)
-                | Piece::Blocker(_)
-                | Piece::Detail(_),
-            ] => None,
-        }
-    }
-}
-
 impl<'text> Function<'text> {
     #[must_use]
     pub fn segments(&self) -> Vec<&'text str> {
         Whole::tokens(self.0).into_iter().flatten().map(|Segment::Named(named)| named).collect()
-    }
-}
-
-impl fmt::Display for Function<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.0)
     }
 }
 

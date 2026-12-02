@@ -2,6 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
 
 use console_ports::Environment;
+use design_messages::AgentId;
 use file_ports::Files;
 use invariants::Ignoring;
 use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
@@ -36,6 +37,9 @@ impl Located {
     const CLAUDE: &'static str = ".claude";
     const SETTINGS: &'static str = "settings.local.json";
     const TRANSCRIPT: &'static str = "jsonl";
+    const AGENT: &'static str = "agent-";
+    const SUBAGENTS: &'static str = "subagents";
+    const SCRATCHPAD: &'static str = "scratchpad";
 
     pub fn transcripts<F: Files>(&self, files: F) -> ClaudeCodeDir<F> {
         ClaudeCodeDir::new(files, self.transcripts.clone())
@@ -43,6 +47,16 @@ impl Located {
 
     pub fn transcript(&self, session: &SessionId) -> PathBuf {
         self.transcripts.join(format!("{session}.{}", Self::TRANSCRIPT))
+    }
+
+    pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> PathBuf {
+        let named = format!("{}{agent}.{}", Self::AGENT, Self::TRANSCRIPT);
+        self.transcripts.join(session.to_string()).join(Self::SUBAGENTS).join(named)
+    }
+
+    pub fn scratchpad(&self, session: &SessionId) -> Option<PathBuf> {
+        let slug = self.transcripts.file_name()?;
+        Some(self.harness.as_ref()?.join(slug).join(session.to_string()).join(Self::SCRATCHPAD))
     }
 
     pub fn kept(&self, kept: Kept) -> PathBuf {
