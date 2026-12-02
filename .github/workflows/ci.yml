@@ -82,6 +82,63 @@ jobs:
           path: target/cargo-timings/cargo-timing.html
           if-no-files-found: ignore
 
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolchain
+      - uses: rui314/setup-mold@v1
+      - name: the target key, as the test job computes it
+        id: target
+        run: |
+          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
+          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
+          echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
+          echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: target
+          key: ${{ steps.target.outputs.key }}
+          restore-keys: |
+            ${{ steps.target.outputs.near }}
+            ${{ steps.target.outputs.prefix }}
+      - name: restored size by directory
+        run: |
+          du -sm target/* target/debug/* | sort -n
+          echo "-- incremental, largest"
+          du -sm target/debug/incremental/* | sort -n | tail -15
+          echo "-- deps: workspace crates vs the rest"
+          ws=$(ls crates | tr - _ | paste -sd'|')
+          ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs du -cm | tail -1
+          ls target/debug/deps | grep -vE "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs du -cm | tail -1
+          echo "-- deps: workspace test and bin executables"
+          find target/debug/deps -maxdepth 1 -type f -executable | xargs du -cm | sort -n | tail -12
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          cp -a target ../pristine
+      - name: the rebuild as restored
+        run: time cargo test --locked --workspace --no-run -q
+      - name: incremental reuse in syntax, from the restored state
+        run: |
+          rm -rf target
+          cp -a ../pristine target
+          RUSTC_BOOTSTRAP=1 cargo rustc --locked -p syntax --lib -- -Zincremental-info 2>&1 | tail -25
+      - name: the rebuild without the incremental dirs
+        run: |
+          rm -rf target
+          cp -a ../pristine target
+          rm -rf target/debug/incremental
+          time cargo test --locked --workspace --no-run -q
+      - name: the rebuild with nothing of ours restored but third-party artifacts
+        run: |
+          rm -rf target
+          cp -a ../pristine target
+          ws=$(ls crates | tr - _ | paste -sd'|')
+          rm -rf target/debug/incremental
+          ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs rm -rf
+          time cargo test --locked --workspace --no-run -q
+          du -sm target/debug/incremental
+
   lint:
     runs-on: ubuntu-latest
     steps:
