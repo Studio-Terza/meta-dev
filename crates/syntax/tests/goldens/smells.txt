@@ -1,14 +1,42 @@
 Violations
 --- out
-test budget: 0 of 9 lines are tests, at most 18% may be
+test budget: 0 of 61 lines are tests, at most 18% may be
 smell tune src/held.rs Held (owner 5434952e-0000-4000-8000-000000000000, "dyn hides the type"): flagged by no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object
 smell tune src/held.rs  (owner 5434952e-0000-4000-8000-000000000002, "this file is a mess"): flagged by no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object
 smell tune src/plain.rs Missing (owner 5434952e-0000-4000-8000-000000000004, "the missing thing smells"): no item of that name in the file
 smell tune src/gone.rs Gone (owner 5434952e-0000-4000-8000-000000000005, "this module should go"): no longer in the workspace
+smell tune src/kinds.rs LIMIT (owner a434952e-0000-4000-8000-000000000010, "a limit as a number is sus"): no lint flags it
+smell tune src/kinds.rs Choice (owner a434952e-0000-4000-8000-000000000011, "one choice is no choice"): no lint flags it
+smell tune src/kinds.rs chosen (owner a434952e-0000-4000-8000-000000000012, "free fns are banned"): flagged by free functions are not allowed; make them associated functions or methods
+smell tune src/kinds.rs made (owner a434952e-0000-4000-8000-000000000013, "macros hide code"): no lint flags it
+smell tune src/kinds.rs inner (owner a434952e-0000-4000-8000-000000000014, "inline modules sprawl"): no lint flags it
+smell tune src/kinds.rs COUNT (owner a434952e-0000-4000-8000-000000000015, "statics are globals"): no lint flags it
+smell tune src/kinds.rs Alias (owner a434952e-0000-4000-8000-000000000016, "aliases rename types"): flagged by no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data
+smell tune src/kinds.rs Both (owner a434952e-0000-4000-8000-000000000017, "unions are unsafe"): no lint flags it
+smell tune src/kinds.rs SIDES (owner a434952e-0000-4000-8000-000000000018, "trait constants are numbers"): no lint flags it
+smell tune src/kinds.rs Unit (owner a434952e-0000-4000-8000-000000000019, "associated types hide the type"): no lint flags it
+smell tune src/kinds.rs sides (owner a434952e-0000-4000-8000-000000000020, "counting sides is sus"): no lint flags it
+smell tune src/impls.rs Plainer (owner a434952e-0000-4000-8000-000000000021, "impls on references are sus"): no lint flags it
+smell tune src/impls.rs Shaped (owner a434952e-0000-4000-8000-000000000022, "the shaped impl is sus"): no lint flags it
+smell tune src/impls.rs SIDES (owner a434952e-0000-4000-8000-000000000023, "four is a magic number"): no lint flags it
+smell tune src/impls.rs Unit (owner a434952e-0000-4000-8000-000000000024, "the unit is a primitive"): no lint flags it
 smell tune src/lib.rs whole (owner 5434952e-0000-4000-8000-000000000006, "tests duping prod flow"): fixed by #752
 --- err
+free functions are not allowed; make them associated functions or methods:
+src/kinds.rs:7: fn chosen; make it an associated function or a method
 a crate exports exactly what another crate uses:
-src/lib.rs:4: Held is exported but no other crate names it; export it when a user appears
-src/lib.rs:5: Plain is exported but no other crate names it; export it when a user appears
+src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Both is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Choice is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Plainer is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Shaped is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
+src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
+no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype

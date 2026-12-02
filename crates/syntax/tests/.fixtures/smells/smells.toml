@@ -34,6 +34,102 @@ path = "src/gone.rs"
 item = "Gone"
 
 [[smell]]
+owner = "a434952e-0000-4000-8000-000000000010"
+words = "a limit as a number is sus"
+path = "src/kinds.rs"
+item = "LIMIT"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000011"
+words = "one choice is no choice"
+path = "src/kinds.rs"
+item = "Choice"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000012"
+words = "free fns are banned"
+path = "src/kinds.rs"
+item = "chosen"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000013"
+words = "macros hide code"
+path = "src/kinds.rs"
+item = "made"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000014"
+words = "inline modules sprawl"
+path = "src/kinds.rs"
+item = "inner"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000015"
+words = "statics are globals"
+path = "src/kinds.rs"
+item = "COUNT"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000016"
+words = "aliases rename types"
+path = "src/kinds.rs"
+item = "Alias"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000017"
+words = "unions are unsafe"
+path = "src/kinds.rs"
+item = "Both"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000018"
+words = "trait constants are numbers"
+path = "src/kinds.rs"
+item = "SIDES"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000019"
+words = "associated types hide the type"
+path = "src/kinds.rs"
+item = "Unit"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000020"
+words = "counting sides is sus"
+path = "src/kinds.rs"
+item = "sides"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000021"
+words = "impls on references are sus"
+path = "src/impls.rs"
+item = "Plainer"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000022"
+words = "the shaped impl is sus"
+path = "src/impls.rs"
+item = "Shaped"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000023"
+words = "four is a magic number"
+path = "src/impls.rs"
+item = "SIDES"
+
+[[smell]]
+owner = "a434952e-0000-4000-8000-000000000024"
+words = "the unit is a primitive"
+path = "src/impls.rs"
+item = "Unit"
+
+[[smell]]
+owner = "b434952e-0000-4000-8000-000000000025"
+words = "sides again"
+path = "src/impls.rs"
+item = "sides"
+
+[[smell]]
 owner = "5434952e-0000-4000-8000-000000000006"
 words = "tests duping prod flow"
 path = "src/lib.rs"
