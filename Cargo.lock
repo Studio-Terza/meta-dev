@@ -93,6 +93,7 @@ dependencies = [
  "derive",
  "dispatch-ports",
  "file-ports",
+ "github-ports",
  "grammar",
  "json-ports",
  "newtype",
@@ -422,6 +423,17 @@ dependencies = [
  "libc",
  "r-efi",
  "rand_core",
+]
+
+[[package]]
+name = "github-ports"
+version = "0.1.0"
+dependencies = [
+ "grammar",
+ "newtype",
+ "proptest",
+ "strum",
+ "thiserror",
 ]
 
 [[package]]

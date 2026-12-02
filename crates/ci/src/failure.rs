@@ -3,7 +3,9 @@ use std::time::TryFromFloatSecsError;
 
 use dispatch_ports::DispatchFailure;
 use file_ports::FileFailure;
+use github_ports::Unassignable;
 use json_ports::JsonFailure;
+use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
 use crate::named::{File, Program, Row, StageName};
@@ -14,9 +16,9 @@ pub(crate) enum Failure {
         "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <shard>..."
     )]
     Usage,
-    #[error("cannot read {path}: {source}")]
+    #[error("cannot read {}: {source}", .path.inner().display())]
     Unreadable { path: File, source: FileFailure },
-    #[error("cannot write {path}: {source}")]
+    #[error("cannot write {}: {source}", .path.inner().display())]
     Unwritable { path: File, source: FileFailure },
     #[error("cannot read the limits: {0}")]
     Limits(#[from] TomlFailure),
@@ -30,7 +32,7 @@ pub(crate) enum Failure {
     Overspent(StageName),
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
-    #[error("{0} does not hold a start time in seconds since 1970, before now")]
+    #[error("{} does not hold a start time in seconds since 1970, before now", .0.inner().display())]
     Unmarked(File),
     #[error("cannot start {program}: {source}")]
     Unstarted { program: Program, source: io::Error },
@@ -38,10 +40,12 @@ pub(crate) enum Failure {
     Dispatched(DispatchFailure),
     #[error("cannot read the mutants: {0}")]
     Mutants(#[from] JsonFailure),
-    #[error("cannot read the outcomes in {path}: {source}")]
+    #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
     Outcomes { path: File, source: JsonFailure },
     #[error("cannot write the kill report: {0}")]
     Unserialized(JsonFailure),
+    #[error("cannot write a step output: {0}")]
+    Unassigned(Unassignable),
     #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
     Numstat(Row),
 }

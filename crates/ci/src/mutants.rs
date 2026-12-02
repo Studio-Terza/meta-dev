@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use dispatch_ports::Shell;
 use file_ports::{Bytes, Files, Text};
+use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
@@ -80,9 +81,6 @@ struct Selecting<'plan> {
 }
 
 #[derive(Debug)]
-struct Unselected<'plan>(&'plan [Listed]);
-
-#[derive(Debug)]
 struct Planned<'plan> {
     changed: &'plan Changed,
     selected: &'plan [Listed],
@@ -90,9 +88,6 @@ struct Planned<'plan> {
     in_diff: &'plan BTreeSet<Mutant>,
     shards: Shards,
 }
-
-#[derive(Debug)]
-struct Output(Shards);
 
 impl Plan {
     const PER_SHARD: usize = 120;
@@ -114,12 +109,14 @@ impl Plan {
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
-        let names = Shown::said(Unselected(&unselected));
-        ports.filed(&self.unselected, |files, file| files.write(file.inner(), Bytes::from(names.as_ref())))?;
-        let output = Shown::said(Output(shards));
+        let names: String = unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect();
+        let caught = Shown::said(names);
+        ports.filed(&self.unselected, |files, file| files.write(file.inner(), Bytes::from(caught.as_ref())))?;
+        let output = Shown::said(shards.output()?);
         ports.filed(&self.output, |files, file| files.append(file.inner(), &Bytes::from(output.as_ref())))?;
         let planned = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards };
-        Ok(Answer::new(ExitCode::SUCCESS).showing(planned))
+        let [scope, plan] = planned.annotations();
+        Ok(Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan))
     }
 }
 
@@ -228,7 +225,7 @@ impl fmt::Display for Changed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.scope {
             Scope::Every => {
-                writeln!(formatter, "mutants: the test harness or the mutants plan changed, so every one reruns")
+                write!(formatter, "mutants: the test harness or the mutants plan changed, so every one reruns")
             }
             Scope::Reached => {
                 write!(formatter, "mutants: tests changed in [")?;
@@ -239,9 +236,9 @@ impl fmt::Display for Changed {
                 write!(formatter, "], reaching the mutants of [")?;
                 self.binaries.iter().enumerate().try_for_each(|(at, binary)| {
                     let comma = if at == 0 { "" } else { ", " };
-                    write!(formatter, "{comma}{binary}")
+                    write!(formatter, "{comma}{}/{}", binary.package(), binary.name())
                 })?;
-                writeln!(formatter, "]")
+                write!(formatter, "]")
             }
         }
     }
@@ -258,28 +255,26 @@ impl fmt::Display for Shards {
     }
 }
 
-impl fmt::Display for Unselected<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().try_for_each(|mutant| writeln!(formatter, "{}", mutant.name.inner()))
+impl Shards {
+    const OUTPUT: &'static str = "shards";
+
+    fn output(self) -> Result<StepOutput, Failure> {
+        let value = OutputValue::try_new(self.to_string()).map_err(Failure::Unassigned)?;
+        let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
+        Ok(StepOutput::new(name, value))
     }
 }
 
-impl fmt::Display for Output {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "shards={}", self.0)
-    }
-}
-
-impl fmt::Display for Planned<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Planned<'_> {
+    fn annotations(&self) -> [Annotation; 2] {
         let Planned { changed, selected, count, in_diff, shards } = self;
-        writeln!(
-            formatter,
-            "{changed}mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
+        let planned = format!(
+            "mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
             selected.len(),
             count.0,
             in_diff.len(),
             shards.0
-        )
+        );
+        [changed.to_string(), planned].map(|said| Annotation::new(Level::Notice, Message::new(said)))
     }
 }

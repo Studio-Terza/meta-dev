@@ -98,13 +98,11 @@ impl Binary {
         &self.package
     }
 
+    pub(crate) fn name(&self) -> &BinaryName {
+        &self.binary
+    }
+
     fn test(&self, name: TestName) -> Test {
         Test { package: self.package.clone(), binary: self.binary.clone(), name }
-    }
-}
-
-impl std::fmt::Display for Binary {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}/{}", self.package, self.binary)
     }
 }

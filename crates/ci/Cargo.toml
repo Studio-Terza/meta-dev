@@ -22,6 +22,7 @@ console-ports = { path = "../console-ports" }
 derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
+github-ports = { path = "../github-ports" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }

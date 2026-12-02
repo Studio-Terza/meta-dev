@@ -1,10 +1,10 @@
-use std::fmt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
 use dispatch_ports::{Call, DispatchFailure, Ran, Shell};
 use file_ports::Files;
+use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use newtype::Wrapping;
 use pipeline::Verdict;
@@ -75,10 +75,10 @@ impl Timed {
         let judged = Judged { stage: &self.stage, limit: &limit, verdict, spent };
         let opened = Answer::new(code);
         let told = match unfinished {
-            Some(failed) => opened.showing(failed),
+            Some(failed) => opened.showing(failed.annotation()),
             None => opened,
         };
-        Ok(told.showing(judged))
+        Ok(told.showing(judged.annotation()))
     }
 
     fn marked(ports: &Ports<'_, impl Files, impl Clock, impl Shell>, mark: &File, now: Wall) -> Result<Wall, Failure> {
@@ -99,22 +99,28 @@ impl Timed {
     }
 }
 
-impl fmt::Display for Unfinished<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "::error::{} failed", self.0)
+impl Unfinished<'_> {
+    fn annotation(&self) -> Annotation {
+        Annotation::new(Level::Error, Message::new(format!("{} failed", self.0)))
     }
 }
 
-impl fmt::Display for Judged<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Judged<'_> {
+    fn annotation(&self) -> Annotation {
         let Judged { stage, limit, verdict, spent } = self;
         let (warn, block) = (limit.warn, limit.block);
         match verdict {
-            Verdict::Within => writeln!(formatter, "{stage}: within warn {warn} s and block {block} s, took {spent}"),
-            Verdict::Warned => {
-                writeln!(formatter, "::warning::{stage}: above warn {warn} s, within block {block} s, took {spent}")
+            Verdict::Within => Annotation::new(
+                Level::Notice,
+                Message::new(format!("{stage}: within warn {warn} s and block {block} s, took {spent}")),
+            ),
+            Verdict::Warned => Annotation::new(
+                Level::Warning,
+                Message::new(format!("{stage}: above warn {warn} s, within block {block} s, took {spent}")),
+            ),
+            Verdict::Over => {
+                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block} s, took {spent}")))
             }
-            Verdict::Over => writeln!(formatter, "::error::{stage}: above block {block} s, took {spent}"),
         }
     }
 }

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -43,15 +42,6 @@ struct Contents(String);
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Code(i32);
 
-#[derive(Debug)]
-struct Drift<'case> {
-    case: &'case Case,
-    code: Option<Code>,
-    out: Shown,
-    err: Shown,
-    written: BTreeMap<Named, Contents>,
-}
-
 mod ports {
     use std::io;
     use std::path::PathBuf;
@@ -83,7 +73,7 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
     thread::scope(|scope| {
         cases.case.iter().for_each(|case| {
             let reporting = sender.clone();
-            scope.spawn(move || reporting.send(case.drifted().map(|drift| drift.map(Shown::said))));
+            scope.spawn(move || reporting.send(case.drifted()));
         });
     });
     let drifted: Vec<Option<Shown>> = receiver.try_iter().collect::<Result<_, Failed>>()?;
@@ -91,7 +81,7 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 }
 
 impl Case {
-    fn drifted(&self) -> Result<Option<Drift<'_>>, Failed> {
+    fn drifted(&self) -> Result<Option<Shown>, Failed> {
         let directory = TempDir::new()?;
         let root = directory.path();
         let place = Directory::new(root.to_path_buf());
@@ -110,13 +100,7 @@ impl Case {
             && shown_out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && shown_err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && written == self.written;
-        Ok((!held).then_some(Drift { case: self, code, out, err, written }))
-    }
-}
-
-impl fmt::Display for Drift<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Drift { case, code, out, err, written } = self;
-        write!(formatter, "{:?}: exit {:?}\n{out}{err}{written:?}", case.arguments, code)
+        let drift = || Shown::said(format!("{:?}: exit {code:?}\n{out}{err}{written:?}", self.arguments));
+        Ok((!held).then(drift))
     }
 }
