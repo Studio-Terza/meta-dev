@@ -6,7 +6,8 @@ use design_messages::{Quote, Said, Unabridged};
 use json_ports::{Decode, Json};
 use transcript_ports::{Body, Uuid};
 
-use super::super::super::crew::{Prompt, Reply};
+use claude_ports::{Prompt, Reply};
+
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 

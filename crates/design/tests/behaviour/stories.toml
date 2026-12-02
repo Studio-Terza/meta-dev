@@ -626,13 +626,14 @@ name = "a done on a sha the pull request does not hold, or on one behind or conf
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}'
-heard = [{ Succeeded = '{"headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' }]
+heard = [{ Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' }]
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"DIRTY","mergeable":"CONFLICTING"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label\n\nMutants on label"}},{"commit":{"message":"Merge pull request #719 from o/ci/logos-chain"}}]}' },
 ]
@@ -641,9 +642,94 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"BEHIND","mergeable":"MERGEABLE"}' },
   { Failed = "" },
+]
+
+[[story]]
+name = "a done or a block is sent back naming its worktree's uncommitted changes or unfinished merge, a superseded head, a commit its worktree has not pushed or a branch not on the remote, and worktrees that cannot be listed or statused are queued"
+queue = ""
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"graph/smells","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = """
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+
+worktree work/wt-smells
+HEAD 0123456789abcdef0123456789abcdef01234567
+branch refs/heads/graph/smells
+""" },
+  { Failed = "" },
+  { Succeeded = """
+ M crates/syntax/src/smells.rs
+?? crates/syntax/tests/.fixtures/smells/kinds.rs
+""" },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/queue-hooks","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = """
+worktree work/wt-queue
+HEAD 0123456789abcdef0123456789abcdef01234567
+branch refs/heads/process/queue-hooks
+""" },
+  { Succeeded = "fedcba9876543210fedcba9876543210fedcba98\n" },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
+heard = [{ Succeeded = '{"headRefName":"process/dyn","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' }]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = """
+worktree work/wt-dyn
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/process/dyn
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
+heard = [{ Succeeded = '{"data":{"repository":{"ref":null}}}' }]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Failed = "fatal: not a git repository" },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = """
+worktree work/wt-dyn
+HEAD 0123456789abcdef0123456789abcdef01234567
+branch refs/heads/process/dyn
+""" },
+  { Failed = "" },
+  "Unrun",
 ]
 
 [[story]]
@@ -663,7 +749,8 @@ pull = 12
 words = ["hook", "subagent-stop"]
 input = '{"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN"}' },
   { Failed = "" },
   { Failed = "" },
@@ -702,7 +789,8 @@ queue = ""
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -756,7 +844,8 @@ test step line 42""" },
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -767,7 +856,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -779,7 +869,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -793,7 +884,8 @@ queue = ""
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
@@ -810,7 +902,8 @@ mutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 m
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
@@ -827,7 +920,8 @@ mutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 m
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
@@ -841,7 +935,8 @@ queue = ""
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -854,7 +949,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -866,7 +962,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -878,7 +975,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -889,7 +987,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
@@ -904,10 +1003,28 @@ queue = ""
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #13 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+]
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = """
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+
+worktree work/wt-open-pr
+HEAD 0123456789abcdef0123456789abcdef01234567
+branch refs/heads/design/open-pr
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+]
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -928,7 +1045,8 @@ heard = [{ Succeeded = "{}" }]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"DIVERGED"}' },
 ]
 
@@ -936,7 +1054,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"}]' },
   { Succeeded = "https://github.com/o/r/pull/12" },
@@ -947,7 +1066,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://ci.example/9","name":"status"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://ci.example/9","name":"status"},{"bucket":"pending","link":"","name":"mutants"}]' },
@@ -957,7 +1077,8 @@ heard = [
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
@@ -985,10 +1106,10 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Open it\n\nSpec: none here\n\nWhy.\n\nSpec: tools-retirement#D2\nCo-Authored-By: A"}},{"commit":{"message":"Spec: other#D9"}}]}' },
   { Succeeded = "https://github.com/o/r/pull/12\n" },
   { Succeeded = '{"number":12}' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"}]' },
   { Succeeded = "https://github.com/o/r/pull/12" },
@@ -1023,6 +1144,10 @@ D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+]
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
@@ -1032,13 +1157,18 @@ heard = [{ Succeeded = '{"data":{"repository":{"ref":{}}}}' }]
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [{ Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' }, "Unrun"]
+heard = [
+  { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+  "Unrun",
+]
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[]}' },
 ]
 
@@ -1047,6 +1177,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Open it\n\nSpec: none here\n\nWhy.\n\n\nCo-Authored-By: A"}},{"commit":{"message":"Spec: other#D9"}}]}' },
 ]
 
@@ -1055,6 +1186,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D2\nCo-Authored-By: A"}}]}' },
 ]
 
@@ -1063,6 +1195,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: other#D3\nCo-Authored-By: A"}}]}' },
 ]
 
@@ -1071,6 +1204,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: owner 3c84f560\nCo-Authored-By: A"}}]}' },
 ]
 
@@ -1079,6 +1213,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D3\nCo-Authored-By: A"}}]}' },
   "Unrun",
 ]
@@ -1088,6 +1223,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D3\nCo-Authored-By: A"}}]}' },
   { Succeeded = "" },
   { Succeeded = "{}" },
@@ -1106,6 +1242,7 @@ words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"commits":[{"commit":{"message":"Open it\n\nSpec: tools-retirement#D2\nCo-Authored-By: A"}}]}' },
 ]
 
@@ -1119,6 +1256,10 @@ checkout = "work/main"
 [[story.step]]
 words = ["hook", "subagent-stop"]
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+]
 
 [[story]]
 name = "local settings with no checkout escalate a done without gh"

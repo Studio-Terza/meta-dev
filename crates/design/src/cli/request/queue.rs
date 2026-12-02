@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 
 use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
+use gh_ports::{Listed, PullState};
 use grammar::Grammar;
 use grammar::detail::Cited;
-use grammar::lines::Lines;
 use grammar::spec_line::SpecLine;
 use machine::{Absent, Edge, Holds, Keyed, Place};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
@@ -161,6 +161,8 @@ pub(crate) enum UnreadStep {
     Attempt,
     Landed,
     Lacking,
+    Worktrees,
+    Status,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
@@ -194,26 +196,6 @@ pub(crate) struct Ruling {
 #[newtype(checked)]
 pub(crate) struct MessageRef(String);
 
-#[derive(Debug, serde::Deserialize)]
-pub(crate) struct Landed {
-    number: PullNumber,
-    state: Settled,
-    title: String,
-    #[serde(rename = "headRefName")]
-    branch: String,
-    body: String,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-enum Settled {
-    #[serde(rename = "MERGED")]
-    Merged,
-    #[serde(rename = "CLOSED")]
-    Closed,
-    #[serde(rename = "OPEN")]
-    Open,
-}
-
 #[derive(Debug, thiserror::Error)]
 #[error("a message id is eight or more hexadecimal digits")]
 pub(crate) struct Unreferenced;
@@ -227,7 +209,7 @@ pub(crate) trait Named {
 #[derive(Debug)]
 pub(crate) struct Shown<'shown, N: Named> {
     queue: &'shown Queue,
-    landed: &'shown [Landed],
+    landed: &'shown [Listed],
     named: &'shown N,
 }
 
@@ -254,14 +236,14 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Landed], kind: impl Fn(&Path) -> Kind) -> Queue {
-        let settled: Vec<&Landed> = landed.iter().filter(|listed| listed.state != Settled::Open).collect();
+    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Queue {
+        let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
         let gone = |path: &WorkDirectory| kind(&path.0) == Kind::Missing;
         let stranded = self.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
         let closing = Closing {
-            cited: settled.iter().flat_map(|listed| listed.cited()).collect(),
-            watched: settled.iter().map(|listed| listed.number).collect(),
-            scoped: settled.iter().flat_map(|listed| listed.scopes()).chain(stranded.cloned()).collect(),
+            cited: settled.iter().flat_map(|listed| Detail::cited(listed)).collect(),
+            watched: settled.iter().map(|listed| listed.number()).collect(),
+            scoped: settled.iter().flat_map(|listed| Scope::landed(listed)).chain(stranded.cloned()).collect(),
             removed: self.worktrees.keys().filter(|path| gone(path)).cloned().collect(),
             ruled: self.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
         };
@@ -279,7 +261,7 @@ impl Queue {
         self.closed::<Uninstalled, PullNumber>(merged)
     }
 
-    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
+    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Listed], named: &'shown N) -> Shown<'shown, N> {
         Shown { queue: self, landed, named }
     }
 
@@ -442,20 +424,25 @@ impl From<&Uninstalled> for PullNumber {
     }
 }
 
-impl Landed {
-    fn cited(&self) -> Vec<Detail> {
-        let merged = Some(self).filter(|listed| listed.state == Settled::Merged);
-        let first = merged.and_then(|listed| Lines::from(listed.body.as_str()).into_iter().next());
+impl Detail {
+    fn cited(listed: &Listed) -> Vec<Detail> {
+        let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
+        let first = merged.and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
         line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect())
     }
+}
 
-    fn scopes(&self) -> [Scope; 2] {
-        [Scope::Target(Target::Pull(self.number)), Scope::Target(Target::Branch(BranchName(self.branch.clone())))]
+impl Scope {
+    fn landed(listed: &Listed) -> [Scope; 2] {
+        let branch = BranchName(listed.headed().as_ref().to_owned());
+        [Scope::Target(Target::Pull(listed.number())), Scope::Target(Target::Branch(branch))]
     }
+}
 
-    fn titled(landed: &[Landed], pull: PullNumber) -> String {
-        let title = landed.iter().find(|listed| listed.number == pull).map(|listed| format!(" {}", listed.title));
+impl<N: Named> Shown<'_, N> {
+    fn titled(landed: &[Listed], pull: PullNumber) -> String {
+        let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
         format!("#{pull}{}", title.unwrap_or_default())
     }
 }
@@ -555,12 +542,12 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
             writeln!(formatter, "- {cited} {line} (closes when its pull request merges)")
         })?;
         queue.pulls.keys().try_for_each(|pull| {
-            writeln!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))
+            writeln!(formatter, "- {} (closes when it merges or closes)", Self::titled(landed, *pull))
         })?;
         queue.escalations.values().try_for_each(|Escalated { at, cause, from }| {
             write!(formatter, "- agent outcome: {cause}")?;
             match at {
-                Some(Target::Pull(pull)) => write!(formatter, " on {}", Landed::titled(landed, *pull)),
+                Some(Target::Pull(pull)) => write!(formatter, " on {}", Self::titled(landed, *pull)),
                 Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
                 None => Ok(()),
             }?;
@@ -575,7 +562,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 formatter,
                 "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
                 path.0.display(),
-                Landed::titled(landed, *merged)
+                Self::titled(landed, *merged)
             )
         })?;
         queue.rulings.keys().try_for_each(|Asked { asked, .. }| {
@@ -588,7 +575,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 formatter,
                 "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
                  installs)",
-                Landed::titled(landed, *merged)
+                Self::titled(landed, *merged)
             )
         })
     }
