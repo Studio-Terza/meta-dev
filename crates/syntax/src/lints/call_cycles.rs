@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
-use syn::{Expr, ExprMethodCall, ImplItemFn, ItemFn, ItemImpl, ItemTrait, Type};
+use syn::{Expr, ExprMethodCall, ImplItemFn, ItemFn, ItemImpl, Type};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -89,15 +89,6 @@ impl Hooks for CallCycles<'_> {
     }
 
     fn left_item_impl(&mut self, _: &ItemImpl) {
-        self.owners.pop();
-    }
-
-    fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        self.owners.push(Some(item.ident.to_string()));
-        Descent::Into
-    }
-
-    fn left_item_trait(&mut self, _: &ItemTrait) {
         self.owners.pop();
     }
 
