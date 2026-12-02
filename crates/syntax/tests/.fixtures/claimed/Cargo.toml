@@ -1,0 +1,16 @@
+[package]
+name = "shared"
+
+[workspace]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "shared"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false

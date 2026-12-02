@@ -1,1 +1,1 @@
-use exporter::Used;
+use exporter::{Late, Shown, Used};

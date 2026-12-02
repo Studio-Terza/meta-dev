@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use console_ports::Console;
 use dispatch_ports::{Call, Command, Complained, Printed, Ran, Shell};
 use invariants::Ignoring;
 use pipeline::Measure;
@@ -10,15 +11,17 @@ use timer_ports::{Clock, Deadline, Elapsed, Pause, Timeout, Wall};
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug)]
-pub struct Crew<'ports, C: Clock, G: Shell> {
+pub struct Crew<'ports, C: Clock, G: Shell, T: Console> {
     clock: &'ports C,
     shell: &'ports G,
+    console: &'ports T,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asked {
     Ran(Vec<Call>),
     Paused(Pause),
+    Said(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -36,6 +39,7 @@ enum Recorded {
     Overdue,
     Unrun,
     Paused(u64),
+    Said,
 }
 
 #[derive(Debug)]
@@ -53,9 +57,9 @@ pub enum Cut<E> {
     Failed(E),
 }
 
-impl<'ports, C: Clock, G: Shell> Crew<'ports, C, G> {
-    pub fn new(clock: &'ports C, shell: &'ports G) -> Crew<'ports, C, G> {
-        Crew { clock, shell }
+impl<'ports, C: Clock, G: Shell, T: Console> Crew<'ports, C, G, T> {
+    pub fn new(clock: &'ports C, shell: &'ports G, console: &'ports T) -> Crew<'ports, C, G, T> {
+        Crew { clock, shell, console }
     }
 
     pub fn now(&self) -> Wall {
@@ -70,6 +74,10 @@ impl<'ports, C: Clock, G: Shell> Crew<'ports, C, G> {
                 self.shell.fanned(calls).into_iter().map(|ran| ran.ignoring(Ignored::Unrun)).collect(),
             ),
             Asked::Paused(pause) => (self.clock.paused(*pause), Vec::new()),
+            Asked::Said(line) => {
+                let _said = self.console.said(line).ignoring(Ignored::Unsaid);
+                (self.clock.now(), Vec::new())
+            }
         };
         Answer { took: after.since(before), ran }
     }
@@ -133,6 +141,11 @@ impl<'heard> Tape<'heard> {
         self.heard(Asked::Paused(pause))?;
         Ok(self.now())
     }
+
+    pub fn said(&self, line: String) -> Result<Wall, Asked> {
+        self.heard(Asked::Said(line))?;
+        Ok(self.now())
+    }
 }
 
 impl<E> Cut<E> {
@@ -161,6 +174,7 @@ impl From<Recorded> for Answer {
             Recorded::Overdue => ran(Some(Ran::Overdue)),
             Recorded::Unrun => ran(None),
             Recorded::Paused(seconds) => Answer { took: Elapsed::from(Duration::from_secs(seconds)), ran: Vec::new() },
+            Recorded::Said => Answer { took: Elapsed::default(), ran: Vec::new() },
         }
     }
 }

@@ -1,6 +1,7 @@
+use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use invariants::Ignoring;
 use newtype::{Arbitrary, Newtype};
 
@@ -50,8 +51,19 @@ impl Wall {
         later.map_or(Wall(i64::MAX), Wall::from)
     }
 
+    #[must_use]
+    pub fn read(text: &str) -> Option<Wall> {
+        DateTime::parse_from_rfc3339(text).ignoring(Ignored::Unstamped).map(|at| Wall::from(at.to_utc()))
+    }
+
     fn at(self) -> DateTime<Utc> {
         DateTime::from_timestamp_nanos(self.0)
+    }
+}
+
+impl fmt::Display for Wall {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.at().to_rfc3339_opts(SecondsFormat::Secs, true))
     }
 }
 
