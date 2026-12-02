@@ -228,6 +228,7 @@ impl fmt::Display for Shown<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for ModuleCycles<'_> {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
         let inline = module.content.as_ref().map(|_| {

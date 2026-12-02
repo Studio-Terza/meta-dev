@@ -101,6 +101,7 @@ impl DerivedTables {
     }
 }
 
+#[derive::hooked]
 impl Hooks for DerivedTables {
     fn expr(&mut self, expr: &Expr) -> Descent {
         let (variants, shape): (Option<Vec<Variant>>, &str) = match expr {

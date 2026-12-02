@@ -16,6 +16,7 @@ impl HandMeasures {
     const HOME: &'static str = "pipeline";
 }
 
+#[derive::hooked]
 impl Hooks for HandMeasures {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let measured = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());

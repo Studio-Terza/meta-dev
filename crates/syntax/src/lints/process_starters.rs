@@ -163,6 +163,7 @@ impl Run {
     }
 }
 
+#[derive::hooked]
 impl Hooks for ProcessStarters {
     fn item_mod(&mut self, _: &ItemMod) -> Descent {
         self.open.push(self.modules.len());

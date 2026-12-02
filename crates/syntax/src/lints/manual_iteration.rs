@@ -85,6 +85,7 @@ impl ManualIteration {
     }
 }
 
+#[derive::hooked]
 impl Hooks for ManualIteration {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         Descent::from(Gate::of(&item.attrs).only(Gate::Entered))

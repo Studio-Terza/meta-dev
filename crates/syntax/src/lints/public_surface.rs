@@ -182,6 +182,7 @@ impl PublicSurface<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: &syn::File) -> Descent {
         let exporting = self.source.module().reach().exported().and(self.own_crate.clone());

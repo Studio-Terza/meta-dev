@@ -1,4 +1,5 @@
 use expand::edge::Edge;
+use expand::hooked::Hooked;
 use expand::machine::Keyed;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
@@ -32,6 +33,11 @@ pub fn derive_foreign(input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn port(attributes: TokenStream, item: TokenStream) -> TokenStream {
     Declared::attributed(attributes.into(), item.into()).into()
+}
+
+#[proc_macro_attribute]
+pub fn hooked(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    Hooked::attributed(attributes.into(), item.into()).into()
 }
 
 #[proc_macro_derive(Resource)]

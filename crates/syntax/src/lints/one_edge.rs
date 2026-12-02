@@ -93,6 +93,7 @@ impl Impl {
     }
 }
 
+#[derive::hooked]
 impl Hooks for OneEdge<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let colour = item.trait_.as_ref().map(|(_, path, _)| path.to_token_stream().to_string());

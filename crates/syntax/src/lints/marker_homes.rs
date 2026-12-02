@@ -42,6 +42,7 @@ impl MarkerHomes<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: &ItemTrait) -> Descent {
         let acting = item.items.iter().find(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)));

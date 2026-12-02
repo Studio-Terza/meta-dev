@@ -197,6 +197,7 @@ impl TypeShape {
     }
 }
 
+#[derive::hooked]
 impl Hooks for TypeShape {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let arguments = item.trait_.iter().flat_map(|(_, path, _)| path.segments.iter()).flat_map(|segment| {

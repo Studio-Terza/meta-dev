@@ -1,5 +1,6 @@
 use std::process::ExitCode;
 
+use expand::hooked::Hooked;
 use expand::port::{Protocol, Real};
 use expand::provenance::{Foreign, Ours};
 use expand::store::Entry;
@@ -16,6 +17,7 @@ struct Derived {
     foreign: Vec<String>,
     real: Vec<String>,
     protocol: Vec<String>,
+    hooked: Vec<String>,
 }
 
 #[test]
@@ -51,6 +53,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
+        .chain(derived.hooked.iter().map(|item| expanded("hooked", item, Hooked::derived)))
         .collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/derived.txt").checked(&shown)
 }

@@ -14,6 +14,7 @@ impl NamedLifetimes {
     const FIX: &'static str = "name the lifetime with a word that says what it borrows from";
 }
 
+#[derive::hooked]
 impl Hooks for NamedLifetimes {
     fn lifetime_param(&mut self, parameter: &LifetimeParam) -> Descent {
         let name = &parameter.lifetime.ident;

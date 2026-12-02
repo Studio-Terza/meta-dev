@@ -48,6 +48,7 @@ impl Fact for Budget {
     }
 }
 
+#[derive::hooked]
 impl Hooks for TestBudget {
     fn item_mod(&mut self, module: &ItemMod) -> Descent {
         let skipped = Gate::of(&module.attrs).only(Gate::Skipped);
