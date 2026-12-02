@@ -10,7 +10,7 @@ use transcript_ports::SessionId;
 
 use super::super::Ground;
 use super::super::crew::Tape;
-use super::bounds::Bounds;
+use super::bounds::{Bounds, Since};
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
@@ -52,7 +52,7 @@ enum Refusal {
     Unresolved { written: String },
     Outside { path: PathBuf, worktree: PathBuf },
     Unbounded { written: String, worktree: PathBuf },
-    Unbriefed,
+    Unbriefed(Since),
     Unscoped,
 }
 
@@ -73,7 +73,7 @@ struct Judging<'ground, 'run, F: Files, S: Store> {
 enum Scope {
     Lead,
     Bounded(Bounds),
-    Unbriefed,
+    Unbriefed(Since),
 }
 
 impl Hook for Running {
@@ -86,8 +86,14 @@ impl Hook for Running {
             Tool::Bash(input) => {
                 let scope = match &self.agent {
                     Some(agent) => {
-                        let bounds = self.session.as_ref().and_then(|session| Bounds::briefed(ground, session, agent));
-                        bounds.map_or(Scope::Unbriefed, Scope::Bounded)
+                        let briefed = self
+                            .session
+                            .as_ref()
+                            .map_or(Err(Since::Start), |session| Bounds::briefed(ground, session, agent));
+                        match briefed {
+                            Ok(bounds) => Scope::Bounded(bounds),
+                            Err(since) => Scope::Unbriefed(since),
+                        }
                     }
                     None => Scope::Lead,
                 };
@@ -116,7 +122,7 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
                 .or_else(|| match &self.scope {
                     Scope::Lead => None,
                     Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
-                    Scope::Unbriefed => Some(Refusal::Unbriefed),
+                    Scope::Unbriefed(since) => Some(Refusal::Unbriefed(*since)),
                 }),
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
@@ -259,10 +265,15 @@ impl fmt::Display for Refusal {
                  may reach outside your worktree {}. Write the path out absolutely.",
                 worktree.display()
             ),
-            Refusal::Unbriefed => formatter.write_str(
-                "Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your \
-                 commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a \
-                 `Shared: /absolute/path` line for each read-only shared path.",
+            Refusal::Unbriefed(Since::Start) => formatter.write_str(
+                "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this \
+                 transcript, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead \
+                 to send that line, with a `Shared: /absolute/path` line for each read-only shared path.",
+            ),
+            Refusal::Unbriefed(Since::Summary) => formatter.write_str(
+                "Refused: no lead message carries a `Worktree: /absolute/path` line since this session's continuation \
+                 summary, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to \
+                 send that line again, with a `Shared: /absolute/path` line for each read-only shared path.",
             ),
             Refusal::Unscoped => formatter.write_str(
                 "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory \

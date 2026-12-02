@@ -1614,10 +1614,10 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x ~/x"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"aprose-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this transcript, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"agone-3","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this transcript, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 
 ## the prompt a subagent is spawned with bounds its commands, and a later unwrapped message carrying a Worktree line, such as hook feedback, does not
@@ -1631,6 +1631,16 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"amidturn-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt /w/specs"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"agent_id":"amidturn-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/old"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/old is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+
+## a continuation summary ends the scope the lead set before it, a Worktree line it quotes sets none, and the lead's next message sets it again
+$ hook pre-tool-use < {"agent_id":"acompacted-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no lead message carries a `Worktree: /absolute/path` line since this session's continuation summary, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line again, with a `Shared: /absolute/path` line for each read-only shared path."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"aresumed-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"aresumed-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/old"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/old is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 

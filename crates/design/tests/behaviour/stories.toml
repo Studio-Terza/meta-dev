@@ -1806,6 +1806,30 @@ words = ["hook", "pre-tool-use"]
 input = '{"agent_id":"amidturn-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/old"},"tool_name":"Bash"}'
 
 [[story]]
+name = "a continuation summary ends the scope the lead set before it, a Worktree line it quotes sets none, and the lead's next message sets it again"
+agents = [
+  { file = "agent-acompacted-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Fix it\\">\\nWorktree: /w/wt\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","isCompactSummary":true,"isVisibleInTranscriptOnly":true,"message":{"role":"user","content":"This session is being continued from a previous conversation.\\nWorktree: /w/wt\\n"}}
+""" },
+  { file = "agent-aresumed-2.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Fix it\\">\\nWorktree: /w/old\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","isCompactSummary":true,"isVisibleInTranscriptOnly":true,"message":{"role":"user","content":"This session is being continued from a previous conversation.\\n"}}
+{"type":"user","parentUuid":"u2","uuid":"u3","isCompactSummary":false,"message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Scope\\">\\nWorktree: /w/wt\\n</teammate-message>"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"acompacted-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aresumed-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aresumed-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/old"},"tool_name":"Bash"}'
+
+[[story]]
 name = "a Worktree line in the subagent's own text or in another teammate's message, even one quoting the lead, never sets its scope"
 agents = [
   { file = "agent-aquoting-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/wt\\n"}}
