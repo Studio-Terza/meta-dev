@@ -135,6 +135,8 @@ pub enum UnreadStep {
     Attempt,
     Landed,
     Lacking,
+    Worktrees,
+    Status,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
