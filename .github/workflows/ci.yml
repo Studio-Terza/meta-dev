@@ -82,7 +82,7 @@ jobs:
           path: target/cargo-timings/cargo-timing.html
           if-no-files-found: ignore
 
-  probe:
+  probe-lean:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,49 +103,60 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
-      - name: restored size by directory
+      - name: restored size, ours against third-party, by package
         run: |
-          env | grep -E "^(CARGO|RUST)" | sort
-          du -sm target/debug/* | sort -n
-          echo "-- incremental, largest"
-          du -sm target/debug/incremental/* | sort -n | tail -15 || true
-          echo "-- deps: workspace crates vs the rest"
-          ws=$(ls crates | tr - _ | paste -sd'|')
-          ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs du -cm | tail -1
-          ls target/debug/deps | grep -vE "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs du -cm | tail -1
-          echo "-- deps: workspace test and bin executables"
-          find target/debug/deps -maxdepth 1 -type f -executable | xargs du -cm | sort -n | tail -12
-          lscpu | grep -E "Model name|^CPU\(s\)"
-          cp -a target ../pristine
-      - name: the rebuild as restored
+          ws=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[].name' | paste -sd'|')
+          du -sm target/debug/build/* | grep -E "/($ws)$" | sort -n | awk '{ s += $1; print } END { print s, "MiB of ours" }'
+          du -sm target/debug/build/* | grep -vE "/($ws)$" | sort -n | awk '{ s += $1 } END { print s, "MiB third-party" }'
+          du -sm target/debug/build/* | grep -vE "/($ws)$" | sort -n | tail -8
+          du -sm target/debug/.fingerprint target/debug/incremental target/debug/ci target/debug/design || true
+      - run: cargo clean --locked --workspace
+      - run: du -sm target
+      - uses: actions/cache/save@v4
+        with:
+          path: target
+          key: probe-lean-${{ github.run_id }}-${{ github.run_attempt }}
+
+  probe:
+    needs: probe-lean
+    strategy:
+      fail-fast: false
+      matrix:
+        cache: [main, lean]
+        runner: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    env:
+      TIMER: ${{ github.workspace }}/../timer/debug/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolchain
+      - uses: rui314/setup-mold@v1
+      - name: the timer, built apart from the stage it times
+        run: cargo build --locked -q --bin ci --target-dir ../timer
+      - name: the target key, as the test job computes it
+        id: target
         run: |
-          time cargo test --locked --workspace --no-run -q
-          ls target/debug
-          du -sm target/debug/incremental || true
-      - name: the rebuild again, after touching every source
-        run: |
-          git ls-files crates | xargs touch
-          time cargo test --locked --workspace --no-run -q
-      - name: incremental reuse in syntax, from the restored state
-        run: |
-          rm -rf target
-          cp -a ../pristine target
-          RUSTC_BOOTSTRAP=1 cargo rustc --locked -p syntax --lib -- -Zincremental-info 2>&1 | tail -25
-      - name: the rebuild without the incremental dirs
-        run: |
-          rm -rf target
-          cp -a ../pristine target
-          rm -rf target/debug/incremental
-          time cargo test --locked --workspace --no-run -q
-      - name: the rebuild with nothing of ours restored but third-party artifacts
-        run: |
-          rm -rf target
-          cp -a ../pristine target
-          ws=$(ls crates | tr - _ | paste -sd'|')
-          rm -rf target/debug/incremental
-          ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs rm -rf
-          time cargo test --locked --workspace --no-run -q
-          du -sm target/debug/incremental || true
+          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
+          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
+          echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
+          echo "key=${{ matrix.cache == 'lean' && format('probe-lean-{0}-{1}', github.run_id, github.run_attempt) || format('target-{0}-none', runner.os) }}" >> "$GITHUB_OUTPUT"
+      - name: test-compile starts here, before target/ is restored
+        run: date +%s.%N > ../test-compile.start
+      - uses: actions/cache/restore@v4
+        with:
+          path: target
+          key: ${{ steps.target.outputs.key }}
+          restore-keys: |
+            ${{ steps.target.outputs.near }}
+            ${{ steps.target.outputs.prefix }}
+      - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-timings-${{ matrix.cache }}-${{ matrix.runner }}
+          path: target/cargo-timings/cargo-timing.html
+          if-no-files-found: ignore
 
   lint:
     runs-on: ubuntu-latest
