@@ -4,6 +4,8 @@ test budget: 56 of 58 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 corpus/tests/reads.rs:18: fn texted; make it an associated function or a method
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+corpus/tests/reads.rs:18: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 corpus/src/lib.rs:1: SHIPPED is exported but no other crate names it; export it when a user appears
 other/src/lib.rs:1: Other is exported but no other crate names it; export it when a user appears

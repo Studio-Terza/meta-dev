@@ -1,13 +1,12 @@
-use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
-use newtype::Wrapping;
+use newtype::{Display, Newtype, Wrapping};
 use port_core::{
     Calls, Counted, Held, Metered, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Snapshot, port,
 };
-use test_failure::{Failed, Golden};
+use test_failure::Failed;
 
 ignored! {
     enum Ignored {
@@ -17,8 +16,23 @@ ignored! {
 
 const GOLDEN: &str = "tests/laws.txt";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Newtype, Debug, Clone, PartialEq, Eq)]
 struct Session(String);
+
+#[derive(Newtype, Debug, Clone, Copy, PartialEq, Eq)]
+struct Offset(usize);
+
+#[derive(Newtype, Display, Debug, Clone, Copy, PartialEq, Eq)]
+struct Tally(usize);
+
+#[derive(Newtype, Debug, Clone, PartialEq, Eq)]
+struct Said(String);
+
+#[derive(Newtype, Debug, Clone, Copy, PartialEq, Eq)]
+struct Title(&'static str);
+
+#[derive(Newtype, Debug, Clone, Copy, PartialEq, Eq)]
+struct Seeded(&'static [&'static str]);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the session lock was already gone")]
@@ -46,13 +60,13 @@ impl Release for SessionLock {
 #[port]
 trait Transcripts {
     fn sessions(&self) -> Vec<Session>;
-    fn read_from(&self, session: &Session, at: usize) -> Vec<String>;
+    fn read_from(&self, session: &Session, at: Offset) -> Vec<Session>;
     fn lock(&self, session: &Session) -> Result<Held<'_, SessionLock>, Gone>;
     fn try_lock(&self, session: &Session) -> Option<Held<'_, SessionLock>>;
     fn lock_bare(&self, session: &Session) -> Held<'_, SessionLock>;
 
-    fn read_all(&self) -> Vec<Vec<String>> {
-        self.sessions().iter().map(|session| self.read_from(session, 0)).collect()
+    fn read_all(&self) -> Vec<Vec<Session>> {
+        self.sessions().iter().map(|session| self.read_from(session, Offset(0))).collect()
     }
 }
 
@@ -85,18 +99,18 @@ struct Memory {
 }
 
 impl Query for Count {
-    type Answer = usize;
+    type Answer = Tally;
 
-    fn answered(&self, rows: &[Session]) -> usize {
-        rows.len()
+    fn answered(&self, rows: &[Session]) -> Tally {
+        Tally(rows.len())
     }
 }
 
 impl Query for Names {
-    type Answer = Vec<String>;
+    type Answer = Vec<Session>;
 
-    fn answered(&self, rows: &[Session]) -> Vec<String> {
-        rows.iter().map(|session| session.0.clone()).collect()
+    fn answered(&self, rows: &[Session]) -> Vec<Session> {
+        rows.to_vec()
     }
 }
 
@@ -115,8 +129,8 @@ impl TranscriptsFiller for Memory {
         self.sessions.lock().unpoisoned().clone()
     }
 
-    fn read_from(&self, _pass: Pass<'_, transcripts_ops::ReadFrom>, session: &Session, at: usize) -> Vec<String> {
-        vec![session.0.clone(); at.saturating_add(1)]
+    fn read_from(&self, _pass: Pass<'_, transcripts_ops::ReadFrom>, session: &Session, at: Offset) -> Vec<Session> {
+        vec![session.clone(); at.0.saturating_add(1)]
     }
 
     fn lock(&self, _pass: Pass<'_, transcripts_ops::Lock>, session: &Session) -> Result<SessionLock, Gone> {
@@ -138,64 +152,72 @@ impl SessionLock {
     }
 }
 
-struct Scenario(&'static str, &'static [&'static str], for<'run, 'port> fn(&'port Port<'run, Memory>) -> String);
+struct Scenario(Title, Seeded, for<'run, 'port> fn(&'port Port<'run, Memory>) -> Said);
 
 impl Scenario {
     const ALL: [Scenario; 15] = [
-        Scenario("no calls", &[], |_| String::new()),
-        Scenario("each call counts once", &["a"], |port| format!("{:?}", [(); 3].map(|()| port.sessions().len()))),
-        Scenario("a provided method counts its calls", &["a", "b"], |port| {
-            format!("{:?}", Scenario::metered(port).read_all())
+        Scenario(Title("no calls"), Seeded(&[]), |_| Said(String::new())),
+        Scenario(Title("each call counts once"), Seeded(&["a"]), |port| {
+            Said(format!("{:?}", [(); 3].map(|()| port.sessions().len())))
         }),
-        Scenario("scoped threads", &["a"], |port| {
-            format!("{:?}", std::thread::scope(|scope| [(); 4].map(|()| scope.spawn(|| port.sessions())).len()))
+        Scenario(Title("a provided method counts its calls"), Seeded(&["a", "b"]), |port| {
+            Said(format!("{:?}", Scenario::metered(port).read_all()))
         }),
-        Scenario("runs keep their own counts", &["a"], |port| {
-            format!("{} {:?}", port.sessions().len(), Scenario::ALL.get(1).map(Scenario::shown))
+        Scenario(Title("scoped threads"), Seeded(&["a"]), |port| {
+            Said(format!("{:?}", std::thread::scope(|scope| [(); 4].map(|()| scope.spawn(|| port.sessions())).len())))
         }),
-        Scenario("ops list in name order", &["a"], |port| {
-            format!(
+        Scenario(Title("runs keep their own counts"), Seeded(&["a"]), |port| {
+            Said(format!("{} {:?}", port.sessions().len(), Scenario::ALL.get(1).map(Scenario::shown)))
+        }),
+        Scenario(Title("ops list in name order"), Seeded(&["a"]), |port| {
+            Said(format!(
                 "{:?} {:?} {:?}",
-                port.read_from(&Session::a(), 1),
+                port.read_from(&Session::a(), Offset(1)),
                 port.sessions().len(),
                 port.lock(&Session::a()).map(Held::end)
-            )
+            ))
         }),
-        Scenario("per-type ops", &["a", "b"], |port| {
-            format!("{} {} {:?}", port.ask(&Count), port.ask(&Count), port.ask(&Names))
+        Scenario(Title("per-type ops"), Seeded(&["a", "b"]), |port| {
+            Said(format!("{} {} {:?}", port.ask(&Count), port.ask(&Count), port.ask(&Names)))
         }),
-        Scenario("a fallible lock dropped", &[], |port| {
-            format!("{:?}", port.lock(&Session::a()).ignoring(Ignored::Unlocked).map(|held| held.lockable))
+        Scenario(Title("a fallible lock dropped"), Seeded(&[]), |port| {
+            Said(format!("{:?}", port.lock(&Session::a()).ignoring(Ignored::Unlocked).map(|held| held.lockable)))
         }),
-        Scenario("an optional lock dropped", &[], |port| {
-            format!("{:?}", port.try_lock(&Session::a()).map(|held| held.lockable))
+        Scenario(Title("an optional lock dropped"), Seeded(&[]), |port| {
+            Said(format!("{:?}", port.try_lock(&Session::a()).map(|held| held.lockable)))
         }),
-        Scenario("a bare lock dropped", &[], |port| format!("{:?}", port.lock_bare(&Session::a()).lockable)),
-        Scenario("a broken lock ended", &[], |port| {
-            format!("{:?}", port.lock(&Session("broken".to_owned())).map(Held::end))
+        Scenario(Title("a bare lock dropped"), Seeded(&[]), |port| {
+            Said(format!("{:?}", port.lock_bare(&Session::a()).lockable))
         }),
-        Scenario("a broken lock dropped", &[], |port| {
-            format!("{:?}", port.lock(&Session("broken".to_owned())).map(|held| held.lockable))
+        Scenario(Title("a broken lock ended"), Seeded(&[]), |port| {
+            Said(format!("{:?}", port.lock(&Session("broken".to_owned())).map(Held::end)))
         }),
-        Scenario("a lock changed through its hold", &[], |port| Scenario::changed(port.lock_bare(&Session::a()))),
-        Scenario("a two-word trait", &[], |port| format!("{:?}", SessionCache::clear(port))),
-        Scenario("names", &[], |_| format!("{} {} {}", SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME)),
+        Scenario(Title("a broken lock dropped"), Seeded(&[]), |port| {
+            Said(format!("{:?}", port.lock(&Session("broken".to_owned())).map(|held| held.lockable)))
+        }),
+        Scenario(Title("a lock changed through its hold"), Seeded(&[]), |port| {
+            Scenario::changed(port.lock_bare(&Session::a()))
+        }),
+        Scenario(Title("a two-word trait"), Seeded(&[]), |port| Said(format!("{:?}", SessionCache::clear(port)))),
+        Scenario(Title("names"), Seeded(&[]), |_| {
+            Said(format!("{} {} {}", SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME))
+        }),
     ];
 
     fn metered<Ported: Metered>(port: &Ported) -> &Ported {
         port
     }
 
-    fn changed(mut held: Held<'_, SessionLock>) -> String {
+    fn changed(mut held: Held<'_, SessionLock>) -> Said {
         let reached = held.lockable;
         held.lockable = Lockable::Broken;
-        format!("{reached:?} {:?}", held.end())
+        Said(format!("{reached:?} {:?}", held.end()))
     }
 
-    fn shown(&self) -> String {
+    fn shown(&self) -> Said {
         let run = Run::root();
-        let port =
-            run.port(Memory { sessions: Mutex::new(self.1.iter().map(|name| Session((*name).to_owned())).collect()) });
+        let seeded = self.1.0.iter().map(|name| Session((*name).to_owned())).collect();
+        let port = run.port(Memory { sessions: Mutex::new(seeded) });
         let said = (self.2)(&port);
         drop(port);
         let snapshot: Snapshot = run.finish();
@@ -204,7 +226,7 @@ impl Scenario {
             .map(|counted: Counted| format!("{} {}", counted.name(), counted.calls().into_inner()))
             .collect();
         let sessions: Calls = snapshot.calls::<transcripts_ops::Sessions>();
-        format!("{}: {said}; {} sessions in [{}]\n", self.0, sessions.into_inner(), counted.join(", "))
+        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.into_inner(), counted.join(", ")))
     }
 }
 
@@ -216,6 +238,6 @@ impl Session {
 
 #[test]
 fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<ExitCode, Failed> {
-    let shown: String = Scenario::ALL.iter().map(Scenario::shown).collect();
-    Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
+    let shown: String = Scenario::ALL.iter().map(|scenario| scenario.shown().0).collect();
+    test_failure::golden!(GOLDEN).checked(shown)
 }

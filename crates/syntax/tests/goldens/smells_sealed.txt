@@ -2,11 +2,16 @@ Violations
 --- out
 test budget: 0 of 61 lines are tests, at most 18% may be
 smell test src/held.rs Shape (owner f434952e-0000-4000-8000-000000000001, "the shape trait is sus"): no lint flags it
-smell test src/plain.rs Plain (owner f434952e-0000-4000-8000-000000000003, "a newtype over a byte is sus"): no lint flags it
+smell test src/plain.rs Plain (owner f434952e-0000-4000-8000-000000000003, "a newtype over a byte is sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
 smell test src/impls.rs sides (owner b434952e-0000-4000-8000-000000000025, "sides again"): no lint flags it
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/kinds.rs:7: fn chosen; make it an associated function or a method
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/impls.rs:6: primitive leaf in associated; wrap it in a newtype
+src/kinds.rs:23: primitive leaf in alias; wrap it in a newtype
+src/kinds.rs:37: primitive leaf in signature; wrap it in a newtype
+src/plain.rs:1: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears

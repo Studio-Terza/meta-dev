@@ -16,6 +16,7 @@ derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
+newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 serde.workspace = true
 thiserror.workspace = true

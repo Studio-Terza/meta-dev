@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[package.metadata.port.owns]
+protocols = ["std::process::Command"]
+
 [lib]
 test = false
 doctest = false
@@ -14,6 +17,7 @@ bench = false
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 port-core = { path = "../port-core" }
+serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

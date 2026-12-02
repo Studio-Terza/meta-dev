@@ -66,15 +66,26 @@ impl Checked for Digest {
 }
 
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
-#[newtype(strategy = Strategies::even())]
+#[newtype(strategy = proptest::strategy::Strategy::prop_map(0u32..100, |half| half * 2))]
 struct Even(u32);
 
-struct Strategies;
+#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Edge(u8);
 
-impl Strategies {
-    fn even() -> impl proptest::strategy::Strategy<Value = u32> {
-        proptest::strategy::Strategy::prop_map(0u32..100, |half| half * 2)
-    }
+#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
+struct Tall(u16);
+
+#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
+struct Count(u32);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Encoded(String);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Dot,
+    Line,
+    Box,
 }
 
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
@@ -90,15 +101,15 @@ struct Tagged<Tag>(Tag);
 enum Shape<Mark> {
     Dot,
     Line(Mark),
-    Box { wide: u8, tall: u16 },
+    Box { wide: Edge, tall: Tall },
 }
 
 impl<Mark> Shape<Mark> {
-    fn kind(&self) -> &'static str {
+    fn kind(&self) -> Kind {
         match self {
-            Shape::Dot => "dot",
-            Shape::Line(_) => "line",
-            Shape::Box { .. } => "box",
+            Shape::Dot => Kind::Dot,
+            Shape::Line(_) => Kind::Line,
+            Shape::Box { .. } => Kind::Box,
         }
     }
 }
@@ -106,12 +117,12 @@ impl<Mark> Shape<Mark> {
 #[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
 #[newtype(from = Span::ordered)]
 struct Span {
-    start: u8,
-    end: u8,
+    start: Edge,
+    end: Edge,
 }
 
 impl Span {
-    fn ordered(one: u8, other: u8) -> Span {
+    fn ordered(one: Edge, other: Edge) -> Span {
         Span { start: one.min(other), end: one.max(other) }
     }
 }
@@ -119,38 +130,40 @@ impl Span {
 #[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
 #[newtype(checked, from = Ratio::try_new)]
 struct Ratio {
-    above: u8,
-    below: u8,
+    above: Edge,
+    below: Edge,
 }
 
 impl Ratio {
-    fn try_new(above: u8, below: u8) -> Result<Ratio, Empty> {
-        Some(Ratio { above, below }).filter(|ratio| ratio.below != 0).ok_or(Empty)
+    const NOTHING: Edge = Edge::new(0);
+
+    fn try_new(above: Edge, below: Edge) -> Result<Ratio, Empty> {
+        Some(Ratio { above, below }).filter(|ratio| ratio.below != Ratio::NOTHING).ok_or(Empty)
     }
 }
 
 #[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
 #[newtype(generate = Parity::sampled)]
 enum Parity {
-    Odd(u32),
-    Even(u32),
+    Odd(Count),
+    Even(Count),
 }
 
 impl Parity {
     fn sampled() -> impl proptest::strategy::Strategy<Value = Parity> {
-        proptest::strategy::Strategy::prop_map(any::<u32>(), Parity::from)
+        proptest::strategy::Strategy::prop_map(any::<Count>(), Parity::from)
     }
 
-    fn number(self) -> u32 {
+    fn number(self) -> Count {
         match self {
             Parity::Odd(number) | Parity::Even(number) => number,
         }
     }
 }
 
-impl From<u32> for Parity {
-    fn from(number: u32) -> Parity {
-        Some(number).filter(|candidate| candidate.is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
+impl From<Count> for Parity {
+    fn from(number: Count) -> Parity {
+        Some(number).filter(|candidate| candidate.inner().is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
     }
 }
 
@@ -169,20 +182,20 @@ struct Pairs;
 struct Json;
 
 impl Json {
-    fn written<Written: json_ports::Encode>(value: &Written) -> Option<String> {
-        json_ports::Json::Compact.written(value).ignoring(Ignored::Unserialised)
+    fn written<Written: json_ports::Encode>(value: &Written) -> Option<Encoded> {
+        json_ports::Json::Compact.written(value).ignoring(Ignored::Unserialised).map(Encoded)
     }
 
-    fn read<Read: json_ports::Decode>(text: Option<&str>) -> Option<Read> {
-        text.and_then(|json| json_ports::Json::read(json).ignoring(Ignored::Unserialised))
+    fn read<Read: json_ports::Decode>(text: Option<Encoded>) -> Option<Read> {
+        text.and_then(|json| json_ports::Json::read(&json.0).ignoring(Ignored::Unserialised))
     }
 
-    fn word(text: &str) -> Option<Word> {
-        Json::read(Json::written(&Wrapper::new(text.to_owned())).as_deref())
+    fn word(label: &Label) -> Option<Word> {
+        Json::read(Json::written(&Wrapper::new(label.inner().clone())))
     }
 
-    fn built(text: &&str) -> Result<String, Empty> {
-        Word::try_new((*text).to_owned()).map(Word::into_inner)
+    fn built(label: Label) -> Result<Label, Empty> {
+        Word::try_new(label.into_inner()).map(|word| Label::new(word.into_inner()))
     }
 }
 
@@ -196,14 +209,14 @@ proptest! {
     #[test]
     fn newtypes_keep_write_count_and_generate_what_they_hold(number in any::<usize>(), text in any::<String>(), byte in any::<u8>(), rounds in any::<Rounds>(), word in any::<Word>(), wrapper in any::<Wrapper<u16>>(), small in any::<Small>(), digest in any::<Digest>(), even in any::<Even>(), many in any::<Many<u8>>()) {
         prop_assert_eq!((Rounds::new(number).into_inner(), Label::new(text.clone()).into_inner(), Wrapper::new(byte).into_inner()), (number, text.clone(), byte));
-        prop_assert_eq!(Json::read::<Rounds>(Json::written(&rounds).as_deref()), Some(rounds));
-        prop_assert_eq!(Json::read::<Wrapper<u16>>(Json::written(&wrapper).as_deref()), Some(wrapper));
-        prop_assert_eq!(Json::read::<Word>(Json::written(&word).as_deref()), Some(word.clone()));
+        prop_assert_eq!(Json::read::<Rounds>(Json::written(&rounds)), Some(rounds));
+        prop_assert_eq!(Json::read::<Wrapper<u16>>(Json::written(&wrapper)), Some(wrapper));
+        prop_assert_eq!(Json::read::<Word>(Json::written(&word)), Some(word.clone()));
         prop_assert!(Word::checked(&word.into_inner()).is_ok());
         let built = Word::try_new(text.clone()).ignoring(Ignored::Refused);
-        let read = built.as_ref().and_then(|made| Json::read::<Word>(Json::written(made).as_deref()));
-        prop_assert_eq!([Json::word(&text), read], [built.clone(), built]);
-        prop_assert_eq!(Json::written(&Rounds::new(number)), Some(number.to_string()));
+        let read = built.as_ref().and_then(|made| Json::read::<Word>(Json::written(made)));
+        prop_assert_eq!([Json::word(&Label::new(text)), read], [built.clone(), built]);
+        prop_assert_eq!(Json::written(&Rounds::new(number)), Some(Encoded::new(number.to_string())));
         prop_assert!(Small::checked(&small.into_inner()).is_ok());
         prop_assert!(Digest::checked(&digest.into_inner()).is_ok());
         prop_assert!(even.into_inner().is_multiple_of(2));
@@ -222,8 +235,8 @@ proptest! {
 
 #[test]
 fn a_check_decides_what_is_built() {
-    assert_eq!(Json::built(&"a"), Ok(String::from("a")));
-    assert_eq!(Json::built(&""), Err(Empty));
+    assert_eq!(Json::built(Label::new(String::from("a"))), Ok(Label::new(String::from("a"))));
+    assert_eq!(Json::built(Label::new(String::new())), Err(Empty));
 }
 
 #[test]
@@ -245,9 +258,9 @@ fn derived_constructors_build_constants() {
 #[test]
 fn an_enum_generates_every_variant() {
     let mut runner = TestRunner::deterministic();
-    let kinds: BTreeSet<&str> =
+    let kinds: BTreeSet<Kind> =
         (0..64_u8).flat_map(|_| any::<Shape<char>>().new_tree(&mut runner)).map(|tree| tree.current().kind()).collect();
-    assert_eq!(kinds, BTreeSet::from(["box", "dot", "line"]));
+    assert_eq!(kinds, BTreeSet::from([Kind::Box, Kind::Dot, Kind::Line]));
 }
 
 #[test]

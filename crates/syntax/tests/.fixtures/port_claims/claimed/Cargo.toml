@@ -1,0 +1,12 @@
+[package]
+name = "claimed"
+
+[package.metadata.port.owns]
+crates = ["serde", "serde-json"]
+programs = ["gh", "git"]
+protocols = ["std::fs", "std::io::stdin", "text-format", "other-format"]
+
+[lib]
+test = false
+doctest = false
+bench = false

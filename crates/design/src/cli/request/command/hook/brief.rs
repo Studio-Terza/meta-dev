@@ -60,14 +60,14 @@ impl Brief {
     }
 
     pub fn bounded(&self) -> Option<Briefed> {
-        Briefed::told(self.said.body()?.as_ref())
+        Briefed::told(self.said.body()?)
     }
 }
 
 impl<'brief> Rewriting<'brief> {
     fn rewritten(self, answers: Option<Answers>) -> Ended<Result<Reply<'brief>, Failure>> {
         Ended(Ok(answers.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |found| {
-            let said = self.brief.said.telling(format!("{}\n\n{found}", self.body));
+            let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{found}", self.body)));
             Reply::Rewrite { input: Told::new(said, &self.brief.rest) }
         })))
     }
@@ -81,10 +81,10 @@ impl Said {
         }
     }
 
-    fn telling(&self, text: String) -> Telling {
+    fn telling(&self, briefing: Briefing) -> Telling {
         match self {
-            Said::Prompt(_) => Telling::Prompt(Briefing::new(text)),
-            Said::Message(_) => Telling::Message(Briefing::new(text)),
+            Said::Prompt(_) => Telling::Prompt(briefing),
+            Said::Message(_) => Telling::Message(briefing),
         }
     }
 }

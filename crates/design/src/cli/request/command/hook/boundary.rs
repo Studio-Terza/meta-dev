@@ -5,15 +5,16 @@ use std::fmt;
 use std::ops::Not;
 use std::path::Path;
 
+use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
 use file_ports::{Bytes, Files, Kind};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
-use json_ports::{Fields, Json, JsonFailure};
+use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{Driven, Edge, Ended, Next, Played, State, Tape};
-use newtype::{Enumerated, Newtype, Ours, Serialize};
+use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
 use store_ports::Store;
 use timer_ports::Wall;
 use transcript_ports::{Body, SessionId, Uuid};
@@ -24,7 +25,7 @@ use super::answers::{Answers, Moment};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Kept, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Given, Kept, Line, MessageRef, Named, Place, Queue};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
@@ -94,7 +95,7 @@ struct Queued<'shown, 'ground, 'run, F: Files, S: Store> {
 #[derive(Debug)]
 struct Naming<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
-    specs: Option<&'ground Rooted>,
+    specs: Option<&'ground Given>,
     owners: &'ground [Said],
 }
 
@@ -120,7 +121,7 @@ struct Draining<'ground, 'run, F: Files, S: Store> {
     stop: Stop,
     ground: &'ground Ground<'run, F, S>,
     owners: &'ground [Said],
-    file: Rooted,
+    file: Given,
     queue: Queue,
 }
 
@@ -141,15 +142,15 @@ struct Stop {
 
 #[derive(Debug)]
 enum Drained {
-    Unread(String),
-    Read { file: Rooted, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<String> },
+    Unread(Shown),
+    Read { file: Given, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<Shown> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Continuing;
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "bool")]
+#[serde(from = "Switch")]
 struct Continuation(Option<Continuing>);
 
 impl Settings {
@@ -162,28 +163,31 @@ impl Settings {
         tape: Tape<'_>,
     ) -> Played<Result<Uttered, Failure>> {
         match ground.harness() {
-            Some(configured) => Ended(Settings::written(ground, ground.rendered(configured))).driven(tape),
-            None => Identifying { user: UserId { directory: ground.workspace().to_path_buf() }, ground }.driven(tape),
+            Some(configured) => Ended(Settings::written(ground, &ground.rendered(configured))).driven(tape),
+            None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
         }
     }
 
-    fn written<F: Files, S: Store>(ground: &Ground<'_, F, S>, harness: &Path) -> Result<Uttered, Failure> {
+    fn written<F: Files, S: Store>(ground: &Ground<'_, F, S>, harness: &Given) -> Result<Uttered, Failure> {
         let file = ground.kept(Kept::Settings);
         let configured: Fields = match ground.kind(&file) {
             Kind::Missing => Fields::default(),
             Kind::File | Kind::Directory | Kind::Link => {
-                let text = ground.files().read_text(&file).map_err(Failure::Unsaved)?;
-                Json::read(text.as_ref()).map_err(Failure::Unsettled)?
+                let text = ground.files().read_text(file.inner()).map_err(Failure::Unsaved)?;
+                Json::read(text.read()).map_err(Failure::Unsettled)?
             }
         };
         let settings = Settings::listed(HookEvent::VARIANTS, harness, configured.without(Settings::HOOKS));
         let written = Json::Pretty.written(&settings).map_err(Failure::Render)?;
-        file.parent().map(|directory| ground.prepared(directory)).transpose()?;
-        ground.files().write(&file, Bytes::new(format!("{written}\n").into_bytes())).map_err(Failure::Unsaved)?;
+        file.parent().map(|directory| ground.prepared(&directory)).transpose()?;
+        ground
+            .files()
+            .write(file.inner(), Bytes::new(format!("{written}\n").into_bytes()))
+            .map_err(Failure::Unsaved)?;
         Ok(Uttered::silent(Ok(Outcome::Settings)))
     }
 
-    fn listed(events: &[HookEvent], harness: &Path, rest: Fields) -> Settings {
+    fn listed(events: &[HookEvent], harness: &Given, rest: Fields) -> Settings {
         Settings {
             rest,
             hooks: events
@@ -210,19 +214,19 @@ impl Settings {
         }
     }
 
-    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Path) -> Handler {
+    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Given) -> Handler {
         Handler {
             kind: Handling::Command,
             command: Command(format!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
-                harness.display()
+                harness.inner().display()
             )),
-            timeout: Seconds(Settings::seconds(event, matcher)),
+            timeout: Settings::seconds(event, matcher),
         }
     }
 
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> u32 {
-        match event {
+    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
+        Seconds(match event {
             HookEvent::Stop => 3600,
             HookEvent::SubagentStop => 1500,
             HookEvent::PreToolUse => match matcher {
@@ -233,7 +237,7 @@ impl Settings {
                 Some(Tool::Edits) => 30,
                 Some(Tool::Bash | Tool::Briefs) | None => 1800,
             },
-        }
+        })
     }
 }
 
@@ -270,7 +274,7 @@ impl Stopping {
     fn measured<F: Files, S: Store>(
         &self,
         ground: &Ground<'_, F, S>,
-        scratch: &Path,
+        scratch: &Place,
         stopped: &Stopped,
         tape: Tape<'_>,
     ) -> Played<Result<Reply<'static>, Failure>> {
@@ -287,9 +291,10 @@ impl Stopping {
         }
     }
 
-    fn decided(lines: &[String]) -> Reply<'static> {
+    fn decided(lines: &[Shown]) -> Reply<'static> {
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        lines.first().map_or(passed, |_first| Reply::Block { reason: lines.join("\n") })
+        let joined = || lines.iter().map(Shown::read).collect::<Vec<&str>>().join("\n");
+        lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
     }
 
     fn stored(&self, store: &impl Store) -> Option<Body> {
@@ -297,16 +302,17 @@ impl Stopping {
         store.read(LastSaid::from(session)).ignoring(Ignored::Unanswered).flatten()
     }
 
-    fn lead(halt: Halt, fresh: &[Body]) -> Option<String> {
+    fn lead(halt: Halt, fresh: &[Body]) -> Option<Shown> {
         match halt {
             Halt::Overrun => Some(Self::overran(fresh)),
-            Halt::Stalled => Some(Self::STALLED.to_owned()),
+            Halt::Stalled => Some(Shown::said(Self::STALLED)),
             Halt::Live => None,
         }
     }
 
-    fn overran(fresh: &[Body]) -> String {
-        format!("{} {}", Self::OVERRUN, fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", "))
+    fn overran(fresh: &[Body]) -> Shown {
+        let listed = fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", ");
+        Shown::said(format_args!("{} {listed}", Self::OVERRUN))
     }
 }
 
@@ -323,10 +329,10 @@ impl<'ground, 'run, F: Files, S: Store> Measuring<'ground, 'run, F, S> {
             Halt::Stalled => local.queue.as_ref().map(|file| (file, ground.queue(file))),
             Halt::Overrun | Halt::Live => None,
         };
-        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
+        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         match (queued, checkout) {
             (Some((file, Ok(queue))), Some(directory)) if queue.open().is_some() => Measured::Draining(Draining {
-                listed: PullList { directory },
+                listed: PullList { directory: directory.inner().clone() },
                 stop,
                 ground,
                 owners,
@@ -338,7 +344,7 @@ impl<'ground, 'run, F: Files, S: Store> Measuring<'ground, 'run, F, S> {
                 Measured::Acted(Ended(Ok(stop.acted(ground, Some(drained)))))
             }
             (Some((_file, Err(unread))), _) => {
-                Measured::Acted(Ended(Ok(stop.acted(ground, Some(Drained::Unread(unread.to_string()))))))
+                Measured::Acted(Ended(Ok(stop.acted(ground, Some(Drained::Unread(Shown::said(unread)))))))
             }
             (Some((_, Ok(_))) | None, _) => Measured::Acted(Ended(Ok(stop.acted(ground, None)))),
         }
@@ -364,11 +370,8 @@ impl Stop {
                 shown
             }
         });
-        let lines: Vec<String> = Stopping::lead(halt, &fresh)
-            .into_iter()
-            .chain(answers.as_ref().map(Answers::to_string))
-            .chain(shown)
-            .collect();
+        let lines: Vec<Shown> =
+            Stopping::lead(halt, &fresh).into_iter().chain(answers.as_ref().map(Shown::said)).chain(shown).collect();
         Stopping::decided(&lines)
     }
 }
@@ -377,15 +380,15 @@ impl Drained {
     fn read<F: Files, S: Store>(
         ground: &Ground<'_, F, S>,
         owners: &[Said],
-        file: &Rooted,
+        file: &Given,
         queue: &Queue,
         landed: &[Listed],
     ) -> Drained {
         let local = ground.local();
-        let drained = queue.clone().drained(landed, |path| ground.kind(path));
+        let drained = queue.clone().drained(landed, |given| ground.kind(&ground.resolved(given)));
         let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground, specs: local.specs.as_ref(), owners };
-        let shown = drained.open().map(|open| Queued { queue: open, landed, naming: &naming }.to_string());
+        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming }));
         Drained::Read { file: file.clone(), queue: Box::new(drained), changed_from, shown }
     }
 }
@@ -393,23 +396,25 @@ impl Drained {
 impl<F: Files, S: Store> Identifying<'_, '_, F, S> {
     fn identified(self, answered: Result<Uid, Unanswered<Unidentified>>) -> Ended<Result<Uttered, Failure>> {
         let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
-        let harness = user.map(|named| Path::new(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
+        let harness =
+            user.map(|named| Given::new(Path::new(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         Ended(harness.and_then(|path| Settings::written(self.ground, &path)))
     }
 }
 
 impl<F: Files, S: Store> Named for Naming<'_, '_, F, S> {
-    fn spec(&self, cited: &Detail) -> Option<String> {
-        self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| heading.to_string())
+    fn spec(&self, cited: &Detail) -> Option<Line> {
+        self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| Line::new(heading.to_string()))
     }
 
-    fn owner(&self, message: &str) -> Option<String> {
+    fn owner(&self, message: &MessageRef) -> Option<Line> {
+        let prefix = message.inner();
         let said = self.owners.iter().find(|said| {
             let uuid = AsRef::<Uuid>::as_ref(*said).to_string();
-            uuid.get(..message.len()) == Some(message)
+            uuid.get(..prefix.len()) == Some(prefix.as_str())
         })?;
         let body: &Body = said.as_ref();
-        Lines::from(body.as_ref()).into_iter().next()
+        Lines::from(body.read()).into_iter().next().map(Line::new)
     }
 }
 
@@ -424,8 +429,11 @@ impl<F: Files, S: Store> fmt::Display for Queued<'_, '_, '_, F, S> {
     }
 }
 
-impl From<bool> for Continuation {
-    fn from(active: bool) -> Continuation {
-        Continuation(active.then_some(Continuing))
+impl From<Switch> for Continuation {
+    fn from(active: Switch) -> Continuation {
+        Continuation(match active {
+            Switch::On => Some(Continuing),
+            Switch::Off => None,
+        })
     }
 }

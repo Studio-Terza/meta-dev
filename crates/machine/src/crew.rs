@@ -2,8 +2,9 @@ use std::iter;
 
 use console_ports::Console;
 use dispatch_ports::{DispatchFailure, Shell};
-use file_ports::{Bytes, FileFailure, Files};
+use file_ports::{Bytes, FileFailure, Files, Text};
 use invariants::Ignoring;
+use newtype::Wrapping;
 use pipeline::Measure;
 use timer_ports::{Clock, Elapsed, Wall};
 
@@ -46,8 +47,8 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
 
     fn performed(&self, start: Wall, heard: &[Answered], asked: &Asked) -> Answered {
         let before = start.after(Elapsed::total(heard.iter().map(Answered::took)));
-        let filed = |filed: Result<String, FileFailure>| {
-            let refused = filed.map_err(|failure| Refusal::Said(failure.to_string()));
+        let filed = |filed: Result<Text, FileFailure>| {
+            let refused = filed.map_err(Refusal::said);
             Answered::new(self.clock.now().since(before), Vec::new(), Some(refused))
         };
         match asked {
@@ -57,24 +58,24 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
             }
             Asked::Paused(pause) => Answered::new(self.clock.paused(*pause).since(before), Vec::new(), None),
             Asked::Said(line) => {
-                let _said = self.console.said(line).ignoring(Ignored::Unsaid);
+                let _said = self.console.said(line.read()).ignoring(Ignored::Unsaid);
                 Answered::new(self.clock.now().since(before), Vec::new(), None)
             }
-            Asked::Read(path) => filed(self.files.read_text(path).map(|text| text.as_ref().to_owned())),
-            Asked::Wrote(path, text) => {
-                filed(self.files.write(path, Bytes::from(text.as_str())).map(|_filed| String::new()))
+            Asked::Read(file) => filed(self.files.read_text(file.inner())),
+            Asked::Wrote(file, text) => {
+                filed(self.files.write(file.inner(), Bytes::from(text.read())).map(|_filed| Text::default()))
             }
-            Asked::Appended(path, text) => {
-                filed(self.files.append(path, &Bytes::from(text.as_str())).map(|_filed| String::new()))
+            Asked::Appended(file, text) => {
+                filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Text::default()))
             }
         }
     }
 
     fn refused(failure: DispatchFailure) -> Refusal {
         match failure {
-            DispatchFailure::Spawn(source) => Refusal::Said(source.to_string()),
+            DispatchFailure::Spawn(source) => Refusal::said(source),
             DispatchFailure::Collect(_) | DispatchFailure::Unjoined | DispatchFailure::Kill(_) => {
-                Refusal::Said(failure.to_string())
+                Refusal::said(failure)
             }
         }
     }

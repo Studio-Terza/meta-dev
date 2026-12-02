@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
+use file_ports::Text;
+use newtype::{Deserialize, Display, Newtype};
 use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
 
 pub trait Request {
@@ -16,10 +19,10 @@ pub trait Request {
 pub enum Asked {
     Ran(Vec<Call>),
     Paused(Pause),
-    Said(String),
-    Read(PathBuf),
-    Wrote(PathBuf, String),
-    Appended(PathBuf, String),
+    Said(Shown),
+    Read(File),
+    Wrote(File, Text),
+    Appended(File, Text),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -27,53 +30,71 @@ pub enum Asked {
 pub struct Answered {
     took: Elapsed,
     ran: Vec<Result<Ran, Refusal>>,
-    filed: Option<Result<String, Refusal>>,
+    filed: Option<Result<Text, Refusal>>,
 }
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct File(PathBuf);
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+pub struct Reason(String);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+pub struct Program(String);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+pub struct Word(String);
+
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct Recording(String);
+
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Seconds(u64);
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     #[error("{0}")]
-    Said(String),
+    Said(Reason),
     #[error("nothing was recorded")]
     Unrecorded,
 }
 
 #[derive(Debug, serde::Deserialize)]
 enum Recorded {
-    Succeeded(String),
-    Failed(String),
-    Refused(String),
+    Succeeded(Recording),
+    Failed(Recording),
+    Refused(Recording),
     Overdue,
     Unrun,
-    Unstarted(String),
-    Paused(u64),
+    Unstarted(Recording),
+    Paused(Seconds),
     Said,
-    Read(String),
-    Unreadable(String),
+    Read(Recording),
+    Unreadable(Recording),
     Written,
-    Unwritable(String),
+    Unwritable(Recording),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Say(pub String);
+pub struct Say(pub Shown);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fanned<R>(pub Vec<R>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Read(pub PathBuf);
+pub struct Read(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Write(pub PathBuf, pub String);
+pub struct Write(pub File, pub Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Append(pub PathBuf, pub String);
+pub struct Append(pub File, pub Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawn {
-    pub program: String,
-    pub arguments: Vec<String>,
-    pub directory: PathBuf,
+    pub program: Program,
+    pub arguments: Vec<Word>,
+    pub directory: File,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,7 +109,7 @@ pub struct Spawned {
 
 impl Answered {
     #[must_use]
-    pub fn new(took: Elapsed, ran: Vec<Result<Ran, Refusal>>, filed: Option<Result<String, Refusal>>) -> Answered {
+    pub fn new(took: Elapsed, ran: Vec<Result<Ran, Refusal>>, filed: Option<Result<Text, Refusal>>) -> Answered {
         Answered { took, ran, filed }
     }
 
@@ -102,8 +123,15 @@ impl Answered {
         self.took
     }
 
-    fn filed(&self) -> Result<String, Refusal> {
+    fn filed(&self) -> Result<Text, Refusal> {
         self.filed.clone().unwrap_or(Err(Refusal::Unrecorded))
+    }
+}
+
+impl Refusal {
+    #[must_use]
+    pub fn said(reason: impl std::fmt::Display) -> Refusal {
+        Refusal::Said(Reason(reason.to_string()))
     }
 }
 
@@ -155,13 +183,13 @@ impl<R: Request> Request for Fanned<R> {
 }
 
 impl Request for Read {
-    type Answer = Result<String, Refusal>;
+    type Answer = Result<Text, Refusal>;
 
     fn asked(&self, _: Wall) -> Asked {
         Asked::Read(self.0.clone())
     }
 
-    fn heard(answered: &Answered, _: Wall) -> Result<String, Refusal> {
+    fn heard(answered: &Answered, _: Wall) -> Result<Text, Refusal> {
         answered.filed()
     }
 }
@@ -195,7 +223,8 @@ impl Request for Spawn {
 
     fn asked(&self, now: Wall) -> Asked {
         let deadline = Deadline::after(now, Timeout::new(u32::MAX));
-        let call = Call::new(self.program.clone(), self.arguments.clone(), self.directory.clone(), deadline);
+        let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
+        let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), deadline);
         Asked::Ran(vec![call.inherited()])
     }
 
@@ -209,21 +238,21 @@ impl From<Recorded> for Answered {
     fn from(recorded: Recorded) -> Answered {
         let ran = |ran: Result<Ran, Refusal>| Answered { took: Elapsed::default(), ran: vec![ran], filed: None };
         let filed =
-            |filed: Result<String, Refusal>| Answered { took: Elapsed::default(), ran: Vec::new(), filed: Some(filed) };
+            |filed: Result<Text, Refusal>| Answered { took: Elapsed::default(), ran: Vec::new(), filed: Some(filed) };
         match recorded {
-            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed)))),
-            Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed), Complained::default()))),
-            Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained)))),
+            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
+            Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
+            Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
             Recorded::Unrun => ran(Err(Refusal::Unrecorded)),
-            Recorded::Unstarted(said) => ran(Err(Refusal::Said(said))),
+            Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),
             Recorded::Paused(seconds) => {
-                Answered { took: Elapsed::from(Duration::from_secs(seconds)), ran: Vec::new(), filed: None }
+                Answered { took: Elapsed::from(Duration::from_secs(seconds.0)), ran: Vec::new(), filed: None }
             }
             Recorded::Said => Answered { took: Elapsed::default(), ran: Vec::new(), filed: None },
-            Recorded::Read(text) => filed(Ok(text)),
-            Recorded::Unreadable(said) | Recorded::Unwritable(said) => filed(Err(Refusal::Said(said))),
-            Recorded::Written => filed(Ok(String::new())),
+            Recorded::Read(text) => filed(Ok(Text::new(text.0))),
+            Recorded::Unreadable(said) | Recorded::Unwritable(said) => filed(Err(Refusal::Said(Reason(said.0)))),
+            Recorded::Written => filed(Ok(Text::default())),
         }
     }
 }

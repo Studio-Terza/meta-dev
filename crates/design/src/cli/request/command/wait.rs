@@ -81,7 +81,7 @@ impl Watch {
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 match Deadline::new(self.told).due(now) {
-                    Due::Passed => Watched::Telling(Telling { said: Say(Left(left).to_string()), pause, watch: self }),
+                    Due::Passed => Watched::Telling(Telling { said: Say(Shown::said(Left(left))), pause, watch: self }),
                     Due::Pending => Watched::Pausing(Pausing { pause, watch: self }),
                 }
             }

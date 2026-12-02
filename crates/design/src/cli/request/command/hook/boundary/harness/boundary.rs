@@ -1,17 +1,18 @@
-use std::collections::BTreeSet;
-use std::ffi::OsStr;
-use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
-
-use file_ports::{Offset, Size, Stamp, Stamps, Tail};
+use console_ports::Shown;
+use file_ports::{Bytes, Offset, Size, Stamp, Stamps, Tail};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
 use newtype::Wrapping;
 use pipeline::Measure;
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::num::NonZeroUsize;
 use timer_ports::{Elapsed, Timeout, Wall};
 use transcript_ports::{Body, TaskId, Turn};
 
+use crate::cli::Count;
+use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +43,7 @@ struct Ended;
 #[derive(Debug)]
 pub struct Output {
     runner: Runner,
-    path: PathBuf,
+    path: Place,
     name: Body,
 }
 
@@ -59,8 +60,8 @@ pub struct Stopped(BTreeSet<TaskId>);
 pipeline::measured! {
     #[derive(Debug)]
     pub struct Tasks {
-        shells: usize,
-        agents: usize,
+        shells: Count,
+        agents: Count,
         hung: BTreeSet<Body>,
     }
 }
@@ -75,8 +76,8 @@ impl Written {
     const OUTPUT: &'static str = "output";
     const TRANSCRIPT: &'static str = "jsonl";
 
-    fn read(path: &Path) -> Option<Written> {
-        let extension = path.extension()?;
+    fn read(path: &Place) -> Option<Written> {
+        let extension = path.inner().extension()?;
         (extension == Self::OUTPUT)
             .then_some(Written::Output)
             .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
@@ -94,22 +95,23 @@ impl Runner {
     const SHELL: u8 = b'b';
     const AGENT: u8 = b'a';
 
-    fn spawned(path: &Path) -> Option<Runner> {
-        let named = path.file_name().map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
+    fn spawned(path: &Place) -> Option<Runner> {
+        let named = path.inner().file_name().map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
         let runner = named.and_then(|first| {
             (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
         })?;
         Written::read(path)?.kept_by(runner)
     }
 
-    const fn tail(self) -> u64 {
-        match self {
+    fn tail(self) -> Size {
+        Size::new(match self {
             Runner::Shell => 1 << 8,
             Runner::Agent => 1 << 20,
-        }
+        })
     }
 
-    fn ending(self, text: &str) -> Option<Ended> {
+    fn ending(self, said: &Shown) -> Option<Ended> {
+        let text: &str = said.read();
         match self {
             Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
             Runner::Agent => (Turn::from(text) == Turn::Ended).then_some(Ended),
@@ -134,23 +136,23 @@ impl Runner {
 }
 
 impl Output {
-    pub fn listed(path: &Path) -> Option<Output> {
+    pub fn listed(path: &Place) -> Option<Output> {
         let runner = Runner::spawned(path)?;
         let name = path
+            .inner()
             .file_stem()
             .and_then(OsStr::to_str)
             .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
-        Some(Output { runner, path: path.to_path_buf(), name })
+        Some(Output { runner, path: path.clone(), name })
     }
 
     pub fn tailed(&self, size: Size) -> Option<Tail> {
-        let from = i64::try_from(size.into_inner().saturating_sub(self.runner.tail())).ignoring(Ignored::Untasked)?;
-        Some(Tail::new(self.path.clone(), Offset::try_new(from).ignoring(Ignored::Untasked)?))
+        let left = size.into_inner().saturating_sub(self.runner.tail().into_inner());
+        let from = i64::try_from(left).ignoring(Ignored::Untasked)?;
+        Some(Tail::new(self.path.inner().clone(), Offset::try_new(from).ignoring(Ignored::Untasked)?))
     }
-}
 
-impl AsRef<Path> for Output {
-    fn as_ref(&self) -> &Path {
+    pub fn place(&self) -> &Place {
         &self.path
     }
 }
@@ -171,22 +173,17 @@ impl Task {
     const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(
-        Output { runner, name, .. }: Output,
-        tail: &impl AsRef<[u8]>,
-        stamps: Stamps,
-        now: Wall,
-    ) -> Option<Task> {
+    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, stamps: Stamps, now: Wall) -> Option<Task> {
         let whole: Vec<u8> =
-            tail.as_ref().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
-        let text = String::from_utf8(whole).ignoring(Ignored::Untasked)?;
+            tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
+        let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
         Some(Task { runner, status: runner.status(runner.ending(&text), stamps, now), name })
     }
 }
 
 impl Stopped {
-    fn holding(&self, name: &impl AsRef<str>) -> Option<Ended> {
-        let file = TaskFile::read(name.as_ref())?;
+    fn holding(&self, name: &Body) -> Option<Ended> {
+        let file = TaskFile::read(name.read())?;
         file.ids()
             .into_iter()
             .flatten()
@@ -203,7 +200,7 @@ impl From<Vec<TaskId>> for Stopped {
 
 impl From<&Tasks> for Halt {
     fn from(tasks: &Tasks) -> Halt {
-        NonZeroUsize::new(tasks.running()).map_or(Halt::Stalled, |_running| Halt::Live)
+        NonZeroUsize::new(tasks.running().into_inner()).map_or(Halt::Stalled, |_running| Halt::Live)
     }
 }
 
@@ -216,8 +213,8 @@ impl FromIterator<Task> for Tasks {
 impl From<Task> for Tasks {
     fn from(task: Task) -> Tasks {
         match (task.status, task.runner) {
-            (Status::Live, Runner::Shell) => Tasks { shells: 1, ..Tasks::default() },
-            (Status::Live, Runner::Agent) => Tasks { agents: 1, ..Tasks::default() },
+            (Status::Live, Runner::Shell) => Tasks { shells: Count::new(1), ..Tasks::default() },
+            (Status::Live, Runner::Agent) => Tasks { agents: Count::new(1), ..Tasks::default() },
             (Status::Hung, _) => Tasks { hung: BTreeSet::from([task.name]), ..Tasks::default() },
             (Status::Finished | Status::Attended | Status::Gone, _) => Tasks::default(),
         }
@@ -231,8 +228,8 @@ impl Tasks {
     }
 
     #[must_use]
-    pub fn running(&self) -> usize {
-        self.shells + self.agents
+    pub fn running(&self) -> Count {
+        self.shells.joined(self.agents)
     }
 
     #[must_use]

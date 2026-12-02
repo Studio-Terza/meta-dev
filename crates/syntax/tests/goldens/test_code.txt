@@ -9,6 +9,13 @@ src/lib.rs:46: fn hidden_inside; make it an associated function or a method
 src/lib.rs:50: fn emitted; make it an associated function or a method
 src/lib.rs:91: fn probe; make it an associated function or a method
 tests/reach.rs:12: fn listed; make it an associated function or a method
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:10: primitive leaf in field; wrap it in a newtype
+src/lib.rs:12: primitive leaf in field; wrap it in a newtype
+src/lib.rs:13: primitive leaf in field; wrap it in a newtype
+src/lib.rs:70: primitive leaf in alias; wrap it in a newtype
+src/lib.rs:89: primitive leaf in associated; wrap it in a newtype
+src/lib.rs:91: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method

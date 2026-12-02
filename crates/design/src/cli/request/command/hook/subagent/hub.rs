@@ -1,8 +1,8 @@
 use std::fmt;
-use std::path::PathBuf;
 
+use console_ports::Shown;
 use design_messages::{CheckName, FailedBefore, Failing, Reported};
-use dispatch_ports::{Ran, Unanswered};
+use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{
     Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, LabelEdit, Merge, Merging,
@@ -24,13 +24,20 @@ use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use super::desk::{Desk, Ending, Sent, Unsettled};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Detail, Target, UnreadStep};
+use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Target, Title, UnreadStep};
 use crate::{HookEvent, Outcome};
+use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Verdict {
     Green,
     Red(Vec<FailedJob>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Labelled {
+    Added,
+    Removed,
 }
 
 #[derive(Clone, Debug)]
@@ -42,14 +49,14 @@ struct Body {
 #[derive(Debug)]
 struct Opening<'ground, F: Files, S: Store> {
     desk: Desk<'ground, F, S>,
-    checkout: PathBuf,
+    checkout: Place,
     branched: Branched,
 }
 
 #[derive(Debug)]
 struct Watched<'ground, F: Files, S: Store> {
     desk: Desk<'ground, F, S>,
-    checkout: PathBuf,
+    checkout: Place,
     branch: Branch,
     pushed: Pushed,
     passed: Vec<Target>,
@@ -59,7 +66,7 @@ struct Watched<'ground, F: Files, S: Store> {
 #[derive(Debug)]
 struct Stalled {
     pushed: Pushed,
-    lacking: Vec<String>,
+    lacking: Vec<Title>,
 }
 
 #[derive(Debug)]
@@ -71,7 +78,7 @@ struct Logged {
 #[derive(Debug)]
 struct Excerpt {
     failed: FailedJob,
-    lines: Vec<String>,
+    lines: Vec<Line>,
 }
 
 #[derive(State, Debug)]
@@ -273,8 +280,8 @@ pub(super) struct Logging<'ground, F: Files, S: Store> {
 }
 
 impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
-    pub(super) fn began(desk: Desk<'ground, F, S>, checkout: PathBuf, branched: Branched) -> Citing<'ground, F, S> {
-        let compare = Compare::Ahead { head: branched.head(), directory: checkout.clone() };
+    pub(super) fn began(desk: Desk<'ground, F, S>, checkout: Place, branched: Branched) -> Citing<'ground, F, S> {
+        let compare = Compare::Ahead { head: branched.head(), directory: checkout.inner().clone() };
         Citing { compare, opening: Opening { desk, checkout, branched } }
     }
 
@@ -283,7 +290,7 @@ impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
         compared: Result<Compared, Unanswered<JsonFailure>>,
     ) -> Step<Creating<'ground, F, S>, Result<Reply<'static>, Failure>> {
         let opening = self.opening;
-        let earliest = compared.map(|read| Compared::messages(read).into_iter().next().map(First::from));
+        let earliest = compared.map(|read| Compared::messages(read).first().map(First::from));
         let detail = match earliest {
             Err(_) | Ok(None) => Err(UnreadStep::Commits),
             Ok(Some(first)) => {
@@ -301,7 +308,7 @@ impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
                     body: body.to_string(),
-                    directory: opening.checkout.clone(),
+                    directory: opening.checkout.inner().clone(),
                 };
                 Step::Next(Creating { create, opening })
             }
@@ -321,8 +328,10 @@ impl<'ground, F: Files, S: Store> Creating<'ground, F, S> {
         let opening = self.opening;
         match created.and_then(Ran::printed) {
             Some(_printed) => {
-                let pull =
-                    BranchPull { branch: opening.branched.branch().clone(), directory: opening.checkout.clone() };
+                let pull = BranchPull {
+                    branch: opening.branched.branch().clone(),
+                    directory: opening.checkout.inner().clone(),
+                };
                 Step::Next(Numbering { pull, opening })
             }
             None => Step::Ended(opening.unread(UnreadStep::Open)),
@@ -358,12 +367,15 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
     }
 
     fn listed(&self) -> ChecksList {
-        ChecksList { pull: self.pushed.pull(), directory: self.checkout.clone() }
+        ChecksList { pull: self.pushed.pull(), directory: self.checkout.inner().clone() }
     }
 
-    fn labelled(&self, adding: bool) -> LabelEdit {
-        let (pull, label, directory) = (self.pushed.pull(), Verdict::GATE.to_owned(), self.checkout.clone());
-        if adding { LabelEdit::Added { pull, label, directory } } else { LabelEdit::Removed { pull, label, directory } }
+    fn labelled(&self, edit: Labelled) -> LabelEdit {
+        let (pull, label, directory) = (self.pushed.pull(), Verdict::GATE.to_owned(), self.checkout.inner().clone());
+        match edit {
+            Labelled::Added => LabelEdit::Added { pull, label, directory },
+            Labelled::Removed => LabelEdit::Removed { pull, label, directory },
+        }
     }
 
     fn cancelling(self, cancels: &[RunCancel]) -> Cancelled<'ground, F, S> {
@@ -371,7 +383,7 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
             Some((cancel, rest)) => {
                 Cancelled::Cancelling(Cancelling { cancel: cancel.clone(), rest: rest.to_vec(), watched: self })
             }
-            None => Cancelled::Unlabelling(Unlabelling { edit: self.labelled(false), watched: self }),
+            None => Cancelled::Unlabelling(Unlabelling { edit: self.labelled(Labelled::Removed), watched: self }),
         }
     }
 
@@ -391,7 +403,7 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
             }
             (None, Some(_first)) => Judged::Concluded(self.concluded(Ending::Failing(jobs), Some(failing))),
             (None, None) => {
-                let runs = RunList { commit: self.pushed.head(), directory: self.checkout.clone() };
+                let runs = RunList { commit: self.pushed.head(), directory: self.checkout.inner().clone() };
                 Judged::Running(Running { runs, watched: self, failing })
             }
         }
@@ -417,7 +429,7 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
                 Concluded::Ended(Ended(self.recorded(self.cleared(), failing)))
             }
             Ending::MergeMain { lacking } => {
-                let reason = Stalled { pushed: self.pushed, lacking }.to_string();
+                let reason = Shown::said(Stalled { pushed: self.pushed, lacking });
                 Concluded::Ended(Ended(self.recorded(Ok(Reply::Block { reason }), failing)))
             }
             Ending::Failing(jobs) => self.logging(jobs, Vec::new(), failing),
@@ -435,10 +447,10 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
         failing: Option<Failing>,
     ) -> Concluded<'ground, F, S> {
         if let Some(job) = jobs.first().map(FailedJob::job) {
-            let log = JobLog { job, directory: self.checkout.clone() };
+            let log = JobLog { job, directory: self.checkout.inner().clone() };
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self, failing })
         } else {
-            let reason = Logged { pushed: self.pushed, jobs: excerpts }.to_string();
+            let reason = Shown::said(Logged { pushed: self.pushed, jobs: excerpts });
             Concluded::Ended(Ended(self.recorded(Ok(Reply::Block { reason }), failing)))
         }
     }
@@ -470,14 +482,14 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Checking<'ground, F, S> {
     pub(super) fn began(
         desk: Desk<'ground, F, S>,
-        checkout: PathBuf,
+        checkout: Place,
         branch: Branch,
         pushed: Pushed,
         passed: Vec<Target>,
     ) -> Checking<'ground, F, S> {
         let failed = desk.ground.store().read(FailedBefore::new(pushed.pull(), pushed.head()));
         let before = failed.ignoring(Ignored::Unremembered).unwrap_or_default();
-        let merging = PullMerging { pull: pushed.pull(), directory: checkout.clone() };
+        let merging = PullMerging { pull: pushed.pull(), directory: checkout.inner().clone() };
         Checking { merging, watched: Watched { desk, checkout, branch, pushed, passed, before } }
     }
 
@@ -485,7 +497,8 @@ impl<'ground, F: Files, S: Store> Checking<'ground, F, S> {
         let watched = self.watched;
         match merging.map(Merging::merge) {
             Ok(Merge::Stale) => {
-                let compare = Compare::Behind { head: watched.pushed.head(), directory: watched.checkout.clone() };
+                let compare =
+                    Compare::Behind { head: watched.pushed.head(), directory: watched.checkout.inner().clone() };
                 Merged::Lacking(Lacking { compare, watched })
             }
             Ok(Merge::Current) => Merged::Gating(Gating { checks: watched.listed(), watched }),
@@ -498,7 +511,7 @@ impl<'ground, F: Files, S: Store> Lacking<'ground, F, S> {
     fn lacked(self, compared: Result<Compared, Unanswered<JsonFailure>>) -> Concluded<'ground, F, S> {
         let lacking = compared
             .ignoring(Ignored::Unlacked)
-            .map_or_default(|read| read.messages().into_iter().map(|message| First::from(message).title()).collect());
+            .map_or_default(|read| read.messages().iter().map(|message| First::from(message).title()).collect());
         self.watched.concluded(Ending::MergeMain { lacking }, None)
     }
 }
@@ -510,7 +523,7 @@ impl<'ground, F: Files, S: Store> Gating<'ground, F, S> {
         if Verdict::started(&checks).is_some() {
             Gated::Polling(watched.polling())
         } else {
-            let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.clone() };
+            let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.inner().clone() };
             Gated::Superseding(Superseding { runs, watched })
         }
     }
@@ -521,7 +534,7 @@ impl<'ground, F: Files, S: Store> Superseding<'ground, F, S> {
         let watched = self.watched;
         let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
         let cancels: Vec<RunCancel> =
-            runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), &watched.checkout)).collect();
+            runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), watched.checkout.inner())).collect();
         watched.cancelling(&cancels)
     }
 }
@@ -534,7 +547,7 @@ impl<'ground, F: Files, S: Store> Cancelling<'ground, F, S> {
 
 impl<'ground, F: Files, S: Store> Unlabelling<'ground, F, S> {
     fn unlabelled(self, _unlabelled: Option<Ran>) -> Labelling<'ground, F, S> {
-        Labelling { edit: self.watched.labelled(true), watched: self.watched }
+        Labelling { edit: self.watched.labelled(Labelled::Added), watched: self.watched }
     }
 }
 
@@ -553,11 +566,11 @@ impl<'ground, F: Files, S: Store> Polling<'ground, F, S> {
         let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
         match read {
             Ok(Some(verdict)) => {
-                let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.clone() };
+                let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
                 Polled::Holding(Holding { head, watched, verdict })
             }
             Ok(None) => {
-                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.clone() };
+                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
                 Polled::Watching(Watching { watch, watched, deadline })
             }
             Err(step) => Polled::Ended(watched.unread(step)),
@@ -597,7 +610,8 @@ impl<'ground, F: Files, S: Store> Running<'ground, F, S> {
         let Running { watched, failing, .. } = self;
         match listed {
             Ok(runs) => {
-                let attempts: Vec<RunAttempt> = runs.iter().flat_map(|run| run.earlier(&watched.checkout)).collect();
+                let attempts: Vec<RunAttempt> =
+                    runs.iter().flat_map(|run| run.earlier(watched.checkout.inner())).collect();
                 watched.attempts(&attempts, failing)
             }
             Err(_unread) => Attempts::Ended(watched.unread(UnreadStep::Runs)),
@@ -621,8 +635,7 @@ impl<'ground, F: Files, S: Store> Attempting<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Logging<'ground, F, S> {
     fn logged(self, ran: Option<Ran>) -> Concluded<'ground, F, S> {
         let Logging { jobs, excerpts, watched, failing, .. } = self;
-        let log =
-            ran.and_then(Ran::printed).map_or_else(|| Watched::<F, S>::UNLOGGED.to_owned(), |log| log.to_string());
+        let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::<F, S>::UNLOGGED.to_owned()));
         let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
         let excerpted = current.map(|failed| Excerpt::excerpted(failed, &log));
         watched.logging(rest, excerpts.into_iter().chain(excerpted).collect(), failing)
@@ -670,12 +683,12 @@ impl Verdict {
 impl Excerpt {
     const LINES: usize = 40;
 
-    fn excerpted(failed: FailedJob, log: &str) -> Excerpt {
-        let whole: Vec<String> = Lines::from(log).into_iter().collect();
+    fn excerpted(failed: FailedJob, log: &Printed) -> Excerpt {
+        let whole: Vec<String> = Lines::from(log.read()).into_iter().collect();
         let missed: Vec<String> = whole.iter().filter(|line| MissedMutant::read(line).is_some()).cloned().collect();
         let skipped = whole.len().saturating_sub(Excerpt::LINES);
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
-        Excerpt { failed, lines }
+        Excerpt { failed, lines: lines.into_iter().map(Line::new).collect() }
     }
 }
 

@@ -1,6 +1,4 @@
-use std::ffi::OsString;
 use std::io;
-use std::path::PathBuf;
 
 use file_ports::FileFailure;
 use json_ports::JsonFailure;
@@ -14,10 +12,12 @@ pub enum Failure {
         "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]"
     )]
     Usage,
-    #[error("the environment does not name {0:?}")]
-    Unset(OsString),
-    #[error("the workspace path {0:?} is not text")]
-    Unreadable(PathBuf),
+    #[error("the environment does not name \"HOME\"")]
+    Homeless,
+    #[error("the environment does not name \"PWD\"")]
+    Unwhere,
+    #[error("the workspace path is not text")]
+    Unreadable,
     #[error("cannot reach the transcripts: {0}")]
     Files(#[from] FileFailure),
     #[error("cannot read the transcripts: {0}")]

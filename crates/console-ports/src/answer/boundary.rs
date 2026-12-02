@@ -3,10 +3,11 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use invariants::Ignoring;
+use newtype::Serialize;
 
 use super::ignored::Ignored;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Shown(String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -83,14 +84,16 @@ impl Display for Shown {
     }
 }
 
-impl AsRef<str> for Shown {
-    fn as_ref(&self) -> &str {
+impl Shown {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }
 
-impl AsRef<str> for Complaint {
-    fn as_ref(&self) -> &str {
+impl Complaint {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }

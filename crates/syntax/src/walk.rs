@@ -15,11 +15,11 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, DerivedTables, EdgeFacts, ExpressionFlow,
-    ForeignFacts, HandMachines, HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles,
-    ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortCells,
-    PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts,
-    TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, EdgeFacts,
+    ExpressionFlow, ForeignFacts, HandMachines, HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes,
+    ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts,
+    PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters,
+    StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -276,6 +276,7 @@ nodes!(walker {
         call_cycles: CallCycles<'file> => CallFacts,
         marker_homes: MarkerHomes<'file> => HomeFacts,
         port_model: PortModel<'file> => ForeignFacts,
+        port_claims: PortClaims => ClaimFacts,
         one_edge: OneEdge<'file> => EdgeFacts,
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         test_paths: TestPaths => Findings,

@@ -6,3 +6,4 @@ pub mod variants;
 pub mod spellings;
 pub mod macros;
 pub mod real;
+pub mod primitives;

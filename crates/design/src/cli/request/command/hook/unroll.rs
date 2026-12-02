@@ -1,6 +1,9 @@
 use std::ffi::OsStr;
 use std::fmt;
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
+
+use console_ports::{Environment, Shown};
+use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
 use file_ports::{Files, Kind};
@@ -14,12 +17,13 @@ use super::bounds::Bounds;
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
+use crate::cli::request::{Given, Place, ShellLine};
 use crate::{HookEvent, Outcome};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Running {
     #[serde(default)]
-    cwd: PathBuf,
+    cwd: Given,
     #[serde(rename = "agent_id", default)]
     agent: Option<AgentId>,
     #[serde(rename = "session_id", default)]
@@ -39,8 +43,11 @@ enum Tool {
 #[derive(Debug, Default, serde::Deserialize)]
 struct Input {
     #[serde(default)]
-    command: Option<String>,
+    command: Option<ShellLine>,
 }
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Written(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Refusal {
@@ -49,23 +56,23 @@ enum Refusal {
     InPlace(Editor),
     Wrote(Placed),
     Moved(Placed),
-    Unresolved { written: String },
-    Outside { path: PathBuf, worktree: PathBuf },
-    Unbounded { written: String, worktree: PathBuf },
+    Unresolved { written: Written },
+    Outside { path: Given, worktree: Given },
+    Unbounded { written: Written, worktree: Given },
     Unbriefed,
     Unscoped,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Placed {
-    path: PathBuf,
-    repository: PathBuf,
+    path: Given,
+    repository: Given,
 }
 
 #[derive(Debug)]
 struct Judging<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
-    cwd: &'ground Path,
+    cwd: &'ground Place,
     scope: Scope,
 }
 
@@ -95,7 +102,7 @@ impl Hook for Running {
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
-                None => Ended(Ok(Reply::Deny { reason: Refusal::Unscoped.to_string() })).driven(tape),
+                None => Ended(Ok(Reply::Deny { reason: Shown::said(Refusal::Unscoped) })).driven(tape),
             },
             Tool::SendMessage(brief) => brief.told(ground, tape),
         }
@@ -106,7 +113,8 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     const REPOSITORY: &'static str = ".git";
 
     fn judged(&self, input: &Input) -> Reply<'static> {
-        let command = input.command.as_deref().unwrap_or_default();
+        let line = input.command.clone().unwrap_or_default();
+        let command = line.inner().as_str();
         let refused = match Plain::read(command) {
             Ok(plain) => plain
                 .unruled()
@@ -121,28 +129,26 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
         refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
-            reason: refusal.to_string(),
+            reason: Shown::said(refusal),
         })
     }
 
     fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Refusal> {
-        let worktree = || self.ground.rendered(bounds.worktree()).to_path_buf();
+        let worktree = || self.ground.rendered(bounds.worktree());
         named.iter().find_map(|written| match self.expanded(written) {
-            Some(text) => {
-                let path = Self::folded(Path::new(&text));
-                let absolute = path.is_absolute().then_some(path)?;
-                bounds.outside(&absolute).map(|outside| Refusal::Outside {
-                    path: self.ground.rendered(outside).to_path_buf(),
-                    worktree: worktree(),
-                })
+            Some(given) => {
+                let absolute = given.absolute()?.normalised();
+                bounds
+                    .outside(&absolute)
+                    .map(|outside| Refusal::Outside { path: self.ground.rendered(outside), worktree: worktree() })
             }
-            None => Some(Refusal::Unbounded { written: written.to_string(), worktree: worktree() }),
+            None => Some(Refusal::Unbounded { written: Written(written.to_string()), worktree: worktree() }),
         })
     }
 
     fn refusal(&self, edited: &Edited) -> Option<Refusal> {
         let directory = edited.directory();
-        let unresolved = |written: &Target| Refusal::Unresolved { written: written.to_string() };
+        let unresolved = |written: &Target| Refusal::Unresolved { written: Written(written.to_string()) };
         match edited.edit() {
             Edit::InPlace(editor) => Some(Refusal::InPlace(*editor)),
             Edit::Wrote(written) => match self.resolved(written, directory) {
@@ -166,41 +172,33 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
         }
     }
 
-    fn resolved(&self, written: &Target, directory: &Directory) -> Option<PathBuf> {
-        let path = self.expanded(written)?;
-        let absolute = Path::new(&path).is_absolute().then(PathBuf::new);
-        let base = absolute.or_else(|| match directory {
-            Directory::Started => Some(self.cwd.to_path_buf()),
+    fn resolved(&self, written: &Target, directory: &Directory) -> Option<Place> {
+        let given = self.expanded(written)?;
+        let base = given.absolute().or_else(|| match directory {
+            Directory::Started => Some(self.cwd.clone()),
             Directory::Changed(steps) => {
-                steps.iter().try_fold(self.cwd.to_path_buf(), |base, step| Some(base.join(self.expanded(step)?)))
+                steps.iter().try_fold(self.cwd.clone(), |base, step| Some(base.joined(&self.expanded(step)?)))
             }
             Directory::Unknown => None,
         })?;
-        Some(Self::folded(&base.join(path)))
+        Some(base.joined(&given).normalised())
     }
 
-    fn expanded(&self, target: &Target) -> Option<String> {
-        target
-            .resolved(|name| self.ground.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned)))
+    fn expanded(&self, target: &Target) -> Option<Given> {
+        let variables = self.ground.variables();
+        let text = target.resolved(|name| {
+            variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
+        })?;
+        Some(Given::new(PathBuf::from(text)))
     }
 
-    fn folded(path: &Path) -> PathBuf {
-        path.components().fold(PathBuf::new(), |resolved, component| match component {
-            Component::ParentDir => resolved.parent().map(Path::to_path_buf).unwrap_or(resolved),
-            Component::CurDir => resolved,
-            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => resolved.join(component),
-        })
+    fn placed(&self, path: &Place, repository: &Place) -> Placed {
+        Placed { path: self.ground.rendered(path), repository: self.ground.rendered(repository) }
     }
 
-    fn placed(&self, path: &Path, repository: &Path) -> Placed {
-        let rendered = |given| self.ground.rendered(given).to_path_buf();
-        Placed { path: rendered(path), repository: rendered(repository) }
-    }
-
-    fn repository(&self, path: &Path) -> Option<PathBuf> {
-        path.ancestors()
-            .find(|directory| self.ground.kind(&directory.join(Self::REPOSITORY)) != Kind::Missing)
-            .map(Path::to_path_buf)
+    fn repository(&self, path: &Place) -> Option<Place> {
+        let marker = Given::new(PathBuf::from(Self::REPOSITORY));
+        path.ancestors().into_iter().find(|directory| self.ground.kind(&directory.joined(&marker)) != Kind::Missing)
     }
 }
 
@@ -230,34 +228,36 @@ impl fmt::Display for Refusal {
                 formatter,
                 "Refused: a shell write into {}, under the repository at {}. Write files there only with the Edit \
                  or Write tools.",
-                path.display(),
-                repository.display()
+                path.inner().display(),
+                repository.inner().display()
             ),
             Refusal::Moved(Placed { path, repository }) => write!(
                 formatter,
                 "Refused: `mv` takes {} out of the repository at {}, and a move out of a repository is a delete. \
                  Use `git mv` to move it within the repository, or `git rm` to delete it.",
-                path.display(),
-                repository.display()
+                path.inner().display(),
+                repository.inner().display()
             ),
             Refusal::Unresolved { written } => write!(
                 formatter,
-                "Refused: a shell write or move onto {written}, whose path cannot be worked out (a variable that is \
+                "Refused: a shell write or move onto {}, whose path cannot be worked out (a variable that is \
                  not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit \
-                 files with the Edit or Write tools."
+                 files with the Edit or Write tools.",
+                written.inner()
             ),
             Refusal::Outside { path, worktree } => write!(
                 formatter,
                 "Refused: {} is outside your worktree {}, your scratchpad, your background task outputs and the \
                  shared paths your brief names. Work only inside them.",
-                path.display(),
-                worktree.display()
+                path.inner().display(),
+                worktree.inner().display()
             ),
             Refusal::Unbounded { written, worktree } => write!(
                 formatter,
-                "Refused: {written} cannot be worked out (a variable that is not set, a ~ or command output), so it \
+                "Refused: {} cannot be worked out (a variable that is not set, a ~ or command output), so it \
                  may reach outside your worktree {}. Write the path out absolutely.",
-                worktree.display()
+                written.inner(),
+                worktree.inner().display()
             ),
             Refusal::Unbriefed => formatter.write_str(
                 "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this \

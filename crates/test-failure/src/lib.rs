@@ -1,20 +1,30 @@
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
-use console_ports::Inherited;
+use console_ports::{Inherited, Shown};
 use json_ports::Decode;
+use newtype::Newtype;
 use toml_ports::Toml;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Failed(String);
+pub struct Failed(Reason);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Reason(Shown);
 
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
-        Failed(failure.to_string())
+        Failed::said(failure)
+    }
+}
+
+impl Failed {
+    fn said(reason: impl fmt::Display) -> Failed {
+        Failed(Reason(Shown::said(reason)))
     }
 }
 
@@ -22,16 +32,64 @@ impl<Failure: fmt::Display> From<Failure> for Failed {
 #[non_exhaustive]
 pub struct Passed;
 
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+pub struct Manifest(PathBuf);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+pub struct Relative(PathBuf);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+pub struct Fixture(PathBuf);
+
 #[derive(Debug)]
-pub struct Golden(PathBuf);
+pub struct Golden(Fixture);
 
 #[derive(Debug)]
 pub struct Cases;
 
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Recording(OsString);
+
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Root(PathBuf);
+
 #[derive(Debug)]
 struct Machine {
-    recording: Option<OsString>,
-    roots: Vec<PathBuf>,
+    recording: Option<Recording>,
+    roots: Vec<Root>,
+}
+
+#[macro_export]
+macro_rules! fixture {
+    ($relative:expr) => {
+        $crate::Fixture::at(
+            $crate::Manifest::new(::std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+            $crate::Relative::new(::std::path::PathBuf::from($relative)),
+        )
+    };
+}
+
+#[macro_export]
+macro_rules! golden {
+    ($relative:expr) => {
+        $crate::Golden::of($crate::fixture!($relative))
+    };
+}
+
+#[macro_export]
+macro_rules! cases {
+    ($relative:expr) => {
+        $crate::Cases::read(&$crate::fixture!($relative))
+    };
+}
+
+impl Fixture {
+    #[must_use]
+    pub fn at(manifest: Manifest, relative: Relative) -> Fixture {
+        let Manifest(mut path) = manifest;
+        path.push(relative.0);
+        Fixture(path)
+    }
 }
 
 impl Machine {
@@ -44,19 +102,20 @@ impl Machine {
             let home = Inherited.variable(OsStr::new(Machine::HOME)).map(PathBuf::from);
             let roots = home.into_iter().chain([Inherited.temporary()]).map(|root| root.components().collect());
             Machine {
-                recording: Inherited.variable(OsStr::new(Machine::RECORD)),
-                roots: roots.filter(|root: &PathBuf| root.parent().is_some()).collect(),
+                recording: Inherited.variable(OsStr::new(Machine::RECORD)).map(Recording),
+                roots: roots.filter(|root: &PathBuf| root.parent().is_some()).map(Root).collect(),
             }
         })
     }
 
-    fn unleaked<'shown>(&self, named: &Path, shown: &'shown str) -> Result<&'shown str, Failed> {
-        let leaked = self.roots.iter().find(|root| shown.contains(root.to_string_lossy().as_ref()));
+    fn unleaked<'shown>(&self, named: &Fixture, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
+        let text: &str = shown.read();
+        let leaked = self.roots.iter().find(|root| text.contains(root.0.to_string_lossy().as_ref()));
         leaked.map_or(Ok(shown), |root| {
-            Err(Failed(format!(
+            Err(Failed::said(format_args!(
                 "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",
-                named.display(),
-                root.display()
+                named.0.display(),
+                root.0.display()
             )))
         })
     }
@@ -64,19 +123,21 @@ impl Machine {
 
 impl Golden {
     #[must_use]
-    pub fn at(manifest: &Path, relative: &str) -> Golden {
-        Golden(manifest.join(relative))
+    pub fn of(fixture: Fixture) -> Golden {
+        Golden(fixture)
     }
 
-    pub fn checked(&self, shown: &str) -> Result<ExitCode, Failed> {
+    pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
         let machine = Machine::read();
-        let vetted = machine.unleaked(&self.0, shown)?;
-        machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0, vetted))?;
-        let golden = fs::read_to_string(&self.0)?;
-        (golden == vetted).then_some(ExitCode::SUCCESS).ok_or_else(|| {
-            Failed(format!(
-                "{} differs from what was shown; rerun with {}=1 to record it:\n{shown}",
-                self.0.display(),
+        let rendered = Shown::said(shown);
+        let vetted = machine.unleaked(&self.0, &rendered)?;
+        let text: &str = vetted.read();
+        machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0.0, text))?;
+        let golden = fs::read_to_string(&self.0.0)?;
+        (golden == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
+            Failed::said(format_args!(
+                "{} differs from what was shown; rerun with {}=1 to record it:\n{rendered}",
+                self.0.0.display(),
                 Machine::RECORD
             ))
         })
@@ -84,9 +145,10 @@ impl Golden {
 }
 
 impl Cases {
-    pub fn read<Read: Decode>(path: &Path) -> Result<Read, Failed> {
-        let text = fs::read_to_string(path)?;
-        Ok(Toml::read(Machine::read().unleaked(path, &text)?)?)
+    pub fn read<Read: Decode>(fixture: &Fixture) -> Result<Read, Failed> {
+        let text = Shown::said(fs::read_to_string(&fixture.0)?);
+        let vetted: &str = Machine::read().unleaked(fixture, &text)?.read();
+        Ok(Toml::read(vetted)?)
     }
 }
 
@@ -94,11 +156,11 @@ impl Passed {
     pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<ExitCode, Failed> {
         (actual == expected)
             .then_some(ExitCode::SUCCESS)
-            .ok_or_else(|| Failed(format!("{actual:?} is not {expected:?}")))
+            .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
     }
 
-    pub fn when(condition: bool) -> Result<ExitCode, Failed> {
-        condition.then_some(ExitCode::SUCCESS).ok_or_else(|| Failed(Passed::UNMET.to_owned()))
+    pub fn found<Value>(evidence: Option<Value>) -> Result<ExitCode, Failed> {
+        evidence.map(|_value| ExitCode::SUCCESS).ok_or_else(|| Failed::said(Passed::MISSING))
     }
 
     pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
@@ -107,9 +169,9 @@ impl Passed {
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
         let last = checks.into_iter().try_fold(None, |_, check| check.map(Some))?;
-        last.ok_or_else(|| Failed(Passed::NONE.to_owned()))
+        last.ok_or_else(|| Failed::said(Passed::NONE))
     }
 
-    const UNMET: &'static str = "the test's condition did not hold";
     const NONE: &'static str = "no check ran, so nothing passed";
+    const MISSING: &'static str = "the evidence the check looked for was not found";
 }

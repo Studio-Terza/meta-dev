@@ -1,6 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::path::Path;
 use std::process::ExitCode;
 
 use grammar::Grammar;
@@ -14,7 +13,7 @@ use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::test_log::TestLine;
 use serde::Deserialize;
-use test_failure::{Cases, Failed, Golden};
+use test_failure::Failed;
 
 #[derive(Debug, Deserialize)]
 struct Texts {
@@ -43,8 +42,7 @@ impl Lexed<'_> {
 
 #[test]
 fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let texts: Texts = Cases::read(&manifest.join("tests/texts.toml"))?;
+    let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
         .chain(Lexed("spec", &texts.specs).shown(|text| match Spec::read(text) {
@@ -81,5 +79,5 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Plain::read(text))))
         .chain(Lexed("line", &texts.logs).shown(|text| format!("{:?}", TestLine::read(text))))
         .collect();
-    Golden::at(manifest, "tests/lexed.txt").checked(&shown.join("\n"))
+    test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

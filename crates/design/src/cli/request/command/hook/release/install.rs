@@ -9,7 +9,7 @@ use machine::{Next, State};
 use store_ports::Store;
 
 use super::landing::{Draining, Holding, Installed, Landing, Released, Releasing, Unmade};
-use crate::cli::request::{InstallStep, Kept};
+use crate::cli::request::{Complaint, Given, InstallStep, Kept, Place};
 use newtype::Wrapping;
 
 #[derive(Clone, Copy, Debug)]
@@ -19,7 +19,7 @@ pub(super) struct Installing;
 struct Steps<'ground, F: Files, S: Store> {
     releasing: Releasing<'ground, F, S>,
     released: Result<Released, Holding>,
-    checkout: PathBuf,
+    checkout: Place,
 }
 
 #[derive(Next, Debug)]
@@ -99,9 +99,9 @@ impl Installing {
         let workspace = ground.workspace();
         match ground.prepared(&ground.kept(Kept::Agents)) {
             Ok(_scratch) => {
-                let checkout =
-                    workspace.join(Kept::Agents.within()).join(format!("{}{}", Self::CHECKOUT, releasing.pull));
-                let fetch = Fetch { directory: releasing.repository.clone() };
+                let named = Given::new(PathBuf::from(format!("{}{}", Self::CHECKOUT, releasing.pull)));
+                let checkout = workspace.joined(&Kept::Agents.within()).joined(&named);
+                let fetch = Fetch { directory: releasing.repository.inner().clone() };
                 Begun::Fetching(Fetching { fetch, steps: Steps { releasing, released, checkout } })
             }
             Err(_unmade) => Begun::Draining(Steps::unmade(releasing, released, Unmade::from(InstallStep::Checkout))),
@@ -112,7 +112,8 @@ impl Installing {
         match ran {
             Some(Ran::Succeeded(printed)) => Ok(printed),
             Some(Ran::Failed(_printed, complained)) => {
-                Err(Unmade::said(step, Some(complained.into_inner()).filter(|text| !text.is_empty())))
+                let said = Some(complained.into_inner()).filter(|text| !text.is_empty()).map(Complaint::new);
+                Err(Unmade::said(step, said))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),
         }
@@ -142,8 +143,10 @@ impl<'ground, F: Files, S: Store> Fetching<'ground, F, S> {
         let steps = self.steps;
         match Installing::ran(fetched, InstallStep::Fetch) {
             Ok(_printed) => {
-                let add =
-                    WorktreeAdd { checkout: steps.checkout.clone(), directory: steps.releasing.repository.clone() };
+                let add = WorktreeAdd {
+                    checkout: steps.checkout.inner().clone(),
+                    directory: steps.releasing.repository.inner().clone(),
+                };
                 Fetched::Adding(Adding { add, steps })
             }
             Err(unmade) => Fetched::Draining(steps.failed(unmade)),
@@ -157,7 +160,7 @@ impl<'ground, F: Files, S: Store> Adding<'ground, F, S> {
         match Installing::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let install =
-                    Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.clone() };
+                    Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
                 Added::Building(Building { install, steps })
             }
             Err(unmade) => Added::Draining(steps.failed(unmade)),
@@ -168,8 +171,10 @@ impl<'ground, F: Files, S: Store> Adding<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Building<'ground, F, S> {
     fn built(self, built: Option<Ran>) -> Cleaning<'ground, F, S> {
         let steps = self.steps;
-        let removal =
-            WorktreeRemove::Forced { checkout: steps.checkout.clone(), directory: steps.releasing.repository.clone() };
+        let removal = WorktreeRemove::Forced {
+            checkout: steps.checkout.inner().clone(),
+            directory: steps.releasing.repository.inner().clone(),
+        };
         Cleaning { removal, built: Installing::ran(built, InstallStep::Build), steps }
     }
 }
@@ -179,7 +184,7 @@ impl<'ground, F: Files, S: Store> Cleaning<'ground, F, S> {
         let Cleaning { built, steps, .. } = self;
         match built.and(Installing::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
-                let hooks = HookInstall { directory: steps.releasing.ground.workspace().to_path_buf() };
+                let hooks = HookInstall { directory: steps.releasing.ground.workspace().inner().clone() };
                 Cleaned::Hooking(Hooking { hooks, steps })
             }
             Err(unmade) => Cleaned::Draining(steps.failed(unmade)),

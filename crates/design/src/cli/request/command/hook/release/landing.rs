@@ -1,6 +1,6 @@
 use std::fmt;
-use std::path::{Path, PathBuf};
 
+use console_ports::Shown;
 use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Unanswered;
 use file_ports::Files;
@@ -8,6 +8,7 @@ use gh_ports::{Listed, PullList};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Ended, State};
+use newtype::Wrapping;
 use store_ports::Store;
 use toml_ports::Toml;
 
@@ -15,7 +16,7 @@ use super::super::super::Ground;
 use super::super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, InstallStep, Queue};
+use crate::cli::request::{Complaint, Given, Held, InstallStep, Place, Queue};
 use crate::{HookEvent, Outcome};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +35,7 @@ pub(super) enum Landing {
 #[derive(Debug)]
 pub(super) struct Holding {
     held: Held,
-    worktree: Option<PathBuf>,
+    worktree: Option<Given>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,14 +44,14 @@ pub(super) struct Installed;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Unmade {
     step: InstallStep,
-    said: Option<String>,
+    said: Option<Complaint>,
 }
 
 #[derive(Debug)]
 pub(super) struct Releasing<'ground, F: Files, S: Store> {
     pub ground: &'ground Ground<'ground, F, S>,
-    pub repository: PathBuf,
-    pub directory: PathBuf,
+    pub repository: Place,
+    pub directory: Place,
     pub pull: PullNumber,
 }
 
@@ -79,18 +80,19 @@ struct Woken {
 impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
     pub(super) fn finished(
         ground: &Ground<'_, F, S>,
-        directory: &Path,
+        directory: &Place,
         pull: PullNumber,
         landing: &Landing,
         landed: &[Listed],
     ) -> Reply<'static> {
         let local = ground.local();
         let rendered = ground.rendered(directory);
-        let unqueued = landing.escalated(Queue::default(), rendered, pull);
+        let unqueued = landing.escalated(Queue::default(), &rendered, pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
-                let drained = landing.cleared(read.clone()).drained(landed, |path| ground.kind(path));
-                let queue = landing.escalated(drained, rendered, pull);
+                let cleared = landing.cleared(read.clone());
+                let drained = cleared.drained(landed, |given| ground.kind(&ground.resolved(given)));
+                let queue = landing.escalated(drained, &rendered, pull);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
             }),
             None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
@@ -100,9 +102,9 @@ impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
             Landing::Unmerged | Landing::Unviewed(_) => None,
         };
         match (recorded, woken) {
-            (Err(failure), _woken) => Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() },
+            (Err(failure), _woken) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
             (Ok(()), Some(agent)) => {
-                Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() }
+                Reply::Context { told: Shown::said(Woken { pull, agent }), outcome: landing.outcome() }
             }
             (Ok(()), None) => Reply::Pass(landing.outcome()),
         }
@@ -113,7 +115,7 @@ impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
     }
 
     pub(super) fn drained(self, landing: Landing) -> Draining<'ground, F, S> {
-        Draining { listed: PullList { directory: self.repository.clone() }, releasing: self, landing }
+        Draining { listed: PullList { directory: self.repository.inner().clone() }, releasing: self, landing }
     }
 }
 
@@ -126,10 +128,9 @@ impl<F: Files, S: Store> Draining<'_, F, S> {
 }
 
 impl Landing {
-    fn escalated(&self, queue: Queue, directory: &Path, pull: PullNumber) -> Queue {
+    fn escalated(&self, queue: Queue, directory: &Given, pull: PullNumber) -> Queue {
         let held = |holding_in: Queue, holding: &Holding| {
-            let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            holding_in.kept(worktree, holding.held, pull)
+            holding_in.kept(holding.worktree.as_ref().unwrap_or(directory), holding.held, pull)
         };
         match self {
             Landing::Unmerged => queue,
@@ -167,13 +168,13 @@ impl Landing {
 }
 
 impl Holding {
-    pub(super) fn kept(held: Held, worktree: PathBuf) -> Holding {
+    pub(super) fn kept(held: Held, worktree: Given) -> Holding {
         Holding { held, worktree: Some(worktree) }
     }
 }
 
 impl Unmade {
-    pub(super) fn said(step: InstallStep, said: Option<String>) -> Unmade {
+    pub(super) fn said(step: InstallStep, said: Option<Complaint>) -> Unmade {
         Unmade { step, said }
     }
 }

@@ -58,7 +58,7 @@ impl Heard for Reply {
     type Unheard = Unreplied;
 
     fn heard(printed: &Printed) -> Result<Reply, Unreplied> {
-        let envelope: Envelope = Json::read(printed.as_ref())?;
+        let envelope: Envelope = Json::read(printed.read())?;
         (envelope.subtype == Subtype::Success)
             .then_some(envelope.result)
             .flatten()

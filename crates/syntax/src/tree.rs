@@ -66,7 +66,7 @@ impl Tree {
     }
 
     pub(crate) fn text(&self, path: &Path) -> Option<&str> {
-        self.texts.get(path).map(AsRef::as_ref)
+        self.texts.get(path).map(Text::read)
     }
 
     pub(crate) fn below<'tree>(&'tree self, directory: &'tree Path) -> impl Iterator<Item = &'tree Path> {

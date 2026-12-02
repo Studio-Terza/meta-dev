@@ -5,6 +5,12 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[package.metadata.port]
+shared = ["proc-macro2", "quote"]
+
+[package.metadata.port.owns]
+crates = ["syn"]
+
 [lib]
 test = false
 doctest = false
@@ -27,6 +33,7 @@ toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+console-ports = { path = "../console-ports" }
 design = { path = "../design" }
 test-failure = { path = "../test-failure" }
 

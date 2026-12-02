@@ -7,6 +7,13 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+protocol = [
+    "#[protocol(name = \"github-actions\")] struct Annotation;",
+    "#[protocol(name = \"\")] struct Blank;",
+    "#[protocol(other = \"x\")] struct Unnamed;",
+    "#[protocol(name = Constant)] struct Spoken;",
+    "struct Unmarked;",
+]
 edge = [
     "#[edge(from = Absent, on = Opened, by = Absent::opened)] #[edge(on = Cleared, to = Absent, by = Absent::closed)] struct Opened { pull: u8 }",
     "#[edge(on = Option<Answers>, to = Ended<Reply<'brief>>, by = Rewriting::rewritten)] struct Rewriting<'brief> { body: &'brief str }",

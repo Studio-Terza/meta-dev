@@ -11,6 +11,6 @@ pipeline::measured! {
 
 impl From<&Bytes> for Size {
     fn from(bytes: &Bytes) -> Size {
-        Size(u64::try_from(bytes.as_ref().len()).ignoring(Ignored::BeyondRange).unwrap_or(u64::MAX))
+        Size(u64::try_from(bytes.read().len()).ignoring(Ignored::BeyondRange).unwrap_or(u64::MAX))
     }
 }

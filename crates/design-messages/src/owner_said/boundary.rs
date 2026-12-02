@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use grammar::prose::Prose;
 use invariants::Ignoring;
 use port_core::Op;
 use store_ports::{Columns, Execute, Query, StoreFailure};
@@ -151,23 +150,11 @@ impl Query for LastSaid {
     }
 }
 
-impl Asked {
-    const SHORT: usize = 8;
-
-    fn answered(lead: Option<&Body>, reply: &impl AsRef<str>) -> Option<Asked> {
-        let replied: &str = reply.as_ref();
-        lead.filter(|_said| Prose::from(replied).words() < Asked::SHORT)
-            .and_then(|said| Prose::from(said.as_ref()).answered().map(str::to_owned))
-            .and_then(|sentence| Body::try_new(sentence).ignoring(Ignored::Unasked))
-            .map(Asked)
-    }
-}
-
 impl Said {
     #[must_use]
     pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.as_ref();
-        let excerpt: &str = quote.as_ref();
+        let body: &str = self.body.read();
+        let excerpt: &str = quote.read();
         (self.uuid == *uuid)
             .then_some(excerpt)
             .and_then(|text| text.chars().next())
@@ -181,7 +168,7 @@ impl Said {
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {
-        let asked = Asked::answered(lead, &body);
+        let asked = body.answered(lead).ignoring(Ignored::Unasked).flatten().map(Asked);
         Said { uuid, at, body, asked }
     }
 }

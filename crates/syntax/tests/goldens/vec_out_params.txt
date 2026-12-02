@@ -14,6 +14,13 @@ src/in_macro.rs:1: fn free; give the collection a type that owns its rules
 src/optional.rs:1: fn g; give the collection a type that owns its rules
 src/out.rs:1: fn fill; give the collection a type that owns its rules
 src/out.rs:4: fn push; give the collection a type that owns its rules
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/fine.rs:1: primitive leaf in signature; wrap it in a newtype
+src/fine.rs:2: primitive leaf in signature; wrap it in a newtype
+src/in_macro.rs:1: primitive leaf in signature; wrap it in a newtype
+src/optional.rs:1: primitive leaf in signature; wrap it in a newtype
+src/out.rs:1: primitive leaf in signature; wrap it in a newtype
+src/out.rs:4: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:1: out is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: fine is exported but no other crate names it; export it when a user appears

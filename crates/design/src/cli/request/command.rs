@@ -2,9 +2,9 @@ mod hook;
 mod ingest;
 mod wait;
 
-use std::path::PathBuf;
+use super::place::Place;
 
-use console_ports::{Environment, Heard, Shown};
+use console_ports::{Argument, Environment, Heard, Shown};
 use file_ports::Files;
 use grammar::Grammar;
 use grammar::span::Span;
@@ -29,33 +29,44 @@ pub enum Command {
     Wait(Waiting),
 }
 
-impl Command {
-    const INGEST: &'static str = "ingest";
-    const DRY_RUN: &'static str = "--dry-run";
-    const HOOK: &'static str = "hook";
-    const INSTALL: &'static str = "--install";
-    const WAIT: &'static str = "wait";
-    const UNTIL: &'static str = "--until";
-    const FOR: &'static str = "--for";
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+enum Word {
+    #[strum(serialize = "ingest")]
+    Ingest,
+    #[strum(serialize = "hook")]
+    Hook,
+    #[strum(serialize = "wait")]
+    Wait,
+    #[strum(serialize = "--dry-run")]
+    DryRun,
+    #[strum(serialize = "--install")]
+    Install,
+    #[strum(serialize = "--until")]
+    Until,
+    #[strum(serialize = "--for")]
+    For,
+}
 
-    pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
-        match words {
-            [Self::INGEST] => Ok(Command::Ingest(Persistence::File)),
-            [Self::INGEST, Self::DRY_RUN] => Ok(Command::Ingest(Persistence::DryRun)),
-            [Self::HOOK, Self::INSTALL] => Ok(Command::Hook(Hooked::Install)),
-            [Self::WAIT, Self::UNTIL, at] => {
-                Wall::read(at).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
+impl Command {
+    pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
+        let heard: Vec<Option<Word>> = words.iter().map(Word::heard).collect();
+        match (heard.as_slice(), words) {
+            ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
+            ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
+            ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
+            ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
+                at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [Self::WAIT, Self::FOR, span] => {
-                let timeout = Span::read(span).map(|read| Timeout::new(read.seconds()));
+            ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
+                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
+            ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
             _ => Err(Failure::Usage),
         }
     }
 
-    pub fn opened<O: Opens>(self, path: PathBuf, opens: &O) -> O::Store {
+    pub fn opened<O: Opens>(self, path: Place, opens: &O) -> O::Store {
         match self {
             Command::Ingest(persistence) => persistence.opened(path, opens),
             Command::Hook(_) => Persistence::File.opened(path, opens),
@@ -88,11 +99,17 @@ impl Command {
     }
 }
 
+impl Word {
+    fn heard(spoken: &Argument) -> Option<Word> {
+        Word::VARIANTS.iter().find(|known| spoken == <&str>::from(**known)).copied()
+    }
+}
+
 impl Hooked {
-    fn named(event: &str) -> Result<Hooked, Failure> {
+    fn named(event: &Argument) -> Result<Hooked, Failure> {
         HookEvent::VARIANTS
             .iter()
-            .find(|known| <&str>::from(**known) == event)
+            .find(|known| event == <&str>::from(**known))
             .map(|known| Hooked::On(*known))
             .ok_or(Failure::Usage)
     }

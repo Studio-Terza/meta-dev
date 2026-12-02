@@ -25,9 +25,23 @@ impl Variables {
     }
 }
 
-impl FromIterator<(OsString, OsString)> for Variables {
-    fn from_iter<Pairs: IntoIterator<Item = (OsString, OsString)>>(pairs: Pairs) -> Variables {
-        Variables { named: pairs.into_iter().collect(), heard: Heard::default() }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Variable {
+    name: OsString,
+    value: OsString,
+}
+
+impl Variable {
+    #[must_use]
+    pub fn new(name: OsString, value: OsString) -> Variable {
+        Variable { name, value }
+    }
+}
+
+impl FromIterator<Variable> for Variables {
+    fn from_iter<Named: IntoIterator<Item = Variable>>(variables: Named) -> Variables {
+        let named = variables.into_iter().map(|Variable { name, value }| (name, value)).collect();
+        Variables { named, heard: Heard::default() }
     }
 }
 

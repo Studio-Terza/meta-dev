@@ -7,14 +7,14 @@
 arguments = ["timed", "limits.toml", "lint", "true"]
 heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
 code = 0
-out = "lint: within warn 1 s and block 1 s, took 0."
+out = "::notice::lint: within warn 1 s and block 1 s, took 0."
 
 # A program whose own arguments fill the place of --since and its mark still runs as given.
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "sh", "-c", "true"]
 heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
 code = 0
-out = "lint: within warn 1 s and block 1 s, took 0."
+out = "::notice::lint: within warn 1 s and block 1 s, took 0."
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
@@ -46,7 +46,7 @@ out = "::warning::lint: above warn 0 s, within block 99999999999 s, took 1"
 arguments = ["timed", "limits.toml", "lint", "false"]
 heard = [{ Read = "[lint]\nwarn = 99999999998\nblock = 99999999999\n" }, { Failed = "" }]
 code = 1
-out = "::error::lint failed\nlint: within warn 99999999998 s and block 99999999999 s, took "
+out = "::error::lint failed\n::notice::lint: within warn 99999999998 s and block 99999999999 s, took "
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "absent-program"]
@@ -135,8 +135,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: tests changed in [], reaching the mutants of []
-mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: tests changed in [], reaching the mutants of []
+::notice::mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
 appended = { "output" = "shards=[0]\n" }
@@ -153,8 +153,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: tests changed in [k], reaching the mutants of []
-mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: tests changed in [k], reaching the mutants of []
+::notice::mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
 appended = { "output" = "shards=[0]\n" }
@@ -171,8 +171,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: tests changed in [k], reaching the mutants of [k/t]
-mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: tests changed in [k], reaching the mutants of [k/t]
+::notice::mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n" }
 appended = { "output" = "shards=[0]\n" }
@@ -189,8 +189,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: tests changed in [j], reaching the mutants of [j/other]
-mutants: 1 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: tests changed in [j], reaching the mutants of [j/other]
+::notice::mutants: 1 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\n" }
 
@@ -206,8 +206,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: the test harness or the mutants plan changed, so every one reruns
-mutants: 2 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: the test harness or the mutants plan changed, so every one reruns
+::notice::mutants: 2 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "" }
 
@@ -226,8 +226,8 @@ arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.js
 heard = [{ Read = "" }, { Read = "" }, { Read = "" }, { Read = "" }, "Written", "Written"]
 code = 0
 out = """
-mutants: tests changed in [], reaching the mutants of []
-mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: tests changed in [], reaching the mutants of []
+::notice::mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "" }
 appended = { "output" = "shards=[0]\n" }
@@ -275,8 +275,8 @@ heard = [
 ]
 code = 0
 out = """
-mutants: the test harness or the mutants plan changed, so every one reruns
-mutants: 241 of 241 selected, 0 in the diff, the rest carried forward as killed; in 3 shards
+::notice::mutants: the test harness or the mutants plan changed, so every one reruns
+::notice::mutants: 241 of 241 selected, 0 in the diff, the rest carried forward as killed; in 3 shards
 """
 appended = { "output" = "shards=[0,1,2]\n" }
 

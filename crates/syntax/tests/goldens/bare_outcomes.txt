@@ -4,8 +4,22 @@ test budget: 17 of 65 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:48: fn tested; make it an associated function or a method
-types carry their meaning: no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:9: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:10: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:14: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:21: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:21: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:22: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:22: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:24: tuple in a signature or field; values that travel together are a struct
+src/lib.rs:24: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:24: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:32: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:44: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Switch is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: Refusal is exported but no other crate names it; export it when a user appears

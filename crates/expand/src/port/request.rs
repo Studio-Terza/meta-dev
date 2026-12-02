@@ -128,7 +128,7 @@ impl Answering {
             },
             Answering::Json(read) => Answered {
                 answer: quote!(::core::result::Result<#read, ::dispatch_ports::Unanswered<::json_ports::JsonFailure>>),
-                read: quote!(::json_ports::Json::read(#unrun.as_ref()).map_err(::dispatch_ports::Unanswered::Unheard)),
+                read: quote!(::json_ports::Json::read(#unrun.read()).map_err(::dispatch_ports::Unanswered::Unheard)),
             },
             Answering::Heard(read) => Answered {
                 answer: quote! {

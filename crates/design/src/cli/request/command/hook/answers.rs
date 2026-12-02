@@ -1,14 +1,14 @@
 mod boundary;
 
-use std::path::{Path, PathBuf};
-
 use claude_ports::{Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned, Next, State};
+use newtype::Wrapping;
 use transcript_ports::Body;
 
+use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 pub use boundary::{Answers, Moment};
 use boundary::{Asked as Question, Reading};
@@ -41,7 +41,7 @@ where
     fanned: Fanned<Prompt>,
     reading: Reading<'history>,
     asked: Question,
-    scratch: PathBuf,
+    scratch: Place,
     then: K,
 }
 
@@ -59,7 +59,7 @@ where
 
 impl Answers {
     pub fn searched<'history, K>(
-        scratch: &Path,
+        scratch: &Place,
         said: &Body,
         moment: Moment,
         history: &'history [Said],
@@ -76,7 +76,7 @@ impl Answers {
                 fanned: Fanned(reading.prompts().to_vec()),
                 reading,
                 asked,
-                scratch: scratch.to_path_buf(),
+                scratch: scratch.clone(),
                 then,
             }),
             None => Search::Found(then.take(None)),
@@ -93,7 +93,7 @@ where
         let quoted: Vec<Quote> = self.reading.quoted(&replies).into_iter().flatten().collect();
         match quoted.first() {
             Some(_first) => {
-                let trimming = Prompt::new(&self.asked.trimming(&quoted), &self.scratch);
+                let trimming = Prompt::new(&self.asked.trimming(&quoted), self.scratch.inner());
                 Picked::Narrowing(Narrowing { trimming, quoted, then: self.then })
             }
             None => Picked::Found(self.then.take(None)),

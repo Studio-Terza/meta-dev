@@ -70,7 +70,7 @@ impl Smells {
     pub(crate) fn read(files: &impl Files, tree: &Tree) -> Result<Smells, Failure> {
         let path = tree.root().join(Smells::FILE);
         let text = files.read_text(&path).ignoring(Ignored::Unsmelled);
-        let parsed = text.map(|read| Toml::read(read.as_ref()));
+        let parsed = text.map(|read| Toml::read(read.read()));
         parsed
             .unwrap_or_else(|| Ok(Smells::default()))
             .map_err(|source| Failure::Manifest { path: tree.shown(&path).to_path_buf(), source })

@@ -184,7 +184,6 @@ impl Fact for CallFacts {
             .collect();
         cycles
             .iter()
-            .filter(|cycle| CallFacts::algebra(cycle).is_none())
             .filter_map(|cycle| {
                 let first = cycle.first()?;
                 let spot = defined.get(*first)?;
@@ -198,13 +197,6 @@ impl Fact for CallFacts {
 }
 
 impl CallFacts {
-    fn algebra<'cycle>(cycle: &BTreeSet<&'cycle Callable>) -> Option<&'cycle String> {
-        let owners: BTreeSet<(&Arc<Path>, Option<&String>)> =
-            cycle.iter().map(|callable| (&callable.root, callable.owner.as_ref())).collect();
-        let only = owners.first().filter(|_single| owners.len() == 1);
-        only.and_then(|(_root, owner)| *owner)
-    }
-
     fn reach<'graph>(calls: &'graph Edges<Callable, Callable>, start: &'graph Callable) -> BTreeSet<&'graph Callable> {
         let next = |known: &BTreeSet<&'graph Callable>| -> BTreeSet<&'graph Callable> {
             known.iter().flat_map(|node| calls.targets(node).into_iter().flatten()).collect()

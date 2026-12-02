@@ -4,8 +4,8 @@ mod hub;
 
 use std::convert::Infallible;
 use std::fmt;
-use std::path::PathBuf;
 
+use console_ports::Shown;
 use design_messages::CommitSha;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Files;
@@ -13,6 +13,7 @@ use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
 use machine::{Driven, Ended, Next, Played, State, Step, Tape};
+use newtype::Wrapping;
 use store_ports::Store;
 
 use super::super::Ground;
@@ -20,7 +21,7 @@ use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub(crate) use crate::cli::request::UnreadStep;
-use crate::cli::request::{BranchName, Cause as Escalation, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Place, Target};
 pub use boundary::Finishing;
 use boundary::{At, Branched, Pushed, Reminder, Report, Said};
 use desk::{Desk, Sent, Unsettled};
@@ -39,7 +40,7 @@ struct Tip {
 struct Settling<'ground, F: Files, S: Store> {
     desk: Desk<'ground, F, S>,
     report: &'ground Report,
-    checkout: PathBuf,
+    checkout: Place,
 }
 
 #[derive(Next, Debug)]
@@ -118,7 +119,7 @@ impl Hook for Finishing {
     ) -> Played<Result<Reply<'_>, Failure>> {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
-        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
+        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         let desk = Desk { ground, local: &local, directory: &directory, agent: self.agent(), start: tape.now() };
         match (self.said(), self.reminder(), resolved) {
             (Said::Typed(report), _reminder, Some(checkout)) => {
@@ -131,7 +132,7 @@ impl Hook for Finishing {
                 desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout)).driven(tape)
             }
             (Said::Untyped, Reminder::First, _checkout) => {
-                Ended(Ok(Reply::Block { reason: Untyped.to_string() })).driven(tape)
+                Ended(Ok(Reply::Block { reason: Shown::said(Untyped) })).driven(tape)
             }
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 desk.escalated(None, Escalation::Unread(UnreadStep::Ending)).driven(tape)
@@ -148,7 +149,7 @@ enum Began<'ground, F: Files, S: Store> {
 
 impl<'ground, F: Files, S: Store> Settling<'ground, F, S> {
     fn began(self) -> Began<'ground, F, S> {
-        let directory = self.checkout.clone();
+        let directory = self.checkout.inner().clone();
         match self.report.at() {
             At::Pull(pushed) => {
                 Began::Heading(Heading { head: PullHead { pull: pushed.pull(), directory }, settling: self })
@@ -168,7 +169,7 @@ impl<'ground, F: Files, S: Store> Settling<'ground, F, S> {
         let at = self.report.at();
         match tip.head.filter(|held| *held == at.head()) {
             Some(head) => Step::Next(Seeking {
-                worktrees: WorktreeList { directory: self.checkout.clone() },
+                worktrees: WorktreeList { directory: self.checkout.inner().clone() },
                 settling: self,
                 branch: tip.branch,
                 head,
@@ -230,7 +231,7 @@ impl<'ground, F: Files, S: Store> Seeking<'ground, F, S> {
         match found {
             Err(_unlisted) => Sought::Ended(settling.unread(UnreadStep::Worktrees)),
             Ok(Some(worktree)) => Sought::Probing(Probing {
-                merging: MergeHead { directory: worktree.as_ref().to_path_buf() },
+                merging: MergeHead { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
                 branch,
@@ -246,11 +247,11 @@ impl<'ground, F: Files, S: Store> Probing<'ground, F, S> {
         let Probing { settling, worktree, branch, head, .. } = self;
         match merging.and_then(Ran::printed) {
             Some(_merging) => {
-                let shown = settling.desk.ground.rendered(worktree.as_ref()).to_path_buf();
+                let shown = settling.desk.ground.rendered(worktree.place());
                 Step::Ended(Sent::ended(settling.report.at(), Unsettled::Merging(shown)))
             }
             None => Step::Next(Surveying {
-                status: StatusShort { directory: worktree.as_ref().to_path_buf() },
+                status: StatusShort { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
                 branch,
@@ -263,7 +264,7 @@ impl<'ground, F: Files, S: Store> Probing<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Surveying<'ground, F, S> {
     fn statused(self, status: Result<Changes, Unanswered<Infallible>>) -> Surveyed<'ground, F, S> {
         let Surveying { settling, worktree, branch, head, .. } = self;
-        let shown = settling.desk.ground.rendered(worktree.as_ref()).to_path_buf();
+        let shown = settling.desk.ground.rendered(worktree.place());
         let at = settling.report.at();
         match status.map(Changes::dirty) {
             Err(_unrun) => Surveyed::Ended(settling.unread(UnreadStep::Status)),

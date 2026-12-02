@@ -1,7 +1,4 @@
-use std::ffi::OsString;
-use std::path::PathBuf;
-
-use console_ports::{Answer, ConsoleFiller};
+use console_ports::{Answer, Argument, ConsoleFiller};
 use dispatch_ports::ShellFiller;
 use file_ports::Files;
 use machine::{Answered, Crew, Driven, Ended, Played, Tape};
@@ -11,6 +8,7 @@ use timer_ports::{ClockFiller, Wall};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
+use crate::named::File;
 use crate::timed::Timed;
 
 #[derive(Clone, Debug)]
@@ -28,7 +26,7 @@ impl Cli {
     const SINCE: &'static str = "--since";
 
     #[must_use]
-    pub fn from_args(arguments: &[OsString]) -> Cli {
+    pub fn from_args(arguments: &[Argument]) -> Cli {
         match arguments {
             [name, limits, stage, flag, mark, program, rest @ ..] if name == Cli::TIMED && flag == Cli::SINCE => {
                 Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
@@ -37,13 +35,17 @@ impl Cli {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
             [name, workspace, diff, changed, reach, unselected, output] if name == Cli::PLAN => {
-                Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(PathBuf::from)))
+                Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(Cli::file)))
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
-                Cli::Kills(Kills::new(report, shards))
+                Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
             }
             _ => Cli::Usage,
         }
+    }
+
+    fn file(argument: &Argument) -> File {
+        File::new(argument.path())
     }
 
     pub fn answer(

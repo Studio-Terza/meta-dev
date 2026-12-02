@@ -1,15 +1,14 @@
-use std::path::Path;
 use std::process::ExitCode;
 
 use expand::edge::Edge;
 use expand::machine::Keyed;
-use expand::port::{Real, Request};
+use expand::port::{Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
 use expand::state::{Next, State};
 use expand::store::Entry;
 use expand::{Expansion, Input};
 use proc_macro2::TokenStream;
-use test_failure::{Cases, Failed, Golden, Passed};
+use test_failure::{Failed, Passed};
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
@@ -19,6 +18,7 @@ struct Derived {
     ours: Vec<String>,
     foreign: Vec<String>,
     real: Vec<String>,
+    protocol: Vec<String>,
     edge: Vec<String>,
     keyed: Vec<String>,
     state: Vec<String>,
@@ -48,8 +48,7 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
 
 #[test]
 fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let derived: Derived = Cases::read(&manifest.join("tests/derived.toml"))?;
+    let derived: Derived = test_failure::cases!("tests/derived.toml")?;
     let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
         Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
     };
@@ -59,11 +58,12 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .map(|item| expanded("ours", item, Input::<Ours>::derived))
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
+        .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
         .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
         .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
         .chain(derived.state.iter().map(|item| expanded("state", item, Input::<State>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
         .collect::<Result<String, Failed>>()?;
-    Golden::at(manifest, "tests/derived.txt").checked(&shown)
+    test_failure::golden!("tests/derived.txt").checked(&shown)
 }
