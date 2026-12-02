@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 use tempfile::TempDir;
-use test_failure::{Cases, Failed, Golden, Passed};
+use test_failure::{Failed, Passed};
 
 use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
@@ -95,8 +95,7 @@ struct Slugs {
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let slugs: Slugs = Cases::read(&manifest.join(SLUGS))?;
+    let slugs: Slugs = test_failure::cases!(SLUGS)?;
     let shown: Vec<String> = slugs
         .workspaces
         .iter()
@@ -106,7 +105,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
             format!("{workspace:?}: {}\n", named.display())
         })
         .collect();
-    Golden::at(manifest, SLUGGED).checked(&shown.concat())
+    test_failure::golden!(SLUGGED).checked(shown.concat())
 }
 
 #[test]
@@ -115,7 +114,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
     let read = Transcript(FIXTURE.to_owned()).read(scratch.path(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
+    test_failure::golden!(GOLDEN).checked(shown)
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use newtype::{Display, Newtype};
+use newtype::{Deserialize, Display, Newtype};
 use port_core::port;
 
 use timer_ports::Deadline;
@@ -30,10 +30,10 @@ pub(crate) enum Output {
     Inherited,
 }
 
-#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Printed(String);
 
-#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Complained(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,8 +107,9 @@ impl Ran {
     }
 }
 
-impl AsRef<str> for Printed {
-    fn as_ref(&self) -> &str {
+impl Printed {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }

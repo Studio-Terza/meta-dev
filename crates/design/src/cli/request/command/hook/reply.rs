@@ -46,10 +46,10 @@ struct Reason<'reply>(&'reply str);
 #[derive(Debug)]
 pub enum Reply<'hook> {
     Pass(Outcome),
-    Block { reason: String },
-    Deny { reason: String },
+    Block { reason: Shown },
+    Deny { reason: Shown },
     Rewrite { input: Told<'hook> },
-    Context { told: String, outcome: Outcome },
+    Context { told: Shown, outcome: Outcome },
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -130,19 +130,21 @@ impl Reply<'_> {
     fn envelope(&self) -> Option<Envelope<'_>> {
         match self {
             Reply::Pass(_) => None,
-            Reply::Block { reason } => Some(Envelope::Decided { decision: Decision::Block, reason: Reason(reason) }),
+            Reply::Block { reason } => {
+                Some(Envelope::Decided { decision: Decision::Block, reason: Reason(reason.read()) })
+            }
             Reply::Deny { reason } => Some(Envelope::Specific {
                 output: Specific::Denied {
                     event: HookEvent::PreToolUse,
                     decision: Permission::Deny,
-                    reason: Reason(reason),
+                    reason: Reason(reason.read()),
                 },
             }),
             Reply::Rewrite { input } => {
                 Some(Envelope::Specific { output: Specific::Rewritten { event: HookEvent::PreToolUse, input } })
             }
             Reply::Context { told, .. } => Some(Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told) },
+                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) },
             }),
         }
     }

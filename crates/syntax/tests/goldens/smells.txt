@@ -11,19 +11,24 @@ smell tune src/kinds.rs chosen (owner a434952e-0000-4000-8000-000000000012, "fre
 smell tune src/kinds.rs made (owner a434952e-0000-4000-8000-000000000013, "macros hide code"): no lint flags it
 smell tune src/kinds.rs inner (owner a434952e-0000-4000-8000-000000000014, "inline modules sprawl"): no lint flags it
 smell tune src/kinds.rs COUNT (owner a434952e-0000-4000-8000-000000000015, "statics are globals"): no lint flags it
-smell tune src/kinds.rs Alias (owner a434952e-0000-4000-8000-000000000016, "aliases rename types"): flagged by no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data
+smell tune src/kinds.rs Alias (owner a434952e-0000-4000-8000-000000000016, "aliases rename types"): flagged by no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data; types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
 smell tune src/kinds.rs Both (owner a434952e-0000-4000-8000-000000000017, "unions are unsafe"): no lint flags it
 smell tune src/kinds.rs SIDES (owner a434952e-0000-4000-8000-000000000018, "trait constants are numbers"): no lint flags it
 smell tune src/kinds.rs Unit (owner a434952e-0000-4000-8000-000000000019, "associated types hide the type"): no lint flags it
-smell tune src/kinds.rs sides (owner a434952e-0000-4000-8000-000000000020, "counting sides is sus"): no lint flags it
-smell tune src/impls.rs Plainer (owner a434952e-0000-4000-8000-000000000021, "impls on references are sus"): no lint flags it
-smell tune src/impls.rs Shaped (owner a434952e-0000-4000-8000-000000000022, "the shaped impl is sus"): no lint flags it
+smell tune src/kinds.rs sides (owner a434952e-0000-4000-8000-000000000020, "counting sides is sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
+smell tune src/impls.rs Plainer (owner a434952e-0000-4000-8000-000000000021, "impls on references are sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
+smell tune src/impls.rs Shaped (owner a434952e-0000-4000-8000-000000000022, "the shaped impl is sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
 smell tune src/impls.rs SIDES (owner a434952e-0000-4000-8000-000000000023, "four is a magic number"): no lint flags it
-smell tune src/impls.rs Unit (owner a434952e-0000-4000-8000-000000000024, "the unit is a primitive"): no lint flags it
+smell tune src/impls.rs Unit (owner a434952e-0000-4000-8000-000000000024, "the unit is a primitive"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
 smell tune src/lib.rs whole (owner 5434952e-0000-4000-8000-000000000006, "tests duping prod flow"): fixed by #752
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/kinds.rs:7: fn chosen; make it an associated function or a method
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/impls.rs:6: primitive leaf in associated; wrap it in a newtype
+src/kinds.rs:23: primitive leaf in alias; wrap it in a newtype
+src/kinds.rs:37: primitive leaf in signature; wrap it in a newtype
+src/plain.rs:1: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears

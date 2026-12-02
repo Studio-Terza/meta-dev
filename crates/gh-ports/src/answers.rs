@@ -126,7 +126,16 @@ struct Committed {
 
 #[derive(Debug, serde::Deserialize)]
 struct Message {
-    message: String,
+    message: CommitMessage,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct CommitMessage(String);
+
+impl AsRef<str> for CommitMessage {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -292,7 +301,7 @@ impl Found {
 
 impl Compared {
     #[must_use]
-    pub fn messages(self) -> Vec<String> {
+    pub fn messages(self) -> Vec<CommitMessage> {
         self.commits.into_iter().map(|committed| committed.commit.message).collect()
     }
 }

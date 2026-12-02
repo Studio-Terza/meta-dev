@@ -6,8 +6,10 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port]
-owns = ["logos", "logos-codegen", "logos-derive"]
-shared = ["proc-macro2", "quote", "syn"]
+shared = ["logos-codegen", "logos-derive", "proc-macro2", "quote", "syn"]
+
+[package.metadata.port.owns]
+crates = ["logos"]
 
 [lib]
 test = false

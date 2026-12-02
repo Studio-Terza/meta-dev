@@ -4,7 +4,7 @@ pub trait Clock {}
 pub trait Files {}
 
 #[derive(port_core::Real, Debug)]
-pub struct SystemClock;
+pub struct SystemClock(std::time::SystemTime);
 
 #[derive(Debug)]
 pub struct Fake;

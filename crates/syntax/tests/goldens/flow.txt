@@ -12,8 +12,27 @@ a &mut Vec parameter lets any caller push without the checks; give the collectio
 src/lib.rs:123: fn inner_flag; give the collection a type that owns its rules
 lifetimes are named with a word, never a letter:
 src/lib.rs:142: 'q; name the lifetime with a word that says what it borrows from
-types carry their meaning: no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:2: primitive leaf in field; wrap it in a newtype
+src/lib.rs:3: primitive leaf in field; wrap it in a newtype
+src/lib.rs:6: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:33: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:78: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:101: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:101: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:109: tuple in a signature or field; values that travel together are a struct
+src/lib.rs:115: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:119: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:123: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:123: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:128: tuple in a signature or field; values that travel together are a struct
+src/lib.rs:128: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:128: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:150: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:151: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/lib.rs:13: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/lib.rs:14: assignment to a local; build the value in one expression or give its type an updater method

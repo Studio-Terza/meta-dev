@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
@@ -10,7 +10,10 @@ use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::spec_line::SpecLine;
 use machine::{Absent, Edge, Holds, Keyed, Place};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+
+use super::place::Given;
+use super::words::Line;
 
 #[derive(Clone, Debug, Default, Keyed, Ours, PartialEq, Eq)]
 #[keyed(list = "item")]
@@ -136,7 +139,7 @@ pub(crate) struct Detail {
     detail: DetailNumber,
 }
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub(crate) struct Project(String);
 
@@ -210,9 +213,9 @@ pub(crate) struct MessageRef(String);
 pub(crate) struct Unreferenced;
 
 pub(crate) trait Named {
-    fn spec(&self, cited: &Detail) -> Option<String>;
+    fn spec(&self, cited: &Detail) -> Option<Line>;
 
-    fn owner(&self, message: &str) -> Option<String>;
+    fn owner(&self, message: &MessageRef) -> Option<Line>;
 }
 
 #[derive(Debug)]
@@ -228,26 +231,26 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Path) -> Queue {
-        let escalated = Escalated { at, cause, from: WorkDirectory(from.to_path_buf()) };
+    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Given) -> Queue {
+        let escalated = Escalated { at, cause, from: WorkDirectory(from.inner().clone()) };
         self.opened(Scope::from(&escalated), escalated)
     }
 
     #[must_use]
-    pub fn kept(self, path: PathBuf, held: Held, merged: PullNumber) -> Queue {
-        let kept = Kept { path: WorkDirectory(path), held, merged };
+    pub fn kept(self, path: &Given, held: Held, merged: PullNumber) -> Queue {
+        let kept = Kept { path: WorkDirectory(path.inner().clone()), held, merged };
         self.opened(kept.path.clone(), kept)
     }
 
     #[must_use]
-    pub fn uninstalled(self, merged: PullNumber, step: InstallStep, said: Option<String>) -> Queue {
-        self.opened(merged, Uninstalled { merged, step, said: said.map(Complaint) })
+    pub fn uninstalled(self, merged: PullNumber, step: InstallStep, said: Option<Complaint>) -> Queue {
+        self.opened(merged, Uninstalled { merged, step, said })
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Path) -> Kind) -> Queue {
+    pub fn drained(self, landed: &[Listed], kind: impl Fn(&Given) -> Kind) -> Queue {
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
-        let gone = |path: &WorkDirectory| kind(&path.0) == Kind::Missing;
+        let gone = |path: &WorkDirectory| kind(&Given::new(path.0.clone())) == Kind::Missing;
         let stranded = self.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
         let closing = Closing {
             cited: settled.iter().flat_map(|listed| Detail::cited(listed)).collect(),
@@ -378,9 +381,9 @@ impl Scope {
 }
 
 impl<N: Named> Shown<'_, N> {
-    fn titled(landed: &[Listed], pull: PullNumber) -> String {
+    fn titled(landed: &[Listed], pull: PullNumber) -> Line {
         let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
-        format!("#{pull}{}", title.unwrap_or_default())
+        Line::new(format!("#{pull}{}", title.unwrap_or_default()))
     }
 }
 
@@ -429,12 +432,12 @@ impl Checked for Project {
 }
 
 impl Detail {
-    pub fn project(&self) -> &str {
-        &self.project.0
+    pub fn project(&self) -> &Project {
+        &self.project
     }
 
-    pub fn detail(&self) -> NonZeroU32 {
-        self.detail.0
+    pub fn detail(&self) -> DetailNumber {
+        self.detail
     }
 }
 
@@ -475,7 +478,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Shown { queue, landed, named } = self;
         queue.specs.keys().try_for_each(|cited| {
-            let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
+            let line = named.spec(cited).unwrap_or_else(|| Line::new(cited.to_string()));
             writeln!(formatter, "- {cited} {line} (closes when its pull request merges)")
         })?;
         queue.pulls.keys().try_for_each(|pull| {
@@ -503,7 +506,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
             )
         })?;
         queue.rulings.keys().try_for_each(|Asked { asked, .. }| {
-            let said = named.owner(&asked.0).map_or_else(String::new, |text| format!(": \"{text}\""));
+            let said = named.owner(asked).map_or_else(String::new, |text| format!(": \"{text}\""));
             writeln!(formatter, "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)", asked.0)
         })?;
         queue.uninstalled.values().try_for_each(|Uninstalled { merged, step, said }| {

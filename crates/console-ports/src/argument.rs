@@ -1,0 +1,38 @@
+use std::ffi::{OsStr, OsString};
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Argument(OsString);
+
+impl Argument {
+    #[must_use]
+    pub fn new(spoken: OsString) -> Argument {
+        Argument(spoken)
+    }
+
+    #[must_use]
+    pub fn as_os_str(&self) -> &OsStr {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn path(&self) -> PathBuf {
+        PathBuf::from(&self.0)
+    }
+
+    #[must_use]
+    pub fn text(&self) -> Option<&str> {
+        self.0.to_str()
+    }
+
+    #[must_use]
+    pub fn lossy(&self) -> String {
+        self.0.to_string_lossy().into_owned()
+    }
+}
+
+impl PartialEq<str> for Argument {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}

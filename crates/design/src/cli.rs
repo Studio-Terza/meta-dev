@@ -4,9 +4,7 @@ pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
-use std::ffi::OsString;
-
-use console_ports::{ConsoleFiller, Environment, Heard, Variables};
+use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
 use port_core::{Real, Run};
@@ -53,7 +51,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
     pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
         &self,
         agents: Agents<C, G, T>,
-        arguments: impl Iterator<Item = OsString>,
+        arguments: impl Iterator<Item = Argument>,
     ) -> Uttered<Settled> {
         let run = Run::root();
         let clock = run.port(agents.clock);
@@ -69,7 +67,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 
     pub fn recorded(
         &self,
-        arguments: impl Iterator<Item = OsString>,
+        arguments: impl Iterator<Item = Argument>,
         start: Wall,
         answers: &[Answer],
     ) -> Uttered<Settled> {
@@ -81,7 +79,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         uttered.settled(run.finish())
     }
 
-    fn invoked(&self, arguments: impl Iterator<Item = OsString>) -> Result<Invoked, Failure> {
+    fn invoked(&self, arguments: impl Iterator<Item = Argument>) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
         let variables = self.environment.variables();
         let located = request.located(&variables)?;

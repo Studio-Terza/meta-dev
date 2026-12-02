@@ -73,7 +73,7 @@ impl Heard for Listing {
 impl Listing {
     #[must_use]
     pub fn worktrees(&self) -> Worktrees<'_> {
-        Worktrees::from(self.0.as_ref())
+        Worktrees::from(self.0.read())
     }
 }
 
@@ -81,14 +81,18 @@ impl Heard for Changes {
     type Unheard = Infallible;
 
     fn heard(printed: &Printed) -> Result<Changes, Infallible> {
-        Ok(Changes(Lines::from(printed.as_ref()).into_iter().collect()))
+        Ok(Changes(Lines::from(printed.read()).into_iter().collect()))
     }
 }
 
 impl Changes {
     #[must_use]
-    pub fn dirty(self) -> Option<Vec<String>> {
-        let Changes(changed) = self;
-        (!changed.is_empty()).then_some(changed)
+    pub fn dirty(self) -> Option<Changes> {
+        (!self.0.is_empty()).then_some(self)
+    }
+
+    #[must_use]
+    pub fn lines(&self) -> &[String] {
+        &self.0
     }
 }

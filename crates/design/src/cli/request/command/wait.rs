@@ -53,7 +53,7 @@ impl Watch {
             Due::Pending => {
                 let left = self.deadline.into_inner().since(now);
                 let told = match Deadline::new(self.told).due(now) {
-                    Due::Passed => tape.said(Left(left).to_string())?.after(Elapsed::from(Self::PROGRESS)),
+                    Due::Passed => tape.said(Shown::said(Left(left)))?.after(Elapsed::from(Self::PROGRESS)),
                     Due::Pending => self.told,
                 };
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));

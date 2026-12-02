@@ -102,6 +102,7 @@ dependencies = [
  "derive",
  "dispatch-ports",
  "file-ports",
+ "github-ports",
  "grammar",
  "json-ports",
  "newtype",
@@ -132,9 +133,11 @@ name = "console-ports"
 version = "0.1.0"
 dependencies = [
  "invariants",
+ "json-ports",
  "newtype",
  "port-core",
  "proptest",
+ "serde",
 ]
 
 [[package]]
@@ -426,7 +429,9 @@ dependencies = [
  "design",
  "file-ports",
  "invariants",
+ "newtype",
  "proptest",
+ "strum",
  "tempfile",
  "test-failure",
  "timer-ports",
@@ -479,6 +484,17 @@ dependencies = [
  "serde",
  "thiserror",
  "timer-ports",
+]
+
+[[package]]
+name = "github-ports"
+version = "0.1.0"
+dependencies = [
+ "newtype",
+ "port-core",
+ "proptest",
+ "strum",
+ "thiserror",
 ]
 
 [[package]]
@@ -580,6 +596,10 @@ dependencies = [
 [[package]]
 name = "invariants"
 version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "newtype",
+]
 
 [[package]]
 name = "itoa"
@@ -1048,6 +1068,7 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
+ "console-ports",
  "design",
  "file-ports",
  "invariants",
@@ -1085,6 +1106,7 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "json-ports",
+ "newtype",
  "tempfile",
  "toml-ports",
 ]
@@ -1119,6 +1141,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "proptest",
+ "serde",
 ]
 
 [[package]]

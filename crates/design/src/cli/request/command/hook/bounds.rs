@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use design_messages::AgentId;
 use file_ports::Files;
@@ -12,11 +12,15 @@ use transcript_ports::{SessionId, Uuid};
 
 use super::super::Ground;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Line, Place};
+use json_ports::Switch;
+use newtype::Wrapping;
+use transcript_ports::Body;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Bounds {
-    worktree: PathBuf,
-    roots: Vec<PathBuf>,
+    worktree: Place,
+    roots: Vec<Place>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -26,7 +30,7 @@ enum Record {
         #[serde(rename = "parentUuid")]
         parent: Option<Uuid>,
         #[serde(rename = "isCompactSummary", default)]
-        compacted: Compacted,
+        compacted: Switch,
         message: Message,
     },
     #[serde(other)]
@@ -35,15 +39,8 @@ enum Record {
 
 #[derive(Debug, serde::Deserialize)]
 struct Message {
-    content: Lenient<String>,
+    content: Lenient<Body>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Summary;
-
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
-#[serde(from = "bool")]
-struct Compacted(Option<Summary>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Voice {
@@ -53,12 +50,12 @@ enum Voice {
 }
 
 #[derive(Debug)]
-struct Relayed(Vec<String>);
+struct Relayed(Vec<Line>);
 
 #[derive(Debug, Default)]
 pub struct Briefed {
-    worktree: Option<PathBuf>,
-    shared: Vec<PathBuf>,
+    worktree: Option<Place>,
+    shared: Vec<Place>,
 }
 
 impl Bounds {
@@ -69,23 +66,23 @@ impl Bounds {
         session: &SessionId,
         agent: &AgentId,
     ) -> Option<Bounds> {
-        let text = ground.files().read_text(&ground.subagent(session, agent)).ignoring(Ignored::Unbriefed)?;
-        let records: Vec<String> = Lines::from(text.as_ref()).into_iter().collect();
+        let text = ground.files().read_text(ground.subagent(session, agent).inner()).ignoring(Ignored::Unbriefed)?;
+        let records: Vec<String> = Lines::from(text.read()).into_iter().collect();
         let briefed = records.iter().rev().find_map(|line| {
             let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;
             record.briefed()
         })?;
         let worktree = briefed.worktree?;
-        let fixed = ground.own(session).into_iter().chain([PathBuf::from(Self::DEVICE)]);
+        let fixed = ground.own(session).into_iter().chain([Place::new(PathBuf::from(Self::DEVICE))]);
         let roots = [worktree.clone()].into_iter().chain(briefed.shared).chain(fixed).collect();
         Some(Bounds { worktree, roots })
     }
 
-    pub fn outside<'path>(&self, path: &'path Path) -> Option<&'path Path> {
-        (!self.roots.iter().any(|root| path.starts_with(root))).then_some(path)
+    pub fn outside<'place>(&self, place: &'place Place) -> Option<&'place Place> {
+        self.roots.iter().find_map(|root| place.under(root)).map_or(Some(place), |_inside| None)
     }
 
-    pub fn worktree(&self) -> &Path {
+    pub fn worktree(&self) -> &Place {
         &self.worktree
     }
 }
@@ -93,39 +90,31 @@ impl Bounds {
 impl Record {
     fn briefed(self) -> Option<Briefed> {
         match self {
-            Record::User { parent: None, message, compacted: Compacted(None) } => {
-                Briefed::told(message.content.read()?)
-            }
-            Record::User { parent: Some(_), message, compacted: Compacted(None) } => {
+            Record::User { parent: None, message, compacted: Switch::Off } => Briefed::told(message.content.read()?),
+            Record::User { parent: Some(_), message, compacted: Switch::Off } => {
                 Briefed::heard(Relayed::from(message.content.read()?))
             }
-            Record::User { compacted: Compacted(Some(Summary)), .. } | Record::Other => None,
+            Record::User { compacted: Switch::On, .. } | Record::Other => None,
         }
-    }
-}
-
-impl From<bool> for Compacted {
-    fn from(summary: bool) -> Compacted {
-        Compacted(summary.then_some(Summary))
     }
 }
 
 impl Voice {
     const LEAD: &'static str = "team-lead";
-
-    fn of(sender: &str) -> Voice {
-        if sender == Self::LEAD { Voice::Lead } else { Voice::Teammate }
-    }
 }
 
-impl From<&String> for Relayed {
-    fn from(body: &String) -> Relayed {
+impl From<&Body> for Relayed {
+    fn from(body: &Body) -> Relayed {
         let (_voice, lead) =
-            Lines::from(body.as_str()).into_iter().fold((Voice::Outside, Vec::new()), |(voice, lead), line| {
+            Lines::from(body.read()).into_iter().fold((Voice::Outside, Vec::new()), |(voice, lead), line| {
                 match (voice, Envelope::read(&line)) {
-                    (Voice::Outside, Some(Envelope::Opens(sender))) => (Voice::of(sender), lead),
+                    (Voice::Outside, Some(Envelope::Opens(sender))) => {
+                        (if sender == Voice::LEAD { Voice::Lead } else { Voice::Teammate }, lead)
+                    }
                     (Voice::Lead | Voice::Teammate, Some(Envelope::Closes)) => (Voice::Outside, lead),
-                    (Voice::Lead, Some(Envelope::Opens(_)) | None) => (voice, lead.into_iter().chain([line]).collect()),
+                    (Voice::Lead, Some(Envelope::Opens(_)) | None) => {
+                        (voice, lead.into_iter().chain([Line::new(line)]).collect())
+                    }
                     (Voice::Teammate, Some(Envelope::Opens(_)) | None)
                     | (Voice::Outside, Some(Envelope::Closes) | None) => (voice, lead),
                 }
@@ -135,8 +124,8 @@ impl From<&String> for Relayed {
 }
 
 impl IntoIterator for Relayed {
-    type Item = String;
-    type IntoIter = std::vec::IntoIter<String>;
+    type Item = Line;
+    type IntoIter = std::vec::IntoIter<Line>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
@@ -144,15 +133,16 @@ impl IntoIterator for Relayed {
 }
 
 impl Briefed {
-    pub fn told(body: &str) -> Option<Briefed> {
-        Briefed::heard(Lines::from(body))
+    pub fn told(body: &Body) -> Option<Briefed> {
+        Briefed::heard(Lines::from(body.read()).into_iter().map(Line::new))
     }
 
-    fn heard(lines: impl IntoIterator<Item = String>) -> Option<Briefed> {
-        let briefed = lines.into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(&line) {
-            Some(Bound::Worktree(path)) => Briefed { worktree: Some(PathBuf::from(path)), ..briefed },
+    fn heard(lines: impl IntoIterator<Item = Line>) -> Option<Briefed> {
+        let briefed = lines.into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(line.inner()) {
+            Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(PathBuf::from(path))), ..briefed },
             Some(Bound::Shared(path)) => {
-                Briefed { shared: briefed.shared.into_iter().chain([PathBuf::from(path)]).collect(), ..briefed }
+                let shared = briefed.shared.into_iter().chain([Place::new(PathBuf::from(path))]).collect();
+                Briefed { shared, ..briefed }
             }
             None => briefed,
         });

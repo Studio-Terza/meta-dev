@@ -12,3 +12,13 @@ real struct SystemClock;
   impl :: port_core :: Real for SystemClock { }
 real struct Pooled<T: Send>(T);
   impl < T : Send > :: port_core :: Real for Pooled < T > { }
+protocol #[protocol(name = "github-actions")] struct Annotation;
+  impl :: port_core :: Protocol for Annotation { }
+protocol #[protocol(name = "")] struct Blank;
+  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+protocol #[protocol(other = "x")] struct Unnamed;
+  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+protocol #[protocol(name = Constant)] struct Spoken;
+  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+protocol struct Unmarked;
+  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }

@@ -3,16 +3,17 @@ mod harness;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
 use file_ports::{Bytes, Files, Kind};
 use gh_ports::Listed;
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
-use json_ports::{Fields, Json};
-use newtype::{Enumerated, Newtype, Ours, Serialize};
+use json_ports::{Fields, Json, Switch};
+use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
 use store_ports::Store;
 use timer_ports::{Timeout, Wall};
 use transcript_ports::{Body, SessionId, Uuid};
@@ -25,7 +26,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Kept, Local, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Queue};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
@@ -101,7 +102,7 @@ struct Queued<'shown, 'ground, 'run, F: Files, S: Store> {
 #[derive(Debug)]
 struct Naming<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
-    specs: Option<&'ground Rooted>,
+    specs: Option<&'ground Given>,
     owners: Vec<Said>,
 }
 
@@ -115,15 +116,15 @@ struct Stop {
 
 #[derive(Debug)]
 enum Drained {
-    Unread(String),
-    Read { file: Rooted, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<String> },
+    Unread(Shown),
+    Read { file: Given, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<Shown> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Continuing;
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "bool")]
+#[serde(from = "Switch")]
 struct Continuation(Option<Continuing>);
 
 impl Settings {
@@ -138,18 +139,21 @@ impl Settings {
         let configured: Fields = match ground.kind(&file) {
             Kind::Missing => Fields::default(),
             Kind::File | Kind::Directory | Kind::Link => {
-                let text = ground.files().read_text(&file).map_err(Failure::Unsaved)?;
-                Json::read(text.as_ref()).map_err(Failure::Unsettled)?
+                let text = ground.files().read_text(file.inner()).map_err(Failure::Unsaved)?;
+                Json::read(text.read()).map_err(Failure::Unsettled)?
             }
         };
         let settings = Settings::listed(HookEvent::VARIANTS, &harness, configured.without(Settings::HOOKS));
         let written = Json::Pretty.written(&settings).map_err(Failure::Render)?;
-        file.parent().map(|directory| ground.prepared(directory)).transpose()?;
-        ground.files().write(&file, Bytes::new(format!("{written}\n").into_bytes())).map_err(Failure::Unsaved)?;
+        file.parent().map(|directory| ground.prepared(&directory)).transpose()?;
+        ground
+            .files()
+            .write(file.inner(), Bytes::new(format!("{written}\n").into_bytes()))
+            .map_err(Failure::Unsaved)?;
         Ok(Uttered::silent(Ok(Outcome::Settings)))
     }
 
-    fn listed(events: &[HookEvent], harness: &Path, rest: Fields) -> Settings {
+    fn listed(events: &[HookEvent], harness: &Given, rest: Fields) -> Settings {
         Settings {
             rest,
             hooks: events
@@ -168,14 +172,14 @@ impl Settings {
         }
     }
 
-    fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
+    fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<Given, Failure> {
         let identified = || {
             let answered: Result<Uid, Unanswered<Unidentified>> =
                 tape.spoke(&UserId, ground.workspace(), Self::QUICK)?;
             let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified)?;
-            Ok(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS)))
+            Ok(Given::new(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS))))
         };
-        ground.harness().map_or_else(identified, |configured| Ok(ground.rendered(configured).to_path_buf()))
+        ground.harness().map_or_else(identified, |configured| Ok(ground.rendered(configured)))
     }
 
     const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
@@ -186,19 +190,19 @@ impl Settings {
         }
     }
 
-    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Path) -> Handler {
+    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Given) -> Handler {
         Handler {
             kind: Handling::Command,
             command: Command(format!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
-                harness.display()
+                harness.inner().display()
             )),
-            timeout: Seconds(Settings::seconds(event, matcher)),
+            timeout: Settings::seconds(event, matcher),
         }
     }
 
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> u32 {
-        match event {
+    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
+        Seconds(match event {
             HookEvent::Stop => 3600,
             HookEvent::SubagentStop => 1500,
             HookEvent::PreToolUse => match matcher {
@@ -209,7 +213,7 @@ impl Settings {
                 Some(Tool::Edits) => 30,
                 Some(Tool::Bash | Tool::Briefs) | None => 1800,
             },
-        }
+        })
     }
 }
 
@@ -249,7 +253,8 @@ impl Stopping {
             None => observed.acted(observed.measured(tape, self)?),
         };
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        Ok(stopped.first().map_or(passed, |_first| Reply::Block { reason: stopped.join("\n") }))
+        let joined = || stopped.iter().map(Shown::read).collect::<Vec<&str>>().join("\n");
+        Ok(stopped.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) }))
     }
 
     fn stored(&self, store: &impl Store) -> Option<Body> {
@@ -257,16 +262,17 @@ impl Stopping {
         store.read(LastSaid::from(session)).ignoring(Ignored::Unanswered).flatten()
     }
 
-    fn lead(halt: Halt, fresh: &[Body]) -> Option<String> {
+    fn lead(halt: Halt, fresh: &[Body]) -> Option<Shown> {
         match halt {
             Halt::Overrun => Some(Self::overran(fresh)),
-            Halt::Stalled => Some(Self::STALLED.to_owned()),
+            Halt::Stalled => Some(Shown::said(Self::STALLED)),
             Halt::Live => None,
         }
     }
 
-    fn overran(fresh: &[Body]) -> String {
-        format!("{} {}", Self::OVERRUN, fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", "))
+    fn overran(fresh: &[Body]) -> Shown {
+        let listed = fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", ");
+        Shown::said(format_args!("{} {listed}", Self::OVERRUN))
     }
 }
 
@@ -296,7 +302,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         Ok(Stop { halt, fresh, answers, queue })
     }
 
-    fn acted(&self, stop: Stop) -> Vec<String> {
+    fn acted(&self, stop: Stop) -> Vec<Shown> {
         let Stop { halt, fresh, answers, queue } = stop;
         self.ground.store().write(Overran::from(fresh.clone())).ignoring(Ignored::Unanswered);
         let shown = queue.and_then(|drained| match drained {
@@ -306,7 +312,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
                 shown
             }
         });
-        Stopping::lead(halt, &fresh).into_iter().chain(answers.as_ref().map(Answers::to_string)).chain(shown).collect()
+        Stopping::lead(halt, &fresh).into_iter().chain(answers.as_ref().map(Shown::said)).chain(shown).collect()
     }
 
     fn queued(&self, tape: &Tape<'_>, owners: Vec<Said>) -> Result<Option<Drained>, Asked> {
@@ -316,7 +322,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
                 self.drained(tape, &local, file, &queue, owners).map(Some)
             }
             Some((_, Ok(_))) | None => Ok(None),
-            Some((_file, Err(unread))) => Ok(Some(Drained::Unread(unread.to_string()))),
+            Some((_file, Err(unread))) => Ok(Some(Drained::Unread(Shown::said(unread)))),
         }
     }
 
@@ -324,35 +330,36 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         &self,
         tape: &Tape<'_>,
         local: &Local,
-        file: &Rooted,
+        file: &Given,
         queue: &Queue,
         owners: Vec<Said>,
     ) -> Result<Drained, Asked> {
-        let listed = match local.checkout.as_ref().map(|checkout| self.ground.resolved(checkout.as_ref())) {
+        let listed = match local.checkout.as_ref().map(|checkout| self.ground.resolved(checkout)) {
             Some(checkout) => Hub::new(&checkout).landed(tape)?,
             None => None,
         };
         let landed = listed.unwrap_or_default();
-        let drained = queue.clone().drained(&landed, |path| self.ground.kind(path));
+        let drained = queue.clone().drained(&landed, |given| self.ground.kind(&self.ground.resolved(given)));
         let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground: self.ground, specs: local.specs.as_ref(), owners };
-        let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming }.to_string());
+        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed: &landed, naming: &naming }));
         Ok(Drained::Read { file: file.clone(), queue: Box::new(drained), changed_from, shown })
     }
 }
 
 impl<F: Files, S: Store> Named for Naming<'_, '_, F, S> {
-    fn spec(&self, cited: &Detail) -> Option<String> {
-        self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| heading.to_string())
+    fn spec(&self, cited: &Detail) -> Option<Line> {
+        self.specs.and_then(|specs| self.ground.titled(specs, cited)).map(|heading| Line::new(heading.to_string()))
     }
 
-    fn owner(&self, message: &str) -> Option<String> {
+    fn owner(&self, message: &MessageRef) -> Option<Line> {
+        let prefix = message.inner();
         let said = self.owners.iter().find(|said| {
             let uuid = AsRef::<Uuid>::as_ref(*said).to_string();
-            uuid.get(..message.len()) == Some(message)
+            uuid.get(..prefix.len()) == Some(prefix.as_str())
         })?;
         let body: &Body = said.as_ref();
-        Lines::from(body.as_ref()).into_iter().next()
+        Lines::from(body.read()).into_iter().next().map(Line::new)
     }
 }
 
@@ -367,8 +374,11 @@ impl<F: Files, S: Store> fmt::Display for Queued<'_, '_, '_, F, S> {
     }
 }
 
-impl From<bool> for Continuation {
-    fn from(active: bool) -> Continuation {
-        Continuation(active.then_some(Continuing))
+impl From<Switch> for Continuation {
+    fn from(active: Switch) -> Continuation {
+        Continuation(match active {
+            Switch::On => Some(Continuing),
+            Switch::Off => None,
+        })
     }
 }

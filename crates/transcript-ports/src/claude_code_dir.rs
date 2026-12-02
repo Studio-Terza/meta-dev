@@ -59,6 +59,6 @@ impl<F: Files> TranscriptsFiller for ClaudeCodeDir<F> {
         cursor: Cursor,
     ) -> Result<Read, ReadFailure> {
         let bytes = self.files.read_from(AsRef::<Path>::as_ref(file), cursor.into_inner())?;
-        Read::complete(bytes.as_ref(), cursor)
+        Read::complete(bytes.read(), cursor)
     }
 }

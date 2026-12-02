@@ -3,6 +3,7 @@ mod failure;
 mod kills;
 mod limits;
 mod mutants;
+mod named;
 mod ports;
 mod timed;
 

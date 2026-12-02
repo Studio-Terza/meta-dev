@@ -1,22 +1,26 @@
+use invariants::Ignoring;
 use proc_macro2::{TokenStream, TokenTree};
 use syn::spanned::Spanned;
-use syn::{ItemMod, ItemUse, Macro, Path};
+use syn::{Expr, ExprCall, ItemMod, ItemUse, LitStr, Macro, Path};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
+use crate::ignored::Ignored;
 use crate::lint::{Lint, Reads};
-use crate::source::{Ported, Source};
+use crate::source::{Place, Ported, Source};
 use crate::use_leaf::UseLeaf;
 
 #[derive(Debug)]
 pub(crate) struct ProcessStarters {
+    ported: Option<Ported>,
     modules: Vec<Module>,
     open: Vec<usize>,
+    own: Vec<String>,
+    wired: Vec<usize>,
 }
 
 #[derive(Debug, Default)]
 struct Module {
-    ported: Option<Ported>,
     imports: Vec<Bound>,
     spelled: Vec<Spelled>,
 }
@@ -42,15 +46,30 @@ struct Run {
 }
 
 impl ProcessStarters {
-    const PORTS: &'static str = "ports";
     const PROCESS: &'static str = "process";
     const COMMAND: &'static str = "Command";
     const NEW: &'static str = "new";
     const STD: &'static str = "std";
     const OWN: &'static str = "self";
 
-    fn scanning(ported: Option<Ported>) -> ProcessStarters {
-        ProcessStarters { modules: vec![Module { ported, ..Module::default() }], open: vec![0] }
+    const ENVIRONMENT: &'static str = "env";
+    const BINARY: &'static str = "CARGO_BIN_EXE_";
+
+    fn scanning(ported: Option<Ported>, own: Vec<String>) -> ProcessStarters {
+        ProcessStarters { ported, modules: vec![Module::default()], open: vec![0], own, wired: Vec::new() }
+    }
+
+    fn own_binary(&self, call: &ExprCall) -> Option<usize> {
+        let Expr::Path(function) = call.func.as_ref() else { return None };
+        let named: Vec<String> = function.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+        let spelled = Spelled { line: function.path.span().start().line, segments: named };
+        let imports: Vec<Bound> = self.modules.iter().flat_map(|module| module.imports.clone()).collect();
+        let line = spelled.started(&imports)?;
+        let [Expr::Macro(argument)] = call.args.iter().collect::<Vec<&Expr>>()[..] else { return None };
+        Some(&argument.mac).filter(|invoked| invoked.path.is_ident(ProcessStarters::ENVIRONMENT))?;
+        let variable = argument.mac.parse_body::<LitStr>().ignoring(Ignored::Unparsed)?.value();
+        let own = self.own.iter().any(|binary| variable == format!("{}{binary}", ProcessStarters::BINARY));
+        own.then_some(line)
     }
 
     fn current(&mut self) -> Option<&mut Module> {
@@ -59,9 +78,10 @@ impl ProcessStarters {
     }
 
     fn starts(&self) -> Vec<usize> {
-        self.modules
-            .iter()
+        let unported = self.modules.iter().filter(|_module| self.ported.is_none());
+        unported
             .flat_map(|module| module.spelled.iter().filter_map(|spelled| spelled.started(&module.imports)))
+            .filter(|line| !self.wired.contains(line))
             .collect()
     }
 }
@@ -144,11 +164,9 @@ impl Run {
 }
 
 impl Hooks for ProcessStarters {
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let named = (module.ident == ProcessStarters::PORTS).then_some(Ported::Module);
-        let ported = named.or(self.current().and_then(|enclosing| enclosing.ported));
+    fn item_mod(&mut self, _: &ItemMod) -> Descent {
         self.open.push(self.modules.len());
-        self.modules.push(Module { ported, ..Module::default() });
+        self.modules.push(Module::default());
         Descent::Into
     }
 
@@ -167,15 +185,22 @@ impl Hooks for ProcessStarters {
             line: path.span().start().line,
             segments: path.segments.iter().map(|segment| segment.ident.to_string()).collect(),
         };
-        let admitted = self.current().filter(|module| module.ported.is_none());
-        admitted.map_or_default(|module| module.spelled.push(spelled));
+        self.current().map_or_default(|module| module.spelled.push(spelled));
+        Descent::Into
+    }
+
+    fn expr(&mut self, node: &Expr) -> Descent {
+        let wired = match node {
+            Expr::Call(call) => self.own_binary(call),
+            _ => None,
+        };
+        self.wired.extend(wired);
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
         let spoken = Run::scanned(invocation.tokens.clone());
-        let admitted = self.current().filter(|module| module.ported.is_none());
-        admitted.map_or_default(|module| module.spelled.extend(spoken));
+        self.current().map_or_default(|module| module.spelled.extend(spoken));
         Expanded::Nothing
     }
 }
@@ -187,7 +212,11 @@ impl<'file> Lint<'file> for ProcessStarters {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> ProcessStarters {
-        ProcessStarters::scanning(source.ported())
+        let own = match source.place() {
+            Place::Tests => source.package().binaries().to_vec(),
+            Place::Shipped | Place::Elsewhere => Vec::new(),
+        };
+        ProcessStarters::scanning(source.ported(), own)
     }
 
     fn fact(self, source: &'file Source) -> Findings {
@@ -195,7 +224,7 @@ impl<'file> Lint<'file> for ProcessStarters {
             Found::at(
                 line,
                 "starts a std::process::Command",
-                "move it behind a port: a crate whose name ends in ports, or a module named ports",
+                "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
             )
         });
         Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect())

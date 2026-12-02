@@ -1,6 +1,9 @@
 [package]
 name = "clock-ports"
 
+[package.metadata.port.owns]
+protocols = ["std::time::SystemTime"]
+
 [lib]
 test = false
 doctest = false

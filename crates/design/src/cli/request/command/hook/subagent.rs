@@ -2,7 +2,6 @@ mod boundary;
 mod hub;
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
 use dispatch_ports::Ran;
@@ -22,18 +21,21 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub(crate) use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Cause as Escalation, Local, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Given, Line, Local, Place, Target, Title};
 use crate::{HookEvent, Outcome};
 pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
+use console_ports::Shown;
+use dispatch_ports::Printed;
 use gh_ports::Merge;
 pub use hub::Hub;
 use hub::{Tip, Verdict};
+use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
     Stop,
-    MergeMain { lacking: Vec<String> },
+    MergeMain { lacking: Vec<Title> },
     Failing(Vec<FailedJob>),
     Escalate(Escalation),
     Moved(CommitSha),
@@ -51,9 +53,9 @@ struct Untyped;
 #[derive(Debug)]
 enum Unsettled {
     Unheld(Option<CommitSha>),
-    Merging(PathBuf),
-    Dirty(PathBuf, Vec<String>),
-    Unpushed(PathBuf, Option<CommitSha>),
+    Merging(Given),
+    Dirty(Given, Changes),
+    Unpushed(Given, Option<CommitSha>),
 }
 
 #[derive(Debug)]
@@ -65,14 +67,14 @@ struct Sent<'report> {
 #[derive(Debug)]
 struct Stalled {
     pushed: Pushed,
-    lacking: Vec<String>,
+    lacking: Vec<Title>,
 }
 
 #[derive(Debug)]
 struct Desk<'ground, 'run, F: Files, S: Store> {
     ground: &'ground Ground<'run, F, S>,
     local: &'ground Local,
-    directory: &'ground Path,
+    directory: &'ground Place,
     agent: Option<&'ground AgentId>,
 }
 
@@ -85,7 +87,7 @@ struct Logged {
 #[derive(Debug)]
 struct Excerpt {
     failed: FailedJob,
-    lines: Vec<String>,
+    lines: Vec<Line>,
 }
 
 impl Hook for Finishing {
@@ -97,7 +99,7 @@ impl Hook for Finishing {
         let local = ground.local();
         let directory = ground.resolved(self.directory());
         let desk = Desk { ground, local: &local, directory: &directory, agent: self.agent() };
-        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout.as_ref()));
+        let resolved = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         match (self.said(), self.reminder(), resolved) {
             (Said::Typed(report), _reminder, Some(checkout)) => desk.reported(report, &checkout, tape),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
@@ -106,7 +108,7 @@ impl Hook for Finishing {
             (Said::Typed(Report::Done(at)), _reminder, None) => {
                 desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout))
             }
-            (Said::Untyped, Reminder::First, _checkout) => Ok(Reply::Block { reason: Untyped.to_string() }),
+            (Said::Untyped, Reminder::First, _checkout) => Ok(Reply::Block { reason: Shown::said(Untyped) }),
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 desk.escalated(None, Escalation::Unread(UnreadStep::Ending))
             }
@@ -117,11 +119,11 @@ impl Hook for Finishing {
 impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     const QUICK: Timeout = Timeout::new(60);
 
-    fn reported(&self, report: &Report, checkout: &Path, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
+    fn reported(&self, report: &Report, checkout: &Place, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
         let at = report.at();
         let hub = Hub::new(checkout);
         match Cut::settled(self.settled(at, hub, checkout, tape))? {
-            Ok(Err(unsettled)) => Ok(Reply::Block { reason: Sent { at, unsettled }.to_string() }),
+            Ok(Err(unsettled)) => Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }),
             Ok(Ok(tip)) => match report {
                 Report::Blocked(_at, blocker) => self.escalated(Some(at), Escalation::Blocker(blocker.clone())),
                 Report::Done(_at) => self.landed(at, tip.branch(), hub, tape),
@@ -134,7 +136,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         &self,
         at: &At,
         hub: Hub<'_>,
-        checkout: &Path,
+        checkout: &Place,
         tape: &Tape<'_>,
     ) -> Result<Result<Tip, Unsettled>, Cut<UnreadStep>> {
         let tip = hub.tip(tape, at)?;
@@ -164,12 +166,12 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         head: CommitSha,
         tape: &Tape<'_>,
     ) -> Result<Result<Tip, Unsettled>, Cut<UnreadStep>> {
-        let shown = self.ground.rendered(worktree.as_ref()).to_path_buf();
-        let merging = tape.spoke(&MergeHead, worktree.as_ref(), Self::QUICK)?;
+        let shown = self.ground.rendered(worktree.place());
+        let merging = tape.spoke(&MergeHead, worktree.place(), Self::QUICK)?;
         if merging.as_ref().and_then(Ran::succeeded).is_some() {
             Ok(Err(Unsettled::Merging(shown)))
         } else {
-            let status = tape.spoke(&StatusShort, worktree.as_ref(), Self::QUICK)?;
+            let status = tape.spoke(&StatusShort, worktree.place(), Self::QUICK)?;
             let read = status.map_err(|_unrun| Cut::Failed(UnreadStep::Status))?;
             Ok(match Changes::dirty(read) {
                 Some(dirty) => Err(Unsettled::Dirty(shown, dirty)),
@@ -193,7 +195,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let spec = hub.cited(tape, branched)?;
         let specs = self.local.specs.as_ref().ok_or(Cut::Failed(UnreadStep::NoSpecs))?;
         let title = self.ground.titled(specs, &spec).ok_or(Cut::Failed(UnreadStep::Detail))?;
-        hub.opened(tape, branched, &spec, &title.to_string())
+        hub.opened(tape, branched, &spec, &Title::new(title.to_string()))
     }
 
     fn done(
@@ -231,14 +233,14 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
                 reported.map(|record| self.ground.store().write(record).ignoring(Ignored::Unreported));
                 self.cleared(passed)
             }
-            Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Stalled { pushed, lacking }.to_string() }),
+            Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Shown::said(Stalled { pushed, lacking }) }),
             Ending::Failing(jobs) => {
-                Ok(Reply::Block { reason: Logged::fetched(tape, pushed, &jobs, hub)?.to_string() })
+                Ok(Reply::Block { reason: Shown::said(Logged::fetched(tape, pushed, &jobs, hub)?) })
             }
             Ending::Escalate(escalation) => self.escalated(Some(&At::Pull(pushed)), escalation),
             Ending::Moved(held) => {
                 let sent = Sent { at: &At::Pull(pushed), unsettled: Unsettled::Unheld(Some(held)) };
-                Ok(Reply::Block { reason: sent.to_string() })
+                Ok(Reply::Block { reason: Shown::said(sent) })
             }
         }
     }
@@ -258,7 +260,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Result<Reply<'static>, Failure> {
         let file = self.local.queue.as_ref().ok_or(Failure::Unplaced)?;
         let from = self.ground.rendered(self.directory);
-        let queue = self.ground.queue(file)?.escalated(at.map(Target::from), escalation, from);
+        let queue = self.ground.queue(file)?.escalated(at.map(Target::from), escalation, &from);
         self.ground.queued(file, &queue)?;
         Ok(Reply::Pass(Outcome::Escalated))
     }
@@ -334,12 +336,12 @@ impl Logged {
 }
 
 impl Excerpt {
-    fn excerpted(failed: FailedJob, log: &str) -> Excerpt {
-        let whole: Vec<String> = Lines::from(log).into_iter().collect();
+    fn excerpted(failed: FailedJob, log: &Printed) -> Excerpt {
+        let whole: Vec<String> = Lines::from(log.read()).into_iter().collect();
         let missed: Vec<String> = whole.iter().filter(|line| MissedMutant::read(line).is_some()).cloned().collect();
         let skipped = whole.len().saturating_sub(Logged::LINES);
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
-        Excerpt { failed, lines }
+        Excerpt { failed, lines: lines.into_iter().map(Line::new).collect() }
     }
 }
 
@@ -408,23 +410,26 @@ impl fmt::Display for Sent<'_> {
             }
             Unsettled::Unheld(None) => write!(formatter, "{named} is not on the remote."),
             Unsettled::Merging(worktree) => {
-                write!(formatter, "Worktree {} is in an unfinished merge; finish it and commit.", worktree.display())
+                let shown = worktree.inner().display();
+                write!(formatter, "Worktree {shown} is in an unfinished merge; finish it and commit.")
             }
             Unsettled::Dirty(worktree, _changed) => write!(
                 formatter,
                 "Worktree {} has uncommitted changes; commit them, or delete what should not be kept.",
-                worktree.display()
+                worktree.inner().display()
             ),
             Unsettled::Unpushed(worktree, Some(held)) => {
-                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.display())
+                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.inner().display())
             }
             Unsettled::Unpushed(worktree, None) => {
-                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.display())
+                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.inner().display())
             }
         }?;
         write!(formatter, " Push, then end with the same line naming the full sha of the pushed head.")?;
         match unsettled {
-            Unsettled::Dirty(_worktree, changed) => changed.iter().try_for_each(|line| write!(formatter, "\n{line}")),
+            Unsettled::Dirty(_worktree, changed) => {
+                changed.lines().iter().try_for_each(|line| write!(formatter, "\n{line}"))
+            }
             Unsettled::Unheld(_) | Unsettled::Merging(_) | Unsettled::Unpushed(..) => Ok(()),
         }
     }

@@ -2,7 +2,9 @@ use std::ffi::{OsStr, OsString};
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Complaint, Console, Environment, Inherited, Process, Shown, Variables, console_ops};
+use console_ports::{
+    Answer, Complaint, Console, Environment, Inherited, Process, Shown, Variable, Variables, console_ops,
+};
 use port_core::{Calls, Run};
 
 #[test]
@@ -16,8 +18,8 @@ fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
 #[test]
 fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
     let answer = Answer::complained(ExitCode::FAILURE, "c").showing("a").showing("b");
-    assert_eq!(AsRef::<str>::as_ref(AsRef::<Shown>::as_ref(&answer)), "ab");
-    assert_eq!(AsRef::<str>::as_ref(AsRef::<Complaint>::as_ref(&answer)), "c");
+    assert_eq!(AsRef::<Shown>::as_ref(&answer).read(), "ab");
+    assert_eq!(AsRef::<Complaint>::as_ref(&answer).read(), "c");
     assert_eq!(answer.code(), ExitCode::FAILURE);
 }
 
@@ -39,7 +41,7 @@ fn the_process_reads_its_variables() {
 
 #[test]
 fn fake_variables_answer_from_their_pairs() {
-    let variables: Variables = [(OsString::from("CI"), OsString::from("true"))].into_iter().collect();
+    let variables: Variables = [Variable::new(OsString::from("CI"), OsString::from("true"))].into_iter().collect();
     assert_eq!(variables.variable(OsStr::new("CI")), Some(OsString::from("true")));
     assert_eq!(variables.variable(OsStr::new("HOME")), None);
     assert_eq!(variables.variables().variable(OsStr::new("CI")), Some(OsString::from("true")));

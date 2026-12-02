@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 4 of 37 lines are tests, at most 18% may be
+test budget: 4 of 49 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/errors.rs:1: fn f; make it an associated function or a method
@@ -10,20 +10,49 @@ src/macros.rs:1: fn f; make it an associated function or a method
 src/spellings.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:2: fn g; make it an associated function or a method
-types carry their meaning: no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 src/errors.rs:1: Result with a String error; errors are an enum with thiserror
+src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
+src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
 src/fields.rs:4: bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/fields.rs:4: primitive leaf in field; wrap it in a newtype
+src/fine.rs:1: primitive leaf in field; wrap it in a newtype
+src/fine.rs:2: primitive leaf in signature; wrap it in a newtype
 src/macros.rs:1: tuple in a signature or field; values that travel together are a struct
+src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
+src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
+src/primitives.rs:1: primitive leaf in field; wrap it in a newtype
+src/primitives.rs:6: primitive leaf in bound; wrap it in a newtype
+src/primitives.rs:8: primitive leaf in type-argument; wrap it in a newtype
+src/primitives.rs:10: primitive leaf in associated; wrap it in a newtype
+src/primitives.rs:11: primitive leaf in signature; wrap it in a newtype
 src/real.rs:3: bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/real.rs:3: primitive leaf in field; wrap it in a newtype
 src/spellings.rs:1: Result with a String error; errors are an enum with thiserror
+src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
+src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
 src/spellings.rs:2: bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/spellings.rs:2: primitive leaf in field; wrap it in a newtype
 src/spellings.rs:3: Result with a String error; errors are an enum with thiserror
+src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
+src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
 src/spellings.rs:4: tuple in a signature or field; values that travel together are a struct
+src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
+src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
 src/tuples.rs:1: tuple in a signature or field; values that travel together are a struct
+src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
+src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
 src/tuples.rs:2: tuple in a signature or field; values that travel together are a struct
+src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
+src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
 src/variants.rs:2: bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/variants.rs:2: primitive leaf in field; wrap it in a newtype
 src/variants.rs:3: tuple in a signature or field; values that travel together are a struct
+src/variants.rs:3: primitive leaf in field; wrap it in a newtype
+src/variants.rs:3: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: Result with a String error; errors are an enum with thiserror
+src/variants.rs:4: primitive leaf in field; wrap it in a newtype
+src/variants.rs:4: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:1: fields is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: tuples is exported but no other crate names it; export it when a user appears
@@ -33,6 +62,13 @@ src/lib.rs:5: variants is exported but no other crate names it; export it when a
 src/lib.rs:6: spellings is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: macros is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: real is exported but no other crate names it; export it when a user appears
+src/lib.rs:9: primitives is exported but no other crate names it; export it when a user appears
+src/primitives.rs:1: Raw is exported but no other crate names it; export it when a user appears
+src/primitives.rs:3: Counted is exported but no other crate names it; export it when a user appears
+src/primitives.rs:5: Flagged is exported but no other crate names it; export it when a user appears
+src/primitives.rs:6: Holder is exported but no other crate names it; export it when a user appears
+src/primitives.rs:7: Converted is exported but no other crate names it; export it when a user appears
+src/primitives.rs:9: Measured is exported but no other crate names it; export it when a user appears
 src/spellings.rs:1: f is exported but no other crate names it; export it when a user appears
 src/spellings.rs:2: A is exported but no other crate names it; export it when a user appears
 src/spellings.rs:3: R is exported but no other crate names it; export it when a user appears

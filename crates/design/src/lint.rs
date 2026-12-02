@@ -1,21 +1,24 @@
 mod cache;
 mod ignored;
+mod root;
 
-use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use console_ports::Argument;
 use file_ports::Files;
 use invariants::Ignoring;
+use newtype::Wrapping;
 use syntax::{Half, Judged, Shown};
 
 use cache::{Cache, Drift, Recording};
 use ignored::Ignored;
+pub use root::Root;
 pub use syntax::Verdict;
 
 #[derive(Debug)]
 pub struct Lint {
-    roots: Vec<PathBuf>,
+    roots: Vec<Root>,
     shown: Shown,
     recording: Recording,
 }
@@ -29,32 +32,32 @@ impl Lint {
     const CURRENT: &'static str = ".";
 
     #[must_use]
-    pub fn asked(arguments: &[OsString]) -> Option<Lint> {
+    pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if first == Lint::LINT => Some(Lint::from_args(rest.iter().cloned())),
+            [first, rest @ ..] if first == Lint::LINT => Some(Lint::from_args(rest)),
             [..] => None,
         }
     }
 
-    pub fn from_args(arguments: impl IntoIterator<Item = OsString>) -> Lint {
-        let given: Vec<OsString> = arguments.into_iter().collect();
-        let flag = |argument: &OsString| match argument.to_str() {
+    #[must_use]
+    pub fn from_args(given: &[Argument]) -> Lint {
+        let flag = |argument: &Argument| match argument.text() {
             Some(Lint::TIMINGS) => Some(Shown::Timings),
             Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
             Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
             Some(_) | None => None,
         };
-        let recorded = |argument: &OsString| (argument == Lint::RECORD).then_some(Recording::Recorded);
+        let recorded = |argument: &Argument| (argument.text() == Some(Lint::RECORD)).then_some(Recording::Recorded);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
         let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
-        let named: Vec<PathBuf> = given
+        let named: Vec<Root> = given
             .iter()
             .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
-            .map(PathBuf::from)
+            .map(|argument| Root::new(argument.path()))
             .collect();
         let roots = match named.first() {
             Some(_) => named,
-            None => vec![PathBuf::from(Lint::CURRENT)],
+            None => vec![Root::new(PathBuf::from(Lint::CURRENT))],
         };
         Lint { roots, shown, recording }
     }
@@ -62,15 +65,16 @@ impl Lint {
     pub fn verdict(
         &self,
         files: &(impl Files + Sync),
-        working: &Path,
+        working: &Root,
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let judged = Judged::read(files, working, &self.roots, self.shown);
+        let roots: Vec<PathBuf> = self.roots.iter().map(|root| root.inner().clone()).collect();
+        let judged = Judged::read(files, working.inner(), &roots, self.shown);
         let drifts: Vec<Drift> = self
             .roots
             .iter()
-            .flat_map(|root| Cache::new(files, working, root).drifts(judged.queries(), self.recording))
+            .flat_map(|root| Cache::new(files, working, root).drifts(&judged, self.recording))
             .collect();
         let written = judged.written(self.shown, out, err).and_then(|verdict| {
             drifts.iter().try_for_each(|drift| writeln!(err, "{drift}"))?;

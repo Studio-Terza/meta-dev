@@ -12,6 +12,17 @@ src/mutated.rs:1: fn f; make it an associated function or a method
 src/reassigned.rs:1: fn f; make it an associated function or a method
 src/reassigned.rs:6: fn g; make it an associated function or a method
 src/tail.rs:1: fn f; make it an associated function or a method
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/dropped.rs:1: primitive leaf in signature; wrap it in a newtype
+src/early.rs:1: primitive leaf in signature; wrap it in a newtype
+src/early.rs:1: primitive leaf in signature; wrap it in a newtype
+src/lonely.rs:1: primitive leaf in signature; wrap it in a newtype
+src/mutated.rs:1: primitive leaf in signature; wrap it in a newtype
+src/reassigned.rs:1: primitive leaf in signature; wrap it in a newtype
+src/reassigned.rs:6: primitive leaf in signature; wrap it in a newtype
+src/tail.rs:1: primitive leaf in signature; wrap it in a newtype
+src/tail.rs:1: primitive leaf in signature; wrap it in a newtype
+src/traited.rs:2: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/dropped.rs:2: if or match whose value is dropped; let it produce the value the function returns
 src/early.rs:2: if or match whose value is dropped; let it produce the value the function returns

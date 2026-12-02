@@ -1,22 +1,18 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use file_ports::Text;
 use json_ports::Json;
 use newtype::{Deserialize, Newtype, Serialize};
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
+use crate::named::File;
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
 
 #[derive(Debug)]
 pub(crate) struct Shard;
-
-impl AsRef<str> for Mutant {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
 
 #[derive(Debug)]
 pub(crate) struct Ran {
@@ -42,7 +38,7 @@ struct Outcomes {
 struct Outcome {
     scenario: Scenario,
     summary: Summary,
-    log_path: PathBuf,
+    log_path: File,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -69,17 +65,17 @@ enum Summary {
 impl Shard {
     const OUTCOMES: &'static str = "outcomes.json";
 
-    pub(crate) fn read(directory: &Path, text: impl Fn(&Path) -> Result<String, Failure>) -> Result<Vec<Ran>, Failure> {
-        let path = directory.join(Shard::OUTCOMES);
+    pub(crate) fn read(directory: &File, text: impl Fn(&File) -> Result<Text, Failure>) -> Result<Vec<Ran>, Failure> {
+        let path = directory.joined(&File::new(PathBuf::from(Shard::OUTCOMES)));
         let read = text(&path)?;
-        let outcomes: Outcomes = Json::read(&read).map_err(|source| Failure::Outcomes { path, source })?;
+        let outcomes: Outcomes = Json::read(read.read()).map_err(|source| Failure::Outcomes { path, source })?;
         outcomes.outcomes.into_iter().map(|outcome| outcome.ran(directory, &text)).collect()
     }
 }
 
 impl Outcome {
-    fn ran(self, directory: &Path, text: impl Fn(&Path) -> Result<String, Failure>) -> Result<Ran, Failure> {
-        let log = Log::read(&text(&directory.join(&self.log_path))?);
+    fn ran(self, directory: &File, text: impl Fn(&File) -> Result<Text, Failure>) -> Result<Ran, Failure> {
+        let log = Log::read(&text(&directory.joined(&self.log_path))?);
         Ok(Ran { scenario: self.scenario, summary: self.summary, log })
     }
 }

@@ -9,8 +9,9 @@ use crate::ignored::Ignored;
 #[derive(Newtype, Arbitrary, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Bytes(Vec<u8>);
 
-impl AsRef<[u8]> for Bytes {
-    fn as_ref(&self) -> &[u8] {
+impl Bytes {
+    #[must_use]
+    pub fn read(&self) -> &[u8] {
         &self.0
     }
 }

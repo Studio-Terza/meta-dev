@@ -1,6 +1,9 @@
+use port_core::Protocol;
+
 use crate::{Record, Skipped, TaskId, Unrecognised};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Protocol, Clone, Debug, PartialEq, Eq)]
+#[protocol(name = "claude-code-transcript")]
 pub enum Line {
     Said(Record),
     Ended(TaskId),

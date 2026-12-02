@@ -7,3 +7,10 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+protocol = [
+    "#[protocol(name = \"github-actions\")] struct Annotation;",
+    "#[protocol(name = \"\")] struct Blank;",
+    "#[protocol(other = \"x\")] struct Unnamed;",
+    "#[protocol(name = Constant)] struct Spoken;",
+    "struct Unmarked;",
+]

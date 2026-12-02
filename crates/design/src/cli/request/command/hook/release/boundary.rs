@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use design_messages::{CommitSha, PullNumber};
 use gh_ports::Landed;
@@ -12,10 +12,12 @@ use store_ports::Store;
 
 use super::super::super::Ground;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Given, Place, ShellLine};
+use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Used {
-    cwd: PathBuf,
+    cwd: Given,
     #[serde(flatten)]
     tool: Tool,
 }
@@ -32,17 +34,17 @@ pub enum Tool {
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct Input {
     #[serde(default)]
-    command: Option<String>,
+    command: Option<ShellLine>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Edited {
-    file_path: PathBuf,
+    file_path: Given,
 }
 
 #[derive(Debug)]
 pub struct Checkout {
-    path: PathBuf,
+    path: Place,
     head: Option<CommitSha>,
     branch: Option<Branch>,
 }
@@ -52,21 +54,21 @@ impl Used {
         &self.tool
     }
 
-    pub fn directory(&self) -> &Path {
+    pub fn directory(&self) -> &Given {
         &self.cwd
     }
 }
 
 impl Input {
     pub fn merged<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Option<PullNumber> {
-        let command = self.command.as_deref()?;
+        let command = self.command.as_ref()?.inner();
         let plain = Plain::read(command).ignoring(Ignored::Unplain)?;
         plain.merges().iter().find_map(|merged| ground.merged(merged))
     }
 }
 
-impl AsRef<Path> for Edited {
-    fn as_ref(&self) -> &Path {
+impl Edited {
+    pub fn file(&self) -> &Given {
         &self.file_path
     }
 }
@@ -82,7 +84,7 @@ impl Checkout {
 
     pub fn new<F: Files, S: Store>(listed: &Worktree<'_>, ground: &Ground<'_, F, S>) -> Checkout {
         Checkout {
-            path: ground.resolved(Path::new(listed.path())),
+            path: ground.resolved(&Given::new(PathBuf::from(listed.path()))),
             head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
             branch: listed.branch().map(Branch::from),
         }
@@ -97,8 +99,8 @@ impl Checkout {
     }
 }
 
-impl AsRef<Path> for Checkout {
-    fn as_ref(&self) -> &Path {
+impl Checkout {
+    pub fn place(&self) -> &Place {
         &self.path
     }
 }

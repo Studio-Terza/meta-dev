@@ -1,17 +1,24 @@
-use std::ffi::{OsStr, OsString};
-use std::path::{Component, Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::PathBuf;
 
 use console_ports::Environment;
 use design_messages::AgentId;
 use file_ports::Files;
-use invariants::Ignoring;
+use newtype::Wrapping;
 use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
 
-use super::ignored::Ignored;
+use super::place::{Given, Place};
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
 pub struct Projects;
+
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "UPPERCASE")]
+enum Variable {
+    Home,
+    Pwd,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kept {
@@ -23,10 +30,10 @@ pub enum Kept {
 
 #[derive(Clone, Debug)]
 pub struct Located {
-    home: PathBuf,
-    transcripts: PathBuf,
-    workspace: PathBuf,
-    harness: Option<PathBuf>,
+    home: Place,
+    transcripts: Place,
+    workspace: Place,
+    harness: Option<Place>,
 }
 
 impl Located {
@@ -35,6 +42,7 @@ impl Located {
     const AGENTS: &'static str = "agents";
     const LOCAL: &'static str = "local.toml";
     const CLAUDE: &'static str = ".claude";
+    const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
     const TRANSCRIPT: &'static str = "jsonl";
     const AGENT: &'static str = "agent-";
@@ -43,91 +51,90 @@ impl Located {
     const TASKS: &'static str = "tasks";
 
     pub fn transcripts<F: Files>(&self, files: F) -> ClaudeCodeDir<F> {
-        ClaudeCodeDir::new(files, self.transcripts.clone())
+        ClaudeCodeDir::new(files, self.transcripts.inner().clone())
     }
 
-    pub fn transcript(&self, session: &SessionId) -> PathBuf {
-        self.transcripts.join(format!("{session}.{}", Self::TRANSCRIPT))
+    pub fn transcript(&self, session: &SessionId) -> Place {
+        self.transcripts.joined(&Given::new(PathBuf::from(format!("{session}.{}", Self::TRANSCRIPT))))
     }
 
-    pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> PathBuf {
+    pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {
         let named = format!("{}{agent}.{}", Self::AGENT, Self::TRANSCRIPT);
-        self.transcripts.join(session.to_string()).join(Self::SUBAGENTS).join(named)
+        let within = [session.to_string().as_str(), Self::SUBAGENTS, named.as_str()].iter().collect::<PathBuf>();
+        self.transcripts.joined(&Given::new(within))
     }
 
-    pub fn own(&self, session: &SessionId) -> Vec<PathBuf> {
-        let base = self.harness.as_ref().zip(self.transcripts.file_name());
+    pub fn own(&self, session: &SessionId) -> Vec<Place> {
+        let base = self.harness.as_ref().zip(self.transcripts.inner().file_name());
         base.map_or_default(|(harness, slug)| {
-            let directory = harness.join(slug).join(session.to_string());
-            [Self::SCRATCHPAD, Self::TASKS].into_iter().map(|own| directory.join(own)).collect()
+            let named = session.to_string();
+            [Self::SCRATCHPAD, Self::TASKS]
+                .into_iter()
+                .map(|own| {
+                    let within = [slug, OsStr::new(&named), OsStr::new(own)].iter().collect::<PathBuf>();
+                    harness.joined(&Given::new(within))
+                })
+                .collect()
         })
     }
 
-    pub fn kept(&self, kept: Kept) -> PathBuf {
-        self.workspace.join(kept.within())
+    pub fn kept(&self, kept: Kept) -> Place {
+        self.workspace.joined(&kept.within())
     }
 
-    pub fn workspace(&self) -> &Path {
+    pub fn workspace(&self) -> &Place {
         &self.workspace
     }
 
-    pub fn harness(&self) -> Option<&Path> {
-        self.harness.as_deref()
+    pub fn harness(&self) -> Option<&Place> {
+        self.harness.as_ref()
     }
 
-    pub fn resolved(&self, path: &Path) -> PathBuf {
-        self.home.join(path)
+    pub fn resolved(&self, given: &Given) -> Place {
+        self.home.joined(given)
     }
 
-    pub fn rendered<'path>(&self, path: &'path Path) -> &'path Path {
-        path.strip_prefix(&self.home).ignoring(Ignored::Outside).unwrap_or(path)
+    pub fn rendered(&self, place: &Place) -> Given {
+        place.rendered(&self.home)
     }
 }
 
 impl Kept {
-    pub fn within(self) -> PathBuf {
+    pub fn within(self) -> Given {
         let (folder, name) = match self {
             Kept::Store => (Located::META, Located::STORE),
             Kept::Agents => (Located::META, Located::AGENTS),
             Kept::Local => (Located::META, Located::LOCAL),
             Kept::Settings => (Located::CLAUDE, Located::SETTINGS),
         };
-        Path::new(folder).join(name)
+        Given::new([folder, name].iter().collect())
     }
 }
 
 impl Projects {
     pub fn located(
         variables: &impl Environment,
-        workspace: Option<&Path>,
-        harness: Option<&Path>,
+        workspace: Option<&Given>,
+        harness: Option<&Given>,
     ) -> Result<Located, Failure> {
-        let home =
-            variables.variable(OsStr::new("HOME")).map(PathBuf::from).ok_or(Failure::Unset(OsString::from("HOME")))?;
-        let current = variables.variable(OsStr::new("PWD")).map(PathBuf::from);
-        let chosen = workspace
-            .map(|named| current.clone().unwrap_or_default().join(named))
-            .or(current)
-            .ok_or(Failure::Unset(OsString::from("PWD")))?;
-        let root = Self::resolved(&chosen);
-        let slug = root.to_str().map(ProjectSlug::of).ok_or_else(|| Failure::Unreadable(root.clone()))?;
+        let named = |variable: Variable| {
+            let spelled: &'static str = variable.into();
+            variables.variable(OsStr::new(spelled)).map(|value| Place::new(PathBuf::from(value)))
+        };
+        let home = named(Variable::Home).ok_or(Failure::Homeless)?;
+        let chosen = match (workspace, named(Variable::Pwd)) {
+            (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(PathBuf::new())).joined(given)),
+            (None, Some(here)) => Ok(here),
+            (None, None) => Err(Failure::Unwhere),
+        }?;
+        let root = chosen.normalised();
+        let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
+        let projects = PathBuf::from(Located::CLAUDE).join(Located::PROJECTS).join(slug);
         Ok(Located {
-            transcripts: home.join(Located::CLAUDE).join("projects").join(slug),
+            transcripts: home.joined(&Given::new(projects)),
             workspace: root,
-            harness: harness.map(|named| home.join(named)),
+            harness: harness.map(|given| home.joined(given)),
             home,
         })
-    }
-
-    fn resolved(path: &Path) -> PathBuf {
-        path.components().fold(PathBuf::new(), Self::stepped)
-    }
-
-    fn stepped(resolved: PathBuf, component: Component<'_>) -> PathBuf {
-        match component {
-            Component::ParentDir => resolved.parent().map(Path::to_path_buf).unwrap_or(resolved),
-            Component::CurDir => resolved,
-            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => resolved.join(component),
-        }
     }
 }
