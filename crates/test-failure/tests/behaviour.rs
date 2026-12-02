@@ -42,8 +42,10 @@ fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<Exit
         Passed::all([Passed::equal(&1_u8, &1_u8)]),
         Passed::all([Passed::equal(&1_u8, &1_u8), Passed::equal(&1_u8, &2_u8)]),
         Passed::all([]),
+        Passed::found(Some(1_u8)),
+        Passed::found(None::<u8>),
     ]
     .map(|verdict| verdict.is_ok());
-    assert_eq!(verdicts, [true, false, true, false, true, false, false]);
-    Passed::succeeded(Ok::<[bool; 7], &str>(verdicts))
+    assert_eq!(verdicts, [true, false, true, false, true, false, false, true, false]);
+    Passed::succeeded(Ok::<[bool; 9], &str>(verdicts))
 }
