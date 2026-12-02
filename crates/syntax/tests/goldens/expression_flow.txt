@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 57 lines are tests, at most 18% may be
+test budget: 0 of 65 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/dropped.rs:1: fn f; make it an associated function or a method
@@ -26,6 +26,8 @@ src/reassigned.rs:2: mutable local that is only reassigned; a mutable binding is
 src/reassigned.rs:3: assignment to a local; build the value in one expression or give its type an updater method
 src/reassigned.rs:7: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/reassigned.rs:8: compound assignment to a local; build the value in one expression or give its type an updater method
+src/traited.rs:3: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/traited.rs:4: assignment to a local; build the value in one expression or give its type an updater method
 a crate exports exactly what another crate uses:
 src/lib.rs:1: early is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: loops is exported but no other crate names it; export it when a user appears
@@ -34,3 +36,5 @@ src/lib.rs:4: lonely is exported but no other crate names it; export it when a u
 src/lib.rs:5: reassigned is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: tail is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: mutated is exported but no other crate names it; export it when a user appears
+src/lib.rs:8: traited is exported but no other crate names it; export it when a user appears
+src/traited.rs:1: Summed is exported but no other crate names it; export it when a user appears

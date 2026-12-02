@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use console_ports::Inherited;
+use expand::port::Real;
+use expand::provenance::{Foreign, Ours};
 use expand::store::Entry;
+use expand::{Expansion, Input};
 use proc_macro2::TokenStream;
 use rusqlite::{Connection, Statement};
 use serde::Serialize;
@@ -228,4 +231,27 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
         &["a Some(\"::std::string::String\") Some(Possible)", "b Some(\"i64\") None", "c None Some(Possible)"],
     )
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Derived {
+    ours: Vec<String>,
+    foreign: Vec<String>,
+    real: Vec<String>,
+}
+
+#[test]
+fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
+    let derived: Derived = test_failure::cases!("tests/derived.toml")?;
+    let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
+        Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
+    };
+    let shown = derived
+        .ours
+        .iter()
+        .map(|item| expanded("ours", item, Input::<Ours>::derived))
+        .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
+        .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
+        .collect::<Result<String, Failed>>()?;
+    test_failure::golden!("tests/derived.txt").checked(&shown)
 }

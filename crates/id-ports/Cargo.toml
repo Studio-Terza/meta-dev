@@ -1,0 +1,25 @@
+[package]
+name = "id-ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+owns = ["id"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+grammar = { path = "../grammar" }
+newtype = { path = "../newtype" }
+port-core = { path = "../port-core" }
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true

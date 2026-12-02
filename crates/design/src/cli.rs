@@ -4,10 +4,10 @@ pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
-use console_ports::{Argument, Environment, Heard, Variables};
+use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
-use port_core::Run;
+use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
 use timer_ports::{ClockFiller, Wall};
 
@@ -18,9 +18,10 @@ use request::{Crew, Ground, Kept, Located, Request, Tape};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
-pub struct Agents<C, G> {
+pub struct Agents<C, G, T> {
     clock: C,
     shell: G,
+    console: T,
 }
 
 #[derive(Debug)]
@@ -36,9 +37,9 @@ struct Invoked {
     variables: Variables,
 }
 
-impl<C: ClockFiller, G: ShellFiller> Agents<C, G> {
-    pub fn new(clock: C, shell: G) -> Agents<C, G> {
-        Agents { clock, shell }
+impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
+    pub fn new(clock: C, shell: G, console: T) -> Agents<C, G, T> {
+        Agents { clock, shell, console }
     }
 }
 
@@ -47,15 +48,16 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         Cli { environment }
     }
 
-    pub fn rooted<C: ClockFiller, G: ShellFiller>(
+    pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
         &self,
-        agents: Agents<C, G>,
+        agents: Agents<C, G, T>,
         arguments: impl Iterator<Item = Argument>,
     ) -> Uttered<Settled> {
         let run = Run::root();
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
-        let crew = Crew::new(&clock, &shell);
+        let console = run.port(agents.console);
+        let crew = Crew::new(&clock, &shell, &console);
         let uttered = match self.invoked(arguments) {
             Ok(invoked) => invoked.replayed(&run, &crew, crew.now(), Vec::new()),
             Err(failure) => Uttered::silent(Err(failure)),
@@ -87,10 +89,10 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn replayed<C: ClockFiller, G: ShellFiller>(
+    fn replayed<C: ClockFiller, G: ShellFiller, T: ConsoleFiller>(
         &self,
         run: &Run,
-        crew: &Crew<'_, port_core::Port<'_, C>, port_core::Port<'_, G>>,
+        crew: &Crew<'_, port_core::Port<'_, C>, port_core::Port<'_, G>, port_core::Port<'_, T>>,
         start: Wall,
         answers: Vec<Answer>,
     ) -> Uttered {

@@ -9,6 +9,7 @@ use super::super::Ground;
 use super::super::crew::Tape;
 use super::super::ingest::Ingest;
 use super::answers::{Answers, Moment};
+use super::bounds::Briefed;
 use super::reply::{Briefing, Reply, Telling, Told};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -47,6 +48,12 @@ impl Brief {
                 Ok(Reply::Rewrite { input: Told::new(said, &self.rest) })
             })
         })
+    }
+}
+
+impl Brief {
+    pub fn bounded(&self) -> Option<Briefed> {
+        Briefed::told(self.said.body()?.as_ref())
     }
 }
 

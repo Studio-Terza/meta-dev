@@ -4,10 +4,12 @@ use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
+use grammar::bound::Bound;
 use grammar::detail::{Cited, Spec};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::shell::Plain;
+use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::test_log::TestLine;
 use serde::Deserialize;
@@ -18,6 +20,8 @@ struct Texts {
     bare: Vec<String>,
     cited: Vec<String>,
     specs: Vec<String>,
+    spans: Vec<String>,
+    bounds: Vec<String>,
     spec_lines: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
@@ -49,6 +53,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
                 Cited::each(text).iter().map(|cited| format!("{} {}", cited.project(), cited.detail())).collect();
             format!("{each:?}")
         }))
+        .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
+        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
         .chain(Lexed("spec line", &texts.spec_lines).shown(|text| {
             let cited =
                 SpecLine::read(text).map(|line| line.cited().iter().map(ToString::to_string).collect::<Vec<_>>());

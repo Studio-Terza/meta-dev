@@ -147,7 +147,14 @@ impl Home {
 
     fn heard(&self, step: &Step) -> String {
         let root = OsString::from(self.root());
-        let environment: Variables = [(OsString::from("HOME"), root.clone()), (OsString::from("PWD"), root)]
+        let named = [
+            ("HOME", root.clone()),
+            ("PWD", root),
+            ("SLUG", self.transcript.parent().and_then(Path::file_name).map_or_default(OsString::from)),
+            ("HARNESS", OsString::from(HARNESS)),
+        ];
+        let environment: Variables = named
+            .map(|(name, value)| (OsString::from(name), value))
             .into_iter()
             .collect::<Variables>()
             .hearing(Heard::new(step.input.clone()));
@@ -167,6 +174,7 @@ impl Home {
     fn call(&self, start: Wall, asked: &Asked) -> String {
         match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
+            Asked::Said(line) => format!("say {line}\n"),
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {

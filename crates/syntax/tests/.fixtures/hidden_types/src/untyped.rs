@@ -17,3 +17,5 @@ impl Loose {
 mod boundary {
     pub struct Kept(pub serde_json::Value);
 }
+
+pub struct After(pub serde_json::Value);

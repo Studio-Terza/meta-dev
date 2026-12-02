@@ -14,7 +14,8 @@ fn main() -> ExitCode {
         if let Some(lint) = Lint::asked(&arguments) {
             ExitCode::from(lint.verdict(&Disk, &Root::new(PathBuf::new()), out, err))
         } else {
-            let uttered = Cli::new(&Process).rooted(Agents::new(SystemClock, SystemShell), arguments.into_iter());
+            let agents = Agents::new(SystemClock, SystemShell, Process);
+            let uttered = Cli::new(&Process).rooted(agents, arguments.into_iter());
             let shown = AsRef::<Shown>::as_ref(&uttered).clone();
             Answer::reported(uttered.ended()).showing(shown).written(out, err)
         }
