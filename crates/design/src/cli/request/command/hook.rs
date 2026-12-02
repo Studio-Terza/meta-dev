@@ -3,15 +3,14 @@ mod boundary;
 mod bounds;
 mod brief;
 mod cites;
+mod emit;
 mod release;
 mod reply;
 mod subagent;
 mod unroll;
 
 use console_ports::Heard;
-use file_ports::Files;
 use machine::{Driven, Ended, Played, Tape};
-use store_ports::Store;
 
 use super::Ground;
 use crate::HookEvent;
@@ -30,25 +29,25 @@ pub enum Hooked {
 }
 
 impl Hooked {
-    pub fn answered<F: Files + Clone, S: Store>(
+    pub fn answered(
         self,
         heard: Option<&Heard>,
-        ground: &Ground<'_, F, S>,
+        ground: &Ground<'_>,
         tape: Tape<'_>,
     ) -> Played<Result<Uttered, Failure>> {
         let input = heard.cloned().ok_or(Failure::Usage);
         match self {
             Hooked::Install => Settings::installed(ground, tape),
-            Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, F, S>(input, ground, tape),
-            Hooked::On(HookEvent::SubagentStop) => Hooked::replied::<Finishing, F, S>(input, ground, tape),
-            Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, F, S>(input, ground, tape),
-            Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, F, S>(input, ground, tape),
+            Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping>(input, ground, tape),
+            Hooked::On(HookEvent::SubagentStop) => Hooked::replied::<Finishing>(input, ground, tape),
+            Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running>(input, ground, tape),
+            Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used>(input, ground, tape),
         }
     }
 
-    fn replied<H: Hook, F: Files + Clone, S: Store>(
+    fn replied<H: Hook>(
         input: Result<Heard, Failure>,
-        ground: &Ground<'_, F, S>,
+        ground: &Ground<'_>,
         tape: Tape<'_>,
     ) -> Played<Result<Uttered, Failure>> {
         match input.and_then(H::heard) {

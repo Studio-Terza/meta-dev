@@ -1,4 +1,4 @@
-use store_ports::{Batch, Columns, Execute, Prepared, Query, StoreFailure, Written};
+use store_ports::{Batch, Columns, Execute, Fetches, Prepared, Query, StoreFailure, Written};
 use transcript_ports::Body;
 
 use super::{Overran, Overruns};
@@ -38,7 +38,7 @@ impl Batch for Overran {
 impl Query for Overruns {
     type Rows = Vec<Body>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Vec<Body>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Body>, StoreFailure> {
         let rows = statements.rows(store_ports::query!(
             OverrunRow,
             r#"

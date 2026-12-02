@@ -1,6 +1,8 @@
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{
+    Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text, Trailing,
+};
 
 pub trait Files {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure>;
@@ -8,6 +10,8 @@ pub trait Files {
     fn read_text(&self, path: &Location) -> Result<Text, FileFailure>;
 
     fn read_from(&self, path: &Location, position: u64) -> Result<Bytes, FileFailure>;
+
+    fn tail(&self, path: &Location, length: u64) -> Result<Trailing, FileFailure>;
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure>;
 

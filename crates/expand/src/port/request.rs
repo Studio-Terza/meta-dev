@@ -263,7 +263,7 @@ impl Expansion for Input<Request> {
                     ::machine::Asked::Ran(vec![match self { #(#arms)* }])
                 }
 
-                fn heard(answered: &::machine::Answered, _: ::timer_ports::Wall) -> Self::Answer {
+                fn heard(&self, answered: &::machine::Answered, _: ::timer_ports::Wall) -> Self::Answer {
                     let ran = answered.ran();
                     #read
                 }

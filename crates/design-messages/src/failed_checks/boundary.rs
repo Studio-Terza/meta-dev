@@ -1,6 +1,6 @@
 use gh_ports::{CheckName, CommitSha, PullNumber};
 use port_core::Op;
-use store_ports::{Batch, Columns, Execute, Prepared, Query, StoreFailure, Written};
+use store_ports::{Batch, Columns, Execute, Fetches, Prepared, Query, StoreFailure, Written};
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct FailedBefore {
@@ -78,7 +78,7 @@ impl Batch for Failing {
 impl Query for FailedBefore {
     type Rows = Vec<CheckName>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Vec<CheckName>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<CheckName>, StoreFailure> {
         let FailedBefore { pull, head } = self;
         let rows = statements.rows(store_ports::query!(
             FailedCheckRow,

@@ -2,9 +2,9 @@ use std::ffi::OsStr;
 
 use console_ports::Environment;
 use design_messages::AgentId;
-use file_ports::{Files, Location, Naming};
+use file_ports::{Location, Naming};
 use newtype::Wrapping;
-use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
+use transcript_ports::{ProjectSlug, SessionId};
 
 use super::place::{Given, Place};
 use crate::cli::failure::Failure;
@@ -49,8 +49,8 @@ impl Located {
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
 
-    pub fn transcripts<F: Files>(&self, files: F) -> ClaudeCodeDir<F> {
-        ClaudeCodeDir::new(files, self.transcripts.inner().clone())
+    pub fn listing(&self) -> machine::List {
+        machine::List(self.transcripts.file())
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

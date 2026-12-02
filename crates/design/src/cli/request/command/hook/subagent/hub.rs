@@ -3,7 +3,7 @@ use std::fmt;
 use console_ports::Shown;
 use design_messages::{FailedBefore, Failing, Reported};
 use dispatch_ports::{Printed, Ran, Unanswered};
-use file_ports::Files;
+use file_ports::Text;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Merge, Merging,
     MutantsDispatch, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunList, State as Bucket,
@@ -14,39 +14,36 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Ended, Next, State, Step};
-use store_ports::Store;
+use machine::{Commit, Fetch, Next, Read, Refusal, steps};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
-use super::desk::{Desk, Ending, Sent, Unsettled};
-use crate::cli::failure::Failure;
+use super::desk::{Desk, Ending, Finished, Sent, Then, Unsettled};
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Line, Place, Target, Title, UnreadStep};
-use crate::{HookEvent, Outcome};
+use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Target, Title, UnreadStep};
 use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Verdict {
+pub(super) enum Verdict {
     Green,
     Red(Vec<FailedJob>),
 }
 
 #[derive(Clone, Debug)]
-struct Body(Cites);
+pub(super) struct Body(Cites);
 
 #[derive(Debug)]
-struct Opening<'ground, F: Files, S: Store> {
-    desk: Desk<'ground, F, S>,
+pub(super) struct Opening<'ground> {
+    desk: Desk<'ground>,
     checkout: Place,
     branched: Branched,
 }
 
 #[derive(Debug)]
-struct Watched<'ground, F: Files, S: Store> {
-    desk: Desk<'ground, F, S>,
+pub(super) struct Watched<'ground> {
+    desk: Desk<'ground>,
     checkout: Place,
     branch: Branch,
     pushed: Pushed,
@@ -67,277 +64,77 @@ struct Logged {
 }
 
 #[derive(Debug)]
-struct Excerpt {
+pub(super) struct Excerpt {
     failed: FailedJob,
     lines: Vec<Line>,
 }
 
-#[derive(State, Debug)]
-#[state(to = Step<Creating<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Citing::cited)]
-pub(super) struct Citing<'ground, F: Files, S: Store> {
-    #[asks]
-    compare: Compare,
-    opening: Opening<'ground, F, S>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Numbering<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Creating::created)]
-pub(super) struct Creating<'ground, F: Files, S: Store> {
-    #[asks]
-    create: PullCreate,
-    opening: Opening<'ground, F, S>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Checking<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Numbering::found)]
-pub(super) struct Numbering<'ground, F: Files, S: Store> {
-    #[asks]
-    pull: BranchPull,
-    opening: Opening<'ground, F, S>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Merged<'ground, F, S>, by = Checking::merged)]
-pub(super) struct Checking<'ground, F: Files, S: Store> {
-    #[asks]
-    merging: PullMerging,
-    watched: Watched<'ground, F, S>,
+#[derive(Next, Debug)]
+pub(super) enum Merged<'ground> {
+    Finished(Finished),
+    Lacking(Lacking<'ground>),
+    Gating(Gating<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Merged<'ground, F: Files, S: Store> {
-    Lacking(Lacking<'ground, F, S>),
-    Gating(Gating<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Concluded<'ground, F, S>, by = Lacking::lacked)]
-pub(super) struct Lacking<'ground, F: Files, S: Store> {
-    #[asks]
-    compare: Compare,
-    watched: Watched<'ground, F, S>,
+pub(super) enum Gated<'ground> {
+    Polling(Polling<'ground>),
+    Finding(Finding<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Gated<'ground, F: Files, S: Store> {
-    Polling(Polling<'ground, F, S>),
-    Finding(Finding<'ground, F, S>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Found<'ground, F, S>, by = Finding::found)]
-pub(super) struct Finding<'ground, F: Files, S: Store> {
-    #[asks]
-    runs: MutantsRuns,
-    watched: Watched<'ground, F, S>,
+pub(super) enum Found<'ground> {
+    Finished(Finished),
+    Polling(Polling<'ground>),
+    Dispatching(Dispatching<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Found<'ground, F: Files, S: Store> {
-    Polling(Polling<'ground, F, S>),
-    Dispatching(Dispatching<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Gated<'ground, F, S>, by = Gating::gated)]
-pub(super) struct Gating<'ground, F: Files, S: Store> {
-    #[asks]
-    checks: ChecksList,
-    watched: Watched<'ground, F, S>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Dispatching::dispatched)]
-pub(super) struct Dispatching<'ground, F: Files, S: Store> {
-    #[asks]
-    dispatch: MutantsDispatch,
-    watched: Watched<'ground, F, S>,
+pub(super) enum Polled<'ground> {
+    Finished(Finished),
+    Holding(Holding<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Polled<'ground, F: Files, S: Store> {
-    Holding(Holding<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Held<'ground, F, S>, by = Holding::held)]
-pub(super) struct Holding<'ground, F: Files, S: Store> {
-    #[asks]
-    head: PullHead,
-    watched: Watched<'ground, F, S>,
-    verdict: Option<Verdict>,
-    deadline: Deadline,
+pub(super) enum Held<'ground> {
+    Finished(Finished),
+    Judged(Judged<'ground>),
+    Watching(Watching<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Held<'ground, F: Files, S: Store> {
-    Judged(Judged<'ground, F, S>),
-    Watching(Watching<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Polled<'ground, F, S>, by = Polling::polled)]
-pub(super) struct Polling<'ground, F: Files, S: Store> {
-    #[asks]
-    checks: ChecksList,
-    watched: Watched<'ground, F, S>,
-    deadline: Deadline,
-}
-
-#[derive(State, Debug)]
-#[state(to = Pausing<'ground, F, S>, by = Watching::waited)]
-pub(super) struct Watching<'ground, F: Files, S: Store> {
-    #[asks]
-    watch: ChecksWatch,
-    watched: Watched<'ground, F, S>,
-    deadline: Deadline,
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Pausing::paused)]
-pub(super) struct Pausing<'ground, F: Files, S: Store> {
-    #[asks]
-    pause: Pause,
-    watched: Watched<'ground, F, S>,
-    deadline: Deadline,
+pub(super) enum Judged<'ground> {
+    Concluded(Concluded<'ground>),
+    Running(Running<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Judged<'ground, F: Files, S: Store> {
-    Running(Running<'ground, F, S>),
-    Concluded(Concluded<'ground, F, S>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Attempts<'ground, F, S>, by = Running::ran)]
-pub(super) struct Running<'ground, F: Files, S: Store> {
-    #[asks]
-    runs: RunList,
-    watched: Watched<'ground, F, S>,
-    failing: Failing,
+pub(super) enum Attempts<'ground> {
+    Finished(Finished),
+    Attempting(Attempting<'ground>),
+    Concluded(Concluded<'ground>),
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Attempts<'ground, F: Files, S: Store> {
-    Attempting(Attempting<'ground, F, S>),
-    Concluded(Concluded<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+pub(super) enum Concluded<'ground> {
+    Finished(Finished),
+    Logging(Logging<'ground>),
 }
 
-#[derive(State, Debug)]
-#[state(to = Attempts<'ground, F, S>, by = Attempting::attempted)]
-pub(super) struct Attempting<'ground, F: Files, S: Store> {
-    #[asks]
-    attempt: RunAttempt,
-    rest: Vec<RunAttempt>,
-    watched: Watched<'ground, F, S>,
-    failing: Failing,
-}
-
-#[derive(Next, Debug)]
-pub(super) enum Concluded<'ground, F: Files, S: Store> {
-    Logging(Logging<'ground, F, S>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Concluded<'ground, F, S>, by = Logging::logged)]
-pub(super) struct Logging<'ground, F: Files, S: Store> {
-    #[asks]
-    log: JobLog,
-    jobs: Vec<FailedJob>,
-    excerpts: Vec<Excerpt>,
-    watched: Watched<'ground, F, S>,
-    failing: Option<Failing>,
-}
-
-impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
-    pub(super) fn began(desk: Desk<'ground, F, S>, checkout: Place, branched: Branched) -> Citing<'ground, F, S> {
+impl<'ground> Citing<'ground> {
+    pub(super) fn began(desk: Desk<'ground>, checkout: Place, branched: Branched) -> Citing<'ground> {
         let compare = Compare::Ahead { head: branched.head(), directory: checkout.inner().clone() };
         Citing { compare, opening: Opening { desk, checkout, branched } }
     }
-
-    fn cited(
-        self,
-        compared: Result<Compared, Unanswered<JsonFailure>>,
-    ) -> Step<Creating<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        let opening = self.opening;
-        let cites = match compared.map(Compared::messages) {
-            Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
-            Err(_unread) => Err(UnreadStep::Commits),
-        };
-        let titled = cites.and_then(|read| {
-            let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
-            let spec = read.first().ok_or(UnreadStep::Spec)?;
-            let title = opening.desk.ground.titled(specs, spec).ok_or(UnreadStep::Detail)?;
-            Ok((Body(read), title))
-        });
-        match titled {
-            Ok((body, title)) => {
-                let create = PullCreate {
-                    branch: opening.branched.branch().clone(),
-                    title: title.to_string(),
-                    body: body.to_string(),
-                    directory: opening.checkout.inner().clone(),
-                };
-                Step::Next(Creating { create, opening })
-            }
-            Err(step) => Step::Ended(opening.unread(step)),
-        }
-    }
 }
 
-impl<F: Files, S: Store> Opening<'_, F, S> {
-    fn unread(&self, step: UnreadStep) -> Ended<Result<Reply<'static>, Failure>> {
-        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step))
-    }
-}
-
-impl<'ground, F: Files, S: Store> Creating<'ground, F, S> {
-    fn created(self, created: Option<Ran>) -> Step<Numbering<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        let opening = self.opening;
-        match created.and_then(Ran::printed) {
-            Some(_printed) => {
-                let pull = BranchPull {
-                    branch: opening.branched.branch().clone(),
-                    directory: opening.checkout.inner().clone(),
-                };
-                Step::Next(Numbering { pull, opening })
-            }
-            None => Step::Ended(opening.unread(UnreadStep::Open)),
-        }
-    }
-}
-
-impl<'ground, F: Files, S: Store> Numbering<'ground, F, S> {
-    fn found(
-        self,
-        answered: Result<Opened, Unanswered<JsonFailure>>,
-    ) -> Step<Checking<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        let opening = self.opening;
-        match answered {
-            Ok(opened) => {
-                let Opening { desk, checkout, branched } = opening;
-                let pushed = Pushed::new(Opened::pull(opened), branched.head());
-                let passed = vec![Target::from(&pushed), Target::from(&branched)];
-                Step::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
-            }
-            Err(_unread) => Step::Ended(opening.unread(UnreadStep::Open)),
-        }
-    }
-}
-
-impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
+impl<'ground> Watched<'ground> {
     const WATCH: Timeout = Timeout::new(20 * 60);
     const POLL: Pause = Pause::new(10);
     const UNLOGGED: &'static str = "(the log could not be read)";
 
-    fn unread(&self, step: UnreadStep) -> Ended<Result<Reply<'static>, Failure>> {
-        self.desk.escalated(Some(&At::Pull(self.pushed)), Escalation::Unread(step))
+    fn unread(&self, step: UnreadStep) -> Finished {
+        self.desk.escalated(Some(&At::Pull(self.pushed)), Escalation::Unread(step), Vec::new())
     }
 
     fn listed(&self) -> ChecksList {
@@ -352,12 +149,12 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
         }
     }
 
-    fn polling(self) -> Polling<'ground, F, S> {
+    fn polling(self) -> Polling<'ground> {
         let deadline = Deadline::after(self.desk.start, Self::WATCH);
         Polling { checks: self.listed(), watched: self, deadline }
     }
 
-    fn judged(self, verdict: Verdict) -> Judged<'ground, F, S> {
+    fn judged(self, verdict: Verdict) -> Judged<'ground> {
         let jobs = verdict.failed();
         let names = jobs.iter().map(|job| job.check().clone()).collect();
         let failing = Failing::new(self.pushed.pull(), self.pushed.head(), names);
@@ -374,7 +171,7 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
         }
     }
 
-    fn attempts(self, attempts: &[RunAttempt], failing: Failing) -> Attempts<'ground, F, S> {
+    fn attempts(self, attempts: &[RunAttempt], failing: Failing) -> Attempts<'ground> {
         match attempts.split_first() {
             Some((attempt, rest)) => Attempts::Attempting(Attempting {
                 attempt: attempt.clone(),
@@ -386,80 +183,139 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
         }
     }
 
-    fn concluded(self, ending: Ending, failing: Option<Failing>) -> Concluded<'ground, F, S> {
+    fn concluded(self, ending: Ending, failing: Option<Failing>) -> Concluded<'ground> {
+        let failed = |recorded: Option<Failing>| recorded.into_iter().map(Commit::of);
         match ending {
             Ending::Stop => {
-                let reported = self.desk.agent.map(|agent| Reported::new(self.pushed.pull(), agent.clone()));
-                reported.map(|record| self.desk.ground.store().write(record).ignoring(Ignored::Unreported));
-                Concluded::Ended(Ended(self.recorded(self.cleared(), failing)))
+                let reported =
+                    self.desk.agent.map(|agent| Commit::of(Reported::new(self.pushed.pull(), agent.clone())));
+                let commits = reported.into_iter().chain(failed(failing)).collect();
+                Concluded::Finished(self.desk.cleared(&self.passed, commits))
             }
             Ending::MergeMain { lacking } => {
                 let reason = Shown::said(Stalled { pushed: self.pushed, lacking });
-                Concluded::Ended(Ended(self.recorded(Ok(Reply::Block { reason }), failing)))
+                Concluded::Finished(Desk::finished(Ok(Reply::Block { reason }), failed(failing).collect()))
             }
             Ending::Failing(jobs) => self.logging(jobs, Vec::new(), failing),
             Ending::Escalate(escalation) => {
-                let Ended(escalated) = self.desk.escalated(Some(&At::Pull(self.pushed)), escalation);
-                Concluded::Ended(Ended(self.recorded(escalated, failing)))
+                let commits = failed(failing).collect();
+                Concluded::Finished(self.desk.escalated(Some(&At::Pull(self.pushed)), escalation, commits))
             }
         }
     }
 
-    fn logging(
-        self,
-        jobs: Vec<FailedJob>,
-        excerpts: Vec<Excerpt>,
-        failing: Option<Failing>,
-    ) -> Concluded<'ground, F, S> {
+    fn logging(self, jobs: Vec<FailedJob>, excerpts: Vec<Excerpt>, failing: Option<Failing>) -> Concluded<'ground> {
         if let Some(job) = jobs.first().map(FailedJob::job) {
             let log = JobLog { job, directory: self.checkout.inner().clone() };
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self, failing })
         } else {
             let reason = Shown::said(Logged { pushed: self.pushed, jobs: excerpts });
-            Concluded::Ended(Ended(self.recorded(Ok(Reply::Block { reason }), failing)))
+            let commits = failing.into_iter().map(Commit::of).collect();
+            Concluded::Finished(Desk::finished(Ok(Reply::Block { reason }), commits))
         }
-    }
-
-    fn recorded(
-        &self,
-        replied: Result<Reply<'static>, Failure>,
-        failing: Option<Failing>,
-    ) -> Result<Reply<'static>, Failure> {
-        let reply = replied?;
-        failing.map(|record| self.desk.ground.store().write(record).ignoring(Ignored::Unremembered));
-        Ok(reply)
-    }
-
-    fn cleared(&self) -> Result<Reply<'static>, Failure> {
-        let ground = self.desk.ground;
-        let queued =
-            self.desk.local.queue.as_ref().map(|file| ground.queue(file).map(|queue| (file, queue))).transpose()?;
-        queued
-            .and_then(|(file, queue)| {
-                let cleared = queue.clone().cleared(&self.passed);
-                (cleared != queue).then(|| ground.queued(file, &cleared))
-            })
-            .transpose()?;
-        Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop)))
     }
 }
 
-impl<'ground, F: Files, S: Store> Checking<'ground, F, S> {
+impl<'ground> Checking<'ground> {
     pub(super) fn began(
-        desk: Desk<'ground, F, S>,
+        desk: Desk<'ground>,
         checkout: Place,
         branch: Branch,
         pushed: Pushed,
         passed: Vec<Target>,
-    ) -> Checking<'ground, F, S> {
-        let failed = desk.ground.store().read(FailedBefore::new(pushed.pull(), pushed.head()));
-        let before = failed.ignoring(Ignored::Unremembered).unwrap_or_default();
+    ) -> Checking<'ground> {
+        let failed = Fetch(FailedBefore::new(pushed.pull(), pushed.head()));
         let merging = PullMerging { pull: pushed.pull(), directory: checkout.inner().clone() };
-        Checking { merging, watched: Watched { desk, checkout, branch, pushed, passed, before } }
+        let watched = Watched { desk, checkout, branch, pushed, passed, before: Vec::new() };
+        Checking { failed, merging, unread: watched }
+    }
+}
+
+#[steps]
+impl<'ground> Opening<'ground> {
+    fn unread(&self, step: UnreadStep) -> Finished {
+        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step), Vec::new())
     }
 
-    fn merged(self, merging: Result<Merging, Unanswered<JsonFailure>>) -> Merged<'ground, F, S> {
-        let watched = self.watched;
+    #[asks(compare: Compare)]
+    pub(super) fn citing(
+        opening: Opening<'ground>,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Then<Titling<'ground>> {
+        let cites = match compared.map(Compared::messages) {
+            Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
+            Err(_unread) => Err(UnreadStep::Commits),
+        };
+        let titling = cites.and_then(|read| {
+            let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
+            let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
+            let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
+            Ok((spec, Body(read), detail))
+        });
+        match titling {
+            Ok((spec, body, detail)) => Then::Next(Titling { spec, opening, body, detail }),
+            Err(step) => Then::finished(opening.unread(step)),
+        }
+    }
+
+    #[asks(spec: Read)]
+    pub(super) fn titling(
+        opening: Opening<'ground>,
+        body: &Body,
+        detail: &Detail,
+        read: Result<Text, Refusal>,
+    ) -> Then<Creating<'ground>> {
+        match read.ignoring(Ignored::Untitled).and_then(|spec| detail.titled(&spec)) {
+            Some(title) => {
+                let create = PullCreate {
+                    branch: opening.branched.branch().clone(),
+                    title: title.to_string(),
+                    body: body.to_string(),
+                    directory: opening.checkout.inner().clone(),
+                };
+                Then::Next(Creating { create, opening })
+            }
+            None => Then::finished(opening.unread(UnreadStep::Detail)),
+        }
+    }
+
+    #[asks(create: PullCreate)]
+    pub(super) fn creating(opening: Opening<'ground>, created: Option<Ran>) -> Then<Numbering<'ground>> {
+        match created.and_then(Ran::printed) {
+            Some(_printed) => {
+                let pull = BranchPull {
+                    branch: opening.branched.branch().clone(),
+                    directory: opening.checkout.inner().clone(),
+                };
+                Then::Next(Numbering { pull, opening })
+            }
+            None => Then::finished(opening.unread(UnreadStep::Open)),
+        }
+    }
+
+    #[asks(pull: BranchPull)]
+    pub(super) fn numbering(
+        opening: Opening<'ground>,
+        answered: Result<Opened, Unanswered<JsonFailure>>,
+    ) -> Then<Checking<'ground>> {
+        match answered {
+            Ok(opened) => {
+                let Opening { desk, checkout, branched } = opening;
+                let pushed = Pushed::new(Opened::pull(opened), branched.head());
+                let passed = vec![Target::from(&pushed), Target::from(&branched)];
+                Then::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
+            }
+            Err(_unread) => Then::finished(opening.unread(UnreadStep::Open)),
+        }
+    }
+
+    #[asks(failed: Fetch<FailedBefore>, merging: PullMerging)]
+    pub(super) fn checking(
+        unread: Watched<'ground>,
+        failed: Result<Vec<CheckName>, Refusal>,
+        merging: Result<Merging, Unanswered<JsonFailure>>,
+    ) -> Merged<'ground> {
+        let watched = Watched { before: failed.ignoring(Ignored::Unremembered).unwrap_or_default(), ..unread };
         match merging.map(Merging::merge) {
             Ok(Merge::Stale) => {
                 let compare =
@@ -467,24 +323,27 @@ impl<'ground, F: Files, S: Store> Checking<'ground, F, S> {
                 Merged::Lacking(Lacking { compare, watched })
             }
             Ok(Merge::Current) => Merged::Gating(Gating { checks: watched.listed(), watched }),
-            Err(_unread) => Merged::Ended(watched.unread(UnreadStep::Mergeable)),
+            Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Lacking<'ground, F, S> {
-    fn lacked(self, compared: Result<Compared, Unanswered<JsonFailure>>) -> Concluded<'ground, F, S> {
+    #[asks(compare: Compare)]
+    pub(super) fn lacking(
+        watched: Watched<'ground>,
+        compared: Result<Compared, Unanswered<JsonFailure>>,
+    ) -> Concluded<'ground> {
         let lacking = compared
             .ignoring(Ignored::Unlacked)
             .map_or_default(|read| read.messages().iter().map(|message| First::from(message).title()).collect());
-        self.watched.concluded(Ending::MergeMain { lacking }, None)
+        watched.concluded(Ending::MergeMain { lacking }, None)
     }
-}
 
-impl<'ground, F: Files, S: Store> Gating<'ground, F, S> {
-    fn gated(self, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Gated<'ground, F, S> {
+    #[asks(checks: ChecksList)]
+    pub(super) fn gating(
+        watched: Watched<'ground>,
+        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
+    ) -> Gated<'ground> {
         let checks = listed.ignoring(Ignored::Unlisted).unwrap_or_default();
-        let watched = self.watched;
         if Verdict::started(&checks).is_some() {
             Gated::Polling(watched.polling())
         } else {
@@ -492,45 +351,50 @@ impl<'ground, F: Files, S: Store> Gating<'ground, F, S> {
             Gated::Finding(Finding { runs, watched })
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Finding<'ground, F, S> {
-    fn found(self, listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>) -> Found<'ground, F, S> {
-        let watched = self.watched;
+    #[asks(runs: MutantsRuns)]
+    pub(super) fn finding(
+        watched: Watched<'ground>,
+        listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>,
+    ) -> Found<'ground> {
         match listed.map(|runs| runs.iter().map(gh_ports::Running::head).find(|head| *head == watched.pushed.head())) {
             Ok(Some(_started)) => Found::Polling(watched.polling()),
             Ok(None) => Found::Dispatching(Dispatching { dispatch: watched.dispatch(), watched }),
-            Err(_unread) => Found::Ended(watched.unread(UnreadStep::Runs)),
+            Err(_unread) => Found::Finished(watched.unread(UnreadStep::Runs)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Dispatching<'ground, F, S> {
-    fn dispatched(self, dispatched: Option<Ran>) -> Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>> {
+    #[asks(dispatch: MutantsDispatch)]
+    pub(super) fn dispatching(watched: Watched<'ground>, dispatched: Option<Ran>) -> Then<Polling<'ground>> {
         match dispatched.and_then(Ran::printed) {
-            Some(_printed) => Step::Next(self.watched.polling()),
-            None => Step::Ended(self.watched.unread(UnreadStep::Dispatch)),
+            Some(_printed) => Then::Next(watched.polling()),
+            None => Then::finished(watched.unread(UnreadStep::Dispatch)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Polling<'ground, F, S> {
-    fn polled(self, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Polled<'ground, F, S> {
-        let Polling { watched, deadline, .. } = self;
+    #[asks(checks: ChecksList)]
+    pub(super) fn polling(
+        watched: Watched<'ground>,
+        deadline: Deadline,
+        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
+    ) -> Polled<'ground> {
         let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
         match read {
             Ok(verdict) => {
                 let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
                 Polled::Holding(Holding { head, watched, verdict, deadline })
             }
-            Err(step) => Polled::Ended(watched.unread(step)),
+            Err(step) => Polled::Finished(watched.unread(step)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Holding<'ground, F, S> {
-    fn held(self, viewed: Result<Head, Unanswered<JsonFailure>>) -> Held<'ground, F, S> {
-        let Holding { watched, verdict, deadline, .. } = self;
+    #[asks(head: PullHead)]
+    pub(super) fn holding(
+        watched: Watched<'ground>,
+        verdict: Option<Verdict>,
+        deadline: Deadline,
+        viewed: Result<Head, Unanswered<JsonFailure>>,
+    ) -> Held<'ground> {
         match (viewed.map(Head::head), verdict) {
             (Ok(held), Some(read)) if held == watched.pushed.head() => Held::Judged(watched.judged(read)),
             (Ok(held), None) if held == watched.pushed.head() => {
@@ -538,60 +402,66 @@ impl<'ground, F: Files, S: Store> Holding<'ground, F, S> {
                 Held::Watching(Watching { watch, watched, deadline })
             }
             (Ok(moved), _verdict) => {
-                Held::Ended(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved))))
+                Held::Finished(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved))))
             }
-            (Err(_unread), _verdict) => Held::Ended(watched.unread(UnreadStep::Head)),
+            (Err(_unread), _verdict) => Held::Finished(watched.unread(UnreadStep::Head)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Watching<'ground, F, S> {
-    fn waited(self, _watched: Option<Ran>) -> Pausing<'ground, F, S> {
-        Pausing { pause: Watched::<F, S>::POLL, watched: self.watched, deadline: self.deadline }
+    #[asks(watch: ChecksWatch)]
+    pub(super) fn watching(watched: Watched<'ground>, deadline: Deadline, _ran: Option<Ran>) -> Pausing<'ground> {
+        Pausing { pause: Watched::POLL, watched, deadline }
     }
-}
 
-impl<'ground, F: Files, S: Store> Pausing<'ground, F, S> {
-    fn paused(self, now: Wall) -> Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        let Pausing { watched, deadline, .. } = self;
+    #[asks(pause: Pause)]
+    pub(super) fn pausing(watched: Watched<'ground>, deadline: Deadline, now: Wall) -> Then<Polling<'ground>> {
         match deadline.due(now) {
-            Due::Pending => Step::Next(Polling { checks: watched.listed(), watched, deadline }),
-            Due::Passed => Step::Ended(watched.unread(UnreadStep::Overdue)),
+            Due::Pending => Then::Next(Polling { checks: watched.listed(), watched, deadline }),
+            Due::Passed => Then::finished(watched.unread(UnreadStep::Overdue)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Running<'ground, F, S> {
-    fn ran(self, listed: Result<Vec<Run>, Unanswered<JsonFailure>>) -> Attempts<'ground, F, S> {
-        let Running { watched, failing, .. } = self;
+    #[asks(runs: RunList)]
+    pub(super) fn running(
+        watched: Watched<'ground>,
+        failing: Failing,
+        listed: Result<Vec<Run>, Unanswered<JsonFailure>>,
+    ) -> Attempts<'ground> {
         match listed {
             Ok(runs) => {
                 let attempts: Vec<RunAttempt> =
                     runs.iter().flat_map(|run| run.earlier(watched.checkout.inner())).collect();
                 watched.attempts(&attempts, failing)
             }
-            Err(_unread) => Attempts::Ended(watched.unread(UnreadStep::Runs)),
+            Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Runs)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Attempting<'ground, F, S> {
-    fn attempted(self, attempted: Result<Attempted, Unanswered<JsonFailure>>) -> Attempts<'ground, F, S> {
-        let Attempting { rest, watched, failing, .. } = self;
+    #[asks(attempt: RunAttempt)]
+    pub(super) fn attempting(
+        rest: &[RunAttempt],
+        watched: Watched<'ground>,
+        failing: Failing,
+        attempted: Result<Attempted, Unanswered<JsonFailure>>,
+    ) -> Attempts<'ground> {
         match attempted.map(Attempted::gated) {
             Ok(Some(gate)) => {
                 Attempts::Concluded(watched.concluded(Ending::Escalate(Escalation::GatedRerun(gate)), Some(failing)))
             }
-            Ok(None) => watched.attempts(&rest, failing),
-            Err(_unread) => Attempts::Ended(watched.unread(UnreadStep::Attempt)),
+            Ok(None) => watched.attempts(rest, failing),
+            Err(_unread) => Attempts::Finished(watched.unread(UnreadStep::Attempt)),
         }
     }
-}
 
-impl<'ground, F: Files, S: Store> Logging<'ground, F, S> {
-    fn logged(self, ran: Option<Ran>) -> Concluded<'ground, F, S> {
-        let Logging { jobs, excerpts, watched, failing, .. } = self;
-        let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::<F, S>::UNLOGGED.to_owned()));
+    #[asks(log: JobLog)]
+    pub(super) fn logging(
+        jobs: &[FailedJob],
+        excerpts: Vec<Excerpt>,
+        watched: Watched<'ground>,
+        failing: Option<Failing>,
+        ran: Option<Ran>,
+    ) -> Concluded<'ground> {
+        let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::UNLOGGED.to_owned()));
         let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
         let excerpted = current.map(|failed| Excerpt::excerpted(failed, &log));
         watched.logging(rest, excerpts.into_iter().chain(excerpted).collect(), failing)
