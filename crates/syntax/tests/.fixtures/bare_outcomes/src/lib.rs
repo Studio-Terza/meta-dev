@@ -14,6 +14,7 @@ impl Switch {
     pub fn flagged(&self) -> Result<bool, Refusal> { Ok(true) }
     pub fn refusal(&self) -> Option<Refusal> { None }
     pub fn broke(&self) -> Option<Broke> { None }
+    pub fn refusals(&self) -> Vec<Refusal> { Vec::new() }
     pub fn reading(&self) -> Option<Reading> { None }
     pub fn read(&self) -> Result<Reading, Refusal> { Ok(Reading) }
     pub fn present(&self) -> Option<()> { Some(()) }
