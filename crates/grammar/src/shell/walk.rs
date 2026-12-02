@@ -168,15 +168,14 @@ impl Assigned {
 }
 
 impl Found {
-    fn command(words: &[&Word], outer: Scope<'_>) -> Result<Found, Unreadable> {
+    fn command(words: &[&Word], scope: Scope<'_>) -> Result<Found, Unreadable> {
         let spelled = |word: &&Word| Spelling::of(&word.text);
-        let unwrapped = iter::successors(Some((Found::unassigned(words), outer.depth)), |(run, _depth)| {
+        let unwrapped = iter::successors(Some((Found::unassigned(words), scope.depth)), |(run, _depth)| {
             let (head, arguments) = run.split_first()?;
             let xargs = spelled(head) == Some(Spelling::Xargs);
             xargs.then(|| (Found::unassigned(Found::utility(arguments)), Depth::Nested))
         });
-        let (run, depth) = unwrapped.last().unwrap_or_else(|| (Vec::new(), outer.depth));
-        let scope = Scope { depth, ..outer };
+        let (run, depth) = unwrapped.last().unwrap_or_else(|| (Vec::new(), scope.depth));
         match run.split_first() {
             Some((head, arguments)) => match spelled(head) {
                 Some(Spelling::Rm) => Ok(Found::deleted(Deletion::Rm, arguments, depth)),
