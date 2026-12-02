@@ -1775,7 +1775,20 @@ heard = [
 ]
 
 [[story]]
-name = "a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read"
+name = "a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests"
+queue = ""
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":34,"headRefOid":"3434343434343434343434343434343434343434","body":"spec: graph#D6\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: graph#D6\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: graph#D6 (part)\nCo-Authored-By: A"}}]}' },
+  { Succeeded = "" },
+]
+
+[[story]]
+name = "a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read"
 queue = ""
 
 [[story.step]]
@@ -1791,7 +1804,7 @@ heard = [
 words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
-  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3 (part)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
 ]
 

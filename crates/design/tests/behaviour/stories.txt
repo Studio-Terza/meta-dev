@@ -1706,12 +1706,22 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 queue:
 
-## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
+## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Respelled) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3434343434343434343434343434343434343434
++60 gh pr edit 34 --body spec: graph#D6 (part)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+queue:
+
+## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view --json number,headRefOid,body
 +60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030
-+60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3
++60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}
