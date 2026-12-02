@@ -3,6 +3,7 @@ use std::str::FromStr;
 use invariants::Ignoring;
 use logos::Logos;
 
+use super::Interpreter;
 use crate::{Unlexed, Whole};
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +52,6 @@ pub(super) enum Spelling {
     Find,
     #[strum(serialize = "sed", serialize = "gsed")]
     Sed,
-    #[strum(serialize = "perl")]
-    Perl,
     #[strum(serialize = "tee")]
     Tee,
     #[strum(serialize = "mv")]
@@ -70,10 +69,7 @@ pub(super) enum SedFlag {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PerlFlag {
-    InPlace,
-    Other,
-}
+pub(super) struct Flag;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Argued {
@@ -162,12 +158,6 @@ enum SedInPlace {
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum PerlInPlace {
-    #[regex(r"-[a-hj-z]*i[^\x00]*", allow_greedy = true)]
-    InPlace,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Dashed {
     #[regex(r"-[^\x00]*", allow_greedy = true)]
     Flag,
@@ -198,18 +188,22 @@ impl Written {
     }
 }
 
+impl<'text> Pathed<'text> {
+    fn base(text: &'text str) -> Option<&'text str> {
+        let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
+        match pieces.as_slice() {
+            [Pathed::Directory, .., Pathed::Base(base)] => Some(base),
+            [..] => None,
+        }
+    }
+}
+
 impl Spelling {
     pub(super) fn of(text: &str) -> Option<Spelling> {
         let assigned = Whole::exactly(text).map(|[Assigned::Assignment]: [Assigned; 1]| Spelling::Assignment);
-        assigned.or_else(|| Written::spelled(text)).or_else(|| {
-            let pieces: Vec<Pathed<'_>> = Whole::tokens(text)?;
-            match pieces.as_slice() {
-                [Pathed::Directory, .., Pathed::Base(base)] => {
-                    Written::spelled::<Spelling>(base).and_then(Spelling::command)
-                }
-                [..] => None,
-            }
-        })
+        assigned
+            .or_else(|| Written::spelled(text))
+            .or_else(|| Pathed::base(text).and_then(Written::spelled::<Spelling>).and_then(Spelling::command))
     }
 
     fn command(self) -> Option<Spelling> {
@@ -222,7 +216,6 @@ impl Spelling {
             | Spelling::Xargs
             | Spelling::Find
             | Spelling::Sed
-            | Spelling::Perl
             | Spelling::Tee
             | Spelling::Mv
             | Spelling::Gh => Some(self),
@@ -238,10 +231,15 @@ impl SedFlag {
     }
 }
 
-impl PerlFlag {
-    pub(super) fn of(text: &str) -> Option<PerlFlag> {
-        let in_place = Whole::exactly(text).map(|[PerlInPlace::InPlace]: [PerlInPlace; 1]| PerlFlag::InPlace);
-        in_place.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| PerlFlag::Other))
+impl Flag {
+    pub(super) fn of(text: &str) -> Option<Flag> {
+        Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Flag)
+    }
+}
+
+impl Interpreter {
+    pub(super) fn of(text: &str) -> Option<Interpreter> {
+        Written::spelled(text).or_else(|| Pathed::base(text).and_then(Written::spelled))
     }
 }
 

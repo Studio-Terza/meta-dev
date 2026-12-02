@@ -176,8 +176,7 @@ impl<'ground> Settled<'ground> {
             |unplaced| Recording { pull, unqueued: unqueued.clone(), unplaced, told, outcome: landing.outcome() };
         match (&local.queue, queue) {
             (Some(file), Ok(read)) => {
-                let cleared = landing.cleared(read.clone());
-                let drained = cleared.drained(landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
+                let drained = read.clone().drained(landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
                 let patch = Queue::between(&read, &landing.escalated(drained, &rendered, pull));
                 Emitted::new(Some(Patched { file: ground.resolved(file), patch }), Vec::new())
                     .applied(recording(Ok(())))
@@ -243,13 +242,6 @@ impl Landing {
                     Err(unmade) => kept.uninstalled(pull, unmade.step, unmade.said.clone()),
                 }
             }
-        }
-    }
-
-    fn cleared(&self, queue: Queue) -> Queue {
-        match self {
-            Landing::Merged { installed: Ok(_settings), .. } => queue.installed(),
-            Landing::Merged { installed: Err(_), .. } | Landing::Unmerged | Landing::Unviewed(_) => queue,
         }
     }
 

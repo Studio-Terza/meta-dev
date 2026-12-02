@@ -29,7 +29,7 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Queue};
+use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Place, Queue};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use harness::{Halt, Harness, Output, Stopped, Task, Tasks};
@@ -154,7 +154,7 @@ struct Naming<'shown> {
 
 #[derive(Next, Debug)]
 enum Identified<'ground> {
-    Reading(Reading<'ground>),
+    Locating(Locating<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
@@ -162,6 +162,18 @@ enum Identified<'ground> {
 enum Saved {
     Saving(Saving),
     Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Next, Debug)]
+enum Cleared {
+    Applying(Applying<Clearing>),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Applied, to = Ended<Result<Uttered, Failure>>, by = Clearing::cleared)]
+struct Clearing {
+    outcome: Outcome,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -237,36 +249,71 @@ impl Settings {
         })
     }
 
-    fn begun<'ground>(ground: &'ground Ground<'ground>, harness: Given) -> Reading<'ground> {
-        Reading { read: Read(ground.kept(Kept::Settings).file()), ground, harness }
+    fn begun<'ground>(ground: &'ground Ground<'ground>, harness: Given) -> Locating<'ground> {
+        Locating { local: Read(ground.kept(Kept::Local).file()), ground, harness }
     }
 
     #[asks(folder: Option<Make>, settings: Write)]
     fn saving(
+        cleared: Option<Patched>,
         made: Option<Result<Written, Refusal>>,
         wrote: Result<Written, Refusal>,
-    ) -> Ended<Result<Uttered, Failure>> {
-        let saved = made.unwrap_or(Ok(Written)).and(wrote).map_err(Failure::Unsaved);
-        Ended(saved.map(|_saved| Uttered::silent(Ok(Outcome::Settings))))
+    ) -> Cleared {
+        match made.unwrap_or(Ok(Written)).and(wrote) {
+            Ok(_saved) => {
+                Cleared::Applying(Emitted::new(cleared, Vec::new()).applied(Clearing { outcome: Outcome::Settings }))
+            }
+            Err(refused) => Cleared::Ended(Ended(Err(Failure::Unsaved(refused)))),
+        }
+    }
+}
+
+impl Clearing {
+    fn cleared(self, applied: Applied) -> Ended<Result<Uttered, Failure>> {
+        let Applied { queued, .. } = applied;
+        Ended(queued.map(|()| Uttered::silent(Ok(self.outcome))))
     }
 }
 
 #[steps]
 impl<'ground> Identified<'ground> {
-    #[asks(read: Read)]
-    fn reading(ground: &'ground Ground<'ground>, harness: &Given, read: Result<Text, Refusal>) -> Saved {
+    #[asks(local: Read)]
+    fn locating(ground: &'ground Ground<'ground>, harness: Given, read: Result<Text, Refusal>) -> Reading<'ground> {
+        let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
+        let queue = queued.as_ref().map(|file| Read(file.file()));
+        Reading { queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
+    }
+
+    #[asks(queue: Option<Read>, read: Read)]
+    fn reading(
+        ground: &'ground Ground<'ground>,
+        harness: &Given,
+        queued: Option<Place>,
+        held: Option<Result<Text, Refusal>>,
+        read: Result<Text, Refusal>,
+    ) -> Saved {
         let file = ground.kept(Kept::Settings);
+        let installs = held.map(Queue::heard).transpose().map(|queue| {
+            queued.zip(queue).map(|(place, before)| {
+                let patch = Queue::between(&before, &before.clone().installed());
+                Patched { file: place, patch }
+            })
+        });
         let configured = match read {
             Ok(text) => Json::read(text.read()).map_err(Failure::Unsettled),
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
-        let settings =
-            configured.map(|fields| Settings::listed(HookEvent::VARIANTS, harness, fields.without(Settings::HOOKS)));
-        match settings.and_then(|listed| Json::Pretty.written(&listed).map_err(Failure::Render)) {
-            Ok(written) => {
+        let rendered = installs.and_then(|patched| {
+            let fields = configured?;
+            let listed = Settings::listed(HookEvent::VARIANTS, harness, fields.without(Settings::HOOKS));
+            Ok((patched, Json::Pretty.written(&listed).map_err(Failure::Render)?))
+        });
+        match rendered {
+            Ok((cleared, written)) => {
                 let folder = file.parent().map(|directory| Make(directory.file()));
-                Saved::Saving(Saving { folder, settings: Write(file.file(), Text::new(format!("{written}\n"))) })
+                let settings = Write(file.file(), Text::new(format!("{written}\n")));
+                Saved::Saving(Saving { folder, settings, cleared })
             }
             Err(failure) => Saved::Ended(Ended(Err(failure))),
         }
@@ -281,7 +328,7 @@ impl<'ground> Identified<'ground> {
         let harness =
             user.map(|named| Given::new(Path::new(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         match harness {
-            Ok(path) => Identified::Reading(Settings::begun(ground, path)),
+            Ok(path) => Identified::Locating(Settings::begun(ground, path)),
             Err(failure) => Identified::Ended(Ended(Err(failure))),
         }
     }

@@ -63,6 +63,7 @@ words = []
 words = ['hook', '--install']
 heard = [
   'Missing',
+  { All = ['Missing'] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3188,12 +3189,17 @@ merged = 12
 ]
 
 [[story]]
-name = 'a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs'
+name = 'a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later install, on a merge or by hand, clears it'
 
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' },
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { All = [{ Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3220,11 +3226,6 @@ uninstalled = { merged = 11, step = "build" }
   { Succeeded = '[]' },
   { Succeeded = '[]' },
   { All = [{ Rows = [] }] },
-  { All = ['Written', { Read = '''
-[[item]]
-uninstalled = { merged = 11, step = "build" }
-''' }] },
-  { All = ['Written', 'Written'] },
 ]
 
 [[story.step]]
@@ -3402,6 +3403,76 @@ said = "the workspace settings do not read as JSON, so they are left as they are
   'Unrun',
 ]
 
+[[story.step]]
+words = ['hook', '--install']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { All = [{ Read = '''
+[[item]]
+
+[item.uninstalled]
+merged = 12
+step = "hooks"
+said = "the workspace settings do not read as JSON, so they are left as they are"
+''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
+  { All = ['Written', 'Written'] },
+  { All = ['Written', { Read = '''
+[[item]]
+
+[item.uninstalled]
+merged = 12
+step = "hooks"
+said = "the workspace settings do not read as JSON, so they are left as they are"
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
+name = 'a hand hook install closes the failed installs in the queue and keeps its other items'
+
+[[story.step]]
+words = ['hook', '--install']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+''' },
+  { All = [{ Read = '''
+[[item]]
+uninstalled = { merged = 11, step = "build" }
+
+[[item]]
+ruling = { asked = "0123abcd" }
+''' }, 'Missing'] },
+  { All = ['Written', 'Written'] },
+  { All = ['Written', { Read = '''
+[[item]]
+uninstalled = { merged = 11, step = "build" }
+
+[[item]]
+ruling = { asked = "0123abcd" }
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
+name = 'a hook install whose queue holds a step spelling it no longer reads fails loudly and writes neither the settings nor the queue'
+
+[[story.step]]
+words = ['hook', '--install']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+''' },
+  { All = [{ Read = '''
+[[item]]
+uninstalled = { merged = 11, step = "fetched" }
+''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
+]
+
 [[story]]
 name = '''
 a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone'''
@@ -3533,8 +3604,20 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests'
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":34,"headRefOid":"3434343434343434343434343434343434343434","body":"spec: graph#D6\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: graph#D6\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: graph#D6 (part)\nCo-Authored-By: A"}}]}' },
+  { Succeeded = '' },
+]
+
+[[story]]
 name = '''
-a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read'''
+a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read'''
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
@@ -3549,7 +3632,7 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
-  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3 (part)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
 ]
 
@@ -3675,10 +3758,44 @@ name = 'workspace settings that do not parse are left as they are and the hook i
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { Read = '''
+  'Missing',
+  { All = [{ Read = '''
 not json
-''' },
+''' }] },
 ]
+
+[[story]]
+name = 'an interpreter as a command word anywhere in a plain command list is refused toward the edit tools and plain commands, and one named only as an argument passes'
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"python3 -c 'open(\"x\",\"w\").write(\"a\")'"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && python edit.py"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(node -e 1)"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs ruby fix.rb"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"/usr/bin/perl -pi -e 's/a/b/' x"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}'''
 
 [[story]]
 name = 'in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools'
@@ -3696,7 +3813,7 @@ input = '''
 [[story.step]]
 words = ['hook', 'pre-tool-use']
 input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs perl -pi -e 's/a/b/'"},"tool_name":"Bash"}'''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs sed -i 's/a/b/'"},"tool_name":"Bash"}'''
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
