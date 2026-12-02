@@ -6,7 +6,7 @@ use syn::Visibility;
 
 use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::workspace::{CrateKind, Folder, Package};
+use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -18,7 +18,6 @@ pub(crate) enum Place {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ported {
     Package,
-    Module,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,7 +114,6 @@ impl ModulePath {
 }
 
 impl Source {
-    const PORTS: &'static str = "ports";
     const MAIN: &'static str = "main.rs";
 
     pub(crate) fn new(
@@ -172,16 +170,7 @@ impl Source {
     }
 
     pub(crate) fn ported(&self) -> Option<Ported> {
-        let last_word = self
-            .package
-            .name()
-            .chars()
-            .rev()
-            .skip_while(|letter| !letter.is_alphanumeric())
-            .take_while(|letter| letter.is_alphanumeric())
-            .flat_map(char::to_lowercase);
-        let named = self.place() == Place::Shipped && last_word.eq(Source::PORTS.chars().rev());
-        let module = self.module.names.iter().any(|segment| segment == Source::PORTS);
-        named.then_some(Ported::Package).or_else(|| module.then_some(Ported::Module))
+        let chartered = self.package.charter() == Charter::Port;
+        (self.place() == Place::Shipped && chartered).then_some(Ported::Package)
     }
 }

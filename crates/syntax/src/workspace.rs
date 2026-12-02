@@ -48,6 +48,41 @@ enum Built {
     ProcMacro,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Charter {
+    Port,
+    Plain,
+}
+
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum Claimed {
+    Crates,
+    Programs,
+    Protocols,
+}
+
+#[derive(Debug)]
+pub(crate) struct Claim {
+    claimed: Claimed,
+    name: String,
+    line: usize,
+}
+
+impl Claim {
+    pub(crate) fn claimed(&self) -> Claimed {
+        self.claimed
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(crate) fn line(&self) -> usize {
+        self.line
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Stage {
     Expansion,
@@ -133,6 +168,7 @@ pub(crate) struct Package {
     features: Vec<Feature>,
     dependencies: Vec<Dependency>,
     built: Built,
+    claims: Vec<Claim>,
     expands_with: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
@@ -171,6 +207,17 @@ impl Package {
 
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    pub(crate) fn charter(&self) -> Charter {
+        match self.claims.first() {
+            Some(_claim) => Charter::Port,
+            None => Charter::Plain,
+        }
+    }
+
+    pub(crate) fn claims(&self) -> &[Claim] {
+        &self.claims
     }
 
     pub(crate) fn manifest(&self) -> &Arc<Path> {

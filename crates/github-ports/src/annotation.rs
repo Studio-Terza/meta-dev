@@ -1,6 +1,7 @@
 use std::fmt;
 
 use newtype::{Arbitrary, Enumerated, Newtype};
+use port_core::Protocol;
 
 #[derive(Arbitrary, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
@@ -13,8 +14,9 @@ pub enum Level {
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
 pub struct Message(String);
 
-#[derive(Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Protocol, Clone, Debug, PartialEq, Eq)]
 #[newtype(from = Annotation::new)]
+#[protocol(name = "github-actions")]
 pub struct Annotation {
     level: Level,
     message: Message,

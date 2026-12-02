@@ -12,6 +12,17 @@ src/working.rs:1: fn f; make it an associated function or a method
 a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
 src/accumulating.rs:1: fn f; give the collection a type that owns its rules
 src/filtered.rs:1: fn f; give the collection a type that owns its rules
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/accumulating.rs:1: primitive leaf in signature; wrap it in a newtype
+src/accumulating.rs:1: primitive leaf in signature; wrap it in a newtype
+src/counter.rs:1: primitive leaf in signature; wrap it in a newtype
+src/diverging.rs:1: primitive leaf in signature; wrap it in a newtype
+src/diverging.rs:1: primitive leaf in signature; wrap it in a newtype
+src/diverging.rs:1: primitive leaf in signature; wrap it in a newtype
+src/filtered.rs:1: primitive leaf in signature; wrap it in a newtype
+src/filtered.rs:1: primitive leaf in signature; wrap it in a newtype
+src/mutable.rs:1: primitive leaf in signature; wrap it in a newtype
+src/working.rs:1: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/accumulating.rs:2: for loop; drive the iterator with combinators, const fns excepted
 src/counter.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it

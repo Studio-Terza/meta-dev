@@ -2,6 +2,21 @@ Violations
 --- out
 test budget: 0 of 74 lines are tests, at most 18% may be
 --- err
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:2: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:4: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:7: primitive leaf in field; wrap it in a newtype
+src/lib.rs:22: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:37: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:41: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:57: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Shape is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Square is exported but no other crate names it; export it when a user appears

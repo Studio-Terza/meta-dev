@@ -2,6 +2,8 @@ Violations
 --- out
 test budget: 0 of 12 lines are tests, at most 18% may be
 --- err
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+derived/src/lib.rs:3: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 first/src/lib.rs:3: serde is exported but no other crate names it; export it when a user appears
 no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:

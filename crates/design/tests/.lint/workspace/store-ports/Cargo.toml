@@ -1,6 +1,9 @@
 [package]
 name = "store-ports"
 
+[package.metadata.port.owns]
+protocols = ["std::process::Command"]
+
 [lib]
 test = false
 doctest = false

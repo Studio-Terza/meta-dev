@@ -8,8 +8,8 @@ use toml_ports::{Document, Key, Switch, Table, Value};
 use variant_ports::Enumerated;
 
 use super::{
-    Built, CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Needed, Package, Read, Requires, Section, Target,
-    Workspace,
+    Built, Claim, Claimed, CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Needed, Package, Read, Requires,
+    Section, Target, Workspace,
 };
 use crate::failure::Failure;
 use crate::ignored::Ignored;
@@ -30,6 +30,9 @@ struct Listing<'value> {
 
 impl Workspace {
     const PROC_MACRO: &'static str = "proc-macro";
+    const METADATA: &'static str = "metadata";
+    const PORT: &'static str = "port";
+    const OWNS: &'static str = "owns";
     const PATH: &'static str = "path";
 
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
@@ -66,6 +69,7 @@ impl Workspace {
             features: Workspace::features(table),
             dependencies: Workspace::dependencies(table),
             built: Workspace::built(table),
+            claims: Workspace::claims(table),
             expands_with: Workspace::local(table, Requires::Dependencies),
             unopted: Workspace::unopted(tree, Read { directory: &directory, named }, table),
             declared: Workspace::declared(&directory, table),
@@ -76,6 +80,26 @@ impl Workspace {
 
     fn string<'value>(value: Value<'value, '_>, key: &str) -> Option<&'value str> {
         value.table().and_then(|table| table.get(key)).and_then(Value::text)
+    }
+
+    fn claims(table: Table<'_, '_>) -> Vec<Claim> {
+        let package = table.get("package").and_then(Value::table);
+        let metadata = package.and_then(|inner| inner.get(Workspace::METADATA)).and_then(Value::table);
+        let declared = metadata.and_then(|inner| inner.get(Workspace::PORT)).and_then(Value::table);
+        let owned = declared.and_then(|port| port.get(Workspace::OWNS)).and_then(Value::table);
+        owned.map_or_default(|owns| {
+            owns.keys()
+                .into_iter()
+                .filter_map(|key| {
+                    let claimed = Claimed::VARIANTS.iter().find(|kind| <&str>::from(**kind) == key.name())?;
+                    let listed = owns.get(key.name()).and_then(Value::array)?;
+                    let line = key.line();
+                    let texts = listed.into_iter().filter_map(Value::text);
+                    Some(texts.map(|name| Claim { claimed: *claimed, name: name.to_owned(), line }).collect::<Vec<_>>())
+                })
+                .flatten()
+                .collect()
+        })
     }
 
     fn built(table: Table<'_, '_>) -> Built {

@@ -5,6 +5,13 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[package.metadata.port]
+shared = ["proc-macro2", "syn"]
+
+[package.metadata.port.owns]
+crates = ["quote"]
+protocols = ["std::fs", "std::env::var_os"]
+
 [lib]
 test = false
 doctest = false

@@ -5,6 +5,17 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[package.metadata.port.owns]
+protocols = [
+    "std::io::stdin",
+    "std::io::stdout",
+    "std::io::stderr",
+    "std::env::args_os",
+    "std::env::var_os",
+    "std::env::vars_os",
+    "std::env::temp_dir",
+]
+
 [lib]
 test = false
 doctest = false

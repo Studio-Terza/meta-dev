@@ -3,7 +3,7 @@ use expand::machine::Keyed;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
-use expand::port::{Declared, Op, Real, Request, Resource};
+use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
@@ -42,6 +42,11 @@ pub fn derive_resource(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Real)]
 pub fn derive_real(input: TokenStream) -> TokenStream {
     Input::<Real>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Protocol, attributes(protocol))]
+pub fn derive_protocol(input: TokenStream) -> TokenStream {
+    Input::<Protocol>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Request, attributes(request))]

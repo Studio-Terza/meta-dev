@@ -494,6 +494,7 @@ name = "github-ports"
 version = "0.1.0"
 dependencies = [
  "newtype",
+ "port-core",
  "proptest",
  "strum",
  "thiserror",

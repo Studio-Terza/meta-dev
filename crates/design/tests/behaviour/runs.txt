@@ -27,6 +27,8 @@ workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators,
 workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+only ports start processes:
+workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
@@ -71,6 +73,8 @@ workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators,
 workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+only ports start processes:
+workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears

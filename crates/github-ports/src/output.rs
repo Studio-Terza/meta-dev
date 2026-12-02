@@ -1,6 +1,7 @@
 use std::fmt;
 
 use newtype::{Arbitrary, Checked, Newtype};
+use port_core::Protocol;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unassignable {
@@ -20,8 +21,9 @@ pub struct OutputName(String);
 #[newtype(checked, strategy = "[^\n]{0,24}")]
 pub struct OutputValue(String);
 
-#[derive(Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Protocol, Clone, Debug, PartialEq, Eq)]
 #[newtype(from = StepOutput::new)]
+#[protocol(name = "github-actions")]
 pub struct StepOutput {
     name: OutputName,
     value: OutputValue,

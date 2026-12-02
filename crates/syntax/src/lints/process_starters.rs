@@ -42,7 +42,6 @@ struct Run {
 }
 
 impl ProcessStarters {
-    const PORTS: &'static str = "ports";
     const PROCESS: &'static str = "process";
     const COMMAND: &'static str = "Command";
     const NEW: &'static str = "new";
@@ -144,9 +143,8 @@ impl Run {
 }
 
 impl Hooks for ProcessStarters {
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let named = (module.ident == ProcessStarters::PORTS).then_some(Ported::Module);
-        let ported = named.or(self.current().and_then(|enclosing| enclosing.ported));
+    fn item_mod(&mut self, _: &ItemMod) -> Descent {
+        let ported = self.current().and_then(|enclosing| enclosing.ported);
         self.open.push(self.modules.len());
         self.modules.push(Module { ported, ..Module::default() });
         Descent::Into
@@ -195,7 +193,7 @@ impl<'file> Lint<'file> for ProcessStarters {
             Found::at(
                 line,
                 "starts a std::process::Command",
-                "move it behind a port: a crate whose name ends in ports, or a module named ports",
+                "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
             )
         });
         Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect())
