@@ -131,7 +131,10 @@ impl PublicSurface<'_> {
                     _ => None,
                 })
                 .collect();
-            Some(deeper).filter(|next| next.first().is_some())
+            match deeper.as_slice() {
+                [] => None,
+                [_, ..] => Some(deeper),
+            }
         });
         levels.flatten().flat_map(|scope| scope.iter().flat_map(PublicSurface::names)).collect()
     }

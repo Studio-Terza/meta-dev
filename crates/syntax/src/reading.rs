@@ -212,7 +212,10 @@ impl<'run> Reader<'run> {
         let first = Nest { items, within: inline.to_vec(), gate, reach };
         let levels = iter::successors(Some(vec![first]), |level| {
             let deeper: Vec<Nest<'_>> = level.iter().flat_map(Nest::inline).collect();
-            Some(deeper).filter(|next| next.first().is_some())
+            match deeper.as_slice() {
+                [] => None,
+                [_, ..] => Some(deeper),
+            }
         });
         levels.flatten().flat_map(|scope| scope.declared()).collect()
     }

@@ -50,7 +50,10 @@ impl<'tree> UseLeaf<'tree> {
     pub(crate) fn of_tree(root: &'tree UseTree) -> Vec<UseLeaf<'tree>> {
         let levels = iter::successors(Some(vec![Under { path: Vec::new(), tree: root }]), |level| {
             let deeper: Vec<Under<'tree>> = level.iter().flat_map(Under::deeper).collect();
-            Some(deeper).filter(|next| next.first().is_some())
+            match deeper.as_slice() {
+                [] => None,
+                [_, ..] => Some(deeper),
+            }
         });
         levels.flatten().filter_map(Under::leaf).collect()
     }
