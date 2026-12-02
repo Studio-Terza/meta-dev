@@ -24,15 +24,15 @@ Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install)) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 $ hook stop < not json
@@ -108,6 +108,32 @@ settings:
     ]
   }
 }
+
+## a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read
+$ wait --for 2m30s < 
+waited 150s; the deadline has passed
+Ok(Waited) ExitCode(unix_exit_status(0)) ""
+say waiting: 150s left
+pause 60
+pause 60
+pause 30
+$ wait --for 1h < 
+waited 3690s; the deadline has passed
+Ok(Waited) ExitCode(unix_exit_status(0)) ""
+say waiting: 3600s left
+pause 60
+say waiting: 2370s left
+pause 60
+pause 60
+$ wait --until 2020-01-01T00:00:00Z < 
+waited 0s; the deadline has passed
+Ok(Waited) ExitCode(unix_exit_status(0)) ""
+$ wait --for 1d < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+$ wait --until tomorrow < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
+$ wait --for < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -311,12 +337,13 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 
 ## owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\n\nEarlier owner words bearing on this:\no1 2026-01-01T00:00:00Z: \"Merge only when CI is green.\"\n","description":"d","subagent_type":"worker"}}}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner words bearing on this:\no1 2026-01-01T00:00:00Z: \"Merge only when CI is green.\"\n","description":"d","subagent_type":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
+Worktree: /w/wt
 
 Below are earlier messages from the owner, each headed by [uuid timestamp].
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
@@ -327,6 +354,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
+Worktree: /w/wt
 
 Below, numbered, are passages the owner wrote earlier, each with its message uuid and timestamp.
 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most 8.
@@ -359,11 +387,13 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"message":{"reason":"done","type":"shutdown_request"},"summary":"s","to":"worker"},"tool_name":"SendMessage"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.","subagent_type":"worker"},"tool_name":"Agent"}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.\nWorktree: /w/wt\nShared: /w/specs","subagent_type":"worker"},"tool_name":"Agent"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Rename the crate.
+Worktree: /w/wt
+Shared: /w/specs
 
 Below are earlier messages from the owner, each headed by [uuid timestamp].
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
@@ -371,11 +401,12 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
+Worktree: /w/wt
 
 Below are earlier messages from the owner, each headed by [uuid timestamp].
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
@@ -383,6 +414,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 in worktree /w/wt.\nWorktree: w/relative","subagent_type":"worker"},"tool_name":"Agent"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory its commands may work in, and a `Shared: /absolute/path` line for each read-only shared path it may read. Add them and spawn it again."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 
 ## a stop without its last message asks about the lead's last stored words
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -1804,5 +1838,31 @@ spec = { project = "unify", detail = 13 }
 ## local settings whose checkout is not a path are blocked when written
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}
 {"decision":"block","reason":"work/.meta/local.toml does not read as the workspace local.toml, so the hooks that read it will fail: TOML parse error at line 2, column 12\n  |\n2 | checkout = 7\n  |            ^\ninvalid type: integer `7`, expected path string\n\nFix work/.meta/local.toml until it reads."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+
+## a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt && cargo test 2>/dev/null | tail -3"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/wt/a /w/old/x"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/old/x is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt/../wt-other && git status"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: /w/wt-other is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/$HARNESS\""},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: tmp is outside your worktree /w/wt, your scratchpad and the shared paths your brief names. Work only inside them."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls ~/x $UNSET/y"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: ~/x cannot be worked out (a variable that is not set, a ~ or command output), so it may reach outside your worktree /w/wt. Write the path out absolutely."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x ~/x"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"aprose-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"agent_id":"agone-3","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only shared path."}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 

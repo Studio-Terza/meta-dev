@@ -31,6 +31,12 @@ pub(crate) trait Fact: Measure + Send {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding>;
 }
 
+pub(crate) trait Reduction {
+    const HEADLINE: &'static str;
+
+    fn findings(packages: &[Arc<Package>]) -> Vec<Finding>;
+}
+
 impl Reads {
     pub(crate) fn admits(self, source: &Source) -> Option<&Source> {
         let admitted = match self {

@@ -51,6 +51,29 @@ words = ["hook", "stop"]
 input = "not json"
 
 [[story]]
+name = "a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read"
+
+[[story.step]]
+words = ["wait", "--for", "2m30s"]
+heard = ["Said", { Paused = 60 }, { Paused = 60 }, { Paused = 30 }]
+
+[[story.step]]
+words = ["wait", "--for", "1h"]
+heard = ["Said", { Paused = 1230 }, "Said", { Paused = 60 }, { Paused = 2400 }]
+
+[[story.step]]
+words = ["wait", "--until", "2020-01-01T00:00:00Z"]
+
+[[story.step]]
+words = ["wait", "--for", "1d"]
+
+[[story.step]]
+words = ["wait", "--until", "tomorrow"]
+
+[[story.step]]
+words = ["wait", "--for"]
+
+[[story]]
 name = "a continuing stop passes at once"
 
 [[story.step]]
@@ -241,7 +264,7 @@ records = [
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
@@ -261,13 +284,17 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Rename the crate.\nWorktree: /w/wt\nShared: /w/specs","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [{ Succeeded = '{"subtype":"success","result":"[]"}' }]
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.","subagent_type":"worker"},"tool_name":"Agent"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}'
 heard = [{ Failed = '{"subtype":"error_during_execution","is_error":true,"result":"refused"}' }]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 in worktree /w/wt.\nWorktree: w/relative","subagent_type":"worker"},"tool_name":"Agent"}'
 
 [[story]]
 name = "a stop without its last message asks about the lead's last stored words"
@@ -1662,3 +1689,52 @@ local = "queue = \"placed/queue.toml\"\ncheckout = 7\n"
 [[story.step]]
 words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}'
+
+[[story]]
+name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
+agents = [
+  { file = "agent-abounded-1.jsonl", text = """{"type":"user","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
+{"type":"user","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\">\\nNext PR.\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>"}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Worktree: /w/tool"}]}}
+not json
+""" },
+  { file = "agent-aprose-2.jsonl", text = """{"type":"user","message":{"role":"user","content":"Worktree /w/wt, branch a/b."}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt && cargo test 2>/dev/null | tail -3"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/wt/a /w/old/x"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd /w/wt/../wt-other && git status"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c \"ls $HOME/$HARNESS\""},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls ~/x $UNSET/y"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x ~/x"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aprose-2","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"agone-3","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}'

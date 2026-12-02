@@ -46,10 +46,6 @@ impl Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 
-    pub(crate) fn first(&self) -> Option<&Finding> {
-        self.0.first()
-    }
-
     pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Told> {
         let rank = |finding: &Finding| headlines.iter().position(|headline| *headline == finding.headline);
         self.0.sort_by(|earlier, later| {

@@ -1,6 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 pub mod bare;
+pub mod bound;
 pub mod detail;
 pub mod git;
 pub mod lines;
@@ -10,6 +11,7 @@ pub mod prose;
 pub mod report;
 pub mod repository;
 pub mod shell;
+pub mod span;
 pub mod spec_line;
 pub mod test_log;
 mod unlexed;
