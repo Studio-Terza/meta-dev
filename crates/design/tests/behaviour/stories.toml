@@ -986,6 +986,60 @@ ruling = { asked = "4c371128", ruled = "f6484f7e" }
 ]
 
 [[story]]
+name = 'a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused'
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":1,"databaseId":10}]' },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":3,"databaseId":10}]' },
+  { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"cancelled"}]}' },
+  { Succeeded = '{"jobs":[{"name":"mutants","conclusion":"failure"},{"name":"mutants-plan","conclusion":"success"}]}' },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"attempt":2,"databaseId":9}]' },
+  { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure"},{"name":"lint","conclusion":"cancelled"}]}' },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Failed = "" },
+]
+
+[[story]]
 name = 'shell that is not plain is refused, as is a deletion run through another command or on arguments that are not literal; a plain one passes to the harness'
 
 [[story.step]]
