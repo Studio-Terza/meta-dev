@@ -1,6 +1,5 @@
 use std::ffi::{OsStr, OsString};
 use std::iter;
-use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -9,6 +8,7 @@ use console_ports::Inherited;
 use design::{Lint, Root, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
+use newtype::{Arbitrary, Display, Newtype, Wrapping};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
@@ -81,21 +81,38 @@ const DEFAULT_SECONDS: u64 = 5;
 
 #[derive(Clone, Debug)]
 struct Input {
-    file: &'static str,
-    manifest: Vec<u8>,
-    source: Vec<u8>,
+    file: Named,
+    manifest: Bytes,
+    source: Bytes,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 struct Run {
     verdict: Verdict,
-    err: Vec<u8>,
+    err: Bytes,
+}
+
+#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+struct Named(&'static str);
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+struct Source(String);
+
+#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
+struct Byte(u8);
+
+#[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
+enum Damage {
+    Kept,
+    Cut,
+    Flipped,
+    Inserted,
 }
 
 struct Syntax;
 
 trait Rule {
-    fn strategy() -> BoxedStrategy<String>;
+    fn strategy() -> BoxedStrategy<Source>;
 }
 
 struct Name;
@@ -125,32 +142,37 @@ fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Faile
 }
 
 impl Input {
-    fn sourced(file: &'static str, text: String) -> Input {
-        Input { file, manifest: MANIFEST.as_bytes().to_vec(), source: text.into_bytes() }
+    fn sourced(file: Named, text: &Source) -> Input {
+        Input { file, manifest: Bytes::from(MANIFEST), source: Bytes::from(text) }
     }
 
     fn all() -> BoxedStrategy<Input> {
-        let files = select(FILES.to_vec());
+        let files = select(FILES.to_vec()).prop_map(Named);
+        let blank = Source::new(String::new());
+        let unwritten = blank.clone();
+        let bare = blank.clone();
         prop_oneof![
             (files.clone(), vec(any::<u8>(), 0..BYTES))
-                .prop_map(|(file, source)| Input { source, ..Input::sourced(file, String::new()) }),
-            vec(any::<u8>(), 0..BYTES)
-                .prop_map(|manifest| Input { manifest, ..Input::sourced("src/lib.rs", String::new()) }),
-            (files.clone(), File::strategy(), any::<Index>(), any::<u8>(), 0..4_u8).prop_map(
-                |(file, text, place, byte, kind)| Input {
-                    source: Syntax::damaged(text.as_bytes(), place, byte, kind),
-                    ..Input::sourced(file, String::new())
+                .prop_map(move |(file, source)| Input { source: Bytes::new(source), ..Input::sourced(file, &blank) }),
+            vec(any::<u8>(), 0..BYTES).prop_map(move |manifest| Input {
+                manifest: Bytes::new(manifest),
+                ..Input::sourced(Named(FILES[0]), &unwritten)
+            }),
+            (files.clone(), File::strategy(), any::<Index>(), any::<Byte>(), any::<Damage>()).prop_map(
+                move |(file, text, place, byte, damage)| Input {
+                    source: Syntax::damaged(&text, place, byte, damage),
+                    ..Input::sourced(file, &bare)
                 }
             ),
             (files.clone(), select(SHELLS.to_vec()), 1..DEEPEST, Expression::strategy()).prop_map(
                 |(file, [open, close], depth, core)| Input::sourced(
                     file,
-                    format!("fn deep() {{ {}{core}{} }}", open.repeat(depth), close.repeat(depth))
+                    &Source(format!("fn deep() {{ {}{core}{} }}", open.repeat(depth), close.repeat(depth)))
                 )
             ),
             (files, select(LINKS.to_vec()), 1..LONGEST).prop_map(|(file, link, length)| Input::sourced(
                 file,
-                format!("fn long() {{ x{} }}", link.repeat(length))
+                &Source(format!("fn long() {{ x{} }}", link.repeat(length)))
             )),
         ]
         .boxed()
@@ -158,58 +180,74 @@ impl Input {
 
     fn placed(&self) -> Result<TempDir, FileFailure> {
         let root = TempDir::new()?;
-        let source = root.path().join(self.file);
+        let source = root.path().join(self.file.0);
         source.parent().map(|directory| Disk.create_directories(directory)).transpose()?;
-        Disk.write(&root.path().join(MANIFEST_FILE), Bytes::new(self.manifest.clone()))?;
-        Disk.write(&source, Bytes::new(self.source.clone()))?;
+        Disk.write(&root.path().join(MANIFEST_FILE), self.manifest.clone())?;
+        Disk.write(&source, self.source.clone())?;
         Ok(root)
     }
 
-    fn run(root: &Path) -> Run {
+    fn run(root: &Root) -> Run {
         let mut err = Vec::new();
         let named = [Argument::new(OsString::from(ROOT))];
-        let verdict = Lint::from_args(&named).verdict(&Disk, &Root::new(root.to_path_buf()), &mut Vec::new(), &mut err);
-        Run { verdict, err }
+        let verdict = Lint::from_args(&named).verdict(&Disk, root, &mut Vec::new(), &mut err);
+        Run { verdict, err: Bytes::new(err) }
     }
 
     fn checked(self) -> Result<Run, TestCaseError> {
-        let root = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
-        let run = Input::run(root.path());
-        prop_assert_eq!(&run, &Input::run(root.path()), "two runs of the runner disagreed");
+        let placed = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
+        let root = Root::new(placed.path().to_path_buf());
+        let run = Input::run(&root);
+        prop_assert_eq!(&run, &Input::run(&root), "two runs of the runner disagreed");
         prop_assert_eq!(
-            run.err.is_empty(),
+            run.err.inner().is_empty(),
             run.verdict == Verdict::Clean,
             "a run explains itself exactly when it fails: {}",
-            run.err.escape_ascii()
+            run.err.inner().escape_ascii()
         );
         Ok(run)
     }
 }
 
 impl Syntax {
-    fn pick(table: &'static [&'static str]) -> BoxedStrategy<String> {
-        select(table).prop_map(str::to_owned).boxed()
+    fn pick(table: &'static [&'static str]) -> BoxedStrategy<Source> {
+        select(table).prop_map(|picked| Source(String::from(picked))).boxed()
     }
 
-    fn list(each: BoxedStrategy<String>) -> BoxedStrategy<String> {
-        vec(each, 0..LISTED).prop_map(|parts| parts.join(", ")).boxed()
+    fn list(each: BoxedStrategy<Source>) -> BoxedStrategy<Source> {
+        vec(each, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Comma)).boxed()
+    }
+
+    fn joined(parts: &[Source], between: Between) -> Source {
+        let spelled: &'static str = between.into();
+        Source(parts.iter().map(|part| part.0.as_str()).collect::<Vec<&str>>().join(spelled))
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+enum Between {
+    #[strum(serialize = ", ")]
+    Comma,
+    #[strum(serialize = " ")]
+    Space,
+    #[strum(serialize = "\n")]
+    Line,
+}
+
 impl Rule for Name {
-    fn strategy() -> BoxedStrategy<String> {
-        prop_oneof![Syntax::pick(&LEAVES), "[a-z_][a-z0-9_]{0,8}x"].boxed()
+    fn strategy() -> BoxedStrategy<Source> {
+        prop_oneof![Syntax::pick(&LEAVES), "[a-z_][a-z0-9_]{0,8}x".prop_map(Source)].boxed()
     }
 }
 
 impl Rule for Ty {
-    fn strategy() -> BoxedStrategy<String> {
+    fn strategy() -> BoxedStrategy<Source> {
         Syntax::pick(&TYPES)
             .prop_recursive(4, 48, 4, |inner| {
                 prop_oneof![
-                    inner.clone().prop_map(|ty| format!("Vec<{ty}>")),
-                    inner.clone().prop_map(|ty| format!("&mut {ty}")),
-                    Syntax::list(inner).prop_map(|tys| format!("({tys})"))
+                    inner.clone().prop_map(|ty| Source(format!("Vec<{ty}>"))),
+                    inner.clone().prop_map(|ty| Source(format!("&mut {ty}"))),
+                    Syntax::list(inner).prop_map(|tys| Source(format!("({tys})")))
                 ]
             })
             .boxed()
@@ -217,20 +255,22 @@ impl Rule for Ty {
 }
 
 impl Rule for Expression {
-    fn strategy() -> BoxedStrategy<String> {
+    fn strategy() -> BoxedStrategy<Source> {
         Name::strategy()
             .prop_recursive(4, 48, 4, |inner| {
                 prop_oneof![
-                    (Name::strategy(), Syntax::list(inner.clone())).prop_map(|(name, args)| format!("{name}({args})")),
-                    (inner.clone(), Name::strategy()).prop_map(|(on, name)| format!("{on}.{name}()")),
+                    (Name::strategy(), Syntax::list(inner.clone()))
+                        .prop_map(|(name, args)| Source(format!("{name}({args})"))),
+                    (inner.clone(), Name::strategy()).prop_map(|(on, name)| Source(format!("{on}.{name}()"))),
                     (inner.clone(), inner.clone())
-                        .prop_map(|(test, then)| format!("if {test} {{ {then} }} else {{ 0 }}")),
+                        .prop_map(|(test, then)| Source(format!("if {test} {{ {then} }} else {{ 0 }}"))),
                     (inner.clone(), inner.clone())
-                        .prop_map(|(on, arm)| format!("match {on} {{ Some(v) if v => {arm}, _ => 0 }}")),
-                    (inner.clone(), inner.clone()).prop_map(|(over, body)| format!("for i in {over} {{ {body}; }}")),
-                    inner.clone().prop_map(|value| format!("|v: u8| {{ let y = {value}; y }}")),
-                    inner.clone().prop_map(|value| format!("unsafe {{ {value}? }}")),
-                    Syntax::list(inner).prop_map(|args| format!("vec![{args}]")),
+                        .prop_map(|(on, arm)| Source(format!("match {on} {{ Some(v) if v => {arm}, _ => 0 }}"))),
+                    (inner.clone(), inner.clone())
+                        .prop_map(|(over, body)| Source(format!("for i in {over} {{ {body}; }}"))),
+                    inner.clone().prop_map(|value| Source(format!("|v: u8| {{ let y = {value}; y }}"))),
+                    inner.clone().prop_map(|value| Source(format!("unsafe {{ {value}? }}"))),
+                    Syntax::list(inner).prop_map(|args| Source(format!("vec![{args}]"))),
                 ]
             })
             .boxed()
@@ -238,43 +278,49 @@ impl Rule for Expression {
 }
 
 impl Rule for Function {
-    fn strategy() -> BoxedStrategy<String> {
+    fn strategy() -> BoxedStrategy<Source> {
         let statement = prop_oneof![
-            Expression::strategy().prop_map(|value| format!("{value};")),
-            (Name::strategy(), Expression::strategy()).prop_map(|(name, value)| format!("let {name} = {value};")),
+            Expression::strategy().prop_map(|value| Source(format!("{value};"))),
+            (Name::strategy(), Expression::strategy())
+                .prop_map(|(name, value)| Source(format!("let {name} = {value};"))),
         ];
-        let statements = vec(statement, 0..LISTED).prop_map(|parts| parts.join(" "));
+        let statements = vec(statement, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Space));
         let picked = (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY));
         (picked, Name::strategy(), Ty::strategy(), Ty::strategy(), statements)
             .prop_map(|((attribute, vis), name, taken, given, body)| {
-                format!("{attribute} {vis}fn {name}<'a>(a: {taken}) -> {given} {{ {body} }}")
+                Source(format!("{attribute} {vis}fn {name}<'a>(a: {taken}) -> {given} {{ {body} }}"))
             })
             .boxed()
     }
 }
 
 impl Rule for Item {
-    fn strategy() -> BoxedStrategy<String> {
+    fn strategy() -> BoxedStrategy<Source> {
         let declaration = prop_oneof![
             (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), Name::strategy(), Ty::strategy()).prop_map(
-                |(attribute, vis, name, ty)| format!("{attribute} {vis}struct {name}<'a> {{ {vis}field: {ty} }}")
+                |(attribute, vis, name, ty)| Source(format!(
+                    "{attribute} {vis}struct {name}<'a> {{ {vis}field: {ty} }}"
+                ))
             ),
-            (Name::strategy(), Name::strategy(), Ty::strategy())
-                .prop_map(|(name, variant, ty)| format!("enum {name} {{ {variant}({ty}), Other {{ a: u8 }}, Unit }}")),
+            (Name::strategy(), Name::strategy(), Ty::strategy()).prop_map(|(name, variant, ty)| Source(format!(
+                "enum {name} {{ {variant}({ty}), Other {{ a: u8 }}, Unit }}"
+            ))),
             (Name::strategy(), Ty::strategy(), Expression::strategy())
-                .prop_map(|(name, ty, value)| format!("pub const {name}: {ty} = {value};")),
+                .prop_map(|(name, ty, value)| Source(format!("pub const {name}: {ty} = {value};"))),
         ];
         prop_oneof![Function::strategy(), declaration, Syntax::pick(&FLAT)]
             .prop_recursive(4, 48, 4, |inner| {
-                let items = vec(inner, 0..LISTED).prop_map(|parts| parts.join("\n"));
-                let members = vec(Function::strategy(), 0..LISTED).prop_map(|parts| parts.join("\n"));
+                let items = vec(inner, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Line));
+                let members =
+                    vec(Function::strategy(), 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Line));
                 prop_oneof![
-                    (Name::strategy(), items.clone()).prop_map(|(name, body)| format!("mod {name} {{ {body} }}")),
-                    items.prop_map(|body| format!("#[cfg(test)] mod tests {{ use super::*; {body} }}")),
+                    (Name::strategy(), items.clone())
+                        .prop_map(|(name, body)| Source(format!("mod {name} {{ {body} }}"))),
+                    items.prop_map(|body| Source(format!("#[cfg(test)] mod tests {{ use super::*; {body} }}"))),
                     (Name::strategy(), Name::strategy(), members.clone())
-                        .prop_map(|(ty, tr, body)| format!("impl {tr} for {ty} {{ {body} }}")),
+                        .prop_map(|(ty, tr, body)| Source(format!("impl {tr} for {ty} {{ {body} }}"))),
                     (Name::strategy(), members)
-                        .prop_map(|(name, body)| format!("pub trait {name}: Sized {{ {body} }}")),
+                        .prop_map(|(name, body)| Source(format!("pub trait {name}: Sized {{ {body} }}"))),
                 ]
             })
             .boxed()
@@ -282,23 +328,24 @@ impl Rule for Item {
 }
 
 impl Rule for File {
-    fn strategy() -> BoxedStrategy<String> {
-        vec(Item::strategy(), 0..ITEMS).prop_map(|items| items.join("\n")).boxed()
+    fn strategy() -> BoxedStrategy<Source> {
+        vec(Item::strategy(), 0..ITEMS).prop_map(|items| Syntax::joined(&items, Between::Line)).boxed()
     }
 }
 
 impl Syntax {
-    fn damaged(bytes: &[u8], place: Index, byte: u8, kind: u8) -> Vec<u8> {
+    fn damaged(text: &Source, place: Index, byte: Byte, damage: Damage) -> Bytes {
+        let bytes = text.0.as_bytes();
         let at = place.index(bytes.len().saturating_add(1));
         let kept = bytes.iter().take(at).copied();
-        match kind {
-            0 => bytes.to_vec(),
-            1 => kept.collect(),
-            2 => kept
-                .chain(bytes.get(at).map(|found| found ^ (byte | 1)))
+        Bytes::new(match damage {
+            Damage::Kept => bytes.to_vec(),
+            Damage::Cut => kept.collect(),
+            Damage::Flipped => kept
+                .chain(bytes.get(at).map(|found| found ^ (byte.0 | 1)))
                 .chain(bytes.iter().skip(at.saturating_add(1)).copied())
                 .collect(),
-            _ => kept.chain([byte]).chain(bytes.iter().skip(at).copied()).collect(),
-        }
+            Damage::Inserted => kept.chain([byte.0]).chain(bytes.iter().skip(at).copied()).collect(),
+        })
     }
 }
