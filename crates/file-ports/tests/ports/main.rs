@@ -5,9 +5,10 @@ use std::path::Path;
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
-use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Offset, Size, Stamp, Stamps, Text};
+use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Memory, Offset, Size, Stamp, Stamps, Text};
 use invariants::Ignoring;
 use newtype::Wrapping;
+use timer_ports::Wall;
 
 use ignored::Ignored;
 
@@ -80,9 +81,30 @@ impl Checks {
 }
 
 #[test]
-fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<ExitCode, Failed> {
+fn disk_and_memory_keep_the_contract_and_answer_path_by_path() -> Result<ExitCode, Failed> {
     let disk = tempfile::tempdir()?;
-    Checks::kept(&Disk, disk.path())
+    Passed::all([
+        Checks::kept(&Disk, disk.path()),
+        Checks::kept(&Memory::default(), Path::new("/scratch")),
+        Checks::kept(&Memory::default(), Path::new("scratch")),
+    ])
+}
+
+#[test]
+fn memory_touches_a_held_path_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+    let memory = Memory::default();
+    let written = memory.write(Path::new("stamped.txt"), Bytes::from("now")).map(|_filed| Wall::now())?;
+    let born = memory.stamps(Path::new("stamped.txt"))?.dated(Stamp::Born);
+    let touched = memory.touch(Path::new("stamped.txt"), Wall::new(WRITTEN_AFTER))?;
+    let absent = memory.touch(Path::new("absent.txt"), Wall::new(WRITTEN_AFTER));
+    Passed::all([
+        Passed::when(born.into_inner() <= written.into_inner()),
+        Passed::equal(&touched, &memory.stamps(Path::new("stamped.txt"))?),
+        Passed::equal(&touched.dated(Stamp::Touched), &Wall::new(WRITTEN_AFTER)),
+        Passed::equal(&touched.dated(Stamp::Born), &born),
+        Passed::when(matches!(absent, Err(FileFailure::Missing(_)))),
+        Passed::when(matches!(memory.stamps(Path::new("absent.txt")), Err(FileFailure::Missing(_)))),
+    ])
 }
 
 #[test]
@@ -160,11 +182,14 @@ impl Tails {
 }
 
 #[test]
-fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
+fn read_from_returns_the_bytes_after_the_offset_alike_on_disk_and_in_memory() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
+    let memory = Memory::default();
     let offsets = (0..16).map(Offset::try_new).collect::<Result<Vec<Offset>, _>>()?;
-    let tails: Vec<Option<Bytes>> = offsets.into_iter().map(|at| Tails::of(&Disk, scratch.path(), at)).collect();
-    let wanted: Vec<Option<Bytes>> =
-        (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
+    let read = |at| [Tails::of(&Disk, scratch.path(), at), Tails::of(&memory, Path::new(""), at)];
+    let tails: Vec<[Option<Bytes>; 2]> = offsets.into_iter().map(read).collect();
+    let wanted: Vec<[Option<Bytes>; 2]> = (0..16_usize)
+        .map(|at| [(); 2].map(|()| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))))
+        .collect();
     Passed::equal(&tails, &wanted)
 }

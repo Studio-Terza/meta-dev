@@ -15,10 +15,11 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
-    HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes,
-    NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests,
-    PublicSurface, RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TraitBoundParams, TypeShape, VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, DiskFacts, EdgeFacts, ExpressionFlow,
+    ForeignFacts, HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters,
+    PublicApiTests, PublicSurface, RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestsOffDisk,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -274,6 +275,7 @@ nodes!(walker {
         port_model: PortModel<'file> => ForeignFacts,
         one_edge: OneEdge<'file> => EdgeFacts,
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
+        tests_off_disk: TestsOffDisk => DiskFacts,
         test_budget: TestBudget => Budget,
     ]
 });

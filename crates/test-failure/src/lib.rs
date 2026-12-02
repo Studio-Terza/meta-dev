@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use std::sync::OnceLock;
 
 use console_ports::Inherited;
+use file_ports::{Bytes, Files, Memory};
 use json_ports::Decode;
 use toml_ports::Toml;
 
@@ -27,6 +28,9 @@ pub struct Golden(PathBuf);
 
 #[derive(Debug)]
 pub struct Cases;
+
+#[derive(Debug)]
+pub struct Fixture;
 
 #[derive(Debug)]
 struct Machine {
@@ -87,6 +91,27 @@ impl Cases {
     pub fn read<Read: Decode>(path: &Path) -> Result<Read, Failed> {
         let text = fs::read_to_string(path)?;
         Ok(Toml::read(Machine::read().unleaked(path, &text)?)?)
+    }
+}
+
+impl Fixture {
+    pub fn tree(root: &Path) -> Result<Memory, Failed> {
+        let memory = Memory::default();
+        memory.create_directories(root)?;
+        Fixture::copied(memory, root)
+    }
+
+    fn copied(seeded: Memory, directory: &Path) -> Result<Memory, Failed> {
+        fs::read_dir(directory)?.try_fold(seeded, |memory, entry| {
+            let path = entry?.path();
+            if fs::metadata(&path)?.is_dir() {
+                memory.create_directories(&path)?;
+                Fixture::copied(memory, &path)
+            } else {
+                memory.write(&path, Bytes::new(fs::read(&path)?))?;
+                Ok(memory)
+            }
+        })
     }
 }
 

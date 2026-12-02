@@ -1,0 +1,18 @@
+# Each case runs the ci binary in this crate's directory, reading only the files checked in beside it,
+# so its real disk, clock and shell are wired; it expects the exit code and the start of standard
+# output and error, the timed program's own printing first.
+
+[[case]]
+arguments = ["timed", "tests/limits.toml", "lint", "sh", "-c", "printf 'printed by the timed program\n'"]
+code = 0
+out = "printed by the timed program\nlint: within warn 1 s and block 1 s, took 0."
+
+[[case]]
+arguments = ["timed", "tests/limits.toml", "lint", "absent-program"]
+code = 1
+err = "cannot start absent-program: No such file or directory"
+
+[[case]]
+arguments = ["timed", "tests/absent.toml", "lint", "true"]
+code = 1
+err = "cannot read tests/absent.toml: No such file or directory"

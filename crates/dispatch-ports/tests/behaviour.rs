@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
+use dispatch_ports::{Call, DispatchFailure, Printed, Ran, Scripted, Shell, SystemShell, shell_ops};
 use port_core::{Calls, Run};
 use serde::Deserialize;
-use test_failure::{Cases, Failed, Golden};
+use test_failure::{Cases, Failed, Golden, Passed};
 use timer_ports::{Deadline, Timeout, Wall};
 
 #[derive(Debug, Deserialize)]
@@ -62,4 +62,24 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
     assert_eq!(counted, [Calls::new(1); 2]);
     Golden::at(manifest, "tests/ran.txt").checked(&shown)
+}
+
+#[test]
+fn a_scripted_shell_answers_each_program_its_script_names_and_cannot_start_any_other() -> Result<ExitCode, Failed> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let cases: Fixture = Cases::read(&manifest.join("tests/calls.toml"))?;
+    let first = cases.call.first().ok_or("no calls")?;
+    let answer = Ran::Succeeded(Printed::new(first.arguments.concat()));
+    let script: Scripted = [(first.program.clone(), answer.clone())].into_iter().collect();
+    let run = Run::root();
+    let unstarted = |failure: DispatchFailure| matches!(failure, DispatchFailure::Spawn(_));
+    let answered: Vec<Result<Ran, bool>> = {
+        let shell = run.port(script);
+        let calls: Vec<Call> = cases.call.iter().map(|spoken| spoken.call(Wall::now())).collect();
+        let alone = calls.iter().map(|call| shell.ran(call).map_err(unstarted));
+        shell.fanned(&calls).into_iter().map(|ran| ran.map_err(unstarted)).chain(alone).collect()
+    };
+    let scripted = cases.call.iter().map(|spoken| (spoken.program == first.program).then(|| answer.clone()));
+    let wanted: Vec<Result<Ran, bool>> = scripted.map(|ran| ran.ok_or(true)).collect();
+    Passed::equal(&answered, &[wanted.clone(), wanted].concat())
 }
