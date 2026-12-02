@@ -19,7 +19,7 @@ spec line "spec: tools-retirement#D1, tools-retirement#D2": Some(["tools-retirem
 spec line "spec: none": Some([])
 spec line "spec: owner 4c371128": Some([])
 spec line "repair: main": None
-spec line "Spec: a#D1": None
+spec line "Spec: a#D1": Some(["a#D1"])
 spec line "the spec: a#D1": None
 spec line "spec:a#D1": None
 spec line "": None

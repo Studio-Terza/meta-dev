@@ -1,3 +1,4 @@
+use expand::machine::Keyed;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Serializing, Spelled,
 };
@@ -6,6 +7,11 @@ use expand::provenance::{Foreign, Ours};
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
 use proc_macro::TokenStream;
+
+#[proc_macro_derive(Keyed, attributes(keyed))]
+pub fn derive_keyed(input: TokenStream) -> TokenStream {
+    Input::<Keyed>::derived(input.into()).into()
+}
 
 #[proc_macro_derive(Ours)]
 pub fn derive_ours(input: TokenStream) -> TokenStream {

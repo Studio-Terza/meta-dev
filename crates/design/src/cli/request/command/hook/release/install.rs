@@ -8,7 +8,7 @@ use timer_ports::Timeout;
 
 use super::super::super::Ground;
 use super::super::super::crew::{Asked, Cut, Tape};
-use crate::cli::request::{InstallStep, Item, Kept};
+use crate::cli::request::{InstallStep, Kept, Queue};
 use newtype::Wrapping;
 
 #[derive(Clone, Copy, Debug)]
@@ -95,8 +95,7 @@ impl Installing {
             .ok_or(Unmade { step, said: said.filter(|text| !text.is_empty()) }))
     }
 
-    pub fn item(self, unmade: &Unmade) -> Item {
-        let pull = self.pull;
-        Item::uninstalled(pull, unmade.step, unmade.said.clone())
+    pub fn queued(self, queue: Queue, unmade: &Unmade) -> Queue {
+        queue.uninstalled(self.pull, unmade.step, unmade.said.clone())
     }
 }

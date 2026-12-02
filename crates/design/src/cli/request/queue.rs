@@ -1,6 +1,6 @@
+use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroU32;
-use std::ops::Not;
 use std::path::{Path, PathBuf};
 
 use design_messages::{CheckName, PullNumber};
@@ -9,24 +9,49 @@ use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::lines::Lines;
 use grammar::spec_line::SpecLine;
+use machine::{Absent, Edge, Holds, Keyed, Place};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
 
-#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Keyed, Ours, PartialEq, Eq)]
+#[keyed(list = "item")]
 pub struct Queue {
-    #[serde(default, rename = "item", skip_serializing_if = "Vec::is_empty")]
-    items: Vec<Item>,
+    #[keyed(tag = "spec")]
+    specs: BTreeMap<Detail, Awaited>,
+    #[keyed(tag = "pull")]
+    pulls: BTreeMap<PullNumber, Watched>,
+    #[keyed(tag = "escalation")]
+    escalations: BTreeMap<Raised, Escalated>,
+    #[keyed(tag = "worktree")]
+    worktrees: BTreeMap<WorkDirectory, Kept>,
+    #[keyed(tag = "ruling")]
+    rulings: BTreeMap<Asked, Ruling>,
+    #[keyed(tag = "uninstalled")]
+    uninstalled: BTreeMap<PullNumber, Uninstalled>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Item {
-    Spec(Detail),
-    Pull(PullNumber),
-    Escalation(Escalated),
-    Worktree(Kept),
-    Ruling(Ruling),
-    Uninstalled(Uninstalled),
+#[serde(transparent)]
+pub struct Awaited(Detail);
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct Watched(PullNumber);
+
+#[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Raised {
+    at: Option<Target>,
+    cause: Cause,
+    from: WorkDirectory,
 }
+
+#[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Asked {
+    asked: MessageRef,
+    ruled: Option<MessageRef>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Cleared;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Uninstalled {
@@ -39,16 +64,16 @@ pub struct Uninstalled {
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Complaint(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct WorkDirectory(PathBuf);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BranchName(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Segment(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,14 +96,14 @@ pub struct Escalated {
     from: WorkDirectory,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub enum Target {
     Pull(PullNumber),
     Branch(BranchName),
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub enum Cause {
     Blocked,
@@ -88,7 +113,7 @@ pub enum Cause {
     Unread(UnreadStep),
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub enum Blocker {
     Design(Function),
@@ -96,17 +121,17 @@ pub enum Blocker {
     Infrastructure,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(transparent)]
 pub struct Function(Vec<Segment>);
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Detail {
     project: Project,
     detail: DetailNumber,
 }
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Project(String);
 
@@ -114,7 +139,9 @@ pub struct Project(String);
 #[error("a project is named in lowercase letters, digits and hyphens")]
 pub struct Unprojected;
 
-#[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
+)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub enum UnreadStep {
@@ -164,7 +191,7 @@ pub struct Ruling {
     ruled: Option<MessageRef>,
 }
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct MessageRef(String);
 
@@ -200,7 +227,7 @@ pub trait Named {
 
 #[derive(Debug)]
 pub struct Shown<'shown, N: Named> {
-    item: &'shown Item,
+    queue: &'shown Queue,
     landed: &'shown [Landed],
     named: &'shown N,
 }
@@ -209,81 +236,225 @@ pub struct Shown<'shown, N: Named> {
 struct Closed;
 
 impl Queue {
-    pub fn items(&self) -> &[Item] {
-        &self.items
+    pub fn open(&self) -> Option<&Queue> {
+        Some(self).filter(|queue| **queue != Queue::default())
     }
 
     #[must_use]
-    pub fn with(self, item: Item) -> Queue {
-        Queue { items: self.items.into_iter().chain([item]).collect() }
+    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Path) -> Queue {
+        let escalated = Escalated { at, cause, from: WorkDirectory(from.to_path_buf()) };
+        self.opened(Raised::from(&escalated), escalated)
+    }
+
+    #[must_use]
+    pub fn kept(self, path: PathBuf, held: Held, merged: PullNumber) -> Queue {
+        let kept = Kept { path: WorkDirectory(path), held, merged };
+        self.opened(kept.path.clone(), kept)
+    }
+
+    #[must_use]
+    pub fn uninstalled(self, merged: PullNumber, step: InstallStep, said: Option<String>) -> Queue {
+        self.opened(merged, Uninstalled { merged, step, said: said.map(Complaint) })
     }
 
     #[must_use]
     pub fn drained(self, landed: &[Landed], kind: impl Fn(&Path) -> Kind) -> Queue {
-        Queue { items: self.items.into_iter().filter(|item| item.closed(landed, &kind).is_none()).collect() }
+        let cited = self.specs.keys().filter(|wanted| landed.iter().any(|pull| pull.merged(wanted).is_some()));
+        let watched =
+            self.pulls.keys().filter(|pull| Landed::settled(landed, |listed| listed.number == **pull).is_some());
+        let raised = self.escalations.keys().filter(|raised| raised.closed(landed, &kind).is_some());
+        let removed = self.worktrees.keys().filter(|path| kind(&path.0) == Kind::Missing);
+        let ruled = self.rulings.keys().filter(|asked| asked.ruled.is_some());
+        let closing = Closing {
+            cited: cited.cloned().collect(),
+            watched: watched.copied().collect(),
+            raised: raised.cloned().collect(),
+            removed: removed.cloned().collect(),
+            ruled: ruled.cloned().collect(),
+        };
+        closing.closed(self)
     }
 
     #[must_use]
     pub fn cleared(self, passed: &[Target]) -> Queue {
-        let open = |item: &Item| match item {
-            Item::Escalation(Escalated { at: Some(target), .. }) => passed.contains(target).not(),
-            Item::Escalation(Escalated { at: None, .. })
-            | Item::Spec(_)
-            | Item::Pull(_)
-            | Item::Worktree(_)
-            | Item::Ruling(_)
-            | Item::Uninstalled(_) => true,
-        };
-        Queue { items: self.items.into_iter().filter(open).collect() }
+        let reached = |raised: &&Raised| raised.at.as_ref().is_some_and(|target| passed.contains(target));
+        let raised: Vec<Raised> = self.escalations.keys().filter(reached).cloned().collect();
+        self.closed::<Escalated, Raised>(raised)
     }
 
     #[must_use]
     pub fn installed(self) -> Queue {
-        Queue { items: self.items.into_iter().filter(|item| matches!(item, Item::Uninstalled(_)).not()).collect() }
-    }
-}
-
-impl Item {
-    pub fn escalated(at: Option<Target>, cause: Cause, from: &Path) -> Item {
-        Item::Escalation(Escalated { at, cause, from: WorkDirectory(from.to_path_buf()) })
-    }
-
-    pub fn kept(path: PathBuf, held: Held, merged: PullNumber) -> Item {
-        Item::Worktree(Kept { path: WorkDirectory(path), held, merged })
-    }
-
-    pub fn uninstalled(merged: PullNumber, step: InstallStep, said: Option<String>) -> Item {
-        Item::Uninstalled(Uninstalled { merged, step, said: said.map(Complaint) })
+        let merged: Vec<PullNumber> = self.uninstalled.keys().copied().collect();
+        self.closed::<Uninstalled, PullNumber>(merged)
     }
 
     pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Landed], named: &'shown N) -> Shown<'shown, N> {
-        Shown { item: self, landed, named }
+        Shown { queue: self, landed, named }
     }
 
+    fn opened<S, K>(mut self, key: K, state: S) -> Queue
+    where
+        Absent: Edge<S, Next = S>,
+        S: Place<Queue, K>,
+    {
+        let _opened = self.apply::<Absent, S, K>(key, state);
+        self
+    }
+
+    fn closed<S, K>(self, keys: Vec<K>) -> Queue
+    where
+        Queue: Holds<S, K>,
+        S: Edge<Cleared, Next = Absent>,
+    {
+        keys.into_iter().fold(self, |mut queue, key| {
+            let _closed = queue.apply::<S, Cleared, K>(key, Cleared);
+            queue
+        })
+    }
+}
+
+#[derive(Debug)]
+struct Closing {
+    cited: Vec<Detail>,
+    watched: Vec<PullNumber>,
+    raised: Vec<Raised>,
+    removed: Vec<WorkDirectory>,
+    ruled: Vec<Asked>,
+}
+
+impl Closing {
+    fn closed(self, queue: Queue) -> Queue {
+        let Closing { cited, watched, raised, removed, ruled } = self;
+        queue
+            .closed::<Awaited, Detail>(cited)
+            .closed::<Watched, PullNumber>(watched)
+            .closed::<Escalated, Raised>(raised)
+            .closed::<Kept, WorkDirectory>(removed)
+            .closed::<Ruling, Asked>(ruled)
+    }
+}
+
+impl Raised {
     fn closed(&self, landed: &[Landed], kind: impl Fn(&Path) -> Kind) -> Option<Closed> {
-        match self {
-            Item::Spec(cited) => landed.iter().find(|pull| pull.merged(cited).is_some()).map(|_merged| Closed),
-            Item::Pull(pull) | Item::Escalation(Escalated { at: Some(Target::Pull(pull)), .. }) => {
-                landed.iter().find(|listed| listed.number == *pull).and_then(Landed::settled)
-            }
-            Item::Escalation(Escalated { at: Some(Target::Branch(branch)), .. }) => {
-                landed.iter().find(|listed| listed.branch == branch.0).and_then(Landed::settled)
-            }
-            Item::Escalation(Escalated { at: None, from: path, .. }) | Item::Worktree(Kept { path, .. }) => {
-                (kind(&path.0) == Kind::Missing).then_some(Closed)
-            }
-            Item::Ruling(Ruling { ruled, .. }) => ruled.as_ref().map(|_ruled| Closed),
-            Item::Uninstalled(_) => None,
+        match &self.at {
+            Some(Target::Pull(pull)) => Landed::settled(landed, |listed| listed.number == *pull).map(|_| Closed),
+            Some(Target::Branch(branch)) => Landed::settled(landed, |listed| listed.branch == branch.0).map(|_| Closed),
+            None => (kind(&self.from.0) == Kind::Missing).then_some(Closed),
         }
+    }
+}
+
+impl Edge<Escalated> for Absent {
+    type Next = Escalated;
+
+    fn take(self, opened: Escalated) -> Escalated {
+        opened
+    }
+}
+
+impl Edge<Kept> for Absent {
+    type Next = Kept;
+
+    fn take(self, opened: Kept) -> Kept {
+        opened
+    }
+}
+
+impl Edge<Uninstalled> for Absent {
+    type Next = Uninstalled;
+
+    fn take(self, opened: Uninstalled) -> Uninstalled {
+        opened
+    }
+}
+
+impl Edge<Cleared> for Awaited {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl Edge<Cleared> for Watched {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl Edge<Cleared> for Escalated {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl Edge<Cleared> for Kept {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl Edge<Cleared> for Ruling {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl Edge<Cleared> for Uninstalled {
+    type Next = Absent;
+
+    fn take(self, _: Cleared) -> Absent {
+        Absent
+    }
+}
+
+impl From<&Awaited> for Detail {
+    fn from(awaited: &Awaited) -> Detail {
+        awaited.0.clone()
+    }
+}
+
+impl From<&Watched> for PullNumber {
+    fn from(watched: &Watched) -> PullNumber {
+        watched.0
+    }
+}
+
+impl From<&Escalated> for Raised {
+    fn from(escalated: &Escalated) -> Raised {
+        Raised { at: escalated.at.clone(), cause: escalated.cause.clone(), from: escalated.from.clone() }
+    }
+}
+
+impl From<&Kept> for WorkDirectory {
+    fn from(kept: &Kept) -> WorkDirectory {
+        kept.path.clone()
+    }
+}
+
+impl From<&Ruling> for Asked {
+    fn from(ruling: &Ruling) -> Asked {
+        Asked { asked: ruling.asked.clone(), ruled: ruling.ruled.clone() }
+    }
+}
+
+impl From<&Uninstalled> for PullNumber {
+    fn from(uninstalled: &Uninstalled) -> PullNumber {
+        uninstalled.merged
     }
 }
 
 impl Landed {
-    fn settled(&self) -> Option<Closed> {
-        match self.state {
-            Settled::Merged | Settled::Closed => Some(Closed),
-            Settled::Open => None,
-        }
+    fn settled(landed: &[Landed], wanted: impl Fn(&Landed) -> bool) -> Option<&Landed> {
+        landed.iter().filter(|listed| wanted(listed)).find(|listed| listed.state != Settled::Open)
     }
 
     fn merged(&self, wanted: &Detail) -> Option<Closed> {
@@ -388,51 +559,47 @@ impl fmt::Display for Target {
 
 impl<N: Named> fmt::Display for Shown<'_, N> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Shown { item, landed, named } = self;
-        match item {
-            Item::Spec(cited) => {
-                let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
-                write!(formatter, "- {cited} {line} (closes when its pull request merges)")
-            }
-            Item::Pull(pull) => {
-                write!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))
-            }
-            Item::Escalation(Escalated { at, cause, from }) => {
-                write!(formatter, "- agent outcome: {cause}")?;
-                match at {
-                    Some(Target::Pull(pull)) => write!(formatter, " on {}", Landed::titled(landed, *pull)),
-                    Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
-                    None => Ok(()),
-                }?;
-                let closes = at.as_ref().map_or_else(
-                    || format!("{} is removed", from.0.display()),
-                    |target| format!("a DONE on {target} passes, or it merges or closes"),
-                );
-                write!(formatter, ", from {} (closes when {closes})", from.0.display())
-            }
-            Item::Worktree(Kept { path, held, merged }) => write!(
+        let Shown { queue, landed, named } = self;
+        queue.specs.keys().try_for_each(|cited| {
+            let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
+            writeln!(formatter, "- {cited} {line} (closes when its pull request merges)")
+        })?;
+        queue.pulls.keys().try_for_each(|pull| {
+            writeln!(formatter, "- {} (closes when it merges or closes)", Landed::titled(landed, *pull))
+        })?;
+        queue.escalations.values().try_for_each(|Escalated { at, cause, from }| {
+            write!(formatter, "- agent outcome: {cause}")?;
+            match at {
+                Some(Target::Pull(pull)) => write!(formatter, " on {}", Landed::titled(landed, *pull)),
+                Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
+                None => Ok(()),
+            }?;
+            let closes = at.as_ref().map_or_else(
+                || format!("{} is removed", from.0.display()),
+                |target| format!("a DONE on {target} passes, or it merges or closes"),
+            );
+            writeln!(formatter, ", from {} (closes when {closes})", from.0.display())
+        })?;
+        queue.worktrees.values().try_for_each(|Kept { path, held, merged }| {
+            writeln!(
                 formatter,
                 "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
                 path.0.display(),
                 Landed::titled(landed, *merged)
-            ),
-            Item::Ruling(Ruling { asked, .. }) => {
-                let said = named.owner(&asked.0).map_or_else(String::new, |text| format!(": \"{text}\""));
-                write!(
-                    formatter,
-                    "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)",
-                    asked.0
-                )
-            }
-            Item::Uninstalled(Uninstalled { merged, step, said }) => {
-                let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
-                write!(
-                    formatter,
-                    "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
-                     installs)",
-                    Landed::titled(landed, *merged)
-                )
-            }
-        }
+            )
+        })?;
+        queue.rulings.keys().try_for_each(|Asked { asked, .. }| {
+            let said = named.owner(&asked.0).map_or_else(String::new, |text| format!(": \"{text}\""));
+            writeln!(formatter, "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)", asked.0)
+        })?;
+        queue.uninstalled.values().try_for_each(|Uninstalled { merged, step, said }| {
+            let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
+            writeln!(
+                formatter,
+                "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
+                 installs)",
+                Landed::titled(landed, *merged)
+            )
+        })
     }
 }
