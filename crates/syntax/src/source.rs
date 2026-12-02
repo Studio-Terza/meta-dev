@@ -2,10 +2,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use invariants::Ignoring;
-use syn::Visibility;
 
 use crate::gate::Gate;
 use crate::ignored::Ignored;
+use crate::model::Reach;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,12 +18,6 @@ pub(crate) enum Place {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ported {
     Package,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Reach {
-    Exported,
-    Internal,
 }
 
 #[derive(Debug)]
@@ -63,26 +57,6 @@ impl Location {
             (_, Some(folder)) => Location { kind: CrateKind::from(folder) },
             _ => Location { kind: fallback },
         }
-    }
-}
-
-impl Reach {
-    pub(crate) fn of(visibility: &Visibility) -> Reach {
-        match visibility {
-            Visibility::Public(_) => Reach::Exported,
-            Visibility::Restricted(_) | Visibility::Inherited => Reach::Internal,
-        }
-    }
-
-    pub(crate) fn and(self, inner: Reach) -> Reach {
-        match self {
-            Reach::Exported => inner,
-            Reach::Internal => Reach::Internal,
-        }
-    }
-
-    pub(crate) fn exported(self) -> Option<Reach> {
-        Some(self).filter(|reach| *reach == Reach::Exported)
     }
 }
 

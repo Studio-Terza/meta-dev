@@ -1,16 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use invariants::Ignoring;
-use syn::punctuated::Punctuated;
-use syn::{Attribute, Expr, ExprLit, ImplItemConst, ItemConst, ItemUse, Lit, Macro, Meta, Path, Token};
-
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::ignored::Ignored;
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
 use crate::source::{Place, Source};
-use crate::use_leaf::UseLeaf;
 use crate::workspace::{Claim, Claimed, Package};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -50,21 +45,20 @@ impl Marker {
     const PROGRAM: Marker = Marker { attribute: "request", key: "program" };
     const PROTOCOL: Marker = Marker { attribute: "protocol", key: "name" };
 
-    fn named(self, attribute: &Attribute) -> Option<Named> {
-        Some(attribute).filter(|marked| marked.path().is_ident(self.attribute))?;
-        let metas = attribute.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated);
-        metas.ignoring(Ignored::Unparsed)?.into_iter().find_map(|meta| match meta {
-            Meta::NameValue(pair) if pair.path.is_ident(self.key) => Named::of(&pair.value),
-            Meta::NameValue(_) | Meta::Path(_) | Meta::List(_) => None,
-        })
+    fn named(self, attribute: Attribute<'_>) -> Option<Named> {
+        attribute.path().single().filter(|marked| *marked == self.attribute)?;
+        attribute.assigned(self.key, Named::of)
     }
 }
 
 impl Named {
-    fn of(value: &Expr) -> Option<Named> {
-        match value {
-            Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Some(Named::Text(text.value())),
-            Expr::Path(path) => path.path.segments.last().map(|last| Named::Constant(last.ident.to_string())),
+    fn of(value: Expr<'_>) -> Option<Named> {
+        match value.kind() {
+            ExprKind::Lit(literal) => match literal.kind() {
+                LiteralKind::Text(text) => Some(Named::Text(text.value)),
+                LiteralKind::Integer(_) | LiteralKind::Flag | LiteralKind::Other => None,
+            },
+            ExprKind::Path(path) => path.names().next_back().map(|last| Named::Constant(last.text())),
             _ => None,
         }
     }
@@ -88,7 +82,7 @@ impl PortClaims {
         expanded.map_or_else(|| spelled.to_vec(), |full| full.into_iter().chain(rest.iter().cloned()).collect())
     }
 
-    fn constant(&mut self, name: String, value: &Expr) {
+    fn valued(&mut self, name: String, value: Expr<'_>) {
         let text = match Named::of(value) {
             Some(Named::Text(text)) => Some(text),
             Some(Named::Constant(_)) | None => None,
@@ -105,9 +99,7 @@ impl PortClaims {
             }
             Claimed::Programs => used.get(&Used::Program(name.to_owned())),
             Claimed::Protocols => {
-                let item = syn::parse_str::<Path>(name).ignoring(Ignored::Unparsed);
-                let wanted: Vec<String> =
-                    item.map_or_default(|path| path.segments.iter().map(|segment| segment.ident.to_string()).collect());
+                let wanted: Vec<String> = Path::parsed(name).unwrap_or_default();
                 let spelled = |seen: &&Used| matches!(seen, Used::Spelled(segments) if wanted.get(1).is_some() && segments.get(..wanted.len()) == Some(wanted.as_slice()));
                 used.get(&Used::Protocol(name.to_owned())).or_else(|| used.iter().find(spelled))
             }
@@ -121,17 +113,17 @@ impl PortClaims {
 
 #[derive::hooked]
 impl Hooks for PortClaims {
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
-        let bindings: Vec<(String, Vec<String>)> = leaves
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let bindings: Vec<(String, Vec<String>)> = item
+            .leaves()
             .iter()
             .filter_map(|leaf| {
-                let path: Vec<String> = leaf.path().iter().map(ToString::to_string).collect();
+                let path: Vec<String> = leaf.path().iter().map(|name| name.text()).collect();
                 let end = leaf.end();
-                let original = end.original?.to_string();
+                let original = end.original?.text();
                 let full =
                     if original == PortClaims::OWN { path } else { path.into_iter().chain([original]).collect() };
-                let bound = end.bound.map(ToString::to_string).filter(|name| name != PortClaims::OWN);
+                let bound = end.bound.map(Name::text).filter(|name| name != PortClaims::OWN);
                 Some((bound.or_else(|| full.last().cloned())?, full))
             })
             .collect();
@@ -140,29 +132,24 @@ impl Hooks for PortClaims {
         Descent::Over
     }
 
-    fn path(&mut self, path: &Path) -> Descent {
-        self.spelled.push(path.segments.iter().map(|segment| segment.ident.to_string()).collect());
+    fn path(&mut self, path: Path<'_>) -> Descent {
+        self.spelled.push(path.spelled());
         Descent::Into
     }
 
-    fn attribute(&mut self, attribute: &Attribute) -> Descent {
+    fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         self.programs.extend(Marker::PROGRAM.named(attribute));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
         self.used.extend(protocol.map(Used::Protocol));
         Descent::Into
     }
 
-    fn item_const(&mut self, item: &ItemConst) -> Descent {
-        self.constant(item.ident.to_string(), &item.expr);
+    fn constant(&mut self, constant: Constant<'_>) -> Descent {
+        self.valued(constant.name().text(), constant.value());
         Descent::Into
     }
 
-    fn impl_item_const(&mut self, item: &ImplItemConst) -> Descent {
-        self.constant(item.ident.to_string(), &item.expr);
-        Descent::Into
-    }
-
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 }
@@ -222,9 +209,7 @@ enum Overlap {
 impl Overlap {
     fn segments(claim: &Claim) -> Vec<String> {
         let spelled: String = claim.name().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
-        let parsed = syn::parse_str::<Path>(&spelled).ignoring(Ignored::Unparsed);
-        let named = |path: Path| path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-        parsed.map_or_else(|| vec![spelled.clone()], named)
+        Path::parsed(&spelled).unwrap_or_else(|| vec![spelled.clone()])
     }
 
     fn of(own: &Claim, other: &Claim) -> Overlap {

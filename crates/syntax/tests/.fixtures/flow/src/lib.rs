@@ -154,3 +154,10 @@ pub trait Probe {
         }
     }
 }
+impl Flow {
+    fn printed(&mut self) {
+        let mut shown = 0;
+        shown = 1;
+        dbg!(shown);
+    }
+}

@@ -2,14 +2,10 @@ use std::collections::BTreeSet;
 use std::mem;
 use std::sync::Arc;
 
-use proc_macro2::TokenStream;
-use syn::parse::{ParseStream, Parser};
-use syn::spanned::Spanned;
-use syn::{LitStr, Macro, Token, Type};
-
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Macro, Spoken};
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -31,14 +27,6 @@ impl StoreQueries {
     const PORT: &'static str = "store_ports";
     const QUERY: &'static str = "query";
     const FIX: &'static str = "write the query as a string literal, so the cache check can read it";
-
-    fn literal(input: ParseStream<'_>) -> syn::Result<LitStr> {
-        let typed = (!input.peek(LitStr)).then(|| input.parse::<Type>().and_then(|_typed| input.parse::<Token![,]>()));
-        typed.transpose()?;
-        let literal = input.parse::<LitStr>()?;
-        input.parse::<TokenStream>()?;
-        Ok(literal)
-    }
 }
 
 impl QueryFacts {
@@ -53,24 +41,19 @@ impl QueryFacts {
 
 #[derive::hooked]
 impl Hooks for StoreQueries {
-    fn macro_called(&mut self, invocation: &Macro) -> Expanded {
-        let segments = &invocation.path.segments;
-        let port = segments.first().filter(|first| first.ident == StoreQueries::PORT);
-        let query = port.and(segments.last()).filter(|last| last.ident == StoreQueries::QUERY);
-        let read = query.map(|_query| StoreQueries::literal.parse2(invocation.tokens.clone()));
-        let (written, unread) = match read {
-            Some(Ok(written)) => (Some(written.value()), None),
-            Some(Err(_unread)) => (
-                None,
-                Some(Found::spanned(
-                    invocation.path.span(),
-                    "a store query that is not a string literal cannot be checked against the cache",
-                    StoreQueries::FIX,
-                )),
-            ),
-            None => (None, None),
-        };
-        self.queries.extend(written);
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let path = invocation.path();
+        let port = path.names().next().filter(|first| *first == StoreQueries::PORT);
+        let query = port.and(path.names().next_back()).filter(|last| *last == StoreQueries::QUERY);
+        let read = query.map(|_query| invocation.text(Spoken::Typed));
+        let unread = read.as_ref().filter(|written| written.is_none()).map(|_unread| {
+            Found::at(
+                path.line(),
+                "a store query that is not a string literal cannot be checked against the cache",
+                StoreQueries::FIX,
+            )
+        });
+        self.queries.extend(read.flatten());
         self.unread.extend(unread);
         Expanded::Path
     }

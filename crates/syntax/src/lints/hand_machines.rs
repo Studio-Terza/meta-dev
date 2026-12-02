@@ -1,11 +1,8 @@
-use proc_macro2::Ident;
-use syn::{ItemImpl, ItemUse, Path};
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Lint, Reads};
+use crate::model::{Impl, Name, Path, Use, UseEnd};
 use crate::source::Source;
-use crate::use_leaf::{UseEnd, UseLeaf};
 
 #[derive(Debug)]
 struct Implemented {
@@ -25,9 +22,9 @@ impl HandMachines {
     const TRAITS: [&'static str; 5] = ["Edge", "Keyed", "State", "Driven", "Request"];
     const HOME: &'static str = "machine";
 
-    fn found(ident: &Ident) -> Found {
-        Found::spanned(
-            ident.span(),
+    fn found(ident: Name<'_>) -> Found {
+        Found::at(
+            ident.line(),
             format_args!("hand-written impl {ident}"),
             "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
              branch, and Request spells a command",
@@ -35,37 +32,32 @@ impl HandMachines {
     }
 
     fn bound(end: UseEnd<'_>) -> Vec<String> {
-        end.bound.map_or_else(
-            || HandMachines::TRAITS.into_iter().map(str::to_owned).collect(),
-            |bound| vec![bound.to_string()],
-        )
+        end.bound
+            .map_or_else(|| HandMachines::TRAITS.into_iter().map(str::to_owned).collect(), |bound| vec![bound.text()])
     }
 
-    fn homed(path: &Path) -> Option<&Ident> {
-        let root = path.segments.first().filter(|root| root.ident == HandMachines::HOME)?;
-        path.segments.last().map(|last| &last.ident).filter(|last| **last != root.ident)
+    fn homed(path: Path<'_>) -> Option<Name<'_>> {
+        let root = path.names().next().filter(|root| *root == HandMachines::HOME)?;
+        path.names().next_back().filter(|last| *last != root)
     }
 }
 
 #[derive::hooked]
 impl Hooks for HandMachines {
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let leaves = item.leaves();
         let from_home =
             leaves.iter().filter(|leaf| leaf.path().first().is_some_and(|root| *root == HandMachines::HOME));
         self.imported.extend(from_home.flat_map(|leaf| HandMachines::bound(leaf.end())));
         Descent::Over
     }
 
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let foreign = self.package != HandMachines::HOME;
-        let implemented = item.trait_.as_ref().map(|(_, named, _)| named).filter(|_| foreign);
+        let implemented = item.implemented().filter(|_| foreign);
         self.qualified.extend(implemented.and_then(HandMachines::homed).map(HandMachines::found));
-        let single = implemented.filter(|named| named.segments.len() == 1).and_then(|named| named.segments.last());
-        self.bare.extend(single.map(|segment| Implemented {
-            spelled: segment.ident.to_string(),
-            found: HandMachines::found(&segment.ident),
-        }));
+        let single = implemented.filter(|named| named.names().len() == 1).and_then(|named| named.names().next_back());
+        self.bare.extend(single.map(|name| Implemented { spelled: name.text(), found: HandMachines::found(name) }));
         Descent::Into
     }
 }

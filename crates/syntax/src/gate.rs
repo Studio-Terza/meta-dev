@@ -2,7 +2,7 @@ use invariants::Ignoring;
 use proc_macro2::{TokenStream, TokenTree};
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
-use syn::{Attribute, ItemImpl, Meta, MetaList, Token};
+use syn::{Attribute, Meta, MetaList, Token};
 
 use crate::ignored::Ignored;
 use crate::tokens::Tokens;
@@ -16,13 +16,6 @@ pub(crate) enum Gate {
 impl Gate {
     pub(crate) fn of(attributes: &[Attribute]) -> Gate {
         attributes.iter().map(Gate::of_attribute).find(|gate| *gate == Gate::Skipped).unwrap_or(Gate::Entered)
-    }
-
-    pub(crate) fn inherent(item: &ItemImpl) -> Gate {
-        match item.trait_ {
-            None => Gate::Entered,
-            Some(_) => Gate::Skipped,
-        }
     }
 
     pub(crate) fn only(self, wanted: Gate) -> Option<Gate> {

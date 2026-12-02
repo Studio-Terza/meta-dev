@@ -3,25 +3,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
-use proc_macro2::{TokenStream, TokenTree};
-use quote::{ToTokens, quote};
-use syn::{FnArg, ImplItemFn, ItemImpl, Macro};
-
-use crate::tokens::{Rebuilt, Tokens};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Function, Held, Impl, Macro, Receiver, Stream};
 use crate::source::Source;
 use crate::workspace::Package;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Receiver {
-    Consumed,
-    Observed,
-    Transitioned,
-    Detached,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Shape {
@@ -40,8 +28,8 @@ pub(crate) struct Method {
 }
 
 #[derive(Debug)]
-struct Impl {
-    node: TokenStream,
+struct Within {
+    node: Stream,
     shown: String,
     colour: Option<String>,
 }
@@ -54,72 +42,39 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct OneEdge<'file> {
     source: &'file Source,
-    impls: Vec<Impl>,
+    impls: Vec<Within>,
     edges: EdgeFacts,
-}
-
-impl Receiver {
-    fn of(argument: Option<&FnArg>) -> Receiver {
-        match argument {
-            Some(FnArg::Receiver(receiver)) => match (&receiver.reference, &receiver.mutability) {
-                (None, _) => Receiver::Consumed,
-                (Some(_), None) => Receiver::Observed,
-                (Some(_), Some(_)) => Receiver::Transitioned,
-            },
-            Some(FnArg::Typed(_)) | None => Receiver::Detached,
-        }
-    }
-}
-
-impl Impl {
-    const SELF: &'static str = "Self";
-
-    fn written(&self, tokens: TokenStream) -> TokenStream {
-        Tokens::rebuilt(tokens, |trees| {
-            trees
-                .into_iter()
-                .map(|tree| match tree {
-                    TokenTree::Ident(ident) if ident == Impl::SELF => Rebuilt::Kept(self.node.clone()),
-                    TokenTree::Group(group) => Rebuilt::Nested(group.delimiter(), group.stream()),
-                    TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree),
-                })
-                .collect()
-        })
-    }
 }
 
 #[derive::hooked]
 impl Hooks for OneEdge<'_> {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let colour = item.trait_.as_ref().map(|(_, path, _)| path.to_token_stream().to_string());
-        let node = Tokens::bare(&item.self_ty).to_token_stream();
-        self.impls.push(Impl { shown: node.to_string(), node, colour });
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let colour = item.implemented().map(crate::model::Path::written);
+        let node = item.ty().bare().tokens();
+        self.impls.push(Within { shown: node.to_string(), node, colour });
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.impls.pop();
     }
 
-    fn impl_item_fn(&mut self, method: &ImplItemFn) -> Descent {
-        let signature = &method.sig;
-        let edge = self.impls.last().map(|within| {
-            let taken = signature.inputs.iter().filter_map(|argument| match argument {
-                FnArg::Typed(typed) => Some(&typed.ty),
-                FnArg::Receiver(_) => None,
-            });
-            let output = &signature.output;
+    fn function(&mut self, method: Function<'_>) -> Descent {
+        let signature = method.signature();
+        let member = self.impls.last().filter(|_| method.held() == Held::Member);
+        let edge = member.map(|within| {
             let shape = Shape {
                 root: Arc::clone(self.source.module().crate_root()),
                 node: within.shown.clone(),
-                receiver: Receiver::of(signature.inputs.first()),
-                written: within.written(quote!(#(#taken),* #output)).to_string(),
+                receiver: signature.receiver(),
+                written: signature.shape().replaced(OneEdge::SELF, &within.node).to_string(),
             };
+            let name = signature.name();
             let place = Method {
                 colour: within.colour.clone(),
-                name: signature.ident.to_string(),
+                name: name.text(),
                 path: Arc::clone(self.source.shown()),
-                line: signature.ident.span().start().line,
+                line: name.line(),
             };
             EdgeFacts(Edges::edge(shape, place))
         });
@@ -127,7 +82,7 @@ impl Hooks for OneEdge<'_> {
         Descent::Into
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Path
     }
 }
@@ -176,5 +131,6 @@ impl Fact for EdgeFacts {
 }
 
 impl OneEdge<'_> {
+    const SELF: &'static str = "Self";
     const FIX: &'static str = "keep one method per shape: merge them, or name what differs in a type or a trait";
 }

@@ -1,13 +1,10 @@
 use std::iter;
 
-use proc_macro2::{Ident, Span};
-use syn::{Expr, ExprMethodCall, ItemImpl};
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Lint, Reads};
+use crate::model::{Expr, ExprKind, Impl, MethodCall, Name, Path};
 use crate::source::Source;
-use crate::tokens::Tokens;
 
 #[derive(Debug)]
 pub(crate) struct HiddenLoops {
@@ -38,67 +35,69 @@ impl HiddenLoops {
     const FIX: &'static str = "a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or \
                                iter::successors over owned levels";
 
-    fn flagged(&mut self, span: Span, problem: &str) {
+    fn flagged(&mut self, line: usize, problem: &str) {
         let refused = match (self.host, self.walking.last()) {
             (Host::Pipeline, Some(Walking::Walk)) => None,
-            (Host::Pipeline | Host::Elsewhere, _) => Some(Found::spanned(span, problem, HiddenLoops::FIX)),
+            (Host::Pipeline | Host::Elsewhere, _) => Some(Found::at(line, problem, HiddenLoops::FIX)),
         };
         self.found.extend(refused);
     }
 
-    fn named(expr: &Expr) -> Option<&Ident> {
-        match expr {
-            Expr::Call(call) => match &*call.func {
-                Expr::Path(path) => path.path.segments.last().map(|segment| &segment.ident),
+    fn named(expr: Expr<'_>) -> Option<Name<'_>> {
+        match expr.kind() {
+            ExprKind::Call(call) => match call.func().kind() {
+                ExprKind::Path(path) => path.names().next_back(),
                 _ => None,
             },
             _ => None,
         }
     }
 
-    fn sourced(receiver: &Expr) -> Option<String> {
-        let chain: Vec<&Expr> = iter::successors(Some(receiver), |link| match link {
-            Expr::MethodCall(call) => Some(&*call.receiver),
-            Expr::Paren(paren) => Some(&*paren.expr),
+    fn sourced(receiver: Expr<'_>) -> Option<String> {
+        let chain: Vec<Expr<'_>> = iter::successors(Some(receiver), |link| match link.kind() {
+            ExprKind::MethodCall(call) => Some(call.receiver()),
+            ExprKind::Paren(inner) => Some(inner),
             _ => None,
         })
         .collect();
-        let counted =
-            chain.iter().any(|link| matches!(link, Expr::MethodCall(call) if call.method == HiddenLoops::COUNTED));
-        let names = chain.into_iter().filter_map(HiddenLoops::named).map(ToString::to_string);
+        let counted = chain
+            .iter()
+            .any(|link| matches!(link.kind(), ExprKind::MethodCall(call) if call.method() == HiddenLoops::COUNTED));
+        let names = chain.into_iter().filter_map(HiddenLoops::named).map(Name::text);
         names.into_iter().find(|name| HiddenLoops::SOURCES.contains(&name.as_str())).filter(|_endless| !counted)
     }
 }
 
 #[derive::hooked]
 impl Hooks for HiddenLoops {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let walk = match Tokens::bare(&item.self_ty) {
-            syn::Type::Path(path) if path.path.is_ident(HiddenLoops::WALK) => Walking::Walk,
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let walk = match item.ty().bare().path().and_then(Path::single) {
+            Some(name) if name == HiddenLoops::WALK => Walking::Walk,
             _ => Walking::Other,
         };
         self.walking.push(walk);
         Descent::Into
     }
 
-    fn left_item_impl(&mut self, _: &ItemImpl) {
+    fn left_implementation(&mut self, _: Impl<'_>) {
         self.walking.pop();
     }
 
-    fn expr(&mut self, expr: &Expr) -> Descent {
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let generator =
-            HiddenLoops::named(expr).filter(|name| HiddenLoops::GENERATORS.iter().any(|known| *name == known));
+            HiddenLoops::named(expr).filter(|name| HiddenLoops::GENERATORS.iter().any(|known| name == known));
         generator.map_or_default(|name| {
-            self.flagged(name.span(), &format!("{name} generator carrying its state between calls"));
+            self.flagged(name.line(), &format!("{name} generator carrying its state between calls"));
         });
         Descent::Into
     }
 
-    fn expr_method_call(&mut self, call: &ExprMethodCall) -> Descent {
-        let driven = HiddenLoops::DRIVERS.iter().any(|driver| call.method == driver);
-        let source = driven.then(|| HiddenLoops::sourced(&call.receiver)).flatten();
+    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+        let method = call.method();
+        let driven = HiddenLoops::DRIVERS.iter().any(|driver| method == driver);
+        let source = driven.then(|| HiddenLoops::sourced(call.receiver())).flatten();
         source.map_or_default(|name| {
-            self.flagged(call.method.span(), &format!("{} driven over an endless {name}", call.method));
+            self.flagged(method.line(), &format!("{method} driven over an endless {name}"));
         });
         Descent::Into
     }

@@ -6,7 +6,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::Measure;
-use proc_macro2::Span;
 
 use crate::told::Told;
 
@@ -20,10 +19,6 @@ pub(crate) struct Found {
 impl Found {
     pub(crate) fn at(line: usize, problem: impl fmt::Display, fix: &'static str) -> Found {
         Found { line, problem: problem.to_string(), fix }
-    }
-
-    pub(crate) fn spanned(span: Span, problem: impl fmt::Display, fix: &'static str) -> Found {
-        Found::at(span.start().line, problem, fix)
     }
 
     pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Path>) -> Finding {

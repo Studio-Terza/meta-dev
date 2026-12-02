@@ -5,6 +5,7 @@ use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Reads};
+use crate::model::File;
 use crate::source::Source;
 
 #[derive(Debug)]
@@ -22,7 +23,7 @@ impl NoComments {
 
 #[derive::hooked]
 impl Hooks for NoComments {
-    fn file(&mut self, _: &syn::File) -> Descent {
+    fn file(&mut self, _: File<'_>) -> Descent {
         Descent::Over
     }
 }

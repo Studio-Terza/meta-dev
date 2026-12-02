@@ -1,11 +1,8 @@
-use proc_macro2::{Ident, Span};
-use syn::{ItemUse, Path};
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Lint, Reads};
+use crate::model::{Name, Path, Use};
 use crate::source::{Ported, Source};
-use crate::use_leaf::UseLeaf;
 
 #[derive(Debug)]
 pub(crate) struct PortCells {
@@ -17,39 +14,35 @@ impl PortCells {
     const ROOTS: [&'static str; 3] = ["std", "core", "alloc"];
     const CELL: &'static str = "cell";
 
-    fn celled<'ident>(segments: &[&'ident Ident]) -> Option<&'ident Ident> {
+    fn celled(segments: &[Name<'_>]) -> Option<Found> {
         let following = segments.iter().skip(1);
-        segments
+        let celled = segments
             .iter()
             .zip(following)
-            .find(|(root, module)| PortCells::ROOTS.iter().any(|known| **root == known) && **module == PortCells::CELL)
-            .map(|(_root, module)| *module)
-    }
-
-    fn flagged(span: Span) -> Found {
-        Found::spanned(
-            span,
-            "a cell from std::cell outside a port crate",
-            "hold the value in the state that changes it, and move it with each step",
-        )
+            .find(|(root, module)| PortCells::ROOTS.iter().any(|known| *root == known) && **module == PortCells::CELL);
+        celled.map(|(_root, module)| {
+            Found::at(
+                module.line(),
+                "a cell from std::cell outside a port crate",
+                "hold the value in the state that changes it, and move it with each step",
+            )
+        })
     }
 }
 
 #[derive::hooked]
 impl Hooks for PortCells {
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
-        let celled = leaves.iter().filter_map(|leaf| {
-            let segments: Vec<&Ident> = leaf.path().iter().copied().chain(leaf.end().original).collect();
-            PortCells::celled(&segments).map(|module| PortCells::flagged(module.span()))
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let celled = item.leaves().into_iter().filter_map(|leaf| {
+            let segments: Vec<Name<'_>> = leaf.path().iter().copied().chain(leaf.end().original).collect();
+            PortCells::celled(&segments)
         });
         self.found.extend(celled);
         Descent::Over
     }
 
-    fn path(&mut self, path: &Path) -> Descent {
-        let segments: Vec<&Ident> = path.segments.iter().map(|segment| &segment.ident).collect();
-        self.found.extend(PortCells::celled(&segments).map(|module| PortCells::flagged(module.span())));
+    fn path(&mut self, path: Path<'_>) -> Descent {
+        self.found.extend(PortCells::celled(&path.names().collect::<Vec<Name<'_>>>()));
         Descent::Into
     }
 }

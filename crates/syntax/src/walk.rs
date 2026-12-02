@@ -1,15 +1,10 @@
 use std::sync::Arc;
 
+use syn::Macro;
 use syn::visit::{self, Visit};
-use syn::{
-    Attribute, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprMethodCall, ExprWhile, Field,
-    ImplItemConst, ImplItemFn, Item, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMacro, ItemMod, ItemStruct, ItemTrait,
-    ItemType, ItemUse, LifetimeParam, Local, Macro, Path, Signature, TraitItemFn, Type, TypePath, TypeTraitObject,
-    TypeTuple, VisRestricted,
-};
 
 use crate::budget::{Budget, TestBudget};
-use crate::expansion::{Expansion, Invoked, Phase};
+use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
@@ -22,6 +17,7 @@ use crate::lints::{
     RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
     VecOutParams,
 };
+use crate::model::Invoked;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -116,7 +112,7 @@ macro_rules! dispatched {
     (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
         $(
             if let Hook::Written = <$kind as Hooks>::HOOKED.$hook {
-                $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node));
+                $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));
             }
         )*
     };
@@ -125,7 +121,7 @@ macro_rules! dispatched {
             if let (Hook::Written, _) | (_, Hook::Written) =
                 (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left)
             {
-                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node));
+                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));
             }
         )*
     };
@@ -134,7 +130,7 @@ macro_rules! dispatched {
             if let (Hook::Written, _, _) | (_, Hook::Written, _) | (_, _, Some(_)) =
                 (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left, $lineup.$lint.reads.skipping($gate))
             {
-                $lineup.$lint.gated($depth, $gate, |lint| Hooks::$hook(lint, $node));
+                $lineup.$lint.gated($depth, $gate, |lint| Hooks::$hook(lint, $node.into()));
             }
         )*
     };
@@ -143,7 +139,7 @@ macro_rules! dispatched {
             if let (Hook::Written, _, _) | (_, Hook::Written, _) | (_, _, Some(_)) =
                 (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left, $lineup.$lint.reads.skipping($gate))
             {
-                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node));
+                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));
             }
         )*
     };
@@ -195,7 +191,7 @@ macro_rules! lineup {
             fn chose(&mut self, invocation: &Macro) -> Chosen {
                 Chosen {
                     $($lint: match <$kind as Hooks>::HOOKED.macro_called {
-                        Hook::Written => self.$lint.chose(|lint| Hooks::macro_called(lint, invocation)),
+                        Hook::Written => self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),
                         Hook::Inherited => self.$lint.chose(|_| Expanded::INHERITED),
                     },)*
                 }
@@ -229,6 +225,7 @@ macro_rules! walker {
     (
         $life:lifetime;
         lints $lints:tt
+        hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {

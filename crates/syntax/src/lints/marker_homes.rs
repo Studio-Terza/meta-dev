@@ -2,11 +2,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use syn::{ItemImpl, ItemTrait, TraitItem};
-
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Attribute, Impl, Trait};
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -39,29 +38,23 @@ impl MarkerHomes<'_> {
     fn homed(&self, name: String) -> Homed {
         Homed { package: self.source.package().name().to_owned(), name }
     }
-
-    fn line(item: &ItemImpl) -> usize {
-        let attribute = item.attrs.first().and_then(|attribute| attribute.pound_token.spans.first().copied());
-        let keyword = item.defaultness.map(|default| default.span).or(item.unsafety.map(|unsafety| unsafety.span));
-        attribute.or(keyword).unwrap_or(item.impl_token.span).start().line
-    }
 }
 
 #[derive::hooked]
 impl Hooks for MarkerHomes<'_> {
-    fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        let acting = item.items.iter().find(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)));
-        let marker = acting.map_or_else(|| Some(self.homed(item.ident.to_string())), |_acting| None);
-        self.facts.extend(marker.map(HomeFact::Marker));
+    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+        let marker = (item.actions() == 0).then(|| item.name().text());
+        self.facts.extend(marker.map(|name| HomeFact::Marker(self.homed(name))));
         Descent::Into
     }
 
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let implemented = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let implemented = item.implemented().and_then(|path| path.names().next_back());
+        let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let fact = implemented.map(|last| HomeFact::Implemented {
-            at: self.homed(last.ident.to_string()),
+            at: self.homed(last.text()),
             path: Arc::clone(self.source.shown()),
-            line: MarkerHomes::line(item),
+            line: opening,
         });
         self.facts.extend(fact);
         Descent::Into

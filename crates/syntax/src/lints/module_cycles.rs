@@ -4,14 +4,11 @@ use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
-use proc_macro2::Ident;
-use syn::{ItemMod, ItemUse, Macro, VisRestricted};
-
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Macro, Module, Name, Restricted, Rooting, Use};
 use crate::source::Source;
-use crate::use_leaf::UseLeaf;
 use crate::workspace::Package;
 
 #[derive(Debug)]
@@ -117,10 +114,6 @@ impl ModuleCycles<'_> {
                 spot: Spot { path: Arc::clone(self.source.shown()), line },
             })
         })
-    }
-
-    fn spelled<'ident>(idents: impl IntoIterator<Item = &'ident Ident>) -> Vec<String> {
-        idents.into_iter().map(ToString::to_string).collect()
     }
 }
 
@@ -234,9 +227,9 @@ impl fmt::Display for Shown<'_> {
 
 #[derive::hooked]
 impl Hooks for ModuleCycles<'_> {
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        let inline = module.content.as_ref().map(|_| {
-            let child: Vec<String> = self.current().into_iter().chain([module.ident.to_string()]).collect();
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        let inline = module.items().map(|_| {
+            let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
             self.facts.push(ModuleFact::Declared {
                 root: Arc::clone(self.source.module().crate_root()),
                 module: child.clone(),
@@ -247,13 +240,13 @@ impl Hooks for ModuleCycles<'_> {
         Descent::Into
     }
 
-    fn left_item_mod(&mut self, _: &ItemMod) {
+    fn left_module(&mut self, _: Module<'_>) {
         self.open.pop();
     }
 
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let rooted = Some(item).filter(|used| used.leading_colon.is_none());
-        let leaves = rooted.map_or_default(|used| UseLeaf::of_tree(&used.tree));
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let rooted = Some(item).filter(|used| used.rooting() == Rooting::Relative);
+        let leaves = rooted.map_or_default(Use::leaves);
         let namings: Vec<ModuleFact> = leaves
             .iter()
             .filter_map(|leaf| {
@@ -262,29 +255,29 @@ impl Hooks for ModuleCycles<'_> {
                 let own = leaf.end().original.filter(|ident| *ident == ModuleCycles::OWN);
                 let renamed = leaf.end().bound.filter(|ident| *ident != ModuleCycles::OWN);
                 let bound = renamed.or(own.and(leaf.path().last().copied()));
-                let line = last.map_or(item.use_token.span.start().line, |ident| ident.span().start().line);
-                let segments = ModuleCycles::spelled(leaf.path().iter().copied().chain(end));
-                self.naming(&segments, bound.map(ToString::to_string), line)
+                let line = last.map_or(item.line(), Name::line);
+                let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
+                self.naming(&segments, bound.map(Name::text), line)
             })
             .collect();
         self.facts.extend(namings);
         Descent::Over
     }
 
-    fn path(&mut self, path: &syn::Path) -> Descent {
-        let segments = ModuleCycles::spelled(path.segments.iter().map(|segment| &segment.ident));
-        let qualified = Some(&segments).filter(|spelled| path.leading_colon.is_none() && spelled.len() > 1);
-        let line = path.segments.first().map_or(0, |segment| segment.ident.span().start().line);
+    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+        let segments = path.spelled();
+        let qualified = Some(&segments).filter(|spelled| path.rooting() == Rooting::Relative && spelled.len() > 1);
+        let line = path.names().next().map_or(0, Name::line);
         let naming = qualified.and_then(|spelled| self.naming(spelled, None, line));
         self.facts.extend(naming);
         Descent::Into
     }
 
-    fn vis_restricted(&mut self, _: &VisRestricted) -> Descent {
+    fn restricted(&mut self, _: Restricted<'_>) -> Descent {
         Descent::Over
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Surface
     }
 }
