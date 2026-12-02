@@ -1,6 +1,16 @@
 # Texts each grammar reads, keyed by what they are; tests/lexed.txt holds what each reads them as.
 bare = ["abc", "_a-9", "msg:1", "a b", "-a", "", "abc\n"]
-cited = ["process-rebuild#D1", "process-rebuild#D1, process-rebuild#D2", "a#D1,b#D2 c", "none", ""]
+cited = [
+    "process-rebuild#D1",
+    "process-rebuild#D1, process-rebuild#D2",
+    "a#D1,b#D2 c",
+    "none",
+    "",
+    "graph#D6 (part)",
+    "graph#D6 (part), graph#D7",
+    "(part) graph#D6",
+    "graph#D6 (whole)",
+]
 # Spec files: every line opening with D and a digit must be a detail heading.
 specs = [
     "# p\n\nD1 Keep (owner a): b\nD2 x\nsaid D3 here\nD2 experiments\nDone, and Dx too\n",

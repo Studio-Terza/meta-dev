@@ -4,7 +4,7 @@ use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
 use gh_ports::JobId;
 use git_ports::Branch;
 use grammar::Grammar;
-use grammar::detail::Cited;
+use grammar::detail::{Cited, Delivery};
 use grammar::lines::Lines;
 use grammar::report::{AgentReport, Ended, Target};
 use grammar::repository::SpecTrailer;
@@ -67,6 +67,7 @@ pub struct Branched {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
     spec: Option<Detail>,
+    delivery: Delivery,
     title: String,
 }
 
@@ -164,6 +165,10 @@ impl First {
         self.spec.as_ref()
     }
 
+    pub fn delivery(&self) -> Delivery {
+        self.delivery
+    }
+
     pub fn title(self) -> String {
         self.title
     }
@@ -171,8 +176,10 @@ impl First {
 
 impl From<String> for First {
     fn from(message: String) -> First {
+        let cited = SpecTrailer::read(&message).and_then(|trailer| Cited::read(trailer.value()));
         First {
-            spec: SpecTrailer::read(&message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
+            spec: cited.map(Detail::from),
+            delivery: cited.map_or(Delivery::Complete, |read| read.delivery()),
             title: Lines::from(message.as_str()).into_iter().next().unwrap_or_default(),
         }
     }

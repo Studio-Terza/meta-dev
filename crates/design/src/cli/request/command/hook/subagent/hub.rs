@@ -9,6 +9,7 @@ use gh_ports::{
     Opened, PullCreate, PullMerging, Run, RunAttempt, RunList, State as Bucket,
 };
 use grammar::Grammar;
+use grammar::detail::Delivery;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
@@ -31,8 +32,11 @@ enum Verdict {
     Red(Vec<FailedJob>),
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Body<'spec>(&'spec Detail);
+#[derive(Clone, Debug)]
+struct Body {
+    spec: Detail,
+    delivery: Delivery,
+}
 
 #[derive(Debug)]
 struct Opening<'ground, F: Files, S: Store> {
@@ -242,19 +246,21 @@ impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
         let earliest = compared.map(|read| Compared::messages(read).into_iter().next().map(First::from));
         let detail = match earliest {
             Err(_) | Ok(None) => Err(UnreadStep::Commits),
-            Ok(Some(first)) => first.spec().cloned().ok_or(UnreadStep::Spec),
+            Ok(Some(first)) => {
+                first.spec().cloned().map(|spec| Body { spec, delivery: first.delivery() }).ok_or(UnreadStep::Spec)
+            }
         };
-        let titled = detail.and_then(|spec| {
+        let titled = detail.and_then(|body| {
             let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
-            let title = opening.desk.ground.titled(specs, &spec).ok_or(UnreadStep::Detail)?;
-            Ok((spec, title))
+            let title = opening.desk.ground.titled(specs, &body.spec).ok_or(UnreadStep::Detail)?;
+            Ok((body, title))
         });
         match titled {
-            Ok((spec, title)) => {
+            Ok((body, title)) => {
                 let create = PullCreate {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
-                    body: Body(&spec).to_string(),
+                    body: body.to_string(),
                     directory: opening.checkout.clone(),
                 };
                 Step::Next(Creating { create, opening })
@@ -581,9 +587,13 @@ impl Excerpt {
     }
 }
 
-impl fmt::Display for Body<'_> {
+impl fmt::Display for Body {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "spec: {}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", self.0)
+        write!(
+            formatter,
+            "spec: {}{}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+            self.spec, self.delivery
+        )
     }
 }
 

@@ -51,8 +51,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             Err(unheaded) => format!("Err({unheaded})"),
         }))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
-            let each: Vec<String> =
-                Cited::each(text).iter().map(|cited| format!("{} {}", cited.project(), cited.detail())).collect();
+            let each: Vec<String> = Cited::each(text)
+                .iter()
+                .map(|cited| format!("{} {} {:?}", cited.project(), cited.detail(), cited.delivery()))
+                .collect();
             format!("{each:?}")
         }))
         .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))

@@ -7,7 +7,7 @@ use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
 use gh_ports::{Listed, PullState};
 use grammar::Grammar;
-use grammar::detail::Cited;
+use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
 use machine::{Absent, Edge, Keyed};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize};
@@ -366,7 +366,8 @@ impl Detail {
         let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
         let first = merged.and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
-        line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect())
+        let complete = |cited: &&Cited<'_>| cited.delivery() == Delivery::Complete;
+        line.map_or_default(|read| read.cited().iter().filter(complete).copied().map(Detail::from).collect())
     }
 }
 

@@ -10,11 +10,15 @@ spec "D1 a\n\nD13b Levels backtest (labels)": Err(line 3: `D13b` opens a spec de
 spec "D7\nD8 b": Err(line 1: `D7` opens a spec detail, but the line is not D<number>, a space and the detail's title)
 spec "D9\tTabbed": Err(line 1: `D9` opens a spec detail, but the line is not D<number>, a space and the detail's title)
 spec "": Spec { headings: [] }
-cited "process-rebuild#D1": ["process-rebuild 1"]
-cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild 1", "process-rebuild 2"]
-cited "a#D1,b#D2 c": ["a 1", "b 2"]
+cited "process-rebuild#D1": ["process-rebuild 1 Complete"]
+cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild 1 Complete", "process-rebuild 2 Complete"]
+cited "a#D1,b#D2 c": ["a 1 Complete", "b 2 Complete"]
 cited "none": []
 cited "": []
+cited "graph#D6 (part)": ["graph 6 Partial"]
+cited "graph#D6 (part), graph#D7": ["graph 6 Partial", "graph 7 Complete"]
+cited "(part) graph#D6": ["graph 6 Complete"]
+cited "graph#D6 (whole)": ["graph 6 Complete"]
 bound "Worktree: /w/wt-store": Some(Worktree("/w/wt-store"))
 bound "Shared: /w/specs": Some(Shared("/w/specs"))
 bound "Worktree /w/wt-store, branch b": None

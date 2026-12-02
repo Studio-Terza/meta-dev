@@ -852,7 +852,7 @@ from = "work/agent"
 [item.escalation.at]
 pull = 13
 
-## a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and an uncited detail stays
+## a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and a detail cited only as a part stays
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 764 --merge"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 764 --json state,headRefName,headRefOid in work/main
@@ -1167,7 +1167,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-+60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3
++60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 +60 gh pr view design/open-pr --json number in work/main
