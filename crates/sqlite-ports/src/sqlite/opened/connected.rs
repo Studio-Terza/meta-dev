@@ -1,6 +1,6 @@
 use rusqlite::types::{Value as Stored, ValueRef};
 use rusqlite::{Connection, Row, params_from_iter};
-use store_ports::{Argument, Bind, ColumnFailure, Execute, StoreFailure, Value, Written};
+use store_ports::{Argument, Bind, ColumnFailure, Execute, Fetches, StoreFailure, Value, Written};
 
 use super::super::failed::Unexecuted;
 
@@ -63,7 +63,7 @@ impl Bind for Bound {
     }
 }
 
-impl Execute for Connected<'_> {
+impl Fetches for Connected<'_> {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
         let rows = statement
@@ -71,7 +71,9 @@ impl Execute for Connected<'_> {
             .map_err(Unexecuted::from)?;
         rows.map(|row| row.map_err(Unexecuted::from).map_err(StoreFailure::from).and_then(|values| values)).collect()
     }
+}
 
+impl Execute for Connected<'_> {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
         let changed = statement.execute(params_from_iter(Bound::arguments(arguments))).map_err(Unexecuted::from)?;

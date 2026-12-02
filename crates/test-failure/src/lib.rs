@@ -92,6 +92,20 @@ impl Fixture {
     }
 }
 
+impl Root {
+    fn started<'root>(&'root self, shown: &Shown) -> Option<&'root Root> {
+        let text: &str = shown.read();
+        let root = self.0.to_string_lossy();
+        let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
+        let found = text.match_indices(root.as_ref()).find(|(at, _)| {
+            let before = text.get(..*at).and_then(|head| head.chars().next_back());
+            let after = text.get(at + root.len()..).and_then(|tail| tail.chars().next());
+            !before.is_some_and(named) && !after.is_some_and(named)
+        });
+        found.map(|_whole| self)
+    }
+}
+
 impl Machine {
     const RECORD: &'static str = "RECORD_GOLDENS";
     const HOME: &'static str = "HOME";
@@ -109,8 +123,7 @@ impl Machine {
     }
 
     fn unleaked<'shown>(&self, named: &Fixture, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let text: &str = shown.read();
-        let leaked = self.roots.iter().find(|root| text.contains(root.0.to_string_lossy().as_ref()));
+        let leaked = self.roots.iter().find_map(|root| root.started(shown));
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
                 "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",

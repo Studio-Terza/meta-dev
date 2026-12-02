@@ -7,6 +7,7 @@ use invariants::Ignoring;
 use crate::ignored::Ignored;
 use crate::{
     Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text,
+    Trailing,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -27,6 +28,12 @@ impl Files for Disk {
         let mut bytes = Vec::new();
         io::copy(&mut file, &mut bytes)?;
         Ok(Bytes::new(bytes))
+    }
+
+    fn tail(&self, path: &Location, length: u64) -> Result<Trailing, FileFailure> {
+        let metadata = fs::metadata(path)?;
+        let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
+        Ok(Trailing { bytes: self.read_from(path, metadata.len().saturating_sub(length))?, stamps })
     }
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {

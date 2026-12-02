@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::{Batch, Execute, Prepared, Values};
+pub use boundary::{Batch, Execute, Fetches, Prepared, Values};

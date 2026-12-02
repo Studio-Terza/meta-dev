@@ -2,20 +2,44 @@ use std::fmt;
 
 use console_ports::Shown;
 use design_messages::AgentId;
-use file_ports::Files;
 use gh_ports::CommitSha;
 use git_ports::Changes;
-use machine::Ended;
+use invariants::Ignoring;
+use machine::{Boxed, Commit, Driven, Edge, Ended, Next};
 use newtype::Wrapping;
-use store_ports::Store;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
+use super::super::emit::{Applied, Applying, Emitted, Patched};
 use super::super::reply::Reply;
 use super::boundary::{At, FailedJob};
-use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::request::{Cause as Escalation, Given, Local, Place, Target, Title};
+use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target, Title};
+use crate::{HookEvent, Outcome};
+
+#[derive(Next, Debug)]
+pub(super) enum Finished {
+    Applying(Applying<Concluding>),
+}
+
+#[derive(Next, Debug)]
+pub(super) enum Then<S: Driven<Ended = Result<Reply<'static>, Failure>>> {
+    Finished(Boxed<Finished>),
+    Next(S),
+}
+
+impl<S: Driven<Ended = Result<Reply<'static>, Failure>>> Then<S> {
+    pub(super) fn finished(finished: Finished) -> Then<S> {
+        Then::Finished(Boxed::new(finished))
+    }
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Concluding::concluded)]
+pub(super) struct Concluding {
+    reply: Result<Reply<'static>, Failure>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Ending {
@@ -26,22 +50,47 @@ pub(super) enum Ending {
 }
 
 #[derive(Debug)]
-pub(super) struct Desk<'ground, F: Files, S: Store> {
-    pub ground: &'ground Ground<'ground, F, S>,
-    pub local: &'ground Local,
-    pub directory: &'ground Place,
+pub(super) struct Desk<'ground> {
+    pub ground: &'ground Ground<'ground>,
+    pub local: Local,
+    pub directory: Place,
     pub agent: Option<&'ground AgentId>,
     pub start: Wall,
 }
 
-impl<F: Files, S: Store> Desk<'_, F, S> {
-    pub(super) fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Ended<Result<Reply<'static>, Failure>> {
-        let queued = self.local.queue.as_ref().ok_or(Failure::Unplaced).and_then(|file| {
-            let from = self.ground.rendered(self.directory);
-            let queue = self.ground.queue(file)?.escalated(at.map(Target::from), escalation, &from);
-            self.ground.queued(file, &queue)
-        });
-        Ended(queued.map(|_written| Reply::Pass(Outcome::Escalated)))
+impl Desk<'_> {
+    pub(super) fn escalated(&self, at: Option<&At>, escalation: Escalation, commits: Vec<Commit>) -> Finished {
+        let from = self.ground.rendered(&self.directory);
+        let patch = Queue::escalation(at.map(Target::from), escalation, &from);
+        match self.queue() {
+            Some(file) => Desk::emitted(Some(Patched { file, patch }), Ok(Reply::Pass(Outcome::Escalated)), commits),
+            None => Desk::finished(Err(Failure::Unplaced), commits),
+        }
+    }
+
+    pub(super) fn cleared(&self, passed: &[Target], commits: Vec<Commit>) -> Finished {
+        let queue = self.queue().map(|file| Patched { file, patch: Queue::clearing(passed) });
+        Desk::emitted(queue, Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop))), commits)
+    }
+
+    pub(super) fn finished(reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
+        Desk::emitted(None, reply, commits)
+    }
+
+    fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
+        Finished::Applying(Emitted::new(queue, commits).applied(Concluding { reply }))
+    }
+
+    fn queue(&self) -> Option<Place> {
+        self.local.queue.as_ref().map(|file| self.ground.resolved(file))
+    }
+}
+
+impl Concluding {
+    fn concluded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
+        let Applied { queued, stored } = applied;
+        let _stored = stored.ignoring(Ignored::Unremembered);
+        Ended(queued.and(self.reply))
     }
 }
 
@@ -60,8 +109,8 @@ pub(super) struct Sent<'report> {
 }
 
 impl Sent<'_> {
-    pub(super) fn ended(at: &At, unsettled: Unsettled) -> Ended<Result<Reply<'static>, Failure>> {
-        Ended(Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }))
+    pub(super) fn ended(at: &At, unsettled: Unsettled) -> Finished {
+        Desk::finished(Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }), Vec::new())
     }
 }
 

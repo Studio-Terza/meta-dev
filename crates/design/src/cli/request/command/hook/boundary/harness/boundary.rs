@@ -1,14 +1,15 @@
 use console_ports::Shown;
-use file_ports::{Bytes, Naming, Size, Stamp, Stamps};
+use file_ports::{Bytes, Naming, Size, Stamp};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
+use machine::{Aged, Tail};
 use newtype::Wrapping;
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::num::NonZeroUsize;
-use timer_ports::{Elapsed, Timeout, Wall};
+use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, TaskId, Turn};
 
 use crate::cli::Count;
@@ -118,8 +119,8 @@ impl Runner {
         }
     }
 
-    fn status(self, ending: Option<Ended>, stamps: Stamps, now: Wall) -> Status {
-        let within = |stamp: Stamp, limit: Timeout| now.since(Wall::from(stamps.dated(stamp))) < Elapsed::from(limit);
+    fn status(self, ending: Option<Ended>, aged: Aged) -> Status {
+        let within = |stamp: Stamp, limit: Timeout| aged.since(stamp) < Elapsed::from(limit);
         let open = || {
             within(Stamp::from(self), Task::QUIET)
                 .then_some(Status::Live)
@@ -146,12 +147,8 @@ impl Output {
         Some(Output { runner, path: path.clone(), name })
     }
 
-    pub fn skipped(&self, size: Size) -> Size {
-        Size::new(size.into_inner().saturating_sub(self.runner.tail().into_inner()))
-    }
-
-    pub fn place(&self) -> &Place {
-        &self.path
+    pub fn tail(&self) -> Tail {
+        Tail(self.path.file(), self.runner.tail())
     }
 }
 
@@ -171,11 +168,11 @@ impl Task {
     const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, stamps: Stamps, now: Wall) -> Option<Task> {
+    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
         let whole: Vec<u8> =
             tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
         let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
-        Some(Task { runner, status: runner.status(runner.ending(&text), stamps, now), name })
+        Some(Task { runner, status: runner.status(runner.ending(&text), aged), name })
     }
 }
 

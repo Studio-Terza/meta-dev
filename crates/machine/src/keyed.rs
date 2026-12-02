@@ -1,3 +1,17 @@
+pub trait Patch: Sized {
+    type Patch;
+
+    fn between(before: &Self, after: &Self) -> Self::Patch;
+
+    fn act(&mut self, patch: Self::Patch);
+
+    #[must_use]
+    fn acted(mut self, patch: Self::Patch) -> Self {
+        self.act(patch);
+        self
+    }
+}
+
 pub trait Edge<I> {
     type Next;
 
