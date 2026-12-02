@@ -3,14 +3,13 @@ use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use invariants::Ignoring;
-use port_core::Real;
 
 use crate::ignored::Ignored;
 use timer_ports::Wall;
 
 use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Offset, Size, Stamps, Text};
 
-#[derive(Real, Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
 
 impl Files for Disk {

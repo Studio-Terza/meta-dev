@@ -108,6 +108,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -235,6 +236,7 @@ dependencies = [
  "store-ports",
  "strum",
  "syntax",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -369,7 +371,6 @@ dependencies = [
  "invariants",
  "newtype",
  "pipeline",
- "port-core",
  "proptest",
  "tempfile",
  "test-failure",
@@ -428,6 +429,7 @@ dependencies = [
  "file-ports",
  "invariants",
  "proptest",
+ "tempfile",
  "test-failure",
  "timer-ports",
 ]
@@ -1073,7 +1075,6 @@ name = "test-failure"
 version = "0.1.0"
 dependencies = [
  "console-ports",
- "file-ports",
  "json-ports",
  "tempfile",
  "toml-ports",
@@ -1172,6 +1173,7 @@ dependencies = [
  "proptest",
  "serde",
  "strum",
+ "tempfile",
  "test-failure",
  "thiserror",
 ]

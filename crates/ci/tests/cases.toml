@@ -1,6 +1,5 @@
-# Each case answers ci's arguments over an in-memory tree holding `files`, a frozen clock and a shell
-# where `true` succeeds, `false` fails and nothing else starts, then expects its exit code, the start of
-# its standard output and error, and the whole of every file in `written`.
+# Each case runs the ci binary in a fresh directory holding `files`, then expects its exit code, the
+# start of its standard output and error, and the whole of every file in `written`.
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
@@ -42,7 +41,7 @@ out = "::error::lint failed\nlint: within warn 99999999998 s and block 999999999
 arguments = ["timed", "limits.toml", "lint", "absent-program"]
 files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 0\n" }
 code = 1
-err = "cannot start absent-program: "
+err = "cannot start absent-program: No such file or directory"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
@@ -66,6 +65,12 @@ err = "the limits hold no stage named lint\n"
 arguments = ["timed", "limits.toml", "lint", "true"]
 code = 1
 err = "cannot read limits.toml: "
+
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "sh", "-c", "printf 'printed by the timed program\n'"]
+files = { "limits.toml" = "[lint]\nwarn = 1\nblock = 1\n" }
+code = 0
+out = "printed by the timed program\nlint: within warn 1 s and block 1 s, took 0."
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]

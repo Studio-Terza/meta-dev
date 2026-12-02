@@ -3,6 +3,9 @@
 mod lint;
 
 use std::ffi::OsString;
+use std::fs::{self, File};
+use std::io::Write;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
@@ -11,11 +14,9 @@ use test_failure::{Cases, Failed, Golden, Passed};
 
 use console_ports::{Complaint, Heard, Shown, Variables};
 use design::{Answer, Asked, Cli, Failure};
-use file_ports::{Bytes, Filed, Files, Memory};
 use newtype::Wrapping;
 use serde::Deserialize;
-use sqlite_ports::SqliteOpener;
-use store_ports::Remembered;
+use tempfile::TempDir;
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
@@ -23,7 +24,6 @@ use ports::Design;
 
 const STORIES: &str = "tests/behaviour/stories.toml";
 const GOLDEN: &str = "tests/behaviour/stories.txt";
-const ROOT: &str = "/home";
 const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
@@ -74,9 +74,7 @@ struct Step {
 
 #[derive(Debug)]
 struct Home {
-    root: PathBuf,
-    files: Memory,
-    store: Remembered<SqliteOpener>,
+    directory: TempDir,
     at: Wall,
     settings: PathBuf,
     transcript: PathBuf,
@@ -85,48 +83,49 @@ struct Home {
 
 impl Home {
     fn new() -> Result<Home, Failed> {
-        let root = PathBuf::from(ROOT);
+        let directory = TempDir::new()?;
+        let root = directory.path().to_path_buf();
         let slug = ProjectSlug::of(&root.join(WORKSPACE).to_string_lossy());
-        let files = Memory::default();
-        files.create_directories(&root.join(WORKSPACE).join(".meta"))?;
-        files.create_directories(&root.join(PLACED))?;
+        fs::create_dir_all(root.join(WORKSPACE).join(".meta"))?;
+        fs::create_dir_all(root.join(PLACED))?;
         Ok(Home {
-            files,
-            store: Remembered::new(SqliteOpener),
+            directory,
             at: Wall::now(),
             settings: root.join(WORKSPACE).join(".claude/settings.local.json"),
             transcript: root.join(".claude/projects").join(&slug).join("s.jsonl"),
             shells: root.join(HARNESS).join(&slug).join("s/tasks"),
-            root,
         })
     }
 
     fn root(&self) -> &Path {
-        &self.root
+        self.directory.path()
     }
 
     fn appended(&self, records: &[String]) -> Result<PathBuf, Failed> {
-        self.files.create_directories(&self.transcript.with_file_name(""))?;
+        fs::create_dir_all(self.transcript.with_file_name(""))?;
         let lines: String = records.iter().flat_map(|record| [record.as_str(), "\n"]).collect();
-        self.files.append(&self.transcript, &Bytes::from(lines.as_str()))?;
+        File::options().create(true).append(true).open(&self.transcript)?.write_all(lines.as_bytes())?;
         Ok(self.transcript.clone())
-    }
-
-    fn placed(&self, path: &Path, text: &str) -> Result<Filed, Failed> {
-        path.parent().map(|directory| self.files.create_directories(directory)).transpose()?;
-        Ok(self.files.write(path, Bytes::from(text))?)
     }
 
     fn set(&self, story: &Story) -> Result<Vec<PathBuf>, Failed> {
         let placed = self.root().join(PLACED);
-        self.placed(&self.root().join(WORKSPACE).join(".meta/local.toml"), story.local.as_deref().unwrap_or(LOCAL))?;
-        story.queue.as_ref().map(|queue| self.placed(&placed.join("queue.toml"), queue)).transpose()?;
-        story.settings.as_ref().map(|settings| self.placed(&self.settings, settings)).transpose()?;
-        story.spec.as_ref().map(|spec| self.placed(&placed.join("specs/tools-retirement.md"), spec)).transpose()?;
-        self.appended(&story.records)?;
-        story.repositories.iter().try_for_each(|repository| {
-            self.files.create_directories(&self.root().join(repository).join(".git")).map(drop)
+        let local = self.root().join(WORKSPACE).join(".meta/local.toml");
+        fs::write(local, story.local.as_deref().unwrap_or(LOCAL))?;
+        story.queue.as_ref().map_or(Ok(()), |queue| fs::write(placed.join("queue.toml"), queue))?;
+        story.settings.as_ref().map_or(Ok(()), |settings| {
+            fs::create_dir_all(self.settings.with_file_name(""))?;
+            fs::write(&self.settings, settings)
         })?;
+        story.spec.as_ref().map_or(Ok(()), |spec| {
+            fs::create_dir_all(placed.join("specs"))?;
+            fs::write(placed.join("specs/tools-retirement.md"), spec)
+        })?;
+        self.appended(&story.records)?;
+        story
+            .repositories
+            .iter()
+            .try_for_each(|repository| fs::create_dir_all(self.root().join(repository).join(".git")))?;
         let agents = self.transcript.with_extension("").join("subagents");
         let tasks = story.agents.iter().map(|agent| (&agents, agent));
         tasks
@@ -136,9 +135,13 @@ impl Home {
     }
 
     fn task(&self, folder: &Path, task: &Task) -> Result<PathBuf, Failed> {
+        fs::create_dir_all(folder)?;
         let written = folder.join(&task.file);
-        self.placed(&written, &task.text)?;
-        self.files.touch(&written, Wall::from(SystemTime::from(self.at) - Duration::from_mins(task.quiet)))?;
+        fs::write(&written, &task.text)?;
+        File::options()
+            .write(true)
+            .open(&written)?
+            .set_modified(SystemTime::from(self.at) - Duration::from_mins(task.quiet))?;
         Ok(written)
     }
 
@@ -158,7 +161,7 @@ impl Home {
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
         let spoken = rooted.into_iter().chain(step.words.iter().cloned()).map(OsString::from);
         let start = self.at;
-        let uttered = Cli::new(&environment, &self.files, &self.store).recorded(spoken, start, &step.heard);
+        let uttered = Cli::new(&environment).recorded(spoken, start, &step.heard);
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         let calls: String = AsRef::<[Asked]>::as_ref(&uttered).iter().map(|asked| self.call(start, asked)).collect();
         let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
@@ -230,11 +233,11 @@ impl Story {
                 Ok(format!("$ {} < {}\n{said}", step.words.join(" "), step.input))
             })
             .collect::<Result<_, Failed>>()?;
-        let queue = match home.files.read_text(&home.root().join(PLACED).join("queue.toml")) {
+        let queue = match fs::read_to_string(home.root().join(PLACED).join("queue.toml")) {
             Ok(queued) => format!("queue:\n{queued}"),
             Err(_absent) => String::new(),
         };
-        let settings = match home.files.read_text(&home.settings) {
+        let settings = match fs::read_to_string(&home.settings) {
             Ok(written) => format!("settings:\n{written}"),
             Err(_absent) => String::new(),
         };
@@ -290,16 +293,26 @@ mod ports {
 
 #[test]
 fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
-    let [home, manifest] = [Path::new(ROOT), Path::new(env!("CARGO_MANIFEST_DIR"))];
+    let home = TempDir::new()?;
+    let slug = ProjectSlug::of(&home.path().join(WORKSPACE).to_string_lossy());
+    fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
+    fs::create_dir_all(home.path().join(WORKSPACE))?;
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
     let ran = ["--workspace", WORKSPACE, "hook", "pre-tool-use"];
-    let [fed_edit, fed_garbage] = [edit, "not json"].map(|input| Design::fed(home, manifest, &ran, input));
+    let [fed_edit, fed_garbage] = [edit, "not json"].map(|input| Design::fed(home.path(), home.path(), &ran, input));
     let [denied, unreadable] = [fed_edit?, fed_garbage?];
     assert_eq!(
         (denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
         (Some(0_i32), false, Some(1_i32), true)
     );
-    let linted = ["/nowhere", "."].map(|root| Design::fed(home, manifest, &["lint", root], ""));
+    Design::fed(home.path(), home.path(), &["--workspace", WORKSPACE, "hook", "--install"], "")?;
+    let settings = fs::read_to_string(home.path().join(WORKSPACE).join(".claude/settings.local.json"))?;
+    let user = fs::metadata(home.path())?.uid();
+    let linted = ["/nowhere", "."]
+        .map(|root| Design::fed(home.path(), Path::new(env!("CARGO_MANIFEST_DIR")), &["lint", root], ""));
     let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
-    Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)])
+    Passed::all([
+        Passed::when(settings.contains(&format!("--harness \\\"/private/tmp/claude-{user}\\\""))),
+        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+    ])
 }

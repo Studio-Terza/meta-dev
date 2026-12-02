@@ -1829,7 +1829,7 @@ Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
-{"decision":"block","reason":"placed/specs/unwritten.md does not read as the spec, so the hooks that read it will fail: it cannot be read back: entity not found\nFix placed/specs/unwritten.md until it reads."}
+{"decision":"block","reason":"placed/specs/unwritten.md does not read as the spec, so the hooks that read it will fail: it cannot be read back: No such file or directory (os error 2)\nFix placed/specs/unwritten.md until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 queue:
 [[item]]

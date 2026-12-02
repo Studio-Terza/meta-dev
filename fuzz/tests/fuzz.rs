@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use console_ports::Inherited;
 use design::{Lint, Verdict};
-use file_ports::{Bytes, FileFailure, Files, Memory};
+use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
 use proptest::test_runner::{Config, TestCaseError, TestError, TestRunner};
+use tempfile::TempDir;
 use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 
@@ -154,25 +155,25 @@ impl Input {
         .boxed()
     }
 
-    fn placed(&self) -> Result<Memory, FileFailure> {
-        let root = Memory::default();
-        let source = Path::new(self.file);
-        source.parent().map(|directory| root.create_directories(directory)).transpose()?;
-        root.write(Path::new(MANIFEST_FILE), Bytes::new(self.manifest.clone()))?;
-        root.write(source, Bytes::new(self.source.clone()))?;
+    fn placed(&self) -> Result<TempDir, FileFailure> {
+        let root = TempDir::new()?;
+        let source = root.path().join(self.file);
+        source.parent().map(|directory| Disk.create_directories(directory)).transpose()?;
+        Disk.write(&root.path().join(MANIFEST_FILE), Bytes::new(self.manifest.clone()))?;
+        Disk.write(&source, Bytes::new(self.source.clone()))?;
         Ok(root)
     }
 
-    fn run(root: &Memory) -> Run {
+    fn run(root: &Path) -> Run {
         let mut err = Vec::new();
-        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(root, Path::new(""), &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args([OsString::from(ROOT)]).verdict(&Disk, root, &mut Vec::new(), &mut err);
         Run { verdict, err }
     }
 
     fn checked(self) -> Result<Run, TestCaseError> {
         let root = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
-        let run = Input::run(&root);
-        prop_assert_eq!(&run, &Input::run(&root), "two runs of the runner disagreed");
+        let run = Input::run(root.path());
+        prop_assert_eq!(&run, &Input::run(root.path()), "two runs of the runner disagreed");
         prop_assert_eq!(
             run.err.is_empty(),
             run.verdict == Verdict::Clean,

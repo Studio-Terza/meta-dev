@@ -33,6 +33,7 @@ thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]
+tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

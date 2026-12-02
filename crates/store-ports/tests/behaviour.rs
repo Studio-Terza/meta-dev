@@ -13,9 +13,7 @@ use proptest::option;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::SqliteOpener;
-use store_ports::{
-    Batch, Busy, Column, ColumnFailure, Execute, Opens, Remembered, Schema, Store, StoreFailure, Written,
-};
+use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
 use tempfile::TempDir;
 use transcript_ports::{Authorship, Body, Cursor, Instant, SessionId, TaskId, Uuid};
 
@@ -205,21 +203,6 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
     let _released = held.end()?;
     drop(claimed);
     Passed::when(second.lock().is_ok() && memory.lock().is_ok())
-}
-
-#[test]
-fn a_remembering_opener_keeps_one_store_per_path_and_schema_in_memory_across_opens() -> Result<ExitCode, Failed> {
-    let memory = Remembered::new(SqliteOpener);
-    let run = Run::root();
-    let path = PathBuf::from(".meta/design.sqlite");
-    assert_eq!(run.port(memory.file::<StreamSchema>(path.clone())).write(Resumed)?, Written::new(1));
-    let kept = [
-        Place::cursor(&run.port(memory.file::<StreamSchema>(path.clone())))?,
-        Place::cursor(&run.port(memory.file::<Altered>(path.clone())))?,
-        Place::cursor(&run.port(memory.file::<StreamSchema>(path.with_extension("other"))))?,
-        Place::cursor(&run.port(memory.in_memory::<StreamSchema>()))?,
-    ];
-    Passed::equal(&kept, &[Cursor::new(Offset::try_new(7)?), Cursor::default(), Cursor::default(), Cursor::default()])
 }
 
 struct Stored;

@@ -8,9 +8,9 @@ use std::ffi::OsString;
 
 use console_ports::{ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
-use file_ports::Files;
+use file_ports::Disk;
 use port_core::{Real, Run};
-use store_ports::Opens;
+use sqlite_ports::SqliteOpener;
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
@@ -27,24 +27,16 @@ pub struct Agents<C, G, T> {
 }
 
 #[derive(Debug)]
-pub struct Cli<'environment, E: Environment, F: Files, O: Opens> {
+pub struct Cli<'environment, E: Environment> {
     environment: &'environment E,
-    keeping: Keeping<'environment, F, O>,
 }
 
 #[derive(Debug)]
-struct Keeping<'environment, F: Files, O: Opens> {
-    files: &'environment F,
-    opens: &'environment O,
-}
-
-#[derive(Debug)]
-struct Invoked<'environment, F: Files, O: Opens> {
+struct Invoked {
     request: Request,
     located: Located,
     heard: Option<Heard>,
     variables: Variables,
-    keeping: &'environment Keeping<'environment, F, O>,
 }
 
 impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
@@ -53,13 +45,9 @@ impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agen
     }
 }
 
-impl<'environment, E: Environment, F: Files, O: Opens> Cli<'environment, E, F, O> {
-    pub fn new(
-        environment: &'environment E,
-        files: &'environment F,
-        opens: &'environment O,
-    ) -> Cli<'environment, E, F, O> {
-        Cli { environment, keeping: Keeping { files, opens } }
+impl<'environment, E: Environment> Cli<'environment, E> {
+    pub fn new(environment: &'environment E) -> Cli<'environment, E> {
+        Cli { environment }
     }
 
     pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
@@ -93,16 +81,16 @@ impl<'environment, E: Environment, F: Files, O: Opens> Cli<'environment, E, F, O
         uttered.settled(run.finish())
     }
 
-    fn invoked(&self, arguments: impl Iterator<Item = OsString>) -> Result<Invoked<'_, F, O>, Failure> {
+    fn invoked(&self, arguments: impl Iterator<Item = OsString>) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
         let variables = self.environment.variables();
         let located = request.located(&variables)?;
         let heard = request.command().heard(self.environment)?;
-        Ok(Invoked { request, located, heard, variables, keeping: &self.keeping })
+        Ok(Invoked { request, located, heard, variables })
     }
 }
 
-impl<F: Files, O: Opens> Invoked<'_, F, O> {
+impl Invoked {
     fn replayed<C: ClockFiller, G: ShellFiller, T: ConsoleFiller>(
         &self,
         run: &Run,
@@ -121,10 +109,10 @@ impl<F: Files, O: Opens> Invoked<'_, F, O> {
     }
 
     fn passed(&self, run: &Run, start: Wall, answers: &[Answer]) -> Uttered {
-        let Invoked { request, located, heard, variables, keeping } = self;
+        let Invoked { request, located, heard, variables } = self;
         let tape = Tape::new(start, located.kept(Kept::Agents), answers);
-        let store = run.port(request.opened(located, keeping.opens));
-        let ground = Ground::new(run, keeping.files, located.clone(), &store, variables);
+        let store = run.port(request.opened(located, &SqliteOpener));
+        let ground = Ground::new(run, Disk, located.clone(), &store, variables);
         let uttered = match request.command().written(heard.as_ref(), &ground, &tape) {
             Ok(uttered) => uttered,
             Err(failure) => Uttered::silent(Err(failure)),

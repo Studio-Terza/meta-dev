@@ -2,9 +2,10 @@
 
 use std::path::Path;
 use std::process::ExitCode;
+use tempfile::TempDir;
 use test_failure::{Cases, Failed, Golden, Passed};
 
-use file_ports::{Bytes, Files, Memory};
+use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use port_core::{Calls, Run};
@@ -32,13 +33,12 @@ const SLUGGED: &str = "tests/slugs.txt";
 struct Transcript(String);
 
 impl Transcript {
-    fn read(&self, cursor: Cursor) -> Result<Read, Failed> {
-        let directory = Path::new(DIRECTORY);
-        let memory = Memory::default();
-        memory.create_directories(directory)?;
-        memory.write(&directory.join(SESSION), Bytes::from(&self.0))?;
+    fn read(&self, scratch: &Path, cursor: Cursor) -> Result<Read, Failed> {
+        let directory = scratch.join(DIRECTORY);
+        Disk.create_directories(&directory)?;
+        Disk.write(&directory.join(SESSION), Bytes::from(&self.0))?;
         let run = Run::root();
-        let port = run.port(ClaudeCodeDir::new(memory, directory.to_path_buf()));
+        let port = run.port(ClaudeCodeDir::new(Disk, directory));
         let sessions = Transcripts::sessions(&port)?;
         let read = Transcripts::read_from(&port, sessions.first().ok_or("no session")?, cursor)?;
         drop(port);
@@ -110,7 +110,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let read = Transcript(FIXTURE.to_owned()).read(Cursor::default())?;
+    let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Golden::at(Path::new(env!("CARGO_MANIFEST_DIR")), GOLDEN).checked(&shown)
@@ -120,9 +120,10 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
     let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
     let text = lines.concat();
+    let scratch = TempDir::new()?;
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Transcript(text.chars().take(cut).collect()).read(Cursor::default())?;
-        let second = Transcript(text.clone()).read(first.cursor())?;
+        let first = Transcript(text.chars().take(cut).collect()).read(scratch.path(), Cursor::default())?;
+        let second = Transcript(text.clone()).read(scratch.path(), first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
@@ -136,7 +137,7 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!("{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n");
-        let shown = |text: String| Transcript(text).read(Cursor::default()).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
+        let shown = |text: String| Read::complete(text.as_bytes(), Cursor::default()).map_err(Failed::from).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
         prop_assert_eq!(shown(unknown), Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]));
         prop_assert_eq!(shown(blocked), Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()]));
         prop_assert_eq!(Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), Some(instant));

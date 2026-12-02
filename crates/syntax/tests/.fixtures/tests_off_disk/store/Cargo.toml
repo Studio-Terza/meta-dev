@@ -1,7 +1,0 @@
-[package]
-name = "store"
-
-[lib]
-test = false
-doctest = false
-bench = false

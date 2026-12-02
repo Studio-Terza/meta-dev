@@ -7,7 +7,6 @@ use console_ports::{Answer, Process, Shown};
 use design::{Agents, Cli, Lint};
 use dispatch_ports::SystemShell;
 use file_ports::Disk;
-use sqlite_ports::SqliteOpener;
 use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
@@ -16,7 +15,7 @@ fn main() -> ExitCode {
             ExitCode::from(lint.verdict(&Disk, Path::new(""), out, err))
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Process);
-            let uttered = Cli::new(&Process, &Disk, &SqliteOpener).rooted(agents, arguments.into_iter());
+            let uttered = Cli::new(&Process).rooted(agents, arguments.into_iter());
             let shown = AsRef::<Shown>::as_ref(&uttered).clone();
             Answer::reported(uttered.ended()).showing(shown).written(out, err)
         }
