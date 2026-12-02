@@ -3,7 +3,7 @@ use std::fmt;
 use design_messages::AgentId;
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{
-    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, LabelEdit, Open, OpenPulls, PullNumber,
+    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, MutantsDispatch, Open, OpenPulls, PullNumber,
 };
 use invariants::Ignoring;
 use json_ports::JsonFailure;
@@ -28,12 +28,6 @@ pub struct Owned {
 
 #[derive(Debug)]
 pub struct Respelled(pub Vec<PullNumber>);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Labelled {
-    Removed,
-    Added,
-}
 
 #[derive(Debug)]
 pub struct Pushes<K> {
@@ -69,7 +63,7 @@ where
     Done(K::Next),
     Comparing(Comparing<K>),
     Updating(Updating<K>),
-    Unlabelling(Unlabelling<K>),
+    Dispatching(Dispatching<K>),
 }
 
 impl<K: Edge<Respelled>> Pushes<K>
@@ -97,8 +91,6 @@ impl<K: Edge<Vec<Followed>>> Opens<K>
 where
     K::Next: Driven,
 {
-    const GATE: &'static str = "mutants";
-
     pub fn begun(place: Place, then: K) -> Listing<K> {
         let pulls = OpenPulls { directory: place.inner().clone() };
         Listing { pulls, opens: Opens { place, open: Vec::new(), followed: Vec::new(), then } }
@@ -110,7 +102,7 @@ where
             Some((first, rest)) => {
                 let behind = Compare::Behind { head: first.head(), directory: place.inner().clone() };
                 let opens = Opens { place, open: rest.to_vec(), followed, then };
-                Following::Comparing(Comparing { behind, opens, pull: first.number() })
+                Following::Comparing(Comparing { behind, opens, open: first.clone() })
             }
             None => Following::Done(then.take(followed)),
         }
@@ -121,12 +113,8 @@ where
         Opens { followed: all, ..self }.next()
     }
 
-    fn label(&self, pull: PullNumber, edit: Labelled) -> LabelEdit {
-        let (label, directory) = (String::from(Self::GATE), self.place.inner().clone());
-        match edit {
-            Labelled::Removed => LabelEdit::Removed { pull, label, directory },
-            Labelled::Added => LabelEdit::Added { pull, label, directory },
-        }
+    fn dispatch(&self, open: &Open) -> MutantsDispatch {
+        MutantsDispatch { branch: open.branch().clone(), pull: open.number(), directory: self.place.inner().clone() }
     }
 }
 
@@ -195,7 +183,7 @@ impl Followed {
     #[asks(behind: Compare)]
     pub fn comparing<K: Edge<Vec<Followed>>>(
         opens: Opens<K>,
-        pull: PullNumber,
+        open: Open,
         compared: Result<Compared, Unanswered<JsonFailure>>,
     ) -> Following<K>
     where
@@ -203,48 +191,34 @@ impl Followed {
     {
         match compared.ignoring(Ignored::Uncompared).and_then(Compared::behind) {
             Some(_lacking) => {
-                let update = BranchUpdate { pull, directory: opens.place.inner().clone() };
-                Following::Updating(Updating { update, opens, pull })
+                let update = BranchUpdate { pull: open.number(), directory: opens.place.inner().clone() };
+                Following::Updating(Updating { update, opens, open })
             }
             None => opens.next(),
         }
     }
 
     #[asks(update: BranchUpdate)]
-    pub fn updating<K: Edge<Vec<Followed>>>(opens: Opens<K>, pull: PullNumber, ran: Option<Ran>) -> Following<K>
+    pub fn updating<K: Edge<Vec<Followed>>>(opens: Opens<K>, open: &Open, ran: Option<Ran>) -> Following<K>
     where
         K::Next: Driven,
     {
         match ran.and_then(Ran::printed) {
-            Some(_updated) => {
-                Following::Unlabelling(Unlabelling { edit: opens.label(pull, Labelled::Removed), opens, pull })
-            }
-            None => opens.with(Followed::Behind(pull)),
+            Some(_updated) => Following::Dispatching(Dispatching { dispatch: opens.dispatch(open), opens }),
+            None => opens.with(Followed::Behind(open.number())),
         }
     }
 
-    #[asks(edit: LabelEdit)]
-    pub fn unlabelling<K: Edge<Vec<Followed>>>(
+    #[asks(dispatch: MutantsDispatch)]
+    pub fn dispatching<K: Edge<Vec<Followed>>>(
+        dispatch: &MutantsDispatch,
         opens: Opens<K>,
-        pull: PullNumber,
-        _unlabelled: Option<Ran>,
-    ) -> Relabelling<K>
-    where
-        K::Next: Driven,
-    {
-        Relabelling { edit: opens.label(pull, Labelled::Added), opens, followed: Followed::Updated(pull) }
-    }
-
-    #[asks(edit: LabelEdit)]
-    pub fn relabelling<K: Edge<Vec<Followed>>>(
-        opens: Opens<K>,
-        followed: Followed,
-        _labelled: Option<Ran>,
+        _dispatched: Option<Ran>,
     ) -> Following<K>
     where
         K::Next: Driven,
     {
-        opens.with(followed)
+        opens.with(Followed::Updated(dispatch.pull))
     }
 
     pub fn pull(self) -> PullNumber {
