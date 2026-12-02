@@ -100,12 +100,10 @@ impl<'signature> Shape<'signature> {
         let unit = first.filter(|argument| matches!(argument, Type::Tuple(tuple) if tuple.elems.is_empty()));
         let named = first.and_then(Shape::last).map(|segment| &segment.ident);
         let wrapping = Some(&last.ident).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
-        let settled = last.ident == Shape::FLAG || (last.ident == Shape::RESULT && unit.is_some());
         let nested = wrapping
             .and(first)
             .and_then(Shape::last)
-            .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.ident == outcome))
-            .filter(|_inner| !settled);
+            .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.ident == outcome));
         Read { unit, named, nested }
     }
 
