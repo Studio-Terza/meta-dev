@@ -135,6 +135,34 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = ["Unrun"]
 
 [[story]]
+name = "a shell started over twenty minutes ago that still writes output is running and passes"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+born = 45
+shells = [{ file = "b8klq98et.output", text = "{\"type\":\"assistant\"}\n", quiet = 1 }]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
+name = "a shell started over twenty minutes ago and silent for twenty overruns"
+records = [
+  '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
+  '{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}',
+]
+born = 45
+shells = [{ file = "bsilent.output", text = "building\n", quiet = 20 }]
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = ["Unrun"]
+
+[[story]]
 name = "an agent quiet under twenty minutes passes"
 records = [
   '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',

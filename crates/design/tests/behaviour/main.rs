@@ -16,7 +16,7 @@ use machine::{Answered, Asked};
 use newtype::Wrapping;
 use serde::Deserialize as Deserialized;
 use tempfile::TempDir;
-use timer_ports::Wall;
+use timer_ports::{Elapsed, Wall};
 use transcript_ports::ProjectSlug;
 
 use words::{Quiet, Spot, Text};
@@ -63,6 +63,8 @@ struct Story {
     #[serde(default)]
     agents: Vec<Task>,
     #[serde(default)]
+    born: Quiet,
+    #[serde(default)]
     repositories: Vec<Spot>,
     step: Vec<Step>,
 }
@@ -96,7 +98,7 @@ struct Home {
 }
 
 impl Home {
-    fn new() -> Result<Home, Failed> {
+    fn new(born: Quiet) -> Result<Home, Failed> {
         let directory = TempDir::new()?;
         let root = directory.path().to_path_buf();
         let slug = ProjectSlug::of(&root.join(WORKSPACE).to_string_lossy());
@@ -104,7 +106,7 @@ impl Home {
         fs::create_dir_all(root.join(PLACED))?;
         Ok(Home {
             directory,
-            at: Wall::now(),
+            at: Wall::now().after(Elapsed::from(Duration::from_mins(born.0))),
             settings: Spot(root.join(WORKSPACE).join(".claude/settings.local.json")),
             transcript: Spot(root.join(".claude/projects").join(AsRef::<OsStr>::as_ref(&slug)).join("s.jsonl")),
             shells: Spot(root.join(HARNESS).join(AsRef::<OsStr>::as_ref(&slug)).join("s/tasks")),
@@ -246,7 +248,7 @@ impl Story {
     }
 
     fn shown(&self) -> Result<Text, Failed> {
-        let home = Home::new()?;
+        let home = Home::new(self.born)?;
         home.set(self)?;
         let steps: Vec<String> = self
             .step
