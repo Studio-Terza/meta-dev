@@ -1,4 +1,4 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use syn::visit::{self, Visit};
 use syn::{
@@ -188,7 +188,7 @@ macro_rules! lineup {
             }
 
             fn awake(&self) -> Option<State> {
-                None$(.or_else(|| self.$lint.active()))*
+                [$(self.$lint.active()),*].into_iter().flatten().next()
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
@@ -209,28 +209,10 @@ macro_rules! lineup {
             }
         }
 
-        #[derive(Debug, Default)]
-        struct Reductions {
-            $($lint: OnceLock<Vec<Finding>>,)*
-        }
-
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
                 let Facts { $($lint),* } = self;
-                let reductions = Reductions::default();
-                rayon::scope(|scope| {
-                    $(
-                        let reduced = &reductions.$lint;
-                        scope.spawn(move |_| {
-                            reduced.get_or_init(|| Fact::findings($lint, packages));
-                        });
-                    )*
-                });
-                let Reductions { $($lint),* } = reductions;
-                [$($lint.into_inner().unwrap_or_default(),)* TargetOptouts::findings(packages)]
-                    .into_iter()
-                    .flatten()
-                    .collect()
+                [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
             }
         }
 
