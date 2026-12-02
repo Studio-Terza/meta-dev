@@ -12,9 +12,11 @@ bench = false
 
 [dependencies]
 invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 proptest.workspace = true
 port-core = { path = "../port-core" }
+serde.workspace = true
 
 [dev-dependencies]
 

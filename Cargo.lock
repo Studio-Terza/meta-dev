@@ -111,9 +111,11 @@ name = "console-ports"
 version = "0.1.0"
 dependencies = [
  "invariants",
+ "json-ports",
  "newtype",
  "port-core",
  "proptest",
+ "serde",
 ]
 
 [[package]]

@@ -3,10 +3,11 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use invariants::Ignoring;
+use newtype::Serialize;
 
 use super::ignored::Ignored;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Shown(String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
