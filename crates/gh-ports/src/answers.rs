@@ -177,6 +177,23 @@ pub struct Run {
 }
 
 #[derive(Debug, serde::Deserialize)]
+pub struct Running {
+    #[serde(rename = "databaseId")]
+    id: NonZeroU64,
+    #[serde(rename = "headSha")]
+    head: CommitSha,
+    status: Progress,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Progress {
+    Completed,
+    #[serde(other)]
+    Live,
+}
+
+#[derive(Debug, serde::Deserialize)]
 pub struct Attempted {
     jobs: Vec<Job>,
 }
@@ -307,6 +324,27 @@ impl Check {
     #[must_use]
     pub fn job(&self) -> Option<JobId> {
         self.link.0
+    }
+
+    #[must_use]
+    pub fn started(&self) -> Option<&CheckName> {
+        match self.bucket {
+            Bucket::Pass | Bucket::Fail | Bucket::Pending => Some(&self.name),
+            Bucket::Skipping | Bucket::Cancel => None,
+        }
+    }
+}
+
+impl Running {
+    pub(crate) fn id(&self) -> NonZeroU64 {
+        self.id
+    }
+
+    pub(crate) fn live(&self) -> Option<CommitSha> {
+        match self.status {
+            Progress::Live => Some(self.head),
+            Progress::Completed => None,
+        }
     }
 }
 

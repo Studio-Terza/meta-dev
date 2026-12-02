@@ -5,7 +5,8 @@ use design_messages::{CheckName, CommitSha, PullNumber};
 use dispatch_ports::{Command, Printed, Ran, Unanswered};
 use gh_ports::{
     Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Found, Head, JobId, JobLog, LabelEdit,
-    Listed, Merge, Merging, Opened, PullCreate, PullHead, PullList, PullMerging, RemoteHead, Run, RunList, State,
+    Listed, Merge, Merging, MutantsRuns, Opened, PullCreate, PullHead, PullList, PullMerging, RemoteHead, Run,
+    RunCancel, RunList, Running, State,
 };
 use invariants::Ignoring;
 use json_ports::JsonFailure;
@@ -44,6 +45,7 @@ impl<'hook> Hub<'hook> {
     const POLL: Pause = Pause::new(10);
     const UNLOGGED: &'static str = "(the log could not be read)";
     const GATE: &'static str = "mutants";
+    const PLAN: &'static str = "mutants-plan";
 
     pub fn new(checkout: &'hook Place) -> Hub<'hook> {
         Hub { checkout }
@@ -149,14 +151,29 @@ impl<'hook> Hub<'hook> {
         Ok(tape.paused(Self::POLL)?)
     }
 
-    pub fn requested(self, tape: &Tape<'_>, pull: PullNumber) -> Result<PullNumber, Cut<UnreadStep>> {
+    pub fn held(self, tape: &Tape<'_>, pull: PullNumber) -> Result<CommitSha, Cut<UnreadStep>> {
+        self.read(tape, &PullHead { pull }, UnreadStep::Head).map(Head::head)
+    }
+
+    pub fn requested(self, tape: &Tape<'_>, pushed: Pushed, branch: &Branch) -> Result<PullNumber, Cut<UnreadStep>> {
+        let pull = pushed.pull();
         let listed = self.listed(tape, pull)?.unwrap_or_default();
-        let added = Hub::gate(&listed).is_some() || {
+        let added = Hub::started(&listed).is_some() || {
+            self.superseded(tape, branch, pushed.head())?;
             self.spoke(tape, &LabelEdit::Removed { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
             let labelled = self.spoke(tape, &LabelEdit::Added { pull, label: Self::GATE.to_owned() }, Self::QUICK)?;
             labelled.as_ref().and_then(Ran::succeeded).is_some()
         };
         added.then_some(pull).ok_or(Cut::Failed(UnreadStep::Label))
+    }
+
+    fn superseded(self, tape: &Tape<'_>, branch: &Branch, head: CommitSha) -> Result<Vec<RunCancel>, Asked> {
+        let listed = self.spoke(tape, &MutantsRuns { branch: branch.clone() }, Self::QUICK)?;
+        let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
+        runs.iter()
+            .filter_map(|run: &Running| run.superseded(head))
+            .map(|cancel| self.spoke(tape, &cancel, Self::QUICK).map(|_ran| cancel))
+            .collect()
     }
 
     fn listed(self, tape: &Tape<'_>, pull: PullNumber) -> Result<Option<Vec<Check>>, Asked> {
@@ -179,6 +196,13 @@ impl<'hook> Hub<'hook> {
 
     fn gate(checks: &[Check]) -> Option<&Check> {
         checks.iter().find(|check| check.name().to_string() == Hub::GATE)
+    }
+
+    fn started(checks: &[Check]) -> Option<&CheckName> {
+        checks
+            .iter()
+            .filter_map(Check::started)
+            .find(|name| [Hub::PLAN, Hub::GATE].contains(&name.to_string().as_str()))
     }
 }
 

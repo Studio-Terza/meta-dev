@@ -11,6 +11,7 @@ invariants::ignored! {
         Unheaded => "a worktree head that does not read as a full commit sha counts as unpushed, so the worktree is kept",
         Unconfigured => "a missing or unreadable workspace local.toml key names nothing, so a step that needs it is escalated",
         Unlisted => "a check list that cannot be read counts as no checks yet, so the hook polls again until its cap",
+        Unsuperseded => "mutants runs that cannot be listed cancel nothing; the new head is still labelled",
         Untitled => "a spec file that cannot be read gives no detail heading, so the pull request is unopened and that is escalated",
         Unremembered =>"a failed-check record that cannot be read or written counts no repeat failure",
         Unanswered =>"a failed transcript lookup or model call never blocks a stop; the stop proceeds as before",

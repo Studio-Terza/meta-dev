@@ -6,7 +6,7 @@ use std::fmt;
 use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
 use dispatch_ports::Ran;
 use file_ports::Files;
-use git_ports::{Changes, Listing, MergeHead, StatusShort, WorktreeList};
+use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
@@ -29,7 +29,7 @@ use console_ports::Shown;
 use dispatch_ports::Printed;
 use gh_ports::Merge;
 pub use hub::Hub;
-use hub::Verdict;
+use hub::{Tip, Verdict};
 use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +38,7 @@ pub enum Ending {
     MergeMain { lacking: Vec<Title> },
     Failing(Vec<FailedJob>),
     Escalate(Escalation),
+    Moved(CommitSha),
 }
 
 #[derive(Debug)]
@@ -122,10 +123,10 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let at = report.at();
         let hub = Hub::new(checkout);
         match Cut::settled(self.settled(at, hub, checkout, tape))? {
-            Ok(Some(unsettled)) => Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }),
-            Ok(None) => match report {
+            Ok(Err(unsettled)) => Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }),
+            Ok(Ok(tip)) => match report {
                 Report::Blocked(_at, blocker) => self.escalated(Some(at), Escalation::Blocker(blocker.clone())),
-                Report::Done(_at) => self.landed(at, hub, tape),
+                Report::Done(_at) => self.landed(at, tip.branch(), hub, tape),
             },
             Err(step) => self.escalated(Some(at), Escalation::Unread(step)),
         }
@@ -137,7 +138,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         hub: Hub<'_>,
         checkout: &Place,
         tape: &Tape<'_>,
-    ) -> Result<Option<Unsettled>, Cut<UnreadStep>> {
+    ) -> Result<Result<Tip, Unsettled>, Cut<UnreadStep>> {
         let tip = hub.tip(tape, at)?;
         match tip.head().filter(|held| *held == at.head()) {
             Some(head) => {
@@ -149,37 +150,42 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
                     .iter()
                     .map(|worktree| Checkout::new(worktree, self.ground))
                     .find_map(|worktree| worktree.on(tip.branch()));
-                found.map_or(Ok(None), |worktree| self.kept(&worktree, head, tape))
+                match found {
+                    Some(worktree) => self.kept(&worktree, tip, head, tape),
+                    None => Ok(Ok(tip)),
+                }
             }
-            None => Ok(Some(Unsettled::Unheld(tip.head()))),
+            None => Ok(Err(Unsettled::Unheld(tip.head()))),
         }
     }
 
     fn kept(
         &self,
         worktree: &Checkout,
+        tip: Tip,
         head: CommitSha,
         tape: &Tape<'_>,
-    ) -> Result<Option<Unsettled>, Cut<UnreadStep>> {
+    ) -> Result<Result<Tip, Unsettled>, Cut<UnreadStep>> {
         let shown = self.ground.rendered(worktree.place());
         let merging = tape.spoke(&MergeHead, worktree.place(), Self::QUICK)?;
         if merging.as_ref().and_then(Ran::succeeded).is_some() {
-            Ok(Some(Unsettled::Merging(shown)))
+            Ok(Err(Unsettled::Merging(shown)))
         } else {
             let status = tape.spoke(&StatusShort, worktree.place(), Self::QUICK)?;
             let read = status.map_err(|_unrun| Cut::Failed(UnreadStep::Status))?;
             Ok(match Changes::dirty(read) {
-                Some(dirty) => Some(Unsettled::Dirty(shown, dirty)),
-                None => (worktree.head() != Some(head)).then(|| Unsettled::Unpushed(shown, worktree.head())),
+                Some(dirty) => Err(Unsettled::Dirty(shown, dirty)),
+                None if worktree.head() == Some(head) => Ok(tip),
+                None => Err(Unsettled::Unpushed(shown, worktree.head())),
             })
         }
     }
 
-    fn landed(&self, at: &At, hub: Hub<'_>, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
+    fn landed(&self, at: &At, branch: &Branch, hub: Hub<'_>, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
         match at {
-            At::Pull(pushed) => self.done(*pushed, &[Target::from(pushed)], hub, tape),
+            At::Pull(pushed) => self.done(*pushed, branch, &[Target::from(pushed)], hub, tape),
             At::Branch(branched) => match Cut::settled(self.opened(branched, hub, tape))? {
-                Ok(pushed) => self.done(pushed, &[Target::from(&pushed), Target::from(branched)], hub, tape),
+                Ok(pushed) => self.done(pushed, branch, &[Target::from(&pushed), Target::from(branched)], hub, tape),
                 Err(step) => self.escalated(Some(at), Escalation::Unread(step)),
             },
         }
@@ -195,6 +201,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
     fn done(
         &self,
         pushed: Pushed,
+        branch: &Branch,
         passed: &[Target],
         hub: Hub<'_>,
         tape: &Tape<'_>,
@@ -202,7 +209,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let store = self.ground.store();
         let failed = store.read(FailedBefore::new(pushed.pull(), pushed.head())).ignoring(Ignored::Unremembered);
         let before = failed.unwrap_or_default();
-        match Cut::settled(pushed.checked(tape, hub, &before))? {
+        match Cut::settled(pushed.checked(tape, hub, branch, &before))? {
             Ok(Checked { ending, failing }) => {
                 let reply = self.ended(pushed, passed, hub, tape, ending)?;
                 failing.map(|recorded| store.write(recorded).ignoring(Ignored::Unremembered));
@@ -231,6 +238,10 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
                 Ok(Reply::Block { reason: Shown::said(Logged::fetched(tape, pushed, &jobs, hub)?) })
             }
             Ending::Escalate(escalation) => self.escalated(Some(&At::Pull(pushed)), escalation),
+            Ending::Moved(held) => {
+                let sent = Sent { at: &At::Pull(pushed), unsettled: Unsettled::Unheld(Some(held)) };
+                Ok(Reply::Block { reason: Shown::said(sent) })
+            }
         }
     }
 
@@ -256,22 +267,42 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
 }
 
 impl Pushed {
-    fn checked(self, tape: &Tape<'_>, hub: Hub<'_>, before: &[CheckName]) -> Result<Checked, Cut<UnreadStep>> {
+    fn checked(
+        self,
+        tape: &Tape<'_>,
+        hub: Hub<'_>,
+        branch: &Branch,
+        before: &[CheckName],
+    ) -> Result<Checked, Cut<UnreadStep>> {
         match hub.mergeable(tape, self.pull())? {
             Merge::Stale => Ok(Checked::ended(Ending::MergeMain { lacking: hub.lacking(tape, self.head())? })),
             Merge::Current => {
-                hub.requested(tape, self.pull())?;
-                let judged = self.judged(hub.settled(tape, self.pull())?, before);
-                match judged.ending {
-                    Ending::Stop => Ok(Checked {
-                        ending: hub
-                            .gated(tape, self.head())?
-                            .map_or(Ending::Stop, |check| Ending::Escalate(Escalation::GatedRerun(check))),
-                        failing: judged.failing,
-                    }),
-                    Ending::MergeMain { .. } | Ending::Failing(_) | Ending::Escalate(_) => Ok(judged),
+                hub.requested(tape, self, branch)?;
+                let verdict = hub.settled(tape, self.pull())?;
+                match Some(hub.held(tape, self.pull())?).filter(|held| *held != self.head()) {
+                    Some(moved) => Ok(Checked::ended(Ending::Moved(moved))),
+                    None => self.passed(tape, hub, verdict, before),
                 }
             }
+        }
+    }
+
+    fn passed(
+        self,
+        tape: &Tape<'_>,
+        hub: Hub<'_>,
+        verdict: Verdict,
+        before: &[CheckName],
+    ) -> Result<Checked, Cut<UnreadStep>> {
+        let judged = self.judged(verdict, before);
+        match judged.ending {
+            Ending::Stop => Ok(Checked {
+                ending: hub
+                    .gated(tape, self.head())?
+                    .map_or(Ending::Stop, |check| Ending::Escalate(Escalation::GatedRerun(check))),
+                failing: judged.failing,
+            }),
+            Ending::MergeMain { .. } | Ending::Failing(_) | Ending::Escalate(_) | Ending::Moved(_) => Ok(judged),
         }
     }
 

@@ -1,7 +1,7 @@
 use std::io::{self, Read};
 
 #[derive(Request)]
-#[request(program = "gh", words("auth"), answer = ran)]
+#[request(answer = ran, program = "gh", words("auth"))]
 pub struct Auth;
 
 impl Status {

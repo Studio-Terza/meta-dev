@@ -1,5 +1,7 @@
-use github_ports::{Annotation, OutputName, StepOutput};
+use github_ports::{Annotation, OutputName, OutputValue, StepOutput, Unassignable};
+use port_core::Protocol;
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use proptest::test_runner::{Config, RngSeed};
 
 proptest! {
@@ -23,4 +25,26 @@ proptest! {
             [true, false]
         );
     }
+
+    #[test]
+    fn a_step_output_value_keeps_its_one_line_and_refuses_a_second(
+        name in any::<OutputName>(),
+        line in "[^\n]{0,24}",
+        broken in "[^\n]{0,8}\n[^\n]{0,8}",
+    ) {
+        let unkept = |refused: Unassignable| TestCaseError::fail(refused.to_string());
+        let rendered = StepOutput::new(name.clone(), OutputValue::try_new(line.clone()).map_err(unkept)?).to_string();
+        let bare = StepOutput::new(name, OutputValue::try_new(String::new()).map_err(unkept)?).to_string();
+        prop_assert_eq!((rendered.contains(&line), rendered.len() - bare.len()), (true, line.len()));
+        prop_assert!(OutputValue::try_new(broken).is_err());
+    }
+
+    #[test]
+    fn every_github_actions_reading_is_marked_with_its_protocol(annotation in any::<Annotation>(), output in any::<StepOutput>()) {
+        let marked = Marked(annotation.clone(), output.clone());
+        prop_assert_eq!((marked.0, marked.1), (annotation, output));
+    }
 }
+
+#[derive(Debug)]
+struct Marked<A: Protocol, S: Protocol>(A, S);
