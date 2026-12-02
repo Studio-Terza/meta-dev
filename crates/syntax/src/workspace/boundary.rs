@@ -1,8 +1,8 @@
 mod manifest;
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use file_ports::Location;
 use invariants::Ignoring;
 use toml_ports::{Document, Key, Switch, Table, Value};
 use variant_ports::Enumerated;
@@ -37,8 +37,8 @@ impl Workspace {
     const PATH: &'static str = "path";
 
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
-        let (inside, above): (Vec<&Path>, Vec<&Path>) =
-            tree.manifests().partition(|manifest| manifest.starts_with(tree.root()));
+        let (inside, above): (Vec<&Location>, Vec<&Location>) =
+            tree.manifests().partition(|manifest| manifest.under(tree.root()).is_some());
         let read: Vec<Listed> =
             inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
         let outer = above.into_iter().filter_map(|manifest| {
@@ -57,10 +57,10 @@ impl Workspace {
         }
     }
 
-    fn listed(tree: &Tree, manifest: &Path) -> Result<Listed, Failure> {
+    fn listed(tree: &Tree, manifest: &Location) -> Result<Listed, Failure> {
         let text = tree.text(manifest).unwrap_or_default();
         let document = Document::read(text)
-            .map_err(|source| Failure::Manifest { path: tree.shown(manifest).to_path_buf(), source })?;
+            .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(manifest)), source })?;
         let table = document.table();
         let directory = Workspace::directory(manifest);
         let name = table.get("package").and_then(|package| Workspace::string(package, "name"));
@@ -168,7 +168,7 @@ impl Workspace {
             .collect()
     }
 
-    fn declared(directory: &Path, table: Table<'_, '_>) -> Vec<Target> {
+    fn declared(directory: &Location, table: Table<'_, '_>) -> Vec<Target> {
         Section::VARIANTS
             .iter()
             .flat_map(|section| {
@@ -206,9 +206,10 @@ impl Section {
         let shown = self.shown();
         let entries: Vec<Table<'_, '_>> =
             table.get(self.key()).map_or_default(Value::each).into_iter().filter_map(Value::table).collect();
-        let declared: Vec<PathBuf> = entries.iter().flat_map(|entry| self.paths(directory, named, *entry)).collect();
+        let declared: Vec<Location> = entries.iter().flat_map(|entry| self.paths(directory, named, *entry)).collect();
         let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
-            let file = root.strip_prefix(directory).ignoring(Ignored::Outside).unwrap_or(&root).display().to_string();
+            let inside = root.strip_prefix(directory).ignoring(Ignored::Outside);
+            let file = inside.as_ref().unwrap_or(&root).display().to_string();
             Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
         });
         let unopted = entries.into_iter().filter(|entry| {
@@ -221,7 +222,7 @@ impl Section {
         missing.chain(lined).collect()
     }
 
-    fn paths(self, directory: &Path, named: &str, entry: Table<'_, '_>) -> Vec<PathBuf> {
+    fn paths(self, directory: &Location, named: &str, entry: Table<'_, '_>) -> Vec<Location> {
         let given = entry.get(Workspace::PATH).and_then(Value::text);
         let name = entry.get("name").and_then(Value::text).unwrap_or(named);
         let bins = directory.join(Folder::Bins.spelled());

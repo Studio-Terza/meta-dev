@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::iter;
 use std::mem;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use pipeline::{Edges, Measure};
 
@@ -17,7 +18,7 @@ use crate::workspace::Package;
 pub(crate) struct Param {
     ty: String,
     name: String,
-    path: Arc<Path>,
+    path: Arc<Location>,
     line: usize,
 }
 

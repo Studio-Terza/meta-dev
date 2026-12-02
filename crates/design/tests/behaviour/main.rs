@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
@@ -11,6 +11,7 @@ use test_failure::Failed;
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Cli, Failure};
+use file_ports::Location;
 use machine::{Answered, Asked};
 use newtype::Wrapping;
 use serde::Deserialize as Deserialized;
@@ -105,8 +106,8 @@ impl Home {
             directory,
             at: Wall::now(),
             settings: Spot(root.join(WORKSPACE).join(".claude/settings.local.json")),
-            transcript: Spot(root.join(".claude/projects").join(&slug).join("s.jsonl")),
-            shells: Spot(root.join(HARNESS).join(&slug).join("s/tasks")),
+            transcript: Spot(root.join(".claude/projects").join(AsRef::<OsStr>::as_ref(&slug)).join("s.jsonl")),
+            shells: Spot(root.join(HARNESS).join(AsRef::<OsStr>::as_ref(&slug)).join("s/tasks")),
         })
     }
 
@@ -204,11 +205,12 @@ impl Home {
                         Err(_outside) => word.clone(),
                     };
                     let spoken = [call.program().to_owned()].into_iter().chain(call.arguments().iter().map(rooted));
-                    let shown = match call.directory().strip_prefix(&root) {
+                    let inside = call.directory().strip_prefix(&Location::from(root.as_path()));
+                    let shown = match &inside {
                         Ok(relative) => relative,
                         Err(_outside) => call.directory(),
                     };
-                    let elsewhere = Some(shown).filter(|directory| *directory != Path::new(AGENT));
+                    let elsewhere = Some(shown).filter(|directory| **directory != Location::from(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
                     let after = Duration::from(call.deadline().into_inner().since(start)).as_secs();

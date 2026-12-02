@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
@@ -8,14 +9,13 @@ use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::source::{Place, Source};
-use crate::tree::Tree;
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) enum ApiFact {
     Found(Finding),
     Emitter(String),
-    Invoked { name: String, path: Arc<Path>, line: usize },
+    Invoked { name: String, path: Arc<Location>, line: usize },
 }
 
 pipeline::measured! {
@@ -76,13 +76,13 @@ impl<'file> PublicApiTests<'file> {
     }
 
     fn reached(&mut self, module: Module<'_>) {
-        let directory = self.source.real().parent().map_or_default(Path::to_path_buf);
-        let source = Tree::lexical(&self.source.package().directory().join(PublicApiTests::SOURCE_DIRECTORY));
-        let within = self.inline.iter().fold(PathBuf::new(), |inside, name| inside.join(name));
+        let directory = self.source.real().parent().unwrap_or_default();
+        let source = self.source.package().directory().join(PublicApiTests::SOURCE_DIRECTORY).normalized();
+        let within = self.inline.iter().fold(Location::default(), |inside, name| inside.join(name));
         let reaching = module
             .attributes()
             .text(PublicApiTests::PATH_ATTRIBUTE)
-            .filter(|path| Tree::lexical(&directory.join(&within).join(&path.value)).starts_with(&source));
+            .filter(|path| directory.join(&within).join(&path.value).normalized().under(&source).is_some());
         self.facts.extend(reaching.map(|_| {
             let found = Found::at(
                 module.name().line(),

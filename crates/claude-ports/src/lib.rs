@@ -1,9 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 
 use dispatch_ports::{Heard, Printed};
+use file_ports::Location;
 use json_ports::{Json, JsonFailure};
 use machine::Request;
 
@@ -20,7 +20,7 @@ use machine::Request;
 )]
 pub struct Prompt {
     said: String,
-    directory: PathBuf,
+    directory: Location,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,8 +49,8 @@ enum Subtype {
 }
 
 impl Prompt {
-    pub fn new(shown: &impl fmt::Display, directory: &Path) -> Prompt {
-        Prompt { said: shown.to_string(), directory: directory.to_path_buf() }
+    pub fn new(shown: &impl fmt::Display, directory: &Location) -> Prompt {
+        Prompt { said: shown.to_string(), directory: directory.clone() }
     }
 }
 

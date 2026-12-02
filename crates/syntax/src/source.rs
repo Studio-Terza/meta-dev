@@ -1,6 +1,6 @@
-use std::path::Path;
 use std::sync::Arc;
 
+use file_ports::{Location, Naming};
 use invariants::Ignoring;
 
 use crate::gate::Gate;
@@ -21,13 +21,13 @@ pub(crate) enum Ported {
 }
 
 #[derive(Debug)]
-struct Location {
+struct Situated {
     kind: CrateKind,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct ModulePath {
-    root: Arc<Path>,
+    root: Arc<Location>,
     names: Vec<String>,
     gate: Gate,
     reach: Reach,
@@ -35,33 +35,33 @@ pub(crate) struct ModulePath {
 
 #[derive(Debug)]
 pub(crate) struct Source {
-    real: Arc<Path>,
-    shown: Arc<Path>,
+    real: Arc<Location>,
+    shown: Arc<Location>,
     text: String,
     package: Arc<Package>,
-    location: Location,
+    situated: Situated,
     module: ModulePath,
     reached: CrateKind,
 }
 
-impl Location {
+impl Situated {
     const SOURCE: &'static str = "src";
 
-    fn of(package: &Package, real: &Path, fallback: CrateKind) -> Location {
-        let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or(real);
+    fn of(package: &Package, real: &Location, fallback: CrateKind) -> Situated {
+        let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or_else(|| real.clone());
         let parts: Vec<String> =
-            inside.components().map(|component| component.as_os_str().to_string_lossy().into_owned()).collect();
+            inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
         let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
         match (parts.first(), target) {
-            (Some(source), _) if source == Location::SOURCE => Location { kind: CrateKind::Library },
-            (_, Some(folder)) => Location { kind: CrateKind::from(folder) },
-            _ => Location { kind: fallback },
+            (Some(source), _) if source == Situated::SOURCE => Situated { kind: CrateKind::Library },
+            (_, Some(folder)) => Situated { kind: CrateKind::from(folder) },
+            _ => Situated { kind: fallback },
         }
     }
 }
 
 impl ModulePath {
-    pub(crate) fn root(root: Arc<Path>) -> ModulePath {
+    pub(crate) fn root(root: Arc<Location>) -> ModulePath {
         ModulePath { root, names: Vec::new(), gate: Gate::Entered, reach: Reach::Exported }
     }
 
@@ -78,7 +78,7 @@ impl ModulePath {
         self.gate
     }
 
-    pub(crate) fn crate_root(&self) -> &Arc<Path> {
+    pub(crate) fn crate_root(&self) -> &Arc<Location> {
         &self.root
     }
 
@@ -92,14 +92,14 @@ impl Source {
 
     pub(crate) fn new(
         package: Arc<Package>,
-        real: Arc<Path>,
-        shown: Arc<Path>,
+        real: Arc<Location>,
+        shown: Arc<Location>,
         module: ModulePath,
         reached: CrateKind,
         text: String,
     ) -> Source {
-        let location = Location::of(&package, &real, reached);
-        Source { real, shown, text, package, location, module, reached }
+        let situated = Situated::of(&package, &real, reached);
+        Source { real, shown, text, package, situated, module, reached }
     }
 
     pub(crate) fn module(&self) -> &ModulePath {
@@ -110,11 +110,11 @@ impl Source {
         self.module.gate
     }
 
-    pub(crate) fn real(&self) -> &Path {
+    pub(crate) fn real(&self) -> &Location {
         &self.real
     }
 
-    pub(crate) fn shown(&self) -> &Arc<Path> {
+    pub(crate) fn shown(&self) -> &Arc<Location> {
         &self.shown
     }
 
@@ -127,15 +127,15 @@ impl Source {
     }
 
     pub(crate) fn place(&self) -> Place {
-        match self.location.kind {
+        match self.situated.kind {
             CrateKind::Library | CrateKind::Binary | CrateKind::Build => Place::Shipped,
             CrateKind::Tests => Place::Tests,
             CrateKind::Examples | CrateKind::Benches => Place::Elsewhere,
         }
     }
 
-    pub(crate) fn binary_root(&self) -> Option<&Path> {
-        let main = self.real.file_name().filter(|name| *name == Source::MAIN);
+    pub(crate) fn binary_root(&self) -> Option<&Location> {
+        let main = self.real.name(Naming::Whole).filter(|name| *name == Source::MAIN);
         main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real)
     }
 

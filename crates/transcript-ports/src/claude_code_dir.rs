@@ -1,11 +1,9 @@
-use std::path::Path;
 mod extension;
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
-use file_ports::{FileFailure, Files};
+use file_ports::{FileFailure, Files, Location, Naming};
 use invariants::{Ignoring, ignored};
 use newtype::Wrapping;
 use port_core::Pass;
@@ -23,19 +21,19 @@ ignored! {
 #[derive(Debug)]
 pub struct ClaudeCodeDir<F: Files> {
     files: F,
-    directory: PathBuf,
+    directory: Location,
 }
 
 impl<F: Files> ClaudeCodeDir<F> {
-    pub fn new(files: F, directory: PathBuf) -> ClaudeCodeDir<F> {
+    pub fn new(files: F, directory: Location) -> ClaudeCodeDir<F> {
         ClaudeCodeDir { files, directory }
     }
 
-    fn session_at(&self, path: PathBuf) -> Option<Result<Session, FileFailure>> {
-        path.extension()
+    fn session_at(&self, path: Location) -> Option<Result<Session, FileFailure>> {
+        path.name(Naming::Extension)
             .and_then(OsStr::to_str)
             .and_then(|named| named.parse::<Extension>().ignoring(Ignored::NotATranscript))
-            .and(path.file_stem())
+            .and(path.name(Naming::Stem))
             .and_then(|stem| SessionId::try_new(stem.to_string_lossy().into_owned()).ignoring(Ignored::NotATranscript))
             .map(|id| self.files.size(&path).map(|size| Session::found(id, path, size)))
     }
@@ -58,7 +56,7 @@ impl<F: Files> TranscriptsFiller for ClaudeCodeDir<F> {
         file: &Session,
         cursor: Cursor,
     ) -> Result<Read, ReadFailure> {
-        let bytes = self.files.read_from(AsRef::<Path>::as_ref(file), cursor.into_inner().position())?;
+        let bytes = self.files.read_from(AsRef::<Location>::as_ref(file), cursor.into_inner().position())?;
         Read::complete(bytes.read(), cursor)
     }
 }

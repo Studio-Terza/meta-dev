@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use console_ports::Argument;
 use console_ports::Inherited;
-use file_ports::{Bytes, Disk, FileFailure, Files};
+use file_ports::{Bytes, Disk, FileFailure, Files, Location};
 use invariants::{Ignoring, ignored};
 use lint::{Lint, Root, Verdict};
 use newtype::{Arbitrary, Display, Newtype};
@@ -205,9 +205,10 @@ impl Input {
 
     fn placed(&self) -> Result<TempDir, FileFailure> {
         let root = TempDir::new()?;
-        let source = root.path().join(self.file.0);
-        source.parent().map(|directory| Disk.create_directories(directory)).transpose()?;
-        Disk.write(&root.path().join(MANIFEST_FILE), self.manifest.clone())?;
+        let place = Location::from(root.path());
+        let source = place.join(self.file.0);
+        source.parent().map(|directory| Disk.create_directories(&directory)).transpose()?;
+        Disk.write(&place.join(MANIFEST_FILE), self.manifest.clone())?;
         Disk.write(&source, self.source.clone())?;
         Ok(root)
     }
@@ -221,7 +222,7 @@ impl Input {
 
     fn checked(self) -> Result<Run, TestCaseError> {
         let placed = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
-        let root = Root::new(placed.path().to_path_buf());
+        let root = Root::new(Location::from(placed.path()));
         let run = Input::run(&root);
         prop_assert_eq!(&run, &Input::run(&root), "two runs of the runner disagreed");
         prop_assert_eq!(

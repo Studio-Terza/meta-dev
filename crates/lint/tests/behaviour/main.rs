@@ -1,4 +1,4 @@
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::MetadataExt;
@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::{Argument, Shown};
-use file_ports::Disk;
+use file_ports::{Disk, Location};
 use lint::{Lint, Root, Verdict};
 use newtype::{Display, Newtype};
 use tempfile::TempDir;
@@ -45,7 +45,7 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let home = TempDir::new()?;
     let place = Spot(home.path().to_path_buf());
     let slug = ProjectSlug::of(&home.path().join(WORKSPACE).to_string_lossy());
-    fs::create_dir_all(home.path().join(".claude/projects").join(slug))?;
+    fs::create_dir_all(home.path().join(".claude/projects").join(AsRef::<OsStr>::as_ref(&slug)))?;
     fs::create_dir_all(home.path().join(WORKSPACE))?;
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
@@ -87,7 +87,7 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
     let clean = fixtures.0.0.join("clean");
-    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(clean), &mut Unwritable, &mut err);
+    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(Location::from(clean)), &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(
@@ -112,7 +112,7 @@ impl Fixtures {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &Root::new(self.0.0.clone()), &mut out, &mut err);
+        let verdict = lint.verdict(&Disk, &Root::new(Location::from(self.0.0.clone())), &mut out, &mut err);
         Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
     }
 }

@@ -1,7 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::path::PathBuf;
-
+use file_ports::Location;
 use machine::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -12,6 +11,6 @@ use machine::Request;
     answer = ran,
 )]
 pub struct Install {
-    pub package: PathBuf,
-    pub directory: PathBuf,
+    pub package: Location,
+    pub directory: Location,
 }

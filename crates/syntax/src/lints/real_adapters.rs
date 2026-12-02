@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -12,9 +13,9 @@ use crate::workspace::Package;
 #[derive(Debug)]
 pub(crate) enum AdapterFact {
     Real { crate_name: String, name: String },
-    Named { crate_name: String, name: String, path: Arc<Path>, line: usize },
+    Named { crate_name: String, name: String, path: Arc<Location>, line: usize },
     Port { crate_name: String, name: String },
-    Doubled { crate_name: String, name: String, path: Arc<Path>, line: usize },
+    Doubled { crate_name: String, name: String, path: Arc<Location>, line: usize },
 }
 
 pipeline::measured! {

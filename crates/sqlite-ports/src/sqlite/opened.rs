@@ -1,9 +1,9 @@
 mod connected;
 
 use std::fmt;
-use std::path::Path;
 
 use digest_ports::Digested;
+use file_ports::Location;
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
 use store_ports::{Batch, Query, Schema, StoreFailure};
@@ -42,7 +42,7 @@ impl Opened {
     const BUSY: std::time::Duration = std::time::Duration::from_secs(5);
     const STATEMENTS: usize = 100;
 
-    pub(super) fn filed(path: &Path, schema: Stamped) -> Result<Opened, StoreFailure> {
+    pub(super) fn filed(path: &Location, schema: Stamped) -> Result<Opened, StoreFailure> {
         let opened = Opened::configured(Connection::open(path).map_err(Unopened::from)?)?;
         let stamp: i32 =
             opened.connection.pragma_query_value(None, Self::STAMP, |row| row.get(0)).map_err(Unopened::from)?;

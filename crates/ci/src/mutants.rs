@@ -1,11 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fmt;
-use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
-use file_ports::Text;
+use file_ports::{Location, Naming, Part, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
@@ -93,7 +92,7 @@ struct Shards(usize);
 struct Tally(usize);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Root(PathBuf);
+struct Root(Location);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(String);
@@ -217,7 +216,7 @@ impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
         let reached = match self.killers.of(&mutant.name) {
             Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
-            None => self.changed.tested.iter().any(|root| mutant.file.inner().starts_with(&root.0)),
+            None => self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some()),
         };
         if self.changed.scope == Scope::Every || self.in_diff.contains(&mutant.name) || reached {
             Partition { selected: vec![mutant], unselected: Vec::new() }
@@ -267,26 +266,28 @@ impl Changed {
     ];
 
     fn read(numstat: &Text, killers: &Killers) -> Result<Changed, Failure> {
-        let paths: Vec<PathBuf> = Lines::from(numstat.read())
+        let paths: Vec<Location> = Lines::from(numstat.read())
             .into_iter()
             .map(|line| match Fields::from(line.as_str()).as_ref() {
-                [_, _, path] => Ok(PathBuf::from(path)),
+                [_, _, path] => Ok(Location::from(path.as_str())),
                 _ => Err(Failure::Numstat(Row::new(line))),
             })
             .collect::<Result<_, Failure>>()?;
-        let held = paths.iter().any(|path| Changed::HARNESS.iter().any(|harness| path.starts_with(harness)));
+        let held = paths
+            .iter()
+            .any(|path| Changed::HARNESS.iter().any(|harness| path.under(&Location::from(*harness)).is_some()));
         let scope = if held { Scope::Every } else { Scope::Reached };
-        let tests = Component::Normal(Changed::TESTS.as_ref());
+        let tests = Part::Named(OsStr::new(Changed::TESTS));
         let tested: Vec<(Root, Option<BinaryName>)> = paths
             .iter()
             .filter(|path| path.components().any(|part| part == tests))
             .map(|path| {
-                let root: PathBuf = path.components().take_while(|part| *part != tests).collect();
+                let root: Location = path.components().take_while(|part| *part != tests).collect();
                 let below = path.components().skip_while(|part| *part != tests).nth(1);
-                let named = below.map(|part| Path::new(part.as_os_str()));
+                let named = below.map(|part| Location::new(part.as_os_str()));
                 let binary = named.map(|first| {
-                    let source = first.extension() == Some(OsStr::new(Changed::SOURCE));
-                    let stem = if source { first.file_stem().unwrap_or_default() } else { first.as_os_str() };
+                    let source = first.name(Naming::Extension) == Some(OsStr::new(Changed::SOURCE));
+                    let stem = if source { first.name(Naming::Stem).unwrap_or_default() } else { first.as_os_str() };
                     BinaryName::new(stem.to_string_lossy().into_owned())
                 });
                 (Root(root), binary)
@@ -295,7 +296,8 @@ impl Changed {
         let binaries = tested
             .iter()
             .flat_map(|(root, binary)| {
-                let package = Package::new(root.0.file_name().unwrap_or_default().to_string_lossy().into_owned());
+                let package =
+                    Package::new(root.0.name(Naming::Whole).unwrap_or_default().to_string_lossy().into_owned());
                 let all = killers.packaged(&package);
                 let named = binary.as_ref().map(|name| Binary::new(package.clone(), name.clone()));
                 match named.filter(|pair| all.contains(pair)) {

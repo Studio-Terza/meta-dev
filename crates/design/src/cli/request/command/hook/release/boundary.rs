@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use file_ports::Location;
 
 use gh_ports::{CommitSha, Landed, PullNumber};
 use git_ports::Branch;
@@ -90,7 +90,7 @@ impl Checkout {
 
     pub fn new<F: Files, S: Store>(listed: &Worktree<'_>, ground: &Ground<'_, F, S>) -> Checkout {
         Checkout {
-            path: ground.resolved(&Given::new(PathBuf::from(listed.path()))),
+            path: ground.resolved(&Given::new(Location::from(listed.path()))),
             head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
             branch: listed.branch().map(Branch::from),
         }
