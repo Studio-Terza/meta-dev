@@ -10,6 +10,13 @@ pub struct Tape {
     kept: BTreeMap<u8, u8>,
 }
 
+mod sheet {
+    pub mod cell {
+        pub struct Address(pub u8);
+    }
+}
+
 pub struct Cursor {
     cell: u8,
+    at: sheet::cell::Address,
 }
