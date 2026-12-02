@@ -10,7 +10,6 @@ shared = ["proc-macro2", "syn"]
 
 [package.metadata.port.owns]
 crates = ["quote"]
-protocols = ["std::fs"]
 
 [lib]
 test = false
@@ -19,6 +18,7 @@ bench = false
 
 [dependencies]
 digest-ports = { path = "../digest-ports" }
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 proc-macro2.workspace = true

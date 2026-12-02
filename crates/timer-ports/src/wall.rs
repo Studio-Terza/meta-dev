@@ -29,7 +29,7 @@ pub enum Due {
 impl Wall {
     #[must_use]
     pub fn now() -> Wall {
-        Wall::from(Utc::now())
+        Wall::from(SystemTime::now())
     }
 
     #[must_use]

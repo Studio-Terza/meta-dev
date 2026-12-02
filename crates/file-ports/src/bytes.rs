@@ -2,14 +2,18 @@ use std::fmt;
 use std::io::Write;
 
 use invariants::Ignoring;
-use newtype::{Arbitrary, Newtype};
 
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Bytes(Vec<u8>);
 
 impl Bytes {
+    #[must_use]
+    pub fn new(bytes: Vec<u8>) -> Bytes {
+        Bytes(bytes)
+    }
+
     #[must_use]
     pub fn read(&self) -> &[u8] {
         &self.0

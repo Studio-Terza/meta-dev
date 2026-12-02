@@ -13,7 +13,6 @@ bench = false
 [dependencies]
 digest-ports = { path = "../digest-ports" }
 invariants = { path = "../invariants" }
-file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }

@@ -1,4 +1,4 @@
-use file_ports::Offset;
+use crate::Offset;
 use newtype::{Arbitrary, Display, Newtype};
 
 #[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]

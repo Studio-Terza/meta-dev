@@ -254,7 +254,6 @@ name = "design-messages"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
- "file-ports",
  "grammar",
  "invariants",
  "json-ports",
@@ -334,6 +333,7 @@ name = "expand"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
+ "file-ports",
  "invariants",
  "json-ports",
  "proc-macro2",
@@ -370,13 +370,10 @@ name = "file-ports"
 version = "0.1.0"
 dependencies = [
  "invariants",
- "newtype",
  "pipeline",
- "proptest",
  "tempfile",
  "test-failure",
  "thiserror",
- "timer-ports",
 ]
 
 [[package]]
@@ -993,6 +990,7 @@ name = "sqlite-ports"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
+ "file-ports",
  "invariants",
  "json-ports",
  "newtype",
@@ -1000,6 +998,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "store-ports",
+ "timer-ports",
 ]
 
 [[package]]
@@ -1105,6 +1104,7 @@ name = "test-failure"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "file-ports",
  "json-ports",
  "newtype",
  "tempfile",

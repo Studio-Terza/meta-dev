@@ -1,0 +1,12 @@
+[package]
+name = "rival"
+
+[package.metadata.port.owns]
+crates = ["serde_json", "git"]
+programs = ["gh"]
+protocols = ["std::io"]
+
+[lib]
+test = false
+doctest = false
+bench = false

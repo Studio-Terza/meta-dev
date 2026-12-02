@@ -1,15 +1,11 @@
-mod refusal;
-
-use std::fs::File;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use file_ports::{FileFailure, LockFailure, Locked};
 use port_core::{Pass, Release, ReleaseReceipt, Released, Resource};
 
 use crate::Busy;
 use invariants::Unpoisoned;
-use refusal::Refusal;
 
 #[derive(Debug, Resource)]
 pub struct StoreLock {
@@ -18,7 +14,7 @@ pub struct StoreLock {
 
 #[derive(Debug)]
 enum Hold {
-    File(File),
+    File(Locked),
     Memory(Arc<Mutex<Claim>>),
 }
 
@@ -31,15 +27,15 @@ pub enum Claim {
 
 #[derive(Debug, thiserror::Error)]
 #[error("cannot unlock the store lock file: {0}")]
-pub struct Unlock(#[from] io::Error);
+pub struct Unlock(#[from] FileFailure);
 
 impl StoreLock {
-    pub fn filed(lock: PathBuf, open: impl FnOnce(&Path) -> io::Result<File>) -> Result<StoreLock, Busy> {
-        open(&lock)
-            .map_err(Refusal::Unopened)
-            .and_then(|file| file.try_lock().map(|()| file).map_err(Refusal::from))
-            .map(|file| StoreLock { hold: Hold::File(file) })
-            .map_err(|refusal| refusal.busy(lock))
+    pub fn filed(lock: PathBuf, open: impl FnOnce(&Path) -> Result<Locked, LockFailure>) -> Result<StoreLock, Busy> {
+        match open(&lock) {
+            Ok(locked) => Ok(StoreLock { hold: Hold::File(locked) }),
+            Err(LockFailure::Taken) => Err(Busy::Taken(lock)),
+            Err(LockFailure::Failed(source)) => Err(Busy::Unopened { path: lock, source }),
+        }
     }
 
     pub fn claimed(claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
@@ -67,7 +63,7 @@ impl Release for StoreLock {
 
     fn release(&mut self, pass: Pass<'_, Released<StoreLock>>) -> Result<ReleaseReceipt, Unlock> {
         match &self.hold {
-            Hold::File(file) => file.unlock().map(|()| pass.released()).map_err(Unlock::from),
+            Hold::File(locked) => locked.unlock().map(|_unlocked| pass.released()).map_err(Unlock::from),
             Hold::Memory(claim) => Ok(Claim::freed(claim, pass)),
         }
     }

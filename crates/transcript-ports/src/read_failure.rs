@@ -1,4 +1,6 @@
-use file_ports::{FileFailure, Offset};
+use file_ports::FileFailure;
+
+use crate::Offset;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReadFailure {

@@ -80,6 +80,7 @@ impl Named {
 impl PortClaims {
     const OWN: &'static str = "self";
     const FIX: &'static str = "name what the port claims in its shipped code, or drop the claim";
+    const SOLE: &'static str = "keep each foreign interface in one port crate, and have the others use that port";
 
     fn resolved(&self, spelled: &[String]) -> Vec<String> {
         let (first, rest) = spelled.split_first().map_or((None, spelled), |(head, tail)| (Some(head), tail));
@@ -107,7 +108,7 @@ impl PortClaims {
                 let item = syn::parse_str::<Path>(name).ignoring(Ignored::Unparsed);
                 let wanted: Vec<String> =
                     item.map_or_default(|path| path.segments.iter().map(|segment| segment.ident.to_string()).collect());
-                let spelled = |seen: &&Used| matches!(seen, Used::Spelled(segments) if !wanted.is_empty() && segments.get(..wanted.len()) == Some(wanted.as_slice()));
+                let spelled = |seen: &&Used| matches!(seen, Used::Spelled(segments) if wanted.get(1).is_some() && segments.get(..wanted.len()) == Some(wanted.as_slice()));
                 used.get(&Used::Protocol(name.to_owned())).or_else(|| used.iter().find(spelled))
             }
         };
@@ -166,7 +167,8 @@ impl Hooks for PortClaims {
 }
 
 impl<'file> Lint<'file> for PortClaims {
-    const HEADLINE: &'static str = "a port names every crate, program, std item and protocol it claims to own";
+    const HEADLINE: &'static str =
+        "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it";
     const READS: Reads = Reads::Shipped;
 
     type Fact = ClaimFacts;
@@ -193,19 +195,67 @@ impl<'file> Lint<'file> for PortClaims {
     }
 }
 
+impl ClaimFacts {
+    fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {
+        let unused = BTreeSet::new();
+        let named = |package: &Arc<Package>| match claim.claimed() {
+            Claimed::Crates => false,
+            Claimed::Programs | Claimed::Protocols => {
+                let seen = self.0.get(&package.crate_name()).unwrap_or(&unused);
+                PortClaims::unverified(claim, seen).is_none()
+            }
+        };
+        let holding = |package: &&Arc<Package>| {
+            package.claims().iter().any(|own| Overlap::of(own, claim) == Overlap::Shared) || named(package)
+        };
+        packages.iter().filter(holding).map(|package| package.name().to_owned()).collect()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Overlap {
+    Shared,
+    Apart,
+}
+
+impl Overlap {
+    fn segments(claim: &Claim) -> Vec<String> {
+        let spelled: String = claim.name().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
+        let parsed = syn::parse_str::<Path>(&spelled).ignoring(Ignored::Unparsed);
+        let named = |path: Path| path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+        parsed.map_or_else(|| vec![spelled.clone()], named)
+    }
+
+    fn of(own: &Claim, other: &Claim) -> Overlap {
+        let kinds = own.claimed() == other.claimed();
+        let [mine, theirs] = [own, other].map(Overlap::segments);
+        let shorter = mine.len().min(theirs.len());
+        let shared = kinds && mine.get(..shorter) == theirs.get(..shorter);
+        if shared { Overlap::Shared } else { Overlap::Apart }
+    }
+}
+
 impl Fact for ClaimFacts {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
-        let used = self.0;
         let unused = BTreeSet::new();
         packages
             .iter()
             .flat_map(|package| {
-                let seen = used.get(&package.crate_name()).unwrap_or(&unused);
-                package.claims().iter().filter_map(|claim| PortClaims::unverified(claim, seen)).map(|claim| {
+                let seen = self.0.get(&package.crate_name()).unwrap_or(&unused);
+                let unverified =
+                    package.claims().iter().filter_map(|claim| PortClaims::unverified(claim, seen)).map(|claim| {
+                        let kind: &str = claim.claimed().into();
+                        let said = format_args!("claims {kind} {} but never names it", claim.name());
+                        Found::at(claim.line(), said, PortClaims::FIX)
+                    });
+                let shared = package.claims().iter().filter_map(|claim| {
+                    let holders = self.holders(claim, packages);
                     let kind: &str = claim.claimed().into();
-                    let said = format_args!("claims {kind} {} but never names it", claim.name());
-                    Found::at(claim.line(), said, PortClaims::FIX).in_file(PortClaims::HEADLINE, package.manifest())
-                })
+                    let listed = holders.join(", ");
+                    let said = format_args!("{kind} {} is held by {listed}", claim.name());
+                    holders.get(1).map(|_second| Found::at(claim.line(), said, PortClaims::SOLE))
+                });
+                unverified.chain(shared).map(|each| each.in_file(PortClaims::HEADLINE, package.manifest()))
             })
             .collect()
     }

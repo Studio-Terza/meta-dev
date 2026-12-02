@@ -7,7 +7,6 @@ publish.workspace = true
 
 [package.metadata.port.owns]
 crates = ["rusqlite"]
-protocols = ["std::fs"]
 
 [lib]
 test = false
@@ -16,6 +15,7 @@ bench = false
 
 [dependencies]
 digest-ports = { path = "../digest-ports" }
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
@@ -23,6 +23,7 @@ port-core = { path = "../port-core" }
 rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

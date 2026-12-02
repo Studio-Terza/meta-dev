@@ -3,11 +3,11 @@ mod ignored;
 use std::io;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Offset, Size, Stamp, Stamps, Text};
+use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, LockFailure, Size, Stamp, Stamps, Text};
 use invariants::Ignoring;
-use newtype::Wrapping;
 
 use ignored::Ignored;
 
@@ -111,7 +111,7 @@ fn absent_holds_nothing_and_takes_nothing() {
     let path = Path::new("a.txt");
     assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.read_text(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.read_from(path, Offset::default()), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.read_from(path, 0), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.write(path, Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.append(path, &Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.create_directories(path), Err(FileFailure::Missing(_))));
@@ -119,7 +119,58 @@ fn absent_holds_nothing_and_takes_nothing() {
     assert!(matches!(Absent.entries(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.canonical(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.stamps(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.touched(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
     assert_eq!(Absent.kind(path), Kind::Missing);
+}
+
+#[test]
+fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let at = |name: &str| scratch.path().join(name);
+    Disk.create_directories(&at("tree/inner"))?;
+    Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
+    Disk.write(&at("file.txt"), Bytes::from("file"))?;
+    std::os::unix::fs::symlink(at("tree"), at("link"))?;
+    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
+    let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
+    Passed::equal(
+        &(removed, left, Disk.entries(scratch.path())?),
+        &(["ok", "ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
+    )
+}
+
+#[test]
+fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let written = scratch.path().join("touched.txt");
+    Disk.write(&written, Bytes::from("now"))?;
+    let touched = Disk.touched(&written)?;
+    let stamped = Disk.stamps(&written)?.dated(Stamp::Touched);
+    let absent = Checks::named(&Disk.touched(&scratch.path().join("absent.txt")));
+    Passed::equal(&(touched > Written::after(), touched, absent.as_str()), &(true, stamped, "missing"))
+}
+
+#[test]
+fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let path = scratch.path().join("held.lock");
+    Disk.write(&path, Bytes::from("kept"))?;
+    let first = Disk.lock(&path)?;
+    let second = matches!(Disk.lock(&path), Err(LockFailure::Taken));
+    let unlocked = first.unlock()?;
+    let third = Disk.lock(&path)?;
+    let unopened = Disk.lock(&scratch.path().join("absent/held.lock"));
+    let fresh =
+        Disk.lock(&scratch.path().join("fresh.lock")).map(|_locked| Disk.kind(&scratch.path().join("fresh.lock")));
+    Passed::all([
+        Passed::equal(&(second, unlocked == third.unlock()?), &(true, true)),
+        Passed::equal(&Disk.read_text(&path)?, &Text::new("kept".to_owned())),
+        Passed::equal(&matches!(unopened, Err(LockFailure::Failed(FileFailure::Missing(_)))), &true),
+        Passed::equal(&fresh?, &Kind::File),
+    ])
 }
 
 struct Batches;
@@ -132,7 +183,15 @@ impl Batches {
     }
 }
 
-const WRITTEN_AFTER: i64 = 1_767_225_600_000_000_000;
+struct Written;
+
+impl Written {
+    const AFTER: Duration = Duration::from_hours(490_896);
+
+    fn after() -> SystemTime {
+        SystemTime::UNIX_EPOCH + Written::AFTER
+    }
+}
 
 #[test]
 fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
@@ -140,8 +199,7 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let written = scratch.path().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let stamped = [Disk.stamps(&written), Disk.stamps(&scratch.path().join("absent.txt"))];
-    let dated =
-        |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.dated(stamp).into_inner() > WRITTEN_AFTER);
+    let dated = |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.dated(stamp) > Written::after());
     Passed::equal(
         &matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
         &true,
@@ -151,7 +209,7 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
 struct Tails;
 
 impl Tails {
-    fn of(files: &impl Files, root: &Path, offset: Offset) -> Option<Bytes> {
+    fn of(files: &impl Files, root: &Path, offset: u64) -> Option<Bytes> {
         let path = root.join("tail.txt");
         files
             .write(&path, Bytes::from("0123456789"))
@@ -163,8 +221,7 @@ impl Tails {
 #[test]
 fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let offsets = (0..16).map(Offset::try_new).collect::<Result<Vec<Offset>, _>>()?;
-    let tails: Vec<Option<Bytes>> = offsets.into_iter().map(|at| Tails::of(&Disk, scratch.path(), at)).collect();
+    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, scratch.path(), at)).collect();
     let wanted: Vec<Option<Bytes>> =
         (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
     Passed::equal(&tails, &wanted)

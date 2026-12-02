@@ -1,13 +1,12 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
-use timer_ports::Wall;
-
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Offset, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
@@ -21,9 +20,9 @@ impl Files for Disk {
         Ok(Text::new(fs::read_to_string(path)?))
     }
 
-    fn read_from(&self, path: &Path, offset: Offset) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, path: &Path, position: u64) -> Result<Bytes, FileFailure> {
         let mut file = File::open(path)?;
-        file.seek(SeekFrom::Start(offset.position()))?;
+        file.seek(SeekFrom::Start(position))?;
         let mut bytes = Vec::new();
         io::copy(&mut file, &mut bytes)?;
         Ok(Bytes::new(bytes))
@@ -69,6 +68,26 @@ impl Files for Disk {
 
     fn stamps(&self, path: &Path) -> Result<Stamps, FileFailure> {
         let metadata = fs::metadata(path)?;
-        Ok(Stamps::new(Wall::from(metadata.created()?), Wall::from(metadata.modified()?)))
+        Ok(Stamps::new(metadata.created()?, metadata.modified()?))
+    }
+
+    fn touched(&self, path: &Path) -> Result<SystemTime, FileFailure> {
+        Ok(fs::metadata(path)?.modified()?)
+    }
+
+    fn remove(&self, path: &Path) -> Result<Removed, FileFailure> {
+        let removed = match self.kind(path) {
+            Kind::Directory => fs::remove_dir_all(path),
+            Kind::File | Kind::Link | Kind::Missing => fs::remove_file(path),
+        };
+        removed?;
+        Ok(Removed::at(path))
+    }
+
+    fn lock(&self, path: &Path) -> Result<Locked, LockFailure> {
+        let opened = OpenOptions::new().create(true).truncate(false).write(true).open(path);
+        let file = opened.map_err(FileFailure::from)?;
+        file.try_lock()?;
+        Ok(Locked::holding(file, path))
     }
 }

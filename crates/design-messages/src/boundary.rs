@@ -1,9 +1,8 @@
 pub(crate) mod ignored;
 
-use file_ports::Offset;
 use newtype::Wrapping;
 use store_ports::{Columns, Execute, Prepared, StoreFailure};
-use transcript_ports::{Authorship, Body, Cursor, Instant, Record, SessionId, Uuid};
+use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
 
 #[derive(Debug)]
 pub struct MessageRow {

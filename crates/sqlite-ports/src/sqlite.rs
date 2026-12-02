@@ -4,8 +4,7 @@ mod ignored;
 mod opened;
 mod place;
 
-use std::fs::{self, OpenOptions};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use port_core::Pass;
@@ -47,8 +46,7 @@ impl Shared {
         body: impl FnOnce(&mut Opened) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         let mut slot = self.opened.lock().unpoisoned();
-        let opened =
-            slot.take().map_or_else(|| self.place.opened(|path: &Path| fs::create_dir_all(path), self.schema), Ok)?;
+        let opened = slot.take().map_or_else(|| self.place.opened(self.schema), Ok)?;
         body(slot.insert(opened))
     }
 }
@@ -63,12 +61,7 @@ impl StoreFiller for Sqlite {
     }
 
     fn lock(&self, _pass: Pass<'_, store_ops::Lock>) -> Result<StoreLock, Busy> {
-        self.shared.place.locked(&self.shared.claim, |path| {
-            path.parent()
-                .map(fs::create_dir_all)
-                .transpose()
-                .and_then(|_created| OpenOptions::new().create(true).truncate(false).write(true).open(path))
-        })
+        self.shared.place.locked(&self.shared.claim)
     }
 }
 

@@ -1,5 +1,6 @@
-use std::io;
 use std::path::PathBuf;
+
+use file_ports::FileFailure;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Busy {
@@ -8,5 +9,5 @@ pub enum Busy {
     #[error("the in-memory store is locked by another holder; end that hold first")]
     Claimed,
     #[error("cannot open the store lock {path:?}: {source}")]
-    Unopened { path: PathBuf, source: io::Error },
+    Unopened { path: PathBuf, source: FileFailure },
 }
