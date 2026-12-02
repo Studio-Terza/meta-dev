@@ -96,8 +96,6 @@ impl Tokens {
     pub(crate) fn bare(written: &Type) -> &Type {
         let peeled = iter::successors(Some(written), |layer| match layer {
             Type::Reference(reference) => Some(&*reference.elem),
-            Type::Paren(paren) => Some(&*paren.elem),
-            Type::Group(group) => Some(&*group.elem),
             _ => None,
         });
         peeled.last().unwrap_or(written)
