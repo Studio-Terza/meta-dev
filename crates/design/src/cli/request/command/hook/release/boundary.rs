@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
-use design_messages::{CommitSha, PullNumber};
-use gh_ports::Landed;
+use gh_ports::{CommitSha, Landed, PullNumber};
 use git_ports::Branch;
 use grammar::git::Worktree;
 use grammar::shell::Plain;

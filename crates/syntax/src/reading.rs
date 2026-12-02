@@ -68,7 +68,7 @@ struct Parsed {
 struct Round<'reader, 'run> {
     reader: &'reader Reader<'run>,
     pending: Vec<Result<Module, Failure>>,
-    read: Read,
+    reads: Vec<Read>,
 }
 
 impl<'items> Nest<'items> {
@@ -105,18 +105,18 @@ impl<'items> Nest<'items> {
 }
 
 impl<'reader, 'run> Frontier for Round<'reader, 'run> {
-    type Reached = Read;
+    type Reached = Vec<Read>;
 
-    fn stepped(self) -> Walked<Round<'reader, 'run>, Read> {
-        let Round { reader, pending, read } = self;
+    fn stepped(self) -> Walked<Round<'reader, 'run>, Vec<Read>> {
+        let Round { reader, pending, reads } = self;
         match pending.first() {
-            None => Walked::Reached(read),
+            None => Walked::Reached(reads),
             Some(_first) => {
                 let parsed: Vec<Parsed> = pending.into_par_iter().map(|child| reader.visited(child)).collect();
-                let (reads, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
+                let (found, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
                     parsed.into_iter().map(|each| (each.read, each.children)).unzip();
-                let joined = reads.into_iter().fold(read, Read::joined);
-                Walked::Going(Round { reader, pending: children.into_iter().flatten().collect(), read: joined })
+                let all = reads.into_iter().chain(found).collect();
+                Walked::Going(Round { reader, pending: children.into_iter().flatten().collect(), reads: all })
             }
         }
     }
@@ -156,14 +156,15 @@ impl<'run> Reader<'run> {
             .partition(|module| module.kind == CrateKind::Library);
         let (binaries, others): (Vec<Module>, Vec<Module>) =
             rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
-        [libraries, others, binaries]
+        let files: Vec<Read> = [libraries, others, binaries]
             .into_iter()
-            .map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
-            .fold(Read::default(), Read::joined)
+            .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
+            .collect();
+        files.into_par_iter().reduce(Read::default, Read::joined)
     }
 
-    fn walked(&self, first: Vec<Result<Module, Failure>>) -> Read {
-        Walk::walked(Round { reader: self, pending: first, read: Read::default() })
+    fn walked(&self, first: Vec<Result<Module, Failure>>) -> Vec<Read> {
+        Walk::walked(Round { reader: self, pending: first, reads: Vec::new() })
     }
 
     fn visited(&self, child: Result<Module, Failure>) -> Parsed {

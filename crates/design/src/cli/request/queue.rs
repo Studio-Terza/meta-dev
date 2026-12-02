@@ -3,9 +3,8 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
-use design_messages::{CheckName, PullNumber};
 use file_ports::Kind;
-use gh_ports::{Listed, PullState};
+use gh_ports::{CheckName, Listed, PullNumber, PullState};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;

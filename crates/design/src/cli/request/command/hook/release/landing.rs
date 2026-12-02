@@ -1,10 +1,10 @@
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::{AgentId, PullNumber, Reporter};
+use design_messages::{AgentId, Reporter};
 use dispatch_ports::Unanswered;
 use file_ports::Files;
-use gh_ports::{Listed, PullList};
+use gh_ports::{Listed, PullList, PullNumber};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Edge, Ended, Next, State};

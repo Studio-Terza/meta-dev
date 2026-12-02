@@ -35,6 +35,7 @@ impl PortCells {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PortCells {
     fn item_use(&mut self, item: &ItemUse) -> Descent {
         let leaves = UseLeaf::of_tree(&item.tree);

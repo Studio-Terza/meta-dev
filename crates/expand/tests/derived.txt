@@ -112,3 +112,9 @@ request #[request(program = "gh", words("pr"), retries = 2, answer = ran)] struc
   :: core :: compile_error ! { "a request setting is program, words, fed, timeout, answer or failed" }
 request #[request(program = "gh", words("pr"), timeout = 60, answer = ran)] union Merged { directory: u8 }
   :: core :: compile_error ! { "a request's fields are named" }
+hooked impl Hooks for Quiet {}
+  impl Hooks for Quiet { const HOOKED : crate :: hooks :: Hooked = crate :: hooks :: Hooked { .. crate :: hooks :: Hooked :: INHERITED } ; }
+hooked impl Hooks for Paths { fn path(&mut self, _: &Path) -> Descent { Descent::Into } fn left_path(&mut self, _: &Path) {} }
+  impl Hooks for Paths { fn path (& mut self , _ : & Path) -> Descent { Descent :: Into } fn left_path (& mut self , _ : & Path) { } const HOOKED : crate :: hooks :: Hooked = crate :: hooks :: Hooked { path : crate :: hooks :: Hook :: Written , left_path : crate :: hooks :: Hook :: Written , .. crate :: hooks :: Hooked :: INHERITED } ; }
+hooked impl Hooks for Bundled { const HOOKED: Hooked = Hooked::INHERITED; }
+  :: core :: compile_error ! { "a hooked impl holds only hooks, so the walk knows each one it calls" }

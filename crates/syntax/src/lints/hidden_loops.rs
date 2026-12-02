@@ -70,6 +70,7 @@ impl HiddenLoops {
     }
 }
 
+#[derive::hooked]
 impl Hooks for HiddenLoops {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let walk = match Tokens::bare(&item.self_ty) {

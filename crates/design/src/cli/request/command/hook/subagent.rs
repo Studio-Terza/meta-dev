@@ -6,9 +6,9 @@ use std::convert::Infallible;
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::CommitSha;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Files;
+use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;

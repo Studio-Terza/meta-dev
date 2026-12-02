@@ -44,6 +44,7 @@ impl VecOutParams {
     }
 }
 
+#[derive::hooked]
 impl Hooks for VecOutParams {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         Descent::from(Gate::inherent(item).only(Gate::Entered))

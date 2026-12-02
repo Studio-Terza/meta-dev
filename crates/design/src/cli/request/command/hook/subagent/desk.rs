@@ -1,8 +1,9 @@
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::{AgentId, CommitSha};
+use design_messages::AgentId;
 use file_ports::Files;
+use gh_ports::CommitSha;
 use git_ports::Changes;
 use machine::Ended;
 use newtype::Wrapping;

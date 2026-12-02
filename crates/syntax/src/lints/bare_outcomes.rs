@@ -182,6 +182,7 @@ impl BareOutcomes<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for BareOutcomes<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let implemented = item.trait_.as_ref().and_then(|(_, named, _)| named.segments.last());

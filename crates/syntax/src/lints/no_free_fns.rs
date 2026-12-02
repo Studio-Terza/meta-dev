@@ -27,6 +27,7 @@ impl NoFreeFns {
     }
 }
 
+#[derive::hooked]
 impl Hooks for NoFreeFns {
     fn item_fn(&mut self, function: &ItemFn) -> Descent {
         let name = &function.sig.ident;

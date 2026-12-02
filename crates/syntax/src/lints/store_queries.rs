@@ -51,6 +51,7 @@ impl QueryFacts {
     }
 }
 
+#[derive::hooked]
 impl Hooks for StoreQueries {
     fn macro_called(&mut self, invocation: &Macro) -> Expanded {
         let segments = &invocation.path.segments;

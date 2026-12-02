@@ -34,6 +34,7 @@ impl NoDyn {
     }
 }
 
+#[derive::hooked]
 impl Hooks for NoDyn {
     fn type_trait_object(&mut self, object: &TypeTraitObject) -> Descent {
         self.found.extend(object.dyn_token.map(|keyword| NoDyn::flagged(keyword.span)));

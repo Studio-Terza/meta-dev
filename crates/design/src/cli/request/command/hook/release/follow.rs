@@ -1,8 +1,10 @@
 use std::fmt;
 
-use design_messages::{AgentId, PullNumber};
+use design_messages::AgentId;
 use dispatch_ports::{Ran, Unanswered};
-use gh_ports::{BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, LabelEdit, Open, OpenPulls};
+use gh_ports::{
+    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, LabelEdit, Open, OpenPulls, PullNumber,
+};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge, Next, State};

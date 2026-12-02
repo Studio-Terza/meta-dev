@@ -93,6 +93,7 @@ impl CallCycles<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for CallCycles<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         self.owners.push(CallCycles::owner(&item.self_ty));

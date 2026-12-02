@@ -197,6 +197,7 @@ impl PublicSurface<'_> {
     }
 }
 
+#[derive::hooked]
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: &syn::File) -> Descent {
         let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
@@ -389,14 +390,23 @@ impl Fact for SurfaceFacts {
                 }
                 SurfaceFact::Export { .. } | SurfaceFact::Sighting { .. } => None,
             }));
+        let live: BTreeMap<&str, BTreeSet<&str>> = self
+            .0
+            .iter()
+            .filter_map(|fact| match fact {
+                SurfaceFact::Export { crate_name, .. } => Some(crate_name.as_str()),
+                SurfaceFact::Sighting { .. } | SurfaceFact::Interface { .. } => None,
+            })
+            .filter(|exporter| !globbed.contains(exporter))
+            .collect::<BTreeSet<&str>>()
+            .into_iter()
+            .map(|exporter| (exporter, SurfaceFacts::live(&named, interface.get(exporter), exporter)))
+            .collect();
         self.0
             .iter()
             .filter_map(|fact| match fact {
                 SurfaceFact::Export { crate_name, name, path, line } => {
-                    let unnamed = Some(crate_name.as_str())
-                        .filter(|exporter| !globbed.contains(exporter))
-                        .map(|exporter| SurfaceFacts::live(&named, interface.get(exporter), exporter))
-                        .filter(|names| !names.contains(name.as_str()));
+                    let unnamed = live.get(crate_name.as_str()).filter(|names| !names.contains(name.as_str()));
                     unnamed.map(|_| {
                         Found::at(
                             *line,

@@ -62,6 +62,7 @@ impl HiddenTypes {
     }
 }
 
+#[derive::hooked]
 impl Hooks for HiddenTypes {
     fn path(&mut self, path: &Path) -> Descent {
         let names: Vec<&Ident> = path.segments.iter().map(|segment| &segment.ident).collect();

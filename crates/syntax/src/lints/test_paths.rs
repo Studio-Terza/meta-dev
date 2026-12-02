@@ -121,6 +121,7 @@ impl Base {
     }
 }
 
+#[derive::hooked]
 impl Hooks for TestPaths {
     fn expr(&mut self, expr: &Expr) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);

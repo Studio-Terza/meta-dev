@@ -1,12 +1,13 @@
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::{CheckName, FailedBefore, Failing, Reported};
+use design_messages::{FailedBefore, Failing, Reported};
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{
-    Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, LabelEdit, Merge, Merging,
-    MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunCancel, RunList, State as Bucket,
+    Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, LabelEdit,
+    Merge, Merging, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunCancel, RunList,
+    State as Bucket,
 };
 use git_ports::Branch;
 use grammar::Grammar;
