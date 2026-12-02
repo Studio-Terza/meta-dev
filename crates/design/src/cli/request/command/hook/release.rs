@@ -166,9 +166,9 @@ impl fmt::Display for Woken {
 
 impl Landing {
     fn escalated(&self, queue: Queue, directory: &Path, pull: PullNumber) -> Queue {
-        let held = |queue: Queue, holding: &Holding| {
+        let held = |holding_in: Queue, holding: &Holding| {
             let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            queue.kept(worktree, holding.held, pull)
+            holding_in.kept(worktree, holding.held, pull)
         };
         match self {
             Landing::Unmerged => queue,

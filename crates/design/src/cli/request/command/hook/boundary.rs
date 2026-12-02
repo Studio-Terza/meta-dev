@@ -114,7 +114,7 @@ struct Stop {
 #[derive(Debug)]
 enum Drained {
     Unread(String),
-    Read { file: Rooted, queue: Queue, changed_from: Option<Queue>, shown: Option<String> },
+    Read { file: Rooted, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -338,7 +338,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground: self.ground, specs: local.specs.as_ref(), owners };
         let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming }.to_string());
-        Ok(Drained::Read { file: file.clone(), queue: drained, changed_from, shown })
+        Ok(Drained::Read { file: file.clone(), queue: Box::new(drained), changed_from, shown })
     }
 }
 

@@ -16,7 +16,7 @@ use super::super::Ground;
 use super::super::crew::{Asked, Cut, Tape};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-pub use crate::cli::request::UnreadStep;
+pub(crate) use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{BranchName, Cause as Escalation, Local, Target};
 use crate::{HookEvent, Outcome};

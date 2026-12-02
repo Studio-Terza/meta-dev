@@ -20,7 +20,9 @@ pub use ground::Ground;
 pub use local::{Local, Rooted};
 use projects::Projects;
 pub use projects::{Kept, Located};
-pub use queue::{Blocker, BranchName, Cause, Detail, Held, InstallStep, Landed, Named, Queue, Target, UnreadStep};
+pub(crate) use queue::{
+    Blocker, BranchName, Cause, Detail, Held, InstallStep, Landed, Named, Queue, Target, UnreadStep,
+};
 pub use typed::{Typed, Unread};
 
 #[derive(Debug)]
