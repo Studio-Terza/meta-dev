@@ -253,7 +253,7 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
- "digest-ports",
+ "gh-ports",
  "grammar",
  "invariants",
  "json-ports",
@@ -460,7 +460,7 @@ dependencies = [
 name = "gh-ports"
 version = "0.1.0"
 dependencies = [
- "design-messages",
+ "digest-ports",
  "dispatch-ports",
  "git-ports",
  "grammar",
@@ -468,6 +468,7 @@ dependencies = [
  "newtype",
  "port-core",
  "serde",
+ "thiserror",
  "timer-ports",
 ]
 
@@ -1008,6 +1009,7 @@ dependencies = [
  "derive",
  "design-messages",
  "file-ports",
+ "gh-ports",
  "invariants",
  "newtype",
  "pipeline",

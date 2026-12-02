@@ -11,7 +11,7 @@ doctest = false
 bench = false
 
 [dependencies]
-digest-ports = { path = "../digest-ports" }
+gh-ports = { path = "../gh-ports" }
 invariants = { path = "../invariants" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }

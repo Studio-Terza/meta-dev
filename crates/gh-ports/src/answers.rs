@@ -1,11 +1,12 @@
 use std::num::{NonZeroU32, NonZeroU64};
 
-use design_messages::{CheckName, CommitSha, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::JobLink;
 use newtype::{Display, Newtype};
+
+use crate::names::{CheckName, CommitSha, PullNumber};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Head {

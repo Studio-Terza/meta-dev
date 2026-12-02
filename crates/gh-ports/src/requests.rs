@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
 
-use design_messages::{CommitSha, PullNumber};
 use git_ports::Branch;
 use port_core::Request;
 
 use crate::answers::{
     Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
 };
+use crate::names::{CommitSha, PullNumber};
 
 #[derive(Debug)]
 struct Gh;
