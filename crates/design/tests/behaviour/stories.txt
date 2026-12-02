@@ -827,6 +827,7 @@ Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 +1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +70 gh pr checks 12 --json name,bucket,link in work/main
@@ -845,6 +846,7 @@ Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr edit 12 --remove-label mutants in work/main
 +60 gh pr edit 12 --add-label mutants in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 +1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +70 gh pr checks 12 --json name,bucket,link in work/main
@@ -864,10 +866,18 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
-pause 10
-+70 gh pr checks 12 --json name,bucket,link in work/main
-+70 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 4444444444444444444444444444444444444444","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Pull request #12 has head 5555555555555555555555555555555555555555 on the remote, not 4444444444444444444444444444444444444444. Push, then end with the same line naming the full sha of the pushed head."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-runs
++60 git status --short in work/wt-runs
++60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 queue:
 
 ## a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake
@@ -881,12 +891,15 @@ Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr edit 12 --remove-label mutants in work/main
 +60 gh pr edit 12 --add-label mutants in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 +1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +70 gh pr checks 12 --json name,bucket,link in work/main
++70 gh pr view 12 --json headRefName,headRefOid in work/main
 +1210 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +80 gh pr checks 12 --json name,bucket,link in work/main
++80 gh pr view 12 --json headRefName,headRefOid in work/main
 +1220 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +90 gh pr checks 12 --json name,bucket,link in work/main
@@ -1139,9 +1152,11 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json mergeable,mergeStateStatus in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 +1200 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 +660 gh pr checks 12 --json name,bucket,link in work/main
++660 gh pr view 12 --json headRefName,headRefOid in work/main
 +1800 gh pr checks 12 --watch --fail-fast in work/main
 pause 10
 queue:
