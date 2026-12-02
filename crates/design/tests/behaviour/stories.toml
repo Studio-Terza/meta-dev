@@ -73,6 +73,12 @@ words = ["wait", "--until", "tomorrow"]
 [[story.step]]
 words = ["wait", "--for"]
 
+[[story.step]]
+words = ["wait", "--since", "1h"]
+
+[[story.step]]
+words = ["ingest", "--for", "1h"]
+
 [[story]]
 name = "a continuing stop passes at once"
 
