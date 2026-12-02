@@ -105,9 +105,10 @@ jobs:
             ${{ steps.target.outputs.prefix }}
       - name: restored size by directory
         run: |
-          du -sm target/* target/debug/* | sort -n
+          env | grep -E "^(CARGO|RUST)" | sort
+          du -sm target/debug/* | sort -n
           echo "-- incremental, largest"
-          du -sm target/debug/incremental/* | sort -n | tail -15
+          du -sm target/debug/incremental/* | sort -n | tail -15 || true
           echo "-- deps: workspace crates vs the rest"
           ws=$(ls crates | tr - _ | paste -sd'|')
           ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs du -cm | tail -1
@@ -117,7 +118,14 @@ jobs:
           lscpu | grep -E "Model name|^CPU\(s\)"
           cp -a target ../pristine
       - name: the rebuild as restored
-        run: time cargo test --locked --workspace --no-run -q
+        run: |
+          time cargo test --locked --workspace --no-run -q
+          ls target/debug
+          du -sm target/debug/incremental || true
+      - name: the rebuild again, after touching every source
+        run: |
+          git ls-files crates | xargs touch
+          time cargo test --locked --workspace --no-run -q
       - name: incremental reuse in syntax, from the restored state
         run: |
           rm -rf target
@@ -137,7 +145,7 @@ jobs:
           rm -rf target/debug/incremental
           ls target/debug/deps | grep -E "^(lib)?($ws)-" | sed 's|^|target/debug/deps/|' | xargs rm -rf
           time cargo test --locked --workspace --no-run -q
-          du -sm target/debug/incremental
+          du -sm target/debug/incremental || true
 
   lint:
     runs-on: ubuntu-latest
