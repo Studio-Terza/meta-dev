@@ -10,6 +10,7 @@ use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
+use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::Walker;
@@ -21,6 +22,7 @@ pipeline::measured! {
         failures: Vec<Failure>,
         findings: Findings,
         budget: Budget,
+        smelled: Vec<Smelled>,
         spent: Spent,
     }
 }
@@ -36,15 +38,16 @@ pub enum Verdict {
 pub enum Shown {
     Gate,
     Timings,
+    Smells(Half),
 }
 
 impl Judged {
-    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf]) -> Judged {
+    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf], shown: Shown) -> Judged {
         let run = || {
             let mut judged = Judged::default();
-            let whole = judged
-                .spent
-                .timed(Stage::Run, || Judged::total(roots.iter().map(|root| Judged::tree(files, working, root))));
+            let whole = judged.spent.timed(Stage::Run, || {
+                Judged::total(roots.iter().map(|root| Judged::tree(files, working, root, shown)))
+            });
             judged.joined(whole)
         };
         match Pool::installed(run) {
@@ -57,7 +60,7 @@ impl Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
 
-    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path) -> Judged {
+    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path, shown: Shown) -> Judged {
         let mut spent = Spent::default();
         let found = spent.timed(Stage::Find, || {
             Tree::read(files, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
@@ -65,22 +68,35 @@ impl Judged {
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures, facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
+                let Read { failures: unparsed, facts, spent: reading } =
+                    Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
-                Judged { failures, findings, budget, spent: spent.joined(reading) }
+                let asked = match shown {
+                    Shown::Smells(half) => Some(half),
+                    Shown::Gate | Shown::Timings => None,
+                };
+                let (smelled, unread) = match asked.map(|half| Smells::read(files, &tree).map(|smells| (half, smells)))
+                {
+                    Some(Ok((half, smells))) => (smells.judged(half, &tree, &findings), None),
+                    Some(Err(failure)) => (Vec::new(), Some(failure)),
+                    None => (Vec::new(), None),
+                };
+                let failures = unparsed.into_iter().chain(unread).collect();
+                Judged { failures, findings, budget, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
     }
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
-        let Judged { failures, findings, budget, spent } = self;
+        let Judged { failures, findings, budget, smelled, spent } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
         let told = findings.written(&Walker::headlines(), err)?;
         writeln!(out, "{budget}")?;
+        smelled.iter().try_for_each(|smell| writeln!(out, "{smell}"))?;
         let decided = match (said.first(), told.any()) {
             (Some(_failed), _) => Verdict::Refused,
             (None, Some(_told)) => Verdict::Violations,
@@ -88,7 +104,7 @@ impl Judged {
         };
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate => Ok(decided),
+            Shown::Gate | Shown::Smells(_) => Ok(decided),
         }
     }
 }

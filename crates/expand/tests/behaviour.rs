@@ -1,8 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::mpsc;
+use std::thread;
+use std::{fs, iter};
 
 use console_ports::Inherited;
 use expand::port::Real;
@@ -83,14 +85,16 @@ impl Cache {
     }
 
     fn queries(&self) -> Result<Vec<String>, Failed> {
-        let queries = Cache::sources(&self.root.join(Cache::CRATES))?.iter().try_fold(
-            Queries::default(),
-            |mut found, path| {
-                found.visit_file(&syn::parse_file(&fs::read_to_string(path)?)?);
-                Ok::<Queries, Failed>(found)
-            },
-        )?;
-        let found = queries.0.into_iter().collect::<syn::Result<Vec<Vec<String>>>>()?;
+        let sources = Cache::sources(&self.root.join(Cache::CRATES))?;
+        let (sender, receiver) = mpsc::channel();
+        thread::scope(|scope| {
+            let senders = iter::repeat_with(|| sender.clone());
+            sources.iter().zip(senders).for_each(|(path, reporting)| {
+                scope.spawn(move || reporting.send(Queries::of(path)));
+            });
+        });
+        let read = receiver.try_iter().collect::<Result<Vec<Queries>, Failed>>()?;
+        let found = read.into_iter().flat_map(|queries| queries.0).collect::<syn::Result<Vec<Vec<String>>>>()?;
         Ok(found.into_iter().flatten().collect())
     }
 
@@ -163,6 +167,12 @@ impl Column {
 impl Queries {
     const PORT: &'static str = "store_ports";
     const QUERY: &'static str = "query";
+
+    fn of(path: &Path) -> Result<Queries, Failed> {
+        let mut found = Queries::default();
+        found.visit_file(&syn::parse_file(&fs::read_to_string(path)?)?);
+        Ok(found)
+    }
 
     fn literal(input: ParseStream<'_>) -> syn::Result<LitStr> {
         if !input.peek(LitStr) {
