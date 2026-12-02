@@ -135,6 +135,8 @@ impl Settings {
 
     pub fn installed<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<Uttered, Failure> {
         let harness = Settings::harness(ground, tape)?;
+        let queued = ground.local().queue;
+        let read = queued.as_ref().map(|queue| ground.queue(queue)).transpose()?;
         let file = ground.kept(Kept::Settings);
         let configured: Fields = match ground.kind(&file) {
             Kind::Missing => Fields::default(),
@@ -150,6 +152,11 @@ impl Settings {
             .files()
             .write(file.inner(), Bytes::new(format!("{written}\n").into_bytes()))
             .map_err(Failure::Unsaved)?;
+        let cleared = queued.zip(read).and_then(|(queue, held)| {
+            let installed = held.clone().installed();
+            (installed != held).then_some((queue, installed))
+        });
+        cleared.map(|(queue, installed)| ground.queued(&queue, &installed)).transpose()?;
         Ok(Uttered::silent(Ok(Outcome::Settings)))
     }
 

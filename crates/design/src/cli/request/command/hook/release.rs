@@ -140,7 +140,7 @@ impl Used {
         let unqueued = landing.escalated(Queue::default(), &rendered, pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
-                let queue = landing.escalated(landing.cleared(read.clone()), &rendered, pull);
+                let queue = landing.escalated(read.clone(), &rendered, pull);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
             }),
             None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
@@ -213,13 +213,6 @@ impl Landing {
                     Err(unmade) => Installing::new(pull).queued(kept, unmade),
                 }
             }
-        }
-    }
-
-    fn cleared(&self, queue: Queue) -> Queue {
-        match self {
-            Landing::Merged { installed: Ok(_settings), .. } => queue.installed(),
-            Landing::Merged { installed: Err(_), .. } | Landing::Unmerged | Landing::Unviewed(_) => queue,
         }
     }
 

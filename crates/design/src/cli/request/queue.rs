@@ -512,8 +512,8 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
             let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
             writeln!(
                 formatter,
-                "- design not installed after {} merged: the {step} step failed{told} (closes when a later merge \
-                 installs)",
+                "- design not installed after {} merged: the {step} step failed{told} (closes when a later install \
+                 succeeds, on a merge or by hand with `design hook --install`)",
                 Self::titled(landed, *merged)
             )
         })

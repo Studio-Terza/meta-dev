@@ -1539,7 +1539,7 @@ branch refs/heads/design/open-pr
 ]
 
 [[story]]
-name = "a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later merge installs"
+name = "a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later install, on a merge or by hand, clears it"
 queue = "[[item]]\nuninstalled = { merged = 11, step = \"build\" }\n"
 settings = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}'
 
@@ -1617,6 +1617,17 @@ heard = [{ Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story.step]]
+words = ["hook", "--install"]
+
+[[story]]
+name = "a hook install whose queue holds a step spelling it no longer reads fails loudly and leaves the settings and the queue as they are"
+queue = "[[item]]\nuninstalled = { merged = 11, step = \"fetched\" }\n"
+settings = '{"hooks":{"Stop":"old"}}'
+
+[[story.step]]
+words = ["hook", "--install"]
 
 [[story]]
 name = "a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone"
@@ -1825,6 +1836,33 @@ settings = "not json\n"
 words = ["hook", "--install"]
 
 [[story]]
+name = "an interpreter as a command word anywhere in a plain command list is refused toward the edit tools and plain commands, and one named only as an argument passes"
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"python3 -c 'open(\"x\",\"w\").write(\"a\")'"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && python edit.py"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(node -e 1)"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs ruby fix.rb"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"/usr/bin/perl -pi -e 's/a/b/' x"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}'''
+
+[[story]]
 name = "in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools"
 repositories = ["repo"]
 
@@ -1838,7 +1876,7 @@ input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs perl -pi -e 's/a/b/'"},"tool_name":"Bash"}'''
+input = '''{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs sed -i 's/a/b/'"},"tool_name":"Bash"}'''
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
