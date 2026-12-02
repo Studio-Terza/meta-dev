@@ -835,6 +835,24 @@ branch refs/heads/ci/runs
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
 ]
 
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 4444444444444444444444444444444444444444","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
+  { Succeeded = """
+worktree work/wt-runs
+HEAD 4444444444444444444444444444444444444444
+branch refs/heads/ci/runs
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/50/job/900","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/51/job/910","name":"mutants"}]' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/50/job/900","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/51/job/910","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"5555555555555555555555555555555555555555"}' },
+]
+
 [[story]]
 name = "a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake"
 queue = '''
