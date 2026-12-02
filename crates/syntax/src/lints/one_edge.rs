@@ -79,7 +79,7 @@ impl Impl {
             trees
                 .into_iter()
                 .map(|tree| match tree {
-                    TokenTree::Ident(ident) if ident == Impl::SELF => Rebuilt::Spliced(self.node.clone()),
+                    TokenTree::Ident(ident) if ident == Impl::SELF => Rebuilt::Kept(self.node.clone()),
                     TokenTree::Group(group) => Rebuilt::Nested(group.delimiter(), group.stream()),
                     TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree),
                 })
