@@ -885,6 +885,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]
@@ -1206,7 +1207,7 @@ heard = [
 ]
 
 [[story]]
-name = "a done on a pushed branch opens its pull request, waits on ci, and clears the branch's escalation"
+name = "a done on a pushed branch opens its pull request citing every commit's spec trailer, waits on ci, and clears the branch's escalation"
 queue = '''
 [[item]]
 escalation = { at = { branch = "design/open-pr" }, cause = { unread = "open" }, from = "work/agent" }
@@ -1428,6 +1429,7 @@ detached
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1454,6 +1456,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1472,6 +1475,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1492,6 +1496,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1510,6 +1515,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1529,6 +1535,7 @@ branch refs/heads/design/open-pr
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]
@@ -1550,6 +1557,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1559,6 +1567,7 @@ heard = [
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: cannot lock ref 'refs/remotes/origin/main'\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1569,6 +1578,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Failed = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1581,6 +1591,7 @@ heard = [
   { Succeeded = "" },
   { Refused = "error: could not compile `design`" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1594,6 +1605,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Refused = "the workspace settings do not read as JSON, so they are left as they are" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1605,6 +1617,145 @@ heard = [{ Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789
 words = ["hook", "stop"]
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
 heard = ["Unrun"]
+
+[[story]]
+name = "a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone"
+queue = ""
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020"},{"number":21,"headRefOid":"2121212121212121212121212121212121212121"},{"number":22,"headRefOid":"2222222222222222222222222222222222222222"}]' },
+  { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"commits":[]}' },
+]
+
+[[story]]
+name = "a merge sends a pull request that update-branch cannot update back to its agent as behind, and leaves alone one whose comparison or the open list cannot be read"
+queue = ""
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020"},{"number":23,"headRefOid":"2323232323232323232323232323232323232323"}]' },
+  { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
+  { Refused = "X Cannot update PR branch due to conflicts" },
+  { Failed = "" },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"headRefName":"design/more","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Failed = "" },
+]
+
+[[story]]
+name = "a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read"
+queue = ""
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
+  { Succeeded = "" },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":31,"headRefOid":"3131313131313131313131313131313131313131","body":"Written by hand."}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"Only\n\nSpec: a#D1\nCo-Authored-By: A"}}]}' },
+  { Succeeded = "" },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":32,"headRefOid":"3232323232323232323232323232323232323232","body":"spec: a#D1"}' },
+  { Succeeded = '{"commits":[{"commit":{"message":"Untrailed\n\nCo-Authored-By: A"}}]}' },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Succeeded = '{"number":33,"headRefOid":"3333333333333333333333333333333333333333","body":"spec: a#D1"}' },
+  { Failed = "" },
+]
+
+[[story.step]]
+words = ["hook", "post-tool-use"]
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push; git -C $(pwd) push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [{ Refused = "no pull requests found for branch \"process/none\"" }]
 
 [[story]]
 name = "local settings naming no checkout queue the release without running gh or git in the caller's directory"
@@ -1631,6 +1782,7 @@ heard = [
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: not a git repository (or any of the parent directories): .git\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story.step]]
@@ -1644,6 +1796,7 @@ heard = [
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]
@@ -1660,6 +1813,7 @@ heard = [
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = "" },
   { Refused = "fatal: not a git repository (or any of the parent directories): .git\n" },
+  { Succeeded = "[]" },
 ]
 
 [[story]]

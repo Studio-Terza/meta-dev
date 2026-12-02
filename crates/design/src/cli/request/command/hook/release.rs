@@ -1,4 +1,5 @@
 mod boundary;
+mod follow;
 mod install;
 
 use std::fmt;
@@ -24,6 +25,7 @@ use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use console_ports::Shown;
+use follow::{Followed, Following, Owned};
 use install::{Installed, Installing, Unmade};
 use newtype::Wrapping;
 
@@ -44,7 +46,7 @@ enum Released {
 enum Landing {
     Unmerged,
     Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade> },
+    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade>, followed: Vec<Followed> },
 }
 
 #[derive(Debug)]
@@ -58,6 +60,12 @@ struct Unrecorded {
 struct Woken {
     pull: PullNumber,
     agent: AgentId,
+}
+
+#[derive(Debug)]
+struct Told {
+    woken: Option<Woken>,
+    followed: Vec<Owned>,
 }
 
 #[derive(Debug)]
@@ -79,9 +87,14 @@ impl Hook for Used {
         ground: &Ground<'_, F, S>,
         tape: &Tape<'_>,
     ) -> Result<Reply<'_>, Failure> {
-        let untouched = || Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)));
         match self.tool() {
-            Tool::Bash(input) => input.merged(ground).map_or_else(untouched, |pull| self.released(pull, ground, tape)),
+            Tool::Bash(input) => {
+                let pushed = input.pushed(ground, &ground.resolved(self.directory()));
+                let respelled = pushed.iter().map(|place| Following::new(place).respelled(tape));
+                let pulls = respelled.filter_map(Result::transpose).collect::<Result<Vec<PullNumber>, Asked>>()?;
+                let outcome = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
+                input.merged(ground).map_or_else(|| Ok(Reply::Pass(outcome)), |pull| self.released(pull, ground, tape))
+            }
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
                 let path = edited.file();
                 let reread = ground.written(path).map(|typed| (typed, ground.reread(path, typed)));
@@ -132,17 +145,34 @@ impl Used {
             }),
             None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
         };
-        let woken = match landing {
-            Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
-            Landing::Unmerged | Landing::Unviewed(_) => None,
+        let reported =
+            |merged: PullNumber| ground.store().read(Reporter::new(merged)).ignoring(Ignored::Unreported).flatten();
+        let told = match &landing {
+            Landing::Merged { followed, .. } => Told {
+                woken: reported(pull).map(|agent| Woken { pull, agent }),
+                followed: followed.iter().map(|follow| follow.owned(reported(follow.pull()))).collect(),
+            },
+            Landing::Unmerged | Landing::Unviewed(_) => Told { woken: None, followed: Vec::new() },
         };
-        Ok(match (recorded, woken) {
-            (Err(failure), _woken) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
-            (Ok(()), Some(agent)) => {
-                Reply::Context { told: Shown::said(Woken { pull, agent }), outcome: landing.outcome() }
-            }
+        Ok(match (recorded, told.said()) {
+            (Err(failure), _told) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
+            (Ok(()), Some(said)) => Reply::Context { told: said, outcome: landing.outcome() },
             (Ok(()), None) => Reply::Pass(landing.outcome()),
         })
+    }
+}
+
+impl Told {
+    fn said(&self) -> Option<Shown> {
+        (self.woken.is_some() || !self.followed.is_empty()).then(|| Shown::said(self))
+    }
+}
+
+impl fmt::Display for Told {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let woken = self.woken.iter().map(ToString::to_string);
+        let lines: Vec<String> = woken.chain(self.followed.iter().map(ToString::to_string)).collect();
+        formatter.write_str(&lines.join("\n"))
     }
 }
 
@@ -173,7 +203,7 @@ impl Landing {
         match self {
             Landing::Unmerged => queue,
             Landing::Unviewed(holding) => held(queue, holding),
-            Landing::Merged { released, installed } => {
+            Landing::Merged { released, installed, .. } => {
                 let kept = match released {
                     Ok(_released) => queue,
                     Err(holding) => held(queue, holding),
@@ -199,8 +229,8 @@ impl Landing {
             Landing::Unviewed(_)
             | Landing::Merged { released: Err(_), .. }
             | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
-            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings) } => Outcome::Released,
-            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings) } => Outcome::Installed,
+            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings), .. } => Outcome::Released,
+            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings), .. } => Outcome::Installed,
         }
     }
 }
@@ -214,6 +244,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
                 PullState::Merged => Landing::Merged {
                     released: Cut::settled(self.released(tape, &landed))?,
                     installed: Installing::new(self.pull).installed(self.ground, tape)?,
+                    followed: Following::new(self.repository).followed(tape)?,
                 },
                 PullState::Open | PullState::Closed => Landing::Unmerged,
             },

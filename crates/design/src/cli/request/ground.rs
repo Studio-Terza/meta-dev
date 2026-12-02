@@ -1,11 +1,12 @@
 use std::ffi::OsStr;
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 
 use console_ports::{Environment, Variables};
 use design_messages::{AgentId, PullNumber};
 use file_ports::{Bytes, Directory, Filed, Files, Kind};
 use grammar::detail::{Heading, Spec};
-use grammar::shell::Merged;
+use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
 use port_core::{Port, Run};
@@ -39,10 +40,6 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         variables: &'run Variables,
     ) -> Ground<'run, F, S> {
         Ground { run, files, located, store, variables }
-    }
-
-    pub fn variables(&self) -> &Variables {
-        self.variables
     }
 
     pub fn store(&self) -> &'run S {
@@ -141,11 +138,25 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let target = merged.pull()?;
+        let written = self.expanded(merged.pull()?)?;
+        written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+    }
+
+    pub fn expanded(&self, target: &Target) -> Option<Given> {
         let written = target.resolved(|name| {
             self.variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
-        })?;
-        written.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        });
+        written.map(|text| Given::new(PathBuf::from(text)))
+    }
+
+    pub fn directed(&self, cwd: &Place, directory: &shell::Directory) -> Option<Place> {
+        match directory {
+            shell::Directory::Started => Some(cwd.clone()),
+            shell::Directory::Changed(steps) => {
+                steps.iter().try_fold(cwd.clone(), |base, step| Some(base.joined(&self.expanded(step)?)))
+            }
+            shell::Directory::Unknown => None,
+        }
     }
 
     pub fn transcripts(&self) -> Port<'run, ClaudeCodeDir<F>>

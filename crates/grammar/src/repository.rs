@@ -19,17 +19,22 @@ pub struct SpecTrailer<'text>(&'text str);
 
 impl<'text> Grammar<'text> for SpecTrailer<'text> {
     fn read(message: &'text str) -> Option<SpecTrailer<'text>> {
+        SpecTrailer::each(message).pop()
+    }
+}
+
+impl<'text> SpecTrailer<'text> {
+    #[must_use]
+    pub fn each(message: &'text str) -> Vec<SpecTrailer<'text>> {
         Said::lexer(message)
             .filter_map(|said| said.ignoring(Unlexed::NotThisGrammar))
             .filter_map(|said| match said {
                 Said::Spec(value) => Some(SpecTrailer(value)),
                 Said::Other | Said::Break => None,
             })
-            .last()
+            .collect()
     }
-}
 
-impl<'text> SpecTrailer<'text> {
     #[must_use]
     pub fn value(&self) -> &'text str {
         self.0
