@@ -10,6 +10,7 @@ mod lint;
 mod lints;
 mod pool;
 mod reading;
+mod smells;
 mod source;
 mod spent;
 mod told;
@@ -19,3 +20,4 @@ mod walk;
 mod workspace;
 
 pub use judged::{Judged, Shown, Verdict};
+pub use smells::Half;

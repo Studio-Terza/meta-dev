@@ -1048,6 +1048,7 @@ dependencies = [
  "quote",
  "ra-ap-rustc_lexer",
  "rayon",
+ "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",
