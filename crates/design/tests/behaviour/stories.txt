@@ -482,7 +482,7 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- agent outcome: blocked on a design call on design::cli::Cli::rooted on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -499,7 +499,7 @@ Some things need a ruling.
 
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- agent outcome: blocked on a design call on design::cli::Cli::rooted on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -531,26 +531,6 @@ pull = 99
 [[item]]
 
 [item.escalation]
-cause = "blocked"
-from = "agent"
-
-[item.escalation.at]
-branch = "design/queue"
-
-[[item]]
-
-[item.escalation]
-from = "agent"
-
-[item.escalation.at]
-pull = 43
-
-[item.escalation.cause.blocker]
-design = ["design", "cli", "Cli", "rooted"]
-
-[[item]]
-
-[item.escalation]
 from = "agent"
 
 [item.escalation.at]
@@ -559,6 +539,15 @@ pull = 43
 [item.escalation.cause.blocker.question]
 project = "tools-retirement"
 detail = 3
+
+[[item]]
+
+[item.escalation]
+cause = "blocked"
+from = "agent"
+
+[item.escalation.at]
+branch = "design/queue"
 
 [[item]]
 
@@ -571,6 +560,24 @@ merged = 41
 
 [item.ruling]
 asked = "4c371128"
+
+## a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- lints-now#D10 lints-now#D10 (closes when its pull request merges)\n- lints-now#D11 lints-now#D11 (closes when its pull request merges)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+queue:
+[[item]]
+
+[item.spec]
+project = "lints-now"
+detail = 10
+
+[[item]]
+
+[item.spec]
+project = "lints-now"
+detail = 11
 
 ## a queue that does not parse, or holds free text, is named in the stall and left as it is
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -784,17 +791,6 @@ from = "work/agent"
 pull = 12
 
 [item.escalation.cause]
-unread = "worktrees"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
 unread = "status"
 
 ## a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake
@@ -829,6 +825,9 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +120 design --workspace . hook --install in work
 queue:
 [[item]]
+pull = 12
+
+[[item]]
 
 [item.escalation]
 cause = "blocked"
@@ -836,9 +835,6 @@ from = "work/agent"
 
 [item.escalation.at]
 pull = 13
-
-[[item]]
-pull = 12
 
 ## a red done is sent back with each failed job's log tail, a repeat failure is escalated, and a green between them clears the repeat
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -984,34 +980,12 @@ from = "work/agent"
 pull = 12
 
 [item.escalation.cause]
-gated-rerun = "mutants-shard (1)"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "runs"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
 unread = "attempt"
 
 ## a blocked agent with each typed cause and every unread step are queued on the pull request
-$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #13 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 13 --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1066,96 +1040,19 @@ from = "work/agent"
 [item.escalation.at]
 pull = 12
 
-[item.escalation.cause.blocker]
-design = ["design", "cli", "Cli", "rooted"]
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-blocker = "infrastructure"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "head"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "head"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "head"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "mergeable"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "label"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "checks"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
 [item.escalation.cause]
 unread = "overdue"
+
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 13
+
+[item.escalation.cause.blocker]
+design = ["design", "cli", "Cli", "rooted"]
 
 ## a done on a pushed branch opens its pull request, waits on ci, and clears the branch's escalation
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -1241,106 +1138,6 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 +60 gh pr view design/open-pr --json number in work/main
 queue:
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause.blocker.question]
-project = "tools-retirement"
-detail = 2
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "remote"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "commits"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "commits"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "spec"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "detail"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "detail"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "spec"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-branch = "design/open-pr"
-
-[item.escalation.cause]
-unread = "open"
-
 [[item]]
 
 [item.escalation]
@@ -1480,28 +1277,7 @@ queue:
 
 [item.worktree]
 path = "work/agent"
-held = "unviewed"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/agent"
 held = "unlisted"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "dirty"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "unpushed"
 merged = 12
 
 [[item]]
@@ -1555,32 +1331,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the fetch step failed, saying \"fatal: cannot lock ref 'refs/remotes/origin/main'\\n\" (closes when a later merge installs)\n- design not installed after #12 merged: the checkout step failed (closes when a later merge installs)\n- design not installed after #12 merged: the build step failed, saying \"error: could not compile `design`\" (closes when a later merge installs)\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later merge installs)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later merge installs)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "fetch"
-said = """
-fatal: cannot lock ref 'refs/remotes/origin/main'
-"""
-
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "checkout"
-
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "build"
-said = "error: could not compile `design`"
-
 [[item]]
 
 [item.uninstalled]
