@@ -25,10 +25,6 @@ impl HandMachines {
     const TRAITS: [&'static str; 4] = ["Edge", "Holds", "Place", "Keyed"];
     const HOME: &'static str = "machine";
 
-    fn machine_trait(ident: &Ident) -> Option<&'static str> {
-        HandMachines::TRAITS.into_iter().find(|named| ident == named)
-    }
-
     fn found(ident: &Ident) -> Found {
         Found::spanned(
             ident.span(),
@@ -38,18 +34,15 @@ impl HandMachines {
     }
 
     fn bound(end: UseEnd<'_>) -> Vec<String> {
-        match end.original.zip(end.bound) {
-            None => HandMachines::TRAITS.into_iter().map(str::to_owned).collect(),
-            Some((original, bound)) => {
-                HandMachines::machine_trait(original).map(|_| bound.to_string()).into_iter().collect()
-            }
-        }
+        end.bound.map_or_else(
+            || HandMachines::TRAITS.into_iter().map(str::to_owned).collect(),
+            |bound| vec![bound.to_string()],
+        )
     }
 
     fn homed(path: &Path) -> Option<&Ident> {
         let root = path.segments.first().filter(|root| root.ident == HandMachines::HOME)?;
-        let last = path.segments.last().filter(|last| last.ident != root.ident)?;
-        HandMachines::machine_trait(&last.ident).map(|_| &last.ident)
+        path.segments.last().map(|last| &last.ident).filter(|last| **last != root.ident)
     }
 }
 

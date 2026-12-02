@@ -1,3 +1,5 @@
+mod drained;
+
 use machine::{Absent, Edge as Step};
 
 pub struct Cleared;
