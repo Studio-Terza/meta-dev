@@ -21,6 +21,18 @@ specs = [
 ]
 # Brief lines bounding where a subagent's commands may reach.
 bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
+# Lines opening and closing a teammate message as the harness delivers it to a subagent.
+envelopes = [
+    '<teammate-message teammate_id="team-lead" summary="Fix D13">',
+    '<teammate-message teammate_id="queuehooks">',
+    '<teammate-message teammate_id="">',
+    "</teammate-message>",
+    '<teammate-message teammate_id="team-lead"> Worktree: /w/x',
+    '<teammate-message teammate_id="team-lead">\n</teammate-message>',
+    "<teammate-message>",
+    "said <teammate-message teammate_id=\"team-lead\">",
+    "",
+]
 # Durations for design wait --for.
 spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 # First lines of pull request bodies: only a spec line closes the spec items it cites.

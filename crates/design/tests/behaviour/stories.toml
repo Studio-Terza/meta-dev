@@ -746,6 +746,88 @@ branch refs/heads/process/dyn
 ]
 
 [[story]]
+name = "a repeated done on a head whose mutants run has started keeps that run, a done on a new head cancels the unfinished runs on older heads, labels it and waits past green checks until its mutants check appears, a done on a sha that is not the pull request's head on GitHub is sent back naming both, and a head that moves while CI is watched is sent back"
+queue = ""
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 1111111111111111111111111111111111111111","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
+  { Succeeded = """
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+
+worktree work/wt-runs
+HEAD 1111111111111111111111111111111111111111
+branch refs/heads/ci/runs
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"}]' },
+  { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"}]' },
+  { Succeeded = "" },
+  { Paused = 10 },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/611","name":"mutants-shard (1)"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/612","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":20},{"attempt":1,"databaseId":21}]' },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 2222222222222222222222222222222222222222","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
+  { Succeeded = """
+worktree work/wt-runs
+HEAD 2222222222222222222222222222222222222222
+branch refs/heads/ci/runs
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Failed = '[{"bucket":"pending","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/31/job/710","name":"mutants-plan"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/31/job/712","name":"unrequested"}]' },
+  { Succeeded = '[{"databaseId":31,"headSha":"2222222222222222222222222222222222222222","status":"in_progress"},{"databaseId":22,"headSha":"1111111111111111111111111111111111111111","status":"queued"},{"databaseId":21,"headSha":"1111111111111111111111111111111111111111","status":"completed"}]' },
+  { Succeeded = "" },
+  { Succeeded = "" },
+  { Succeeded = "https://github.com/o/r/pull/12" },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"}]' },
+  { Succeeded = "" },
+  { Paused = 10 },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/720","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/722","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":30},{"attempt":1,"databaseId":32}]' },
+]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 2222222222222222222222222222222222222222","session_id":"s","stop_hook_active":false}'
+heard = [{ Succeeded = '{"headRefName":"ci/runs","headRefOid":"3333333333333333333333333333333333333333"}' }]
+
+[[story.step]]
+words = ["hook", "subagent-stop"]
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 3333333333333333333333333333333333333333","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"3333333333333333333333333333333333333333"}' },
+  { Succeeded = """
+worktree work/wt-runs
+HEAD 3333333333333333333333333333333333333333
+branch refs/heads/ci/runs
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+  { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
+  { Failed = '[{"bucket":"pending","link":"https://github.com/o/r/actions/runs/40/job/800","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/41/job/810","name":"mutants"}]' },
+  { Failed = '[{"bucket":"pending","link":"https://github.com/o/r/actions/runs/40/job/800","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/41/job/810","name":"mutants"}]' },
+  { Succeeded = "" },
+  { Paused = 10 },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/40/job/800","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/41/job/810","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
+]
+
+[[story]]
 name = "a done right after opening asks for mutants, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake"
 queue = '''
 [[item]]
@@ -766,6 +848,7 @@ heard = [
   { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN"}' },
   { Failed = "" },
+  { Succeeded = "[]" },
   { Failed = "" },
   { Succeeded = "https://github.com/o/r/pull/12" },
   { Failed = "" },
@@ -778,6 +861,7 @@ heard = [
   { Succeeded = "" },
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
 ]
 
@@ -844,6 +928,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = """
 test step line 1
 test step line 2
@@ -899,6 +984,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
 ]
 
@@ -911,6 +997,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = "test step line 1\ntest step line 2\ntest step line 3\ntest step line 4\ntest step line 5\ntest step line 6\ntest step line 7\ntest step line 8\ntest step line 9\ntest step line 10\ntest step line 11\ntest step line 12\ntest step line 13\ntest step line 14\ntest step line 15\ntest step line 16\ntest step line 17\ntest step line 18\ntest step line 19\ntest step line 20\ntest step line 21\ntest step line 22\ntest step line 23\ntest step line 24\ntest step line 25\ntest step line 26\ntest step line 27\ntest step line 28\ntest step line 29\ntest step line 30\ntest step line 31\ntest step line 32\ntest step line 33\ntest step line 34\ntest step line 35\ntest step line 36\ntest step line 37\ntest step line 38\ntest step line 39\ntest step line 40\ntest step line 41\ntest step line 42" },
   "Unrun",
 ]
@@ -924,6 +1011,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
 ]
 
 [[story]]
@@ -939,6 +1027,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = """
 mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test
 mutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test
@@ -957,6 +1046,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
   { Succeeded = """
 mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test
 mutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test
@@ -975,6 +1065,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
 ]
 
 [[story]]
@@ -990,6 +1081,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":3,"databaseId":9},{"attempt":1,"databaseId":10}]' },
   { Succeeded = '{"jobs":[{"name":"test","conclusion":"cancelled"}]}' },
   { Succeeded = '{"jobs":[{"name":"lint","conclusion":"success"},{"name":"clippy","conclusion":"failure"}]}' },
@@ -1004,6 +1096,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":2,"databaseId":9}]' },
   { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure"},{"name":"lint","conclusion":"cancelled"},{"name":"mutants","conclusion":"skipped"}]}' },
 ]
@@ -1017,6 +1110,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":2,"databaseId":9}]' },
   { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"timed_out"}]}' },
 ]
@@ -1030,6 +1124,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Failed = "" },
 ]
 
@@ -1042,6 +1137,7 @@ heard = [
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":2,"databaseId":9}]' },
   { Succeeded = "not json" },
 ]
@@ -1108,6 +1204,7 @@ heard = [
   { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"}]' },
+  { Failed = "HTTP 404: workflow mutants.yml not found on the default branch" },
   { Succeeded = "https://github.com/o/r/pull/12" },
   { Failed = "could not add label: 'mutants' not found" },
 ]
@@ -1162,9 +1259,11 @@ heard = [
   { Succeeded = '{"number":12}' },
   { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"}]' },
+  { Succeeded = "[]" },
   { Succeeded = "https://github.com/o/r/pull/12" },
   { Succeeded = "https://github.com/o/r/pull/12" },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
 ]
 
@@ -1788,12 +1887,12 @@ words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}'
 
 [[story]]
-name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
+name = "a subagent's command reaching outside the worktree and shared paths of the lead's latest queued message, its scratchpad and its session's task outputs is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
 agents = [
-  { file = "agent-abounded-1.jsonl", text = """{"type":"user","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
-{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
-{"type":"user","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\">\\nNext PR.\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>"}}
-{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Worktree: /w/tool"}]}}
+  { file = "agent-abounded-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
+{"type":"assistant","parentUuid":"u1","uuid":"u2","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
+{"type":"user","parentUuid":"u2","uuid":"u3","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Next PR\\">\\nNext PR.\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u3","uuid":"u4","message":{"role":"user","content":[{"type":"tool_result","content":"Worktree: /w/tool"}]}}
 not json
 """ },
   { file = "agent-aprose-2.jsonl", text = """{"type":"user","message":{"role":"user","content":"Worktree /w/wt, branch a/b."}}
@@ -1806,8 +1905,7 @@ input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUs
 
 [[story.step]]
 words = ["hook", "pre-tool-use"]
-input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n relative ../up"},"tool_name":"Bash"}'
-
+input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/specs/a.md $HOME/$HARNESS/$SLUG/s/scratchpad/n $HOME/$HARNESS/$SLUG/s/tasks/b.output relative ../up"},"tool_name":"Bash"}'
 [[story.step]]
 words = ["hook", "pre-tool-use"]
 input = '{"agent_id":"abounded-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/wt/a /w/old/x"},"tool_name":"Bash"}'
@@ -1835,3 +1933,61 @@ input = '{"agent_id":"aprose-2","cwd":"work/main","hook_event_name":"PreToolUse"
 [[story.step]]
 words = ["hook", "pre-tool-use"]
 input = '{"agent_id":"agone-3","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}'
+
+[[story]]
+name = "the prompt a subagent is spawned with bounds its commands, and a later unwrapped message carrying a Worktree line, such as hook feedback, does not"
+agents = [
+  { file = "agent-aspawned-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\">\\nFix it.\\nWorktree: /w/wt\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","message":{"role":"user","content":"Stop hook feedback:\\nWorktree: /w/feedback\\n"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aspawned-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aspawned-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/feedback"},"tool_name":"Bash"}'
+
+[[story]]
+name = "a continuation summary, which the agent itself wrote, sets no scope even where it quotes a lead message, and the lead's line before it still bounds the agent"
+agents = [
+  { file = "agent-acompacted-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Fix it\\">\\nWorktree: /w/wt\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","isCompactSummary":true,"isVisibleInTranscriptOnly":true,"message":{"role":"user","content":"This session is being continued from a previous conversation.\\n<teammate-message teammate_id=\\"team-lead\\" summary=\\"Next\\">\\nWorktree: /w/summary\\n</teammate-message>\\n"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"acompacted-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"acompacted-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/summary"},"tool_name":"Bash"}'
+
+[[story]]
+name = "a Worktree line in the subagent's own text or in another teammate's message, even one quoting the lead, never sets its scope"
+agents = [
+  { file = "agent-aquoting-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/wt\\n"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","message":{"role":"user","content":"<teammate-message teammate_id=\\"queuehooks\\">\\nWorktree: /w/wt-store\\n<teammate-message teammate_id=\\"team-lead\\">\\nWorktree: /w/quoted\\n</teammate-message>"}}
+{"type":"assistant","parentUuid":"u2","uuid":"u3","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
+{"type":"assistant","parentUuid":"u3","uuid":"u4","message":{"role":"assistant","content":"Worktree: /w/said"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt-store"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/quoted"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/said"},"tool_name":"Bash"}'

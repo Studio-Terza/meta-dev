@@ -5,7 +5,7 @@ use design_messages::{CommitSha, PullNumber};
 use git_ports::Branch;
 use machine::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run};
+use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run, Running};
 
 #[derive(Debug)]
 struct Gh;
@@ -13,6 +13,7 @@ struct Gh;
 impl Gh {
     const PROGRAM: &'static str = "gh";
     const BASE: &'static str = "main";
+    const MUTANTS: &'static str = "mutants.yml";
     const REPOSITORY: &'static str = "repos/{owner}/{repo}";
     const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
                                   {ref(qualifiedName:$ref){target{oid}}}}";
@@ -156,6 +157,25 @@ pub struct RunList {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
+    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "databaseId,headSha,status"),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Running>),
+)]
+pub struct MutantsRuns {
+    pub branch: Branch,
+    pub directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("run", "cancel", run), timeout = Gh::QUICK, answer = ran)]
+pub struct RunCancel {
+    run: NonZeroU64,
+    directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
     words("run", "view", run, "--attempt", number, "--json", "jobs"),
     timeout = Gh::QUICK,
     answer = json(Attempted),
@@ -171,6 +191,14 @@ pub struct RunAttempt {
 pub struct JobLog {
     pub job: JobId,
     pub directory: PathBuf,
+}
+
+impl Running {
+    #[must_use]
+    pub fn superseded(&self, head: CommitSha, directory: &Path) -> Option<RunCancel> {
+        let cancel = RunCancel { run: self.id(), directory: directory.to_path_buf() };
+        self.live().filter(|held| *held != head).map(|_held| cancel)
+    }
 }
 
 impl Run {

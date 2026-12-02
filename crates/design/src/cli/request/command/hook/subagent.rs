@@ -23,25 +23,11 @@ pub(crate) use crate::cli::request::UnreadStep;
 use crate::cli::request::{BranchName, Cause as Escalation, Target};
 pub use boundary::Finishing;
 use boundary::{At, Branched, Pushed, Reminder, Report, Said};
-use desk::Desk;
+use desk::{Desk, Sent, Unsettled};
 use hub::{Checking, Citing};
 
 #[derive(Debug)]
 struct Untyped;
-
-#[derive(Debug)]
-enum Unsettled {
-    Unheld(Option<CommitSha>),
-    Merging(PathBuf),
-    Dirty(PathBuf, Vec<String>),
-    Unpushed(PathBuf, Option<CommitSha>),
-}
-
-#[derive(Debug)]
-struct Sent<'report> {
-    at: &'report At,
-    unsettled: Unsettled,
-}
 
 #[derive(Debug)]
 struct Tip {
@@ -109,6 +95,7 @@ struct Probing<'ground, F: Files, S: Store> {
     merging: MergeHead,
     settling: Settling<'ground, F, S>,
     worktree: Checkout,
+    branch: Branch,
     head: CommitSha,
 }
 
@@ -119,6 +106,7 @@ struct Surveying<'ground, F: Files, S: Store> {
     status: StatusShort,
     settling: Settling<'ground, F, S>,
     worktree: Checkout,
+    branch: Branch,
     head: CommitSha,
 }
 
@@ -158,12 +146,6 @@ enum Began<'ground, F: Files, S: Store> {
     Remote(Remote<'ground, F, S>),
 }
 
-impl Sent<'_> {
-    fn ended(at: &At, unsettled: Unsettled) -> Ended<Result<Reply<'static>, Failure>> {
-        Ended(Ok(Reply::Block { reason: Sent { at, unsettled }.to_string() }))
-    }
-}
-
 impl<'ground, F: Files, S: Store> Settling<'ground, F, S> {
     fn began(self) -> Began<'ground, F, S> {
         let directory = self.checkout.clone();
@@ -195,14 +177,14 @@ impl<'ground, F: Files, S: Store> Settling<'ground, F, S> {
         }
     }
 
-    fn landing(self) -> Landing<'ground, F, S> {
+    fn landing(self, branch: Branch) -> Landing<'ground, F, S> {
         let Settling { desk, report, checkout } = self;
         match report {
             Report::Blocked(at, blocker) => {
                 Landing::Ended(desk.escalated(Some(at), Escalation::Blocker(blocker.clone())))
             }
             Report::Done(At::Pull(pushed)) => {
-                Landing::Checking(Checking::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
+                Landing::Checking(Checking::began(desk, checkout, branch, *pushed, vec![Target::from(pushed)]))
             }
             Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, checkout, branched.clone())),
         }
@@ -251,16 +233,17 @@ impl<'ground, F: Files, S: Store> Seeking<'ground, F, S> {
                 merging: MergeHead { directory: worktree.as_ref().to_path_buf() },
                 settling,
                 worktree,
+                branch,
                 head,
             }),
-            Ok(None) => Sought::Landing(settling.landing()),
+            Ok(None) => Sought::Landing(settling.landing(branch)),
         }
     }
 }
 
 impl<'ground, F: Files, S: Store> Probing<'ground, F, S> {
     fn probed(self, merging: Option<Ran>) -> Step<Surveying<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        let Probing { settling, worktree, head, .. } = self;
+        let Probing { settling, worktree, branch, head, .. } = self;
         match merging.and_then(Ran::printed) {
             Some(_merging) => {
                 let shown = settling.desk.ground.rendered(worktree.as_ref()).to_path_buf();
@@ -270,6 +253,7 @@ impl<'ground, F: Files, S: Store> Probing<'ground, F, S> {
                 status: StatusShort { directory: worktree.as_ref().to_path_buf() },
                 settling,
                 worktree,
+                branch,
                 head,
             }),
         }
@@ -278,7 +262,7 @@ impl<'ground, F: Files, S: Store> Probing<'ground, F, S> {
 
 impl<'ground, F: Files, S: Store> Surveying<'ground, F, S> {
     fn statused(self, status: Result<Changes, Unanswered<Infallible>>) -> Surveyed<'ground, F, S> {
-        let Surveying { settling, worktree, head, .. } = self;
+        let Surveying { settling, worktree, branch, head, .. } = self;
         let shown = settling.desk.ground.rendered(worktree.as_ref()).to_path_buf();
         let at = settling.report.at();
         match status.map(Changes::dirty) {
@@ -287,7 +271,7 @@ impl<'ground, F: Files, S: Store> Surveying<'ground, F, S> {
             Ok(None) if worktree.head() != Some(head) => {
                 Surveyed::Ended(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
             }
-            Ok(None) => Surveyed::Landing(settling.landing()),
+            Ok(None) => Surveyed::Landing(settling.landing(branch)),
         }
     }
 }
@@ -323,41 +307,5 @@ impl fmt::Display for Untyped {
              when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure \
              fails. Anything else is not a block: go on with the work.",
         )
-    }
-}
-
-impl fmt::Display for Sent<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Sent { at, unsettled } = self;
-        let named = match at {
-            At::Pull(pushed) => format!("Pull request #{}", pushed.pull()),
-            At::Branch(branched) => format!("Branch {}", branched.branch()),
-        };
-        let reported = at.head();
-        match unsettled {
-            Unsettled::Unheld(Some(held)) => {
-                write!(formatter, "{named} has head {held} on the remote, not {reported}.")
-            }
-            Unsettled::Unheld(None) => write!(formatter, "{named} is not on the remote."),
-            Unsettled::Merging(worktree) => {
-                write!(formatter, "Worktree {} is in an unfinished merge; finish it and commit.", worktree.display())
-            }
-            Unsettled::Dirty(worktree, _changed) => write!(
-                formatter,
-                "Worktree {} has uncommitted changes; commit them, or delete what should not be kept.",
-                worktree.display()
-            ),
-            Unsettled::Unpushed(worktree, Some(held)) => {
-                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.display())
-            }
-            Unsettled::Unpushed(worktree, None) => {
-                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.display())
-            }
-        }?;
-        write!(formatter, " Push, then end with the same line naming the full sha of the pushed head.")?;
-        match unsettled {
-            Unsettled::Dirty(_worktree, changed) => changed.iter().try_for_each(|line| write!(formatter, "\n{line}")),
-            Unsettled::Unheld(_) | Unsettled::Merging(_) | Unsettled::Unpushed(..) => Ok(()),
-        }
     }
 }

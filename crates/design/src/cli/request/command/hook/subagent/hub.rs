@@ -5,9 +5,10 @@ use design_messages::{CheckName, FailedBefore, Failing, Reported};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{
-    Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, JobLog, LabelEdit, Merge, Merging,
-    Opened, PullCreate, PullMerging, Run, RunAttempt, RunList, State as Bucket,
+    Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, LabelEdit, Merge, Merging,
+    MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunCancel, RunList, State as Bucket,
 };
+use git_ports::Branch;
 use grammar::Grammar;
 use grammar::detail::Delivery;
 use grammar::lines::Lines;
@@ -20,7 +21,7 @@ use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
-use super::desk::{Desk, Ending};
+use super::desk::{Desk, Ending, Sent, Unsettled};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Cause as Escalation, Detail, Target, UnreadStep};
@@ -49,6 +50,7 @@ struct Opening<'ground, F: Files, S: Store> {
 struct Watched<'ground, F: Files, S: Store> {
     desk: Desk<'ground, F, S>,
     checkout: PathBuf,
+    branch: Branch,
     pushed: Pushed,
     passed: Vec<Target>,
     before: Vec<CheckName>,
@@ -122,7 +124,30 @@ pub(super) struct Lacking<'ground, F: Files, S: Store> {
 #[derive(Next, Debug)]
 pub(super) enum Gated<'ground, F: Files, S: Store> {
     Polling(Polling<'ground, F, S>),
+    Superseding(Superseding<'ground, F, S>),
+}
+
+#[derive(State, Debug)]
+#[state(to = Cancelled<'ground, F, S>, by = Superseding::listed)]
+pub(super) struct Superseding<'ground, F: Files, S: Store> {
+    #[asks]
+    runs: MutantsRuns,
+    watched: Watched<'ground, F, S>,
+}
+
+#[derive(Next, Debug)]
+pub(super) enum Cancelled<'ground, F: Files, S: Store> {
     Unlabelling(Unlabelling<'ground, F, S>),
+    Cancelling(Cancelling<'ground, F, S>),
+}
+
+#[derive(State, Debug)]
+#[state(to = Cancelled<'ground, F, S>, by = Cancelling::cancelled)]
+pub(super) struct Cancelling<'ground, F: Files, S: Store> {
+    #[asks]
+    cancel: RunCancel,
+    rest: Vec<RunCancel>,
+    watched: Watched<'ground, F, S>,
 }
 
 #[derive(State, Debug)]
@@ -152,6 +177,21 @@ pub(super) struct Labelling<'ground, F: Files, S: Store> {
 #[derive(Next, Debug)]
 pub(super) enum Polled<'ground, F: Files, S: Store> {
     Watching(Watching<'ground, F, S>),
+    Holding(Holding<'ground, F, S>),
+    Ended(Ended<Result<Reply<'static>, Failure>>),
+}
+
+#[derive(State, Debug)]
+#[state(to = Held<'ground, F, S>, by = Holding::held)]
+pub(super) struct Holding<'ground, F: Files, S: Store> {
+    #[asks]
+    head: PullHead,
+    watched: Watched<'ground, F, S>,
+    verdict: Verdict,
+}
+
+#[derive(Next, Debug)]
+pub(super) enum Held<'ground, F: Files, S: Store> {
     Judged(Judged<'ground, F, S>),
     Ended(Ended<Result<Reply<'static>, Failure>>),
 }
@@ -301,7 +341,7 @@ impl<'ground, F: Files, S: Store> Numbering<'ground, F, S> {
                 let Opening { desk, checkout, branched } = opening;
                 let pushed = Pushed::new(Opened::pull(opened), branched.head());
                 let passed = vec![Target::from(&pushed), Target::from(&branched)];
-                Step::Next(Checking::began(desk, checkout, pushed, passed))
+                Step::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
             }
             Err(_unread) => Step::Ended(opening.unread(UnreadStep::Open)),
         }
@@ -324,6 +364,15 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
     fn labelled(&self, adding: bool) -> LabelEdit {
         let (pull, label, directory) = (self.pushed.pull(), Verdict::GATE.to_owned(), self.checkout.clone());
         if adding { LabelEdit::Added { pull, label, directory } } else { LabelEdit::Removed { pull, label, directory } }
+    }
+
+    fn cancelling(self, cancels: &[RunCancel]) -> Cancelled<'ground, F, S> {
+        match cancels.split_first() {
+            Some((cancel, rest)) => {
+                Cancelled::Cancelling(Cancelling { cancel: cancel.clone(), rest: rest.to_vec(), watched: self })
+            }
+            None => Cancelled::Unlabelling(Unlabelling { edit: self.labelled(false), watched: self }),
+        }
     }
 
     fn polling(self) -> Polling<'ground, F, S> {
@@ -422,13 +471,14 @@ impl<'ground, F: Files, S: Store> Checking<'ground, F, S> {
     pub(super) fn began(
         desk: Desk<'ground, F, S>,
         checkout: PathBuf,
+        branch: Branch,
         pushed: Pushed,
         passed: Vec<Target>,
     ) -> Checking<'ground, F, S> {
         let failed = desk.ground.store().read(FailedBefore::new(pushed.pull(), pushed.head()));
         let before = failed.ignoring(Ignored::Unremembered).unwrap_or_default();
         let merging = PullMerging { pull: pushed.pull(), directory: checkout.clone() };
-        Checking { merging, watched: Watched { desk, checkout, pushed, passed, before } }
+        Checking { merging, watched: Watched { desk, checkout, branch, pushed, passed, before } }
     }
 
     fn merged(self, merging: Result<Merging, Unanswered<JsonFailure>>) -> Merged<'ground, F, S> {
@@ -456,10 +506,29 @@ impl<'ground, F: Files, S: Store> Lacking<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Gating<'ground, F, S> {
     fn gated(self, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Gated<'ground, F, S> {
         let checks = listed.ignoring(Ignored::Unlisted).unwrap_or_default();
-        match Verdict::gate(&checks) {
-            Some(_gate) => Gated::Polling(self.watched.polling()),
-            None => Gated::Unlabelling(Unlabelling { edit: self.watched.labelled(false), watched: self.watched }),
+        let watched = self.watched;
+        if Verdict::started(&checks).is_some() {
+            Gated::Polling(watched.polling())
+        } else {
+            let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.clone() };
+            Gated::Superseding(Superseding { runs, watched })
         }
+    }
+}
+
+impl<'ground, F: Files, S: Store> Superseding<'ground, F, S> {
+    fn listed(self, listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>) -> Cancelled<'ground, F, S> {
+        let watched = self.watched;
+        let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
+        let cancels: Vec<RunCancel> =
+            runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), &watched.checkout)).collect();
+        watched.cancelling(&cancels)
+    }
+}
+
+impl<'ground, F: Files, S: Store> Cancelling<'ground, F, S> {
+    fn cancelled(self, _cancelled: Option<Ran>) -> Cancelled<'ground, F, S> {
+        self.watched.cancelling(&self.rest)
     }
 }
 
@@ -481,14 +550,28 @@ impl<'ground, F: Files, S: Store> Labelling<'ground, F, S> {
 impl<'ground, F: Files, S: Store> Polling<'ground, F, S> {
     fn polled(self, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Polled<'ground, F, S> {
         let Polling { watched, deadline, .. } = self;
-        let verdict = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
-        match verdict {
-            Ok(Some(found)) => Polled::Judged(watched.judged(found)),
+        let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
+        match read {
+            Ok(Some(verdict)) => {
+                let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.clone() };
+                Polled::Holding(Holding { head, watched, verdict })
+            }
             Ok(None) => {
                 let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.clone() };
                 Polled::Watching(Watching { watch, watched, deadline })
             }
             Err(step) => Polled::Ended(watched.unread(step)),
+        }
+    }
+}
+
+impl<'ground, F: Files, S: Store> Holding<'ground, F, S> {
+    fn held(self, viewed: Result<Head, Unanswered<JsonFailure>>) -> Held<'ground, F, S> {
+        let Holding { watched, verdict, .. } = self;
+        match viewed.map(Head::head) {
+            Ok(held) if held == watched.pushed.head() => Held::Judged(watched.judged(verdict)),
+            Ok(moved) => Held::Ended(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved)))),
+            Err(_unread) => Held::Ended(watched.unread(UnreadStep::Head)),
         }
     }
 }
@@ -549,8 +632,17 @@ impl<'ground, F: Files, S: Store> Logging<'ground, F, S> {
 impl Verdict {
     const GATE: &'static str = "mutants";
 
+    const PLAN: &'static str = "mutants-plan";
+
     fn gate(checks: &[Check]) -> Option<&Check> {
         checks.iter().find(|check| check.name().to_string() == Verdict::GATE)
+    }
+
+    fn started(checks: &[Check]) -> Option<&CheckName> {
+        checks
+            .iter()
+            .filter_map(Check::started)
+            .find(|name| [Verdict::PLAN, Verdict::GATE].contains(&name.to_string().as_str()))
     }
 
     fn read(checks: &[Check]) -> Result<Option<Verdict>, UnreadStep> {
