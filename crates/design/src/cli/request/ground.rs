@@ -122,8 +122,8 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.located.subagent(session, agent)
     }
 
-    pub fn scratchpad(&self, session: &SessionId) -> Option<PathBuf> {
-        self.located.scratchpad(session)
+    pub fn own(&self, session: &SessionId) -> Vec<PathBuf> {
+        self.located.own(session)
     }
 
     pub fn resolved(&self, path: &Path) -> PathBuf {

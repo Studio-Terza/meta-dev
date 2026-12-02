@@ -29,19 +29,6 @@ enum Record {
         compacted: Compacted,
         message: Message,
     },
-    Attachment {
-        attachment: Attachment,
-    },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum Attachment {
-    QueuedCommand {
-        prompt: Lenient<String>,
-    },
     #[serde(other)]
     Other,
 }
@@ -57,18 +44,6 @@ struct Summary;
 #[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
 #[serde(from = "bool")]
 struct Compacted(Option<Summary>);
-
-#[derive(Debug)]
-enum Heard {
-    Briefed(Briefed),
-    Summary,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Since {
-    Start,
-    Summary,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Voice {
@@ -93,24 +68,17 @@ impl Bounds {
         ground: &Ground<'_, F, S>,
         session: &SessionId,
         agent: &AgentId,
-    ) -> Result<Bounds, Since> {
-        let records: Vec<String> = ground
-            .files()
-            .read_text(&ground.subagent(session, agent))
-            .ignoring(Ignored::Unbriefed)
-            .map_or_default(|text| Lines::from(text.as_ref()).into_iter().collect());
-        let heard = records.iter().rev().find_map(|line| {
+    ) -> Option<Bounds> {
+        let text = ground.files().read_text(&ground.subagent(session, agent)).ignoring(Ignored::Unbriefed)?;
+        let records: Vec<String> = Lines::from(text.as_ref()).into_iter().collect();
+        let briefed = records.iter().rev().find_map(|line| {
             let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;
-            record.heard()
-        });
-        let briefed = match heard.ok_or(Since::Start)? {
-            Heard::Briefed(briefed) => briefed,
-            Heard::Summary => return Err(Since::Summary),
-        };
-        let worktree = briefed.worktree.ok_or(Since::Start)?;
-        let fixed = ground.scratchpad(session).into_iter().chain([PathBuf::from(Self::DEVICE)]);
+            record.briefed()
+        })?;
+        let worktree = briefed.worktree?;
+        let fixed = ground.own(session).into_iter().chain([PathBuf::from(Self::DEVICE)]);
         let roots = [worktree.clone()].into_iter().chain(briefed.shared).chain(fixed).collect();
-        Ok(Bounds { worktree, roots })
+        Some(Bounds { worktree, roots })
     }
 
     pub fn outside<'path>(&self, path: &'path Path) -> Option<&'path Path> {
@@ -123,21 +91,16 @@ impl Bounds {
 }
 
 impl Record {
-    fn heard(self) -> Option<Heard> {
-        let briefed = match self {
-            Record::User { compacted: Compacted(Some(Summary)), .. } => return Some(Heard::Summary),
+    fn briefed(self) -> Option<Briefed> {
+        match self {
             Record::User { parent: None, message, compacted: Compacted(None) } => {
                 Briefed::told(message.content.read()?)
             }
             Record::User { parent: Some(_), message, compacted: Compacted(None) } => {
                 Briefed::heard(Relayed::from(message.content.read()?))
             }
-            Record::Attachment { attachment: Attachment::QueuedCommand { prompt } } => {
-                Briefed::heard(Relayed::from(prompt.read()?))
-            }
-            Record::Attachment { attachment: Attachment::Other } | Record::Other => None,
-        };
-        briefed.map(Heard::Briefed)
+            Record::User { compacted: Compacted(Some(Summary)), .. } | Record::Other => None,
+        }
     }
 }
 

@@ -40,6 +40,7 @@ impl Located {
     const AGENT: &'static str = "agent-";
     const SUBAGENTS: &'static str = "subagents";
     const SCRATCHPAD: &'static str = "scratchpad";
+    const TASKS: &'static str = "tasks";
 
     pub fn transcripts<F: Files>(&self, files: F) -> ClaudeCodeDir<F> {
         ClaudeCodeDir::new(files, self.transcripts.clone())
@@ -54,9 +55,12 @@ impl Located {
         self.transcripts.join(session.to_string()).join(Self::SUBAGENTS).join(named)
     }
 
-    pub fn scratchpad(&self, session: &SessionId) -> Option<PathBuf> {
-        let slug = self.transcripts.file_name()?;
-        Some(self.harness.as_ref()?.join(slug).join(session.to_string()).join(Self::SCRATCHPAD))
+    pub fn own(&self, session: &SessionId) -> Vec<PathBuf> {
+        let base = self.harness.as_ref().zip(self.transcripts.file_name());
+        base.map_or_default(|(harness, slug)| {
+            let directory = harness.join(slug).join(session.to_string());
+            [Self::SCRATCHPAD, Self::TASKS].into_iter().map(|own| directory.join(own)).collect()
+        })
     }
 
     pub fn kept(&self, kept: Kept) -> PathBuf {
