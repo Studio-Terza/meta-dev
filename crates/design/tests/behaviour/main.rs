@@ -175,6 +175,8 @@ impl Home {
         match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
             Asked::Said(line) => format!("say {line}\n"),
+            Asked::Read(path) => format!("read {}\n", path.display()),
+            Asked::Wrote(path, text) | Asked::Appended(path, text) => format!("file {}:\n{text}\n", path.display()),
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {

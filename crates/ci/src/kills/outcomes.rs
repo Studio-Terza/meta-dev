@@ -38,20 +38,20 @@ struct Outcomes {
     outcomes: Vec<Outcome>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-struct Outcome {
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct Outcome {
     scenario: Scenario,
     summary: Summary,
     log_path: PathBuf,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Deserialize)]
 enum Scenario {
     Baseline,
     Mutant(Named),
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Deserialize)]
 struct Named {
     name: Mutant,
 }
@@ -69,18 +69,23 @@ enum Summary {
 impl Shard {
     const OUTCOMES: &'static str = "outcomes.json";
 
-    pub(crate) fn read(directory: &Path, text: impl Fn(&Path) -> Result<String, Failure>) -> Result<Vec<Ran>, Failure> {
-        let path = directory.join(Shard::OUTCOMES);
-        let read = text(&path)?;
-        let outcomes: Outcomes = Json::read(&read).map_err(|source| Failure::Outcomes { path, source })?;
-        outcomes.outcomes.into_iter().map(|outcome| outcome.ran(directory, &text)).collect()
+    pub(crate) fn listing(directory: &Path) -> PathBuf {
+        directory.join(Shard::OUTCOMES)
+    }
+
+    pub(crate) fn outcomes(path: PathBuf, text: &str) -> Result<Vec<Outcome>, Failure> {
+        let outcomes: Outcomes = Json::read(text).map_err(|source| Failure::Outcomes { path, source })?;
+        Ok(outcomes.outcomes)
     }
 }
 
 impl Outcome {
-    fn ran(self, directory: &Path, text: impl Fn(&Path) -> Result<String, Failure>) -> Result<Ran, Failure> {
-        let log = Log::read(&text(&directory.join(&self.log_path))?);
-        Ok(Ran { scenario: self.scenario, summary: self.summary, log })
+    pub(crate) fn log(&self, directory: &Path) -> PathBuf {
+        directory.join(&self.log_path)
+    }
+
+    pub(crate) fn ran(self, text: &str) -> Ran {
+        Ran { scenario: self.scenario, summary: self.summary, log: Log::read(text) }
     }
 }
 

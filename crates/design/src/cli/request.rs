@@ -15,7 +15,6 @@ use store_ports::Opens;
 
 use super::failure::Failure;
 use command::Command;
-pub use command::Crew;
 pub use ground::Ground;
 pub use local::{Local, Rooted};
 use projects::Projects;

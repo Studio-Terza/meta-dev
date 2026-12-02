@@ -104,11 +104,11 @@ dependencies = [
  "file-ports",
  "grammar",
  "json-ports",
+ "machine",
  "newtype",
  "pipeline",
  "port-core",
  "serde",
- "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -672,9 +672,14 @@ dependencies = [
 name = "machine"
 version = "0.1.0"
 dependencies = [
+ "console-ports",
  "derive",
  "dispatch-ports",
+ "file-ports",
+ "invariants",
+ "pipeline",
  "serde",
+ "thiserror",
  "timer-ports",
 ]
 
@@ -1185,7 +1190,6 @@ dependencies = [
  "proptest",
  "serde",
  "strum",
- "tempfile",
  "test-failure",
  "thiserror",
 ]

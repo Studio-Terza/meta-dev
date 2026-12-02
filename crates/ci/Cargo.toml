@@ -24,6 +24,7 @@ dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
+machine = { path = "../machine" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
@@ -33,7 +34,6 @@ thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]
-tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

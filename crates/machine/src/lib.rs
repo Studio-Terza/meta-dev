@@ -1,8 +1,13 @@
 extern crate self as machine;
 
+mod asked;
+mod crew;
+mod ignored;
 mod keyed;
 mod state;
 
+pub use asked::{Answered, Append, Asked, Fanned, Read, Refusal, Request, Say, Spawn, Spawned, Write, Written};
+pub use crew::Crew;
 pub use derive::{Edge, Keyed, Next, Request, State};
 pub use keyed::{Absent, Edge, Keyed};
-pub use state::{Answered, Asked, Driven, Ended, Fanned, Played, Request, Say, State, Step, Tape};
+pub use state::{Driven, Ended, Played, State, Step, Tape};

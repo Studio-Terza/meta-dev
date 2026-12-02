@@ -5,20 +5,17 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use console_ports::Answer;
-use dispatch_ports::Shell;
-use file_ports::{Bytes, Files};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
+use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, State, Step, Tape, Write, Written};
 use pipeline::Measure;
-use timer_ports::Clock;
 
 use crate::failure::Failure;
 use crate::kills::Reach;
-use crate::ports::Ports;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Plan {
     workspace: PathBuf,
     diff: PathBuf,
@@ -44,6 +41,46 @@ pipeline::measured! {
 
 #[derive(Debug)]
 struct Shards(usize);
+
+#[derive(Debug)]
+struct Selection {
+    names: String,
+    shards: Shards,
+    answer: Answer,
+}
+
+#[derive(State, Debug)]
+#[state(to = Gathered, by = Gathering::gathered)]
+struct Gathering {
+    #[asks]
+    read: Read,
+    plan: Plan,
+    read_so_far: Vec<Result<String, Failure>>,
+}
+
+#[derive(Next, Debug)]
+enum Gathered {
+    Gathering(Gathering),
+    Writing(Writing),
+    Ended(Ended<Result<Answer, Failure>>),
+}
+
+#[derive(State, Debug)]
+#[state(to = Step<Appending, Result<Answer, Failure>>, by = Writing::written)]
+struct Writing {
+    #[asks]
+    write: Write,
+    append: Append,
+    answer: Answer,
+}
+
+#[derive(State, Debug)]
+#[state(to = Ended<Result<Answer, Failure>>, by = Appending::appended)]
+struct Appending {
+    #[asks]
+    append: Append,
+    answer: Answer,
+}
 
 #[derive(Debug)]
 struct Changed {
@@ -75,9 +112,17 @@ impl Plan {
         Plan { workspace, diff, changed, reach, unselected, output }
     }
 
-    pub(crate) fn answered(&self, ports: &Ports<'_, impl Files, impl Clock, impl Shell>) -> Result<Answer, Failure> {
+    pub(crate) fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+        Gathering { read: Read(self.workspace.clone()), plan: self, read_so_far: Vec::new() }.driven(tape)
+    }
+
+    fn inputs(&self) -> [&PathBuf; 4] {
+        [&self.workspace, &self.diff, &self.changed, &self.reach]
+    }
+
+    fn selection(texts: Vec<Result<String, Failure>>) -> Result<Selection, Failure> {
         let [listed, diff, numstat, reach] =
-            [&self.workspace, &self.diff, &self.changed, &self.reach].map(|path| ports.read(path));
+            <[Result<String, Failure>; 4]>::try_from(texts).map_err(|_unread| Failure::Usage)?;
         let workspace = Mutant::listed(&listed?)?;
         let in_diff: BTreeSet<String> = Mutant::listed(&diff?)?.into_iter().map(|mutant| mutant.name).collect();
         let killers = Killers::from(&Json::first::<Reach>(&reach?).unwrap_or_else(|| Ok(Reach::default()))?);
@@ -88,15 +133,50 @@ impl Plan {
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
         let names: String = unselected.iter().map(|mutant| [mutant.name.as_str(), "\n"].concat()).collect();
-        ports.filed(&self.unselected, |files, path| files.write(path, Bytes::from(names.as_str())))?;
-        let output = Bytes::from(format!("shards={shards}\n").as_str());
-        ports.filed(&self.output, |files, path| files.append(path, &output))?;
-        Ok(Answer::new(ExitCode::SUCCESS).showing(format_args!(
+        let answer = Answer::new(ExitCode::SUCCESS).showing(format_args!(
             "{changed}mutants: {} of {count} selected, {} in the diff, the rest carried forward as killed; in {} shards\n",
             selected.len(),
             in_diff.len(),
             shards.0
-        )))
+        ));
+        Ok(Selection { names, shards, answer })
+    }
+}
+
+impl Gathering {
+    fn gathered(self, answered: Result<String, Refusal>) -> Gathered {
+        let Gathering { read: asked, plan, read_so_far } = self;
+        let text = answered.map_err(|said| Failure::Unreadable { path: asked.0, said });
+        let texts: Vec<Result<String, Failure>> = read_so_far.into_iter().chain([text]).collect();
+        let following = plan.inputs().get(texts.len()).map(|path| Read((*path).clone()));
+        match following {
+            Some(read) => Gathered::Gathering(Gathering { read, plan, read_so_far: texts }),
+            None => match Plan::selection(texts) {
+                Ok(Selection { names, shards, answer }) => {
+                    let write = Write(plan.unselected, names);
+                    let append = Append(plan.output, format!("shards={shards}\n"));
+                    Gathered::Writing(Writing { write, append, answer })
+                }
+                Err(failure) => Gathered::Ended(Ended(Err(failure))),
+            },
+        }
+    }
+}
+
+impl Writing {
+    fn written(self, written: Result<Written, Refusal>) -> Step<Appending, Result<Answer, Failure>> {
+        let Writing { write, append, answer } = self;
+        match written {
+            Ok(Written) => Step::Next(Appending { append, answer }),
+            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: write.0, said }))),
+        }
+    }
+}
+
+impl Appending {
+    fn appended(self, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let Appending { append, answer } = self;
+        Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: append.0, said }))
     }
 }
 

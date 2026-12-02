@@ -1,4 +1,3 @@
-mod crew;
 mod hook;
 mod ingest;
 mod wait;
@@ -19,7 +18,6 @@ use super::persistence::Persistence;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
-pub use crew::Crew;
 use hook::Hooked;
 use ingest::Ingest;
 use wait::Waiting;

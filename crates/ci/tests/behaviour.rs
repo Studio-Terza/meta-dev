@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::mpsc;
-use std::{fs, thread};
 
+use ci::Cli;
+use console_ports::{Complaint, Shown};
+use machine::{Answered, Asked, Played};
 use serde::Deserialize;
-use tempfile::TempDir;
 use test_failure::{Cases, Failed, Passed};
+use timer_ports::Wall;
 
 const CASES: &str = "tests/cases.toml";
 
@@ -19,61 +21,53 @@ struct Fixture {
 struct Case {
     arguments: Vec<String>,
     #[serde(default)]
-    files: BTreeMap<String, String>,
-    code: i32,
+    heard: Vec<Answered>,
+    code: u8,
     #[serde(default)]
     out: String,
     #[serde(default)]
     err: String,
     #[serde(default)]
-    written: BTreeMap<String, String>,
-}
-
-mod ports {
-    use std::io;
-    use std::path::Path;
-    use std::process::{Command, Output};
-
-    #[derive(Debug)]
-    pub(crate) struct Binary;
-
-    impl Binary {
-        pub(crate) fn ran(directory: &Path, arguments: &[String]) -> io::Result<Output> {
-            Command::new(env!("CARGO_BIN_EXE_ci")).args(arguments).current_dir(directory).output()
-        }
-    }
+    written: BTreeMap<PathBuf, String>,
+    #[serde(default)]
+    appended: BTreeMap<PathBuf, String>,
 }
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
     let cases: Fixture = Cases::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join(CASES))?;
-    let (sender, receiver) = mpsc::channel();
-    thread::scope(|scope| {
-        cases.case.iter().for_each(|case| {
-            let reporting = sender.clone();
-            scope.spawn(move || reporting.send(case.drifted()));
-        });
-    });
-    let drifted: Vec<Option<String>> = receiver.try_iter().collect::<Result<_, Failed>>()?;
-    Passed::equal(&drifted.into_iter().flatten().collect::<Vec<String>>(), &Vec::new())
+    let start = Wall::now();
+    let drifted: Vec<String> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
+    Passed::equal(&drifted, &Vec::new())
 }
 
 impl Case {
-    fn drifted(&self) -> Result<Option<String>, Failed> {
-        let directory = TempDir::new()?;
-        self.files.iter().try_for_each(|(path, text)| fs::write(directory.path().join(path), text))?;
-        let ran = ports::Binary::ran(directory.path(), &self.arguments)?;
-        let [printed, complained] = [ran.stdout, ran.stderr].map(String::from_utf8);
-        let [out, err] = [printed?, complained?];
-        let written: BTreeMap<String, String> = self
-            .written
-            .keys()
-            .map(|path| Ok((path.clone(), fs::read_to_string(directory.path().join(path))?)))
-            .collect::<Result<_, Failed>>()?;
-        let held = ran.status.code() == Some(self.code)
+    fn drifted(&self, start: Wall) -> Option<String> {
+        let arguments: Vec<OsString> = self.arguments.iter().map(OsString::from).collect();
+        let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
+        let filed = |appending: bool| -> BTreeMap<PathBuf, String> {
+            asked
+                .iter()
+                .filter_map(|ask| match (ask, appending) {
+                    (Asked::Wrote(path, text), false) | (Asked::Appended(path, text), true) => {
+                        Some((path.clone(), text.clone()))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let [written, appended] = [false, true].map(filed);
+        let Some(answer) = ended else { return Some(format!("{:?}: unanswered after {asked:?}", self.arguments)) };
+        let out = AsRef::<Shown>::as_ref(&answer).to_string();
+        let err = AsRef::<str>::as_ref(AsRef::<Complaint>::as_ref(&answer)).to_owned();
+        let kept = |expected: &BTreeMap<PathBuf, String>, seen: &BTreeMap<PathBuf, String>| {
+            expected.iter().all(|(path, text)| seen.get(path) == Some(text))
+        };
+        let held = answer.code() == ExitCode::from(self.code)
             && out.get(..self.out.len()) == Some(self.out.as_str())
             && err.get(..self.err.len()) == Some(self.err.as_str())
-            && written == self.written;
-        Ok((!held).then(|| format!("{:?}: exit {:?}\n{out}{err}{written:?}", self.arguments, ran.status.code())))
+            && kept(&self.written, &written)
+            && kept(&self.appended, &appended);
+        (!held).then(|| format!("{:?}: exit {:?}\n{out}{err}{written:?}{appended:?}", self.arguments, answer.code()))
     }
 }
