@@ -1,8 +1,8 @@
 use std::ffi::OsStr;
-use std::path::PathBuf;
 
 use console_ports::Environment;
 use design_messages::AgentId;
+use file_ports::{Location, Naming};
 use newtype::Wrapping;
 use transcript_ports::{ProjectSlug, SessionId};
 
@@ -54,23 +54,23 @@ impl Located {
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
-        self.transcripts.joined(&Given::new(PathBuf::from(format!("{session}.{}", Self::TRANSCRIPT))))
+        self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Self::TRANSCRIPT))))
     }
 
     pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {
         let named = format!("{}{agent}.{}", Self::AGENT, Self::TRANSCRIPT);
-        let within = [session.to_string().as_str(), Self::SUBAGENTS, named.as_str()].iter().collect::<PathBuf>();
+        let within = [session.to_string().as_str(), Self::SUBAGENTS, named.as_str()].iter().collect::<Location>();
         self.transcripts.joined(&Given::new(within))
     }
 
     pub fn own(&self, session: &SessionId) -> Vec<Place> {
-        let base = self.harness.as_ref().zip(self.transcripts.inner().file_name());
+        let base = self.harness.as_ref().zip(self.transcripts.inner().name(Naming::Whole));
         base.map_or_default(|(harness, slug)| {
             let named = session.to_string();
             [Self::SCRATCHPAD, Self::TASKS]
                 .into_iter()
                 .map(|own| {
-                    let within = [slug, OsStr::new(&named), OsStr::new(own)].iter().collect::<PathBuf>();
+                    let within = [slug, OsStr::new(&named), OsStr::new(own)].iter().collect::<Location>();
                     harness.joined(&Given::new(within))
                 })
                 .collect()
@@ -118,17 +118,17 @@ impl Projects {
     ) -> Result<Located, Failure> {
         let named = |variable: Variable| {
             let spelled: &'static str = variable.into();
-            variables.variable(OsStr::new(spelled)).map(|value| Place::new(PathBuf::from(value)))
+            variables.variable(OsStr::new(spelled)).map(|value| Place::new(Location::from(value)))
         };
         let home = named(Variable::Home).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, named(Variable::Pwd)) {
-            (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(PathBuf::new())).joined(given)),
+            (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(Location::default())).joined(given)),
             (None, Some(here)) => Ok(here),
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalised();
         let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
-        let projects = PathBuf::from(Located::CLAUDE).join(Located::PROJECTS).join(slug);
+        let projects = Location::from(Located::CLAUDE).join(Located::PROJECTS).join(Location::new(&slug));
         Ok(Located {
             transcripts: home.joined(&Given::new(projects)),
             workspace: root,

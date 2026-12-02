@@ -3,12 +3,11 @@ mod harness;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
-use std::path::Path;
 
 use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
-use file_ports::{Kind, Text};
+use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
@@ -314,8 +313,8 @@ impl<'ground> Identified<'ground> {
         answered: Result<Uid, Unanswered<Unidentified>>,
     ) -> Identified<'ground> {
         let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
-        let harness =
-            user.map(|named| Given::new(Path::new(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
+        let harness = user
+            .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         match harness {
             Ok(path) => Identified::Locating(Settings::begun(ground, path)),
             Err(failure) => Identified::Ended(Ended(Err(failure))),

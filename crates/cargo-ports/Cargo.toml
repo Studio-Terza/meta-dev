@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 machine = { path = "../machine" }
 timer-ports = { path = "../timer-ports" }
 

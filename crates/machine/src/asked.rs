@@ -1,9 +1,8 @@
-use std::path::PathBuf;
 use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
-use file_ports::{Bytes, Kind, Size, Stamp, Text};
+use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
@@ -66,7 +65,7 @@ pub struct Aged {
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct File(PathBuf);
+pub struct File(Location);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Reason(String);
@@ -531,7 +530,7 @@ impl From<Recorded> for Answered {
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
             Recorded::Listed(paths) => {
-                Answered::Listed(Ok(paths.into_iter().map(|path| File(PathBuf::from(path.0))).collect()))
+                Answered::Listed(Ok(paths.into_iter().map(|path| File(Location::from(path.0))).collect()))
             }
             Recorded::Rows(rows) => {
                 Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))

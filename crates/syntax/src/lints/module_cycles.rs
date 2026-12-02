@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::iter;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -13,7 +14,7 @@ use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) enum ModuleFact {
-    Declared { root: Arc<Path>, module: Vec<String> },
+    Declared { root: Arc<Location>, module: Vec<String> },
     Named(Naming),
 }
 
@@ -30,7 +31,7 @@ enum Anchor {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Naming {
-    root: Arc<Path>,
+    root: Arc<Location>,
     from: Vec<String>,
     named: Vec<String>,
     anchor: Anchor,
@@ -40,7 +41,7 @@ pub(crate) struct Naming {
 
 #[derive(Clone, Debug)]
 struct Spot {
-    path: Arc<Path>,
+    path: Arc<Location>,
     line: usize,
 }
 
@@ -301,7 +302,7 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
 
 impl Fact for ModuleFacts {
     fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let mut crates: BTreeMap<Arc<Path>, Crate> = BTreeMap::new();
+        let mut crates: BTreeMap<Arc<Location>, Crate> = BTreeMap::new();
         let (declared, named): (Vec<ModuleFact>, Vec<ModuleFact>) =
             self.0.into_iter().partition(|fact| matches!(fact, ModuleFact::Declared { .. }));
         declared.into_iter().chain(named).for_each(|fact| match fact {

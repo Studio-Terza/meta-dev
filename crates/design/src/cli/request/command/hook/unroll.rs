@@ -1,13 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::PathBuf;
 
 use console_ports::Shown;
 use invariants::Ignoring;
 use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
-use file_ports::{Kind, Text};
+use file_ports::{Kind, Location, Text};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
 use machine::{Driven, Ended, Played, Read, Stat, Tape, steps};
 use transcript_ports::SessionId;
@@ -142,7 +141,7 @@ impl<'ground> Judging<'ground> {
     }
 
     fn markers(&self, plain: &Plain) -> Vec<Place> {
-        let marker = Given::new(PathBuf::from(Self::REPOSITORY));
+        let marker = Given::new(Location::from(Self::REPOSITORY));
         let written = plain.edits().iter().flat_map(|edited| {
             let targets = match edited.edit() {
                 Edit::InPlace(_) => Vec::new(),
@@ -231,7 +230,7 @@ impl<'ground> Judging<'ground> {
     }
 
     fn repository(&self, path: &Place) -> Option<Place> {
-        let marker = Given::new(PathBuf::from(Self::REPOSITORY));
+        let marker = Given::new(Location::from(Self::REPOSITORY));
         let found =
             |directory: &Place| self.markers.get(&directory.joined(&marker)).is_some_and(|kind| *kind != Kind::Missing);
         path.ancestors().into_iter().find(found)

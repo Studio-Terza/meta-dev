@@ -1,16 +1,15 @@
 use std::fs::{File, TryLockError};
-use std::path::{Path, PathBuf};
 
-use crate::FileFailure;
+use crate::{FileFailure, Location};
 
 #[derive(Debug)]
 pub struct Locked {
     file: File,
-    path: PathBuf,
+    path: Location,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unlocked(PathBuf);
+pub struct Unlocked(Location);
 
 #[derive(Debug, thiserror::Error)]
 pub enum LockFailure {
@@ -21,13 +20,8 @@ pub enum LockFailure {
 }
 
 impl Locked {
-    pub(crate) fn holding(file: File, path: &Path) -> Locked {
-        Locked { file, path: path.to_path_buf() }
-    }
-
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub(crate) fn holding(file: File, path: &Location) -> Locked {
+        Locked { file, path: path.clone() }
     }
 
     pub fn unlock(&self) -> Result<Unlocked, FileFailure> {

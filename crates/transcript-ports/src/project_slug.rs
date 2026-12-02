@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::ffi::OsStr;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectSlug(String);
@@ -16,8 +16,8 @@ impl ProjectSlug {
     }
 }
 
-impl AsRef<Path> for ProjectSlug {
-    fn as_ref(&self) -> &Path {
-        Path::new(&self.0)
+impl AsRef<OsStr> for ProjectSlug {
+    fn as_ref(&self) -> &OsStr {
+        OsStr::new(&self.0)
     }
 }

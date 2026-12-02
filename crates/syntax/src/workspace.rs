@@ -1,9 +1,9 @@
 mod boundary;
 
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 use variant_ports::Enumerated;
 
@@ -150,21 +150,21 @@ pub(crate) enum Folder {
 
 #[derive(Clone, Copy, Debug)]
 struct Read<'manifest> {
-    directory: &'manifest Path,
+    directory: &'manifest Location,
     named: &'manifest str,
 }
 
 #[derive(Clone, Debug)]
 struct Target {
-    path: PathBuf,
+    path: Location,
     kind: CrateKind,
 }
 
 #[derive(Debug)]
 pub(crate) struct Package {
-    directory: PathBuf,
+    directory: Location,
     name: String,
-    manifest: Arc<Path>,
+    manifest: Arc<Location>,
     features: Vec<Feature>,
     dependencies: Vec<Dependency>,
     built: Built,
@@ -198,7 +198,7 @@ impl Listing for Unopted {
 }
 
 impl Package {
-    pub(crate) fn directory(&self) -> &Path {
+    pub(crate) fn directory(&self) -> &Location {
         &self.directory
     }
 
@@ -225,7 +225,7 @@ impl Package {
         &self.binaries
     }
 
-    pub(crate) fn manifest(&self) -> &Arc<Path> {
+    pub(crate) fn manifest(&self) -> &Arc<Location> {
         &self.manifest
     }
 
@@ -249,7 +249,7 @@ pub(crate) struct CrateRoot {
 }
 
 impl CrateRoot {
-    pub(crate) fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Location {
         &self.target.path
     }
 
@@ -280,8 +280,8 @@ impl Workspace {
         self.roots
     }
 
-    fn directory(manifest: &Path) -> PathBuf {
-        manifest.parent().map_or_default(Path::to_path_buf)
+    fn directory(manifest: &Location) -> Location {
+        manifest.parent().unwrap_or_default()
     }
 
     fn roots(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
@@ -292,9 +292,7 @@ impl Workspace {
         let targets = Folder::VARIANTS.iter().flat_map(|folder| {
             let inside = directory.join(folder.spelled());
             let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
-            roots
-                .map(|path| Target { path: path.to_path_buf(), kind: CrateKind::from(*folder) })
-                .collect::<Vec<Target>>()
+            roots.map(|path| Target { path: path.clone(), kind: CrateKind::from(*folder) }).collect::<Vec<Target>>()
         });
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.text(&target.path).is_some())
@@ -302,29 +300,26 @@ impl Workspace {
             .collect()
     }
 
-    fn target_root<'path>(folder: &Path, path: &'path Path) -> Option<&'path OsStr> {
-        let parts: Vec<&OsStr> = path.strip_prefix(folder).ignoring(Ignored::Outside)?.iter().collect();
+    fn target_root(folder: &Location, path: &Location) -> Option<Location> {
+        let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
+        let parts: Vec<Part<'_>> = inside.components().collect();
         match parts.as_slice() {
-            [file] => {
-                Some(*file).filter(|root| Path::new(root).extension() == Some(OsStr::new(Workspace::SOURCE_EXTENSION)))
-            }
-            [_, main] => Some(*main).filter(|root| *root == Workspace::MAIN),
+            [Part::Named(file)] => Some(Location::new(file))
+                .filter(|root| root.name(Naming::Extension) == Some(OsStr::new(Workspace::SOURCE_EXTENSION))),
+            [_, Part::Named(main)] => Some(Location::new(main)).filter(|root| root.as_os_str() == Workspace::MAIN),
             _ => None,
         }
     }
 }
 
 impl Section {
-    fn built(self, tree: &Tree, directory: &Path) -> Vec<PathBuf> {
+    fn built(self, tree: &Tree, directory: &Location) -> Vec<Location> {
         let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
         match self {
             Section::Bin => {
                 let bins = directory.join(Folder::Bins.spelled());
-                let nested: Vec<PathBuf> = tree
-                    .below(&bins)
-                    .filter(|path| Workspace::target_root(&bins, path).is_some())
-                    .map(Path::to_path_buf)
-                    .collect();
+                let nested: Vec<Location> =
+                    tree.below(&bins).filter(|path| Workspace::target_root(&bins, path).is_some()).cloned().collect();
                 file(Fixed::Binary.spelled()).into_iter().chain(nested).collect()
             }
             Section::Lib | Section::Test | Section::Example | Section::Bench => {

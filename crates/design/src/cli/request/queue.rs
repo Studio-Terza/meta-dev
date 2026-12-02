@@ -1,9 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
 
-use file_ports::{Kind, Text};
+use file_ports::{Kind, Location, Text};
 use gh_ports::{CheckName, Listed, PullNumber, PullState};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery, Heading, Spec};
@@ -74,7 +73,7 @@ pub(crate) struct Uninstalled {
 pub(crate) struct Complaint(String);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct WorkDirectory(PathBuf);
+pub(crate) struct WorkDirectory(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BranchName(String);

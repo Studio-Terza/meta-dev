@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 serde.workspace = true

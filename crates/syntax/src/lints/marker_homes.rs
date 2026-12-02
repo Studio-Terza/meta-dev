@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -18,7 +19,7 @@ pub(crate) struct Homed {
 #[derive(Debug)]
 pub(crate) enum HomeFact {
     Marker(Homed),
-    Implemented { at: Homed, path: Arc<Path>, line: usize },
+    Implemented { at: Homed, path: Arc<Location>, line: usize },
 }
 
 pipeline::measured! {

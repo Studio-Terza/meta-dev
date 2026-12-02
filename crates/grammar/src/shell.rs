@@ -4,7 +4,8 @@ mod spelled;
 mod walk;
 
 use std::fmt;
-use std::path::Path;
+
+use file_ports::Location;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plain {
@@ -240,7 +241,9 @@ impl Directory {
 
     fn changed(self, changed: Changed) -> Directory {
         match (self, changed) {
-            (_, Changed::To(step)) if Path::new(&step.text).is_absolute() => Directory::Changed(vec![step]),
+            (_, Changed::To(step)) if Location::from(step.text.as_str()).absolute().is_some() => {
+                Directory::Changed(vec![step])
+            }
             (Directory::Started, Changed::To(step)) => Directory::Changed(vec![step]),
             (Directory::Changed(steps), Changed::To(step)) => {
                 Directory::Changed(steps.into_iter().chain([step]).collect())

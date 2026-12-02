@@ -1,8 +1,8 @@
 mod boundary;
 
 use std::ffi::OsStr;
-use std::path::Path;
 
+use file_ports::{Naming, Renaming};
 use invariants::Ignoring;
 use machine::{File, List, Refusal};
 use newtype::Wrapping;
@@ -20,12 +20,13 @@ impl Harness {
 
     pub fn folders(root: Option<&Place>, transcript: &Place) -> Vec<List> {
         let written = transcript.inner();
-        let stem = written.file_stem();
-        let slug = written.parent().and_then(Path::file_name);
+        let stem = written.name(Naming::Stem);
+        let parent = written.parent();
+        let slug = parent.as_ref().and_then(|folder| folder.name(Naming::Whole));
         let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
             harness.joined(&Given::new([project, session, OsStr::new(Self::TASKS)].iter().collect()))
         });
-        let subagents = Place::new(written.with_extension("").join(Self::SUBAGENTS));
+        let subagents = Place::new(written.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
         tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()
     }
 

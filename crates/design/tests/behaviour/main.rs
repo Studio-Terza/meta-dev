@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
@@ -67,7 +67,7 @@ impl Home {
         let named = [
             ("HOME", OsString::from(HOME)),
             ("PWD", OsString::from(HOME)),
-            ("SLUG", OsString::from(AsRef::<Path>::as_ref(&slug))),
+            ("SLUG", OsString::from(AsRef::<OsStr>::as_ref(&slug))),
             ("HARNESS", OsString::from(HARNESS)),
         ];
         let environment: Variables = named
@@ -91,7 +91,9 @@ impl Home {
     }
 
     fn leaf(&self, asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
+        let rooted = |file: &machine::File| {
+            Spot(AsRef::<Path>::as_ref(file.inner()).to_path_buf()).rooted().0.display().to_string()
+        };
         Text(match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
             Asked::Said(line) => format!("say {line}\n"),
@@ -115,7 +117,7 @@ impl Home {
                     let spoken = [call.program().to_owned()].into_iter().chain(
                         call.arguments().iter().map(|word| Spot(PathBuf::from(word)).rooted().0.display().to_string()),
                     );
-                    let Spot(shown) = Spot(call.directory().to_path_buf()).rooted();
+                    let Spot(shown) = Spot(AsRef::<Path>::as_ref(call.directory()).to_path_buf()).rooted();
                     let elsewhere = Some(shown).filter(|directory| *directory != Path::new(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));

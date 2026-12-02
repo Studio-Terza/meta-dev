@@ -1,7 +1,7 @@
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
+use file_ports::Location;
 use port_core::{Calls, Run};
 use serde::Deserialize;
 use test_failure::Failed;
@@ -36,7 +36,7 @@ impl Spoken {
         let call = Call::new(
             self.program.clone(),
             self.arguments.clone(),
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+            Location::from(env!("CARGO_MANIFEST_DIR")),
             deadline,
         );
         let shown = match self.output {

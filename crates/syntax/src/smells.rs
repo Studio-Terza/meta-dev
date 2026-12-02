@@ -2,10 +2,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use file_ports::Files;
+use file_ports::{Files, Location};
 use invariants::Ignoring;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
@@ -31,7 +30,7 @@ pub(crate) struct Smells {
 struct Smell {
     owner: String,
     words: String,
-    path: PathBuf,
+    path: Location,
     item: Option<String>,
     fixed: Option<NonZeroU32>,
 }
@@ -55,7 +54,7 @@ enum Standing {
 pub(crate) struct Smelled {
     half: Half,
     smell: Smell,
-    shown: Arc<Path>,
+    shown: Arc<Location>,
     standing: Standing,
 }
 
@@ -74,7 +73,7 @@ impl Smells {
         let parsed = text.map(|read| Toml::read(read.read()));
         parsed
             .unwrap_or_else(|| Ok(Smells::default()))
-            .map_err(|source| Failure::Manifest { path: tree.shown(&path).to_path_buf(), source })
+            .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(&path)), source })
     }
 
     pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {

@@ -1,16 +1,16 @@
 use std::fmt;
-use std::path::{Component, Path, PathBuf};
 
+use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
 use newtype::{Deserialize, Newtype};
 
 use super::ignored::Ignored;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Place(PathBuf);
+pub struct Place(Location);
 
 #[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Given(PathBuf);
+pub struct Given(Location);
 
 impl Place {
     #[must_use]
@@ -20,31 +20,27 @@ impl Place {
 
     #[must_use]
     pub fn normalised(&self) -> Place {
-        Place(self.0.components().fold(PathBuf::new(), |resolved, component| match component {
-            Component::ParentDir => resolved.parent().map(Path::to_path_buf).unwrap_or(resolved),
-            Component::CurDir => resolved,
-            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => resolved.join(component),
-        }))
+        Place(self.0.normalized())
     }
 
     #[must_use]
     pub fn rendered(&self, home: &Place) -> Given {
-        Given(self.0.strip_prefix(&home.0).ignoring(Ignored::Outside).unwrap_or(&self.0).to_path_buf())
+        Given(self.0.strip_prefix(&home.0).ignoring(Ignored::Outside).unwrap_or_else(|| self.0.clone()))
     }
 
     #[must_use]
     pub fn spec_file(&self) -> Option<&Place> {
-        self.0.extension().filter(|extension| *extension == Given::SPEC).map(|_spec| self)
+        self.0.name(Naming::Extension).filter(|extension| *extension == Given::SPEC).map(|_spec| self)
     }
 
     #[must_use]
     pub fn under(&self, root: &Place) -> Option<&Place> {
-        self.0.starts_with(&root.0).then_some(self)
+        self.0.under(&root.0).map(|_under| self)
     }
 
     #[must_use]
     pub fn parent(&self) -> Option<Place> {
-        self.0.parent().map(|above| Place(above.to_path_buf()))
+        self.0.parent().map(Place)
     }
 }
 
@@ -56,7 +52,7 @@ impl Place {
 
     #[must_use]
     pub fn ancestors(&self) -> Vec<Place> {
-        self.0.ancestors().map(|above| Place(above.to_path_buf())).collect()
+        self.0.ancestors().map(Place).collect()
     }
 }
 
@@ -65,11 +61,11 @@ impl Given {
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {
-        self.0.is_absolute().then(|| Place(self.0.clone()))
+        self.0.absolute().map(|absolute| Place(absolute.clone()))
     }
 
     #[must_use]
     pub fn spec(&self, project: &impl fmt::Display) -> Given {
-        Given(self.0.join(project.to_string()).with_extension(Given::SPEC))
+        Given(self.0.join(project.to_string()).renamed(Renaming::Extension(Given::SPEC)))
     }
 }

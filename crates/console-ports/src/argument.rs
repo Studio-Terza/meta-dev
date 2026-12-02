@@ -1,5 +1,6 @@
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+
+use file_ports::Location;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Argument(OsString);
@@ -16,8 +17,8 @@ impl Argument {
     }
 
     #[must_use]
-    pub fn path(&self) -> PathBuf {
-        PathBuf::from(&self.0)
+    pub fn path(&self) -> Location {
+        Location::new(&self.0)
     }
 
     #[must_use]

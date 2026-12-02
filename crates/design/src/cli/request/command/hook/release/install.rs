@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use file_ports::Location;
 
 use cargo_ports::Install;
 use design_ports::HookInstall;
@@ -45,7 +45,7 @@ impl Installing {
 
     pub(super) fn started(releasing: Releasing<'_>, released: Result<Released, Holding>) -> Begun<'_> {
         let scratch = releasing.ground.kept(Kept::Agents);
-        let named = Given::new(PathBuf::from(format!("{}{}", Self::CHECKOUT, releasing.pull)));
+        let named = Given::new(Location::from(format!("{}{}", Self::CHECKOUT, releasing.pull)));
         let checkout = scratch.joined(&named);
         let fetch = Fetch { directory: releasing.repository.inner().clone() };
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { releasing, released, checkout } }
@@ -97,7 +97,7 @@ impl<'ground> Steps<'ground> {
         match Installing::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let install =
-                    Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
+                    Install { package: Location::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
                 Added::Building(Building { install, steps })
             }
             Err(unmade) => Added::Following(steps.failed(unmade)),

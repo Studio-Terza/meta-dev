@@ -1,10 +1,10 @@
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
 use console_ports::{Inherited, Shown};
+pub use file_ports::Location;
 use file_ports::{Bytes, Disk, Files};
 use json_ports::Decode;
 use newtype::Newtype;
@@ -33,13 +33,13 @@ impl Failed {
 pub struct Passed;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Manifest(PathBuf);
+pub struct Manifest(Location);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Relative(PathBuf);
+pub struct Relative(Location);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Fixture(PathBuf);
+pub struct Fixture(Location);
 
 #[derive(Debug)]
 pub struct Golden(Fixture);
@@ -51,7 +51,7 @@ pub struct Cases;
 struct Recording(OsString);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Root(PathBuf);
+struct Root(Location);
 
 #[derive(Debug)]
 struct Machine {
@@ -63,8 +63,8 @@ struct Machine {
 macro_rules! fixture {
     ($relative:expr) => {
         $crate::Fixture::at(
-            $crate::Manifest::new(::std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
-            $crate::Relative::new(::std::path::PathBuf::from($relative)),
+            $crate::Manifest::new($crate::Location::from(env!("CARGO_MANIFEST_DIR"))),
+            $crate::Relative::new($crate::Location::from($relative)),
         )
     };
 }
@@ -113,11 +113,11 @@ impl Machine {
     fn read() -> &'static Machine {
         static MACHINE: OnceLock<Machine> = OnceLock::new();
         MACHINE.get_or_init(|| {
-            let home = Inherited.variable(OsStr::new(Machine::HOME)).map(PathBuf::from);
+            let home = Inherited.variable(OsStr::new(Machine::HOME)).map(Location::from);
             let roots = home.into_iter().chain([Inherited.temporary()]).map(|root| root.components().collect());
             Machine {
                 recording: Inherited.variable(OsStr::new(Machine::RECORD)).map(Recording),
-                roots: roots.filter(|root: &PathBuf| root.parent().is_some()).map(Root).collect(),
+                roots: roots.filter(|root: &Location| root.parent().is_some()).map(Root).collect(),
             }
         })
     }

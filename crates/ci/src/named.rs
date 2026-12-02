@@ -1,9 +1,8 @@
-use std::path::PathBuf;
-
+use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype};
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct File(PathBuf);
+pub(crate) struct File(Location);
 
 #[derive(Newtype, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct StageName(String);

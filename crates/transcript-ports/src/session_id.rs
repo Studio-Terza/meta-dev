@@ -1,7 +1,6 @@
 mod ignored;
 
-use std::path::Path;
-
+use file_ports::{Location, Naming};
 use invariants::Ignoring;
 use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
 
@@ -16,9 +15,9 @@ impl SessionId {
     const TRANSCRIPT: &'static str = "jsonl";
 
     #[must_use]
-    pub fn transcript(path: &Path) -> Option<SessionId> {
-        path.extension().filter(|extension| *extension == SessionId::TRANSCRIPT)?;
-        let stem = path.file_stem()?.to_string_lossy().into_owned();
+    pub fn transcript(path: &Location) -> Option<SessionId> {
+        path.name(Naming::Extension).filter(|extension| *extension == SessionId::TRANSCRIPT)?;
+        let stem = path.name(Naming::Stem)?.to_string_lossy().into_owned();
         SessionId::try_new(stem).ignoring(Ignored::NotATranscript)
     }
 }

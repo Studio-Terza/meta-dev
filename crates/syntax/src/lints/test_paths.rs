@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::iter;
-use std::path::{Component, Path};
 
+use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 
 use crate::finding::{Findings, Found};
@@ -37,11 +37,11 @@ impl TestPaths {
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
 
     fn landed(base: usize, written: &str) -> Option<usize> {
-        Path::new(written).components().try_fold(base, |depth, step| match step {
-            Component::ParentDir => depth.checked_sub(1),
-            Component::Normal(_) => depth.checked_add(1),
-            Component::CurDir => Some(depth),
-            Component::RootDir | Component::Prefix(_) => None,
+        Location::from(written).components().try_fold(base, |depth, step| match step {
+            Part::Up => depth.checked_sub(1),
+            Part::Named(_) => depth.checked_add(1),
+            Part::Current => Some(depth),
+            Part::Root => None,
         })
     }
 
@@ -99,7 +99,7 @@ impl Base {
         let file = directory
             .and_then(|inside| inside.ignoring(Ignored::Unhoused))
             .map_or(0, |inside| inside.components().count());
-        let module_file = source.real().file_name().filter(|name| *name == TestPaths::MODULE_FILE);
+        let module_file = source.real().name(Naming::Whole).filter(|name| *name == TestPaths::MODULE_FILE);
         let root = source.module().names().first().map_or(Some(0), |_named| None);
         let named = module_file.map(|_file| 0).or(root).unwrap_or(1);
         Base { file, named, inline: 0 }
