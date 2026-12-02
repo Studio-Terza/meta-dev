@@ -811,7 +811,7 @@ pull = 12
 [item.escalation.cause]
 unread = "status"
 
-## a repeated done on a head whose mutants run has started keeps that run, a done on a new head cancels the unfinished runs on older heads and labels it, a done on a sha that is not the pull request's head on GitHub is sent back naming both, and a head that moves while CI is watched is sent back
+## a repeated done on a head whose mutants run has started keeps that run, a done on a new head cancels the unfinished runs on older heads, labels it and waits past green checks until its mutants check appears, a done on a sha that is not the pull request's head on GitHub is sent back naming both, and a head that moves while CI is watched is sent back
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 1111111111111111111111111111111111111111","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
@@ -839,8 +839,11 @@ Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr edit 12 --remove-label mutants in work/main
 +60 gh pr edit 12 --add-label mutants in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 2222222222222222222222222222222222222222 --json databaseId,attempt in work/main
++1200 gh pr checks 12 --watch --fail-fast in work/main
+pause 10
++70 gh pr checks 12 --json name,bucket,link in work/main
++70 gh pr view 12 --json headRefName,headRefOid in work/main
++70 gh run list --commit 2222222222222222222222222222222222222222 --json databaseId,attempt in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 2222222222222222222222222222222222222222","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Pull request #12 has head 3333333333333333333333333333333333333333 on the remote, not 2222222222222222222222222222222222222222. Push, then end with the same line naming the full sha of the pushed head."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""

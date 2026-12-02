@@ -746,7 +746,7 @@ branch refs/heads/process/dyn
 ]
 
 [[story]]
-name = "a repeated done on a head whose mutants run has started keeps that run, a done on a new head cancels the unfinished runs on older heads and labels it, a done on a sha that is not the pull request's head on GitHub is sent back naming both, and a head that moves while CI is watched is sent back"
+name = "a repeated done on a head whose mutants run has started keeps that run, a done on a new head cancels the unfinished runs on older heads, labels it and waits past green checks until its mutants check appears, a done on a sha that is not the pull request's head on GitHub is sent back naming both, and a head that moves while CI is watched is sent back"
 queue = ""
 
 [[story.step]]
@@ -793,6 +793,9 @@ branch refs/heads/ci/runs
   { Succeeded = "" },
   { Succeeded = "" },
   { Succeeded = "https://github.com/o/r/pull/12" },
+  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"}]' },
+  { Succeeded = "" },
+  { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/720","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/722","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
   { Succeeded = '[{"attempt":1,"databaseId":30},{"attempt":1,"databaseId":32}]' },
