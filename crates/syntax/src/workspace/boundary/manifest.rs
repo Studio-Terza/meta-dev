@@ -55,7 +55,9 @@ impl Members {
     fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
         let starred = |at: &usize| pattern.get(*at) == Some(&Members::ANY);
         let widened = |positions: BTreeSet<usize>| -> BTreeSet<usize> {
-            let skips = positions.iter().flat_map(|at| (*at..).take_while(|next| starred(next)).map(|star| star + 1));
+            let skips = positions
+                .iter()
+                .flat_map(|at| (*at..pattern.len()).take_while(|next| starred(next)).map(|star| star + 1));
             positions.iter().copied().chain(skips.collect::<Vec<usize>>()).collect()
         };
         let reached = text.iter().fold(widened(BTreeSet::from([0])), |positions, letter| {
