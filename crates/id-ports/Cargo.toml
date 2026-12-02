@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 newtype = { path = "../newtype" }
 machine = { path = "../machine" }

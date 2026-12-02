@@ -68,7 +68,7 @@ impl SystemShell {
         let mut child = Command::new(call.program())
             .args(call.arguments())
             .current_dir(call.directory())
-            .env(SystemShell::CURRENT, call.directory())
+            .env(SystemShell::CURRENT, call.directory().as_os_str())
             .process_group(0)
             .stdin(input)
             .stdout(stdout)

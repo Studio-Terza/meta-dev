@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-protocols = ["std::fs"]
+protocols = ["std::fs", "std::path"]
 
 [lib]
 test = false
@@ -16,6 +16,7 @@ bench = false
 [dependencies]
 invariants = { path = "../invariants" }
 pipeline = { path = "../pipeline" }
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

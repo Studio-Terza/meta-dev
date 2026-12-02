@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
 
 use digest_ports::{Digested, Hex};
-use file_ports::{Bytes, FileFailure, Files, Kind};
+use file_ports::{Bytes, FileFailure, Files, Kind, Location};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use newtype::{Newtype, Wrapping};
@@ -28,7 +27,7 @@ pub struct Cache<'run, F> {
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Cached(PathBuf);
+pub struct Cached(Location);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Drift {
@@ -62,7 +61,7 @@ impl<'run, F: Files> Cache<'run, F> {
 
     fn shown(&self, path: &Cached) -> Cached {
         let inside = path.0.strip_prefix(self.working.inner()).ignoring(Ignored::Outside);
-        Cached(inside.unwrap_or(&path.0).to_path_buf())
+        Cached(inside.unwrap_or_else(|| path.0.clone()))
     }
 
     pub fn drifts(&self, judged: &Judged, recording: Recording) -> Vec<Drift> {

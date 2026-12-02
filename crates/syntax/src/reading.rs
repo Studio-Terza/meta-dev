@@ -2,10 +2,9 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io;
 use std::iter;
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use file_ports::FileFailure;
+use file_ports::{FileFailure, Location, Naming};
 use invariants::Unpoisoned;
 use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -37,7 +36,7 @@ impl Read {
 
 #[derive(Debug)]
 struct Module {
-    real: Arc<Path>,
+    real: Arc<Location>,
     path: ModulePath,
     package: Arc<Package>,
     kind: CrateKind,
@@ -134,7 +133,7 @@ struct Nest<'items> {
 #[derive(Debug)]
 pub(crate) struct Reader<'run> {
     tree: &'run Tree,
-    seen: Mutex<BTreeSet<Arc<Path>>>,
+    seen: Mutex<BTreeSet<Arc<Location>>>,
 }
 
 impl<'run> Reader<'run> {
@@ -148,8 +147,8 @@ impl<'run> Reader<'run> {
         let (libraries, rest): (Vec<Module>, Vec<Module>) = roots
             .into_iter()
             .map(|root| Module {
-                real: Arc::from(root.path()),
-                path: ModulePath::root(Arc::from(root.path())),
+                real: Arc::new(root.path().clone()),
+                path: ModulePath::root(Arc::new(root.path().clone())),
                 package: Arc::clone(root.package()),
                 kind: root.kind(),
                 nesting: Nesting::Beside,
@@ -201,7 +200,7 @@ impl<'run> Reader<'run> {
             }
             Err(source) => Parsed {
                 read: Read::failed(Failure::Parse {
-                    path: shown.to_path_buf(),
+                    path: Location::clone(&shown),
                     line: source.span().start().line,
                     source,
                 }),
@@ -224,13 +223,13 @@ impl<'run> Reader<'run> {
 
     fn child(&self, parent: &Module, declared: &Declared) -> Result<Module, Failure> {
         let real = &parent.real;
-        let directory = real.parent().map_or_default(Path::to_path_buf);
+        let directory = real.parent().unwrap_or_default();
         let own = match parent.nesting {
             Nesting::Beside => directory.clone(),
-            Nesting::Below => directory.join(real.file_stem().unwrap_or_default()),
+            Nesting::Below => directory.join(real.name(Naming::Stem).unwrap_or_default()),
         };
         let nested = declared.inline.iter().fold(own, |inside, name| inside.join(name));
-        let candidates: Vec<PathBuf> = match &declared.path {
+        let candidates: Vec<Location> = match &declared.path {
             Some(path) if declared.inline.is_empty() => vec![directory.join(path)],
             Some(path) => vec![nested.join(path)],
             None => vec![
@@ -240,16 +239,19 @@ impl<'run> Reader<'run> {
         };
         let chosen = candidates
             .iter()
-            .map(|candidate| Tree::lexical(candidate))
+            .map(Location::normalized)
             .find(|resolved| self.tree.text(resolved).is_some())
             .ok_or_else(|| Failure::Read {
-                path: candidates.first().map_or_default(|first| self.tree.shown(first).to_path_buf()),
+                path: candidates.first().map_or_default(|first| Location::clone(&self.tree.shown(first))),
                 source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
             })?;
-        let nesting =
-            if chosen.file_name() == Some(OsStr::new(Reader::MODULE_FILE)) { Nesting::Beside } else { Nesting::Below };
+        let nesting = if chosen.name(Naming::Whole) == Some(OsStr::new(Reader::MODULE_FILE)) {
+            Nesting::Beside
+        } else {
+            Nesting::Below
+        };
         Ok(Module {
-            real: Arc::from(chosen),
+            real: Arc::new(chosen),
             path: parent.path.child(
                 declared.inline.iter().cloned().chain([declared.name.clone()]),
                 declared.gate,

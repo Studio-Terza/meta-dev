@@ -1,9 +1,8 @@
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
-use file_ports::Text;
+use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use machine::{Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Step, Tape};
@@ -127,7 +126,7 @@ impl Limiting {
                         .iter()
                         .map(|argument| machine::Word::new(argument.inner().clone()))
                         .collect(),
-                    directory: machine::File::new(PathBuf::from(Timed::CURRENT)),
+                    directory: machine::File::new(Location::from(Timed::CURRENT)),
                 };
                 Step::Next(Spawning { spawn, timed, limit })
             }

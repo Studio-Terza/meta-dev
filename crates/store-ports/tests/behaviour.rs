@@ -108,7 +108,7 @@ impl Place {
     }
 
     fn opened<S: Schema>(&self) -> <SqliteOpener as Opens>::Store {
-        SqliteOpener.file::<S>(self.store())
+        SqliteOpener.file::<S>(file_ports::Location::from(self.store()))
     }
 
     fn cursor(store: &impl Store) -> Result<Cursor, Failed> {

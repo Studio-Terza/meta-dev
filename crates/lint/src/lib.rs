@@ -3,10 +3,9 @@ mod ignored;
 mod root;
 
 use std::io::{self, Write};
-use std::path::PathBuf;
 
 use console_ports::Argument;
-use file_ports::Files;
+use file_ports::{Files, Location};
 use invariants::Ignoring;
 use json_ports::Json;
 use newtype::Wrapping;
@@ -68,7 +67,7 @@ impl Lint {
             .collect();
         let roots = match named.first() {
             Some(_) => named,
-            None => vec![Root::new(PathBuf::from(Lint::CURRENT))],
+            None => vec![Root::new(Location::from(Lint::CURRENT))],
         };
         Lint { roots, shown, recording, listing }
     }
@@ -80,7 +79,7 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let roots: Vec<PathBuf> = self.roots.iter().map(|root| root.inner().clone()).collect();
+        let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
         let judged = Judged::read(files, working.inner(), &roots, self.shown);
         let drifts: Vec<Drift> = self
             .roots

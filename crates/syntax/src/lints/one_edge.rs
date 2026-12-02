@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use pipeline::{Edges, Measure};
 
@@ -13,7 +14,7 @@ use crate::workspace::Package;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Shape {
-    root: Arc<Path>,
+    root: Arc<Location>,
     node: String,
     receiver: Receiver,
     written: String,
@@ -23,7 +24,7 @@ pub(crate) struct Shape {
 pub(crate) struct Method {
     colour: Option<String>,
     name: String,
-    path: Arc<Path>,
+    path: Arc<Location>,
     line: usize,
 }
 

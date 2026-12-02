@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use file_ports::Location;
 
 use cargo_ports::Install;
 use design_ports::HookInstall;
@@ -100,7 +100,7 @@ impl Installing {
         let workspace = ground.workspace();
         match ground.prepared(&ground.kept(Kept::Agents)) {
             Ok(_scratch) => {
-                let named = Given::new(PathBuf::from(format!("{}{}", Self::CHECKOUT, releasing.pull)));
+                let named = Given::new(Location::from(format!("{}{}", Self::CHECKOUT, releasing.pull)));
                 let checkout = workspace.joined(&Kept::Agents.within()).joined(&named);
                 let fetch = Fetch { directory: releasing.repository.inner().clone() };
                 Begun::Fetching(Fetching { fetch, steps: Steps { releasing, released, checkout } })
@@ -161,7 +161,7 @@ impl<'ground, F: Files, S: Store> Adding<'ground, F, S> {
         match Installing::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let install =
-                    Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
+                    Install { package: Location::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
                 Added::Building(Building { install, steps })
             }
             Err(unmade) => Added::Following(steps.failed(unmade)),

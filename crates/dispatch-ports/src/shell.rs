@@ -1,5 +1,4 @@
-use std::path::{Path, PathBuf};
-
+use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype};
 use port_core::port;
 
@@ -18,7 +17,7 @@ pub trait Shell {
 pub struct Call {
     program: String,
     arguments: Vec<String>,
-    directory: PathBuf,
+    directory: Location,
     deadline: Deadline,
     fed: Option<String>,
     output: Output,
@@ -45,7 +44,7 @@ pub enum Ran {
 
 impl Call {
     #[must_use]
-    pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: PathBuf, deadline: Deadline) -> Call {
+    pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, deadline: Deadline) -> Call {
         Call { program: program.into(), arguments, directory, deadline, fed: None, output: Output::Captured }
     }
 
@@ -74,7 +73,7 @@ impl Call {
     }
 
     #[must_use]
-    pub fn directory(&self) -> &Path {
+    pub fn directory(&self) -> &Location {
         &self.directory
     }
 

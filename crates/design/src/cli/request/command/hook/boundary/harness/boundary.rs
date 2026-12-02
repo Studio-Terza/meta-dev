@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use file_ports::{Bytes, Size, Stamp, Stamps};
+use file_ports::{Bytes, Naming, Size, Stamp, Stamps};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
@@ -77,7 +77,7 @@ impl Written {
     const TRANSCRIPT: &'static str = "jsonl";
 
     fn read(path: &Place) -> Option<Written> {
-        let extension = path.inner().extension()?;
+        let extension = path.inner().name(Naming::Extension)?;
         (extension == Self::OUTPUT)
             .then_some(Written::Output)
             .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
@@ -96,7 +96,7 @@ impl Runner {
     const AGENT: u8 = b'a';
 
     fn spawned(path: &Place) -> Option<Runner> {
-        let named = path.inner().file_name().map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
+        let named = path.inner().name(Naming::Whole).map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
         let runner = named.and_then(|first| {
             (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
         })?;
@@ -140,7 +140,7 @@ impl Output {
         let runner = Runner::spawned(path)?;
         let name = path
             .inner()
-            .file_stem()
+            .name(Naming::Stem)
             .and_then(OsStr::to_str)
             .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
         Some(Output { runner, path: path.clone(), name })

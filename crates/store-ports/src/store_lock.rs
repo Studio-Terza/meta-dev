@@ -1,7 +1,6 @@
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use file_ports::{FileFailure, LockFailure, Locked};
+use file_ports::{FileFailure, Location, LockFailure, Locked};
 use port_core::{Pass, Release, ReleaseReceipt, Released, Resource};
 
 use crate::Busy;
@@ -30,7 +29,10 @@ pub enum Claim {
 pub struct Unlock(#[from] FileFailure);
 
 impl StoreLock {
-    pub fn filed(lock: PathBuf, open: impl FnOnce(&Path) -> Result<Locked, LockFailure>) -> Result<StoreLock, Busy> {
+    pub fn filed(
+        lock: Location,
+        open: impl FnOnce(&Location) -> Result<Locked, LockFailure>,
+    ) -> Result<StoreLock, Busy> {
         match open(&lock) {
             Ok(locked) => Ok(StoreLock { hold: Hold::File(locked) }),
             Err(LockFailure::Taken) => Err(Busy::Taken(lock)),

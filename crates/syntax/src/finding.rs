@@ -2,8 +2,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Write};
 use std::ops::RangeInclusive;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use pipeline::Measure;
 
@@ -21,7 +22,7 @@ impl Found {
         Found { line, problem: problem.to_string(), fix }
     }
 
-    pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Path>) -> Finding {
+    pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Location>) -> Finding {
         Finding { headline, path: Arc::clone(path), found: self }
     }
 }
@@ -29,7 +30,7 @@ impl Found {
 #[derive(Debug)]
 pub(crate) struct Finding {
     headline: &'static str,
-    path: Arc<Path>,
+    path: Arc<Location>,
     found: Found,
 }
 
@@ -39,13 +40,14 @@ pipeline::measured! {
 }
 
 impl Findings {
-    pub(crate) fn found(headline: &'static str, path: &Arc<Path>, found: Vec<Found>) -> Findings {
+    pub(crate) fn found(headline: &'static str, path: &Arc<Location>, found: Vec<Found>) -> Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 
-    pub(crate) fn flagging(&self, place: &Path, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
+    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
         let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
-        let flagging = self.0.iter().filter(|finding| finding.path.starts_with(place) && within(finding.found.line));
+        let flagging =
+            self.0.iter().filter(|finding| finding.path.under(place).is_some() && within(finding.found.line));
         flagging.map(|finding| finding.headline).collect()
     }
 

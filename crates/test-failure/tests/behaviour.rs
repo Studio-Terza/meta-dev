@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use console_ports::Shown;
 use tempfile::TempDir;
-use test_failure::{Cases, Failed, Fixture, Golden, Manifest, Passed, Relative};
+use test_failure::{Cases, Failed, Fixture, Golden, Location, Manifest, Passed, Relative};
 
 #[test]
 fn a_golden_holds_exactly_when_its_file_ends_up_saying_what_was_shown() -> Result<ExitCode, Failed> {
@@ -13,7 +12,7 @@ fn a_golden_holds_exactly_when_its_file_ends_up_saying_what_was_shown() -> Resul
     let path = directory.path().join("golden.txt");
     fs::write(&path, "recorded")?;
     let fixture =
-        Fixture::at(Manifest::new(directory.path().to_path_buf()), Relative::new(PathBuf::from("golden.txt")));
+        Fixture::at(Manifest::new(Location::from(directory.path())), Relative::new(Location::from("golden.txt")));
     let held = Golden::of(fixture).checked("shown");
     Passed::equal(&held.is_ok(), &(fs::read_to_string(&path)? == "shown"))
 }
@@ -23,7 +22,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
     let directory = TempDir::new()?;
     let shown = Shown::said(format_args!("answer = {:?}\n", directory.path().join("x")));
     let fixture =
-        Fixture::at(Manifest::new(directory.path().to_path_buf()), Relative::new(PathBuf::from("cases.toml")));
+        Fixture::at(Manifest::new(Location::from(directory.path())), Relative::new(Location::from("cases.toml")));
     let text: &str = shown.read();
     fs::write(directory.path().join("cases.toml"), text)?;
     let checked = Golden::of(fixture.clone()).checked(&shown);

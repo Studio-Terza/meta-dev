@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::mem;
 use std::sync::Arc;
 
+use file_ports::Naming;
 use newtype::{Newtype, Serialize};
 
 use crate::finding::Finding;
@@ -45,9 +46,12 @@ impl GoldenTests<'_> {
 
     fn binary(&self) -> String {
         let root = self.source.module().crate_root();
-        let stem = root.file_stem().map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        let folder =
-            root.parent().and_then(|parent| parent.file_name()).map(|name| name.to_string_lossy().into_owned());
+        let stem = root.name(Naming::Stem).map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        let parent = root.parent();
+        let folder = parent
+            .as_ref()
+            .and_then(|folder| folder.name(Naming::Whole))
+            .map(|name| name.to_string_lossy().into_owned());
         match folder.filter(|_folder| stem == GoldenTests::MAIN) {
             Some(named) => named,
             None => stem,

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use file_ports::Location;
 
 use design_messages::AgentId;
 use file_ports::Files;
@@ -73,7 +73,7 @@ impl Bounds {
             record.briefed()
         })?;
         let worktree = briefed.worktree?;
-        let fixed = ground.own(session).into_iter().chain([Place::new(PathBuf::from(Self::DEVICE))]);
+        let fixed = ground.own(session).into_iter().chain([Place::new(Location::from(Self::DEVICE))]);
         let roots = [worktree.clone()].into_iter().chain(briefed.shared).chain(fixed).collect();
         Some(Bounds { worktree, roots })
     }
@@ -139,9 +139,9 @@ impl Briefed {
 
     fn heard(lines: impl IntoIterator<Item = Line>) -> Option<Briefed> {
         let briefed = lines.into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(line.inner()) {
-            Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(PathBuf::from(path))), ..briefed },
+            Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(Location::from(path))), ..briefed },
             Some(Bound::Shared(path)) => {
-                let shared = briefed.shared.into_iter().chain([Place::new(PathBuf::from(path))]).collect();
+                let shared = briefed.shared.into_iter().chain([Place::new(Location::from(path))]).collect();
                 Briefed { shared, ..briefed }
             }
             None => briefed,

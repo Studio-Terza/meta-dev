@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use ci::Cli;
 use console_ports::{Argument, Complaint, Shown};
+use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype::{Deserialize, Newtype, Wrapping};
 use serde::Deserialize as Deserialized;
@@ -37,7 +37,7 @@ struct Case {
 }
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(PathBuf);
+struct Named(Location);
 
 #[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 struct Contents(String);

@@ -3,12 +3,11 @@ mod harness;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
-use std::path::Path;
 
 use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
-use file_ports::{Bytes, Files, Kind};
+use file_ports::{Bytes, Files, Kind, Location};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
@@ -403,8 +402,8 @@ impl Drained {
 impl<F: Files, S: Store> Identifying<'_, '_, F, S> {
     fn identified(self, answered: Result<Uid, Unanswered<Unidentified>>) -> Ended<Result<Uttered, Failure>> {
         let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
-        let harness =
-            user.map(|named| Given::new(Path::new(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
+        let harness = user
+            .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         Ended(harness.and_then(|path| Settings::written(self.ground, &path)))
     }
 }
