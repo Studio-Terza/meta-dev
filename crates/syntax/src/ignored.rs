@@ -5,6 +5,7 @@ invariants::ignored! {
         Unlisted => "a directory that cannot be listed holds no packages to read",
         Outside => "a path outside the tree is shown as it is",
         Missing => "a candidate module file that cannot be resolved is not that module's file",
-        Unfiled => "a path whose first part names no target folder is not in a tests, examples or benches target",
+        Unhoused => "a file outside its package's directory resolves its attribute paths from the package root",
+        Unfiled =>"a path whose first part names no target folder is not in a tests, examples or benches target",
     }
 }
