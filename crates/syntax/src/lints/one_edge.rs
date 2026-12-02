@@ -3,9 +3,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pipeline::{Edges, Measure};
-use proc_macro2::{Group, TokenStream, TokenTree};
+use proc_macro2::{TokenStream, TokenTree};
 use quote::{ToTokens, quote};
-use syn::{FnArg, ImplItemFn, ItemImpl, Macro, Type};
+use syn::{FnArg, ImplItemFn, ItemImpl, Macro};
+
+use crate::tokens::{Rebuilt, Tokens};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -73,23 +75,16 @@ impl Impl {
     const SELF: &'static str = "Self";
 
     fn written(&self, tokens: TokenStream) -> TokenStream {
-        tokens
-            .into_iter()
-            .flat_map(|tree| match tree {
-                TokenTree::Ident(ident) if ident == Impl::SELF => self.node.clone(),
-                TokenTree::Group(group) => {
-                    TokenTree::Group(Group::new(group.delimiter(), self.written(group.stream()))).into()
-                }
-                TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => tree.into(),
-            })
-            .collect()
-    }
-
-    fn bare(written: &Type) -> &Type {
-        match written {
-            Type::Reference(reference) => Impl::bare(&reference.elem),
-            _ => written,
-        }
+        Tokens::rebuilt(tokens, |trees| {
+            trees
+                .into_iter()
+                .map(|tree| match tree {
+                    TokenTree::Ident(ident) if ident == Impl::SELF => Rebuilt::Kept(self.node.clone()),
+                    TokenTree::Group(group) => Rebuilt::Nested(group.delimiter(), group.stream()),
+                    TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree),
+                })
+                .collect()
+        })
     }
 }
 
@@ -97,7 +92,7 @@ impl Impl {
 impl Hooks for OneEdge<'_> {
     fn item_impl(&mut self, item: &ItemImpl) -> Descent {
         let colour = item.trait_.as_ref().map(|(_, path, _)| path.to_token_stream().to_string());
-        let node = Impl::bare(&item.self_ty).to_token_stream();
+        let node = Tokens::bare(&item.self_ty).to_token_stream();
         self.impls.push(Impl { shown: node.to_string(), node, colour });
         Descent::Into
     }

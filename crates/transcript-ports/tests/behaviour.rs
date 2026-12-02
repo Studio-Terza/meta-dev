@@ -2,20 +2,15 @@
 
 use std::path::Path;
 use std::process::ExitCode;
-use tempfile::TempDir;
 use test_failure::{Failed, Passed};
 
-use file_ports::{Bytes, Disk, Files};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use newtype::Wrapping;
-use port_core::{Calls, Run};
 use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
-use transcript_ports::transcripts_ops::{ReadFrom, Sessions};
 use transcript_ports::{
-    Authorship, Body, ClaudeCodeDir, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped,
-    Transcripts, Unrecognised,
+    Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
 };
 
 ignored! {
@@ -24,34 +19,14 @@ ignored! {
     }
 }
 
-const DIRECTORY: &str = "work";
-const SESSION: &str = "s1.jsonl";
 const FIXTURE: &str = include_str!("lines.jsonl");
 const GOLDEN: &str = "tests/lines.txt";
 const SLUGS: &str = "tests/slugs.toml";
 const SLUGGED: &str = "tests/slugs.txt";
 
-struct Transcript(String);
+struct Transcript;
 
 impl Transcript {
-    fn read(&self, scratch: &Path, cursor: Cursor) -> Result<Read, Failed> {
-        let directory = scratch.join(DIRECTORY);
-        Disk.create_directories(&directory)?;
-        Disk.write(&directory.join(SESSION), Bytes::from(&self.0))?;
-        let run = Run::root();
-        let port = run.port(ClaudeCodeDir::new(Disk, directory));
-        let sessions = Transcripts::sessions(&port)?;
-        let read = Transcripts::read_from(&port, sessions.first().ok_or("no session")?, cursor)?;
-        drop(port);
-        let snapshot = run.finish();
-        let calls = [snapshot.calls::<Sessions>(), snapshot.calls::<ReadFrom>()];
-        assert_eq!(
-            (sessions.first().map(|session| session.stem().to_string()), calls),
-            (Some("s1".to_owned()), [Calls::new(1); 2])
-        );
-        Ok(read)
-    }
-
     fn shown(line: Line) -> Vec<String> {
         let edge = |skipped: &Skipped| skipped.parent().map(|above| format!("{} after {above}", skipped.uuid()));
         match line {
@@ -110,8 +85,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let scratch = TempDir::new()?;
-    let read = Transcript(FIXTURE.to_owned()).read(scratch.path(), Cursor::default())?;
+    let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     test_failure::golden!(GOLDEN).checked(shown)

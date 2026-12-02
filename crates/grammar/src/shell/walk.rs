@@ -1,3 +1,7 @@
+use std::iter;
+
+use pipeline::{Frontier, Walked};
+
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{Argued, Flag, Gitting, Merging, SedFlag, Spelling};
@@ -17,6 +21,40 @@ enum Depth {
 struct Assigned {
     name: String,
     parts: Vec<Part>,
+}
+
+#[derive(Debug)]
+struct Pushing<'words, 'word, 'walk> {
+    remaining: &'words [&'word Word],
+    at: Directory,
+    assigned: &'walk [Assigned],
+}
+
+impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
+    type Reached = Option<Pushed>;
+
+    fn stepped(self) -> Walked<Pushing<'words, 'word, 'walk>, Option<Pushed>> {
+        let Pushing { remaining, at, assigned } = self;
+        let Some((first, rest)) = remaining.split_first() else { return Walked::Reached(None) };
+        let going = |left, place| Walked::Going(Pushing { remaining: left, at: place, assigned });
+        match Gitting::of(&first.text) {
+            None => Walked::Reached(None),
+            Some(Gitting::Push) => Walked::Reached(Some(Pushed { directory: at })),
+            Some(Gitting::Directed) => match rest.split_first() {
+                None => Walked::Reached(None),
+                Some((target, after)) => {
+                    let step = Target::of(target, assigned);
+                    let changed = match step.opaque() {
+                        Some(_opaque) => Changed::Unknown,
+                        None => Changed::To(step),
+                    };
+                    going(after, at.changed(changed))
+                }
+            },
+            Some(Gitting::Valued) => going(rest.get(1..).unwrap_or_default(), at),
+            Some(Gitting::Flag) => going(rest, at),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -172,9 +210,12 @@ impl Assigned {
 impl Found {
     fn command(words: &[&Word], scope: Scope<'_>) -> Result<Found, Unreadable> {
         let spelled = |word: &&Word| Spelling::of(&word.text);
-        let run: Vec<&Word> =
-            words.iter().copied().skip_while(|word| spelled(word) == Some(Spelling::Assignment)).collect();
-        let depth = scope.depth;
+        let unwrapped = iter::successors(Some((Found::unassigned(words), scope.depth)), |(run, _depth)| {
+            let (head, arguments) = run.split_first()?;
+            let xargs = spelled(head) == Some(Spelling::Xargs);
+            xargs.then(|| (Found::unassigned(Found::utility(arguments)), Depth::Nested))
+        });
+        let (run, depth) = unwrapped.last().unwrap_or_else(|| (Vec::new(), scope.depth));
         match run.split_first() {
             Some((head, arguments)) => match spelled(head) {
                 Some(Spelling::Rm) => Ok(Found::deleted(Deletion::Rm, arguments, depth)),
@@ -193,9 +234,6 @@ impl Found {
                     };
                     let first = Exec { found: deleted, run: None };
                     arguments.iter().try_fold(first, |exec, word| exec.read(word, scope))?.ended(scope)
-                }
-                Some(Spelling::Xargs) => {
-                    Found::command(Found::utility(arguments), Scope { depth: Depth::Nested, ..scope })
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {
@@ -247,7 +285,9 @@ impl Found {
                     }
                     [] | [_] | [_, _, ..] => Found::default(),
                 }),
-                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export) => Ok(Found::default()),
+                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Xargs) => {
+                    Ok(Found::default())
+                }
                 None => {
                     let interpreted = Interpreter::of(&head.text).into_iter().collect();
                     Ok(Found { interpreted, ..Found::default() })
@@ -255,6 +295,10 @@ impl Found {
             },
             None => Ok(Found::default()),
         }
+    }
+
+    fn unassigned<'word>(run: &[&'word Word]) -> Vec<&'word Word> {
+        run.iter().copied().skip_while(|word| Spelling::of(&word.text) == Some(Spelling::Assignment)).collect()
     }
 
     fn joined(self, other: Found) -> Found {
@@ -285,14 +329,15 @@ impl Found {
     }
 
     fn utility<'words, 'word>(arguments: &'words [&'word Word]) -> &'words [&'word Word] {
-        match arguments.split_first() {
-            Some((first, rest)) => match Argued::of(&first.text) {
-                Some(Argued::Valued) => Found::utility(rest.split_first().map_or(rest, |(_value, after)| after)),
-                Some(Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete) => Found::utility(rest),
-                Some(Argued::Terminator | Argued::Clean) | None => arguments,
-            },
-            None => arguments,
-        }
+        let skipped = iter::successors(Some(arguments), |remaining| {
+            let (first, rest) = remaining.split_first()?;
+            match Argued::of(&first.text) {
+                Some(Argued::Valued) => Some(rest.split_first().map_or(rest, |(_value, after)| after)),
+                Some(Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete) => Some(rest),
+                Some(Argued::Terminator | Argued::Clean) | None => None,
+            }
+        });
+        skipped.last().unwrap_or(arguments)
     }
 
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
@@ -309,30 +354,19 @@ impl Found {
     }
 
     fn positional<'word>(arguments: &[&'word Word]) -> Option<&'word Word> {
-        let (first, rest) = arguments.split_first()?;
-        match Merging::of(&first.text) {
-            Some(Merging::Valued) => Found::positional(rest.get(1..).unwrap_or_default()),
-            Some(Merging::Flag) => Found::positional(rest),
-            Some(Merging::Pr | Merging::Merge) | None => Some(first),
-        }
+        let skipped = iter::successors(Some(arguments), |remaining| {
+            let (first, rest) = remaining.split_first()?;
+            match Merging::of(&first.text) {
+                Some(Merging::Valued) => Some(rest.get(1..).unwrap_or_default()),
+                Some(Merging::Flag) => Some(rest),
+                Some(Merging::Pr | Merging::Merge) | None => None,
+            }
+        });
+        skipped.last().and_then(|remaining| remaining.first().copied())
     }
 
     fn pushed(arguments: &[&Word], directory: Directory, assigned: &[Assigned]) -> Option<Pushed> {
-        let (first, rest) = arguments.split_first()?;
-        match Gitting::of(&first.text)? {
-            Gitting::Push => Some(Pushed { directory }),
-            Gitting::Directed => {
-                let (target, after) = rest.split_first()?;
-                let step = Target::of(target, assigned);
-                let changed = match step.opaque() {
-                    Some(_opaque) => Changed::Unknown,
-                    None => Changed::To(step),
-                };
-                Found::pushed(after, directory.changed(changed), assigned)
-            }
-            Gitting::Valued => Found::pushed(rest.get(1..).unwrap_or_default(), directory, assigned),
-            Gitting::Flag => Found::pushed(rest, directory, assigned),
-        }
+        pipeline::Walk::walked(Pushing { remaining: arguments, at: directory, assigned })
     }
 
     fn edited(arguments: &[&Word]) -> Found {

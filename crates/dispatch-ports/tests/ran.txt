@@ -1,6 +1,7 @@
 ["-c", "cat"] Some("a prompt handed on standard input") -> Ok(Succeeded(Printed("a prompt handed on standard input")))
 ["-c", "printf 'printed'; printf 'complained' >&2; exit 3"] None -> Ok(Failed(Printed("printed"), Complained("complained")))
 ["-c", "cat; printf 'read nothing'"] None -> Ok(Succeeded(Printed("read nothing")))
+["-c", "printf 'handed to the terminal'"] None -> Ok(Succeeded(Printed("")))
 ["-f", "/dev/null"] None -> Ok(Overdue)
 [] None -> Err("cannot start the program: No such file or directory (os error 2)")
 alone Succeeded(Printed("a prompt handed on standard input"))

@@ -1,16 +1,17 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::mpsc;
-use std::{fs, thread};
 
-use console_ports::Shown;
-use newtype::{Deserialize, Newtype};
+use ci::Cli;
+use console_ports::{Argument, Complaint, Shown};
+use machine::{Answered, Asked, Played};
+use newtype::{Deserialize, Newtype, Wrapping};
 use serde::Deserialize as Deserialized;
-use tempfile::TempDir;
 use test_failure::{Failed, Passed};
+use timer_ports::Wall;
 
-use ports::{Directory, Word};
+use ports::Word;
 
 const CASES: &str = "tests/cases.toml";
 
@@ -23,7 +24,7 @@ struct Fixture {
 struct Case {
     arguments: Vec<Word>,
     #[serde(default)]
-    files: BTreeMap<Named, Contents>,
+    heard: Vec<Answered>,
     code: Code,
     #[serde(default)]
     out: Contents,
@@ -31,6 +32,8 @@ struct Case {
     err: Contents,
     #[serde(default)]
     written: BTreeMap<Named, Contents>,
+    #[serde(default)]
+    appended: BTreeMap<Named, Contents>,
 }
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,11 +43,32 @@ struct Named(PathBuf);
 struct Contents(String);
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Code(i32);
+struct Code(u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Filing {
+    Written,
+    Appended,
+}
+
+#[test]
+fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
+    let cases: Fixture = test_failure::cases!(CASES)?;
+    let start = Wall::now();
+    let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
+    Passed::equal(&drifted, &Vec::new())
+}
+
+#[test]
+fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
+    let ran = ports::Binary::ran(&[Word::new(String::from("unknown"))])?;
+    let err = Contents(String::from_utf8(ran.stderr)?);
+    let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
+    Passed::equal(&(ran.status.code(), err.0.get(..usage.len())), &(Some(1), Some(usage)))
+}
 
 mod ports {
     use std::io;
-    use std::path::PathBuf;
     use std::process::{Command, Output};
 
     use newtype::{Deserialize, Newtype};
@@ -55,52 +79,46 @@ mod ports {
     #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
 
-    #[derive(Newtype, Clone, Debug)]
-    pub(crate) struct Directory(PathBuf);
-
     impl Binary {
-        pub(crate) fn ran(directory: &Directory, arguments: &[Word]) -> io::Result<Output> {
-            let spoken = arguments.iter().map(|word| &word.0);
-            Command::new(env!("CARGO_BIN_EXE_ci")).args(spoken).current_dir(&directory.0).output()
+        pub(crate) fn ran(arguments: &[Word]) -> io::Result<Output> {
+            Command::new(env!("CARGO_BIN_EXE_ci")).args(arguments.iter().map(|word| &word.0)).output()
         }
     }
 }
 
-#[test]
-fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!(CASES)?;
-    let (sender, receiver) = mpsc::channel();
-    thread::scope(|scope| {
-        cases.case.iter().for_each(|case| {
-            let reporting = sender.clone();
-            scope.spawn(move || reporting.send(case.drifted()));
-        });
-    });
-    let drifted: Vec<Option<Shown>> = receiver.try_iter().collect::<Result<_, Failed>>()?;
-    Passed::equal(&drifted.into_iter().flatten().collect::<Vec<Shown>>(), &Vec::new())
-}
-
 impl Case {
-    fn drifted(&self) -> Result<Option<Shown>, Failed> {
-        let directory = TempDir::new()?;
-        let root = directory.path();
-        let place = Directory::new(root.to_path_buf());
-        self.files.iter().try_for_each(|(path, text)| fs::write(root.join(&path.0), &text.0))?;
-        let ran = ports::Binary::ran(&place, &self.arguments)?;
-        let [printed, complained] = [ran.stdout, ran.stderr].map(String::from_utf8);
-        let [out, err] = [Shown::said(printed?), Shown::said(complained?)];
-        let written: BTreeMap<Named, Contents> = self
-            .written
-            .keys()
-            .map(|path| Ok((path.clone(), Contents(fs::read_to_string(root.join(&path.0))?))))
-            .collect::<Result<_, Failed>>()?;
-        let code = ran.status.code().map(Code);
-        let [shown_out, shown_err]: [&str; 2] = [out.read(), err.read()];
-        let held = code == Some(self.code)
-            && shown_out.get(..self.out.0.len()) == Some(self.out.0.as_str())
-            && shown_err.get(..self.err.0.len()) == Some(self.err.0.as_str())
-            && written == self.written;
-        let drift = || Shown::said(format!("{:?}: exit {code:?}\n{out}{err}{written:?}", self.arguments));
-        Ok((!held).then(drift))
+    fn drifted(&self, start: Wall) -> Option<Shown> {
+        let arguments: Vec<Argument> =
+            self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
+        let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
+        let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
+            asked
+                .iter()
+                .filter_map(|ask| match (ask, filing) {
+                    (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
+                        Some((Named(path.inner().clone()), Contents(text.read().to_owned())))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
+        let Some(answer) = ended else {
+            return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
+        };
+        let out = AsRef::<Shown>::as_ref(&answer).read();
+        let err = AsRef::<Complaint>::as_ref(&answer).read();
+        let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
+            expected.iter().all(|(path, text)| seen.get(path) == Some(text))
+        };
+        let held = answer.code() == ExitCode::from(self.code.0)
+            && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
+            && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
+            && kept(&self.written, &written)
+            && kept(&self.appended, &appended);
+        let drift = || {
+            Shown::said(format!("{:?}: exit {:?}\n{out}{err}{written:?}{appended:?}", self.arguments, answer.code()))
+        };
+        (!held).then(drift)
     }
 }

@@ -1,7 +1,7 @@
-use std::iter;
 use std::ops::ControlFlow;
 
 use logos::{Lexer, Logos};
+use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Here, Inside, Lexeme, Line};
 use super::spelled::Spelling;
@@ -10,6 +10,28 @@ use super::{Expanding, Part, Quoting, Simple, Unreadable, Word};
 enum Lexing<'text> {
     Bare(Lexer<'text, Lexeme<'text>>),
     Inside(Lexer<'text, Inside<'text>>),
+}
+
+impl<'text> Frontier for Reading<'text> {
+    type Reached = Result<Enclosed, Unreadable>;
+
+    fn stepped(self) -> Walked<Reading<'text>, Result<Enclosed, Unreadable>> {
+        match self.step() {
+            ControlFlow::Continue(next) => Walked::Going(next),
+            ControlFlow::Break(read) => Walked::Reached(read),
+        }
+    }
+}
+
+impl<'text> Frontier for Data<'text> {
+    type Reached = Result<Vec<Vec<Simple>>, Unreadable>;
+
+    fn stepped(self) -> Walked<Data<'text>, Result<Vec<Vec<Simple>>, Unreadable>> {
+        match self.step() {
+            ControlFlow::Continue(next) => Walked::Going(next),
+            ControlFlow::Break(read) => Walked::Reached(read),
+        }
+    }
 }
 
 pub(super) struct Reading<'text> {
@@ -26,7 +48,7 @@ enum Closer {
 }
 
 #[derive(Debug)]
-struct Enclosed {
+pub(super) struct Enclosed {
     simples: Vec<Simple>,
     length: usize,
 }
@@ -105,11 +127,7 @@ impl<'text> Reading<'text> {
     }
 
     fn enclosed(text: &'text str, closer: Closer) -> Result<Enclosed, Unreadable> {
-        let first = Reading { lexing: Lexing::Bare(Lexeme::lexer(text)), words: Words::default(), closer };
-        match iter::repeat(()).try_fold(first, |reading, ()| reading.step()) {
-            ControlFlow::Break(read) => read,
-            ControlFlow::Continue(_endless) => Ok(Enclosed { simples: Vec::new(), length: 0 }),
-        }
+        Walk::walked(Reading { lexing: Lexing::Bare(Lexeme::lexer(text)), words: Words::default(), closer })
     }
 
     fn step(self) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
@@ -421,11 +439,7 @@ impl<'text> Seen<'text> {
 
 impl<'text> Data<'text> {
     fn scripts(body: &'text str) -> Result<Vec<Vec<Simple>>, Unreadable> {
-        let first = Data { lexer: Here::lexer(body), scripts: Vec::new() };
-        match iter::repeat(()).try_fold(first, |data, ()| data.step()) {
-            ControlFlow::Break(read) => read,
-            ControlFlow::Continue(_endless) => Ok(Vec::new()),
-        }
+        Walk::walked(Data { lexer: Here::lexer(body), scripts: Vec::new() })
     }
 
     fn step(self) -> ControlFlow<Result<Vec<Vec<Simple>>, Unreadable>, Data<'text>> {

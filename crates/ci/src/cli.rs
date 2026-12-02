@@ -1,17 +1,17 @@
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, ConsoleFiller};
 use dispatch_ports::ShellFiller;
 use file_ports::Files;
+use machine::{Answered, Crew, Driven, Ended, Played, Tape};
 use port_core::Run;
-use timer_ports::ClockFiller;
+use timer_ports::{ClockFiller, Wall};
 
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
 use crate::named::File;
-use crate::ports::Ports;
 use crate::timed::Timed;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Cli {
     Timed(Timed),
     Plan(Plan),
@@ -48,16 +48,37 @@ impl Cli {
         File::new(argument.path())
     }
 
-    pub fn answer(self, files: &impl Files, clock: impl ClockFiller, shell: impl ShellFiller) -> Answer {
+    pub fn answer(
+        self,
+        files: &impl Files,
+        clock: impl ClockFiller,
+        shell: impl ShellFiller,
+        console: impl ConsoleFiller,
+    ) -> Answer {
         let run = Run::root();
         let wall = run.port(clock);
         let programs = run.port(shell);
-        let ports = Ports::new(files, &wall, &programs);
-        Answer::answered(match self {
-            Cli::Timed(timed) => timed.answered(&ports),
-            Cli::Plan(plan) => plan.answered(&ports),
-            Cli::Kills(kills) => kills.answered(&ports),
-            Cli::Usage => Err(Failure::Usage),
-        })
+        let said = run.port(console);
+        let crew = Crew::new(&wall, &programs, &said, files);
+        Cli::answered(crew.played(|tape| self.clone().played(tape)).ended)
+    }
+
+    #[must_use]
+    pub fn recorded(self, start: Wall, answers: &[Answered]) -> Played<Answer> {
+        let Played { asked, ended } = self.played(Tape::new(start, answers));
+        Played { asked, ended: Some(Cli::answered(ended)) }
+    }
+
+    fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+        match self {
+            Cli::Timed(timed) => timed.played(tape),
+            Cli::Plan(plan) => plan.played(tape),
+            Cli::Kills(kills) => kills.played(tape),
+            Cli::Usage => Ended(Err(Failure::Usage)).driven(tape),
+        }
+    }
+
+    fn answered(ended: Option<Result<Answer, Failure>>) -> Answer {
+        Answer::answered(ended.unwrap_or(Err(Failure::Unanswered)))
     }
 }

@@ -1,94 +1,106 @@
-# Each case runs the ci binary in a fresh directory holding `files`, then expects its exit code, the
-# start of its standard output and error, and the whole of every file in `written`.
+# Each case runs ci in process on its arguments, with `heard` as the world's recorded answers in the
+# order ci asks: each file it reads, each program it runs and each file it writes. It expects ci's exit
+# code, the start of its standard output and error, and the whole text of every file it writes in
+# `written` or appends in `appended`.
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
+heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
+code = 0
+out = "::notice::lint: within warn 1 s and block 1 s, took 0."
+
+# A program whose own arguments fill the place of --since and its mark still runs as given.
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "sh", "-c", "true"]
+heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
 code = 0
 out = "::notice::lint: within warn 1 s and block 1 s, took 0."
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[pr]\nwarn = 1\nblock = 1.5\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
+heard = [
+  { Read = "[pr]\nwarn = 1\nblock = 1.5\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" },
+]
 code = 1
 err = "the stages within pr block above its own block; a child's budget is a part of its parent's\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[lint]\nwithin = \"clippy\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"lint\"\nwarn = 1\nblock = 1\n" }
+heard = [{ Read = "[lint]\nwithin = \"clippy\"\nwarn = 1\nblock = 1\n[clippy]\nwithin = \"lint\"\nwarn = 1\nblock = 1\n" }]
 code = 1
 err = "clippy sits within itself\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }
+heard = [{ Read = "[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }]
 code = 1
 err = "a stage sits within pr, which the limits do not hold\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 99999999999\n", "mark" = "0\n" }
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 99999999999\n" }, { Succeeded = "" }, { Read = "0\n" }]
 code = 0
 out = "::warning::lint: above warn 0 s, within block 99999999999 s, took 1"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "false"]
-files = { "limits.toml" = "[lint]\nwarn = 99999999998\nblock = 99999999999\n" }
+heard = [{ Read = "[lint]\nwarn = 99999999998\nblock = 99999999999\n" }, { Failed = "" }]
 code = 1
 out = "::error::lint failed\n::notice::lint: within warn 99999999998 s and block 99999999999 s, took "
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "absent-program"]
-files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 0\n" }
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 0\n" }, { Unstarted = "No such file or directory (os error 2)" }]
 code = 1
 err = "cannot start absent-program: No such file or directory"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[lint]\nwarn = -1\nblock = 0\n" }
+heard = [{ Read = "[lint]\nwarn = -1\nblock = 0\n" }, { Succeeded = "" }]
 code = 1
 err = "a limit is not a number of seconds: "
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 0\n" }
+heard = [{ Read = "[lint]\nwarn = 0\n" }]
 code = 1
 err = "cannot read the limits: "
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
-files = { "limits.toml" = "[clippy]\nwarn = 0\nblock = 0\n" }
+heard = [{ Read = "[clippy]\nwarn = 0\nblock = 0\n" }]
 code = 1
 err = "the limits hold no stage named lint\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
+heard = [{ Unreadable = "No such file or directory (os error 2)" }]
 code = 1
-err = "cannot read limits.toml: "
-
-[[case]]
-arguments = ["timed", "limits.toml", "lint", "sh", "-c", "printf 'printed by the timed program\n'"]
-files = { "limits.toml" = "[lint]\nwarn = 1\nblock = 1\n" }
-code = 0
-out = "printed by the timed program\n::notice::lint: within warn 1 s and block 1 s, took 0."
+err = "cannot read limits.toml: No such file or directory"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 1000\n", "mark" = "0\n" }
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 1000\n" }, { Succeeded = "" }, { Read = "0\n" }]
 code = 1
 out = "::error::lint: above block 1000 s, took 1"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 0\n", "mark" = "99999999999\n" }
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 0\n" }, { Succeeded = "" }, { Read = "99999999999\n" }]
 code = 1
 err = "mark does not hold a start time in seconds since 1970, before now\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]
-files = { "limits.toml" = "[lint]\nwarn = 0\nblock = 0\n", "mark" = "soon" }
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 0\n" }, { Succeeded = "" }, { Read = "soon" }]
 code = 1
 err = "mark does not hold a start time in seconds since 1970, before now\n"
+
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "--since", "mark", "true"]
+heard = [{ Read = "[lint]\nwarn = 0\nblock = 0\n" }, { Succeeded = "" }, { Unreadable = "Permission denied (os error 13)" }]
+code = 1
+err = "cannot read mark: Permission denied"
 
 [[case]]
 arguments = ["timed"]
@@ -100,85 +112,103 @@ arguments = ["plan", "a", "b", "c", "d", "e"]
 code = 1
 err = "usage: ci timed "
 
-# The mutants plan: a mutant reruns when its code is in the diff since the last head that passed, when
-# a changed test binary kills it in the kill matrix (matched without its line and column), or, when
-# the matrix does not hold it, when its crate's tests changed. A test file that names no binary the
-# matrix holds reaches every binary of its package. The rest carry forward as killed.
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "true"]
+heard = [{ Read = "[lint]\nwarn = 1\nblock = 1\n" }]
+code = 1
+err = "no answer is recorded for the call it made next"
+
+# The mutants plan reads the workspace's mutants, the diff's mutants, the numstat of what changed and
+# the last kill report, in that order. A mutant reruns when its code is in the diff since the last head
+# that passed, when a changed test binary kills it in the kill matrix (matched without its line and
+# column), or, when the matrix does not hold it, when its crate's tests changed. A test file that names
+# no binary the matrix holds reaches every binary of its package. The rest carry forward as killed.
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+  { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]' },
+  { Read = "" },
+  { Read = "" },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
 ::notice::mutants: tests changed in [], reaching the mutants of []
 ::notice::mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
-[case.files]
-"workspace.json" = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
-"diff.json" = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]'
-"changed" = ""
-"reach.json" = ""
-"output" = "earlier=1\n"
-[case.written]
-"unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n"
-"output" = "earlier=1\nshards=[0]\n"
+written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+  { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]' },
+  { Read = "2\t0\tk/tests/t.rs\n0\t0\tj/src/y.rs\n" },
+  { Read = "" },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
 ::notice::mutants: tests changed in [k], reaching the mutants of []
 ::notice::mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
-[case.files]
-"workspace.json" = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
-"diff.json" = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]'
-"changed" = "2\t0\tk/tests/t.rs\n0\t0\tj/src/y.rs\n"
-"reach.json" = ""
-"output" = "earlier=1\n"
-[case.written]
-"unselected.txt" = "j/src/y.rs:1:1: j\n"
-"output" = "earlier=1\nshards=[0]\n"
+written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+  { Read = "[]" },
+  { Read = "2\t0\tk/tests/t.rs\n" },
+  { Read = '{"caught":2,"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:9:9: k","k/src/v.rs:1:1: q"]},{"test":{"package":"k","binary":"u","name":"c"},"killed":["k/src/u.rs:1:1: u"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j","k/src/z.rs:1:1: z","k/src/x.rs:7:3: q"]}]}' },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
 ::notice::mutants: tests changed in [k], reaching the mutants of [k/t]
 ::notice::mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
-[case.files]
-"workspace.json" = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
-"diff.json" = "[]"
-"changed" = "2\t0\tk/tests/t.rs\n"
-"reach.json" = '{"caught":2,"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:9:9: k","k/src/v.rs:1:1: q"]},{"test":{"package":"k","binary":"u","name":"c"},"killed":["k/src/u.rs:1:1: u"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j","k/src/z.rs:1:1: z","k/src/x.rs:7:3: q"]}]}'
-"output" = ""
-[case.written]
-"unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n"
-"output" = "shards=[0]\n"
+written = { "unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+  { Read = "[]" },
+  { Read = "1\t0\tj/tests/goldens/g.txt\n" },
+  { Read = '{"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:1:1: k"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j"]}]}' },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
 ::notice::mutants: tests changed in [j], reaching the mutants of [j/other]
 ::notice::mutants: 1 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
-[case.files]
-"workspace.json" = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]'
-"diff.json" = "[]"
-"changed" = "1\t0\tj/tests/goldens/g.txt\n"
-"reach.json" = '{"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:1:1: k"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j"]}]}'
-"output" = ""
-[case.written]
-"unselected.txt" = "k/src/x.rs:1:1: k\n"
+written = { "unselected.txt" = "k/src/x.rs:1:1: k\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+  { Read = "[]" },
+  { Read = "1\t1\tCargo.lock\n" },
+  { Read = "" },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
 ::notice::mutants: the test harness or the mutants plan changed, so every one reruns
 ::notice::mutants: 2 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
-files = { "workspace.json" = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]', "diff.json" = "[]", "changed" = "1\t1\tCargo.lock\n", "reach.json" = "" }
 written = { "unselected.txt" = "" }
 
 [[case]]
@@ -193,46 +223,72 @@ err = "usage: ci timed "
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "" }, { Read = "" }, { Read = "" }, { Read = "" }, "Written", "Written"]
 code = 0
 out = """
 ::notice::mutants: tests changed in [], reaching the mutants of []
 ::notice::mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
-files = { "workspace.json" = "", "diff.json" = "", "changed" = "", "reach.json" = "" }
-written = { "unselected.txt" = "", "output" = "shards=[0]\n" }
+written = { "unselected.txt" = "" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "[]" }, { Read = "[]" }, { Read = "1 a.rs\n" }, { Read = "" }]
 code = 1
 err = "a numstat row is not added, deleted and path separated by tabs: 1 a.rs\n"
-files = { "workspace.json" = "[]", "diff.json" = "[]", "changed" = "1 a.rs\n", "reach.json" = "" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "{" }, { Read = "[]" }, { Read = "" }, { Read = "" }]
 code = 1
 err = "cannot read the mutants: "
-files = { "workspace.json" = "{", "diff.json" = "[]", "changed" = "", "reach.json" = "" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "[]" }, { Unreadable = "No such file or directory (os error 2)" }, { Read = "" }, { Read = "" }]
+code = 1
+err = "cannot read diff.json: No such file or directory"
+
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "[]" }, { Read = "[]" }, { Read = "" }, { Read = "" }, { Unwritable = "Read-only file system (os error 30)" }]
+code = 1
+err = "cannot write unselected.txt: Read-only file system"
+
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [{ Read = "[]" }, { Read = "[]" }, { Read = "" }, { Read = "" }, "Written", { Unwritable = "Read-only file system (os error 30)" }]
+code = 1
+err = "cannot write output: Read-only file system"
+
+# More than a shard's worth of mutants splits into as many shards as it takes, 120 to a shard.
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "unselected.txt", "output"]
+heard = [
+  { Read = '[{"name":"m.rs:0:1: m","file":"m.rs"},{"name":"m.rs:1:1: m","file":"m.rs"},{"name":"m.rs:2:1: m","file":"m.rs"},{"name":"m.rs:3:1: m","file":"m.rs"},{"name":"m.rs:4:1: m","file":"m.rs"},{"name":"m.rs:5:1: m","file":"m.rs"},{"name":"m.rs:6:1: m","file":"m.rs"},{"name":"m.rs:7:1: m","file":"m.rs"},{"name":"m.rs:8:1: m","file":"m.rs"},{"name":"m.rs:9:1: m","file":"m.rs"},{"name":"m.rs:10:1: m","file":"m.rs"},{"name":"m.rs:11:1: m","file":"m.rs"},{"name":"m.rs:12:1: m","file":"m.rs"},{"name":"m.rs:13:1: m","file":"m.rs"},{"name":"m.rs:14:1: m","file":"m.rs"},{"name":"m.rs:15:1: m","file":"m.rs"},{"name":"m.rs:16:1: m","file":"m.rs"},{"name":"m.rs:17:1: m","file":"m.rs"},{"name":"m.rs:18:1: m","file":"m.rs"},{"name":"m.rs:19:1: m","file":"m.rs"},{"name":"m.rs:20:1: m","file":"m.rs"},{"name":"m.rs:21:1: m","file":"m.rs"},{"name":"m.rs:22:1: m","file":"m.rs"},{"name":"m.rs:23:1: m","file":"m.rs"},{"name":"m.rs:24:1: m","file":"m.rs"},{"name":"m.rs:25:1: m","file":"m.rs"},{"name":"m.rs:26:1: m","file":"m.rs"},{"name":"m.rs:27:1: m","file":"m.rs"},{"name":"m.rs:28:1: m","file":"m.rs"},{"name":"m.rs:29:1: m","file":"m.rs"},{"name":"m.rs:30:1: m","file":"m.rs"},{"name":"m.rs:31:1: m","file":"m.rs"},{"name":"m.rs:32:1: m","file":"m.rs"},{"name":"m.rs:33:1: m","file":"m.rs"},{"name":"m.rs:34:1: m","file":"m.rs"},{"name":"m.rs:35:1: m","file":"m.rs"},{"name":"m.rs:36:1: m","file":"m.rs"},{"name":"m.rs:37:1: m","file":"m.rs"},{"name":"m.rs:38:1: m","file":"m.rs"},{"name":"m.rs:39:1: m","file":"m.rs"},{"name":"m.rs:40:1: m","file":"m.rs"},{"name":"m.rs:41:1: m","file":"m.rs"},{"name":"m.rs:42:1: m","file":"m.rs"},{"name":"m.rs:43:1: m","file":"m.rs"},{"name":"m.rs:44:1: m","file":"m.rs"},{"name":"m.rs:45:1: m","file":"m.rs"},{"name":"m.rs:46:1: m","file":"m.rs"},{"name":"m.rs:47:1: m","file":"m.rs"},{"name":"m.rs:48:1: m","file":"m.rs"},{"name":"m.rs:49:1: m","file":"m.rs"},{"name":"m.rs:50:1: m","file":"m.rs"},{"name":"m.rs:51:1: m","file":"m.rs"},{"name":"m.rs:52:1: m","file":"m.rs"},{"name":"m.rs:53:1: m","file":"m.rs"},{"name":"m.rs:54:1: m","file":"m.rs"},{"name":"m.rs:55:1: m","file":"m.rs"},{"name":"m.rs:56:1: m","file":"m.rs"},{"name":"m.rs:57:1: m","file":"m.rs"},{"name":"m.rs:58:1: m","file":"m.rs"},{"name":"m.rs:59:1: m","file":"m.rs"},{"name":"m.rs:60:1: m","file":"m.rs"},{"name":"m.rs:61:1: m","file":"m.rs"},{"name":"m.rs:62:1: m","file":"m.rs"},{"name":"m.rs:63:1: m","file":"m.rs"},{"name":"m.rs:64:1: m","file":"m.rs"},{"name":"m.rs:65:1: m","file":"m.rs"},{"name":"m.rs:66:1: m","file":"m.rs"},{"name":"m.rs:67:1: m","file":"m.rs"},{"name":"m.rs:68:1: m","file":"m.rs"},{"name":"m.rs:69:1: m","file":"m.rs"},{"name":"m.rs:70:1: m","file":"m.rs"},{"name":"m.rs:71:1: m","file":"m.rs"},{"name":"m.rs:72:1: m","file":"m.rs"},{"name":"m.rs:73:1: m","file":"m.rs"},{"name":"m.rs:74:1: m","file":"m.rs"},{"name":"m.rs:75:1: m","file":"m.rs"},{"name":"m.rs:76:1: m","file":"m.rs"},{"name":"m.rs:77:1: m","file":"m.rs"},{"name":"m.rs:78:1: m","file":"m.rs"},{"name":"m.rs:79:1: m","file":"m.rs"},{"name":"m.rs:80:1: m","file":"m.rs"},{"name":"m.rs:81:1: m","file":"m.rs"},{"name":"m.rs:82:1: m","file":"m.rs"},{"name":"m.rs:83:1: m","file":"m.rs"},{"name":"m.rs:84:1: m","file":"m.rs"},{"name":"m.rs:85:1: m","file":"m.rs"},{"name":"m.rs:86:1: m","file":"m.rs"},{"name":"m.rs:87:1: m","file":"m.rs"},{"name":"m.rs:88:1: m","file":"m.rs"},{"name":"m.rs:89:1: m","file":"m.rs"},{"name":"m.rs:90:1: m","file":"m.rs"},{"name":"m.rs:91:1: m","file":"m.rs"},{"name":"m.rs:92:1: m","file":"m.rs"},{"name":"m.rs:93:1: m","file":"m.rs"},{"name":"m.rs:94:1: m","file":"m.rs"},{"name":"m.rs:95:1: m","file":"m.rs"},{"name":"m.rs:96:1: m","file":"m.rs"},{"name":"m.rs:97:1: m","file":"m.rs"},{"name":"m.rs:98:1: m","file":"m.rs"},{"name":"m.rs:99:1: m","file":"m.rs"},{"name":"m.rs:100:1: m","file":"m.rs"},{"name":"m.rs:101:1: m","file":"m.rs"},{"name":"m.rs:102:1: m","file":"m.rs"},{"name":"m.rs:103:1: m","file":"m.rs"},{"name":"m.rs:104:1: m","file":"m.rs"},{"name":"m.rs:105:1: m","file":"m.rs"},{"name":"m.rs:106:1: m","file":"m.rs"},{"name":"m.rs:107:1: m","file":"m.rs"},{"name":"m.rs:108:1: m","file":"m.rs"},{"name":"m.rs:109:1: m","file":"m.rs"},{"name":"m.rs:110:1: m","file":"m.rs"},{"name":"m.rs:111:1: m","file":"m.rs"},{"name":"m.rs:112:1: m","file":"m.rs"},{"name":"m.rs:113:1: m","file":"m.rs"},{"name":"m.rs:114:1: m","file":"m.rs"},{"name":"m.rs:115:1: m","file":"m.rs"},{"name":"m.rs:116:1: m","file":"m.rs"},{"name":"m.rs:117:1: m","file":"m.rs"},{"name":"m.rs:118:1: m","file":"m.rs"},{"name":"m.rs:119:1: m","file":"m.rs"},{"name":"m.rs:120:1: m","file":"m.rs"},{"name":"m.rs:121:1: m","file":"m.rs"},{"name":"m.rs:122:1: m","file":"m.rs"},{"name":"m.rs:123:1: m","file":"m.rs"},{"name":"m.rs:124:1: m","file":"m.rs"},{"name":"m.rs:125:1: m","file":"m.rs"},{"name":"m.rs:126:1: m","file":"m.rs"},{"name":"m.rs:127:1: m","file":"m.rs"},{"name":"m.rs:128:1: m","file":"m.rs"},{"name":"m.rs:129:1: m","file":"m.rs"},{"name":"m.rs:130:1: m","file":"m.rs"},{"name":"m.rs:131:1: m","file":"m.rs"},{"name":"m.rs:132:1: m","file":"m.rs"},{"name":"m.rs:133:1: m","file":"m.rs"},{"name":"m.rs:134:1: m","file":"m.rs"},{"name":"m.rs:135:1: m","file":"m.rs"},{"name":"m.rs:136:1: m","file":"m.rs"},{"name":"m.rs:137:1: m","file":"m.rs"},{"name":"m.rs:138:1: m","file":"m.rs"},{"name":"m.rs:139:1: m","file":"m.rs"},{"name":"m.rs:140:1: m","file":"m.rs"},{"name":"m.rs:141:1: m","file":"m.rs"},{"name":"m.rs:142:1: m","file":"m.rs"},{"name":"m.rs:143:1: m","file":"m.rs"},{"name":"m.rs:144:1: m","file":"m.rs"},{"name":"m.rs:145:1: m","file":"m.rs"},{"name":"m.rs:146:1: m","file":"m.rs"},{"name":"m.rs:147:1: m","file":"m.rs"},{"name":"m.rs:148:1: m","file":"m.rs"},{"name":"m.rs:149:1: m","file":"m.rs"},{"name":"m.rs:150:1: m","file":"m.rs"},{"name":"m.rs:151:1: m","file":"m.rs"},{"name":"m.rs:152:1: m","file":"m.rs"},{"name":"m.rs:153:1: m","file":"m.rs"},{"name":"m.rs:154:1: m","file":"m.rs"},{"name":"m.rs:155:1: m","file":"m.rs"},{"name":"m.rs:156:1: m","file":"m.rs"},{"name":"m.rs:157:1: m","file":"m.rs"},{"name":"m.rs:158:1: m","file":"m.rs"},{"name":"m.rs:159:1: m","file":"m.rs"},{"name":"m.rs:160:1: m","file":"m.rs"},{"name":"m.rs:161:1: m","file":"m.rs"},{"name":"m.rs:162:1: m","file":"m.rs"},{"name":"m.rs:163:1: m","file":"m.rs"},{"name":"m.rs:164:1: m","file":"m.rs"},{"name":"m.rs:165:1: m","file":"m.rs"},{"name":"m.rs:166:1: m","file":"m.rs"},{"name":"m.rs:167:1: m","file":"m.rs"},{"name":"m.rs:168:1: m","file":"m.rs"},{"name":"m.rs:169:1: m","file":"m.rs"},{"name":"m.rs:170:1: m","file":"m.rs"},{"name":"m.rs:171:1: m","file":"m.rs"},{"name":"m.rs:172:1: m","file":"m.rs"},{"name":"m.rs:173:1: m","file":"m.rs"},{"name":"m.rs:174:1: m","file":"m.rs"},{"name":"m.rs:175:1: m","file":"m.rs"},{"name":"m.rs:176:1: m","file":"m.rs"},{"name":"m.rs:177:1: m","file":"m.rs"},{"name":"m.rs:178:1: m","file":"m.rs"},{"name":"m.rs:179:1: m","file":"m.rs"},{"name":"m.rs:180:1: m","file":"m.rs"},{"name":"m.rs:181:1: m","file":"m.rs"},{"name":"m.rs:182:1: m","file":"m.rs"},{"name":"m.rs:183:1: m","file":"m.rs"},{"name":"m.rs:184:1: m","file":"m.rs"},{"name":"m.rs:185:1: m","file":"m.rs"},{"name":"m.rs:186:1: m","file":"m.rs"},{"name":"m.rs:187:1: m","file":"m.rs"},{"name":"m.rs:188:1: m","file":"m.rs"},{"name":"m.rs:189:1: m","file":"m.rs"},{"name":"m.rs:190:1: m","file":"m.rs"},{"name":"m.rs:191:1: m","file":"m.rs"},{"name":"m.rs:192:1: m","file":"m.rs"},{"name":"m.rs:193:1: m","file":"m.rs"},{"name":"m.rs:194:1: m","file":"m.rs"},{"name":"m.rs:195:1: m","file":"m.rs"},{"name":"m.rs:196:1: m","file":"m.rs"},{"name":"m.rs:197:1: m","file":"m.rs"},{"name":"m.rs:198:1: m","file":"m.rs"},{"name":"m.rs:199:1: m","file":"m.rs"},{"name":"m.rs:200:1: m","file":"m.rs"},{"name":"m.rs:201:1: m","file":"m.rs"},{"name":"m.rs:202:1: m","file":"m.rs"},{"name":"m.rs:203:1: m","file":"m.rs"},{"name":"m.rs:204:1: m","file":"m.rs"},{"name":"m.rs:205:1: m","file":"m.rs"},{"name":"m.rs:206:1: m","file":"m.rs"},{"name":"m.rs:207:1: m","file":"m.rs"},{"name":"m.rs:208:1: m","file":"m.rs"},{"name":"m.rs:209:1: m","file":"m.rs"},{"name":"m.rs:210:1: m","file":"m.rs"},{"name":"m.rs:211:1: m","file":"m.rs"},{"name":"m.rs:212:1: m","file":"m.rs"},{"name":"m.rs:213:1: m","file":"m.rs"},{"name":"m.rs:214:1: m","file":"m.rs"},{"name":"m.rs:215:1: m","file":"m.rs"},{"name":"m.rs:216:1: m","file":"m.rs"},{"name":"m.rs:217:1: m","file":"m.rs"},{"name":"m.rs:218:1: m","file":"m.rs"},{"name":"m.rs:219:1: m","file":"m.rs"},{"name":"m.rs:220:1: m","file":"m.rs"},{"name":"m.rs:221:1: m","file":"m.rs"},{"name":"m.rs:222:1: m","file":"m.rs"},{"name":"m.rs:223:1: m","file":"m.rs"},{"name":"m.rs:224:1: m","file":"m.rs"},{"name":"m.rs:225:1: m","file":"m.rs"},{"name":"m.rs:226:1: m","file":"m.rs"},{"name":"m.rs:227:1: m","file":"m.rs"},{"name":"m.rs:228:1: m","file":"m.rs"},{"name":"m.rs:229:1: m","file":"m.rs"},{"name":"m.rs:230:1: m","file":"m.rs"},{"name":"m.rs:231:1: m","file":"m.rs"},{"name":"m.rs:232:1: m","file":"m.rs"},{"name":"m.rs:233:1: m","file":"m.rs"},{"name":"m.rs:234:1: m","file":"m.rs"},{"name":"m.rs:235:1: m","file":"m.rs"},{"name":"m.rs:236:1: m","file":"m.rs"},{"name":"m.rs:237:1: m","file":"m.rs"},{"name":"m.rs:238:1: m","file":"m.rs"},{"name":"m.rs:239:1: m","file":"m.rs"},{"name":"m.rs:240:1: m","file":"m.rs"}]' },
+  { Read = "" },
+  { Read = "1\t1\tCargo.lock\n" },
+  { Read = "" },
+  "Written",
+  "Written",
+]
 code = 0
 out = """
-::notice::mutants: tests changed in [], reaching the mutants of []
-::notice::mutants: 241 of 241 selected, 241 in the diff, the rest carried forward as killed; in 3 shards
+::notice::mutants: the test harness or the mutants plan changed, so every one reruns
+::notice::mutants: 241 of 241 selected, 0 in the diff, the rest carried forward as killed; in 3 shards
 """
-files = { "workspace.json" = '[{"name":"m.rs:0:1: m","file":"m.rs"},{"name":"m.rs:1:1: m","file":"m.rs"},{"name":"m.rs:2:1: m","file":"m.rs"},{"name":"m.rs:3:1: m","file":"m.rs"},{"name":"m.rs:4:1: m","file":"m.rs"},{"name":"m.rs:5:1: m","file":"m.rs"},{"name":"m.rs:6:1: m","file":"m.rs"},{"name":"m.rs:7:1: m","file":"m.rs"},{"name":"m.rs:8:1: m","file":"m.rs"},{"name":"m.rs:9:1: m","file":"m.rs"},{"name":"m.rs:10:1: m","file":"m.rs"},{"name":"m.rs:11:1: m","file":"m.rs"},{"name":"m.rs:12:1: m","file":"m.rs"},{"name":"m.rs:13:1: m","file":"m.rs"},{"name":"m.rs:14:1: m","file":"m.rs"},{"name":"m.rs:15:1: m","file":"m.rs"},{"name":"m.rs:16:1: m","file":"m.rs"},{"name":"m.rs:17:1: m","file":"m.rs"},{"name":"m.rs:18:1: m","file":"m.rs"},{"name":"m.rs:19:1: m","file":"m.rs"},{"name":"m.rs:20:1: m","file":"m.rs"},{"name":"m.rs:21:1: m","file":"m.rs"},{"name":"m.rs:22:1: m","file":"m.rs"},{"name":"m.rs:23:1: m","file":"m.rs"},{"name":"m.rs:24:1: m","file":"m.rs"},{"name":"m.rs:25:1: m","file":"m.rs"},{"name":"m.rs:26:1: m","file":"m.rs"},{"name":"m.rs:27:1: m","file":"m.rs"},{"name":"m.rs:28:1: m","file":"m.rs"},{"name":"m.rs:29:1: m","file":"m.rs"},{"name":"m.rs:30:1: m","file":"m.rs"},{"name":"m.rs:31:1: m","file":"m.rs"},{"name":"m.rs:32:1: m","file":"m.rs"},{"name":"m.rs:33:1: m","file":"m.rs"},{"name":"m.rs:34:1: m","file":"m.rs"},{"name":"m.rs:35:1: m","file":"m.rs"},{"name":"m.rs:36:1: m","file":"m.rs"},{"name":"m.rs:37:1: m","file":"m.rs"},{"name":"m.rs:38:1: m","file":"m.rs"},{"name":"m.rs:39:1: m","file":"m.rs"},{"name":"m.rs:40:1: m","file":"m.rs"},{"name":"m.rs:41:1: m","file":"m.rs"},{"name":"m.rs:42:1: m","file":"m.rs"},{"name":"m.rs:43:1: m","file":"m.rs"},{"name":"m.rs:44:1: m","file":"m.rs"},{"name":"m.rs:45:1: m","file":"m.rs"},{"name":"m.rs:46:1: m","file":"m.rs"},{"name":"m.rs:47:1: m","file":"m.rs"},{"name":"m.rs:48:1: m","file":"m.rs"},{"name":"m.rs:49:1: m","file":"m.rs"},{"name":"m.rs:50:1: m","file":"m.rs"},{"name":"m.rs:51:1: m","file":"m.rs"},{"name":"m.rs:52:1: m","file":"m.rs"},{"name":"m.rs:53:1: m","file":"m.rs"},{"name":"m.rs:54:1: m","file":"m.rs"},{"name":"m.rs:55:1: m","file":"m.rs"},{"name":"m.rs:56:1: m","file":"m.rs"},{"name":"m.rs:57:1: m","file":"m.rs"},{"name":"m.rs:58:1: m","file":"m.rs"},{"name":"m.rs:59:1: m","file":"m.rs"},{"name":"m.rs:60:1: m","file":"m.rs"},{"name":"m.rs:61:1: m","file":"m.rs"},{"name":"m.rs:62:1: m","file":"m.rs"},{"name":"m.rs:63:1: m","file":"m.rs"},{"name":"m.rs:64:1: m","file":"m.rs"},{"name":"m.rs:65:1: m","file":"m.rs"},{"name":"m.rs:66:1: m","file":"m.rs"},{"name":"m.rs:67:1: m","file":"m.rs"},{"name":"m.rs:68:1: m","file":"m.rs"},{"name":"m.rs:69:1: m","file":"m.rs"},{"name":"m.rs:70:1: m","file":"m.rs"},{"name":"m.rs:71:1: m","file":"m.rs"},{"name":"m.rs:72:1: m","file":"m.rs"},{"name":"m.rs:73:1: m","file":"m.rs"},{"name":"m.rs:74:1: m","file":"m.rs"},{"name":"m.rs:75:1: m","file":"m.rs"},{"name":"m.rs:76:1: m","file":"m.rs"},{"name":"m.rs:77:1: m","file":"m.rs"},{"name":"m.rs:78:1: m","file":"m.rs"},{"name":"m.rs:79:1: m","file":"m.rs"},{"name":"m.rs:80:1: m","file":"m.rs"},{"name":"m.rs:81:1: m","file":"m.rs"},{"name":"m.rs:82:1: m","file":"m.rs"},{"name":"m.rs:83:1: m","file":"m.rs"},{"name":"m.rs:84:1: m","file":"m.rs"},{"name":"m.rs:85:1: m","file":"m.rs"},{"name":"m.rs:86:1: m","file":"m.rs"},{"name":"m.rs:87:1: m","file":"m.rs"},{"name":"m.rs:88:1: m","file":"m.rs"},{"name":"m.rs:89:1: m","file":"m.rs"},{"name":"m.rs:90:1: m","file":"m.rs"},{"name":"m.rs:91:1: m","file":"m.rs"},{"name":"m.rs:92:1: m","file":"m.rs"},{"name":"m.rs:93:1: m","file":"m.rs"},{"name":"m.rs:94:1: m","file":"m.rs"},{"name":"m.rs:95:1: m","file":"m.rs"},{"name":"m.rs:96:1: m","file":"m.rs"},{"name":"m.rs:97:1: m","file":"m.rs"},{"name":"m.rs:98:1: m","file":"m.rs"},{"name":"m.rs:99:1: m","file":"m.rs"},{"name":"m.rs:100:1: m","file":"m.rs"},{"name":"m.rs:101:1: m","file":"m.rs"},{"name":"m.rs:102:1: m","file":"m.rs"},{"name":"m.rs:103:1: m","file":"m.rs"},{"name":"m.rs:104:1: m","file":"m.rs"},{"name":"m.rs:105:1: m","file":"m.rs"},{"name":"m.rs:106:1: m","file":"m.rs"},{"name":"m.rs:107:1: m","file":"m.rs"},{"name":"m.rs:108:1: m","file":"m.rs"},{"name":"m.rs:109:1: m","file":"m.rs"},{"name":"m.rs:110:1: m","file":"m.rs"},{"name":"m.rs:111:1: m","file":"m.rs"},{"name":"m.rs:112:1: m","file":"m.rs"},{"name":"m.rs:113:1: m","file":"m.rs"},{"name":"m.rs:114:1: m","file":"m.rs"},{"name":"m.rs:115:1: m","file":"m.rs"},{"name":"m.rs:116:1: m","file":"m.rs"},{"name":"m.rs:117:1: m","file":"m.rs"},{"name":"m.rs:118:1: m","file":"m.rs"},{"name":"m.rs:119:1: m","file":"m.rs"},{"name":"m.rs:120:1: m","file":"m.rs"},{"name":"m.rs:121:1: m","file":"m.rs"},{"name":"m.rs:122:1: m","file":"m.rs"},{"name":"m.rs:123:1: m","file":"m.rs"},{"name":"m.rs:124:1: m","file":"m.rs"},{"name":"m.rs:125:1: m","file":"m.rs"},{"name":"m.rs:126:1: m","file":"m.rs"},{"name":"m.rs:127:1: m","file":"m.rs"},{"name":"m.rs:128:1: m","file":"m.rs"},{"name":"m.rs:129:1: m","file":"m.rs"},{"name":"m.rs:130:1: m","file":"m.rs"},{"name":"m.rs:131:1: m","file":"m.rs"},{"name":"m.rs:132:1: m","file":"m.rs"},{"name":"m.rs:133:1: m","file":"m.rs"},{"name":"m.rs:134:1: m","file":"m.rs"},{"name":"m.rs:135:1: m","file":"m.rs"},{"name":"m.rs:136:1: m","file":"m.rs"},{"name":"m.rs:137:1: m","file":"m.rs"},{"name":"m.rs:138:1: m","file":"m.rs"},{"name":"m.rs:139:1: m","file":"m.rs"},{"name":"m.rs:140:1: m","file":"m.rs"},{"name":"m.rs:141:1: m","file":"m.rs"},{"name":"m.rs:142:1: m","file":"m.rs"},{"name":"m.rs:143:1: m","file":"m.rs"},{"name":"m.rs:144:1: m","file":"m.rs"},{"name":"m.rs:145:1: m","file":"m.rs"},{"name":"m.rs:146:1: m","file":"m.rs"},{"name":"m.rs:147:1: m","file":"m.rs"},{"name":"m.rs:148:1: m","file":"m.rs"},{"name":"m.rs:149:1: m","file":"m.rs"},{"name":"m.rs:150:1: m","file":"m.rs"},{"name":"m.rs:151:1: m","file":"m.rs"},{"name":"m.rs:152:1: m","file":"m.rs"},{"name":"m.rs:153:1: m","file":"m.rs"},{"name":"m.rs:154:1: m","file":"m.rs"},{"name":"m.rs:155:1: m","file":"m.rs"},{"name":"m.rs:156:1: m","file":"m.rs"},{"name":"m.rs:157:1: m","file":"m.rs"},{"name":"m.rs:158:1: m","file":"m.rs"},{"name":"m.rs:159:1: m","file":"m.rs"},{"name":"m.rs:160:1: m","file":"m.rs"},{"name":"m.rs:161:1: m","file":"m.rs"},{"name":"m.rs:162:1: m","file":"m.rs"},{"name":"m.rs:163:1: m","file":"m.rs"},{"name":"m.rs:164:1: m","file":"m.rs"},{"name":"m.rs:165:1: m","file":"m.rs"},{"name":"m.rs:166:1: m","file":"m.rs"},{"name":"m.rs:167:1: m","file":"m.rs"},{"name":"m.rs:168:1: m","file":"m.rs"},{"name":"m.rs:169:1: m","file":"m.rs"},{"name":"m.rs:170:1: m","file":"m.rs"},{"name":"m.rs:171:1: m","file":"m.rs"},{"name":"m.rs:172:1: m","file":"m.rs"},{"name":"m.rs:173:1: m","file":"m.rs"},{"name":"m.rs:174:1: m","file":"m.rs"},{"name":"m.rs:175:1: m","file":"m.rs"},{"name":"m.rs:176:1: m","file":"m.rs"},{"name":"m.rs:177:1: m","file":"m.rs"},{"name":"m.rs:178:1: m","file":"m.rs"},{"name":"m.rs:179:1: m","file":"m.rs"},{"name":"m.rs:180:1: m","file":"m.rs"},{"name":"m.rs:181:1: m","file":"m.rs"},{"name":"m.rs:182:1: m","file":"m.rs"},{"name":"m.rs:183:1: m","file":"m.rs"},{"name":"m.rs:184:1: m","file":"m.rs"},{"name":"m.rs:185:1: m","file":"m.rs"},{"name":"m.rs:186:1: m","file":"m.rs"},{"name":"m.rs:187:1: m","file":"m.rs"},{"name":"m.rs:188:1: m","file":"m.rs"},{"name":"m.rs:189:1: m","file":"m.rs"},{"name":"m.rs:190:1: m","file":"m.rs"},{"name":"m.rs:191:1: m","file":"m.rs"},{"name":"m.rs:192:1: m","file":"m.rs"},{"name":"m.rs:193:1: m","file":"m.rs"},{"name":"m.rs:194:1: m","file":"m.rs"},{"name":"m.rs:195:1: m","file":"m.rs"},{"name":"m.rs:196:1: m","file":"m.rs"},{"name":"m.rs:197:1: m","file":"m.rs"},{"name":"m.rs:198:1: m","file":"m.rs"},{"name":"m.rs:199:1: m","file":"m.rs"},{"name":"m.rs:200:1: m","file":"m.rs"},{"name":"m.rs:201:1: m","file":"m.rs"},{"name":"m.rs:202:1: m","file":"m.rs"},{"name":"m.rs:203:1: m","file":"m.rs"},{"name":"m.rs:204:1: m","file":"m.rs"},{"name":"m.rs:205:1: m","file":"m.rs"},{"name":"m.rs:206:1: m","file":"m.rs"},{"name":"m.rs:207:1: m","file":"m.rs"},{"name":"m.rs:208:1: m","file":"m.rs"},{"name":"m.rs:209:1: m","file":"m.rs"},{"name":"m.rs:210:1: m","file":"m.rs"},{"name":"m.rs:211:1: m","file":"m.rs"},{"name":"m.rs:212:1: m","file":"m.rs"},{"name":"m.rs:213:1: m","file":"m.rs"},{"name":"m.rs:214:1: m","file":"m.rs"},{"name":"m.rs:215:1: m","file":"m.rs"},{"name":"m.rs:216:1: m","file":"m.rs"},{"name":"m.rs:217:1: m","file":"m.rs"},{"name":"m.rs:218:1: m","file":"m.rs"},{"name":"m.rs:219:1: m","file":"m.rs"},{"name":"m.rs:220:1: m","file":"m.rs"},{"name":"m.rs:221:1: m","file":"m.rs"},{"name":"m.rs:222:1: m","file":"m.rs"},{"name":"m.rs:223:1: m","file":"m.rs"},{"name":"m.rs:224:1: m","file":"m.rs"},{"name":"m.rs:225:1: m","file":"m.rs"},{"name":"m.rs:226:1: m","file":"m.rs"},{"name":"m.rs:227:1: m","file":"m.rs"},{"name":"m.rs:228:1: m","file":"m.rs"},{"name":"m.rs:229:1: m","file":"m.rs"},{"name":"m.rs:230:1: m","file":"m.rs"},{"name":"m.rs:231:1: m","file":"m.rs"},{"name":"m.rs:232:1: m","file":"m.rs"},{"name":"m.rs:233:1: m","file":"m.rs"},{"name":"m.rs:234:1: m","file":"m.rs"},{"name":"m.rs:235:1: m","file":"m.rs"},{"name":"m.rs:236:1: m","file":"m.rs"},{"name":"m.rs:237:1: m","file":"m.rs"},{"name":"m.rs:238:1: m","file":"m.rs"},{"name":"m.rs:239:1: m","file":"m.rs"},{"name":"m.rs:240:1: m","file":"m.rs"}]', "diff.json" = '[{"name":"m.rs:0:1: m","file":"m.rs"},{"name":"m.rs:1:1: m","file":"m.rs"},{"name":"m.rs:2:1: m","file":"m.rs"},{"name":"m.rs:3:1: m","file":"m.rs"},{"name":"m.rs:4:1: m","file":"m.rs"},{"name":"m.rs:5:1: m","file":"m.rs"},{"name":"m.rs:6:1: m","file":"m.rs"},{"name":"m.rs:7:1: m","file":"m.rs"},{"name":"m.rs:8:1: m","file":"m.rs"},{"name":"m.rs:9:1: m","file":"m.rs"},{"name":"m.rs:10:1: m","file":"m.rs"},{"name":"m.rs:11:1: m","file":"m.rs"},{"name":"m.rs:12:1: m","file":"m.rs"},{"name":"m.rs:13:1: m","file":"m.rs"},{"name":"m.rs:14:1: m","file":"m.rs"},{"name":"m.rs:15:1: m","file":"m.rs"},{"name":"m.rs:16:1: m","file":"m.rs"},{"name":"m.rs:17:1: m","file":"m.rs"},{"name":"m.rs:18:1: m","file":"m.rs"},{"name":"m.rs:19:1: m","file":"m.rs"},{"name":"m.rs:20:1: m","file":"m.rs"},{"name":"m.rs:21:1: m","file":"m.rs"},{"name":"m.rs:22:1: m","file":"m.rs"},{"name":"m.rs:23:1: m","file":"m.rs"},{"name":"m.rs:24:1: m","file":"m.rs"},{"name":"m.rs:25:1: m","file":"m.rs"},{"name":"m.rs:26:1: m","file":"m.rs"},{"name":"m.rs:27:1: m","file":"m.rs"},{"name":"m.rs:28:1: m","file":"m.rs"},{"name":"m.rs:29:1: m","file":"m.rs"},{"name":"m.rs:30:1: m","file":"m.rs"},{"name":"m.rs:31:1: m","file":"m.rs"},{"name":"m.rs:32:1: m","file":"m.rs"},{"name":"m.rs:33:1: m","file":"m.rs"},{"name":"m.rs:34:1: m","file":"m.rs"},{"name":"m.rs:35:1: m","file":"m.rs"},{"name":"m.rs:36:1: m","file":"m.rs"},{"name":"m.rs:37:1: m","file":"m.rs"},{"name":"m.rs:38:1: m","file":"m.rs"},{"name":"m.rs:39:1: m","file":"m.rs"},{"name":"m.rs:40:1: m","file":"m.rs"},{"name":"m.rs:41:1: m","file":"m.rs"},{"name":"m.rs:42:1: m","file":"m.rs"},{"name":"m.rs:43:1: m","file":"m.rs"},{"name":"m.rs:44:1: m","file":"m.rs"},{"name":"m.rs:45:1: m","file":"m.rs"},{"name":"m.rs:46:1: m","file":"m.rs"},{"name":"m.rs:47:1: m","file":"m.rs"},{"name":"m.rs:48:1: m","file":"m.rs"},{"name":"m.rs:49:1: m","file":"m.rs"},{"name":"m.rs:50:1: m","file":"m.rs"},{"name":"m.rs:51:1: m","file":"m.rs"},{"name":"m.rs:52:1: m","file":"m.rs"},{"name":"m.rs:53:1: m","file":"m.rs"},{"name":"m.rs:54:1: m","file":"m.rs"},{"name":"m.rs:55:1: m","file":"m.rs"},{"name":"m.rs:56:1: m","file":"m.rs"},{"name":"m.rs:57:1: m","file":"m.rs"},{"name":"m.rs:58:1: m","file":"m.rs"},{"name":"m.rs:59:1: m","file":"m.rs"},{"name":"m.rs:60:1: m","file":"m.rs"},{"name":"m.rs:61:1: m","file":"m.rs"},{"name":"m.rs:62:1: m","file":"m.rs"},{"name":"m.rs:63:1: m","file":"m.rs"},{"name":"m.rs:64:1: m","file":"m.rs"},{"name":"m.rs:65:1: m","file":"m.rs"},{"name":"m.rs:66:1: m","file":"m.rs"},{"name":"m.rs:67:1: m","file":"m.rs"},{"name":"m.rs:68:1: m","file":"m.rs"},{"name":"m.rs:69:1: m","file":"m.rs"},{"name":"m.rs:70:1: m","file":"m.rs"},{"name":"m.rs:71:1: m","file":"m.rs"},{"name":"m.rs:72:1: m","file":"m.rs"},{"name":"m.rs:73:1: m","file":"m.rs"},{"name":"m.rs:74:1: m","file":"m.rs"},{"name":"m.rs:75:1: m","file":"m.rs"},{"name":"m.rs:76:1: m","file":"m.rs"},{"name":"m.rs:77:1: m","file":"m.rs"},{"name":"m.rs:78:1: m","file":"m.rs"},{"name":"m.rs:79:1: m","file":"m.rs"},{"name":"m.rs:80:1: m","file":"m.rs"},{"name":"m.rs:81:1: m","file":"m.rs"},{"name":"m.rs:82:1: m","file":"m.rs"},{"name":"m.rs:83:1: m","file":"m.rs"},{"name":"m.rs:84:1: m","file":"m.rs"},{"name":"m.rs:85:1: m","file":"m.rs"},{"name":"m.rs:86:1: m","file":"m.rs"},{"name":"m.rs:87:1: m","file":"m.rs"},{"name":"m.rs:88:1: m","file":"m.rs"},{"name":"m.rs:89:1: m","file":"m.rs"},{"name":"m.rs:90:1: m","file":"m.rs"},{"name":"m.rs:91:1: m","file":"m.rs"},{"name":"m.rs:92:1: m","file":"m.rs"},{"name":"m.rs:93:1: m","file":"m.rs"},{"name":"m.rs:94:1: m","file":"m.rs"},{"name":"m.rs:95:1: m","file":"m.rs"},{"name":"m.rs:96:1: m","file":"m.rs"},{"name":"m.rs:97:1: m","file":"m.rs"},{"name":"m.rs:98:1: m","file":"m.rs"},{"name":"m.rs:99:1: m","file":"m.rs"},{"name":"m.rs:100:1: m","file":"m.rs"},{"name":"m.rs:101:1: m","file":"m.rs"},{"name":"m.rs:102:1: m","file":"m.rs"},{"name":"m.rs:103:1: m","file":"m.rs"},{"name":"m.rs:104:1: m","file":"m.rs"},{"name":"m.rs:105:1: m","file":"m.rs"},{"name":"m.rs:106:1: m","file":"m.rs"},{"name":"m.rs:107:1: m","file":"m.rs"},{"name":"m.rs:108:1: m","file":"m.rs"},{"name":"m.rs:109:1: m","file":"m.rs"},{"name":"m.rs:110:1: m","file":"m.rs"},{"name":"m.rs:111:1: m","file":"m.rs"},{"name":"m.rs:112:1: m","file":"m.rs"},{"name":"m.rs:113:1: m","file":"m.rs"},{"name":"m.rs:114:1: m","file":"m.rs"},{"name":"m.rs:115:1: m","file":"m.rs"},{"name":"m.rs:116:1: m","file":"m.rs"},{"name":"m.rs:117:1: m","file":"m.rs"},{"name":"m.rs:118:1: m","file":"m.rs"},{"name":"m.rs:119:1: m","file":"m.rs"},{"name":"m.rs:120:1: m","file":"m.rs"},{"name":"m.rs:121:1: m","file":"m.rs"},{"name":"m.rs:122:1: m","file":"m.rs"},{"name":"m.rs:123:1: m","file":"m.rs"},{"name":"m.rs:124:1: m","file":"m.rs"},{"name":"m.rs:125:1: m","file":"m.rs"},{"name":"m.rs:126:1: m","file":"m.rs"},{"name":"m.rs:127:1: m","file":"m.rs"},{"name":"m.rs:128:1: m","file":"m.rs"},{"name":"m.rs:129:1: m","file":"m.rs"},{"name":"m.rs:130:1: m","file":"m.rs"},{"name":"m.rs:131:1: m","file":"m.rs"},{"name":"m.rs:132:1: m","file":"m.rs"},{"name":"m.rs:133:1: m","file":"m.rs"},{"name":"m.rs:134:1: m","file":"m.rs"},{"name":"m.rs:135:1: m","file":"m.rs"},{"name":"m.rs:136:1: m","file":"m.rs"},{"name":"m.rs:137:1: m","file":"m.rs"},{"name":"m.rs:138:1: m","file":"m.rs"},{"name":"m.rs:139:1: m","file":"m.rs"},{"name":"m.rs:140:1: m","file":"m.rs"},{"name":"m.rs:141:1: m","file":"m.rs"},{"name":"m.rs:142:1: m","file":"m.rs"},{"name":"m.rs:143:1: m","file":"m.rs"},{"name":"m.rs:144:1: m","file":"m.rs"},{"name":"m.rs:145:1: m","file":"m.rs"},{"name":"m.rs:146:1: m","file":"m.rs"},{"name":"m.rs:147:1: m","file":"m.rs"},{"name":"m.rs:148:1: m","file":"m.rs"},{"name":"m.rs:149:1: m","file":"m.rs"},{"name":"m.rs:150:1: m","file":"m.rs"},{"name":"m.rs:151:1: m","file":"m.rs"},{"name":"m.rs:152:1: m","file":"m.rs"},{"name":"m.rs:153:1: m","file":"m.rs"},{"name":"m.rs:154:1: m","file":"m.rs"},{"name":"m.rs:155:1: m","file":"m.rs"},{"name":"m.rs:156:1: m","file":"m.rs"},{"name":"m.rs:157:1: m","file":"m.rs"},{"name":"m.rs:158:1: m","file":"m.rs"},{"name":"m.rs:159:1: m","file":"m.rs"},{"name":"m.rs:160:1: m","file":"m.rs"},{"name":"m.rs:161:1: m","file":"m.rs"},{"name":"m.rs:162:1: m","file":"m.rs"},{"name":"m.rs:163:1: m","file":"m.rs"},{"name":"m.rs:164:1: m","file":"m.rs"},{"name":"m.rs:165:1: m","file":"m.rs"},{"name":"m.rs:166:1: m","file":"m.rs"},{"name":"m.rs:167:1: m","file":"m.rs"},{"name":"m.rs:168:1: m","file":"m.rs"},{"name":"m.rs:169:1: m","file":"m.rs"},{"name":"m.rs:170:1: m","file":"m.rs"},{"name":"m.rs:171:1: m","file":"m.rs"},{"name":"m.rs:172:1: m","file":"m.rs"},{"name":"m.rs:173:1: m","file":"m.rs"},{"name":"m.rs:174:1: m","file":"m.rs"},{"name":"m.rs:175:1: m","file":"m.rs"},{"name":"m.rs:176:1: m","file":"m.rs"},{"name":"m.rs:177:1: m","file":"m.rs"},{"name":"m.rs:178:1: m","file":"m.rs"},{"name":"m.rs:179:1: m","file":"m.rs"},{"name":"m.rs:180:1: m","file":"m.rs"},{"name":"m.rs:181:1: m","file":"m.rs"},{"name":"m.rs:182:1: m","file":"m.rs"},{"name":"m.rs:183:1: m","file":"m.rs"},{"name":"m.rs:184:1: m","file":"m.rs"},{"name":"m.rs:185:1: m","file":"m.rs"},{"name":"m.rs:186:1: m","file":"m.rs"},{"name":"m.rs:187:1: m","file":"m.rs"},{"name":"m.rs:188:1: m","file":"m.rs"},{"name":"m.rs:189:1: m","file":"m.rs"},{"name":"m.rs:190:1: m","file":"m.rs"},{"name":"m.rs:191:1: m","file":"m.rs"},{"name":"m.rs:192:1: m","file":"m.rs"},{"name":"m.rs:193:1: m","file":"m.rs"},{"name":"m.rs:194:1: m","file":"m.rs"},{"name":"m.rs:195:1: m","file":"m.rs"},{"name":"m.rs:196:1: m","file":"m.rs"},{"name":"m.rs:197:1: m","file":"m.rs"},{"name":"m.rs:198:1: m","file":"m.rs"},{"name":"m.rs:199:1: m","file":"m.rs"},{"name":"m.rs:200:1: m","file":"m.rs"},{"name":"m.rs:201:1: m","file":"m.rs"},{"name":"m.rs:202:1: m","file":"m.rs"},{"name":"m.rs:203:1: m","file":"m.rs"},{"name":"m.rs:204:1: m","file":"m.rs"},{"name":"m.rs:205:1: m","file":"m.rs"},{"name":"m.rs:206:1: m","file":"m.rs"},{"name":"m.rs:207:1: m","file":"m.rs"},{"name":"m.rs:208:1: m","file":"m.rs"},{"name":"m.rs:209:1: m","file":"m.rs"},{"name":"m.rs:210:1: m","file":"m.rs"},{"name":"m.rs:211:1: m","file":"m.rs"},{"name":"m.rs:212:1: m","file":"m.rs"},{"name":"m.rs:213:1: m","file":"m.rs"},{"name":"m.rs:214:1: m","file":"m.rs"},{"name":"m.rs:215:1: m","file":"m.rs"},{"name":"m.rs:216:1: m","file":"m.rs"},{"name":"m.rs:217:1: m","file":"m.rs"},{"name":"m.rs:218:1: m","file":"m.rs"},{"name":"m.rs:219:1: m","file":"m.rs"},{"name":"m.rs:220:1: m","file":"m.rs"},{"name":"m.rs:221:1: m","file":"m.rs"},{"name":"m.rs:222:1: m","file":"m.rs"},{"name":"m.rs:223:1: m","file":"m.rs"},{"name":"m.rs:224:1: m","file":"m.rs"},{"name":"m.rs:225:1: m","file":"m.rs"},{"name":"m.rs:226:1: m","file":"m.rs"},{"name":"m.rs:227:1: m","file":"m.rs"},{"name":"m.rs:228:1: m","file":"m.rs"},{"name":"m.rs:229:1: m","file":"m.rs"},{"name":"m.rs:230:1: m","file":"m.rs"},{"name":"m.rs:231:1: m","file":"m.rs"},{"name":"m.rs:232:1: m","file":"m.rs"},{"name":"m.rs:233:1: m","file":"m.rs"},{"name":"m.rs:234:1: m","file":"m.rs"},{"name":"m.rs:235:1: m","file":"m.rs"},{"name":"m.rs:236:1: m","file":"m.rs"},{"name":"m.rs:237:1: m","file":"m.rs"},{"name":"m.rs:238:1: m","file":"m.rs"},{"name":"m.rs:239:1: m","file":"m.rs"},{"name":"m.rs:240:1: m","file":"m.rs"}]', "changed" = "", "reach.json" = "" }
-written = { "output" = "shards=[0,1,2]\n" }
+appended = { "output" = "shards=[0,1,2]\n" }
 
-# The kill matrix: m1 is caught by the golden test and two twins, so all three are redundant; m2 by
-# a test no golden test notices; m3 times out with no named test failing, m4 is missed and m5 is
-# unviable. A test that fails before any binary is named is nobody's kill. The shard is read twice,
-# as one mutant in two shards' logs would be.
+# The kill matrix reads each shard's outcomes, then each outcome's log, then writes its report: m1 is
+# caught by the golden test and two twins, so all three are redundant; m2 by a test no golden test
+# notices; m3 times out with no named test failing, m4 is missed and m5 is unviable. A test that fails
+# before any binary is named is nobody's kill. The shard is read twice, as one mutant in two shards'
+# logs would be.
 [[case]]
 arguments = ["kill-matrix", "report.json", ".", "."]
-code = 0
-out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 5 tests, 1 golden: 1 tautological, 3 in 1 redundant groups, 1 pinning\n"
-[case.files]
-"outcomes.json" = '''
+heard = [
+  { Read = '''
 {
   "outcomes": [
     { "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log", "diff_path": null },
@@ -244,8 +300,8 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
   ],
   "total_mutants": 5
 }
-'''
-"baseline.log" = '''
+''' },
+  { Read = '''
 test orphan ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 
@@ -259,8 +315,8 @@ test a_lint_pins ... ok
 test twin_one ... ok
 test twin_two ... ok
 test never_kills ... ignored
-'''
-"m1.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test every_case_as_its_golden_says ... FAILED
 error: test failed, to rerun pass `-p ci --test behaviour`
@@ -269,23 +325,44 @@ test a_lint_pins ... ok
 test twin_one ... FAILED
 test twin_two ... FAILED
 test never_kills ... ok
-'''
-"m2.log" = '''
+''' },
+  { Read = '''
 test orphan ... FAILED
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... FAILED
 test twin_one ... ok
-'''
-"m3.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test twin_one ... ok
-'''
-"m4.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test twin_one ... ok
 test never_kills ... ok
-'''
-"m5.log" = "error[E0308]: mismatched types\n"
+''' },
+  { Read = "error[E0308]: mismatched types\n" },
+  { Read = '''
+{
+  "outcomes": [
+    { "scenario": { "Mutant": { "name": "a.rs:1:1: m1", "package": "ci" } }, "summary": "CaughtMutant", "log_path": "m1.log" }
+  ]
+}
+''' },
+  { Read = '''
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+test every_case_as_its_golden_says ... FAILED
+error: test failed, to rerun pass `-p ci --test behaviour`
+     Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+test a_lint_pins ... ok
+test twin_one ... FAILED
+test twin_two ... FAILED
+test never_kills ... ok
+''' },
+  "Written",
+]
+code = 0
+out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 5 tests, 1 golden: 1 tautological, 3 in 1 redundant groups, 1 pinning\n"
 [case.written]
 "report.json" = '''
 {
@@ -397,29 +474,31 @@ err = "usage: ci timed "
 
 [[case]]
 arguments = ["kill-matrix", "report.json", "."]
+heard = [{ Unreadable = "No such file or directory (os error 2)" }]
 code = 1
-err = "cannot read ./outcomes.json: "
+err = "cannot read ./outcomes.json: No such file or directory"
 
 [[case]]
 arguments = ["kill-matrix", "report.json", "."]
+heard = [{ Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Shrugged", "log_path": "baseline.log" }] }' }]
 code = 1
 err = "cannot read the outcomes in ./outcomes.json: "
-files = { "outcomes.json" = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Shrugged", "log_path": "baseline.log" }] }' }
 
 [[case]]
 arguments = ["kill-matrix", "report.json", "."]
+heard = [
+  { Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" }] }' },
+  { Unreadable = "No such file or directory (os error 2)" },
+]
 code = 1
-err = "cannot read ./baseline.log: "
-files = { "outcomes.json" = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" }] }' }
+err = "cannot read ./baseline.log: No such file or directory"
 
 # A test is in the matrix if any run names it: one only the baseline ran, one only a missed
 # mutant's run reached and one only an unviable mutant's run reached are all tautological.
 [[case]]
 arguments = ["kill-matrix", "report.json", "."]
-code = 0
-out = "kill matrix: 0 mutants caught, 0 by no named test, 1 missed, 1 unviable; 3 tests, 0 golden: 3 tautological, 0 in 0 redundant groups, 0 pinning\n"
-[case.files]
-"outcomes.json" = '''
+heard = [
+  { Read = '''
 {
   "outcomes": [
     { "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" },
@@ -427,22 +506,45 @@ out = "kill matrix: 0 mutants caught, 0 by no named test, 1 missed, 1 unviable; 
     { "scenario": { "Mutant": { "name": "a.rs:2:1: m2" } }, "summary": "Unviable", "log_path": "unviable.log" }
   ]
 }
-'''
-"baseline.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test only_in_the_baseline ... ok
-'''
-"missed.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test only_past_a_missed_mutant ... ok
-'''
-"unviable.log" = '''
+''' },
+  { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test only_past_an_unviable_mutant ... ok
-'''
+''' },
+  "Written",
+]
+code = 0
+out = "kill matrix: 0 mutants caught, 0 by no named test, 1 missed, 1 unviable; 3 tests, 0 golden: 3 tautological, 0 in 0 redundant groups, 0 pinning\n"
+
+[[case]]
+arguments = ["kill-matrix", "report.json", "."]
+heard = [{ Read = '{ "outcomes": [] }' }, "Written"]
+code = 0
+out = "kill matrix: 0 mutants caught, 0 by no named test, 0 missed, 0 unviable; 0 tests, 0 golden: 0 tautological, 0 in 0 redundant groups, 0 pinning\n"
+written = { "report.json" = '''
+{
+  "caught": 0,
+  "unviable": 0,
+  "missed": [],
+  "unattributed": [],
+  "golden": [],
+  "tautological": [],
+  "redundant": [],
+  "pinning": [],
+  "kills": []
+}
+''' }
 
 [[case]]
 arguments = ["kill-matrix", "absent/report.json", "."]
+heard = [{ Read = '{ "outcomes": [] }' }, { Unwritable = "No such file or directory (os error 2)" }]
 code = 1
-err = "cannot write absent/report.json: "
-files = { "outcomes.json" = '{ "outcomes": [] }' }
+err = "cannot write absent/report.json: No such file or directory"

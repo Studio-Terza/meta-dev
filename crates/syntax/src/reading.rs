@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io;
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use file_ports::FileFailure;
 use invariants::Unpoisoned;
-use pipeline::Measure;
+use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
 
@@ -57,6 +58,78 @@ struct Declared {
     reach: Reach,
 }
 
+#[derive(Debug, Default)]
+struct Parsed {
+    read: Read,
+    children: Vec<Result<Module, Failure>>,
+}
+
+#[derive(Debug)]
+struct Round<'reader, 'run> {
+    reader: &'reader Reader<'run>,
+    pending: Vec<Result<Module, Failure>>,
+    reads: Vec<Read>,
+}
+
+impl<'items> Nest<'items> {
+    fn modules(&self) -> impl Iterator<Item = &'items syn::ItemMod> + use<'items> {
+        self.items.iter().filter_map(|item| match item {
+            Item::Mod(module) => Some(module),
+            _ => None,
+        })
+    }
+
+    fn inline(&self) -> Vec<Nest<'items>> {
+        self.modules()
+            .filter_map(|module| {
+                let (_, inner) = module.content.as_ref()?;
+                let within = self.within.iter().cloned().chain([module.ident.to_string()]).collect();
+                let gate = self.gate.and(Gate::of(&module.attrs));
+                Some(Nest { items: inner, within, gate, reach: self.reach.and(Reach::of(&module.vis)) })
+            })
+            .collect()
+    }
+
+    fn declared(&self) -> Vec<Declared> {
+        self.modules()
+            .filter(|module| module.content.is_none())
+            .map(|module| Declared {
+                name: module.ident.to_string(),
+                inline: self.within.clone(),
+                path: Tree::path_attribute(&module.attrs),
+                gate: self.gate.and(Gate::of(&module.attrs)),
+                reach: self.reach.and(Reach::of(&module.vis)),
+            })
+            .collect()
+    }
+}
+
+impl<'reader, 'run> Frontier for Round<'reader, 'run> {
+    type Reached = Vec<Read>;
+
+    fn stepped(self) -> Walked<Round<'reader, 'run>, Vec<Read>> {
+        let Round { reader, pending, reads } = self;
+        match pending.first() {
+            None => Walked::Reached(reads),
+            Some(_first) => {
+                let parsed: Vec<Parsed> = pending.into_par_iter().map(|child| reader.visited(child)).collect();
+                let (found, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
+                    parsed.into_iter().map(|each| (each.read, each.children)).unzip();
+                let all = reads.into_iter().chain(found).collect();
+                Walked::Going(Round { reader, pending: children.into_iter().flatten().collect(), reads: all })
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Nest<'items> {
+    items: &'items [Item],
+    within: Vec<String>,
+    gate: Gate,
+    reach: Reach,
+}
+
 #[derive(Debug)]
 pub(crate) struct Reader<'run> {
     tree: &'run Tree,
@@ -85,12 +158,26 @@ impl<'run> Reader<'run> {
             rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
         let files: Vec<Read> = [libraries, others, binaries]
             .into_iter()
-            .flat_map(|phase| self.below(phase.into_iter().map(Ok).collect()))
+            .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
             .collect();
         files.into_par_iter().reduce(Read::default, Read::joined)
     }
 
-    fn parsed(&self, module: &Module) -> Vec<Read> {
+    fn walked(&self, first: Vec<Result<Module, Failure>>) -> Vec<Read> {
+        Walk::walked(Round { reader: self, pending: first, reads: Vec::new() })
+    }
+
+    fn visited(&self, child: Result<Module, Failure>) -> Parsed {
+        match child {
+            Ok(found) => {
+                let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&found.real));
+                if fresh { self.parsed(&found) } else { Parsed::default() }
+            }
+            Err(failure) => Parsed { read: Read::failed(failure), children: Vec::new() },
+        }
+    }
+
+    fn parsed(&self, module: &Module) -> Parsed {
         let shown = self.tree.shown(&module.real);
         let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
         let mut spent = Spent::default();
@@ -109,54 +196,29 @@ impl<'run> Reader<'run> {
                     text,
                 );
                 let facts = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
-                [Read { failures: Vec::new(), facts, spent }].into_iter().chain(self.below(children)).collect()
+                Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
-            Err(source) => vec![Read::failed(Failure::Parse {
-                path: shown.to_path_buf(),
-                line: source.span().start().line,
-                source,
-            })],
+            Err(source) => Parsed {
+                read: Read::failed(Failure::Parse {
+                    path: shown.to_path_buf(),
+                    line: source.span().start().line,
+                    source,
+                }),
+                children: Vec::new(),
+            },
         }
     }
 
-    fn below(&self, children: Vec<Result<Module, Failure>>) -> Vec<Read> {
-        children
-            .into_par_iter()
-            .flat_map_iter(|child| match child {
-                Ok(found) => {
-                    let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&found.real));
-                    if fresh { self.parsed(&found) } else { Vec::new() }
-                }
-                Err(failure) => vec![Read::failed(failure)],
-            })
-            .collect()
-    }
-
     fn declared(items: &[Item], inline: &[String], gate: Gate, reach: Reach) -> Vec<Declared> {
-        let modules = items.iter().filter_map(|item| match item {
-            Item::Mod(module) => Some(module),
-            _ => None,
+        let first = Nest { items, within: inline.to_vec(), gate, reach };
+        let levels = iter::successors(Some(vec![first]), |level| {
+            let deeper: Vec<Nest<'_>> = level.iter().flat_map(Nest::inline).collect();
+            match deeper.as_slice() {
+                [] => None,
+                [_, ..] => Some(deeper),
+            }
         });
-        modules
-            .flat_map(|module| {
-                let gated = gate.and(Gate::of(&module.attrs));
-                let reached = reach.and(Reach::of(&module.vis));
-                let name = module.ident.to_string();
-                match &module.content {
-                    Some((_, inner)) => {
-                        let deeper: Vec<String> = inline.iter().cloned().chain([name]).collect();
-                        Reader::declared(inner, &deeper, gated, reached)
-                    }
-                    None => vec![Declared {
-                        name,
-                        inline: inline.to_vec(),
-                        path: Tree::path_attribute(&module.attrs),
-                        gate: gated,
-                        reach: reached,
-                    }],
-                }
-            })
-            .collect()
+        levels.flatten().flat_map(|scope| scope.declared()).collect()
     }
 
     fn child(&self, parent: &Module, declared: &Declared) -> Result<Module, Failure> {

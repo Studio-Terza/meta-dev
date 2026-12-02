@@ -1,17 +1,17 @@
 Violations
 --- out
-test budget: 0 of 65 lines are tests, at most 18% may be
+test budget: 0 of 77 lines are tests, at most 18% may be
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
-queue/src/drained.rs:5: primitive leaf in type-argument; wrap it in a newtype
 queue/src/lib.rs:21: primitive leaf in type-argument; wrap it in a newtype
 queue/src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 queue/src/lib.rs:5: Cleared is exported but no other crate names it; export it when a user appears
 queue/src/lib.rs:9: Derived is exported but no other crate names it; export it when a user appears
 queue/src/lib.rs:11: Open is exported but no other crate names it; export it when a user appears
-queue/src/lib.rs:27: Holds is exported but no other crate names it; export it when a user appears
-a machine's edges and maps are derived; only the machine crate implements its traits by hand:
-queue/src/drained.rs:5: hand-written impl Place; derive it: Edge names the plain transition function, and Keyed writes Holds and Place
-queue/src/lib.rs:13: hand-written impl Step; derive it: Edge names the plain transition function, and Keyed writes Holds and Place
-queue/src/lib.rs:21: hand-written impl Holds; derive it: Edge names the plain transition function, and Keyed writes Holds and Place
+queue/src/lib.rs:27: Keyed is exported but no other crate names it; export it when a user appears
+a machine's edges, states and maps are derived; only the machine crate implements its traits by hand:
+queue/src/drained.rs:5: hand-written impl State; derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a branch, and Request spells a command
+queue/src/drained.rs:13: hand-written impl Driven; derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a branch, and Request spells a command
+queue/src/lib.rs:13: hand-written impl Step; derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a branch, and Request spells a command
+queue/src/lib.rs:21: hand-written impl Keyed; derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a branch, and Request spells a command

@@ -1,4 +1,3 @@
-mod crew;
 mod hook;
 mod ingest;
 mod wait;
@@ -9,6 +8,7 @@ use console_ports::{Argument, Environment, Heard, Shown};
 use file_ports::Files;
 use grammar::Grammar;
 use grammar::span::Span;
+use machine::{Driven, Ended, Played, Tape};
 use newtype::Enumerated;
 use store_ports::{Opens, Store};
 use timer_ports::{Timeout, Wall};
@@ -18,7 +18,6 @@ use super::persistence::Persistence;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
-pub use crew::{Answer, Asked, Crew, Tape};
 use hook::Hooked;
 use ingest::Ingest;
 use wait::Waiting;
@@ -86,11 +85,14 @@ impl Command {
         self,
         heard: Option<&Heard>,
         ground: &Ground<'_, F, S>,
-        tape: &Tape<'_>,
-    ) -> Result<Uttered, Failure> {
+        tape: Tape<'_>,
+    ) -> Played<Result<Uttered, Failure>> {
         match self {
-            Command::Ingest(_) => Ingest::read(ground.store(), &ground.transcripts())
-                .map(|tally| Uttered::new(Shown::said(tally), Ok(Outcome::Ingested))),
+            Command::Ingest(_) => {
+                let ingested = Ingest::read(ground.store(), &ground.transcripts())
+                    .map(|tally| Uttered::new(Shown::said(tally), Ok(Outcome::Ingested)));
+                Ended(ingested).driven(tape)
+            }
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
         }

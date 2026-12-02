@@ -11,7 +11,16 @@ doctest = false
 bench = false
 
 [dependencies]
+console-ports = { path = "../console-ports" }
 derive = { path = "../derive" }
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
+invariants = { path = "../invariants" }
+newtype = { path = "../newtype" }
+pipeline = { path = "../pipeline" }
+serde.workspace = true
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

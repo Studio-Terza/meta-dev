@@ -54,6 +54,16 @@ impl<Node: Ord> Edges<Node, Node> {
         let parent = |child: &'tree Node| self.0.get(child).and_then(BTreeSet::first);
         iter::successors(parent(node), |above| parent(above)).take(self.0.len()).collect()
     }
+
+    pub fn reachable<'graph>(&'graph self, starts: impl IntoIterator<Item = &'graph Node>) -> BTreeSet<&'graph Node> {
+        let first: BTreeSet<&Node> = starts.into_iter().collect();
+        let grown = iter::successors(Some(first), |known| {
+            let next: BTreeSet<&Node> = known.iter().flat_map(|node| self.0.get(*node).into_iter().flatten()).collect();
+            let fresh: BTreeSet<&Node> = next.difference(known).copied().collect();
+            fresh.first().map(|_| known.union(&fresh).copied().collect())
+        });
+        grown.last().unwrap_or_default()
+    }
 }
 
 impl<From: Ord + Clone, To: Ord + Clone> Edges<From, To> {

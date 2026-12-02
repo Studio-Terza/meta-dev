@@ -14,8 +14,16 @@ struct Requested {
     program: Option<Expr>,
     words: Vec<Expr>,
     fed: Option<Expr>,
+    timeout: Option<Expr>,
     answer: Option<Answering>,
     reading: Reading,
+}
+
+struct Spoken<'input> {
+    program: &'input Expr,
+    words: &'input [Expr],
+    fed: Option<&'input Expr>,
+    timeout: Option<&'input Expr>,
 }
 
 struct Asking(Requested);
@@ -43,16 +51,21 @@ impl Request {
     const PROGRAM: &'static str = "program";
     const WORDS: &'static str = "words";
     const FED: &'static str = "fed";
+    const TIMEOUT: &'static str = "timeout";
     const ANSWER: &'static str = "answer";
     const FAILED: &'static str = "failed";
     const RAN: &'static str = "ran";
     const JSON: &'static str = "json";
     const HEARD: &'static str = "heard";
+    const DIRECTORY: &'static str = "directory";
     const UNPROGRAMMED: &'static str = "a request names its program: #[request(program = ...)]";
     const UNANSWERED: &'static str = "a request names its answer: #[request(answer = ran | json(Type) | heard(Type))]";
     const UNWORDED: &'static str = "a request spells its words: #[request(words(...))], on the type or on each variant";
+    const UNTIMED: &'static str =
+        "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on each variant";
+    const UNPLACED: &'static str = "a request runs in its `directory` field";
     const UNNAMED: &'static str = "a request's fields are named";
-    const UNKNOWN: &'static str = "a request setting is program, words, fed, answer or failed";
+    const UNKNOWN: &'static str = "a request setting is program, words, fed, timeout, answer or failed";
 
     fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
         attributes
@@ -71,21 +84,22 @@ impl Request {
         }
     }
 
-    fn spoken(
-        program: &Expr,
-        words: &[Expr],
-        fed: Option<&Expr>,
-        fields: &Fields,
-        shape: &TokenStream,
-    ) -> syn::Result<TokenStream> {
+    fn spoken(spoken: &Spoken<'_>, fields: &Fields, shape: &TokenStream) -> syn::Result<TokenStream> {
+        let Spoken { program, words, fed, timeout: timed } = spoken;
         words.first().ok_or_else(|| Error::new_spanned(program, Request::UNWORDED))?;
+        let timeout = timed.ok_or_else(|| Error::new_spanned(program, Request::UNTIMED))?;
         let named = Request::named(fields)?;
+        named
+            .iter()
+            .find(|name| **name == Request::DIRECTORY)
+            .ok_or_else(|| Error::new_spanned(fields, Request::UNPLACED))?;
         let feeding = fed.map(|said| quote!(.fed(::std::string::ToString::to_string(&(#said)))));
         Ok(quote! {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
                 let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
-                ::dispatch_ports::Call::new(#program, words, directory, deadline)#feeding
+                let deadline = ::timer_ports::Deadline::after(now, ::timer_ports::Timeout::new(#timeout));
+                ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), deadline)#feeding
             }
         })
     }
@@ -137,6 +151,7 @@ impl Requested {
             program: later.program.or(self.program),
             words: if later.words.is_empty() { self.words } else { later.words },
             fed: later.fed.or(self.fed),
+            timeout: later.timeout.or(self.timeout),
             answer: later.answer.or(self.answer),
             reading: match (self.reading, later.reading) {
                 (Reading::Printed, _) | (_, Reading::Printed) => Reading::Printed,
@@ -163,6 +178,9 @@ impl Parse for Asking {
         } else if spelled == Request::FED {
             input.parse::<Token![=]>()?;
             Ok(Requested { fed: Some(input.parse()?), ..Requested::default() })
+        } else if spelled == Request::TIMEOUT {
+            input.parse::<Token![=]>()?;
+            Ok(Requested { timeout: Some(input.parse()?), ..Requested::default() })
         } else if spelled == Request::FAILED {
             Ok(Requested { reading: Reading::Printed, ..Requested::default() })
         } else if spelled == Request::WORDS {
@@ -211,36 +229,42 @@ impl Expansion for Input<Request> {
         let Answered { answer, read } = answering.answered(requested.reading);
         let arms = match &input.data {
             Data::Struct(shape) => {
-                vec![Request::spoken(program, &requested.words, requested.fed.as_ref(), &shape.fields, &quote!(Self))?]
+                let spoken = Spoken {
+                    program,
+                    words: &requested.words,
+                    fed: requested.fed.as_ref(),
+                    timeout: requested.timeout.as_ref(),
+                };
+                vec![Request::spoken(&spoken, &shape.fields, &quote!(Self))?]
             }
             Data::Enum(shape) => shape
                 .variants
                 .iter()
                 .map(|variant| {
                     let own = Request::requested(&variant.attrs)?;
-                    let fed = own.fed.as_ref().or(requested.fed.as_ref());
+                    let spoken = Spoken {
+                        program,
+                        words: &own.words,
+                        fed: own.fed.as_ref().or(requested.fed.as_ref()),
+                        timeout: own.timeout.as_ref().or(requested.timeout.as_ref()),
+                    };
                     let ident = &variant.ident;
-                    Request::spoken(program, &own.words, fed, &variant.fields, &quote!(Self::#ident))
+                    Request::spoken(&spoken, &variant.fields, &quote!(Self::#ident))
                 })
                 .collect::<syn::Result<Vec<TokenStream>>>()?,
             Data::Union(shape) => return Err(Error::new_spanned(shape.union_token, Request::UNNAMED)),
         };
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {
-            impl #implemented ::port_core::Request for #name #arguments #bounds {
+            impl #implemented ::machine::Request for #name #arguments #bounds {
                 type Answer = #answer;
-            }
 
-            impl #implemented ::dispatch_ports::Command for #name #arguments #bounds {
-                fn call(
-                    &self,
-                    directory: ::std::path::PathBuf,
-                    deadline: ::timer_ports::Deadline,
-                ) -> ::dispatch_ports::Call {
-                    match self { #(#arms)* }
+                fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
+                    ::machine::Asked::Ran(vec![match self { #(#arms)* }])
                 }
 
-                fn answer(ran: ::core::option::Option<&::dispatch_ports::Ran>) -> Self::Answer {
+                fn heard(answered: &::machine::Answered, _: ::timer_ports::Wall) -> Self::Answer {
+                    let ran = answered.ran();
                     #read
                 }
             }

@@ -1,5 +1,4 @@
 use std::ffi::{OsStr, OsString};
-use std::iter;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -9,6 +8,7 @@ use design::{Lint, Root, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
 use newtype::{Arbitrary, Display, Newtype};
+use pipeline::{Frontier, Walk, Walked};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
@@ -129,6 +129,13 @@ struct Expression;
 
 struct Function;
 
+#[derive(Debug)]
+struct Batches {
+    deadline: Wall,
+    inputs: BoxedStrategy<Input>,
+    ran: Option<Result<ExitCode, Failed>>,
+}
+
 struct Item;
 
 struct File;
@@ -138,13 +145,25 @@ fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Faile
     let seconds =
         Inherited.variable(OsStr::new(SECONDS)).and_then(|text| text.to_str()?.parse().ignoring(Ignored::Unset));
     let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));
-    let inputs = Input::all();
-    Passed::all(iter::repeat_with(Wall::now).take_while(|now| *now < deadline).map(|_| {
-        let batch: Result<(), TestError<Input>> =
-            TestRunner::new(Config { cases: BATCH, failure_persistence: None, ..Config::default() })
-                .run(&inputs, |input| input.checked().map(|_run| ()));
-        Passed::succeeded(batch)
-    }))
+    Walk::walked(Batches { deadline, inputs: Input::all(), ran: None })
+}
+
+impl Frontier for Batches {
+    type Reached = Result<ExitCode, Failed>;
+
+    fn stepped(self) -> Walked<Batches, Result<ExitCode, Failed>> {
+        let Batches { deadline, inputs, ran } = self;
+        match ran {
+            Some(Err(failed)) => Walked::Reached(Err(failed)),
+            _ if Wall::now() >= deadline => Walked::Reached(Passed::all(ran)),
+            Some(Ok(_)) | None => {
+                let batch: Result<(), TestError<Input>> =
+                    TestRunner::new(Config { cases: BATCH, failure_persistence: None, ..Config::default() })
+                        .run(&inputs, |input| input.checked().map(|_run| ()));
+                Walked::Going(Batches { deadline, inputs, ran: Some(Passed::succeeded(batch)) })
+            }
+        }
+    }
 }
 
 impl Input {

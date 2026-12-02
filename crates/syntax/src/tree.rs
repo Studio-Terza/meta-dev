@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::iter;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -9,6 +10,21 @@ use syn::{Attribute, Expr, ExprLit, Lit, Meta, MetaNameValue};
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
+
+#[derive(Debug, Default)]
+struct Level {
+    directories: Vec<PathBuf>,
+    sources: Vec<PathBuf>,
+}
+
+impl Level {
+    fn joined(self, other: Level) -> Level {
+        Level {
+            directories: self.directories.into_iter().chain(other.directories).collect(),
+            sources: self.sources.into_iter().chain(other.sources).collect(),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct Tree {
@@ -46,23 +62,39 @@ impl Tree {
         Ok(Tree { texts: outline.texts.into_iter().chain(read).collect(), ..outline })
     }
 
-    fn listed(files: &impl Files, directory: &Path) -> Vec<PathBuf> {
+    fn listed(files: &impl Files, top: &Path) -> Vec<PathBuf> {
+        let first = Level { directories: vec![top.to_path_buf()], sources: Vec::new() };
+        let levels = iter::successors(Some(first), |level| {
+            level.directories.first().map(|_entering| {
+                let entered = level.directories.iter().map(|directory| Tree::entered(files, directory));
+                entered.fold(Level::default(), Level::joined)
+            })
+        });
+        levels.flat_map(|level| level.sources).collect()
+    }
+
+    fn entered(files: &impl Files, directory: &Path) -> Level {
         let manifested = files.kind(&directory.join(Tree::MANIFEST));
         let entries = files.entries(directory).ignoring(Ignored::Unlisted).unwrap_or_default();
-        entries
-            .into_iter()
-            .flat_map(|entry| {
-                let name = entry.file_name().unwrap_or_default();
-                let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
-                let built = manifested == Kind::File && name == Tree::BUILD_OUTPUT;
-                let source = name == Tree::MANIFEST || entry.extension() == Some(OsStr::new(Tree::SOURCE_EXTENSION));
-                match files.kind(&entry) {
-                    Kind::Directory if !hidden && !built => Tree::listed(files, &entry),
-                    Kind::File if source => vec![entry],
-                    Kind::Directory | Kind::File | Kind::Link | Kind::Missing => Vec::new(),
-                }
-            })
-            .collect()
+        let kinded: Vec<(PathBuf, Kind)> =
+            entries.into_iter().map(|entry| (entry.clone(), files.kind(&entry))).collect();
+        let entering = |entry: &PathBuf| {
+            let name = entry.file_name().unwrap_or_default();
+            let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
+            let built = manifested == Kind::File && name == Tree::BUILD_OUTPUT;
+            !hidden && !built
+        };
+        let source = |entry: &PathBuf| {
+            entry.file_name() == Some(OsStr::new(Tree::MANIFEST))
+                || entry.extension() == Some(OsStr::new(Tree::SOURCE_EXTENSION))
+        };
+        let directories = kinded
+            .iter()
+            .filter(|(entry, kind)| *kind == Kind::Directory && entering(entry))
+            .map(|(entry, _)| entry.clone());
+        let sources =
+            kinded.iter().filter(|(entry, kind)| *kind == Kind::File && source(entry)).map(|(entry, _)| entry.clone());
+        Level { directories: directories.collect(), sources: sources.collect() }
     }
 
     pub(crate) fn text(&self, path: &Path) -> Option<&str> {

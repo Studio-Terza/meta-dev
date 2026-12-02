@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::path::{Component, Path};
 
 use invariants::Ignoring;
@@ -63,12 +64,15 @@ impl TestPaths {
     }
 
     fn argued(&mut self, argument: &Expr) {
-        match argument {
-            Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => self.judged(0, text),
-            Expr::Path(ExprPath { path, .. }) => {
+        let peeled = iter::successors(Some(argument), |layer| match layer {
+            Expr::Reference(ExprReference { expr, .. }) => Some(&**expr),
+            _ => None,
+        });
+        match peeled.last() {
+            Some(Expr::Lit(ExprLit { lit: Lit::Str(text), .. })) => self.judged(0, text),
+            Some(Expr::Path(ExprPath { path, .. })) => {
                 self.named.extend(path.segments.last().map(|last| last.ident.to_string()));
             }
-            Expr::Reference(ExprReference { expr, .. }) => self.argued(expr),
             _ => {}
         }
     }

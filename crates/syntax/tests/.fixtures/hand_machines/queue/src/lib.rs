@@ -18,17 +18,17 @@ impl Step<Cleared> for Open {
     }
 }
 
-impl machine::Holds<Open, u8> for Vec<Open> {
+impl machine::Keyed<Open, u8> for Vec<Open> {
     fn taken(&mut self, _: &u8) -> Option<Open> {
         self.pop()
     }
 }
 
-pub trait Holds {
+pub trait Keyed {
     fn held(&self) -> usize;
 }
 
-impl Holds for Open {
+impl Keyed for Open {
     fn held(&self) -> usize {
         1
     }

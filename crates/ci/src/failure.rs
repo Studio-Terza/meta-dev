@@ -1,10 +1,8 @@
-use std::io;
 use std::time::TryFromFloatSecsError;
 
-use dispatch_ports::DispatchFailure;
-use file_ports::FileFailure;
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
+use machine::Refusal;
 use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
@@ -16,10 +14,10 @@ pub(crate) enum Failure {
         "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <shard>..."
     )]
     Usage,
-    #[error("cannot read {}: {source}", .path.inner().display())]
-    Unreadable { path: File, source: FileFailure },
-    #[error("cannot write {}: {source}", .path.inner().display())]
-    Unwritable { path: File, source: FileFailure },
+    #[error("cannot read {}: {said}", .path.inner().display())]
+    Unreadable { path: File, said: Refusal },
+    #[error("cannot write {}: {said}", .path.inner().display())]
+    Unwritable { path: File, said: Refusal },
     #[error("cannot read the limits: {0}")]
     Limits(#[from] TomlFailure),
     #[error("the limits hold no stage named {0}")]
@@ -34,10 +32,8 @@ pub(crate) enum Failure {
     Seconds(#[from] TryFromFloatSecsError),
     #[error("{} does not hold a start time in seconds since 1970, before now", .0.inner().display())]
     Unmarked(File),
-    #[error("cannot start {program}: {source}")]
-    Unstarted { program: Program, source: io::Error },
-    #[error("{0}")]
-    Dispatched(DispatchFailure),
+    #[error("cannot start {program}: {said}")]
+    Unstarted { program: Program, said: Refusal },
     #[error("cannot read the mutants: {0}")]
     Mutants(#[from] JsonFailure),
     #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
@@ -48,4 +44,6 @@ pub(crate) enum Failure {
     Unassigned(Unassignable),
     #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
     Numstat(Row),
+    #[error("no answer is recorded for the call it made next")]
+    Unanswered,
 }
