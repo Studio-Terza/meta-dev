@@ -98,8 +98,8 @@ impl Request {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
                 let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
-                let deadline = ::timer_ports::Deadline::after(now, ::timer_ports::Timeout::new(#timeout));
-                ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), deadline)#feeding
+                let timeout = ::timer_ports::Timeout::new(#timeout);
+                ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), timeout)#feeding
             }
         })
     }
@@ -259,7 +259,7 @@ impl Expansion for Input<Request> {
             impl #implemented ::machine::Request for #name #arguments #bounds {
                 type Answer = #answer;
 
-                fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
+                fn asked(&self, _: ::timer_ports::Wall) -> ::machine::Asked {
                     ::machine::Asked::Ran(vec![match self { #(#arms)* }])
                 }
 
