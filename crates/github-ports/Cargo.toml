@@ -14,7 +14,6 @@ doctest = false
 bench = false
 
 [dependencies]
-grammar = { path = "../grammar" }
 newtype = { path = "../newtype" }
 proptest.workspace = true
 strum.workspace = true

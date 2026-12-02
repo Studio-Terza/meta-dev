@@ -13,7 +13,6 @@ pub mod shell;
 pub mod spec_line;
 pub mod test_log;
 mod unlexed;
-pub mod workflow;
 
 use invariants::Ignoring;
 use json_ports::{Foreign, Provenance};

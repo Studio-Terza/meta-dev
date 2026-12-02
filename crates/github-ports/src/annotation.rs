@@ -1,10 +1,8 @@
 use std::fmt;
 
-use grammar::Grammar;
-use grammar::workflow::{Annotated, Severity};
-use newtype::{Arbitrary, Newtype};
+use newtype::{Arbitrary, Enumerated, Newtype};
 
-#[derive(Arbitrary, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Level {
     Notice,
@@ -30,13 +28,26 @@ impl Annotation {
 
     #[must_use]
     pub fn read(line: &str) -> Option<Annotation> {
-        let Annotated { severity, message } = Annotated::read(line)?;
-        let level = match severity {
-            Severity::Notice => Level::Notice,
-            Severity::Warning => Level::Warning,
-            Severity::Error => Level::Error,
+        Level::VARIANTS.iter().find_map(|level| {
+            let command = format!("::{}::", <&'static str>::from(*level));
+            let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
+            let letters: Vec<char> = escaped.chars().collect();
+            Message::unescaped(&letters, String::new()).map(|message| Annotation { level: *level, message })
+        })
+    }
+}
+
+impl Message {
+    fn unescaped(rest: &[char], read: String) -> Option<Message> {
+        let (said, tail) = match rest {
+            ['\n'] => return Some(Message(read)),
+            ['%', '2', '5', tail @ ..] => ('%', tail),
+            ['%', '0', 'D', tail @ ..] => ('\r', tail),
+            ['%', '0', 'A', tail @ ..] => ('\n', tail),
+            ['%' | '\n', ..] | [] => return None,
+            [letter, tail @ ..] => (*letter, tail),
         };
-        Some(Annotation { level, message: Message(message) })
+        Message::unescaped(tail, format!("{read}{said}"))
     }
 }
 

@@ -1,7 +1,5 @@
 use std::fmt;
 
-use grammar::Grammar;
-use grammar::workflow::Assignment;
 use newtype::{Arbitrary, Checked, Newtype};
 
 #[derive(Debug, thiserror::Error)]
@@ -55,9 +53,13 @@ impl StepOutput {
     }
 
     pub fn read(line: &str) -> Result<StepOutput, Unassignable> {
-        let Assignment { name, value } = Assignment::read(line).ok_or(Unassignable::Line)?;
-        let named = OutputName::try_new(String::from(name))?;
-        Ok(StepOutput { name: named, value: OutputValue::try_new(String::from(value))? })
+        let letters: Vec<char> = line.chars().collect();
+        let name: String = letters.iter().take_while(|letter| **letter != '=').collect();
+        let value: String = match letters.get(name.chars().count()..) {
+            Some(['=', value @ .., '\n']) => Ok(value.iter().collect()),
+            Some(_) | None => Err(Unassignable::Line),
+        }?;
+        Ok(StepOutput { name: OutputName::try_new(name)?, value: OutputValue::try_new(value)? })
     }
 }
 
