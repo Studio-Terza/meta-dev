@@ -68,6 +68,12 @@ const FLAT: [&str; 10] = [
 ];
 const ATTRIBUTES: [&str; 6] = ["", "#[test]", "#[cfg(test)]", "#[allow(dead_code)]", "#[derive(Debug)]", "#[must_use]"];
 const VISIBILITY: [&str; 3] = ["", "pub ", "pub(crate) "];
+
+macro_rules! picked {
+    ($table:expr) => {
+        select(&$table[..]).prop_map(|picked| Source(String::from(picked))).boxed()
+    };
+}
 const SHELLS: [[&str; 2]; 6] = [["(", ")"], ["{ ", " }"], ["[", "]"], ["-", ""], ["&", ""], ["match x { _ => ", " }"]];
 const LINKS: [&str; 5] = [".m()", " + 1", "?", " as u8", ".0"];
 const DEEPEST: usize = 140;
@@ -210,10 +216,6 @@ impl Input {
 }
 
 impl Syntax {
-    fn pick(table: &'static [&'static str]) -> BoxedStrategy<Source> {
-        select(table).prop_map(|picked| Source(String::from(picked))).boxed()
-    }
-
     fn list(each: BoxedStrategy<Source>) -> BoxedStrategy<Source> {
         vec(each, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Comma)).boxed()
     }
@@ -236,13 +238,13 @@ enum Between {
 
 impl Rule for Name {
     fn strategy() -> BoxedStrategy<Source> {
-        prop_oneof![Syntax::pick(&LEAVES), "[a-z_][a-z0-9_]{0,8}x".prop_map(Source)].boxed()
+        prop_oneof![picked!(LEAVES), "[a-z_][a-z0-9_]{0,8}x".prop_map(Source)].boxed()
     }
 }
 
 impl Rule for Ty {
     fn strategy() -> BoxedStrategy<Source> {
-        Syntax::pick(&TYPES)
+        picked!(TYPES)
             .prop_recursive(4, 48, 4, |inner| {
                 prop_oneof![
                     inner.clone().prop_map(|ty| Source(format!("Vec<{ty}>"))),
@@ -285,7 +287,7 @@ impl Rule for Function {
                 .prop_map(|(name, value)| Source(format!("let {name} = {value};"))),
         ];
         let statements = vec(statement, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Space));
-        let picked = (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY));
+        let picked = (picked!(ATTRIBUTES), picked!(VISIBILITY));
         (picked, Name::strategy(), Ty::strategy(), Ty::strategy(), statements)
             .prop_map(|((attribute, vis), name, taken, given, body)| {
                 Source(format!("{attribute} {vis}fn {name}<'a>(a: {taken}) -> {given} {{ {body} }}"))
@@ -297,7 +299,7 @@ impl Rule for Function {
 impl Rule for Item {
     fn strategy() -> BoxedStrategy<Source> {
         let declaration = prop_oneof![
-            (Syntax::pick(&ATTRIBUTES), Syntax::pick(&VISIBILITY), Name::strategy(), Ty::strategy()).prop_map(
+            (picked!(ATTRIBUTES), picked!(VISIBILITY), Name::strategy(), Ty::strategy()).prop_map(
                 |(attribute, vis, name, ty)| Source(format!(
                     "{attribute} {vis}struct {name}<'a> {{ {vis}field: {ty} }}"
                 ))
@@ -308,7 +310,7 @@ impl Rule for Item {
             (Name::strategy(), Ty::strategy(), Expression::strategy())
                 .prop_map(|(name, ty, value)| Source(format!("pub const {name}: {ty} = {value};"))),
         ];
-        prop_oneof![Function::strategy(), declaration, Syntax::pick(&FLAT)]
+        prop_oneof![Function::strategy(), declaration, picked!(FLAT)]
             .prop_recursive(4, 48, 4, |inner| {
                 let items = vec(inner, 0..LISTED).prop_map(|parts| Syntax::joined(&parts, Between::Line));
                 let members =

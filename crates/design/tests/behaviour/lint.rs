@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use console_ports::Argument;
@@ -8,17 +8,19 @@ use design::{Lint, Root, Verdict};
 use file_ports::Disk;
 use test_failure::{Failed, Passed};
 
+use super::words::{Spot, Text};
+
 const RUNS: [&[&str]; 3] =
     [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
 
 #[derive(Debug)]
-struct Fixtures(PathBuf);
+struct Fixtures(Spot);
 
 #[derive(Debug)]
 struct Ran {
     verdict: Verdict,
-    out: String,
-    err: String,
+    out: Text,
+    err: Text,
 }
 
 #[derive(Debug)]
@@ -26,19 +28,24 @@ struct Unwritable;
 
 #[test]
 fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let fixtures = Fixtures(manifest.join("tests/.lint"));
-    let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
+    let fixtures = Fixtures(Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/.lint")));
+    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
+    let shown = RUNS.iter().map(|arguments| {
+        let spoken = words(arguments);
+        Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
+    });
     let golden = test_failure::golden!("tests/behaviour/runs.txt").checked(shown.collect::<Result<String, Failed>>()?);
-    let [timed, failed] =
-        [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "/nowhere"])?.out];
+    let [timed, failed] = [
+        fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?.out,
+        fixtures.ran(&words(&["--timings", "/nowhere"]))?.out,
+    ];
     let mut err = Vec::new();
-    let clean = fixtures.0.join("clean");
+    let clean = fixtures.0.0.join("clean");
     let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(clean), &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(
-            &[timed.contains("run:"), timed.contains(" 0  run:"), failed.contains("find:")],
+            &[timed.0.contains("run:"), timed.0.contains(" 0  run:"), failed.0.contains("find:")],
             &[true, false, true],
         ),
         Passed::equal(
@@ -49,20 +56,30 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
 }
 
 impl Fixtures {
-    fn ran(&self, arguments: &[&str]) -> Result<Ran, Failed> {
+    fn ran(&self, arguments: &[Text]) -> Result<Ran, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
-        let asked: Vec<Argument> =
-            ["lint"].iter().chain(arguments).map(|word| Argument::new(OsString::from(word))).collect();
+        let asked: Vec<Argument> = ["lint"]
+            .into_iter()
+            .chain(arguments.iter().map(|word| word.0.as_str()))
+            .map(|word| Argument::new(OsString::from(word)))
+            .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &Root::new(self.0.clone()), &mut out, &mut err);
-        Ok(Ran { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
+        let verdict = lint.verdict(&Disk, &Root::new(self.0.0.clone()), &mut out, &mut err);
+        Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
     }
 }
 
 impl Ran {
-    fn shown(&self, arguments: &[&str]) -> String {
-        format!("$ design lint {}\n{:?}\n--- out\n{}--- err\n{}", arguments.join(" "), self.verdict, self.out, self.err)
+    fn shown(&self, arguments: &[Text]) -> Text {
+        let spoken: Vec<&str> = arguments.iter().map(|word| word.0.as_str()).collect();
+        Text(format!(
+            "$ design lint {}\n{:?}\n--- out\n{}--- err\n{}",
+            spoken.join(" "),
+            self.verdict,
+            self.out,
+            self.err
+        ))
     }
 }
 

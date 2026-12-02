@@ -2,7 +2,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::{Argument, Variables};
+use crate::{Argument, Variable, Variables};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Inherited;
@@ -15,7 +15,7 @@ impl Inherited {
 
     #[must_use]
     pub fn variables(self) -> Variables {
-        env::vars_os().collect()
+        env::vars_os().map(|(name, value)| Variable::new(name, value)).collect()
     }
 
     #[must_use]
