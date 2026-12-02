@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use cargo_ports::Install;
-use design_messages::PullNumber;
 use design_ports::HookInstall;
 use dispatch_ports::{Command, Printed, Ran};
 use file_ports::Files;
+use gh_ports::PullNumber;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use store_ports::Store;
 use timer_ports::Timeout;

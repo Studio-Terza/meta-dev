@@ -27,6 +27,7 @@ thiserror.workspace = true
 test-failure = { path = "../test-failure" }
 sqlite-ports = { path = "../sqlite-ports" }
 design-messages = { path = "../design-messages" }
+gh-ports = { path = "../gh-ports" }
 tempfile.workspace = true
 transcript-ports = { path = "../transcript-ports" }
 

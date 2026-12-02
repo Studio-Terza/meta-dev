@@ -1,8 +1,8 @@
 use crate::cli::request::{Given, Title};
 use json_ports::Switch;
 
-use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
-use gh_ports::{CommitMessage, JobId};
+use design_messages::AgentId;
+use gh_ports::{CheckName, CommitMessage, CommitSha, JobId, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
 use grammar::lines::Lines;

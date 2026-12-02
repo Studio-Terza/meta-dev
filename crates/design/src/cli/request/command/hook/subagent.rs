@@ -3,9 +3,10 @@ mod hub;
 
 use std::fmt;
 
-use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
+use design_messages::{AgentId, FailedBefore, Failing, Reported};
 use dispatch_ports::Ran;
 use file_ports::Files;
+use gh_ports::{CheckName, CommitSha};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use grammar::Grammar;
 use grammar::lines::Lines;

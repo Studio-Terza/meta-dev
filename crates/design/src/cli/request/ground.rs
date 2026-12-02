@@ -3,8 +3,9 @@ use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 use console_ports::{Environment, Variables};
-use design_messages::{AgentId, PullNumber};
+use design_messages::AgentId;
 use file_ports::{Bytes, Directory, Filed, Files, Kind};
+use gh_ports::PullNumber;
 use grammar::detail::{Heading, Spec};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;

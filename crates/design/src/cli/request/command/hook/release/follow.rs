@@ -1,8 +1,8 @@
 use std::fmt;
 
-use design_messages::{AgentId, PullNumber};
+use design_messages::AgentId;
 use dispatch_ports::Ran;
-use gh_ports::{BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, Open, OpenPulls};
+use gh_ports::{BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, Open, OpenPulls, PullNumber};
 use invariants::Ignoring;
 use newtype::Wrapping;
 use timer_ports::Timeout;

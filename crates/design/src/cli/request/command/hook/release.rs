@@ -4,10 +4,10 @@ mod install;
 
 use std::fmt;
 
-use design_messages::{AgentId, PullNumber, Reporter};
+use design_messages::{AgentId, Reporter};
 use dispatch_ports::Ran;
 use file_ports::Files;
-use gh_ports::{Landed, PullLanded, PullState};
+use gh_ports::{Landed, PullLanded, PullNumber, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use store_ports::Store;

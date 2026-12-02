@@ -37,6 +37,9 @@ jobs:
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: keep third-party artifacts only, since a fresh checkout rebuilds every workspace crate
+        if: always()
+        run: cargo clean --locked --workspace
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -58,6 +61,9 @@ jobs:
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - run: cargo test --locked --workspace --no-run
+      - name: keep third-party artifacts only, since a fresh checkout rebuilds every workspace crate
+        if: always()
+        run: cargo clean --locked --workspace
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -1,12 +1,11 @@
 use std::fmt;
 use std::iter;
 
-use design_messages::{CheckName, CommitSha, PullNumber};
 use dispatch_ports::{Command, Printed, Ran, Unanswered};
 use gh_ports::{
-    Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Found, Head, JobId, JobLog, LabelEdit,
-    Listed, Merge, Merging, MutantsRuns, Opened, PullCreate, PullHead, PullList, PullMerging, RemoteHead, Run,
-    RunCancel, RunList, Running, State,
+    Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, CommitSha, Compare, Compared, Found, Head, JobId,
+    JobLog, LabelEdit, Listed, Merge, Merging, MutantsRuns, Opened, PullCreate, PullHead, PullList, PullMerging,
+    PullNumber, RemoteHead, Run, RunCancel, RunList, Running, State,
 };
 use invariants::Ignoring;
 use json_ports::JsonFailure;
