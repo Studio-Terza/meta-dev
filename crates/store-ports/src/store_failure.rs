@@ -1,11 +1,11 @@
-use std::io;
+use file_ports::FileFailure;
 
 use crate::{Cause, ColumnFailure};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreFailure {
     #[error("cannot create the store's directory: {0}")]
-    Directory(#[source] io::Error),
+    Directory(#[source] FileFailure),
     #[error("cannot open the store: {0}")]
     Open(#[source] Cause),
     #[error("cannot build the store's schema: {0}")]

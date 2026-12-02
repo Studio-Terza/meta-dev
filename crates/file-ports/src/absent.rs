@@ -1,7 +1,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Offset, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -21,7 +22,7 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn read_from(&self, _path: &Path, _offset: Offset) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, _path: &Path, _position: u64) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
@@ -59,5 +60,17 @@ impl Files for Absent {
 
     fn stamps(&self, _path: &Path) -> Result<Stamps, FileFailure> {
         Err(Self::missing())
+    }
+
+    fn touched(&self, _path: &Path) -> Result<SystemTime, FileFailure> {
+        Err(Self::missing())
+    }
+
+    fn remove(&self, _path: &Path) -> Result<Removed, FileFailure> {
+        Err(Self::missing())
+    }
+
+    fn lock(&self, _path: &Path) -> Result<Locked, LockFailure> {
+        Err(LockFailure::Failed(Self::missing()))
     }
 }

@@ -6,7 +6,6 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
-use file_ports::Offset;
 use invariants::{Ignoring, ignored};
 use port_core::{Op, Run};
 use proptest::option;
@@ -15,7 +14,7 @@ use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::SqliteOpener;
 use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
 use tempfile::TempDir;
-use transcript_ports::{Authorship, Body, Cursor, Instant, SessionId, TaskId, Uuid};
+use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, SessionId, TaskId, Uuid};
 
 ignored! {
     enum Ignored {

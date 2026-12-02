@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-protocols = ["std::fs::File"]
+protocols = ["sql"]
 
 [lib]
 test = false
@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 derive = { path = "../derive" }
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
@@ -26,7 +27,6 @@ thiserror.workspace = true
 test-failure = { path = "../test-failure" }
 sqlite-ports = { path = "../sqlite-ports" }
 design-messages = { path = "../design-messages" }
-file-ports = { path = "../file-ports" }
 tempfile.workspace = true
 transcript-ports = { path = "../transcript-ports" }
 

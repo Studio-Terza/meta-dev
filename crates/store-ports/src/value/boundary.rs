@@ -1,6 +1,9 @@
+use port_core::Protocol;
+
 use crate::ColumnFailure;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Protocol, Clone, Debug, PartialEq)]
+#[protocol(name = "sql")]
 pub enum Value {
     Null,
     Integer(i64),
@@ -9,7 +12,8 @@ pub enum Value {
     Blob(Vec<u8>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Protocol, Clone, Debug, PartialEq, Eq)]
+#[protocol(name = "sql")]
 pub enum Argument {
     Null,
     Integer(i64),

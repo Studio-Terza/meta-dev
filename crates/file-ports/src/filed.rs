@@ -11,6 +11,9 @@ pub struct Filed {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Directory(PathBuf);
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Removed(PathBuf);
+
 impl Filed {
     pub(crate) fn holding(path: &Path, bytes: &Bytes) -> Filed {
         Filed { path: path.to_path_buf(), size: Size::from(bytes) }
@@ -29,5 +32,11 @@ impl Filed {
 impl Directory {
     pub(crate) fn at(path: &Path) -> Directory {
         Directory(path.to_path_buf())
+    }
+}
+
+impl Removed {
+    pub(crate) fn at(path: &Path) -> Removed {
+        Removed(path.to_path_buf())
     }
 }

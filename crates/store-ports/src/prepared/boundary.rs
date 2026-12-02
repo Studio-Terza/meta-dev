@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::vec;
 
 use pipeline::Measure;
-use port_core::Op;
+use port_core::{Op, Protocol};
 
 use crate::{Argument, ColumnFailure, Columns, StoreFailure, Value, Written};
 
@@ -37,7 +37,8 @@ pub trait Execute: Debug {
     }
 }
 
-#[derive(Debug, Op)]
+#[derive(Debug, Op, Protocol)]
+#[protocol(name = "sql")]
 pub struct Prepared<Row> {
     sql: &'static str,
     arguments: Vec<Argument>,
