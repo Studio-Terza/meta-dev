@@ -15,6 +15,16 @@ impl Switch {
     pub fn present(&self) -> Option<()> { Some(()) }
     pub fn found(&self, here: u8) -> Option<u8> { (here > 0).then_some(()).map(|()| here) }
     pub fn witnessed(&self, here: u8) -> Option<u8> { Some(here).filter(|found| *found > 0) }
+    pub fn flags(&self) -> Vec<bool> { Vec::new() }
+    pub fn pair(&self) -> Option<(u8, u8)> { Some((1, 2)) }
+}
+
+impl Reading {
+    pub fn local(&self) -> u8 {
+        impl Clone for Marked { fn clone(&self) -> Marked { Marked { seen: None } } }
+        0
+    }
+    pub fn after(&self) -> bool { true }
 }
 
 pub struct Marked {

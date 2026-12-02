@@ -1,5 +1,6 @@
 Violations
 --- out
+test budget: 4 of 21 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/fine.rs:1: fn read; make it an associated function or a method
@@ -22,4 +23,5 @@ src/lib.rs:5: in_macro is exported but no other crate names it; export it when a
 src/optional.rs:1: g is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 src/fine.rs:4: test code in src; move it to the package's tests directory and call the public API from there
-test budget: 4 of 21 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+test budget:
+Cargo.toml:1: test budget: 4 of 21 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

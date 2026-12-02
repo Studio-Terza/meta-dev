@@ -5,3 +5,4 @@ pub mod lonely;
 pub mod reassigned;
 pub mod tail;
 pub mod mutated;
+pub mod traited;

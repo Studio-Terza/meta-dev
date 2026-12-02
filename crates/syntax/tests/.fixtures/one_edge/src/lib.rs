@@ -4,6 +4,11 @@ pub struct Count(usize);
 
 impl Count {
     pub fn new() -> Self {
+        impl Clone for Count {
+            fn clone(&self) -> Count {
+                Count(self.0)
+            }
+        }
         Count(0)
     }
 
@@ -33,5 +38,19 @@ impl fmt::Display for Count {
 impl fmt::Debug for &Count {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.0)
+    }
+}
+
+pub struct Gauge(u8);
+
+impl fmt::Display for Gauge {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}%", self.0)
+    }
+}
+
+impl fmt::Debug for Gauge {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Gauge({})", self.0)
     }
 }
