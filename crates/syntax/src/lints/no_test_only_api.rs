@@ -1,14 +1,11 @@
 use std::sync::Arc;
 
-use proc_macro2::{TokenStream, TokenTree};
-use syn::{Attribute, Field, ImplItem, Item, ItemImpl, ItemMod, Lit, Macro, Meta, Visibility};
-
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
-use crate::tokens::Tokens;
 use crate::workspace::{Features, Listing, Package};
 
 pipeline::measured! {
@@ -30,22 +27,18 @@ enum Hidden {
 }
 
 impl Hidden {
-    fn of(attributes: &[Attribute]) -> Option<Hidden> {
-        let gated = Gate::of(attributes).only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
-        gated.or_else(|| attributes.iter().find_map(Hidden::hiding))
+    fn of(attributes: Attributes<'_>) -> Option<Hidden> {
+        let gated = attributes.gate().only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
+        gated.or_else(|| attributes.named("doc").find_map(Hidden::hiding))
     }
 
-    fn hiding(attribute: &Attribute) -> Option<Hidden> {
-        let list = match &attribute.meta {
-            Meta::List(list) if list.path.is_ident("doc") => Some(list),
-            Meta::List(_) | Meta::Path(_) | Meta::NameValue(_) => None,
-        }?;
+    fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
         let hidden =
-            list.tokens.clone().into_iter().find(|tree| matches!(tree, TokenTree::Ident(ident) if ident == "hidden"));
+            attribute.listed()?.trees().into_iter().find(|tree| matches!(tree, Token::Word(word) if word == "hidden"));
         hidden.map(|_| Hidden::DocHidden)
     }
 
-    fn found(self, visibility: &Visibility) -> Option<Found> {
+    fn found(self, visibility: Visibility) -> Option<Found> {
         let (problem, fix) = match self {
             Hidden::GatedOnTest => {
                 ("visible item gated on test", "remove the gate and test through the real public API")
@@ -53,9 +46,8 @@ impl Hidden {
             Hidden::DocHidden => ("#[doc(hidden)] on a visible item", "document it as real API, or make it private"),
         };
         match visibility {
-            Visibility::Public(token) => Some(Found::spanned(token.span, problem, fix)),
-            Visibility::Restricted(restricted) => Some(Found::spanned(restricted.pub_token.span, problem, fix)),
-            Visibility::Inherited => None,
+            Visibility::Public(line) | Visibility::Restricted(line) => Some(Found::at(line, problem, fix)),
+            Visibility::Private => None,
         }
     }
 }
@@ -74,11 +66,11 @@ impl NoTestOnlyApi<'_> {
         })
     }
 
-    fn features(tokens: TokenStream) -> Vec<Found> {
-        Tokens::streams(tokens)
+    fn features(tokens: Option<Stream>) -> Vec<Found> {
+        let levels = tokens.map_or_default(|stream| stream.levels());
+        levels
             .into_iter()
-            .flat_map(|stream| {
-                let trees: Vec<TokenTree> = stream.into_iter().collect();
+            .flat_map(|trees| {
                 let keyed =
                     trees.iter().zip(trees.iter().skip(2)).filter_map(|(key, value)| NoTestOnlyApi::keyed(key, value));
                 keyed.collect::<Vec<Found>>()
@@ -86,18 +78,14 @@ impl NoTestOnlyApi<'_> {
             .collect()
     }
 
-    fn keyed(named: &TokenTree, valued: &TokenTree) -> Option<Found> {
+    fn keyed(named: &Token, valued: &Token) -> Option<Found> {
         match (named, valued) {
-            (TokenTree::Ident(key), TokenTree::Literal(value)) if key == NoTestOnlyApi::FEATURE => {
-                match Lit::new(value.clone()) {
-                    Lit::Str(feature) => {
-                        let name = feature.value();
-                        NoTestOnlyApi::testing(&name).map(|_word| {
-                            Found::spanned(key.span(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
-                        })
-                    }
-                    _ => None,
-                }
+            (Token::Word(key), Token::Literal(value)) if *key == NoTestOnlyApi::FEATURE => {
+                value.text().and_then(|name| {
+                    NoTestOnlyApi::testing(&name).map(|_word| {
+                        Found::at(key.line(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
+                    })
+                })
             }
             _ => None,
         }
@@ -108,77 +96,55 @@ impl NoTestOnlyApi<'_> {
         Some(self.source).filter(|source| open && source.place() == Place::Shipped)
     }
 
-    fn hidden(&mut self, attributes: &[Attribute], enclosing: Option<Hidden>, visibility: &Visibility) {
+    fn hidden(&mut self, head: Head<'_>, enclosing: Option<Hidden>) {
         let found = self
             .shown()
-            .and_then(|_shown| Hidden::of(attributes).or(enclosing))
-            .and_then(|hidden| hidden.found(visibility));
+            .and_then(|_shown| Hidden::of(head.attributes).or(enclosing))
+            .and_then(|hidden| hidden.found(head.visibility));
         self.found.extend(found);
+    }
+
+    fn conditional(path: crate::model::Path<'_>) -> Option<Name<'_>> {
+        path.single().filter(|name| NoTestOnlyApi::CONDITIONS.iter().any(|condition| name == condition))
     }
 }
 
 #[derive::hooked]
 impl Hooks for NoTestOnlyApi<'_> {
-    fn item(&mut self, item: &Item) -> Descent {
-        let head = match item {
-            Item::Const(constant) => Some((&constant.attrs, &constant.vis)),
-            Item::Enum(enumeration) => Some((&enumeration.attrs, &enumeration.vis)),
-            Item::Fn(function) => Some((&function.attrs, &function.vis)),
-            Item::Mod(module) => Some((&module.attrs, &module.vis)),
-            Item::Static(global) => Some((&global.attrs, &global.vis)),
-            Item::Struct(structure) => Some((&structure.attrs, &structure.vis)),
-            Item::Trait(trait_item) => Some((&trait_item.attrs, &trait_item.vis)),
-            Item::Type(alias) => Some((&alias.attrs, &alias.vis)),
-            Item::Union(union) => Some((&union.attrs, &union.vis)),
-            Item::Use(import) => Some((&import.attrs, &import.vis)),
-            _ => None,
-        };
-        head.map_or_default(|(attributes, visibility)| self.hidden(attributes, None, visibility));
+    fn item(&mut self, item: Item<'_>) -> Descent {
+        item.head().map_or_default(|head| self.hidden(head, None));
         Descent::Into
     }
 
-    fn item_mod(&mut self, module: &ItemMod) -> Descent {
-        self.gates.push(Gate::of(&module.attrs));
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        self.gates.push(module.attributes().gate());
         Descent::Into
     }
 
-    fn left_item_mod(&mut self, _: &ItemMod) {
+    fn left_module(&mut self, _: Module<'_>) {
         self.gates.pop();
     }
 
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let enclosing = Hidden::of(&item.attrs);
-        item.items.iter().for_each(|member| {
-            let head = match member {
-                ImplItem::Const(constant) => Some((&constant.attrs, &constant.vis)),
-                ImplItem::Fn(function) => Some((&function.attrs, &function.vis)),
-                ImplItem::Type(alias) => Some((&alias.attrs, &alias.vis)),
-                _ => None,
-            };
-            head.map_or_default(|(attributes, visibility)| self.hidden(attributes, enclosing, visibility));
-        });
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let enclosing = Hidden::of(item.attributes());
+        item.members().for_each(|member| self.hidden(member, enclosing));
         Descent::Into
     }
 
-    fn field(&mut self, field: &Field) -> Descent {
-        self.hidden(&field.attrs, None, &field.vis);
+    fn field(&mut self, field: Field<'_>) -> Descent {
+        self.hidden(Head { attributes: field.attributes(), visibility: field.visibility(), name: None }, None);
         Descent::Into
     }
 
-    fn attribute(&mut self, attribute: &Attribute) -> Descent {
-        let condition = NoTestOnlyApi::CONDITIONS.iter().any(|name| attribute.path().is_ident(name));
-        let found = match (&attribute.meta, condition) {
-            (Meta::List(list), true) => NoTestOnlyApi::features(list.tokens.clone()),
-            _ => Vec::new(),
-        };
-        self.found.extend(found);
+    fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
+        let conditional = NoTestOnlyApi::conditional(attribute.path()).and(attribute.listed());
+        self.found.extend(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
-    fn macro_called(&mut self, invocation: &Macro) -> Expanded {
-        let condition = NoTestOnlyApi::CONDITIONS.iter().any(|name| invocation.path.is_ident(name));
-        let found = if condition { NoTestOnlyApi::features(invocation.tokens.clone()) } else { Vec::new() };
-        self.found.extend(found);
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let conditional = NoTestOnlyApi::conditional(invocation.path()).map(|_| invocation.tokens());
+        self.found.extend(NoTestOnlyApi::features(conditional));
         Expanded::Nothing
     }
 }

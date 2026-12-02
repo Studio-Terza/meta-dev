@@ -2,14 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use pipeline::Measure;
-use proc_macro2::Ident;
-use syn::{ItemUse, Macro, VisRestricted, Visibility};
 
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
+use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
 use crate::source::{Place, Source};
-use crate::use_leaf::UseLeaf;
 use crate::workspace::{Needed, Package, Stage};
 
 #[derive(Debug)]
@@ -38,42 +36,40 @@ impl PortModel<'_> {
     const FIX: &'static str = "confine it to one port crate that wraps it in our own types, and depend on that crate";
     const LEAK_FIX: &'static str = "wrap what callers need in the port's own types instead of re-exporting the library";
 
-    fn foreign(&self, first: &Ident) -> Option<String> {
-        Some(first.to_string()).filter(|name| self.foreign.contains(name))
+    fn foreign(&self, first: Name<'_>) -> Option<String> {
+        Some(first.text()).filter(|name| self.foreign.contains(name))
     }
 }
 
 #[derive::hooked]
 impl Hooks for PortModel<'_> {
-    fn item_use(&mut self, item: &ItemUse) -> Descent {
-        let leaves = UseLeaf::of_tree(&item.tree);
-        let firsts: Vec<String> = leaves
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let firsts: Vec<String> = item
+            .leaves()
             .iter()
             .filter_map(|leaf| leaf.path().first().copied().or_else(|| leaf.end().original))
             .filter_map(|first| self.foreign(first))
             .collect();
-        let public = match item.vis {
-            Visibility::Public(_) => firsts.first().map(|_| ()),
-            Visibility::Restricted(_) | Visibility::Inherited => None,
-        };
-        self.leaked.extend(public.map(|()| {
-            Found::spanned(item.use_token.span, format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX)
-        }));
+        let public = firsts.first().filter(|_| item.visibility().reach() == Reach::Exported);
+        self.leaked
+            .extend(public.map(|_| {
+                Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX)
+            }));
         self.named.extend(firsts);
         Descent::Over
     }
 
-    fn path(&mut self, path: &syn::Path) -> Descent {
-        let qualified = path.segments.iter().nth(1).and(path.segments.first());
-        self.named.extend(qualified.and_then(|segment| self.foreign(&segment.ident)));
+    fn path(&mut self, path: Path<'_>) -> Descent {
+        let qualified = path.names().nth(1).and(path.names().next());
+        self.named.extend(qualified.and_then(|first| self.foreign(first)));
         Descent::Into
     }
 
-    fn vis_restricted(&mut self, _: &VisRestricted) -> Descent {
+    fn restricted(&mut self, _: Restricted<'_>) -> Descent {
         Descent::Over
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Path
     }
 }

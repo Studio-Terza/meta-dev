@@ -1,8 +1,7 @@
-use syn::ItemImpl;
-
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Lint, Reads};
+use crate::model::Impl;
 use crate::source::Source;
 
 #[derive(Debug)]
@@ -18,13 +17,12 @@ impl HandMeasures {
 
 #[derive::hooked]
 impl Hooks for HandMeasures {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        let measured = item.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-        let hand =
-            measured.filter(|last| last.ident == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        let measured = item.implemented().and_then(|path| path.names().next_back());
+        let hand = measured.filter(|last| *last == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
         self.found.extend(hand.map(|last| {
-            Found::spanned(
-                last.ident.span(),
+            Found::at(
+                last.line(),
                 "hand-written impl Measure",
                 "declare it in pipeline::measured!; only pipeline joins std types by hand",
             )

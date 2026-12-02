@@ -1,9 +1,7 @@
-use proc_macro2::Ident;
-use syn::{ItemFn, Macro};
-
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
+use crate::model::{Function, Held, Macro, Name};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoFreeFns {
@@ -14,32 +12,27 @@ impl NoFreeFns {
     const REQUIRED_FREE: [&'static str; 4] = ["test", "proc_macro", "proc_macro_derive", "proc_macro_attribute"];
     const FIX: &'static str = "make it an associated function or a method";
 
-    fn required(function: &ItemFn) -> Option<&Ident> {
-        let main = Some(&function.sig.ident).filter(|name| *name == "main");
-        main.or_else(|| {
-            function
-                .attrs
-                .iter()
-                .filter_map(|attribute| attribute.path().segments.last())
-                .find(|segment| NoFreeFns::REQUIRED_FREE.iter().any(|required| segment.ident == required))
-                .map(|segment| &segment.ident)
-        })
+    fn stray(function: Function<'_>) -> Option<Name<'_>> {
+        let name = (function.held() == Held::Free).then_some(function.signature().name());
+        let required = function
+            .attributes()
+            .iter()
+            .filter_map(|attribute| attribute.path().names().next_back())
+            .find(|mark| NoFreeFns::REQUIRED_FREE.iter().any(|known| mark == known));
+        name.filter(|stray| *stray != "main" && required.is_none())
     }
 }
 
 #[derive::hooked]
 impl Hooks for NoFreeFns {
-    fn item_fn(&mut self, function: &ItemFn) -> Descent {
-        let name = &function.sig.ident;
-        let free = match NoFreeFns::required(function) {
-            Some(_required) => None,
-            None => Some(name),
-        };
-        self.found.extend(free.map(|stray| Found::spanned(stray.span(), format_args!("fn {stray}"), NoFreeFns::FIX)));
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let found =
+            NoFreeFns::stray(function).map(|stray| Found::at(stray.line(), format_args!("fn {stray}"), NoFreeFns::FIX));
+        self.found.extend(found);
         Descent::Into
     }
 
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 }

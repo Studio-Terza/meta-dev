@@ -13,7 +13,8 @@ use syn::Item;
 
 use crate::failure::Failure;
 use crate::gate::Gate;
-use crate::source::{ModulePath, Reach, Source};
+use crate::model::{Reach, Visibility};
+use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::{Facts, Walker};
@@ -85,7 +86,7 @@ impl<'items> Nest<'items> {
                 let (_, inner) = module.content.as_ref()?;
                 let within = self.within.iter().cloned().chain([module.ident.to_string()]).collect();
                 let gate = self.gate.and(Gate::of(&module.attrs));
-                Some(Nest { items: inner, within, gate, reach: self.reach.and(Reach::of(&module.vis)) })
+                Some(Nest { items: inner, within, gate, reach: self.reach.and(Visibility::of(&module.vis).reach()) })
             })
             .collect()
     }
@@ -98,7 +99,7 @@ impl<'items> Nest<'items> {
                 inline: self.within.clone(),
                 path: Tree::path_attribute(&module.attrs),
                 gate: self.gate.and(Gate::of(&module.attrs)),
-                reach: self.reach.and(Reach::of(&module.vis)),
+                reach: self.reach.and(Visibility::of(&module.vis).reach()),
             })
             .collect()
     }

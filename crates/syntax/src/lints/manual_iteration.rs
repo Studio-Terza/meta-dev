@@ -1,13 +1,13 @@
 use std::iter;
-use std::ptr;
-
-use syn::spanned::Spanned;
-use syn::{Block, Expr, ExprForLoop, ExprMethodCall, ImplItemFn, ItemFn, ItemImpl, ItemTrait, Local, Macro, Pat, Stmt};
 
 use crate::finding::Found;
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
+use crate::model::{
+    Block, Expr, ExprKind, Function, Held, Identity, Impl, Local, Loop, Looping, Macro, MethodCall, Mutability,
+    PatternKind, Statement, Trait,
+};
 
 #[derive(Debug, Default)]
 pub(crate) struct ManualIteration {
@@ -17,8 +17,8 @@ pub(crate) struct ManualIteration {
 
 #[derive(Debug)]
 struct Counting {
-    local: *const Local,
-    init: *const Expr,
+    local: Identity,
+    init: Identity,
     at: usize,
     calls: usize,
     reading: Reading,
@@ -52,80 +52,72 @@ impl ManualIteration {
     ];
     const ACCUMULATORS: [&'static str; 4] = ["push", "extend", "insert", "push_str"];
 
-    fn only(body: &Block) -> Option<&Stmt> {
-        match body.stmts.as_slice() {
-            [single] => Some(single),
+    fn only(body: Block<'_>) -> Option<Statement<'_>> {
+        Some(body.statements()).filter(|statements| statements.len() == 1).and_then(|mut statements| statements.next())
+    }
+
+    fn accumulator(block: Block<'_>) -> Option<MethodCall<'_>> {
+        let guarded =
+            iter::successors(ManualIteration::only(block), |statement| match statement.expr().map(Expr::kind) {
+                Some(ExprKind::If(branch)) if branch.otherwise().is_none() => {
+                    ManualIteration::only(branch.then_block())
+                }
+                _ => None,
+            });
+        match guarded.last()?.expr()?.kind() {
+            ExprKind::MethodCall(call) => Some(call)
+                .filter(|candidate| matches!(candidate.receiver().kind(), ExprKind::Path(_) | ExprKind::Field(_)))
+                .filter(|on_place| ManualIteration::ACCUMULATORS.iter().any(|name| on_place.method() == name)),
             _ => None,
         }
     }
 
-    fn accumulator(block: &Block) -> Option<&ExprMethodCall> {
-        let guarded = iter::successors(ManualIteration::only(block), |statement| match statement {
-            Stmt::Expr(Expr::If(branch), _) if branch.else_branch.is_none() => {
-                ManualIteration::only(&branch.then_branch)
-            }
-            _ => None,
-        });
-        match guarded.last()? {
-            Stmt::Expr(Expr::MethodCall(call), _) => Some(call)
-                .filter(|candidate| matches!(*candidate.receiver, Expr::Path(_) | Expr::Field(_)))
-                .filter(|on_place| ManualIteration::ACCUMULATORS.iter().any(|name| on_place.method == name)),
-            _ => None,
-        }
-    }
-
-    fn read(&mut self, expr: &Expr, reading: Reading) {
-        let current = self.counting.last_mut().filter(|counting| ptr::eq(counting.init, expr));
+    fn read(&mut self, expr: Expr<'_>, reading: Reading) {
+        let current = self.counting.last_mut().filter(|counting| counting.init == expr.id());
         current.map_or_default(|counting| counting.reached(reading));
     }
 
-    fn mutable_init(local: &Local) -> Option<&Expr> {
-        let mutable = match &local.pat {
-            Pat::Ident(binding) => binding.mutability.map(|_| local),
-            _ => None,
+    fn mutable_init(local: Local<'_>) -> Option<Expr<'_>> {
+        let mutable = match local.pattern().kind() {
+            PatternKind::Binding(binding) => (binding.mutability() == Mutability::Mutable).then_some(local),
+            PatternKind::Path(_) | PatternKind::Or(_) | PatternKind::Other => None,
         };
-        mutable.and_then(|binding| binding.init.as_ref()).map(|init| &*init.expr)
+        mutable.and_then(Local::init)
     }
 }
 
 #[derive::hooked]
 impl Hooks for ManualIteration {
-    fn item_impl(&mut self, item: &ItemImpl) -> Descent {
-        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        Descent::from(item.attributes().gate().only(Gate::Entered))
     }
 
-    fn item_trait(&mut self, item: &ItemTrait) -> Descent {
-        Descent::from(Gate::of(&item.attrs).only(Gate::Entered))
+    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+        Descent::from(item.attributes().gate().only(Gate::Entered))
     }
 
-    fn item_fn(&mut self, function: &ItemFn) -> Descent {
-        Descent::from(Gate::of(&function.attrs).only(Gate::Entered))
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let gate = function.attributes().gate();
+        Descent::from((function.held() == Held::Declared || gate == Gate::Entered).then_some(gate))
     }
 
-    fn impl_item_fn(&mut self, function: &ImplItemFn) -> Descent {
-        Descent::from(Gate::of(&function.attrs).only(Gate::Entered))
-    }
-
-    fn macro_called(&mut self, _: &Macro) -> Expanded {
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
 
-    fn expr_for_loop(&mut self, expr: &ExprForLoop) -> Descent {
-        self.found.extend(ManualIteration::accumulator(&expr.body).map(|_| {
-            Found::spanned(
-                expr.for_token.span,
-                "loop that only accumulates",
-                "extend or collect from an iterator instead",
-            )
+    fn looped(&mut self, looped: Loop<'_>) -> Descent {
+        let accumulating = Some(looped).filter(|candidate| candidate.looping() == Looping::For);
+        self.found.extend(accumulating.and_then(|for_loop| ManualIteration::accumulator(for_loop.body())).map(|_| {
+            Found::at(looped.line(), "loop that only accumulates", "extend or collect from an iterator instead")
         }));
         Descent::Into
     }
 
-    fn local(&mut self, local: &Local) -> Descent {
+    fn local(&mut self, local: Local<'_>) -> Descent {
         let at = self.found.len();
         let counting = ManualIteration::mutable_init(local).map(|init| Counting {
-            local,
-            init,
+            local: local.id(),
+            init: init.id(),
             at,
             calls: 0,
             reading: Reading::Waiting,
@@ -134,11 +126,11 @@ impl Hooks for ManualIteration {
         Descent::Into
     }
 
-    fn left_local(&mut self, local: &Local) {
-        let counted = self.counting.pop_if(|counting| ptr::eq(counting.local, local)).filter(|ended| ended.calls > 0);
+    fn left_local(&mut self, local: Local<'_>) {
+        let counted = self.counting.pop_if(|counting| counting.local == local.id()).filter(|ended| ended.calls > 0);
         counted.map_or_default(|ended| {
-            let found = Found::spanned(
-                local.span(),
+            let found = Found::at(
+                local.line(),
                 "mutable iterator local",
                 "drive it with combinators such as format, collect, or fold",
             );
@@ -146,17 +138,17 @@ impl Hooks for ManualIteration {
         });
     }
 
-    fn expr(&mut self, expr: &Expr) -> Descent {
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
         self.read(expr, Reading::Inside);
         Descent::Into
     }
 
-    fn left_expr(&mut self, expr: &Expr) {
+    fn left_expr(&mut self, expr: Expr<'_>) {
         self.read(expr, Reading::Read);
     }
 
-    fn expr_method_call(&mut self, call: &ExprMethodCall) -> Descent {
-        let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method == name);
+    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+        let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method() == name);
         self.counting.iter_mut().for_each(|counting| counting.counted(constructs));
         Descent::Into
     }
