@@ -5,16 +5,19 @@ mod request;
 pub(crate) mod uttered;
 
 use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
+use design_messages::StreamSchema;
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
 use machine::{Answered, Crew, Played, Tape};
+use newtype::Wrapping;
 use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
+use store_ports::Opens;
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
 pub use failure::Failure;
-use request::{Ground, Located, Request};
+use request::{Ground, Kept, Located, Request};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
@@ -57,9 +60,12 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
         let console = run.port(agents.console);
-        let crew = Crew::new(&clock, &shell, &console, &Disk);
         let uttered = match self.invoked(arguments) {
-            Ok(invoked) => Invoked::uttered(crew.played(|tape| invoked.played(&run, tape))),
+            Ok(invoked) => {
+                let store = run.port(SqliteOpener.file::<StreamSchema>(invoked.located.kept(Kept::Store).into_inner()));
+                let crew = Crew::new(&clock, &shell, &console, &Disk).stored(&store);
+                Invoked::uttered(crew.played(|tape| invoked.played(tape)))
+            }
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
@@ -73,7 +79,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
     ) -> Uttered<Settled> {
         let run = Run::root();
         let uttered = match self.invoked(arguments) {
-            Ok(invoked) => Invoked::uttered(invoked.played(&run, Tape::new(start, answers))),
+            Ok(invoked) => Invoked::uttered(invoked.played(Tape::new(start, answers))),
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
@@ -89,10 +95,9 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn played(&self, run: &Run, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
+    fn played(&self, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
         let Invoked { request, located, heard, variables } = self;
-        let store = run.port(request.opened(located, &SqliteOpener));
-        let ground = Ground::new(run, Disk, located.clone(), &store, variables);
+        let ground = Ground::new(located.clone(), variables);
         request.command().written(heard.as_ref(), &ground, tape)
     }
 

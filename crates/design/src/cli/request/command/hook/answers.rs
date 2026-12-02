@@ -4,7 +4,7 @@ use claude_ports::{Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
-use machine::{Driven, Edge, Fanned, Next, State};
+use machine::{Driven, Edge, Fanned, Next, steps};
 use newtype::Wrapping;
 use transcript_ports::Body;
 
@@ -14,11 +14,11 @@ pub use boundary::{Answers, Moment};
 use boundary::{Asked as Question, Reading};
 
 #[derive(Next, Debug)]
-pub enum Search<'history, K: Edge<Option<Answers>>>
+pub enum Search<K: Edge<Option<Answers>>>
 where
     K::Next: Driven,
 {
-    Picking(Picking<'history, K>),
+    Picking(Picking<K>),
     Found(K::Next),
 }
 
@@ -31,40 +31,9 @@ where
     Found(K::Next),
 }
 
-#[derive(State, Debug)]
-#[state(to = Picked<K>, by = Picking::picked)]
-pub struct Picking<'history, K: Edge<Option<Answers>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    fanned: Fanned<Prompt>,
-    reading: Reading<'history>,
-    asked: Question,
-    scratch: Place,
-    then: K,
-}
-
-#[derive(State, Debug)]
-#[state(to = K::Next, by = Narrowing::narrowed)]
-pub struct Narrowing<K: Edge<Option<Answers>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    trimming: Prompt,
-    quoted: Vec<Quote>,
-    then: K,
-}
-
+#[steps]
 impl Answers {
-    pub fn searched<'history, K>(
-        scratch: &Place,
-        said: &Body,
-        moment: Moment,
-        history: &'history [Said],
-        then: K,
-    ) -> Search<'history, K>
+    pub fn searched<K>(scratch: &Place, said: &Body, moment: Moment, history: &[Said], then: K) -> Search<K>
     where
         K: Edge<Option<Answers>>,
         K::Next: Driven,
@@ -72,41 +41,45 @@ impl Answers {
         let asked = Question::new(said, moment);
         let reading = asked.reading(history, scratch);
         match reading.prompts().first() {
-            Some(_first) => Search::Picking(Picking {
-                fanned: Fanned(reading.prompts().to_vec()),
-                reading,
-                asked,
-                scratch: scratch.clone(),
-                then,
-            }),
+            Some(_first) => {
+                let fanned = Fanned(reading.prompts().to_vec());
+                Search::Picking(Picking { fanned, reading, asked, scratch: scratch.clone(), then })
+            }
             None => Search::Found(then.take(None)),
         }
     }
-}
 
-impl<K: Edge<Option<Answers>>> Picking<'_, K>
-where
-    K::Next: Driven,
-{
-    fn picked(self, fanned: Vec<Result<Reply, Unanswered<Unreplied>>>) -> Picked<K> {
+    #[asks(fanned: Fanned<Prompt>)]
+    pub fn picking<K: Edge<Option<Answers>>>(
+        reading: &Reading,
+        asked: &Question,
+        scratch: &Place,
+        then: K,
+        fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
+    ) -> Picked<K>
+    where
+        K::Next: Driven,
+    {
         let replies: Vec<Option<Reply>> = fanned.into_iter().map(|reply| reply.ignoring(Ignored::Unreplied)).collect();
-        let quoted: Vec<Quote> = self.reading.quoted(&replies).into_iter().flatten().collect();
+        let quoted: Vec<Quote> = reading.quoted(&replies).into_iter().flatten().collect();
         match quoted.first() {
             Some(_first) => {
-                let trimming = Prompt::new(&self.asked.trimming(&quoted), self.scratch.inner());
-                Picked::Narrowing(Narrowing { trimming, quoted, then: self.then })
+                let trimming = Prompt::new(&asked.trimming(&quoted), scratch.inner());
+                Picked::Narrowing(Narrowing { trimming, quoted, then })
             }
-            None => Picked::Found(self.then.take(None)),
+            None => Picked::Found(then.take(None)),
         }
     }
-}
 
-impl<K: Edge<Option<Answers>>> Narrowing<K>
-where
-    K::Next: Driven,
-{
-    fn narrowed(self, trimmed: Result<Reply, Unanswered<Unreplied>>) -> K::Next {
-        let kept = trimmed.ignoring(Ignored::Unreplied).and_then(|reply| Answers::kept(&reply, &self.quoted));
-        self.then.take(kept)
+    #[asks(trimming: Prompt)]
+    pub fn narrowing<K: Edge<Option<Answers>>>(
+        quoted: &[Quote],
+        then: K,
+        trimmed: Result<Reply, Unanswered<Unreplied>>,
+    ) -> K::Next
+    where
+        K::Next: Driven,
+    {
+        then.take(trimmed.ignoring(Ignored::Unreplied).and_then(|reply| Answers::kept(&reply, quoted)))
     }
 }

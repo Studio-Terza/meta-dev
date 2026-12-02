@@ -6,9 +6,6 @@ use grammar::git::Worktree;
 use grammar::shell::Plain;
 use invariants::Ignoring;
 
-use file_ports::Files;
-use store_ports::Store;
-
 use super::super::super::Ground;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
@@ -59,11 +56,11 @@ impl Used {
 }
 
 impl Input {
-    pub fn merged<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Option<PullNumber> {
+    pub fn merged(&self, ground: &Ground<'_>) -> Option<PullNumber> {
         self.plain()?.merges().iter().find_map(|merged| ground.merged(merged))
     }
 
-    pub fn pushed<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>, cwd: &Place) -> Vec<Place> {
+    pub fn pushed(&self, ground: &Ground<'_>, cwd: &Place) -> Vec<Place> {
         let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
         pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalised()).collect()
     }
@@ -88,7 +85,7 @@ impl Checkout {
         (self.head == Some(landed.head())).then_some(self)
     }
 
-    pub fn new<F: Files, S: Store>(listed: &Worktree<'_>, ground: &Ground<'_, F, S>) -> Checkout {
+    pub fn new(listed: &Worktree<'_>, ground: &Ground<'_>) -> Checkout {
         Checkout {
             path: ground.resolved(&Given::new(Location::from(listed.path()))),
             head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),

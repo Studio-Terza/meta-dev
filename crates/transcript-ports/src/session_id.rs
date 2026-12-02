@@ -1,10 +1,26 @@
+mod ignored;
+
+use file_ports::{Location, Naming};
+use invariants::Ignoring;
 use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
 
 use crate::blank::Blank;
+use ignored::Ignored;
 
 #[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct SessionId(String);
+
+impl SessionId {
+    const TRANSCRIPT: &'static str = "jsonl";
+
+    #[must_use]
+    pub fn transcript(path: &Location) -> Option<SessionId> {
+        path.name(Naming::Extension).filter(|extension| *extension == SessionId::TRANSCRIPT)?;
+        let stem = path.name(Naming::Stem)?.to_string_lossy().into_owned();
+        SessionId::try_new(stem).ignoring(Ignored::NotATranscript)
+    }
+}
 
 impl Checked for SessionId {
     type Error = Blank;
