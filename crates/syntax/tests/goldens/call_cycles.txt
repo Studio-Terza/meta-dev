@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 80 lines are tests, at most 18% may be
+test budget: 0 of 96 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/loops.rs:36: fn again; make it an associated function or a method
@@ -11,7 +11,11 @@ src/lib.rs:11: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:26: primitive leaf in type-argument; wrap it in a newtype
 src/lib.rs:32: primitive leaf in type-argument; wrap it in a newtype
-src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:55: primitive leaf in signature; wrap it in a newtype
 src/loops.rs:6: primitive leaf in signature; wrap it in a newtype
 src/loops.rs:6: primitive leaf in signature; wrap it in a newtype
 src/loops.rs:12: primitive leaf in signature; wrap it in a newtype

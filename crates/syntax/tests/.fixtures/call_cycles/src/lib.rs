@@ -35,8 +35,24 @@ impl From<u16> for Width {
     }
 }
 
+struct Gauge;
+
+struct Scale;
+
+impl Scale {
+    fn scaled(value: u8) -> u8 {
+        Gauge::read(value)
+    }
+}
+
+impl Gauge {
+    fn read(value: u8) -> u8 {
+        value
+    }
+}
+
 trait Measured {
     fn measured(&self) -> u8 {
-        Tree::total(&Tree::Leaf(1))
+        Scale::scaled(1)
     }
 }
