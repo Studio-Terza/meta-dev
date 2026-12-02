@@ -10,8 +10,8 @@ use sqlite_ports::Described;
 use store_ports::StoreFailure;
 use syntax::Judged;
 
-use super::ignored::Ignored;
-use super::root::Root;
+use crate::ignored::Ignored;
+use crate::root::Root;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recording {

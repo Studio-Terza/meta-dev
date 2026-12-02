@@ -10,13 +10,6 @@ test = false
 doctest = false
 bench = false
 
-[[bin]]
-name = "design"
-path = "src/main.rs"
-test = false
-doctest = false
-bench = false
-
 [dependencies]
 invariants = { path = "../invariants" }
 cargo-ports = { path = "../cargo-ports" }
@@ -42,7 +35,6 @@ serde.workspace = true
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 strum.workspace = true
-syntax = { path = "../syntax" }
 thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
 transcript-ports = { path = "../transcript-ports" }

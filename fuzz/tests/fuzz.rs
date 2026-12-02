@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use console_ports::Argument;
 use console_ports::Inherited;
-use design::{Lint, Root, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files, Location};
 use invariants::{Ignoring, ignored};
+use lint::{Lint, Root, Verdict};
 use newtype::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
 use proptest::collection::vec;
