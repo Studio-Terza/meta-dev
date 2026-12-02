@@ -1230,7 +1230,10 @@ heard = [
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
   "Overdue",
-  { Paused = 1200 },
+  { Paused = 600 },
+  { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
+  "Overdue",
+  { Paused = 600 },
 ]
 
 [[story]]
