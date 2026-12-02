@@ -9,6 +9,10 @@ specs = [
     "D9\tTabbed",
     "",
 ]
+# Brief lines bounding where a subagent's commands may reach.
+bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
+# Durations for design wait --for.
+spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 # First lines of pull request bodies: only a spec line closes the spec items it cites.
 spec_lines = [
     "spec: tools-retirement#D1, tools-retirement#D2",
@@ -172,6 +176,7 @@ shell = [
     "bash -c 'cd a && echo b > c'",
     "bash -c 'for f in a; do echo; done'",
     "sh script.sh",
+    "bash run.sh 'rm $X'",
     "echo a & echo b",
     "echo a |& cat",
     "[[ -e x ]] && rm x",
@@ -217,4 +222,7 @@ shell = [
     "bash -c 'gh pr merge 3' && echo \"$(gh pr merge 4)\"",
     "ls | xargs gh pr merge",
     "echo gh pr merge 5; gh pr view 6; gh pr checks merge 7",
+    "cd /w/wt && cargo test --manifest-path=/x/Cargo.toml 2>/t/err.txt | tee ~/log",
+    "R=/w/wt; ls $R/src \"$HOME/x\" ./rel ../up https://h/p",
+    "/bin/ls /etc && bash -c 'cat /etc/hosts'",
 ]

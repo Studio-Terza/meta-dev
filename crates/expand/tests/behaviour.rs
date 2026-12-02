@@ -1,10 +1,22 @@
+use std::path::Path;
 use std::process::ExitCode;
 
+use expand::port::Real;
+use expand::provenance::{Foreign, Ours};
 use expand::store::Entry;
-use test_failure::{Failed, Passed};
+use expand::{Expansion, Input};
+use proc_macro2::TokenStream;
+use test_failure::{Cases, Failed, Golden, Passed};
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
+
+#[derive(Debug, serde::Deserialize)]
+struct Derived {
+    ours: Vec<String>,
+    foreign: Vec<String>,
+    real: Vec<String>,
+}
 
 #[test]
 fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
@@ -24,4 +36,21 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
         &["a Some(\"::std::string::String\") Some(Possible)", "b Some(\"i64\") None", "c None Some(Possible)"],
     )
+}
+
+#[test]
+fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let derived: Derived = Cases::read(&manifest.join("tests/derived.toml"))?;
+    let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
+        Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
+    };
+    let shown = derived
+        .ours
+        .iter()
+        .map(|item| expanded("ours", item, Input::<Ours>::derived))
+        .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
+        .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
+        .collect::<Result<String, Failed>>()?;
+    Golden::at(manifest, "tests/derived.txt").checked(&shown)
 }

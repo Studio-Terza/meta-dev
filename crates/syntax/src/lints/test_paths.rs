@@ -1,6 +1,6 @@
 use std::path::{Component, Path};
 
-use syn::{Expr, ExprLit, Lit, Macro};
+use syn::{Attribute, Expr, ExprLit, Lit, Macro};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -42,6 +42,10 @@ impl Hooks for TestPaths {
             Found::spanned(text.span(), format_args!("test path {:?} leaves its crate", text.value()), TestPaths::FIX)
         }));
         Descent::Into
+    }
+
+    fn attribute(&mut self, _: &Attribute) -> Descent {
+        Descent::Over
     }
 
     fn macro_called(&mut self, _: &Macro) -> Expanded {

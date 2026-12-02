@@ -1,5 +1,6 @@
 mod described;
 mod failed;
+mod ignored;
 mod opened;
 mod place;
 
@@ -13,7 +14,7 @@ pub use described::Described;
 
 use invariants::Unpoisoned;
 use opened::{Opened, Stamped};
-use place::Place;
+use place::{Filed, Place};
 use store_ports::{Batch, Busy, Claim, Opens, Query, Schema, StoreFailure, StoreFiller, StoreLock, store_ops};
 
 #[derive(Clone, Debug)]
@@ -75,7 +76,7 @@ impl Opens for SqliteOpener {
     type Store = Sqlite;
 
     fn file<S: Schema>(&self, path: PathBuf) -> Sqlite {
-        Sqlite::placed::<S>(Place::File(path))
+        Sqlite::placed::<S>(Place::File(Filed::new(path, Stamped::of::<S>())))
     }
 
     fn in_memory<S: Schema>(&self) -> Sqlite {

@@ -13,13 +13,13 @@ use crate::expansion::{Expansion, Invoked, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
     HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes,
-    NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OptoutFacts, OutcomeFacts, PortModel, ProcessStarters,
-    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts,
-    TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests,
+    PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -100,13 +100,14 @@ impl<'file> Walker<'file> {
     }
 
     pub(crate) fn headlines() -> Vec<&'static str> {
-        Lineup::headlines()
+        Lineup::headlines().into_iter().chain([TargetOptouts::HEADLINE]).collect()
     }
 
     fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
-        self.depth += 1;
+        let outer = self.depth;
+        self.depth = outer + 1;
         walk(self, self.depth);
-        self.depth -= 1;
+        self.depth = outer;
     }
 }
 
@@ -175,7 +176,7 @@ macro_rules! lineup {
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
                 let Facts { $($lint),* } = self;
-                [$(Fact::findings($lint, packages)),*].into_iter().flatten().collect()
+                [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
             }
         }
 
@@ -274,7 +275,6 @@ nodes!(walker {
         port_model: PortModel<'file> => ForeignFacts,
         one_edge: OneEdge<'file> => EdgeFacts,
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
-        target_optouts: TargetOptouts => OptoutFacts,
         test_paths: TestPaths => Findings,
         store_queries: StoreQueries => QueryFacts,
         test_budget: TestBudget => Budget,

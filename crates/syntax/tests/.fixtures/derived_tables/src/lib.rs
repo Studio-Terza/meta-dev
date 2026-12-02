@@ -22,6 +22,7 @@ pub const ONE: [(&str, Kind); 1] = [("one", Kind::Lib)];
 pub const ACROSS: [(&str, Kind); 2] = [("lib", Kind::Lib), ("one", Other::One)];
 pub const VALUES: [(&str, u8); 2] = [("low", limits::low), ("high", limits::high)];
 pub const IMPORTED: [(&str, Kind); 2] = [("lib", Lib), ("bin", Bin)];
+pub const CALLED: [(&str, Kind, u8); 2] = [("lib", Kind::Lib, limits::low()), ("bin", Kind::Bin, limits::high())];
 
 impl Kind {
     pub fn word(&self) -> &'static str {

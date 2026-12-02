@@ -44,7 +44,7 @@ pub(crate) use public_api_tests::{ApiFacts, PublicApiTests};
 pub(crate) use public_surface::{PublicSurface, SurfaceFacts};
 pub(crate) use real_adapters::{AdapterFacts, RealAdapters};
 pub(crate) use store_queries::{QueryFacts, StoreQueries};
-pub(crate) use target_optouts::{OptoutFacts, TargetOptouts};
+pub(crate) use target_optouts::TargetOptouts;
 pub(crate) use test_paths::TestPaths;
 pub(crate) use trait_bound_params::{BoundFacts, TraitBoundParams};
 pub(crate) use type_shape::TypeShape;

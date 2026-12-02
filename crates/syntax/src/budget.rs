@@ -5,7 +5,7 @@ use pipeline::{Limit, Verdict};
 use syn::spanned::Spanned;
 use syn::{ItemMod, Macro};
 
-use crate::finding::Finding;
+use crate::finding::{Finding, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
@@ -26,22 +26,25 @@ pub(crate) struct TestBudget {
     gated: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Exceeded(Budget);
-
 impl Budget {
     const PERCENT_OF_LINES: usize = 18;
     const WHOLE: usize = 100;
+    const FIX: &'static str = "cut test lines or test through fewer, table-driven cases";
+    const LINE: usize = 1;
 
-    pub(crate) fn exceeded(self) -> Option<Exceeded> {
+    fn exceeded(self) -> Option<Budget> {
         let limit = Limit::at(self.lines * Budget::PERCENT_OF_LINES);
-        (limit.judged(&(self.test_lines * Budget::WHOLE)) == Verdict::Over).then_some(Exceeded(self))
+        (limit.judged(&(self.test_lines * Budget::WHOLE)) == Verdict::Over).then_some(self)
     }
 }
 
 impl Fact for Budget {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        Vec::new()
+    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let placed = packages.first().zip(self.exceeded());
+        let found = placed.map(|(package, exceeded)| {
+            Found::at(Budget::LINE, exceeded, Budget::FIX).in_file(TestBudget::HEADLINE, package.manifest())
+        });
+        found.into_iter().collect()
     }
 }
 
@@ -92,11 +95,5 @@ impl fmt::Display for Budget {
             self.lines,
             Budget::PERCENT_OF_LINES
         )
-    }
-}
-
-impl fmt::Display for Exceeded {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}; cut test lines or test through fewer, table-driven cases", self.0)
     }
 }
