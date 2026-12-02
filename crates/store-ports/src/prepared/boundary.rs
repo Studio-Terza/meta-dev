@@ -14,10 +14,8 @@ pub trait Batch: Op {
     fn written(self, statements: &mut impl Execute) -> Result<Self::Done, Self::Failure>;
 }
 
-pub trait Execute: Debug {
+pub trait Fetches: Debug {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure>;
-
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
 
     fn rows<Row: Columns>(&mut self, query: Prepared<Row>) -> Result<Vec<Row>, StoreFailure> {
         let decode = query.decode;
@@ -26,6 +24,10 @@ pub trait Execute: Debug {
             .map(|values| decode(&mut Values::from(values)).map_err(StoreFailure::from))
             .collect()
     }
+}
+
+pub trait Execute: Fetches {
+    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
 
     fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<B::Done, B::Failure>
     where

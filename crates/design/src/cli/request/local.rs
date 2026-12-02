@@ -1,5 +1,6 @@
 use file_ports::Text;
 use invariants::Ignoring;
+use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
 use super::ignored::Ignored;
@@ -13,8 +14,9 @@ pub struct Local {
 }
 
 impl Local {
-    pub fn written(text: &Text) -> Local {
-        Local::read(text).ignoring(Ignored::Unconfigured).unwrap_or_default()
+    pub fn heard(read: Result<Text, Refusal>) -> Local {
+        let text = read.ignoring(Ignored::Unconfigured);
+        text.and_then(|written| Local::read(&written).ignoring(Ignored::Unconfigured)).unwrap_or_default()
     }
 
     pub fn read(text: &Text) -> Result<Local, TomlFailure> {

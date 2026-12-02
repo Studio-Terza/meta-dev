@@ -1,9 +1,7 @@
 use console_ports::{Heard, Shown};
-use file_ports::Files;
 use json_ports::{Decode, Fields, Json};
 use machine::{Played, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
-use store_ports::Store;
 
 use super::super::Ground;
 use crate::cli::failure::Failure;
@@ -15,11 +13,11 @@ pub trait Hook: Decode {
         Json::read(&heard.into_inner()).map_err(Failure::Unheard)
     }
 
-    fn answered<F: Files + Clone, S: Store>(
-        &self,
-        ground: &Ground<'_, F, S>,
+    fn answered<'hook>(
+        &'hook self,
+        ground: &'hook Ground<'hook>,
         tape: Tape<'_>,
-    ) -> Played<Result<Reply<'_>, Failure>>;
+    ) -> Played<Result<Reply<'hook>, Failure>>;
 }
 
 #[derive(Debug, serde::Serialize, Ours)]

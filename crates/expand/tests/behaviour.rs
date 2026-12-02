@@ -3,9 +3,11 @@ use std::process::ExitCode;
 use expand::edge::Edge;
 use expand::hooked::Hooked;
 use expand::machine::Keyed;
+use expand::patch::Patch;
 use expand::port::{Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
-use expand::state::{Next, State};
+use expand::state::Next;
+use expand::step::Step;
 use expand::store::Entry;
 use expand::{Expansion, Input};
 use proc_macro2::TokenStream;
@@ -22,7 +24,8 @@ struct Derived {
     protocol: Vec<String>,
     edge: Vec<String>,
     keyed: Vec<String>,
-    state: Vec<String>,
+    step: Vec<String>,
+    patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
     hooked: Vec<String>,
@@ -63,7 +66,8 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
         .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
         .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
-        .chain(derived.state.iter().map(|item| expanded("state", item, Input::<State>::derived)))
+        .chain(derived.step.iter().map(|item| expanded("step", item, |made| Step::expanded(TokenStream::new(), made))))
+        .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
         .chain(derived.hooked.iter().map(|item| expanded("hooked", item, Hooked::derived)))

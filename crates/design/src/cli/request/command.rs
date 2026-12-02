@@ -2,15 +2,11 @@ mod hook;
 mod ingest;
 mod wait;
 
-use super::place::Place;
-
-use console_ports::{Argument, Environment, Heard, Shown};
-use file_ports::Files;
+use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
 use grammar::span::Span;
-use machine::{Driven, Ended, Played, Tape};
+use machine::{Driven, Played, Tape};
 use newtype::Enumerated;
-use store_ports::{Opens, Store};
 use timer_ports::{Timeout, Wall};
 
 use super::Ground;
@@ -19,7 +15,8 @@ use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use hook::Hooked;
-use ingest::Ingest;
+pub use ingest::Ingest;
+use ingest::Told;
 use wait::Waiting;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,14 +63,6 @@ impl Command {
         }
     }
 
-    pub fn opened<O: Opens>(self, path: Place, opens: &O) -> O::Store {
-        match self {
-            Command::Ingest(persistence) => persistence.opened(path, opens),
-            Command::Hook(_) => Persistence::File.opened(path, opens),
-            Command::Wait(_) => Persistence::DryRun.opened(path, opens),
-        }
-    }
-
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
@@ -81,18 +70,14 @@ impl Command {
         }
     }
 
-    pub fn written<F: Files + Clone, S: Store>(
+    pub fn written(
         self,
         heard: Option<&Heard>,
-        ground: &Ground<'_, F, S>,
+        ground: &Ground<'_>,
         tape: Tape<'_>,
     ) -> Played<Result<Uttered, Failure>> {
         match self {
-            Command::Ingest(_) => {
-                let ingested = Ingest::read(ground.store(), &ground.transcripts())
-                    .map(|tally| Uttered::new(Shown::said(tally), Ok(Outcome::Ingested)));
-                Ended(ingested).driven(tape)
-            }
+            Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
         }

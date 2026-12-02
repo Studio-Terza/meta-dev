@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use machine::{Driven, Ended, Next, Played, Say, State, Tape};
+use machine::{Driven, Ended, Next, Played, Say, Tape, steps};
 use newtype::Wrapping;
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -32,23 +32,6 @@ enum Watched {
     Pausing(Pausing),
 }
 
-#[derive(State, Debug)]
-#[state(to = Pausing, by = Telling::told)]
-struct Telling {
-    #[asks]
-    said: Say,
-    pause: Pause,
-    watch: Watch,
-}
-
-#[derive(State, Debug)]
-#[state(to = Watched, by = Pausing::paused)]
-struct Pausing {
-    #[asks]
-    pause: Pause,
-    watch: Watch,
-}
-
 #[derive(Clone, Copy, Debug)]
 struct Left(Elapsed);
 
@@ -66,6 +49,7 @@ impl Waiting {
     }
 }
 
+#[steps]
 impl Watch {
     const SLICE: u32 = 60;
     const PROGRESS: Timeout = Timeout::new(20 * 60);
@@ -87,17 +71,15 @@ impl Watch {
             }
         }
     }
-}
 
-impl Telling {
-    fn told(self, now: Wall) -> Pausing {
-        Pausing { pause: self.pause, watch: Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..self.watch } }
+    #[asks(said: Say)]
+    fn telling(pause: Pause, watch: Watch, now: Wall) -> Pausing {
+        Pausing { pause, watch: Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch } }
     }
-}
 
-impl Pausing {
-    fn paused(self, now: Wall) -> Watched {
-        self.watch.watched(now)
+    #[asks(pause: Pause)]
+    fn pausing(watch: Watch, now: Wall) -> Watched {
+        watch.watched(now)
     }
 }
 

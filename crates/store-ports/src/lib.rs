@@ -16,7 +16,7 @@ pub use cause::Cause;
 pub use column::{Column, ColumnFailure, Columns, Encoding, Primitive};
 pub use derive::{Columns, query};
 pub use opens::Opens;
-pub use prepared::{Batch, Execute, Prepared, Values};
+pub use prepared::{Batch, Execute, Fetches, Prepared, Values};
 pub use query::Query;
 pub use schema::Schema;
 pub use store::{Store, StoreFiller, store_ops};

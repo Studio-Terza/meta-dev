@@ -22,5 +22,5 @@ pub use kind::Kind;
 pub use location::{Location, Naming, Outside, Part, Renaming};
 pub use locked::{LockFailure, Locked, Unlocked};
 pub use size::Size;
-pub use stamps::{Stamp, Stamps};
+pub use stamps::{Stamp, Stamps, Trailing};
 pub use text::Text;

@@ -1,5 +1,5 @@
 use port_core::Op;
-use store_ports::{Columns, Execute, Prepared, Query, StoreFailure};
+use store_ports::{Columns, Fetches, Prepared, Query, StoreFailure};
 use transcript_ports::TaskId;
 
 #[derive(Clone, Copy, Debug, Op)]
@@ -32,7 +32,7 @@ VALUES
 impl Query for EndedTasks {
     type Rows = Vec<TaskId>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Vec<TaskId>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<TaskId>, StoreFailure> {
         let rows = statements.rows(store_ports::query!(
             EndedRow,
             r#"
