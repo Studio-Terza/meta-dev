@@ -339,14 +339,14 @@ impl<'ground, 'run, F: Files, S: Store> Measuring<'ground, 'run, F, S> {
                 file: file.clone(),
                 queue,
             }),
-            (Some((file, Ok(queue))), None) if queue.open().is_some() => {
+            (Some((file, Ok(queue))), None) => {
                 let drained = Drained::read(ground, owners, file, &queue, &[]);
                 Measured::Acted(Ended(Ok(stop.acted(ground, Some(drained)))))
             }
             (Some((_file, Err(unread))), _) => {
                 Measured::Acted(Ended(Ok(stop.acted(ground, Some(Drained::Unread(Shown::said(unread)))))))
             }
-            (Some((_, Ok(_))) | None, _) => Measured::Acted(Ended(Ok(stop.acted(ground, None)))),
+            (Some((_, Ok(_))), Some(_)) | (None, _) => Measured::Acted(Ended(Ok(stop.acted(ground, None)))),
         }
     }
 }
