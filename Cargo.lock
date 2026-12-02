@@ -659,6 +659,7 @@ name = "lint"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive",
  "design",
  "digest-ports",
  "dispatch-ports",
@@ -666,6 +667,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "newtype",
+ "serde",
  "sqlite-ports",
  "store-ports",
  "syntax",
@@ -1116,9 +1118,7 @@ dependencies = [
  "derive",
  "file-ports",
  "invariants",
- "json-ports",
  "lint",
- "newtype",
  "pipeline",
  "proc-macro2",
  "quote",

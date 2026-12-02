@@ -3,7 +3,6 @@ use std::mem;
 use std::sync::Arc;
 
 use file_ports::Naming;
-use newtype::{Newtype, Serialize};
 
 use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -12,15 +11,12 @@ use crate::model::{Expr, ExprKind, Function, Macro, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
-#[derive(derive::Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GoldenTest {
-    package: Named,
-    binary: Named,
-    name: Named,
+    pub package: String,
+    pub binary: String,
+    pub name: String,
 }
-
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(String);
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -132,13 +128,10 @@ impl<'file> Lint<'file> for GoldenTests<'file> {
     }
 
     fn fact(self, _: &'file Source) -> GoldenFacts {
-        let package = Named(self.source.package().name().to_owned());
-        let binary = Named(self.binary());
-        let tests = self.golden.into_iter().map(|name| GoldenTest {
-            package: package.clone(),
-            binary: binary.clone(),
-            name: Named(name),
-        });
+        let package = self.source.package().name().to_owned();
+        let binary = self.binary();
+        let tests =
+            self.golden.into_iter().map(|name| GoldenTest { package: package.clone(), binary: binary.clone(), name });
         GoldenFacts { tests: tests.collect() }
     }
 }

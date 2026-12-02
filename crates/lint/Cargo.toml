@@ -19,6 +19,7 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
+derive = { path = "../derive" }
 design = { path = "../design" }
 digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
@@ -27,6 +28,7 @@ invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 sqlite-ports = { path = "../sqlite-ports" }
+serde.workspace = true
 store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }
 thiserror.workspace = true

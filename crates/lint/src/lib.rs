@@ -9,7 +9,7 @@ use file_ports::{Files, Location};
 use invariants::Ignoring;
 use json_ports::Json;
 use newtype::Wrapping;
-use syntax::{Half, Judged, Shown};
+use syntax::{GoldenTest, Half, Judged, Shown};
 
 use cache::{Cache, Drift, Recording};
 use ignored::Ignored;
@@ -28,6 +28,26 @@ pub struct Lint {
 enum Listing {
     Findings,
     Goldens,
+}
+
+#[derive(derive::Ours, Debug, serde::Serialize)]
+struct Golden {
+    package: Named,
+    binary: Named,
+    name: Named,
+}
+
+#[derive(newtype::Newtype, newtype::Serialize, Debug)]
+struct Named(String);
+
+impl From<&GoldenTest> for Golden {
+    fn from(test: &GoldenTest) -> Golden {
+        Golden {
+            package: Named(test.package.clone()),
+            binary: Named(test.binary.clone()),
+            name: Named(test.name.clone()),
+        }
+    }
 }
 
 impl Lint {
@@ -88,7 +108,8 @@ impl Lint {
             .collect();
         let listed = match self.listing {
             Listing::Goldens => {
-                Some(Json::Pretty.written(&judged.goldens().iter().collect::<Vec<_>>()).map_err(io::Error::other))
+                let goldens: Vec<Golden> = judged.goldens().iter().map(Golden::from).collect();
+                Some(Json::Pretty.written(&goldens).map_err(io::Error::other))
             }
             Listing::Findings => None,
         };
