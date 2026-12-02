@@ -1,2 +1,2 @@
 [workspace]
-members = ["claimed", "named-ports"]
+members = ["claimed", "named-ports", "rival"]
