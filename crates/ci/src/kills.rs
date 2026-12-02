@@ -47,14 +47,6 @@ struct Gathered {
     ran: Vec<Ran>,
 }
 
-#[derive(State, Debug)]
-#[state(to = Followed, by = Listing::listed)]
-struct Listing {
-    #[asks]
-    read: Read,
-    kills: Kills,
-}
-
 #[derive(Next, Debug)]
 enum Followed {
     Opening(Opening),
@@ -73,9 +65,10 @@ impl Kills {
     }
 }
 
-impl Listing {
-    fn listed(self, read: Result<Text, Refusal>) -> Followed {
-        let Listing { kills, .. } = self;
+#[steps]
+impl Gathered {
+    #[asks(read: Read)]
+    fn listing(kills: Kills, read: Result<Text, Refusal>) -> Followed {
         let path = kills.goldens.clone();
         let listed = read.map_err(|said| Failure::Unreadable { path: path.clone(), said }).and_then(|text| {
             Json::read::<BTreeSet<Test>>(text.read()).map_err(|source| Failure::Goldens { path, source })
@@ -85,10 +78,7 @@ impl Listing {
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
-}
 
-#[steps]
-impl Gathered {
     fn following(self) -> Followed {
         let Gathered { kills, goldens, outcomes, ran } = self;
         let current = kills.shards.first().cloned();
