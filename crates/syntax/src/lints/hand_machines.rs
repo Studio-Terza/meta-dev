@@ -22,14 +22,15 @@ pub(crate) struct HandMachines {
 }
 
 impl HandMachines {
-    const TRAITS: [&'static str; 4] = ["Edge", "Holds", "Place", "Keyed"];
+    const TRAITS: [&'static str; 5] = ["Edge", "Keyed", "State", "Driven", "Request"];
     const HOME: &'static str = "machine";
 
     fn found(ident: &Ident) -> Found {
         Found::spanned(
             ident.span(),
             format_args!("hand-written impl {ident}"),
-            "derive it: Edge names the plain transition function, and Keyed writes Holds and Place",
+            "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
+             branch, and Request spells a command",
         )
     }
 
@@ -70,7 +71,7 @@ impl Hooks for HandMachines {
 
 impl<'file> Lint<'file> for HandMachines {
     const HEADLINE: &'static str =
-        "a machine's edges and maps are derived; only the machine crate implements its traits by hand";
+        "a machine's edges, states and maps are derived; only the machine crate implements its traits by hand";
     const READS: Reads = Reads::Every;
 
     type Fact = Findings;

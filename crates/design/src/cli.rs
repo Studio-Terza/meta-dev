@@ -5,6 +5,7 @@ mod request;
 pub(crate) mod uttered;
 
 use std::ffi::OsString;
+use std::iter;
 
 use console_ports::{ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
@@ -39,6 +40,12 @@ struct Invoked {
     variables: Variables,
 }
 
+#[derive(Debug)]
+struct Replay {
+    uttered: Uttered,
+    answers: Vec<Answered>,
+}
+
 impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
     pub fn new(clock: C, shell: G, console: T) -> Agents<C, G, T> {
         Agents { clock, shell, console }
@@ -61,7 +68,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let console = run.port(agents.console);
         let crew = Crew::new(&clock, &shell, &console);
         let uttered = match self.invoked(arguments) {
-            Ok(invoked) => invoked.replayed(&run, &crew, crew.now(), Vec::new()),
+            Ok(invoked) => invoked.replayed(&run, &crew, crew.now()),
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
@@ -96,16 +103,16 @@ impl Invoked {
         run: &Run,
         crew: &Crew<'_, port_core::Port<'_, C>, port_core::Port<'_, G>, port_core::Port<'_, T>>,
         start: Wall,
-        answers: Vec<Answered>,
     ) -> Uttered {
-        let uttered = self.passed(run, start, &answers);
-        match AsRef::<[Asked]>::as_ref(&uttered).get(answers.len()) {
-            Some(next) => {
-                let answer = crew.performed(start, &answers, next);
-                self.replayed(run, crew, start, [answers, vec![answer]].concat())
-            }
-            None => uttered,
-        }
+        let first = Replay { uttered: self.passed(run, start, &[]), answers: Vec::new() };
+        let rounds = iter::successors(Some(first), |replay| {
+            let asked = AsRef::<[Asked]>::as_ref(&replay.uttered).get(replay.answers.len());
+            asked.map(|next| {
+                let answers = [replay.answers.clone(), vec![crew.performed(start, &replay.answers, next)]].concat();
+                Replay { uttered: self.passed(run, start, &answers), answers }
+            })
+        });
+        rounds.last().map_or_else(|| Uttered::silent(Err(Failure::Unanswered)), |replay| replay.uttered)
     }
 
     fn passed(&self, run: &Run, start: Wall, answers: &[Answered]) -> Uttered {

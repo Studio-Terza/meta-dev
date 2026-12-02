@@ -1,0 +1,12 @@
+Violations
+--- out
+test budget: 0 of 21 lines are tests, at most 18% may be
+--- err
+a crate exports exactly what another crate uses:
+app/src/lib.rs:6: Tape is exported but no other crate names it; export it when a user appears
+app/src/lib.rs:13: Cursor is exported but no other crate names it; export it when a user appears
+clock-ports/src/lib.rs:3: Frozen is exported but no other crate names it; export it when a user appears
+a cell's hidden mutation lives only in a port crate; elsewhere the state value is the cursor:
+app/src/lib.rs:3: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
+app/src/lib.rs:3: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
+app/src/lib.rs:9: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
