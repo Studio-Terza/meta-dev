@@ -8,7 +8,7 @@ use console_ports::Inherited;
 use design::{Lint, Root, Verdict};
 use file_ports::{Bytes, Disk, FileFailure, Files};
 use invariants::{Ignoring, ignored};
-use newtype::{Arbitrary, Display, Newtype, Wrapping};
+use newtype::{Arbitrary, Display, Newtype};
 use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
@@ -206,10 +206,10 @@ impl Input {
         let run = Input::run(&root);
         prop_assert_eq!(&run, &Input::run(&root), "two runs of the runner disagreed");
         prop_assert_eq!(
-            run.err.inner().is_empty(),
+            run.err.read().is_empty(),
             run.verdict == Verdict::Clean,
             "a run explains itself exactly when it fails: {}",
-            run.err.inner().escape_ascii()
+            run.err.read().escape_ascii()
         );
         Ok(run)
     }

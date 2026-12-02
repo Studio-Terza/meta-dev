@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use file_ports::{Disk, Files, LockFailure};
 use invariants::Ignoring;
+use timer_ports::Wall;
 
 use super::ignored::Ignored;
 use super::opened::{Opened, Stamped};
@@ -34,7 +35,7 @@ impl Place {
     pub(super) fn opened(&self, schema: Stamped) -> Result<Opened, StoreFailure> {
         match self {
             Place::File(filed) => {
-                filed.pruned(Unused::since(SystemTime::now()));
+                filed.pruned(Unused::since(SystemTime::from(Wall::now())));
                 Disk.create_directories(&filed.own).map_err(StoreFailure::Directory)?;
                 Opened::filed(&filed.store(), schema)
             }
@@ -97,7 +98,7 @@ impl Unused {
 
     fn stale(self, files: Vec<PathBuf>) -> Option<Vec<PathBuf>> {
         let touched = files.iter().filter_map(|file| Disk.touched(file).ignoring(Ignored::Unshelved));
-        let last = SystemTime::from(touched.max()?);
+        let last = touched.max()?;
         self.before.duration_since(last).map(|_unused| files).ignoring(Ignored::Touched)
     }
 }

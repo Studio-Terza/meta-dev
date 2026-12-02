@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use file_ports::{Bytes, Offset, Size, Stamp, Stamps, Tail};
+use file_ports::{Bytes, Size, Stamp, Stamps};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
@@ -119,7 +119,7 @@ impl Runner {
     }
 
     fn status(self, ending: Option<Ended>, stamps: Stamps, now: Wall) -> Status {
-        let within = |stamp: Stamp, limit: Timeout| now.since(stamps.dated(stamp)) < Elapsed::from(limit);
+        let within = |stamp: Stamp, limit: Timeout| now.since(Wall::from(stamps.dated(stamp))) < Elapsed::from(limit);
         let open = || {
             within(Stamp::from(self), Task::QUIET)
                 .then_some(Status::Live)
@@ -146,10 +146,8 @@ impl Output {
         Some(Output { runner, path: path.clone(), name })
     }
 
-    pub fn tailed(&self, size: Size) -> Option<Tail> {
-        let left = size.into_inner().saturating_sub(self.runner.tail().into_inner());
-        let from = i64::try_from(left).ignoring(Ignored::Untasked)?;
-        Some(Tail::new(self.path.inner().clone(), Offset::try_new(from).ignoring(Ignored::Untasked)?))
+    pub fn skipped(&self, size: Size) -> Size {
+        Size::new(size.into_inner().saturating_sub(self.runner.tail().into_inner()))
     }
 
     pub fn place(&self) -> &Place {

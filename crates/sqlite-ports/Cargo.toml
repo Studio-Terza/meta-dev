@@ -23,6 +23,7 @@ port-core = { path = "../port-core" }
 rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

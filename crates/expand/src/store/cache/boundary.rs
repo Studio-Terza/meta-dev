@@ -3,9 +3,9 @@ mod unexpanded;
 
 use std::path::Path;
 
-use super::ports::Disk;
 use declared::Column;
 pub use declared::{Described, Nullable, Storage};
+use file_ports::{Disk, FileFailure, Files};
 use json_ports::{Decode, Json};
 pub use unexpanded::{CacheFile, Unexpanded};
 
@@ -32,10 +32,13 @@ impl<Name: Decode> Entry<Name> {
     pub fn found(sql: &str) -> Result<Entry<Name>, Unexpanded> {
         let file = CacheFile::from(sql);
         let named = file.to_string();
-        let path = Disk::held(Path::new(Self::DIRECTORY).join(&named)).ok_or(Unexpanded::Uncached(file))?;
-        let text = Disk::text(&path).map_err(|failed| Unexpanded::Unread { path: path.clone(), source: failed })?;
+        let path = Path::new(Self::DIRECTORY).join(&named);
+        let text = Disk.read_text(&path).map_err(|failed| match failed {
+            FileFailure::Missing(_) => Unexpanded::Uncached(file),
+            FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
+        })?;
         let entry: Entry<Name> =
-            Json::read(&text).map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })?;
+            Json::read(text.read()).map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })?;
         Ok(entry)
     }
 

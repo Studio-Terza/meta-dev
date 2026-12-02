@@ -1,4 +1,4 @@
-use timer_ports::Wall;
+use std::time::SystemTime;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stamp {
@@ -8,18 +8,18 @@ pub enum Stamp {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stamps {
-    born: Wall,
-    touched: Wall,
+    born: SystemTime,
+    touched: SystemTime,
 }
 
 impl Stamps {
     #[must_use]
-    pub fn new(born: Wall, touched: Wall) -> Stamps {
+    pub fn new(born: SystemTime, touched: SystemTime) -> Stamps {
         Stamps { born, touched }
     }
 
     #[must_use]
-    pub const fn dated(self, stamp: Stamp) -> Wall {
+    pub const fn dated(self, stamp: Stamp) -> SystemTime {
         match stamp {
             Stamp::Born => self.born,
             Stamp::Touched => self.touched,
