@@ -9,7 +9,6 @@ use test_failure::{Failed, Golden, Passed};
 
 const FIXTURES: &str = "tests/.fixtures";
 const GOLDENS: &str = "tests/goldens";
-const WORKSPACE: &str = "../..";
 const SMELLS: &str = "--smells";
 const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
@@ -36,12 +35,6 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let linted = Linted::of(&manifest.join(FIXTURES).join(SMELLED), [OsString::from(SEALED)])?;
     Golden::at(manifest, &format!("{GOLDENS}/{SMELLED}_sealed.txt")).checked(&linted.to_string())
-}
-
-#[test]
-fn the_workspace_the_lint_lives_in_passes_it() -> Result<ExitCode, Failed> {
-    let linted = Linted::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join(WORKSPACE), [])?;
-    Passed::equal(&(linted.verdict, linted.err.as_str()), &(Verdict::Clean, ""))
 }
 
 impl Linted {

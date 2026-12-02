@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 52 lines are tests, at most 18% may be
+test budget: 0 of 54 lines are tests, at most 18% may be
 --- err
 a crate exports exactly what another crate uses:
 src/boundary.rs:3: Edge is exported but no other crate names it; export it when a user appears
@@ -14,6 +14,7 @@ src/renamed.rs:1: Count is exported but no other crate names it; export it when 
 src/renamed.rs:3: Counted is exported but no other crate names it; export it when a user appears
 src/renamed.rs:5: Counter is exported but no other crate names it; export it when a user appears
 src/untyped.rs:4: Loose is exported but no other crate names it; export it when a user appears
+src/untyped.rs:21: After is exported but no other crate names it; export it when a user appears
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/erased.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
@@ -30,3 +31,4 @@ src/untyped.rs:6: Value is untyped data outside a boundary module; parse it into
 src/untyped.rs:7: DeTable is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
 src/untyped.rs:12: Value is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
 src/untyped.rs:13: Value is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
+src/untyped.rs:21: Value is untyped data outside a boundary module; parse it into typed structs inside a module named boundary

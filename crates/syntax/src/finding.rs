@@ -48,10 +48,6 @@ impl Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 
-    pub(crate) fn first(&self) -> Option<&Finding> {
-        self.0.first()
-    }
-
     pub(crate) fn flagging(&self, place: &Path, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
         let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging = self.0.iter().filter(|finding| finding.path.starts_with(place) && within(finding.found.line));

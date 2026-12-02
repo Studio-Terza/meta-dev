@@ -24,3 +24,15 @@ impl Used {
         Unused
     }
 }
+
+pub trait Shown {
+    fn shown(&self);
+}
+
+pub struct Lonely;
+pub struct Late {
+    pub probe: Probe,
+}
+pub struct Probe;
+
+const NONE: Option<Lonely> = None;

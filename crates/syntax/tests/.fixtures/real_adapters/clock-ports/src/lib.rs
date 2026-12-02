@@ -10,3 +10,10 @@ pub struct SystemClock;
 pub struct Fake;
 
 impl Clock for Fake {}
+
+#[derive(Debug)]
+pub struct SystemFiles;
+
+impl port_core::Real for SystemFiles {}
+
+impl Files for SystemFiles {}

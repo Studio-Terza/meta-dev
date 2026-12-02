@@ -1,0 +1,14 @@
+ours struct Queue { items: Vec<Item>, read: Option<Cursor> }
+  impl :: json_ports :: Provenance for Queue where Vec < Item > : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > , Option < Cursor > : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > { type Origin = :: json_ports :: Ours ; }
+ours enum Item { Spec(Attachment), Pull(PullNumber), Closed }
+  impl :: json_ports :: Provenance for Item where Attachment : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > , PullNumber : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > { type Origin = :: json_ports :: Ours ; }
+ours struct Wrapped<T>(T);
+  impl < T > :: json_ports :: Provenance for Wrapped < T > where T : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > { type Origin = :: json_ports :: Ours ; }
+ours union Bits { word: u32, bytes: Bytes }
+  impl :: json_ports :: Provenance for Bits where u32 : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > , Bytes : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > { type Origin = :: json_ports :: Ours ; }
+foreign struct Line<'text>(&'text str);
+  impl < 'text > :: json_ports :: Provenance for Line < 'text > { type Origin = :: json_ports :: Foreign ; }
+real struct SystemClock;
+  impl :: port_core :: Real for SystemClock { }
+real struct Pooled<T: Send>(T);
+  impl < T : Send > :: port_core :: Real for Pooled < T > { }
