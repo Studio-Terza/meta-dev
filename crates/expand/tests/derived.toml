@@ -30,15 +30,23 @@ keyed = [
     "#[keyed(list = \"item\")] struct Tupled(#[keyed(tag = \"pull\")] BTreeMap<PullNumber, Watched>);",
 ]
 step = [
-    ["head: PullHead", "fn viewing(kept: u8, viewed: Result<Head, Unread>) -> Viewed { Viewed::from(kept) }"],
-    ["checks: ChecksList", "pub(super) fn polling<'ground, K: Edge<Reply>>(ground: &'ground Files, then: K, listed: Vec<Check>) -> Step<Polling<'ground, K>, Reply> where K::Next: Driven { then.take(listed) }"],
-    ["remote: RemoteHead", "fn remote(remote: RemoteHead, found: Found) -> Tip { Tip::of(remote, found) }"],
-    ["pause: Pause", "fn pausing(now: Wall) -> Watched { Watched::at(now) }"],
-    ["head", "fn unasked(kept: u8, viewed: Head) -> Viewed { Viewed::from(kept) }"],
-    ["head: PullHead", "fn patterned((kept, other): (u8, u8), viewed: Head) -> Viewed { Viewed::from(kept) }"],
-    ["head: PullHead", "fn endless(kept: u8, viewed: Head) { }"],
-    ["head: PullHead", "fn unheard() -> Viewed { Viewed::default() }"],
-    ["head: PullHead", "struct Unstepped { head: PullHead }"],
+    "impl Watch { #[asks(head: PullHead)] fn viewing(kept: u8, viewed: Result<Head, Unread>) -> Viewed { Viewed::from(kept) } fn plain(&self) {} }",
+    "impl<'ground> Watch<'ground> { #[asks(checks: ChecksList)] pub(super) fn polling<K: Edge<Reply>>(ground: &'ground Files, then: K, listed: Vec<Check>) -> Step<Polling<'ground, K>, Reply> where K::Next: Driven { then.take(listed) } }",
+    "impl Watch { #[asks(remote: RemoteHead)] fn remote(remote: RemoteHead, found: Found) -> Tip { Tip::of(remote, found) } }",
+    "impl Watch { #[asks(pause: Pause)] fn pausing(now: Wall) -> Watched { Watched::at(now) } }",
+    "impl Watch { #[asks(local: Read, queue: Option<Read>)] fn gathering(held: &Held, names: &[Name], local: Read, queue: Option<Read>) -> Gathered { Gathered::of(held, names, local, queue) } }",
+    "impl Watch { #[asks(head)] fn unasked(kept: u8, viewed: Head) -> Viewed { Viewed::from(kept) } }",
+    "impl Watch { #[asks(head: PullHead)] fn patterned((kept, other): (u8, u8), viewed: Head) -> Viewed { Viewed::from(kept) } }",
+    "impl Watch { #[asks(head: PullHead)] fn endless(kept: u8, viewed: Head) { } }",
+    "impl Watch { #[asks(head: PullHead)] fn unheard() -> Viewed { Viewed::default() } }",
+    "impl Watch { #[asks(head: PullHead)] fn selfish(&self, viewed: Head) -> Viewed { Viewed::default() } }",
+    "struct Unstepped { head: PullHead }",
+]
+patch = [
+    "struct Queue { pulls: BTreeMap<PullNumber, Watched>, read: Option<Cursor> }",
+    "struct Plain { read: Cursor }",
+    "enum Branches { One }",
+    "struct Tupled(BTreeMap<PullNumber, Watched>);",
 ]
 next = [
     "enum Watched { Passed(Ended<Reply>), Telling(Telling), Pausing(Pausing) }",

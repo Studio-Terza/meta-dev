@@ -44,6 +44,5 @@ invariants::ignored! {
         NotKnown => "a body whose tag is not a known kind, or that does not read as its kind, is read as unrecognised",
         Unstopped => "a tool use that does not read as a TaskStop naming a task stops no task",
         Oversized => "text pieces whose join passes u32::MAX bytes say nothing",
-        NotATranscript => "a file without a transcript extension and a session id stem is not a session",
     }
 }

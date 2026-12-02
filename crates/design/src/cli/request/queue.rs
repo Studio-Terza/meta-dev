@@ -245,7 +245,9 @@ impl Queue {
 
     pub fn directories(&self) -> Vec<Given> {
         let escalated = self.escalations.keys().filter_map(Scope::directory);
-        escalated.chain(self.worktrees.keys()).map(|path| Given::new(path.0.clone())).collect()
+        let directories: BTreeSet<Given> =
+            escalated.chain(self.worktrees.keys()).map(|path| Given::new(path.0.clone())).collect();
+        directories.into_iter().collect()
     }
 
     pub fn specs(&self, folder: &Given) -> Vec<Given> {

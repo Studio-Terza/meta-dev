@@ -1,10 +1,12 @@
+mod ignored;
+
 use std::path::Path;
 
 use invariants::Ignoring;
 use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
 
-use crate::Ignored;
 use crate::blank::Blank;
+use ignored::Ignored;
 
 #[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]

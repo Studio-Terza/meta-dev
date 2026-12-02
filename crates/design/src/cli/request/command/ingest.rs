@@ -127,7 +127,10 @@ impl Ingest {
         K::Next: Driven,
     {
         let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
-        then.take(written.and_then(|counts| Ok(Tally { written: Written::total(counts), ..tally? })))
+        then.take(written.and_then(|counts| {
+            let held = tally?;
+            Ok(Tally { written: Written::total(counts.into_iter().chain([held.written])), ..held })
+        }))
     }
 }
 

@@ -98,7 +98,8 @@ impl Hook for Used {
             }
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
                 let path = edited.file().clone();
-                Rereading { local, edited: Read(ground.resolved(&path).file()), ground, path }.driven(tape)
+                let other = Some(ground.resolved(&path)).filter(|file| *file != ground.kept(Kept::Local));
+                Rereading { local, edited: other.map(|file| Read(file.file())), ground, path }.driven(tape)
             }
         }
     }
@@ -155,14 +156,15 @@ impl<'ground> Releasing<'ground> {
 
 #[steps]
 impl<'ground> Merging<'ground> {
-    #[asks(local: Read, edited: Read)]
+    #[asks(local: Read, edited: Option<Read>)]
     fn rereading(
         ground: &'ground Ground<'ground>,
         path: &Given,
         local: Result<Text, Refusal>,
-        edited: Result<Text, Refusal>,
+        edited: Option<Result<Text, Refusal>>,
     ) -> Ended<Result<Reply<'static>, Failure>> {
-        Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(edited))) {
+        let reread = edited.unwrap_or_else(|| local.clone());
+        Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
                 let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
                 Reply::Block { reason: Shown::said(misread) }

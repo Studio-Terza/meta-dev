@@ -48,9 +48,7 @@ toml-ports = { path = "../toml-ports" }
 transcript-ports = { path = "../transcript-ports" }
 
 [dev-dependencies]
-serde_json.workspace = true
 test-failure = { path = "../test-failure" }
-tempfile.workspace = true
 
 [lints]
 workspace = true

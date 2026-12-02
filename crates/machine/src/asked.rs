@@ -359,7 +359,8 @@ impl Asked {
         Asked::All(each.into_iter().flat_map(Asked::leaves).collect())
     }
 
-    fn leaves(self) -> Vec<Asked> {
+    #[must_use]
+    pub fn leaves(self) -> Vec<Asked> {
         let Asked::All(each) = self else { return vec![self] };
         each
     }
