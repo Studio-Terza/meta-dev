@@ -1,6 +1,6 @@
 Violations
 --- out
-test budget: 0 of 15 lines are tests, at most 18% may be
+test budget: 0 of 23 lines are tests, at most 18% may be
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 named-ports/src/lib.rs:1: primitive leaf in field; wrap it in a newtype
@@ -8,12 +8,12 @@ only ports start processes:
 named-ports/src/lib.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
 claimed/src/lib.rs:5: Auth is exported but no other crate names it; export it when a user appears
-claimed/src/lib.rs:9: Text is exported but no other crate names it; export it when a user appears
+claimed/src/lib.rs:13: Status is exported but no other crate names it; export it when a user appears
+claimed/src/lib.rs:17: Text is exported but no other crate names it; export it when a user appears
 named-ports/src/lib.rs:1: Spawned is exported but no other crate names it; export it when a user appears
 no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
-claimed/src/lib.rs:9: Value is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
+claimed/src/lib.rs:17: Value is untyped data outside a boundary module; parse it into typed structs inside a module named boundary
 a port names every crate, program, std item and protocol it claims to own:
 claimed/Cargo.toml:5: claims crates serde but never names it; name what the port claims in its shipped code, or drop the claim
-claimed/Cargo.toml:6: claims programs git but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: claims protocols std::fs but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: claims protocols other-format but never names it; name what the port claims in its shipped code, or drop the claim
