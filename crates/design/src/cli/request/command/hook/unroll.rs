@@ -248,8 +248,8 @@ impl fmt::Display for Refusal {
             ),
             Refusal::Outside { path, worktree } => write!(
                 formatter,
-                "Refused: {} is outside your worktree {}, your scratchpad and the shared paths your brief names. \
-                 Work only inside them.",
+                "Refused: {} is outside your worktree {}, your scratchpad, your background task outputs and the \
+                 shared paths your brief names. Work only inside them.",
                 path.display(),
                 worktree.display()
             ),
