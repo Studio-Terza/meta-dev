@@ -13,8 +13,11 @@ bench = false
 [dependencies]
 digest-ports = { path = "../digest-ports" }
 invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
 port-core = { path = "../port-core" }
-rusqlite = { version = "0.37.0", default-features = false, features = ["serialize"] }
+rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }
+serde.workspace = true
 store-ports = { path = "../store-ports" }
 
 [lints]

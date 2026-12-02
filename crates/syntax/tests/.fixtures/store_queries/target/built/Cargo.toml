@@ -1,0 +1,7 @@
+[package]
+name = "built"
+
+[lib]
+test = false
+doctest = false
+bench = false

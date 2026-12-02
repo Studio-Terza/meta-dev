@@ -1,0 +1,10 @@
+[package]
+name = "corpus"
+
+[workspace]
+members = [".hidden", "target/built"]
+
+[lib]
+test = false
+doctest = false
+bench = false

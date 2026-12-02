@@ -1,0 +1,11 @@
+CREATE TABLE people (
+  id INTEGER PRIMARY KEY NOT NULL,
+  name TEXT
+) STRICT;
+
+CREATE TABLE readings (
+  taken INTEGER NOT NULL,
+  count INT NOT NULL,
+  value REAL,
+  raw BLOB
+) STRICT;

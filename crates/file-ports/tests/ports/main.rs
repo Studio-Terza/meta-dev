@@ -108,7 +108,7 @@ fn a_failure_gives_back_its_error() {
 
 #[test]
 fn absent_holds_nothing_and_takes_nothing() {
-    let path = Path::new("/a.txt");
+    let path = Path::new("a.txt");
     assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.read_text(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.read_from(path, Offset::default()), Err(FileFailure::Missing(_))));
