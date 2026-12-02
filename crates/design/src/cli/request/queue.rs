@@ -290,7 +290,6 @@ impl Queue {
     }
 
     #[must_use]
-    #[must_use]
     pub fn installed(self) -> Queue {
         let merged: Vec<PullNumber> = self.uninstalled.keys().copied().collect();
         self.closed::<Uninstalled, PullNumber>(merged)

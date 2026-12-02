@@ -4,7 +4,7 @@ use cargo_ports::Install;
 use design_ports::HookInstall;
 use dispatch_ports::{Printed, Ran};
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
-use machine::{Make, Next, Refusal, State, Written};
+use machine::{Make, Next, Refusal, Written, asks};
 
 use super::follow::Listing;
 use super::landing::{Holding, Installed, Released, Releasing, Settled, Unmade};
@@ -15,7 +15,7 @@ use newtype::Wrapping;
 pub(super) struct Installing;
 
 #[derive(Debug)]
-struct Steps<'ground> {
+pub(super) struct Steps<'ground> {
     releasing: Releasing<'ground>,
     released: Result<Released, Holding>,
     checkout: Place,
@@ -37,47 +37,6 @@ pub(super) enum Added<'ground> {
 pub(super) enum Cleaned<'ground> {
     Following(Listing<Settled<'ground>>),
     Hooking(Hooking<'ground>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Fetched<'ground>, by = Begun::fetched)]
-pub(super) struct Begun<'ground> {
-    #[asks]
-    asks: (Make, Fetch),
-    steps: Steps<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Added<'ground>, by = Adding::added)]
-pub(super) struct Adding<'ground> {
-    #[asks]
-    add: WorktreeAdd,
-    steps: Steps<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Cleaning<'ground>, by = Building::built)]
-pub(super) struct Building<'ground> {
-    #[asks]
-    install: Install,
-    steps: Steps<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Cleaned<'ground>, by = Cleaning::cleaned)]
-pub(super) struct Cleaning<'ground> {
-    #[asks]
-    removal: WorktreeRemove,
-    built: Result<Printed, Unmade>,
-    steps: Steps<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Listing<Settled<'ground>>, by = Hooking::hooked)]
-pub(super) struct Hooking<'ground> {
-    #[asks]
-    hooks: HookInstall,
-    steps: Steps<'ground>,
 }
 
 impl Installing {
@@ -114,66 +73,64 @@ impl<'ground> Steps<'ground> {
     }
 }
 
-impl<'ground> Begun<'ground> {
-    fn fetched(self, (made, fetched): (Result<Written, Refusal>, Option<Ran>)) -> Fetched<'ground> {
-        let steps = self.steps;
-        let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
-        match ready.and_then(|_made| Installing::ran(fetched, InstallStep::Fetch)) {
-            Ok(_printed) => {
-                let add = WorktreeAdd {
-                    checkout: steps.checkout.inner().clone(),
-                    directory: steps.releasing.repository.inner().clone(),
-                };
-                Fetched::Adding(Adding { add, steps })
-            }
-            Err(unmade) => Fetched::Following(steps.failed(unmade)),
+#[asks(asks: (Make, Fetch))]
+pub(super) fn begun<'ground>(
+    steps: Steps<'ground>,
+    (made, fetched): (Result<Written, Refusal>, Option<Ran>),
+) -> Fetched<'ground> {
+    let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
+    match ready.and_then(|_made| Installing::ran(fetched, InstallStep::Fetch)) {
+        Ok(_printed) => {
+            let add = WorktreeAdd {
+                checkout: steps.checkout.inner().clone(),
+                directory: steps.releasing.repository.inner().clone(),
+            };
+            Fetched::Adding(Adding { add, steps })
         }
+        Err(unmade) => Fetched::Following(steps.failed(unmade)),
     }
 }
 
-impl<'ground> Adding<'ground> {
-    fn added(self, added: Option<Ran>) -> Added<'ground> {
-        let steps = self.steps;
-        match Installing::ran(added, InstallStep::Checkout) {
-            Ok(_printed) => {
-                let install =
-                    Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
-                Added::Building(Building { install, steps })
-            }
-            Err(unmade) => Added::Following(steps.failed(unmade)),
+#[asks(add: WorktreeAdd)]
+pub(super) fn adding<'ground>(steps: Steps<'ground>, added: Option<Ran>) -> Added<'ground> {
+    match Installing::ran(added, InstallStep::Checkout) {
+        Ok(_printed) => {
+            let install =
+                Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
+            Added::Building(Building { install, steps })
         }
+        Err(unmade) => Added::Following(steps.failed(unmade)),
     }
 }
 
-impl<'ground> Building<'ground> {
-    fn built(self, built: Option<Ran>) -> Cleaning<'ground> {
-        let steps = self.steps;
-        let removal = WorktreeRemove::Forced {
-            checkout: steps.checkout.inner().clone(),
-            directory: steps.releasing.repository.inner().clone(),
-        };
-        Cleaning { removal, built: Installing::ran(built, InstallStep::Build), steps }
+#[asks(install: Install)]
+pub(super) fn building<'ground>(steps: Steps<'ground>, built: Option<Ran>) -> Cleaning<'ground> {
+    let removal = WorktreeRemove::Forced {
+        checkout: steps.checkout.inner().clone(),
+        directory: steps.releasing.repository.inner().clone(),
+    };
+    Cleaning { removal, built: Installing::ran(built, InstallStep::Build), steps }
+}
+
+#[asks(removal: WorktreeRemove)]
+pub(super) fn cleaning<'ground>(
+    built: Result<Printed, Unmade>,
+    steps: Steps<'ground>,
+    removed: Option<Ran>,
+) -> Cleaned<'ground> {
+    match built.and(Installing::ran(removed, InstallStep::Unchecked)) {
+        Ok(_printed) => {
+            let hooks = HookInstall { directory: steps.releasing.ground.workspace().inner().clone() };
+            Cleaned::Hooking(Hooking { hooks, steps })
+        }
+        Err(unmade) => Cleaned::Following(steps.failed(unmade)),
     }
 }
 
-impl<'ground> Cleaning<'ground> {
-    fn cleaned(self, removed: Option<Ran>) -> Cleaned<'ground> {
-        let Cleaning { built, steps, .. } = self;
-        match built.and(Installing::ran(removed, InstallStep::Unchecked)) {
-            Ok(_printed) => {
-                let hooks = HookInstall { directory: steps.releasing.ground.workspace().inner().clone() };
-                Cleaned::Hooking(Hooking { hooks, steps })
-            }
-            Err(unmade) => Cleaned::Following(steps.failed(unmade)),
-        }
-    }
-}
-
-impl<'ground> Hooking<'ground> {
-    fn hooked(self, hooked: Option<Ran>) -> Listing<Settled<'ground>> {
-        match Installing::ran(hooked, InstallStep::Hooks) {
-            Ok(_printed) => self.steps.installed(),
-            Err(unmade) => self.steps.failed(unmade),
-        }
+#[asks(hooks: HookInstall)]
+pub(super) fn hooking<'ground>(steps: Steps<'ground>, hooked: Option<Ran>) -> Listing<Settled<'ground>> {
+    match Installing::ran(hooked, InstallStep::Hooks) {
+        Ok(_printed) => steps.installed(),
+        Err(unmade) => steps.failed(unmade),
     }
 }

@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Driven, Ended, Next, Played, Read, Refusal, State, Tape, Write, Written};
+use machine::{Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, asks};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -47,34 +47,6 @@ enum Followed {
     Logging(Logging),
     Reporting(Reporting),
     Ended(Ended<Result<Answer, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Followed, by = Opening::opened)]
-struct Opening {
-    #[asks]
-    read: Read,
-    file: File,
-    gathered: Gathered,
-}
-
-#[derive(State, Debug)]
-#[state(to = Followed, by = Logging::logged)]
-struct Logging {
-    #[asks]
-    read: Read,
-    file: File,
-    outcome: Outcome,
-    gathered: Gathered,
-}
-
-#[derive(State, Debug)]
-#[state(to = Ended<Result<Answer, Failure>>, by = Reporting::written)]
-struct Reporting {
-    #[asks]
-    write: Write,
-    file: File,
-    summary: Shown,
 }
 
 impl Kills {
@@ -123,39 +95,33 @@ impl Gathered {
     }
 }
 
-impl Opening {
-    fn opened(self, read: Result<Text, Refusal>) -> Followed {
-        let Opening { file, gathered, .. } = self;
-        let listed = read
-            .map_err(|said| Failure::Unreadable { path: file.clone(), said })
-            .and_then(|text| Shard::outcomes(file, &text));
-        match listed {
-            Ok(outcomes) => gathered.opened(outcomes),
-            Err(failure) => Followed::Ended(Ended(Err(failure))),
-        }
+#[asks(read: Read)]
+fn opening(file: File, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+    let listed = read
+        .map_err(|said| Failure::Unreadable { path: file.clone(), said })
+        .and_then(|text| Shard::outcomes(file, &text));
+    match listed {
+        Ok(outcomes) => gathered.opened(outcomes),
+        Err(failure) => Followed::Ended(Ended(Err(failure))),
     }
 }
 
-impl Logging {
-    fn logged(self, read: Result<Text, Refusal>) -> Followed {
-        let Logging { file, outcome, gathered, .. } = self;
-        match read {
-            Ok(text) => {
-                let Gathered { kills, outcomes, ran } = gathered;
-                let logged = ran.into_iter().chain([outcome.ran(&text)]).collect();
-                Gathered { kills, outcomes: Vec::new(), ran: logged }.opened(outcomes)
-            }
-            Err(said) => Followed::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
+#[asks(read: Read)]
+fn logging(file: File, outcome: Outcome, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+    match read {
+        Ok(text) => {
+            let Gathered { kills, outcomes, ran } = gathered;
+            let logged = ran.into_iter().chain([outcome.ran(&text)]).collect();
+            Gathered { kills, outcomes: Vec::new(), ran: logged }.opened(outcomes)
         }
+        Err(said) => Followed::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
     }
 }
 
-impl Reporting {
-    fn written(self, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Reporting { file, summary, .. } = self;
-        let answered = written.map(|Written| Answer::new(ExitCode::SUCCESS).showing(summary));
-        Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
-    }
+#[asks(write: Write)]
+fn reporting(file: File, summary: Shown, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+    let answered = written.map(|Written| Answer::new(ExitCode::SUCCESS).showing(summary));
+    Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
 }
 
 impl Pipeline for KillMatrix {

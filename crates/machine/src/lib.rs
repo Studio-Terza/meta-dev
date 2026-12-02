@@ -11,6 +11,6 @@ pub use asked::{
     Refusal, Request, Say, Spawn, Spawned, Stat, Statement, Tail, Unlock, Word, Write, Written,
 };
 pub use crew::{Crew, Stores, Unstored};
-pub use derive::{Edge, Keyed, Next, Patch, Request, State};
+pub use derive::{Edge, Keyed, Next, Patch, Request, asks};
 pub use keyed::{Absent, Edge, Keyed, Patch};
 pub use state::{Driven, Ended, Played, State, Step, Tape};

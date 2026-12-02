@@ -12,7 +12,7 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Driven, Next, Played, Read, Refusal, State, Tape};
+use machine::{Driven, Next, Played, Read, Refusal, Tape, asks};
 use newtype::Wrapping;
 
 use super::super::Ground;
@@ -42,15 +42,6 @@ struct Settling<'ground> {
     checkout: Place,
 }
 
-#[derive(State, Debug)]
-#[state(to = Began<'ground>, by = Opening::opened)]
-struct Opening<'ground> {
-    #[asks]
-    local: Read,
-    finishing: &'ground Finishing,
-    desk: Desk<'ground>,
-}
-
 #[derive(Next, Debug)]
 enum Began<'ground> {
     Finished(Finished),
@@ -78,54 +69,6 @@ enum Surveyed<'ground> {
     Landing(Landing<'ground>),
 }
 
-#[derive(State, Debug)]
-#[state(to = Then<Seeking<'ground>>, by = Heading::headed)]
-struct Heading<'ground> {
-    #[asks]
-    head: PullHead,
-    settling: Settling<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Then<Seeking<'ground>>, by = Remote::found)]
-struct Remote<'ground> {
-    #[asks]
-    remote: RemoteHead,
-    settling: Settling<'ground>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Sought<'ground>, by = Seeking::found)]
-struct Seeking<'ground> {
-    #[asks]
-    worktrees: WorktreeList,
-    settling: Settling<'ground>,
-    branch: Branch,
-    head: CommitSha,
-}
-
-#[derive(State, Debug)]
-#[state(to = Then<Surveying<'ground>>, by = Probing::probed)]
-struct Probing<'ground> {
-    #[asks]
-    merging: MergeHead,
-    settling: Settling<'ground>,
-    worktree: Checkout,
-    branch: Branch,
-    head: CommitSha,
-}
-
-#[derive(State, Debug)]
-#[state(to = Surveyed<'ground>, by = Surveying::statused)]
-struct Surveying<'ground> {
-    #[asks]
-    status: StatusShort,
-    settling: Settling<'ground>,
-    worktree: Checkout,
-    branch: Branch,
-    head: CommitSha,
-}
-
 impl Hook for Finishing {
     fn answered<'hook>(
         &'hook self,
@@ -134,30 +77,28 @@ impl Hook for Finishing {
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());
         let desk = Desk { ground, local: Local::default(), directory, agent: self.agent(), start: tape.now() };
-        let local = Read(ground.kept(Kept::Local).file());
-        Opening { local, finishing: self, desk }.driven(tape)
+        Opening { local: Read(ground.kept(Kept::Local).file()), finishing: self, desk }.driven(tape)
     }
 }
 
-impl<'ground> Opening<'ground> {
-    fn opened(self, read: Result<Text, Refusal>) -> Began<'ground> {
-        let Opening { finishing, desk, .. } = self;
-        let desk = Desk { local: Local::heard(read), ..desk };
-        let resolved = desk.local.checkout.as_ref().map(|checkout| desk.ground.resolved(checkout));
-        match (finishing.said(), finishing.reminder(), resolved) {
-            (Said::Typed(report), _reminder, Some(checkout)) => Settling { desk, report, checkout }.began(),
-            (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
-                Began::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone()), Vec::new()))
-            }
-            (Said::Typed(Report::Done(at)), _reminder, None) => {
-                Began::Finished(desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout), Vec::new()))
-            }
-            (Said::Untyped, Reminder::First, _checkout) => {
-                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped) }), Vec::new()))
-            }
-            (Said::Untyped, Reminder::Repeated, _checkout) => {
-                Began::Finished(desk.escalated(None, Escalation::Unread(UnreadStep::Ending), Vec::new()))
-            }
+#[asks(local: Read)]
+fn opening<'ground>(finishing: &'ground Finishing, desk: Desk<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
+    let desk = Desk { local: Local::heard(read), ..desk };
+    let resolved = desk.local.checkout.as_ref().map(|checkout| desk.ground.resolved(checkout));
+    let escalated = |desk: &Desk<'_>, at, escalation| Began::Finished(desk.escalated(at, escalation, Vec::new()));
+    match (finishing.said(), finishing.reminder(), resolved) {
+        (Said::Typed(report), _reminder, Some(checkout)) => Settling { desk, report, checkout }.began(),
+        (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
+            escalated(&desk, Some(at), Escalation::Blocker(blocker.clone()))
+        }
+        (Said::Typed(Report::Done(at)), _reminder, None) => {
+            escalated(&desk, Some(at), Escalation::Unread(UnreadStep::NoCheckout))
+        }
+        (Said::Untyped, Reminder::First, _checkout) => {
+            Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped) }), Vec::new()))
+        }
+        (Said::Untyped, Reminder::Repeated, _checkout) => {
+            escalated(&desk, None, Escalation::Unread(UnreadStep::Ending))
         }
     }
 }
@@ -207,82 +148,94 @@ impl<'ground> Settling<'ground> {
     }
 }
 
-impl<'ground> Heading<'ground> {
-    fn headed(self, viewed: Result<Head, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
-        match viewed {
-            Ok(head) => self.settling.tipped(Tip { branch: head.branch().clone(), head: Some(head.head()) }),
-            Err(_unread) => Then::Finished(self.settling.unread(UnreadStep::Head)),
-        }
+#[asks(head: PullHead)]
+fn heading<'ground>(
+    settling: Settling<'ground>,
+    viewed: Result<Head, Unanswered<JsonFailure>>,
+) -> Then<Seeking<'ground>> {
+    match viewed {
+        Ok(head) => settling.tipped(Tip { branch: head.branch().clone(), head: Some(head.head()) }),
+        Err(_unread) => Then::Finished(settling.unread(UnreadStep::Head)),
     }
 }
 
-impl<'ground> Remote<'ground> {
-    fn found(self, answered: Result<Found, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
-        match answered {
-            Ok(found) => self.settling.tipped(Tip { branch: self.remote.branch, head: found.head() }),
-            Err(_unread) => Then::Finished(self.settling.unread(UnreadStep::Remote)),
-        }
+#[asks(remote: RemoteHead)]
+fn remote<'ground>(
+    remote: RemoteHead,
+    settling: Settling<'ground>,
+    answered: Result<Found, Unanswered<JsonFailure>>,
+) -> Then<Seeking<'ground>> {
+    match answered {
+        Ok(found) => settling.tipped(Tip { branch: remote.branch, head: found.head() }),
+        Err(_unread) => Then::Finished(settling.unread(UnreadStep::Remote)),
     }
 }
 
-impl<'ground> Seeking<'ground> {
-    fn found(self, answered: Result<Listing, Unanswered<Infallible>>) -> Sought<'ground> {
-        let Seeking { settling, branch, head, .. } = self;
-        let ground = settling.desk.ground;
-        let found = answered.map(|listing| {
-            let listed = Listing::worktrees(&listing);
-            listed
-                .listed()
-                .iter()
-                .map(|worktree| Checkout::new(worktree, ground))
-                .find_map(|worktree| worktree.on(&branch))
-        });
-        match found {
-            Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
-            Ok(Some(worktree)) => Sought::Probing(Probing {
-                merging: MergeHead { directory: worktree.place().inner().clone() },
-                settling,
-                worktree,
-                branch,
-                head,
-            }),
-            Ok(None) => Sought::Landing(settling.landing(branch)),
-        }
+#[asks(worktrees: WorktreeList)]
+fn seeking<'ground>(
+    settling: Settling<'ground>,
+    branch: Branch,
+    head: CommitSha,
+    answered: Result<Listing, Unanswered<Infallible>>,
+) -> Sought<'ground> {
+    let ground = settling.desk.ground;
+    let found = answered.map(|listing| {
+        let listed = Listing::worktrees(&listing);
+        listed.listed().iter().map(|worktree| Checkout::new(worktree, ground)).find_map(|worktree| worktree.on(&branch))
+    });
+    match found {
+        Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
+        Ok(Some(worktree)) => Sought::Probing(Probing {
+            merging: MergeHead { directory: worktree.place().inner().clone() },
+            settling,
+            worktree,
+            branch,
+            head,
+        }),
+        Ok(None) => Sought::Landing(settling.landing(branch)),
     }
 }
 
-impl<'ground> Probing<'ground> {
-    fn probed(self, merging: Option<Ran>) -> Then<Surveying<'ground>> {
-        let Probing { settling, worktree, branch, head, .. } = self;
-        match merging.and_then(Ran::printed) {
-            Some(_merging) => {
-                let shown = settling.desk.ground.rendered(worktree.place());
-                Then::Finished(Sent::ended(settling.report.at(), Unsettled::Merging(shown)))
-            }
-            None => Then::Next(Surveying {
-                status: StatusShort { directory: worktree.place().inner().clone() },
-                settling,
-                worktree,
-                branch,
-                head,
-            }),
+#[asks(merging: MergeHead)]
+fn probing<'ground>(
+    settling: Settling<'ground>,
+    worktree: Checkout,
+    branch: Branch,
+    head: CommitSha,
+    merging: Option<Ran>,
+) -> Then<Surveying<'ground>> {
+    match merging.and_then(Ran::printed) {
+        Some(_merging) => {
+            let shown = settling.desk.ground.rendered(worktree.place());
+            Then::Finished(Sent::ended(settling.report.at(), Unsettled::Merging(shown)))
         }
+        None => Then::Next(Surveying {
+            status: StatusShort { directory: worktree.place().inner().clone() },
+            settling,
+            worktree,
+            branch,
+            head,
+        }),
     }
 }
 
-impl<'ground> Surveying<'ground> {
-    fn statused(self, status: Result<Changes, Unanswered<Infallible>>) -> Surveyed<'ground> {
-        let Surveying { settling, worktree, branch, head, .. } = self;
-        let shown = settling.desk.ground.rendered(worktree.place());
-        let at = settling.report.at();
-        match status.map(Changes::dirty) {
-            Err(_unrun) => Surveyed::Finished(settling.unread(UnreadStep::Status)),
-            Ok(Some(dirty)) => Surveyed::Finished(Sent::ended(at, Unsettled::Dirty(shown, dirty))),
-            Ok(None) if worktree.head() != Some(head) => {
-                Surveyed::Finished(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
-            }
-            Ok(None) => Surveyed::Landing(settling.landing(branch)),
+#[asks(status: StatusShort)]
+fn surveying<'ground>(
+    settling: Settling<'ground>,
+    worktree: Checkout,
+    branch: Branch,
+    head: CommitSha,
+    status: Result<Changes, Unanswered<Infallible>>,
+) -> Surveyed<'ground> {
+    let shown = settling.desk.ground.rendered(worktree.place());
+    let at = settling.report.at();
+    match status.map(Changes::dirty) {
+        Err(_unrun) => Surveyed::Finished(settling.unread(UnreadStep::Status)),
+        Ok(Some(dirty)) => Surveyed::Finished(Sent::ended(at, Unsettled::Dirty(shown, dirty))),
+        Ok(None) if worktree.head() != Some(head) => {
+            Surveyed::Finished(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
         }
+        Ok(None) => Surveyed::Landing(settling.landing(branch)),
     }
 }
 

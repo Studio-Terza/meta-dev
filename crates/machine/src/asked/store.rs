@@ -4,7 +4,7 @@ use timer_ports::Wall;
 
 pub use store_ports::Value;
 
-use super::{Answered, Asked, Heard, Refusal, Request};
+use super::{Answered, Asked, Refusal, Request};
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Statement {
@@ -72,7 +72,7 @@ impl<Q: Query + Clone> Request for Fetch<Q> {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Q::Rows, Refusal> {
-        let Heard::Rows(rows) = answered.heard() else { return Err(Refusal::Unrecorded) };
+        let Answered::Rows(rows) = answered else { return Err(Refusal::Unrecorded) };
         self.0.clone().rows(&mut Replay(Some(rows.clone()?))).map_err(Refusal::said)
     }
 }
@@ -85,7 +85,7 @@ impl Request for Commit {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<store_ports::Written, Refusal> {
-        let Heard::Committed(written) = answered.heard() else { return Err(Refusal::Unrecorded) };
+        let Answered::Committed(written) = answered else { return Err(Refusal::Unrecorded) };
         written.clone()
     }
 }

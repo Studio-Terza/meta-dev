@@ -4,7 +4,7 @@ use std::fmt;
 use console_ports::Shown;
 use design_messages::{Cursors, SessionCursors, SessionRecords};
 use file_ports::Bytes;
-use machine::{Commit, Driven, Edge, Ended, Fetch, File, List, Next, ReadFrom, Refusal, State};
+use machine::{Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, asks};
 use newtype::Wrapping;
 use pipeline::Measure;
 use store_ports::Written;
@@ -40,52 +40,6 @@ pub struct Ingest;
 #[edge(on = Result<Tally, Failure>, to = Ended<Result<Uttered, Failure>>, by = Told::told)]
 pub struct Told;
 
-#[derive(Next, Debug)]
-pub enum Listed<K: Edge<Result<Tally, Failure>>>
-where
-    K::Next: Driven,
-{
-    Reading(Reading<K>),
-    Done(K::Next),
-}
-
-#[derive(State, Debug)]
-#[state(to = Listed<K>, by = Listing::listed)]
-pub struct Listing<K: Edge<Result<Tally, Failure>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    asks: (Option<Fetch<SessionCursors>>, List),
-    persistence: Persistence,
-    then: K,
-}
-
-#[derive(State, Debug)]
-#[state(to = Committing<K>, by = Reading::read)]
-pub struct Reading<K: Edge<Result<Tally, Failure>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    reads: Vec<ReadFrom>,
-    sessions: Vec<(SessionId, Cursor)>,
-    persistence: Persistence,
-    then: K,
-}
-
-#[derive(State, Debug)]
-#[state(to = K::Next, by = Committing::committed)]
-pub struct Committing<K: Edge<Result<Tally, Failure>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    commits: Vec<Commit>,
-    tally: Result<Tally, Failure>,
-    then: K,
-}
-
 impl Ingest {
     pub fn begun<K: Edge<Result<Tally, Failure>>>(ground: &Ground<'_>, persistence: Persistence, then: K) -> Listing<K>
     where
@@ -96,68 +50,78 @@ impl Ingest {
     }
 }
 
-impl<K: Edge<Result<Tally, Failure>>> Listing<K>
+#[asks(asks: (Option<Fetch<SessionCursors>>, List))]
+pub fn listing<K: Edge<Result<Tally, Failure>>>(
+    persistence: Persistence,
+    then: K,
+    (cursors, listed): (Option<Result<Cursors, Refusal>>, Result<Vec<File>, Refusal>),
+) -> Reading<K>
 where
     K::Next: Driven,
 {
-    fn listed(self, (cursors, listed): (Option<Result<Cursors, Refusal>>, Result<Vec<File>, Refusal>)) -> Listed<K> {
-        let Listing { persistence, then, .. } = self;
-        match cursors.unwrap_or_else(|| Ok(Cursors::default())).and_then(|cursors| Ok((cursors, listed?))) {
-            Ok((cursors, files)) => {
-                let named = files.into_iter().filter_map(|file| Some((SessionId::transcript(file.inner())?, file)));
-                let (sessions, reads) = named
-                    .map(|(session, file)| {
-                        let cursor = cursors.resuming(&session);
-                        ((session, cursor), ReadFrom(file, cursor.into_inner().position()))
-                    })
-                    .unzip();
-                Listed::Reading(Reading { reads, sessions, persistence, then })
-            }
-            Err(refused) => Listed::Done(then.take(Err(Failure::Refused(refused)))),
-        }
-    }
+    let read = cursors.unwrap_or_else(|| Ok(Cursors::default())).and_then(|cursors| Ok((cursors, listed?)));
+    let (sessions, reads) = read.map_or_else(
+        |refused| (Err(Failure::Refused(refused)), Vec::new()),
+        |(cursors, files)| {
+            let named = files.into_iter().filter_map(|file| Some((SessionId::transcript(file.inner())?, file)));
+            let (sessions, reads) = named
+                .map(|(session, file)| {
+                    let cursor = cursors.resuming(&session);
+                    ((session, cursor), ReadFrom(file, cursor.into_inner().position()))
+                })
+                .unzip();
+            (Ok(sessions), reads)
+        },
+    );
+    Reading { reads, sessions, persistence, then }
 }
 
-impl<K: Edge<Result<Tally, Failure>>> Reading<K>
+#[asks(reads: Vec<ReadFrom>)]
+pub fn reading<K: Edge<Result<Tally, Failure>>>(
+    sessions: Result<Vec<(SessionId, Cursor)>, Failure>,
+    persistence: Persistence,
+    then: K,
+    read: Vec<Result<Bytes, Refusal>>,
+) -> Committing<K>
 where
     K::Next: Driven,
 {
-    fn read(self, read: Vec<Result<Bytes, Refusal>>) -> Committing<K> {
-        let Reading { sessions, persistence, then, .. } = self;
-        let records = sessions.into_iter().zip(read).map(|((session, start), bytes)| {
+    let records = sessions.and_then(|listed| {
+        let records = listed.into_iter().zip(read).map(|((session, start), bytes)| {
             let read = Read::complete(bytes.map_err(Failure::Refused)?.read(), start)?;
             let cursor = read.cursor();
             let lines: Vec<Line> = read.into_iter().collect();
             let records = SessionRecords::read(&session, cursor, &lines);
             Ok((cursor != start).then_some((ReadTo { session, cursor }, records)))
         });
-        match records.collect::<Result<Vec<Option<(ReadTo, SessionRecords)>>, Failure>>() {
-            Ok(read) => {
-                let tally = Tally::total(read.iter().flatten().map(|(end, records)| Tally::read(end, records)));
-                let commits: Vec<Commit> =
-                    read.into_iter().flatten().map(|(_end, records)| Commit::of(records)).collect();
-                match persistence {
-                    Persistence::File => Committing { commits, tally: Ok(tally), then },
-                    Persistence::DryRun => {
-                        let written = Written::new(commits.iter().map(|commit| commit.statements().len()).sum());
-                        Committing { commits: Vec::new(), tally: Ok(Tally { written, ..tally }), then }
-                    }
-                }
-            }
-            Err(failure) => Committing { commits: Vec::new(), tally: Err(failure), then },
+        records.collect::<Result<Vec<Option<(ReadTo, SessionRecords)>>, Failure>>()
+    });
+    let read = match records {
+        Ok(read) => read,
+        Err(failure) => return Committing { commits: Vec::new(), tally: Err(failure), then },
+    };
+    let tally = Tally::total(read.iter().flatten().map(|(end, records)| Tally::read(end, records)));
+    let commits: Vec<Commit> = read.into_iter().flatten().map(|(_end, records)| Commit::of(records)).collect();
+    match persistence {
+        Persistence::File => Committing { commits, tally: Ok(tally), then },
+        Persistence::DryRun => {
+            let written = Written::new(commits.iter().map(|commit| commit.statements().len()).sum());
+            Committing { commits: Vec::new(), tally: Ok(Tally { written, ..tally }), then }
         }
     }
 }
 
-impl<K: Edge<Result<Tally, Failure>>> Committing<K>
+#[asks(commits: Vec<Commit>)]
+pub fn committing<K: Edge<Result<Tally, Failure>>>(
+    tally: Result<Tally, Failure>,
+    then: K,
+    committed: Vec<Result<Written, Refusal>>,
+) -> K::Next
 where
     K::Next: Driven,
 {
-    fn committed(self, committed: Vec<Result<Written, Refusal>>) -> K::Next {
-        let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
-        let tally = written.and_then(|written| Ok(Tally { written: Written::total(written), ..self.tally? }));
-        self.then.take(tally)
-    }
+    let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
+    then.take(written.and_then(|written| Ok(Tally { written: Written::total(written), ..tally? })))
 }
 
 impl Tally {

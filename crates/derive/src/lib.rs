@@ -7,7 +7,7 @@ use expand::newtype::{
 use expand::patch::Patch;
 use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
-use expand::state::{Next, State};
+use expand::state::Next;
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
 use proc_macro::TokenStream;
@@ -22,14 +22,14 @@ pub fn derive_keyed(input: TokenStream) -> TokenStream {
     Input::<Keyed>::derived(input.into()).into()
 }
 
+#[proc_macro_attribute]
+pub fn asks(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    expand::step::Step::expanded(attributes.into(), item.into()).into()
+}
+
 #[proc_macro_derive(Patch)]
 pub fn derive_patch(input: TokenStream) -> TokenStream {
     Input::<Patch>::derived(input.into()).into()
-}
-
-#[proc_macro_derive(State, attributes(state, asks))]
-pub fn derive_state(input: TokenStream) -> TokenStream {
-    Input::<State>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Next)]

@@ -54,11 +54,13 @@ impl Expansion for Input<Patch> {
             let last = quote! {
                 if let ::core::option::Option::Some(state) = patch.#field { self.#field = state; }
             };
-            Patch::keyed(written).map_or(last, |_keyed| quote! {
-                for (key, slot) in patch.#field {
-                    match slot {
-                        ::core::option::Option::Some(state) => { self.#field.insert(key, state); }
-                        ::core::option::Option::None => { self.#field.remove(&key); }
+            Patch::keyed(written).map_or(last, |_keyed| {
+                quote! {
+                    for (key, slot) in patch.#field {
+                        match slot {
+                            ::core::option::Option::Some(state) => { self.#field.insert(key, state); }
+                            ::core::option::Option::None => { self.#field.remove(&key); }
+                        }
                     }
                 }
             })

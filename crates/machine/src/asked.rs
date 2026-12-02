@@ -7,6 +7,7 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
 use file_ports::{Bytes, Kind, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
+use pipeline::Measure;
 use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
 
 use store::{Cell, Value};
@@ -42,14 +43,9 @@ pub enum Asked {
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 #[serde(from = "Recorded")]
-pub struct Answered {
-    took: Elapsed,
-    heard: Heard,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Heard {
-    Ran(Vec<Result<Ran, Refusal>>),
+pub enum Answered {
+    Ran(Elapsed, Vec<Result<Ran, Refusal>>),
+    Waited(Elapsed),
     Filed(Result<Bytes, Refusal>),
     Tailed(Result<(Bytes, Aged), Refusal>),
     Kind(Kind),
@@ -57,7 +53,6 @@ pub(crate) enum Heard {
     Rows(Result<Vec<Vec<Value>>, Refusal>),
     Committed(Result<store_ports::Written, Refusal>),
     All(Vec<Answered>),
-    Nothing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,10 +178,6 @@ pub struct Spawned {
 }
 
 impl Answered {
-    pub(crate) fn new(took: Elapsed, heard: Heard) -> Answered {
-        Answered { took, heard }
-    }
-
     #[must_use]
     pub fn ran(&self) -> Option<&Ran> {
         self.spawned().first().into_iter().flatten().next()
@@ -194,41 +185,37 @@ impl Answered {
 
     #[must_use]
     pub fn took(&self) -> Elapsed {
-        self.took
+        match self {
+            Answered::Ran(took, _) | Answered::Waited(took) => *took,
+            Answered::All(each) => Elapsed::total(each.iter().map(Answered::took)),
+            Answered::Filed(_)
+            | Answered::Tailed(_)
+            | Answered::Kind(_)
+            | Answered::Listed(_)
+            | Answered::Rows(_)
+            | Answered::Committed(_) => Elapsed::default(),
+        }
     }
 
     fn spawned(&self) -> &[Result<Ran, Refusal>] {
-        let Heard::Ran(ran) = &self.heard else { return &[] };
+        let Answered::Ran(_, ran) = self else { return &[] };
         ran
     }
 
     fn filed(&self) -> Result<Bytes, Refusal> {
-        let Heard::Filed(filed) = &self.heard else { return Err(Refusal::Unrecorded) };
+        let Answered::Filed(filed) = self else { return Err(Refusal::Unrecorded) };
         filed.clone()
     }
 
-    fn each(&self) -> &[Answered] {
-        let Heard::All(each) = &self.heard else { return &[] };
-        each
-    }
-
-    fn single(&self, ran: Result<Ran, Refusal>) -> Answered {
-        Answered { took: self.took, heard: Heard::Ran(vec![ran]) }
-    }
-
     fn gathered(&self, asked: &[Asked], at: usize) -> Answered {
+        let Answered::All(each) = self else { return Answered::idle() };
         let position = asked.iter().take(at).filter(|earlier| !earlier.idle()).count();
         let idle = asked.get(at).is_none_or(Asked::idle);
-        let held = self.each().get(position).filter(|_asked| !idle).cloned();
-        held.unwrap_or(Answered { took: self.took, heard: Heard::All(Vec::new()) })
-    }
-
-    pub(crate) fn heard(&self) -> &Heard {
-        &self.heard
+        each.get(position).filter(|_asked| !idle).cloned().unwrap_or_else(Answered::idle)
     }
 
     pub(crate) fn idle() -> Answered {
-        Answered { took: Elapsed::default(), heard: Heard::All(Vec::new()) }
+        Answered::All(Vec::new())
     }
 }
 
@@ -318,7 +305,7 @@ impl<R: Request> Request for Fanned<R> {
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
-        let each = answered.spawned().iter().map(|ran| answered.single(ran.clone()));
+        let each = answered.spawned().iter().map(|ran| Answered::Ran(answered.took(), vec![ran.clone()]));
         self.0.iter().zip(each).map(|(request, single)| request.heard(&single, now)).collect()
     }
 }
@@ -433,7 +420,7 @@ impl Request for Tail {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<(Bytes, Aged), Refusal> {
-        let Heard::Tailed(tailed) = &answered.heard else { return Err(Refusal::Unrecorded) };
+        let Answered::Tailed(tailed) = answered else { return Err(Refusal::Unrecorded) };
         tailed.clone()
     }
 }
@@ -446,7 +433,7 @@ impl Request for Stat {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Kind {
-        let Heard::Kind(kind) = &answered.heard else { return Kind::Missing };
+        let Answered::Kind(kind) = answered else { return Kind::Missing };
         *kind
     }
 }
@@ -459,7 +446,7 @@ impl Request for List {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Vec<File>, Refusal> {
-        let Heard::Listed(listed) = &answered.heard else { return Err(Refusal::Unrecorded) };
+        let Answered::Listed(listed) = answered else { return Err(Refusal::Unrecorded) };
         listed.clone()
     }
 }
@@ -536,41 +523,40 @@ impl Request for Spawn {
 
     fn heard(&self, answered: &Answered, now: Wall) -> Spawned {
         let ran = answered.spawned().first().cloned().unwrap_or(Err(Refusal::Unrecorded));
-        Spawned { ran, took: answered.took, ended: now }
+        Spawned { ran, took: answered.took(), ended: now }
     }
 }
 
 impl From<Recorded> for Answered {
     fn from(recorded: Recorded) -> Answered {
-        let ran = |ran: Result<Ran, Refusal>| Heard::Ran(vec![ran]);
-        let heard = match recorded {
+        let ran = |ran: Result<Ran, Refusal>| Answered::Ran(Elapsed::default(), vec![ran]);
+        match recorded {
             Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
             Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
             Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
             Recorded::Unrun => ran(Err(Refusal::Unrecorded)),
             Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),
-            Recorded::Paused(seconds) => {
-                return Answered { took: Elapsed::from(Duration::from_secs(seconds.0)), heard: Heard::Nothing };
+            Recorded::Paused(seconds) => Answered::Waited(Elapsed::from(Duration::from_secs(seconds.0))),
+            Recorded::Said => Answered::Waited(Elapsed::default()),
+            Recorded::Read(text) => Answered::Filed(Ok(Bytes::new(text.0.into_bytes()))),
+            Recorded::Unreadable(said) | Recorded::Unwritable(said) => {
+                Answered::Filed(Err(Refusal::Said(Reason(said.0))))
             }
-            Recorded::Said => Heard::Nothing,
-            Recorded::Read(text) => Heard::Filed(Ok(Bytes::new(text.0.into_bytes()))),
-            Recorded::Unreadable(said) | Recorded::Unwritable(said) => Heard::Filed(Err(Refusal::Said(Reason(said.0)))),
-            Recorded::Written => Heard::Filed(Ok(Bytes::default())),
-            Recorded::Missing => Heard::Filed(Err(Refusal::Missing)),
+            Recorded::Written => Answered::Filed(Ok(Bytes::default())),
+            Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
             Recorded::Tailed { text, born, touched } => {
                 let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
-                Heard::Tailed(Ok((Bytes::new(text.0.into_bytes()), Aged::new(aged(born), aged(touched)))))
+                Answered::Tailed(Ok((Bytes::new(text.0.into_bytes()), Aged::new(aged(born), aged(touched)))))
             }
-            Recorded::Kind(kinded) => Heard::Kind(Kind::from(kinded)),
-            Recorded::Listed(paths) => Heard::Listed(Ok(paths.into_iter().map(File).collect())),
+            Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
+            Recorded::Listed(paths) => Answered::Listed(Ok(paths.into_iter().map(File).collect())),
             Recorded::Rows(rows) => {
-                Heard::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
+                Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
             }
-            Recorded::Committed(rows) => Heard::Committed(Ok(store_ports::Written::new(rows))),
-            Recorded::All(each) => Heard::All(each),
-        };
-        Answered { took: Elapsed::default(), heard }
+            Recorded::Committed(rows) => Answered::Committed(Ok(store_ports::Written::new(rows))),
+            Recorded::All(each) => Answered::All(each),
+        }
     }
 }
 

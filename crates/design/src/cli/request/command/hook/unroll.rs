@@ -9,7 +9,7 @@ use newtype::{Newtype, Wrapping};
 use design_messages::AgentId;
 use file_ports::{Kind, Text};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
-use machine::{Driven, Ended, Played, Read, Stat, State, Tape};
+use machine::{Driven, Ended, Played, Read, Stat, Tape, asks};
 use transcript_ports::SessionId;
 
 use super::super::Ground;
@@ -85,16 +85,6 @@ enum Scope {
     Unbriefed,
 }
 
-#[derive(State, Debug)]
-#[state(to = Ended<Result<Reply<'static>, Failure>>, by = Probing::probed)]
-struct Probing<'ground> {
-    #[asks]
-    asks: (Option<Read>, Vec<Stat>),
-    running: &'ground Running,
-    input: &'ground Input,
-    judging: Judging<'ground>,
-}
-
 impl Hook for Running {
     fn answered<'hook>(
         &'hook self,
@@ -120,25 +110,25 @@ impl Hook for Running {
     }
 }
 
-impl Probing<'_> {
-    fn probed(
-        self,
-        (briefing, kinds): (Option<Result<Text, machine::Refusal>>, Vec<Kind>),
-    ) -> Ended<Result<Reply<'static>, Failure>> {
-        let Probing { running, input, judging, .. } = self;
-        let scope = match (&running.agent, briefing, &running.session) {
-            (Some(_agent), Some(read), Some(session)) => {
-                let bounds =
-                    read.ignoring(Ignored::Unbriefed).and_then(|text| Bounds::briefed(&text, judging.ground, session));
-                bounds.map_or(Scope::Unbriefed, Scope::Bounded)
-            }
-            (Some(_agent), _, _) => Scope::Unbriefed,
-            (None, _, _) => Scope::Lead,
-        };
-        let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
-        let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
-        Ended(Ok(judged.judged(input)))
-    }
+#[asks(asks: (Option<Read>, Vec<Stat>))]
+fn probing<'ground>(
+    running: &'ground Running,
+    input: &'ground Input,
+    judging: Judging<'ground>,
+    (briefing, kinds): (Option<Result<Text, machine::Refusal>>, Vec<Kind>),
+) -> Ended<Result<Reply<'static>, Failure>> {
+    let scope = match (&running.agent, briefing, &running.session) {
+        (Some(_agent), Some(read), Some(session)) => {
+            let bounds =
+                read.ignoring(Ignored::Unbriefed).and_then(|text| Bounds::briefed(&text, judging.ground, session));
+            bounds.map_or(Scope::Unbriefed, Scope::Bounded)
+        }
+        (Some(_agent), _, _) => Scope::Unbriefed,
+        (None, _, _) => Scope::Lead,
+    };
+    let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
+    let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
+    Ended(Ok(judged.judged(input)))
 }
 
 impl Judging<'_> {

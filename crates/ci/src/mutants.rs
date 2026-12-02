@@ -11,7 +11,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, State, Step, Tape, Write, Written};
+use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, asks};
 use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 
@@ -26,40 +26,11 @@ struct Selection {
     answer: Answer,
 }
 
-#[derive(State, Debug)]
-#[state(to = Gathered, by = Gathering::gathered)]
-struct Gathering {
-    #[asks]
-    read: Read,
-    file: File,
-    plan: Plan,
-    read_so_far: Vec<Result<Text, Failure>>,
-}
-
 #[derive(Next, Debug)]
 enum Gathered {
     Gathering(Gathering),
     Writing(Writing),
     Ended(Ended<Result<Answer, Failure>>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Appending, Result<Answer, Failure>>, by = Writing::written)]
-struct Writing {
-    #[asks]
-    write: Write,
-    append: Append,
-    plan: Plan,
-    answer: Answer,
-}
-
-#[derive(State, Debug)]
-#[state(to = Ended<Result<Answer, Failure>>, by = Appending::appended)]
-struct Appending {
-    #[asks]
-    append: Append,
-    plan: Plan,
-    answer: Answer,
 }
 
 #[derive(Clone, Debug)]
@@ -168,43 +139,45 @@ impl Plan {
     }
 }
 
-impl Gathering {
-    fn gathered(self, answered: Result<Text, Refusal>) -> Gathered {
-        let Gathering { file, plan, read_so_far, .. } = self;
-        let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
-        let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
-        let following = plan.inputs().get(texts.len()).map(|next| (*next).clone());
-        match following {
-            Some(next) => {
-                Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, plan, read_so_far: texts })
+#[asks(read: Read)]
+fn gathering(
+    file: File,
+    plan: Plan,
+    read_so_far: Vec<Result<Text, Failure>>,
+    answered: Result<Text, Refusal>,
+) -> Gathered {
+    let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
+    let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
+    let following = plan.inputs().get(texts.len()).map(|next| (*next).clone());
+    match following {
+        Some(next) => Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, plan, read_so_far: texts }),
+        None => match Plan::selection(texts) {
+            Ok(Selection { names, output, answer }) => {
+                let write = Write(plan.unselected.asked(), names);
+                let append = Append(plan.output.asked(), output);
+                Gathered::Writing(Writing { write, append, plan, answer })
             }
-            None => match Plan::selection(texts) {
-                Ok(Selection { names, output, answer }) => {
-                    let write = Write(plan.unselected.asked(), names);
-                    let append = Append(plan.output.asked(), output);
-                    Gathered::Writing(Writing { write, append, plan, answer })
-                }
-                Err(failure) => Gathered::Ended(Ended(Err(failure))),
-            },
-        }
+            Err(failure) => Gathered::Ended(Ended(Err(failure))),
+        },
     }
 }
 
-impl Writing {
-    fn written(self, written: Result<Written, Refusal>) -> Step<Appending, Result<Answer, Failure>> {
-        let Writing { append, plan, answer, .. } = self;
-        match written {
-            Ok(Written) => Step::Next(Appending { append, plan, answer }),
-            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
-        }
+#[asks(write: Write)]
+fn writing(
+    append: Append,
+    plan: Plan,
+    answer: Answer,
+    written: Result<Written, Refusal>,
+) -> Step<Appending, Result<Answer, Failure>> {
+    match written {
+        Ok(Written) => Step::Next(Appending { append, plan, answer }),
+        Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
     }
 }
 
-impl Appending {
-    fn appended(self, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Appending { plan, answer, .. } = self;
-        Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
-    }
+#[asks(append: Append)]
+fn appending(plan: Plan, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+    Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
 }
 
 impl Listed {

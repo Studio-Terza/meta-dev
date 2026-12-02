@@ -65,7 +65,7 @@ impl Asked {
         Selecting { asked: self, shown: shown.iter().map(Shown::said).collect() }
     }
 
-    pub fn reading(&self, history: Vec<Said>, scratch: &Place) -> Reading {
+    pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
         let chunks: Vec<Vec<Said>> = history.chunks(Reading::CHUNK).map(<[Said]>::to_vec).collect();
         let prompts = chunks
             .iter()

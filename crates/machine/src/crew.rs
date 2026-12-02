@@ -10,7 +10,7 @@ use pipeline::Measure;
 use store_ports::{Store, Value};
 use timer_ports::{Clock, Elapsed, Wall};
 
-use crate::asked::{Aged, Answered, Asked, Commit, File, Heard, Refusal, Statement};
+use crate::asked::{Aged, Answered, Asked, Commit, File, Refusal, Statement};
 use crate::ignored::Ignored;
 use crate::state::{Played, Tape};
 
@@ -58,41 +58,37 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
             let pending = replay.played.asked.get(replay.answers.len());
             pending.map(|asked| {
                 let before = start.after(Elapsed::total(replay.answers.iter().map(Answered::took)));
-                let heard = self.heard(asked);
-                let answered = Answered::new(self.clock.now().since(before), heard);
-                let answers = [replay.answers.clone(), vec![answered]].concat();
+                let answers = [replay.answers.clone(), vec![self.heard(asked, before)]].concat();
                 Replay { played: run(Tape::new(start, &answers)), answers }
             })
         });
         rounds.last().map_or_else(|| Played { asked: Vec::new(), ended: None }, |replay| replay.played)
     }
 
-    fn heard(&self, asked: &Asked) -> Heard {
-        let filed = |filed: Result<Bytes, FileFailure>| Heard::Filed(filed.map_err(Refusal::from));
+    fn heard(&self, asked: &Asked, before: Wall) -> Answered {
+        let filed = |filed: Result<Bytes, FileFailure>| Answered::Filed(filed.map_err(Refusal::from));
         match asked {
             Asked::Ran(calls) => {
-                Heard::Ran(self.shell.fanned(calls).into_iter().map(|ran| ran.map_err(Self::refused)).collect())
+                let ran = self.shell.fanned(calls).into_iter().map(|ran| ran.map_err(Self::refused)).collect();
+                Answered::Ran(self.clock.now().since(before), ran)
             }
-            Asked::Paused(pause) => {
-                let _paused = self.clock.paused(*pause);
-                Heard::Nothing
-            }
+            Asked::Paused(pause) => Answered::Waited(self.clock.paused(*pause).since(before)),
             Asked::Said(line) => {
                 let _said = self.console.said(line.read()).ignoring(Ignored::Unsaid);
-                Heard::Nothing
+                Answered::Waited(self.clock.now().since(before))
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
             Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from)),
-            Asked::Tailed(file, length) => {
-                Heard::Tailed(self.files.tail(file.inner(), *length).map_err(Refusal::from).map(|(bytes, stamps)| {
+            Asked::Tailed(file, length) => Answered::Tailed(
+                self.files.tail(file.inner(), *length).map_err(Refusal::from).map(|(bytes, stamps)| {
                     let aged = |stamp: Stamp| self.clock.now().since(Wall::from(stamps.dated(stamp)));
                     (bytes, Aged::new(aged(Stamp::Born), aged(Stamp::Touched)))
-                }))
-            }
-            Asked::Statted(file) => Heard::Kind(self.files.kind(file.inner())),
+                }),
+            ),
+            Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
             Asked::Listed(file) => {
                 let listed = self.files.entries(file.inner()).map_err(Refusal::from);
-                Heard::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
+                Answered::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
             }
             Asked::Made(file) => filed(self.files.create_directories(file.inner()).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
@@ -101,25 +97,25 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
             Asked::Appended(file, text) => {
                 filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
-            Asked::Fetched(statement) => Heard::Rows(self.store.fetched(statement.clone())),
-            Asked::Committed(statements) => Heard::Committed(self.store.committed(Commit::from(statements.clone()))),
-            Asked::Locked(file) => Heard::Filed(self.files.lock(file.inner()).map_err(Refusal::said).map(|locked| {
-                self.held.lock().unpoisoned().push(locked);
-                Bytes::default()
-            })),
+            Asked::Fetched(statement) => Answered::Rows(self.store.fetched(statement.clone())),
+            Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
+            Asked::Locked(file) => {
+                Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::said).map(|locked| {
+                    self.held.lock().unpoisoned().push(locked);
+                    Bytes::default()
+                }))
+            }
             Asked::Unlocked(file) => {
                 let mut held = self.held.lock().unpoisoned();
                 let released = held.iter().position(|locked| locked.path() == file.inner().as_path());
                 let unlocked = released.map(|at| held.remove(at)).ok_or(Refusal::Unrecorded);
-                Heard::Filed(
+                Answered::Filed(
                     unlocked
                         .and_then(|locked| locked.unlock().map_err(Refusal::said))
                         .map(|_unlocked| Bytes::default()),
                 )
             }
-            Asked::All(each) => {
-                Heard::All(each.iter().map(|one| Answered::new(Elapsed::default(), self.heard(one))).collect())
-            }
+            Asked::All(each) => Answered::All(each.iter().map(|one| self.heard(one, self.clock.now())).collect()),
         }
     }
 

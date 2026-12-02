@@ -8,7 +8,7 @@ use file_ports::Kind;
 use gh_ports::{Listed, PullList, PullNumber};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Edge, Ended, Fetch, Next, Patch, Refusal, Stat, State};
+use machine::{Edge, Ended, Fetch, Next, Patch, Refusal, Stat, asks};
 use newtype::Wrapping;
 use toml_ports::Toml;
 
@@ -79,25 +79,6 @@ pub(super) struct Releasing<'ground> {
     pub queue: Result<Queue, Failure>,
 }
 
-#[derive(State, Debug)]
-#[state(to = Settling<'ground>, by = Draining::drained)]
-pub(super) struct Draining<'ground> {
-    #[asks]
-    listed: PullList,
-    releasing: Releasing<'ground>,
-    landing: Landing,
-}
-
-#[derive(State, Debug)]
-#[state(to = Applying<Recording>, by = Settling::settled)]
-pub(super) struct Settling<'ground> {
-    #[asks]
-    asks: (Vec<Stat>, Vec<Fetch<Reporter>>),
-    releasing: Releasing<'ground>,
-    landing: Landing,
-    landed: Vec<Listed>,
-}
-
 #[derive(Edge, Debug)]
 #[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Recording::recorded)]
 pub(super) struct Recording {
@@ -159,43 +140,48 @@ impl<'ground> Settled<'ground> {
     }
 }
 
-impl<'ground> Draining<'ground> {
-    fn drained(self, listed: Result<Vec<Listed>, Unanswered<JsonFailure>>) -> Settling<'ground> {
-        let Draining { releasing, landing, .. } = self;
-        releasing.settling(landing, listed.ignoring(Ignored::Undrained).unwrap_or_default())
-    }
+#[asks(listed: PullList)]
+pub(super) fn draining<'ground>(
+    releasing: Releasing<'ground>,
+    landing: Landing,
+    listed: Result<Vec<Listed>, Unanswered<JsonFailure>>,
+) -> Settling<'ground> {
+    releasing.settling(landing, listed.ignoring(Ignored::Undrained).unwrap_or_default())
 }
 
-impl Settling<'_> {
-    fn settled(self, (kinds, reporters): (Vec<Kind>, Vec<Result<Option<AgentId>, Refusal>>)) -> Applying<Recording> {
-        let Settling { releasing, landing, landed, .. } = self;
-        let Releasing { ground, directory, pull, local, queue, .. } = releasing;
-        let rendered = ground.rendered(&directory);
-        let unqueued = landing.escalated(Queue::default(), &rendered, pull);
-        let mut reported = reporters.into_iter().map(|read| read.ignoring(Ignored::Unreported).flatten());
-        let told = match &landing {
-            Landing::Merged { followed, .. } => Told {
-                woken: reported.next().flatten().map(|agent| Woken { pull, agent }),
-                followed: followed.iter().zip(reported).map(|(follow, agent)| follow.owned(agent)).collect(),
-            },
-            Landing::Unmerged | Landing::Unviewed(_) => Told { woken: None, followed: Vec::new() },
-        };
-        let directories = queue.as_ref().map_or_default(Queue::directories);
-        let gone: BTreeMap<Given, Kind> = directories.into_iter().zip(kinds).collect();
-        let recording =
-            |unplaced| Recording { pull, unqueued: unqueued.clone(), unplaced, told, outcome: landing.outcome() };
-        match (&local.queue, queue) {
-            (Some(file), Ok(read)) => {
-                let cleared = landing.cleared(read.clone());
-                let drained = cleared.drained(&landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
-                let patch = Queue::between(&read, &landing.escalated(drained, &rendered, pull));
-                Emitted::new(Some((ground.resolved(file), patch)), Vec::new()).applied(recording(Ok(())))
-            }
-            (Some(_file), Err(failure)) => Emitted::default().applied(recording(Err(failure))),
-            (None, _queue) => {
-                let unplaced = unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced));
-                Emitted::default().applied(recording(unplaced))
-            }
+#[asks(asks: (Vec<Stat>, Vec<Fetch<Reporter>>))]
+pub(super) fn settling<'ground>(
+    releasing: Releasing<'ground>,
+    landing: Landing,
+    landed: Vec<Listed>,
+    (kinds, reporters): (Vec<Kind>, Vec<Result<Option<AgentId>, Refusal>>),
+) -> Applying<Recording> {
+    let Releasing { ground, directory, pull, local, queue, .. } = releasing;
+    let rendered = ground.rendered(&directory);
+    let unqueued = landing.escalated(Queue::default(), &rendered, pull);
+    let mut reported = reporters.into_iter().map(|read| read.ignoring(Ignored::Unreported).flatten());
+    let told = match &landing {
+        Landing::Merged { followed, .. } => Told {
+            woken: reported.next().flatten().map(|agent| Woken { pull, agent }),
+            followed: followed.iter().zip(reported).map(|(follow, agent)| follow.owned(agent)).collect(),
+        },
+        Landing::Unmerged | Landing::Unviewed(_) => Told { woken: None, followed: Vec::new() },
+    };
+    let directories = queue.as_ref().map_or_default(Queue::directories);
+    let gone: BTreeMap<Given, Kind> = directories.into_iter().zip(kinds).collect();
+    let recording =
+        |unplaced| Recording { pull, unqueued: unqueued.clone(), unplaced, told, outcome: landing.outcome() };
+    match (&local.queue, queue) {
+        (Some(file), Ok(read)) => {
+            let cleared = landing.cleared(read.clone());
+            let drained = cleared.drained(&landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
+            let patch = Queue::between(&read, &landing.escalated(drained, &rendered, pull));
+            Emitted::new(Some((ground.resolved(file), patch)), Vec::new()).applied(recording(Ok(())))
+        }
+        (Some(_file), Err(failure)) => Emitted::default().applied(recording(Err(failure))),
+        (None, _queue) => {
+            let unplaced = unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced));
+            Emitted::default().applied(recording(unplaced))
         }
     }
 }
