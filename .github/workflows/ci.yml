@@ -83,19 +83,22 @@ jobs:
           if-no-files-found: ignore
 
   probe-lean:
+    strategy:
+      matrix:
+        kind: [target, clippy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
-      - name: the target key, as the test job computes it
+      - name: the key, as the gated job computes it
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
-          echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
-          echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
-          echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          echo "prefix=${{ matrix.kind }}-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
+          echo "near=${{ matrix.kind }}-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
+          echo "key=${{ matrix.kind }}-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         with:
           path: target
@@ -103,27 +106,22 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
-      - name: restored size, ours against third-party, by package
-        run: |
-          ws=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[].name' | paste -sd'|')
-          du -sm target/debug/build/* | grep -E "/($ws)$" | sort -n | awk '{ s += $1; print } END { print s, "MiB of ours" }'
-          du -sm target/debug/build/* | grep -vE "/($ws)$" | sort -n | awk '{ s += $1 } END { print s, "MiB third-party" }'
-          du -sm target/debug/build/* | grep -vE "/($ws)$" | sort -n | tail -8
-          du -sm target/debug/.fingerprint target/debug/incremental target/debug/ci target/debug/design || true
+      - run: du -sm target
       - run: cargo clean --locked --workspace
       - run: du -sm target
       - uses: actions/cache/save@v4
         with:
           path: target
-          key: probe-lean-${{ github.run_id }}-${{ github.run_attempt }}
+          key: probe-lean-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   probe:
     needs: probe-lean
     strategy:
       fail-fast: false
       matrix:
+        kind: [target, clippy]
         cache: [main, lean]
-        runner: [1, 2, 3, 4, 5]
+        runner: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     env:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
@@ -133,16 +131,16 @@ jobs:
       - uses: rui314/setup-mold@v1
       - name: the timer, built apart from the stage it times
         run: cargo build --locked -q --bin ci --target-dir ../timer
-      - name: the target key, as the test job computes it
+      - name: the key, as the gated job computes it
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
-          echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
-          echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
-          echo "key=${{ matrix.cache == 'lean' && format('probe-lean-{0}-{1}', github.run_id, github.run_attempt) || format('target-{0}-none', runner.os) }}" >> "$GITHUB_OUTPUT"
-      - name: test-compile starts here, before target/ is restored
-        run: date +%s.%N > ../test-compile.start
+          echo "prefix=${{ matrix.kind }}-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
+          echo "near=${{ matrix.kind }}-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
+          echo "key=${{ matrix.cache == 'lean' && format('probe-lean-{0}-{1}-{2}', matrix.kind, github.run_id, github.run_attempt) || format('{0}-{1}-none', matrix.kind, runner.os) }}" >> "$GITHUB_OUTPUT"
+      - name: the stage starts here, before target/ is restored
+        run: date +%s.%N > ../stage.start
       - uses: actions/cache/restore@v4
         with:
           path: target
@@ -150,11 +148,14 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
-      - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
+      - if: matrix.kind == 'target'
+        run: '"$TIMER" timed ci/limits.toml test-compile --since ../stage.start cargo test --locked --workspace --no-run --timings'
+      - if: matrix.kind == 'clippy'
+        run: '"$TIMER" timed ci/limits.toml clippy --since ../stage.start cargo clippy --locked --workspace --all-targets --all-features --timings -- -D warnings'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: probe-timings-${{ matrix.cache }}-${{ matrix.runner }}
+          name: probe-timings-${{ matrix.kind }}-${{ matrix.cache }}-${{ matrix.runner }}
           path: target/cargo-timings/cargo-timing.html
           if-no-files-found: ignore
 
