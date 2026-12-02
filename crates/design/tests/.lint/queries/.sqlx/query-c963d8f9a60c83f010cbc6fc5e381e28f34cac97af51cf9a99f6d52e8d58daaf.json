@@ -1,0 +1,32 @@
+{
+  "query": "SELECT taken, count, value, raw FROM readings",
+  "describe": {
+    "columns": [
+      {
+        "name": "taken",
+        "type_info": "Integer"
+      },
+      {
+        "name": "count",
+        "type_info": "Integer"
+      },
+      {
+        "name": "value",
+        "type_info": "Real"
+      },
+      {
+        "name": "raw",
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  }
+}

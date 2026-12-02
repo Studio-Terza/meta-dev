@@ -1,4 +1,6 @@
+mod cache;
 mod ignored;
+mod root;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -6,24 +8,25 @@ use std::path::PathBuf;
 use console_ports::Argument;
 use file_ports::Files;
 use invariants::Ignoring;
-use newtype::Newtype;
+use newtype::Wrapping;
 use syntax::{Half, Judged, Shown};
 
+use cache::{Cache, Drift, Recording};
 use ignored::Ignored;
+pub use root::Root;
 pub use syntax::Verdict;
 
 #[derive(Debug)]
 pub struct Lint {
     roots: Vec<Root>,
     shown: Shown,
+    recording: Recording,
 }
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Root(PathBuf);
 
 impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
+    const RECORD: &'static str = "--record-queries";
     const SMELLS: &'static str = "--smells";
     const SEALED: &'static str = "--smells=test";
     const CURRENT: &'static str = ".";
@@ -44,14 +47,19 @@ impl Lint {
             Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
             Some(_) | None => None,
         };
+        let recorded = |argument: &Argument| (argument.text() == Some(Lint::RECORD)).then_some(Recording::Recorded);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
-        let named: Vec<Root> =
-            given.iter().filter(|argument| flag(argument).is_none()).map(|argument| Root(argument.path())).collect();
+        let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
+        let named: Vec<Root> = given
+            .iter()
+            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
+            .map(|argument| Root::new(argument.path()))
+            .collect();
         let roots = match named.first() {
             Some(_) => named,
-            None => vec![Root(PathBuf::from(Lint::CURRENT))],
+            None => vec![Root::new(PathBuf::from(Lint::CURRENT))],
         };
-        Lint { roots, shown }
+        Lint { roots, shown, recording }
     }
 
     pub fn verdict(
@@ -61,8 +69,21 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let roots: Vec<PathBuf> = self.roots.iter().map(|root| root.0.clone()).collect();
-        match Judged::read(files, &working.0, &roots, self.shown).written(self.shown, out, err) {
+        let roots: Vec<PathBuf> = self.roots.iter().map(|root| root.inner().clone()).collect();
+        let judged = Judged::read(files, working.inner(), &roots, self.shown);
+        let drifts: Vec<Drift> = self
+            .roots
+            .iter()
+            .flat_map(|root| Cache::new(files, working, root).drifts(&judged, self.recording))
+            .collect();
+        let written = judged.written(self.shown, out, err).and_then(|verdict| {
+            drifts.iter().try_for_each(|drift| writeln!(err, "{drift}"))?;
+            Ok(match (verdict, drifts.first()) {
+                (Verdict::Clean, Some(_drifted)) => Verdict::Violations,
+                (decided, _) => decided,
+            })
+        });
+        match written {
             Ok(verdict) => verdict,
             Err(failure) => {
                 writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);

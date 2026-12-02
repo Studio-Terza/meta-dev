@@ -1,6 +1,7 @@
 Violations
 --- out
-test budget: 0 of 11 lines are tests, at most 18% may be
+test budget: 0 of 17 lines are tests, at most 18% may be
 --- err
 modules inside a crate never import each other in a cycle:
 src/b.rs:1: modules crate::b, crate::c import each other: crate::b names crate::c at src/b.rs:1, crate::c names crate::b at src/c.rs:1; move what they share into a module that names neither, or split the crate along the cycle
+src/f.rs:1: modules crate::f, crate::h import each other: crate::f names crate::h at src/f.rs:1, crate::h names crate::f at src/h.rs:1; move what they share into a module that names neither, or split the crate along the cycle

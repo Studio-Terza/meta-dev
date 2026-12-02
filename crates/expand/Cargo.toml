@@ -10,7 +10,7 @@ shared = ["proc-macro2", "syn"]
 
 [package.metadata.port.owns]
 crates = ["quote"]
-protocols = ["std::fs", "std::env::var_os"]
+protocols = ["std::fs"]
 
 [lib]
 test = false
@@ -30,11 +30,7 @@ thiserror.workspace = true
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
-console-ports = { path = "../console-ports" }
-hex.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata"] }
 test-failure = { path = "../test-failure" }
 
 [lints]

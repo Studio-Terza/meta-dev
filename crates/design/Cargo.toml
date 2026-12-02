@@ -24,6 +24,7 @@ claude-ports = { path = "../claude-ports" }
 console-ports = { path = "../console-ports" }
 design-messages = { path = "../design-messages" }
 design-ports = { path = "../design-ports" }
+digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 gh-ports = { path = "../gh-ports" }
 git-ports = { path = "../git-ports" }

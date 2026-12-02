@@ -1,3 +1,4 @@
+mod described;
 mod failed;
 mod ignored;
 mod opened;
@@ -8,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use port_core::Pass;
+
+pub use described::Described;
 
 use invariants::Unpoisoned;
 use opened::{Opened, Stamped};

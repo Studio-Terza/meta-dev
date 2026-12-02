@@ -10,8 +10,8 @@ use test_failure::{Failed, Passed};
 
 use super::words::{Spot, Text};
 
-const RUNS: [&[&str]; 3] =
-    [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
+const RUNS: [&[&str]; 4] =
+    [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 #[derive(Debug)]
 struct Fixtures(Spot);
@@ -35,10 +35,9 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
         Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
     });
     let golden = test_failure::golden!("tests/behaviour/runs.txt").checked(shown.collect::<Result<String, Failed>>()?);
-    let [timed, failed] = [
-        fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?.out,
-        fixtures.ran(&words(&["--timings", "/nowhere"]))?.out,
-    ];
+    let timing = fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?;
+    let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
+    let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
     let clean = fixtures.0.0.join("clean");
     let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(clean), &mut Unwritable, &mut err);
@@ -48,6 +47,7 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
             &[timed.0.contains("run:"), timed.0.contains(" 0  run:"), failed.0.contains("find:")],
             &[true, false, true],
         ),
+        Passed::equal(&(timing.verdict, timing.err), &(untimed.verdict, untimed.err)),
         Passed::equal(
             &(unwritten, String::from_utf8(err)?),
             &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),

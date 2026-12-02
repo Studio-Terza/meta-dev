@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -8,6 +9,7 @@ use pipeline::Measure;
 use crate::budget::Budget;
 use crate::failure::Failure;
 use crate::finding::Findings;
+use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
@@ -22,6 +24,7 @@ pipeline::measured! {
         failures: Vec<Failure>,
         findings: Findings,
         budget: Budget,
+        queries: QueryFacts,
         smelled: Vec<Smelled>,
         spent: Spent,
     }
@@ -68,9 +71,10 @@ impl Judged {
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures: unparsed, facts, spent: reading } =
+                let Read { failures: unparsed, mut facts, spent: reading } =
                     Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
+                let queries = facts.store_queries.asked();
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
@@ -83,14 +87,19 @@ impl Judged {
                     None => (Vec::new(), None),
                 };
                 let failures = unparsed.into_iter().chain(unread).collect();
-                Judged { failures, findings, budget, smelled, spent: spent.joined(reading) }
+                Judged { failures, findings, budget, queries, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
     }
 
+    #[must_use]
+    pub fn queries(&self) -> &BTreeSet<String> {
+        self.queries.queries()
+    }
+
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
-        let Judged { failures, findings, budget, smelled, spent } = self;
+        let Judged { failures, findings, budget, smelled, spent, .. } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
