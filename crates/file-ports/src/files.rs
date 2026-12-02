@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use crate::{Bytes, Directory, FileFailure, Filed, Kind, Offset, Size, Stamps, Text};
+use timer_ports::Wall;
+
+use crate::{Bytes, Directory, FileFailure, Filed, Kind, LockFailure, Locked, Offset, Removed, Size, Stamps, Text};
 
 pub trait Files {
     fn read(&self, path: &Path) -> Result<Bytes, FileFailure>;
@@ -26,4 +28,10 @@ pub trait Files {
     fn size(&self, path: &Path) -> Result<Size, FileFailure>;
 
     fn stamps(&self, path: &Path) -> Result<Stamps, FileFailure>;
+
+    fn touched(&self, path: &Path) -> Result<Wall, FileFailure>;
+
+    fn remove(&self, path: &Path) -> Result<Removed, FileFailure>;
+
+    fn lock(&self, path: &Path) -> Result<Locked, LockFailure>;
 }

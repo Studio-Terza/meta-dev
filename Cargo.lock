@@ -993,6 +993,7 @@ name = "sqlite-ports"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
+ "file-ports",
  "invariants",
  "json-ports",
  "newtype",
@@ -1105,6 +1106,7 @@ name = "test-failure"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "file-ports",
  "json-ports",
  "newtype",
  "tempfile",

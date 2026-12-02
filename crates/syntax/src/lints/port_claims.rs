@@ -219,14 +219,16 @@ enum Overlap {
 }
 
 impl Overlap {
-    const SEPARATOR: &'static str = "::";
+    fn segments(claim: &Claim) -> Vec<String> {
+        let spelled: String = claim.name().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
+        let parsed = syn::parse_str::<Path>(&spelled).ignoring(Ignored::Unparsed);
+        let named = |path: Path| path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+        parsed.map_or_else(|| vec![spelled.clone()], named)
+    }
 
     fn of(own: &Claim, other: &Claim) -> Overlap {
         let kinds = own.claimed() == other.claimed();
-        let [mine, theirs] = [own, other].map(|claim| {
-            let spelled = claim.name().replace('-', "_");
-            spelled.split(Overlap::SEPARATOR).map(str::to_owned).collect::<Vec<String>>()
-        });
+        let [mine, theirs] = [own, other].map(Overlap::segments);
         let shorter = mine.len().min(theirs.len());
         let shared = kinds && mine.get(..shorter) == theirs.get(..shorter);
         if shared { Overlap::Shared } else { Overlap::Apart }
@@ -253,8 +255,7 @@ impl Fact for ClaimFacts {
                     let said = format_args!("{kind} {} is held by {listed}", claim.name());
                     holders.get(1).map(|_second| Found::at(claim.line(), said, PortClaims::SOLE))
                 });
-                let found: Vec<Found> = unverified.chain(shared).collect();
-                found.into_iter().map(|each| each.in_file(PortClaims::HEADLINE, package.manifest()))
+                unverified.chain(shared).map(|each| each.in_file(PortClaims::HEADLINE, package.manifest()))
             })
             .collect()
     }

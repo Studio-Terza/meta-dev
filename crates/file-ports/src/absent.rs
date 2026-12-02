@@ -1,7 +1,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Offset, Size, Stamps, Text};
+use timer_ports::Wall;
+
+use crate::{
+    Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Offset, Removed, Size, Stamps, Text,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -59,5 +63,17 @@ impl Files for Absent {
 
     fn stamps(&self, _path: &Path) -> Result<Stamps, FileFailure> {
         Err(Self::missing())
+    }
+
+    fn touched(&self, _path: &Path) -> Result<Wall, FileFailure> {
+        Err(Self::missing())
+    }
+
+    fn remove(&self, _path: &Path) -> Result<Removed, FileFailure> {
+        Err(Self::missing())
+    }
+
+    fn lock(&self, _path: &Path) -> Result<Locked, LockFailure> {
+        Err(LockFailure::Failed(Self::missing()))
     }
 }

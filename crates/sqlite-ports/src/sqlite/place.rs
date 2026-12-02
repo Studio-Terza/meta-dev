@@ -1,9 +1,8 @@
-use std::fs::{self, File};
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use file_ports::{Disk, Files, LockFailure};
 use invariants::Ignoring;
 
 use super::ignored::Ignored;
@@ -32,28 +31,23 @@ struct Unused {
 impl Place {
     const LOCK: &'static str = "lock";
 
-    pub(super) fn opened(
-        &self,
-        prepare: impl FnOnce(&Path) -> io::Result<()>,
-        schema: Stamped,
-    ) -> Result<Opened, StoreFailure> {
+    pub(super) fn opened(&self, schema: Stamped) -> Result<Opened, StoreFailure> {
         match self {
             Place::File(filed) => {
                 filed.pruned(Unused::since(SystemTime::now()));
-                prepare(&filed.own).map_err(StoreFailure::Directory)?;
+                Disk.create_directories(&filed.own).map_err(StoreFailure::Directory)?;
                 Opened::filed(&filed.store(), schema)
             }
             Place::Memory => Opened::fresh(schema),
         }
     }
 
-    pub(super) fn locked(
-        &self,
-        claim: &Arc<Mutex<Claim>>,
-        open: impl FnOnce(&Path) -> io::Result<File>,
-    ) -> Result<StoreLock, Busy> {
+    pub(super) fn locked(&self, claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
         match self {
-            Place::File(filed) => StoreLock::filed(filed.store().with_added_extension(Self::LOCK), open),
+            Place::File(filed) => StoreLock::filed(filed.store().with_added_extension(Self::LOCK), |path| {
+                let folder = path.parent().map(|parent| Disk.create_directories(parent)).transpose();
+                folder.map_err(LockFailure::from).and_then(|_created| Disk.lock(path))
+            }),
             Place::Memory => StoreLock::claimed(claim),
         }
     }
@@ -76,14 +70,12 @@ impl Filed {
         let others = Filed::listed(&self.shelf).into_iter().filter(|other| *other != self.own);
         others
             .filter(|other| unused.stale(Filed::listed(other)).is_some())
-            .for_each(|other| fs::remove_dir_all(other).ignoring(Ignored::Unpruned).unwrap_or_default());
-        let unstamped = unused.stale(self.beside()).into_iter().flatten();
-        unstamped.for_each(|file| fs::remove_file(file).ignoring(Ignored::Unpruned).unwrap_or_default());
+            .chain(unused.stale(self.beside()).into_iter().flatten())
+            .for_each(|stale| Disk.remove(&stale).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()));
     }
 
     fn listed(folder: &Path) -> Vec<PathBuf> {
-        let entries = fs::read_dir(folder).ignoring(Ignored::Unshelved).into_iter().flatten();
-        entries.filter_map(|entry| entry.ignoring(Ignored::Unshelved)).map(|entry| entry.path()).collect()
+        Disk.entries(folder).ignoring(Ignored::Unshelved).unwrap_or_default()
     }
 
     fn beside(&self) -> Vec<PathBuf> {
@@ -104,10 +96,8 @@ impl Unused {
     }
 
     fn stale(self, files: Vec<PathBuf>) -> Option<Vec<PathBuf>> {
-        let touched = files
-            .iter()
-            .filter_map(|file| fs::metadata(file).and_then(|meta| meta.modified()).ignoring(Ignored::Unshelved));
-        let last = touched.max()?;
+        let touched = files.iter().filter_map(|file| Disk.touched(file).ignoring(Ignored::Unshelved));
+        let last = SystemTime::from(touched.max()?);
         self.before.duration_since(last).map(|_unused| files).ignoring(Ignored::Touched)
     }
 }

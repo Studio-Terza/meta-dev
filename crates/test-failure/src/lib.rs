@@ -1,11 +1,11 @@
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
 use console_ports::{Inherited, Shown};
+use file_ports::{Bytes, Disk, Files};
 use json_ports::Decode;
 use newtype::Newtype;
 use toml_ports::Toml;
@@ -132,9 +132,9 @@ impl Golden {
         let rendered = Shown::said(shown);
         let vetted = machine.unleaked(&self.0, &rendered)?;
         let text: &str = vetted.read();
-        machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0.0, text))?;
-        let golden = fs::read_to_string(&self.0.0)?;
-        (golden == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
+        machine.recording.as_ref().map(|_| Disk.write(&self.0.0, Bytes::from(text))).transpose()?;
+        let golden = Disk.read_text(&self.0.0)?;
+        (golden.read() == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
             Failed::said(format_args!(
                 "{} differs from what was shown; rerun with {}=1 to record it:\n{rendered}",
                 self.0.0.display(),
@@ -146,7 +146,7 @@ impl Golden {
 
 impl Cases {
     pub fn read<Read: Decode>(fixture: &Fixture) -> Result<Read, Failed> {
-        let text = Shown::said(fs::read_to_string(&fixture.0)?);
+        let text = Shown::said(Disk.read_text(&fixture.0)?);
         let vetted: &str = Machine::read().unleaked(fixture, &text)?.read();
         Ok(Toml::read(vetted)?)
     }

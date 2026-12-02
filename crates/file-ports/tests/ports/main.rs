@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
-use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, Offset, Size, Stamp, Stamps, Text};
+use file_ports::{Absent, Bytes, Disk, FileFailure, Files, Kind, LockFailure, Offset, Size, Stamp, Stamps, Text};
 use invariants::Ignoring;
 use newtype::Wrapping;
 
@@ -119,7 +119,58 @@ fn absent_holds_nothing_and_takes_nothing() {
     assert!(matches!(Absent.entries(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.canonical(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.stamps(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.touched(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
     assert_eq!(Absent.kind(path), Kind::Missing);
+}
+
+#[test]
+fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let at = |name: &str| scratch.path().join(name);
+    Disk.create_directories(&at("tree/inner"))?;
+    Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
+    Disk.write(&at("file.txt"), Bytes::from("file"))?;
+    std::os::unix::fs::symlink(at("tree"), at("link"))?;
+    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
+    let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
+    Passed::equal(
+        &(removed, left, Disk.entries(scratch.path())?),
+        &(["ok", "ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
+    )
+}
+
+#[test]
+fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let written = scratch.path().join("touched.txt");
+    Disk.write(&written, Bytes::from("now"))?;
+    let touched = Disk.touched(&written)?;
+    let stamped = Disk.stamps(&written)?.dated(Stamp::Touched);
+    let absent = Checks::named(&Disk.touched(&scratch.path().join("absent.txt")));
+    Passed::equal(&(touched.into_inner() > WRITTEN_AFTER, touched, absent.as_str()), &(true, stamped, "missing"))
+}
+
+#[test]
+fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let path = scratch.path().join("held.lock");
+    Disk.write(&path, Bytes::from("kept"))?;
+    let first = Disk.lock(&path)?;
+    let second = matches!(Disk.lock(&path), Err(LockFailure::Taken));
+    let unlocked = first.unlock()?;
+    let third = Disk.lock(&path)?;
+    let unopened = Disk.lock(&scratch.path().join("absent/held.lock"));
+    let fresh =
+        Disk.lock(&scratch.path().join("fresh.lock")).map(|_locked| Disk.kind(&scratch.path().join("fresh.lock")));
+    Passed::all([
+        Passed::equal(&(second, unlocked == third.unlock()?), &(true, true)),
+        Passed::equal(&Disk.read_text(&path)?, &Text::new("kept".to_owned())),
+        Passed::equal(&matches!(unopened, Err(LockFailure::Failed(FileFailure::Missing(_)))), &true),
+        Passed::equal(&fresh?, &Kind::File),
+    ])
 }
 
 struct Batches;
