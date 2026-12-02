@@ -36,3 +36,29 @@ impl Counted for &Countdown {
 pub fn again(left: u8) -> u8 {
     again(left.saturating_sub(1))
 }
+
+pub struct Alpha;
+
+pub struct Beta;
+
+impl Alpha {
+    pub fn start() -> u8 {
+        struct Local;
+        impl Local {
+            fn local() -> u8 {
+                0
+            }
+        }
+        Self::finish() + Local::local()
+    }
+
+    fn finish() -> u8 {
+        Beta::bounce()
+    }
+}
+
+impl Beta {
+    pub fn bounce() -> u8 {
+        Alpha::start()
+    }
+}
