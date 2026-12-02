@@ -1,0 +1,25 @@
+Violations
+--- out
+test budget: 0 of 61 lines are tests, at most 18% may be
+smell test src/held.rs Shape (owner f434952e-0000-4000-8000-000000000001, "the shape trait is sus"): no lint flags it
+smell test src/plain.rs Plain (owner f434952e-0000-4000-8000-000000000003, "a newtype over a byte is sus"): no lint flags it
+smell test src/impls.rs sides (owner b434952e-0000-4000-8000-000000000025, "sides again"): no lint flags it
+--- err
+free functions are not allowed; make them associated functions or methods:
+src/kinds.rs:7: fn chosen; make it an associated function or a method
+a crate exports exactly what another crate uses:
+src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Both is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Choice is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Plainer is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Shaped is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
+src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
+no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype
