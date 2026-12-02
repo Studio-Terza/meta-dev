@@ -1,3 +1,5 @@
+mod rerun;
+
 use std::fmt;
 
 use console_ports::Shown;
@@ -5,6 +7,7 @@ use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
 use file_ports::{Files, Kind, Location};
+use gh_ports::PullNumber;
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
 use machine::{Driven, Ended, Played, Tape};
 use store_ports::Store;
@@ -17,6 +20,7 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::{Given, Place, ShellLine};
 use crate::{HookEvent, Outcome};
+use rerun::Heading;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Running {
@@ -97,7 +101,12 @@ impl Hook for Running {
                     }
                     None => Scope::Lead,
                 };
-                Ended(Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), scope }.judged(input))).driven(tape)
+                let judging = Judging { ground, cwd: &ground.resolved(&self.cwd), scope };
+                match judging.judged(input) {
+                    Err(refusal) => Ended(Ok(Reply::Deny { reason: Shown::said(refusal) })).driven(tape),
+                    Ok(None) => Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)))).driven(tape),
+                    Ok(Some(pull)) => Heading::new(pull, judging.checkout()).driven(tape),
+                }
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
@@ -111,26 +120,27 @@ impl Hook for Running {
 impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     const REPOSITORY: &'static str = ".git";
 
-    fn judged(&self, input: &Input) -> Reply<'static> {
+    fn judged(&self, input: &Input) -> Result<Option<PullNumber>, Refusal> {
         let line = input.command.clone().unwrap_or_default();
         let command = line.inner().as_str();
-        let refused = match Plain::read(command) {
-            Ok(plain) => plain
-                .unruled()
-                .first()
-                .map(|deletion| Refusal::Unruled(*deletion))
-                .or_else(|| plain.interpreted().first().map(|interpreter| Refusal::Interpreted(*interpreter)))
-                .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
-                .or_else(|| match &self.scope {
-                    Scope::Lead => None,
-                    Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
-                    Scope::Unbriefed => Some(Refusal::Unbriefed),
-                }),
-            Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
-        };
-        refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
-            reason: Shown::said(refusal),
-        })
+        let plain = Plain::read(command).map_err(Refusal::Unreadable)?;
+        let refused = plain
+            .unruled()
+            .first()
+            .map(|deletion| Refusal::Unruled(*deletion))
+            .or_else(|| plain.interpreted().first().map(|interpreter| Refusal::Interpreted(*interpreter)))
+            .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
+            .or_else(|| match &self.scope {
+                Scope::Lead => None,
+                Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
+                Scope::Unbriefed => Some(Refusal::Unbriefed),
+            });
+        refused.map_or_else(|| Ok(plain.merges().iter().find_map(|merged| self.ground.merged(merged))), Err)
+    }
+
+    fn checkout(&self) -> Location {
+        let checkout = self.ground.local().checkout.as_ref().map(|checkout| self.ground.resolved(checkout));
+        checkout.unwrap_or_else(|| self.cwd.clone()).inner().clone()
     }
 
     fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Refusal> {
