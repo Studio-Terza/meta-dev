@@ -508,7 +508,7 @@ impl<'ground> Measuring<'ground> {
         specs: Vec<Result<Text, Refusal>>,
     ) -> Applying<Finishing> {
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
-        let drained = queue.clone().drained(landed, |given| gone.get(given).copied().unwrap_or(Kind::File));
+        let drained = queue.clone().drained(landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
         let read = stop.specs(queue).into_iter().zip(specs);
         let texts = read.filter_map(|(spec, text)| Some((spec, text.ignoring(Ignored::Untitled)?))).collect();
         let naming = Naming { folder: stop.local.specs.as_ref(), texts, owners: &stop.owners };

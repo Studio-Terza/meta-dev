@@ -829,6 +829,7 @@ file placed/queue.toml:
 [item.spec]
 project = "tools-retirement"
 detail = 3
+landed = []
 
 [[item]]
 pull = 43
@@ -871,8 +872,7 @@ asked = "4c371128"
 
 unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+Err("no answer is recorded for the call it made next") ExitCode(unix_exit_status(1)) "no answer is recorded for the call it made next\n"
 fetch  SELECT   session,   read_to FROM   cursors []
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 664
@@ -901,8 +901,10 @@ Some things need a ruling.
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 read placed/specs/tools-retirement.md
+lock placed/queue.toml
+read placed/queue.toml
 
-## a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
+## a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- lints-now#D10 lints-now#D10 (closes when its pull request merges)\n- lints-now#D11 lints-now#D11 (closes when its pull request merges)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -931,12 +933,66 @@ file placed/queue.toml:
 [item.spec]
 project = "lints-now"
 detail = 10
+landed = []
 
 [[item]]
 
 [item.spec]
 project = "lints-now"
 detail = 11
+landed = []
+
+unlock placed/queue.toml
+
+## a detail queued again after a merge closed it stays until a new pull request closes it
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- transcript-design#D5 transcript-design#D5 (closes when its pull request merges)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch  SELECT   session,   read_to FROM   cursors []
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+fetch  SELECT   task FROM   ended []
+fetch  SELECT   uuid,   at,   author,   body FROM   messages WHERE   session = ?1   AND author = ?2 ORDER BY   at DESC LIMIT   1 [Text("s"), Text("lead")]
+fetch  SELECT   uuid,   at,   author,   body FROM   messages []
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+read placed/queue.toml
+fetch  SELECT   task FROM   overruns []
+make work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/transcript-design.md
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.spec]
+project = "transcript-design"
+detail = 5
+landed = [685]
+
+unlock placed/queue.toml
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch  SELECT   session,   read_to FROM   cursors []
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+fetch  SELECT   task FROM   ended []
+fetch  SELECT   uuid,   at,   author,   body FROM   messages WHERE   session = ?1   AND author = ?2 ORDER BY   at DESC LIMIT   1 [Text("s"), Text("lead")]
+fetch  SELECT   uuid,   at,   author,   body FROM   messages []
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+read placed/queue.toml
+fetch  SELECT   task FROM   overruns []
+make work/.meta/agents
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/transcript-design.md
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
 
 unlock placed/queue.toml
 
@@ -1440,6 +1496,7 @@ file placed/queue.toml:
 [item.spec]
 project = "graph"
 detail = 7
+landed = []
 
 unlock placed/queue.toml
 
@@ -3026,7 +3083,7 @@ unlock placed/queue.toml
 
 ## a merge whose release cannot be queued, because the queue does not parse, blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
@@ -3037,7 +3094,7 @@ make work/.meta/agents
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n"}
+{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
@@ -3261,7 +3318,7 @@ Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 
 ## a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
-{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n\nFix placed/queue.toml until it reads."}
+{"decision":"block","reason":"placed/queue.toml does not read as the queue, so the hooks that read it will fail: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix placed/queue.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
