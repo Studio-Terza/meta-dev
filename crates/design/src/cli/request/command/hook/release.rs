@@ -20,7 +20,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Held, Item, Queue, Typed, Unread};
+use crate::cli::request::{Held, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
@@ -122,23 +122,21 @@ impl Used {
             Some(repository) => Releasing { repository: &repository, pull, ground }.landing(tape)?,
             None => Landing::Unviewed(Holding::from(Held::NoCheckout)),
         };
-        let escalated = landing.escalated(ground.rendered(&directory), pull);
+        let rendered = ground.rendered(&directory);
+        let unqueued = landing.escalated(Queue::default(), rendered, pull);
         let recorded = match &local.queue {
             Some(file) => ground.queue(file).and_then(|read| {
-                let queue = escalated.iter().cloned().fold(landing.cleared(read.clone()), Queue::with);
+                let queue = landing.escalated(landing.cleared(read.clone()), rendered, pull);
                 (queue != read).then(|| ground.queued(file, &queue)).transpose().map(|_written| ())
             }),
-            None => escalated.first().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
+            None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
         };
         let woken = match landing {
             Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
             Landing::Unmerged | Landing::Unviewed(_) => None,
         };
         Ok(match (recorded, woken) {
-            (Err(failure), _woken) => {
-                let unqueued = escalated.into_iter().fold(Queue::default(), Queue::with);
-                Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() }
-            }
+            (Err(failure), _woken) => Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() },
             (Ok(()), Some(agent)) => {
                 Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() }
             }
@@ -152,7 +150,7 @@ impl fmt::Display for Unrecorded {
         let Unrecorded { pull, unqueued, failure } = self;
         write!(formatter, "The release of #{pull} could not be recorded in the queue: {failure}")?;
         match Toml::written(unqueued) {
-            Ok(items) if !unqueued.items().is_empty() => {
+            Ok(items) if unqueued.open().is_some() => {
                 write!(formatter, "\nFix the queue, then add what the release would have queued:\n{items}")
             }
             Ok(_) | Err(_) => Ok(()),
@@ -167,24 +165,23 @@ impl fmt::Display for Woken {
 }
 
 impl Landing {
-    fn escalated(&self, directory: &Path, pull: PullNumber) -> Vec<Item> {
-        let held = |holding: &Holding| {
+    fn escalated(&self, queue: Queue, directory: &Path, pull: PullNumber) -> Queue {
+        let held = |holding_in: Queue, holding: &Holding| {
             let worktree = holding.worktree.clone().unwrap_or_else(|| directory.to_path_buf());
-            Item::kept(worktree, holding.held, pull)
+            holding_in.kept(worktree, holding.held, pull)
         };
         match self {
-            Landing::Unmerged => Vec::new(),
-            Landing::Unviewed(holding) => vec![held(holding)],
+            Landing::Unmerged => queue,
+            Landing::Unviewed(holding) => held(queue, holding),
             Landing::Merged { released, installed } => {
                 let kept = match released {
-                    Ok(_released) => None,
-                    Err(holding) => Some(held(holding)),
+                    Ok(_released) => queue,
+                    Err(holding) => held(queue, holding),
                 };
-                let uninstalled = match installed {
-                    Ok(_settings) => None,
-                    Err(unmade) => Some(Installing::new(pull).item(unmade)),
-                };
-                kept.into_iter().chain(uninstalled).collect()
+                match installed {
+                    Ok(_settings) => kept,
+                    Err(unmade) => Installing::new(pull).queued(kept, unmade),
+                }
             }
         }
     }

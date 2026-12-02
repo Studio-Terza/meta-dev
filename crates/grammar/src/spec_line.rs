@@ -7,6 +7,7 @@ use crate::{Grammar, Prefixed, Whole};
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Head {
     #[token("spec: ")]
+    #[token("Spec: ")]
     Spec,
 }
 

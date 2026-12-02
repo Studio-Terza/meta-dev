@@ -74,8 +74,18 @@ pub struct Listed {
     state: PullState,
     title: String,
     #[serde(rename = "headRefName")]
-    branch: String,
+    branch: HeadName,
     body: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(transparent)]
+pub struct HeadName(String);
+
+impl AsRef<str> for HeadName {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -246,8 +256,8 @@ impl Listed {
     }
 
     #[must_use]
-    pub fn headed(&self, branch: &str) -> Option<&Listed> {
-        (self.branch == branch).then_some(self)
+    pub fn headed(&self) -> &HeadName {
+        &self.branch
     }
 
     #[must_use]
