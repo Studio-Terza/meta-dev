@@ -3,9 +3,8 @@ use std::path::PathBuf;
 
 use console_ports::Environment;
 use design_messages::AgentId;
-use file_ports::Files;
 use newtype::Wrapping;
-use transcript_ports::{ClaudeCodeDir, ProjectSlug, SessionId};
+use transcript_ports::{ProjectSlug, SessionId};
 
 use super::place::{Given, Place};
 use crate::cli::failure::Failure;
@@ -50,8 +49,8 @@ impl Located {
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
 
-    pub fn transcripts<F: Files>(&self, files: F) -> ClaudeCodeDir<F> {
-        ClaudeCodeDir::new(files, self.transcripts.inner().clone())
+    pub fn transcripts(&self) -> &Place {
+        &self.transcripts
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

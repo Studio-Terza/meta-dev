@@ -18,7 +18,9 @@ file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
+port-core = { path = "../port-core" }
 serde.workspace = true
+store-ports = { path = "../store-ports" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

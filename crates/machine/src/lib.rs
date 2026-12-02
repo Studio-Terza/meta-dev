@@ -7,10 +7,10 @@ mod keyed;
 mod state;
 
 pub use asked::{
-    Answered, Append, Asked, Fanned, File, Program, Read, Reason, Refusal, Request, Say, Spawn, Spawned, Word, Write,
-    Written,
+    Aged, Answered, Append, Asked, Commit, Fanned, Fetch, File, List, Lock, Make, Program, Read, ReadFrom, Reason,
+    Refusal, Request, Say, Spawn, Spawned, Stat, Statement, Tail, Unlock, Word, Write, Written,
 };
-pub use crew::Crew;
-pub use derive::{Edge, Keyed, Next, Request, State};
-pub use keyed::{Absent, Edge, Keyed};
+pub use crew::{Crew, Stores, Unstored};
+pub use derive::{Edge, Keyed, Next, Patch, Request, State};
+pub use keyed::{Absent, Edge, Keyed, Patch};
 pub use state::{Driven, Ended, Played, State, Step, Tape};

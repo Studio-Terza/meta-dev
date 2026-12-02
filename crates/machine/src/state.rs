@@ -53,11 +53,17 @@ impl<'heard> Tape<'heard> {
 
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
         let Tape { now, heard, asked: before } = self;
-        let asked = before.into_iter().chain([state.asks().asked(now)]).collect();
+        let asks = state.asks();
+        let asking = asks.asked(now);
+        if asking.idle() {
+            let answer = asks.heard(&Answered::idle(), now);
+            return state.next(answer).driven(Tape { now, heard, asked: before });
+        }
+        let asked = before.into_iter().chain([asking]).collect();
         match heard.split_first() {
             Some((first, rest)) => {
                 let later = now.after(first.took());
-                state.next(S::Asks::heard(first, later)).driven(Tape { now: later, heard: rest, asked })
+                state.next(asks.heard(first, later)).driven(Tape { now: later, heard: rest, asked })
             }
             None => Played { asked, ended: None },
         }

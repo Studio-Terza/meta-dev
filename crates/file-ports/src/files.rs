@@ -10,6 +10,8 @@ pub trait Files {
 
     fn read_from(&self, path: &Path, position: u64) -> Result<Bytes, FileFailure>;
 
+    fn tail(&self, path: &Path, length: u64) -> Result<(Bytes, Stamps), FileFailure>;
+
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure>;
 
     fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure>;

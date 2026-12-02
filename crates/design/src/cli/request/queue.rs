@@ -1,20 +1,24 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
-use file_ports::Kind;
+use file_ports::{Kind, Text};
 use gh_ports::{CheckName, Listed, PullNumber, PullState};
 use grammar::Grammar;
-use grammar::detail::{Cited, Delivery};
+use grammar::detail::{Cited, Delivery, Heading, Spec};
 use grammar::spec_line::SpecLine;
-use machine::{Absent, Edge, Keyed};
+use invariants::Ignoring;
+use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+use toml_ports::Toml;
 
+use super::ignored::Ignored;
 use super::place::Given;
 use super::words::Line;
+use crate::cli::failure::Failure;
 
-#[derive(Clone, Debug, Default, Keyed, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Keyed, Patch, Ours, PartialEq, Eq)]
 #[keyed(list = "item")]
 pub(crate) struct Queue {
     #[keyed(tag = "spec")]
@@ -225,6 +229,30 @@ pub(crate) struct Shown<'shown, N: Named> {
 }
 
 impl Queue {
+    pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
+        let text = read.ignoring(Ignored::Unqueued);
+        text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
+    }
+
+    pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
+        Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
+    }
+
+    pub fn clearing(passed: &[Target]) -> QueuePatch {
+        let escalations = passed.iter().map(|target| (Scope::Target(target.clone()), None)).collect();
+        QueuePatch { escalations, ..QueuePatch::default() }
+    }
+
+    pub fn directories(&self) -> Vec<Given> {
+        let escalated = self.escalations.keys().filter_map(Scope::directory);
+        escalated.chain(self.worktrees.keys()).map(|path| Given::new(path.0.clone())).collect()
+    }
+
+    pub fn specs(&self, folder: &Given) -> Vec<Given> {
+        let files: BTreeSet<Given> = self.specs.keys().map(|cited| folder.spec(cited.project())).collect();
+        files.into_iter().collect()
+    }
+
     pub fn open(&self) -> Option<&Queue> {
         Some(self).filter(|queue| **queue != Queue::default())
     }
@@ -262,10 +290,6 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn cleared(self, passed: &[Target]) -> Queue {
-        self.closed::<Escalated, Scope>(passed.iter().cloned().map(Scope::Target).collect())
-    }
-
     #[must_use]
     pub fn installed(self) -> Queue {
         let merged: Vec<PullNumber> = self.uninstalled.keys().copied().collect();
@@ -436,8 +460,8 @@ impl Detail {
         &self.project
     }
 
-    pub fn detail(&self) -> DetailNumber {
-        self.detail
+    pub fn titled(&self, spec: &Text) -> Option<Heading> {
+        Spec::read(spec.read()).ignoring(Ignored::Untitled)?.heading(self.detail.into_inner()).cloned()
     }
 }
 

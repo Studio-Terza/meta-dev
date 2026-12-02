@@ -14,11 +14,11 @@ pub use boundary::{Answers, Moment};
 use boundary::{Asked as Question, Reading};
 
 #[derive(Next, Debug)]
-pub enum Search<'history, K: Edge<Option<Answers>>>
+pub enum Search<K: Edge<Option<Answers>>>
 where
     K::Next: Driven,
 {
-    Picking(Picking<'history, K>),
+    Picking(Picking<K>),
     Found(K::Next),
 }
 
@@ -33,13 +33,13 @@ where
 
 #[derive(State, Debug)]
 #[state(to = Picked<K>, by = Picking::picked)]
-pub struct Picking<'history, K: Edge<Option<Answers>>>
+pub struct Picking<K: Edge<Option<Answers>>>
 where
     K::Next: Driven,
 {
     #[asks]
     fanned: Fanned<Prompt>,
-    reading: Reading<'history>,
+    reading: Reading,
     asked: Question,
     scratch: Place,
     then: K,
@@ -58,13 +58,7 @@ where
 }
 
 impl Answers {
-    pub fn searched<'history, K>(
-        scratch: &Place,
-        said: &Body,
-        moment: Moment,
-        history: &'history [Said],
-        then: K,
-    ) -> Search<'history, K>
+    pub fn searched<K>(scratch: &Place, said: &Body, moment: Moment, history: Vec<Said>, then: K) -> Search<K>
     where
         K: Edge<Option<Answers>>,
         K::Next: Driven,
@@ -84,7 +78,7 @@ impl Answers {
     }
 }
 
-impl<K: Edge<Option<Answers>>> Picking<'_, K>
+impl<K: Edge<Option<Answers>>> Picking<K>
 where
     K::Next: Driven,
 {

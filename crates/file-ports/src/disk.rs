@@ -28,6 +28,12 @@ impl Files for Disk {
         Ok(Bytes::new(bytes))
     }
 
+    fn tail(&self, path: &Path, length: u64) -> Result<(Bytes, Stamps), FileFailure> {
+        let metadata = fs::metadata(path)?;
+        let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
+        Ok((self.read_from(path, metadata.len().saturating_sub(length))?, stamps))
+    }
+
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {
         let filed = Filed::holding(path, &bytes);
         fs::write(path, bytes.read())?;

@@ -1,14 +1,15 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::PathBuf;
 
 use console_ports::Shown;
+use invariants::Ignoring;
 use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
-use file_ports::{Files, Kind};
+use file_ports::{Kind, Text};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Plain, Target, Unreadable};
-use machine::{Driven, Ended, Played, Tape};
-use store_ports::Store;
+use machine::{Driven, Ended, Played, Read, Stat, State, Tape};
 use transcript_ports::SessionId;
 
 use super::super::Ground;
@@ -16,6 +17,7 @@ use super::bounds::Bounds;
 use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
 use crate::{HookEvent, Outcome};
 
@@ -69,10 +71,11 @@ struct Placed {
 }
 
 #[derive(Debug)]
-struct Judging<'ground, 'run, F: Files, S: Store> {
-    ground: &'ground Ground<'run, F, S>,
-    cwd: &'ground Place,
+struct Judging<'ground> {
+    ground: &'ground Ground<'ground>,
+    cwd: Place,
     scope: Scope,
+    markers: BTreeMap<Place, Kind>,
 }
 
 #[derive(Debug)]
@@ -82,22 +85,31 @@ enum Scope {
     Unbriefed,
 }
 
+#[derive(State, Debug)]
+#[state(to = Ended<Result<Reply<'static>, Failure>>, by = Probing::probed)]
+struct Probing<'ground> {
+    #[asks]
+    asks: (Option<Read>, Vec<Stat>),
+    running: &'ground Running,
+    input: &'ground Input,
+    judging: Judging<'ground>,
+}
+
 impl Hook for Running {
-    fn answered<F: Files + Clone, S: Store>(
-        &self,
-        ground: &Ground<'_, F, S>,
+    fn answered<'hook>(
+        &'hook self,
+        ground: &'hook Ground<'hook>,
         tape: Tape<'_>,
-    ) -> Played<Result<Reply<'_>, Failure>> {
+    ) -> Played<Result<Reply<'hook>, Failure>> {
         match &self.tool {
             Tool::Bash(input) => {
-                let scope = match &self.agent {
-                    Some(agent) => {
-                        let bounds = self.session.as_ref().and_then(|session| Bounds::briefed(ground, session, agent));
-                        bounds.map_or(Scope::Unbriefed, Scope::Bounded)
-                    }
-                    None => Scope::Lead,
-                };
-                Ended(Ok(Judging { ground, cwd: &ground.resolved(&self.cwd), scope }.judged(input))).driven(tape)
+                let judging =
+                    Judging { ground, cwd: ground.resolved(&self.cwd), scope: Scope::Lead, markers: BTreeMap::new() };
+                let briefing = self.session.as_ref().zip(self.agent.as_ref());
+                let read = briefing.map(|(session, agent)| Read(ground.subagent(session, agent).file()));
+                let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
+                let asks = (read, markers.iter().map(|marker| Stat(marker.file())).collect());
+                Probing { asks, running: self, input, judging }.driven(tape)
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
@@ -108,8 +120,47 @@ impl Hook for Running {
     }
 }
 
-impl<F: Files, S: Store> Judging<'_, '_, F, S> {
+impl Probing<'_> {
+    fn probed(
+        self,
+        (briefing, kinds): (Option<Result<Text, machine::Refusal>>, Vec<Kind>),
+    ) -> Ended<Result<Reply<'static>, Failure>> {
+        let Probing { running, input, judging, .. } = self;
+        let scope = match (&running.agent, briefing, &running.session) {
+            (Some(_agent), Some(read), Some(session)) => {
+                let bounds =
+                    read.ignoring(Ignored::Unbriefed).and_then(|text| Bounds::briefed(&text, judging.ground, session));
+                bounds.map_or(Scope::Unbriefed, Scope::Bounded)
+            }
+            (Some(_agent), _, _) => Scope::Unbriefed,
+            (None, _, _) => Scope::Lead,
+        };
+        let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
+        let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
+        Ended(Ok(judged.judged(input)))
+    }
+}
+
+impl Judging<'_> {
     const REPOSITORY: &'static str = ".git";
+
+    fn plain(input: &Input) -> Option<Plain> {
+        Plain::read(input.command.as_ref()?.inner()).ignoring(Ignored::Unprobed)
+    }
+
+    fn markers(&self, plain: &Plain) -> Vec<Place> {
+        let marker = Given::new(PathBuf::from(Self::REPOSITORY));
+        let written = plain.edits().iter().flat_map(|edited| {
+            let targets = match edited.edit() {
+                Edit::InPlace(_) => Vec::new(),
+                Edit::Wrote(written) => vec![written],
+                Edit::Moved { sources, destination } => sources.iter().chain([destination]).collect(),
+            };
+            targets.into_iter().filter_map(|target| self.resolved(target, edited.directory()))
+        });
+        let ancestors = written.flat_map(|path| path.ancestors()).map(|directory| directory.joined(&marker));
+        ancestors.collect::<BTreeSet<Place>>().into_iter().collect()
+    }
 
     fn judged(&self, input: &Input) -> Reply<'static> {
         let line = input.command.clone().unwrap_or_default();
@@ -173,7 +224,7 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
 
     fn resolved(&self, written: &Target, directory: &Directory) -> Option<Place> {
         let given = self.expanded(written)?;
-        let base = given.absolute().or_else(|| self.ground.directed(self.cwd, directory))?;
+        let base = given.absolute().or_else(|| self.ground.directed(&self.cwd, directory))?;
         Some(base.joined(&given).normalised())
     }
 
@@ -187,7 +238,9 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
 
     fn repository(&self, path: &Place) -> Option<Place> {
         let marker = Given::new(PathBuf::from(Self::REPOSITORY));
-        path.ancestors().into_iter().find(|directory| self.ground.kind(&directory.joined(&marker)) != Kind::Missing)
+        let found =
+            |directory: &Place| self.markers.get(&directory.joined(&marker)).is_some_and(|kind| *kind != Kind::Missing);
+        path.ancestors().into_iter().find(found)
     }
 }
 

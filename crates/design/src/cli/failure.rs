@@ -1,8 +1,7 @@
 use std::io;
 
-use file_ports::FileFailure;
 use json_ports::JsonFailure;
-use store_ports::{Busy, StoreFailure, Unlock};
+use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
@@ -18,22 +17,16 @@ pub enum Failure {
     Unwhere,
     #[error("the workspace path is not text")]
     Unreadable,
-    #[error("cannot reach the transcripts: {0}")]
-    Files(#[from] FileFailure),
+    #[error("cannot reach the transcripts or the design store: {0}")]
+    Refused(#[source] Refusal),
     #[error("cannot read the transcripts: {0}")]
     Read(#[from] ReadFailure),
-    #[error("the design store lock was refused: {0}")]
-    Busy(#[from] Busy),
-    #[error("the design store failed: {0}")]
-    Store(#[from] StoreFailure),
-    #[error("cannot release the design store lock: {0}")]
-    Unlock(#[from] Unlock),
     #[error("cannot hear the hook input: {0}")]
     Deaf(#[source] io::Error),
     #[error("cannot read the hook input: {0}")]
     Unheard(#[source] JsonFailure),
     #[error("cannot write the queue: {0}")]
-    Unqueued(#[source] FileFailure),
+    Unqueued(#[source] Refusal),
     #[error("cannot write the queue: the workspace local.toml names no queue path")]
     Unplaced,
     #[error("the queue does not read as its typed TOML, so it is left as it is: {0}")]
@@ -47,7 +40,7 @@ pub enum Failure {
     #[error("the workspace settings do not read as JSON, so they are left as they are: {0}")]
     Unsettled(#[source] JsonFailure),
     #[error("cannot read or write the workspace settings: {0}")]
-    Unsaved(#[source] FileFailure),
+    Unsaved(#[source] Refusal),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
 }

@@ -26,6 +26,7 @@ invariants::ignored! {
         Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so its release is skipped",
         Unfollowed => "open pull requests that cannot be listed are not updated after a merge; each agent's DONE still sends it to merge main",
         Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; its agent's DONE still sends it to merge main",
-        Unrespelled => "a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
+        Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",
+        Unrespelled =>"a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
     }
 }

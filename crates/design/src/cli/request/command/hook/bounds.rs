@@ -1,13 +1,11 @@
 use std::path::PathBuf;
 
-use design_messages::AgentId;
-use file_ports::Files;
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::bound::{Bound, Envelope};
 use grammar::lines::Lines;
 use invariants::Ignoring;
 use json_ports::{Json, Lenient};
-use store_ports::Store;
 use transcript_ports::{SessionId, Uuid};
 
 use super::super::Ground;
@@ -61,12 +59,7 @@ pub struct Briefed {
 impl Bounds {
     const DEVICE: &'static str = "/dev/null";
 
-    pub fn briefed<F: Files, S: Store>(
-        ground: &Ground<'_, F, S>,
-        session: &SessionId,
-        agent: &AgentId,
-    ) -> Option<Bounds> {
-        let text = ground.files().read_text(ground.subagent(session, agent).inner()).ignoring(Ignored::Unbriefed)?;
+    pub fn briefed(text: &Text, ground: &Ground<'_>, session: &SessionId) -> Option<Bounds> {
         let records: Vec<String> = Lines::from(text.read()).into_iter().collect();
         let briefed = records.iter().rev().find_map(|line| {
             let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;

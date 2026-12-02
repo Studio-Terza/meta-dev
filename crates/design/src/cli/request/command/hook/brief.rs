@@ -1,19 +1,18 @@
-use design_messages::OwnerHistory;
-use file_ports::Files;
+use design_messages::{OwnerHistory, Said as History};
 use invariants::Ignoring;
 use json_ports::{Fields, Lenient};
-use machine::{Driven, Edge, Ended, Played, Tape};
-use store_ports::Store;
+use machine::{Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, State, Tape, Written};
 use transcript_ports::Body;
 
 use super::super::Ground;
-use super::super::ingest::Ingest;
-use super::answers::{Answers, Moment};
+use super::super::ingest::{Ingest, Tally};
+use super::answers::{Answers, Moment, Search};
 use super::bounds::Briefed;
 use super::reply::{Briefing, Reply, Telling, Told};
 use crate::cli::failure::Failure;
-use crate::cli::request::Kept;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::persistence::Persistence;
+use crate::cli::request::{Kept, Place};
 use crate::{HookEvent, Outcome};
 
 #[derive(Debug, serde::Deserialize)]
@@ -32,30 +31,36 @@ enum Said {
 }
 
 #[derive(Edge, Debug)]
+#[edge(on = Result<Tally, Failure>, to = Ingested<'brief>, by = Rewriting::ingested)]
 #[edge(on = Option<Answers>, to = Ended<Result<Reply<'brief>, Failure>>, by = Rewriting::rewritten)]
 struct Rewriting<'brief> {
     brief: &'brief Brief,
     body: &'brief Body,
+    scratch: Place,
+}
+
+#[derive(Next, Debug)]
+enum Ingested<'brief> {
+    Gathering(Gathering<'brief>),
+    Ended(Ended<Result<Reply<'brief>, Failure>>),
+}
+
+#[derive(State, Debug)]
+#[state(to = Search<Rewriting<'brief>>, by = Gathering::gathered)]
+struct Gathering<'brief> {
+    #[asks]
+    asks: (Make, Fetch<OwnerHistory>),
+    rewriting: Rewriting<'brief>,
 }
 
 impl Brief {
-    pub fn told<F: Files + Clone, S: Store>(
-        &self,
-        ground: &Ground<'_, F, S>,
-        tape: Tape<'_>,
-    ) -> Played<Result<Reply<'_>, Failure>> {
-        let passed = || Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))));
-        let Some(body) = self.said.body() else { return passed().driven(tape) };
-        let scratch = ground.kept(Kept::Agents);
-        let store = ground.store();
-        let prepared = ground.prepared(&scratch).and_then(|_made| Ingest::read(store, &ground.transcripts()));
-        match prepared.map(|_tally| store.read(OwnerHistory).ignoring(Ignored::Unanswered)) {
-            Ok(Some(history)) => {
-                let rewriting = Rewriting { brief: self, body };
-                Answers::searched(&scratch, body, Moment::Briefing, &history, rewriting).driven(tape)
+    pub fn told<'brief>(&'brief self, ground: &Ground<'_>, tape: Tape<'_>) -> Played<Result<Reply<'brief>, Failure>> {
+        match self.said.body() {
+            Some(body) => {
+                let rewriting = Rewriting { brief: self, body, scratch: ground.kept(Kept::Agents) };
+                Ingest::begun(ground, Persistence::File, rewriting).driven(tape)
             }
-            Ok(None) => passed().driven(tape),
-            Err(failure) => Ended(Err(failure)).driven(tape),
+            None => Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)))).driven(tape),
         }
     }
 
@@ -65,11 +70,38 @@ impl Brief {
 }
 
 impl<'brief> Rewriting<'brief> {
+    fn ingested(self, ingested: Result<Tally, Failure>) -> Ingested<'brief> {
+        match ingested {
+            Ok(_tally) => Ingested::Gathering(Gathering {
+                asks: (Make(self.scratch.file()), Fetch(OwnerHistory)),
+                rewriting: self,
+            }),
+            Err(failure) => Ingested::Ended(Ended(Err(failure))),
+        }
+    }
+
     fn rewritten(self, answers: Option<Answers>) -> Ended<Result<Reply<'brief>, Failure>> {
         Ended(Ok(answers.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |found| {
             let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{found}", self.body)));
             Reply::Rewrite { input: Told::new(said, &self.brief.rest) }
         })))
+    }
+}
+
+impl<'brief> Gathering<'brief> {
+    fn gathered(
+        self,
+        (made, history): (Result<Written, Refusal>, Result<Vec<History>, Refusal>),
+    ) -> Search<Rewriting<'brief>> {
+        let rewriting = self.rewriting;
+        match (made, history.ignoring(Ignored::Unanswered)) {
+            (Err(refused), _history) => Search::Found(Ended(Err(Failure::Refused(refused)))),
+            (Ok(_made), Some(history)) => {
+                let scratch = rewriting.scratch.clone();
+                Answers::searched(&scratch, rewriting.body, Moment::Briefing, history, rewriting)
+            }
+            (Ok(_made), None) => Search::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
+        }
     }
 }
 

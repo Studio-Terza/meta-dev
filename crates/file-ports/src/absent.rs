@@ -26,6 +26,10 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
+    fn tail(&self, _path: &Path, _length: u64) -> Result<(Bytes, Stamps), FileFailure> {
+        Err(Self::missing())
+    }
+
     fn write(&self, _path: &Path, _bytes: Bytes) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }

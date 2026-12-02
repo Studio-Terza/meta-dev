@@ -50,6 +50,11 @@ impl Place {
 
 impl Place {
     #[must_use]
+    pub fn file(&self) -> machine::File {
+        machine::File::new(self.0.clone())
+    }
+
+    #[must_use]
     pub fn ancestors(&self) -> Vec<Place> {
         self.0.ancestors().map(|above| Place(above.to_path_buf())).collect()
     }

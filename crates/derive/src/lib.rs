@@ -4,6 +4,7 @@ use expand::machine::Keyed;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
+use expand::patch::Patch;
 use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::{Next, State};
@@ -19,6 +20,11 @@ pub fn derive_edge(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Keyed, attributes(keyed))]
 pub fn derive_keyed(input: TokenStream) -> TokenStream {
     Input::<Keyed>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Patch)]
+pub fn derive_patch(input: TokenStream) -> TokenStream {
+    Input::<Patch>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(State, attributes(state, asks))]

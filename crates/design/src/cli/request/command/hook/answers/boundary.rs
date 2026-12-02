@@ -27,8 +27,8 @@ pub enum Moment {
 }
 
 #[derive(Debug)]
-pub struct Reading<'history> {
-    chunks: Vec<&'history [Said]>,
+pub struct Reading {
+    chunks: Vec<Vec<Said>>,
     prompts: Vec<Prompt>,
 }
 
@@ -65,8 +65,8 @@ impl Asked {
         Selecting { asked: self, shown: shown.iter().map(Shown::said).collect() }
     }
 
-    pub fn reading<'history>(&self, history: &'history [Said], scratch: &Place) -> Reading<'history> {
-        let chunks: Vec<&[Said]> = history.chunks(Reading::CHUNK).collect();
+    pub fn reading(&self, history: Vec<Said>, scratch: &Place) -> Reading {
+        let chunks: Vec<Vec<Said>> = history.chunks(Reading::CHUNK).map(<[Said]>::to_vec).collect();
         let prompts = chunks
             .iter()
             .map(|chunk| {
@@ -89,7 +89,7 @@ impl Asked {
     }
 }
 
-impl Reading<'_> {
+impl Reading {
     const CHUNK: usize = 300;
 
     pub fn prompts(&self) -> &[Prompt] {

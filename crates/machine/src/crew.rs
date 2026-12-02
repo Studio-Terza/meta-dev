@@ -1,24 +1,37 @@
 use std::iter;
+use std::sync::Mutex;
 
 use console_ports::Console;
 use dispatch_ports::{DispatchFailure, Shell};
-use file_ports::{Bytes, FileFailure, Files, Text};
-use invariants::Ignoring;
+use file_ports::{Bytes, FileFailure, Files, Locked, Stamp};
+use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
 use pipeline::Measure;
+use store_ports::{Store, Value};
 use timer_ports::{Clock, Elapsed, Wall};
 
-use crate::asked::{Answered, Asked, Refusal};
+use crate::asked::{Aged, Answered, Asked, Commit, File, Heard, Refusal, Statement};
 use crate::ignored::Ignored;
 use crate::state::{Played, Tape};
 
 #[derive(Debug)]
-pub struct Crew<'ports, C: Clock, G: Shell, T: Console, F: Files> {
+pub struct Crew<'ports, C: Clock, G: Shell, T: Console, F: Files, D: Stores = Unstored> {
     clock: &'ports C,
     shell: &'ports G,
     console: &'ports T,
     files: &'ports F,
+    store: &'ports D,
+    held: Mutex<Vec<Locked>>,
 }
+
+pub trait Stores {
+    fn fetched(&self, statement: Statement) -> Result<Vec<Vec<Value>>, Refusal>;
+
+    fn committed(&self, commit: Commit) -> Result<store_ports::Written, Refusal>;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Unstored;
 
 #[derive(Debug)]
 struct Replay<E> {
@@ -28,16 +41,25 @@ struct Replay<E> {
 
 impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> {
     pub fn new(clock: &'ports C, shell: &'ports G, console: &'ports T, files: &'ports F) -> Crew<'ports, C, G, T, F> {
-        Crew { clock, shell, console, files }
+        Crew { clock, shell, console, files, store: &Unstored, held: Mutex::default() }
     }
 
+    pub fn stored<D: Stores>(self, store: &'ports D) -> Crew<'ports, C, G, T, F, D> {
+        let Crew { clock, shell, console, files, held, .. } = self;
+        Crew { clock, shell, console, files, store, held }
+    }
+}
+
+impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D> {
     pub fn played<E>(&self, run: impl Fn(Tape<'_>) -> Played<E>) -> Played<E> {
         let start = self.clock.now();
         let first = Replay { played: run(Tape::new(start, &[])), answers: Vec::new() };
         let rounds = iter::successors(Some(first), |replay| {
             let pending = replay.played.asked.get(replay.answers.len());
             pending.map(|asked| {
-                let answered = self.performed(start, &replay.answers, asked);
+                let before = start.after(Elapsed::total(replay.answers.iter().map(Answered::took)));
+                let heard = self.heard(asked);
+                let answered = Answered::new(self.clock.now().since(before), heard);
                 let answers = [replay.answers.clone(), vec![answered]].concat();
                 Replay { played: run(Tape::new(start, &answers)), answers }
             })
@@ -45,28 +67,58 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
         rounds.last().map_or_else(|| Played { asked: Vec::new(), ended: None }, |replay| replay.played)
     }
 
-    fn performed(&self, start: Wall, heard: &[Answered], asked: &Asked) -> Answered {
-        let before = start.after(Elapsed::total(heard.iter().map(Answered::took)));
-        let filed = |filed: Result<Text, FileFailure>| {
-            let refused = filed.map_err(Refusal::said);
-            Answered::new(self.clock.now().since(before), Vec::new(), Some(refused))
-        };
+    fn heard(&self, asked: &Asked) -> Heard {
+        let filed = |filed: Result<Bytes, FileFailure>| Heard::Filed(filed.map_err(Refusal::from));
         match asked {
             Asked::Ran(calls) => {
-                let finished = self.shell.fanned(calls).into_iter().map(|ran| ran.map_err(Crew::<C, G, T, F>::refused));
-                Answered::new(self.clock.now().since(before), finished.collect(), None)
+                Heard::Ran(self.shell.fanned(calls).into_iter().map(|ran| ran.map_err(Self::refused)).collect())
             }
-            Asked::Paused(pause) => Answered::new(self.clock.paused(*pause).since(before), Vec::new(), None),
+            Asked::Paused(pause) => {
+                let _paused = self.clock.paused(*pause);
+                Heard::Nothing
+            }
             Asked::Said(line) => {
                 let _said = self.console.said(line.read()).ignoring(Ignored::Unsaid);
-                Answered::new(self.clock.now().since(before), Vec::new(), None)
+                Heard::Nothing
             }
-            Asked::Read(file) => filed(self.files.read_text(file.inner())),
+            Asked::Read(file) => filed(self.files.read(file.inner())),
+            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from)),
+            Asked::Tailed(file, length) => {
+                Heard::Tailed(self.files.tail(file.inner(), *length).map_err(Refusal::from).map(|(bytes, stamps)| {
+                    let aged = |stamp: Stamp| self.clock.now().since(Wall::from(stamps.dated(stamp)));
+                    (bytes, Aged::new(aged(Stamp::Born), aged(Stamp::Touched)))
+                }))
+            }
+            Asked::Statted(file) => Heard::Kind(self.files.kind(file.inner())),
+            Asked::Listed(file) => {
+                let listed = self.files.entries(file.inner()).map_err(Refusal::from);
+                Heard::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
+            }
+            Asked::Made(file) => filed(self.files.create_directories(file.inner()).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
-                filed(self.files.write(file.inner(), Bytes::from(text.read())).map(|_filed| Text::default()))
+                filed(self.files.write(file.inner(), Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
             Asked::Appended(file, text) => {
-                filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Text::default()))
+                filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
+            }
+            Asked::Fetched(statement) => Heard::Rows(self.store.fetched(statement.clone())),
+            Asked::Committed(statements) => Heard::Committed(self.store.committed(Commit::from(statements.clone()))),
+            Asked::Locked(file) => Heard::Filed(self.files.lock(file.inner()).map_err(Refusal::said).map(|locked| {
+                self.held.lock().unpoisoned().push(locked);
+                Bytes::default()
+            })),
+            Asked::Unlocked(file) => {
+                let mut held = self.held.lock().unpoisoned();
+                let released = held.iter().position(|locked| locked.path() == file.inner().as_path());
+                let unlocked = released.map(|at| held.remove(at)).ok_or(Refusal::Unrecorded);
+                Heard::Filed(
+                    unlocked
+                        .and_then(|locked| locked.unlock().map_err(Refusal::said))
+                        .map(|_unlocked| Bytes::default()),
+                )
+            }
+            Asked::All(each) => {
+                Heard::All(each.iter().map(|one| Answered::new(Elapsed::default(), self.heard(one))).collect())
             }
         }
     }
@@ -78,5 +130,25 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
                 Refusal::said(failure)
             }
         }
+    }
+}
+
+impl<S: Store> Stores for S {
+    fn fetched(&self, statement: Statement) -> Result<Vec<Vec<Value>>, Refusal> {
+        self.read(statement).map_err(Refusal::said)
+    }
+
+    fn committed(&self, commit: Commit) -> Result<store_ports::Written, Refusal> {
+        self.write(commit).map_err(Refusal::said)
+    }
+}
+
+impl Stores for Unstored {
+    fn fetched(&self, _: Statement) -> Result<Vec<Vec<Value>>, Refusal> {
+        Err(Refusal::Unrecorded)
+    }
+
+    fn committed(&self, _: Commit) -> Result<store_ports::Written, Refusal> {
+        Err(Refusal::Unrecorded)
     }
 }

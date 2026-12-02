@@ -25,6 +25,11 @@ impl Locked {
         Locked { file, path: path.to_path_buf() }
     }
 
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub fn unlock(&self) -> Result<Unlocked, FileFailure> {
         self.file.unlock()?;
         Ok(Unlocked(self.path.clone()))

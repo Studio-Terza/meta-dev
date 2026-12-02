@@ -700,7 +700,9 @@ dependencies = [
  "invariants",
  "newtype",
  "pipeline",
+ "port-core",
  "serde",
+ "store-ports",
  "thiserror",
  "timer-ports",
 ]
@@ -1211,7 +1213,6 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 name = "transcript-ports"
 version = "0.1.0"
 dependencies = [
- "file-ports",
  "grammar",
  "invariants",
  "json-ports",
