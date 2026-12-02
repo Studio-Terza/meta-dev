@@ -1,4 +1,5 @@
 use std::ops::ControlFlow;
+use std::vec;
 
 use logos::{Lexer, Logos};
 use pipeline::{Frontier, Walk, Walked};
@@ -16,28 +17,57 @@ impl<'text> Frontier for Reading<'text> {
     type Reached = Result<Enclosed, Unreadable>;
 
     fn stepped(self) -> Walked<Reading<'text>, Result<Enclosed, Unreadable>> {
-        match self.step() {
-            ControlFlow::Continue(next) => Walked::Going(next),
-            ControlFlow::Break(read) => Walked::Reached(read),
-        }
-    }
-}
-
-impl<'text> Frontier for Data<'text> {
-    type Reached = Result<Vec<Vec<Simple>>, Unreadable>;
-
-    fn stepped(self) -> Walked<Data<'text>, Result<Vec<Vec<Simple>>, Unreadable>> {
-        match self.step() {
-            ControlFlow::Continue(next) => Walked::Going(next),
-            ControlFlow::Break(read) => Walked::Reached(read),
+        let Reading { frame, mut waiting } = self;
+        match frame.step() {
+            Moved::Stayed(next) => Walked::Going(Reading { frame: next, waiting }),
+            Moved::Opened(parent, child) => {
+                Walked::Going(Reading { frame: child, waiting: waiting.into_iter().chain([*parent]).collect() })
+            }
+            Moved::Closed(Ok(enclosed)) => match waiting.pop() {
+                Some(parent) => Walked::Going(Reading { frame: parent.resumed(enclosed), waiting }),
+                None => Walked::Reached(Ok(enclosed)),
+            },
+            Moved::Closed(Err(unreadable)) => Walked::Reached(Err(unreadable)),
         }
     }
 }
 
 pub(super) struct Reading<'text> {
+    frame: Frame<'text>,
+    waiting: Vec<Waiting<'text>>,
+}
+
+enum Frame<'text> {
+    Script(Script<'text>),
+    Data(Data<'text>),
+    Feeding(Feeds<'text>),
+}
+
+enum Waiting<'text> {
+    Script(Script<'text>),
+    Data(Data<'text>),
+    Fed(Feeds<'text>, usize),
+}
+
+enum Moved<'text> {
+    Stayed(Frame<'text>),
+    Opened(Box<Waiting<'text>>, Frame<'text>),
+    Closed(Result<Enclosed, Unreadable>),
+}
+
+struct Script<'text> {
     lexing: Lexing<'text>,
     words: Words,
     closer: Closer,
+}
+
+struct Feeds<'text> {
+    lexer: Lexer<'text, Lexeme<'text>>,
+    closer: Closer,
+    rest: &'text str,
+    read: Vec<Simple>,
+    length: usize,
+    pending: vec::IntoIter<Pending>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +79,7 @@ enum Closer {
 
 #[derive(Debug)]
 pub(super) struct Enclosed {
-    simples: Vec<Simple>,
+    scripts: Vec<Vec<Simple>>,
     length: usize,
 }
 
@@ -91,12 +121,6 @@ struct Pending {
 }
 
 #[derive(Debug)]
-struct Feeding {
-    read: Vec<Simple>,
-    length: usize,
-}
-
-#[derive(Debug)]
 struct Bodied<'text> {
     text: &'text str,
     length: usize,
@@ -123,15 +147,62 @@ struct Data<'text> {
 
 impl<'text> Reading<'text> {
     pub(super) fn simples(text: &'text str) -> Result<Vec<Simple>, Unreadable> {
-        Reading::enclosed(text, Closer::End).map(|enclosed| enclosed.simples)
+        let first = Reading { frame: Frame::script(text, Closer::End), waiting: Vec::new() };
+        Walk::walked(first).map(|enclosed| enclosed.scripts.concat())
+    }
+}
+
+impl<'text> Frame<'text> {
+    fn script(text: &'text str, closer: Closer) -> Frame<'text> {
+        Frame::Script(Script { lexing: Lexing::Bare(Lexeme::lexer(text)), words: Words::default(), closer })
     }
 
-    fn enclosed(text: &'text str, closer: Closer) -> Result<Enclosed, Unreadable> {
-        Walk::walked(Reading { lexing: Lexing::Bare(Lexeme::lexer(text)), words: Words::default(), closer })
+    fn step(self) -> Moved<'text> {
+        match self {
+            Frame::Script(script) => script.step(),
+            Frame::Data(data) => data.step(),
+            Frame::Feeding(feeds) => feeds.step(),
+        }
     }
+}
 
-    fn step(self) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
-        let Reading { lexing, words, closer } = self;
+impl<'text> Waiting<'text> {
+    fn resumed(self, enclosed: Enclosed) -> Frame<'text> {
+        match self {
+            Waiting::Script(Script { lexing: Lexing::Bare(mut lexer), words: before, closer }) => {
+                let words = before.substituted(&mut lexer, &enclosed);
+                Frame::Script(Script { lexing: Lexing::Bare(lexer), words, closer })
+            }
+            Waiting::Script(Script { lexing: Lexing::Inside(mut lexer), words: before, closer }) => {
+                let words = before.substituted(&mut lexer, &enclosed);
+                Frame::Script(Script { lexing: Lexing::Inside(lexer), words, closer })
+            }
+            Waiting::Data(Data { mut lexer, scripts }) => {
+                lexer.bump(enclosed.length);
+                Frame::Data(Data { lexer, scripts: scripts.into_iter().chain(enclosed.scripts).collect() })
+            }
+            Waiting::Fed(feeds, owner) => {
+                let read = feeds.read.into_iter().enumerate();
+                let fed =
+                    read.map(|(at, simple)| if at == owner { simple.scripted(&enclosed.scripts) } else { simple });
+                Frame::Feeding(Feeds { read: fed.collect(), ..feeds })
+            }
+        }
+    }
+}
+
+impl<'text> Lexing<'text> {
+    fn rest(&self) -> &'text str {
+        match self {
+            Lexing::Bare(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
+            Lexing::Inside(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
+        }
+    }
+}
+
+impl<'text> Script<'text> {
+    fn step(self) -> Moved<'text> {
+        let Script { lexing, words, closer } = self;
         match lexing {
             Lexing::Bare(mut lexer) => match lexer.next() {
                 Some(Ok(lexeme)) => words.bare(lexeme, lexer, closer),
@@ -157,33 +228,26 @@ impl Words {
     const UNAIMED: &'static str = "a redirection with no target";
     const GLOBS: [char; 3] = ['*', '?', '['];
 
-    fn refused<'text>(span: &str) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
-        ControlFlow::Break(Err(Unreadable { span: span.to_owned() }))
+    fn refused<'text>(span: &str) -> Moved<'text> {
+        Moved::Closed(Err(Unreadable { span: span.to_owned() }))
     }
 
-    fn bare<'text>(
-        self,
-        lexeme: Lexeme<'text>,
-        mut lexer: Lexer<'text, Lexeme<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
+    fn bare<'text>(self, lexeme: Lexeme<'text>, lexer: Lexer<'text, Lexeme<'text>>, closer: Closer) -> Moved<'text> {
         let slice = lexer.slice();
         match lexeme {
             Lexeme::Blank | Lexeme::Duplicate => self.worded().barely(lexer, closer),
             Lexeme::Separator => match self.worded().separated() {
                 Ok(separated) => separated.barely(lexer, closer),
-                Err(unreadable) => ControlFlow::Break(Err(unreadable)),
+                Err(unreadable) => Moved::Closed(Err(unreadable)),
             },
-            Lexeme::Newline => {
-                let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
-                match self.worded().separated().and_then(|separated| separated.bodied(rest)) {
-                    Ok(feeding) => {
-                        lexer.bump(feeding.length);
-                        Words { read: feeding.read, ..Words::default() }.barely(lexer, closer)
-                    }
-                    Err(unreadable) => ControlFlow::Break(Err(unreadable)),
+            Lexeme::Newline => match self.worded().separated() {
+                Ok(Words { read, pending: awaited, .. }) => {
+                    let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
+                    let pending = awaited.into_iter();
+                    Moved::Stayed(Frame::Feeding(Feeds { lexer, closer, rest, read, length: 0, pending }))
                 }
-            }
+                Err(unreadable) => Moved::Closed(Err(unreadable)),
+            },
             Lexeme::Input => self.worded().redirected(Redirect::Input, lexer, closer),
             Lexeme::Output => self.worded().redirected(Redirect::Output, lexer, closer),
             Lexeme::Heredoc => self.worded().redirected(Redirect::Heredoc(Strip::Kept), lexer, closer),
@@ -209,16 +273,10 @@ impl Words {
                 let part = if self.word.is_none() { Part::Opaque } else { Part::Text(text.to_owned()) };
                 self.part(text, Quoting::Plain, Expanding::Literal, Some(part)).barely(lexer, closer)
             }
-            Lexeme::Substitution => match self.substituted(&mut lexer, Closer::Paren) {
-                Ok(substituted) => substituted.barely(lexer, closer),
-                Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-            },
+            Lexeme::Substitution => self.opened(Lexing::Bare(lexer), closer, Closer::Paren),
             Lexeme::Backtick => match closer {
                 Closer::Backtick => self.finished(lexer.span().end),
-                Closer::End | Closer::Paren => match self.substituted(&mut lexer, Closer::Backtick) {
-                    Ok(substituted) => substituted.barely(lexer, closer),
-                    Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-                },
+                Closer::End | Closer::Paren => self.opened(Lexing::Bare(lexer), closer, Closer::Backtick),
             },
             Lexeme::Close => match closer {
                 Closer::Paren => self.finished(lexer.span().end),
@@ -228,12 +286,7 @@ impl Words {
         }
     }
 
-    fn inside<'text>(
-        self,
-        inside: Inside<'text>,
-        mut lexer: Lexer<'text, Inside<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
+    fn inside<'text>(self, inside: Inside<'text>, lexer: Lexer<'text, Inside<'text>>, closer: Closer) -> Moved<'text> {
         let slice = lexer.slice();
         match inside {
             Inside::End => self.barely(lexer.morph(), closer),
@@ -248,47 +301,36 @@ impl Words {
             Inside::Opaque(text) => {
                 self.part(text, Quoting::Quoted, Expanding::Expanded, Some(Part::Opaque)).inwardly(lexer, closer)
             }
-            Inside::Substitution => match self.substituted(&mut lexer, Closer::Paren) {
-                Ok(substituted) => substituted.inwardly(lexer, closer),
-                Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-            },
-            Inside::Backtick => match self.substituted(&mut lexer, Closer::Backtick) {
-                Ok(substituted) => substituted.inwardly(lexer, closer),
-                Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-            },
+            Inside::Substitution => self.opened(Lexing::Inside(lexer), closer, Closer::Paren),
+            Inside::Backtick => self.opened(Lexing::Inside(lexer), closer, Closer::Backtick),
             Inside::Unplain => Words::refused(slice),
         }
     }
 
-    fn barely<'text>(
-        self,
-        lexer: Lexer<'text, Lexeme<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
-        ControlFlow::Continue(Reading { lexing: Lexing::Bare(lexer), words: self, closer })
+    fn barely<'text>(self, lexer: Lexer<'text, Lexeme<'text>>, closer: Closer) -> Moved<'text> {
+        Moved::Stayed(Frame::Script(Script { lexing: Lexing::Bare(lexer), words: self, closer }))
     }
 
-    fn inwardly<'text>(
-        self,
-        lexer: Lexer<'text, Inside<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
-        ControlFlow::Continue(Reading { lexing: Lexing::Inside(lexer), words: self, closer })
+    fn inwardly<'text>(self, lexer: Lexer<'text, Inside<'text>>, closer: Closer) -> Moved<'text> {
+        Moved::Stayed(Frame::Script(Script { lexing: Lexing::Inside(lexer), words: self, closer }))
+    }
+
+    fn opened(self, lexing: Lexing<'_>, closer: Closer, inner: Closer) -> Moved<'_> {
+        let child = Frame::script(lexing.rest(), inner);
+        Moved::Opened(Box::new(Waiting::Script(Script { lexing, words: self, closer })), child)
     }
 
     fn substituted<'text, Token: Logos<'text, Source = str>>(
         self,
         lexer: &mut Lexer<'text, Token>,
-        inner: Closer,
-    ) -> Result<Words, Unreadable> {
+        enclosed: &Enclosed,
+    ) -> Words {
         let opened = lexer.span().start;
         let start = lexer.span().end;
-        let source = lexer.source();
-        let enclosed = Reading::enclosed(source.get(start..).unwrap_or_default(), inner)?;
         lexer.bump(enclosed.length);
-        let text = source.get(opened..start + enclosed.length).unwrap_or_default();
+        let text = lexer.source().get(opened..start + enclosed.length).unwrap_or_default();
         let parted = self.part(text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
-        Ok(Words { simple: parted.simple.scripted(enclosed.simples), ..parted })
+        Words { simple: parted.simple.scripted(&enclosed.scripts), ..parted }
     }
 
     fn part(self, text: &str, quoting: Quoting, expanding: Expanding, part: Option<Part>) -> Words {
@@ -296,12 +338,7 @@ impl Words {
         Words { word: Some(begun.extended(text, quoting, expanding, part)), ..self }
     }
 
-    fn redirected<'text>(
-        self,
-        redirect: Redirect,
-        lexer: Lexer<'text, Lexeme<'text>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
+    fn redirected<'text>(self, redirect: Redirect, lexer: Lexer<'text, Lexeme<'text>>, closer: Closer) -> Moved<'text> {
         match self.redirect {
             Some(_pending) => Words::refused(lexer.slice()),
             None => Words { redirect: Some(redirect), ..self }.barely(lexer, closer),
@@ -352,36 +389,41 @@ impl Words {
         Ok(Words { read: kept, simple: Simple::default(), word, redirect: None, pending })
     }
 
-    fn finished<'text>(self, length: usize) -> ControlFlow<Result<Enclosed, Unreadable>, Reading<'text>> {
+    fn finished<'text>(self, length: usize) -> Moved<'text> {
         match self.worded().separated() {
-            Ok(words) if words.pending.is_empty() => ControlFlow::Break(Ok(Enclosed { simples: words.read, length })),
+            Ok(words) if words.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![words.read], length })),
             Ok(_unbodied) => Words::refused(Words::UNBODIED),
-            Err(unreadable) => ControlFlow::Break(Err(unreadable)),
+            Err(unreadable) => Moved::Closed(Err(unreadable)),
         }
-    }
-
-    fn bodied(self, rest: &str) -> Result<Feeding, Unreadable> {
-        let Words { read, pending, .. } = self;
-        pending.iter().try_fold(Feeding { read, length: 0 }, |feeding, awaited| feeding.fed(awaited, rest))
     }
 }
 
-impl Feeding {
-    fn fed(self, awaited: &Pending, rest: &str) -> Result<Feeding, Unreadable> {
-        let unbodied = || Unreadable { span: Words::UNBODIED.to_owned() };
-        let body = Bodied::read(rest.get(self.length..).unwrap_or_default(), awaited).ok_or_else(unbodied)?;
-        let scripts = match (awaited.fed, awaited.quoting) {
-            (Fed::Script, Quoting::Plain | Quoting::Quoted) => vec![Reading::simples(body.text)?],
-            (Fed::Data, Quoting::Plain) => Data::scripts(body.text)?,
-            (Fed::Data, Quoting::Quoted) => Vec::new(),
-        };
-        let read = self
-            .read
-            .into_iter()
-            .enumerate()
-            .map(|(at, simple)| if at == awaited.owner { simple.scripted_all(&scripts) } else { simple })
-            .collect();
-        Ok(Feeding { read, length: self.length + body.length })
+impl<'text> Feeds<'text> {
+    fn step(self) -> Moved<'text> {
+        let Feeds { mut lexer, closer, rest, read, length, mut pending } = self;
+        match pending.next() {
+            None => {
+                lexer.bump(length);
+                Words { read, ..Words::default() }.barely(lexer, closer)
+            }
+            Some(awaited) => match Bodied::read(rest.get(length..).unwrap_or_default(), &awaited) {
+                None => Words::refused(Words::UNBODIED),
+                Some(body) => {
+                    let feeds = Feeds { lexer, closer, rest, read, length: length + body.length, pending };
+                    let child = match (awaited.fed, awaited.quoting) {
+                        (Fed::Script, Quoting::Plain | Quoting::Quoted) => Some(Frame::script(body.text, Closer::End)),
+                        (Fed::Data, Quoting::Plain) => {
+                            Some(Frame::Data(Data { lexer: Here::lexer(body.text), scripts: Vec::new() }))
+                        }
+                        (Fed::Data, Quoting::Quoted) => None,
+                    };
+                    match child {
+                        Some(frame) => Moved::Opened(Box::new(Waiting::Fed(feeds, awaited.owner)), frame),
+                        None => Moved::Stayed(Frame::Feeding(feeds)),
+                    }
+                }
+            },
+        }
     }
 }
 
@@ -438,44 +480,25 @@ impl<'text> Seen<'text> {
 }
 
 impl<'text> Data<'text> {
-    fn scripts(body: &'text str) -> Result<Vec<Vec<Simple>>, Unreadable> {
-        Walk::walked(Data { lexer: Here::lexer(body), scripts: Vec::new() })
-    }
-
-    fn step(self) -> ControlFlow<Result<Vec<Vec<Simple>>, Unreadable>, Data<'text>> {
+    fn step(self) -> Moved<'text> {
         let Data { mut lexer, scripts } = self;
-        let unreadable = |span: &str| ControlFlow::Break(Err(Unreadable { span: span.to_owned() }));
         match lexer.next() {
-            None => ControlFlow::Break(Ok(scripts)),
-            Some(Ok(Here::Text)) => ControlFlow::Continue(Data { lexer, scripts }),
-            Some(Ok(Here::Substitution)) => Data::enclosing(lexer, scripts, Closer::Paren),
-            Some(Ok(Here::Backtick)) => Data::enclosing(lexer, scripts, Closer::Backtick),
-            Some(Ok(Here::Unplain) | Err(())) => unreadable(lexer.slice()),
+            None => Moved::Closed(Ok(Enclosed { scripts, length: lexer.source().len() })),
+            Some(Ok(Here::Text)) => Moved::Stayed(Frame::Data(Data { lexer, scripts })),
+            Some(Ok(Here::Substitution)) => Data { lexer, scripts }.enclosing(Closer::Paren),
+            Some(Ok(Here::Backtick)) => Data { lexer, scripts }.enclosing(Closer::Backtick),
+            Some(Ok(Here::Unplain) | Err(())) => Words::refused(lexer.slice()),
         }
     }
 
-    fn enclosing(
-        mut lexer: Lexer<'text, Here>,
-        scripts: Vec<Vec<Simple>>,
-        closer: Closer,
-    ) -> ControlFlow<Result<Vec<Vec<Simple>>, Unreadable>, Data<'text>> {
-        let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
-        match Reading::enclosed(rest, closer) {
-            Ok(enclosed) => {
-                lexer.bump(enclosed.length);
-                ControlFlow::Continue(Data { lexer, scripts: scripts.into_iter().chain([enclosed.simples]).collect() })
-            }
-            Err(unreadable) => ControlFlow::Break(Err(unreadable)),
-        }
+    fn enclosing(self, closer: Closer) -> Moved<'text> {
+        let rest = self.lexer.source().get(self.lexer.span().end..).unwrap_or_default();
+        Moved::Opened(Box::new(Waiting::Data(self)), Frame::script(rest, closer))
     }
 }
 
 impl Simple {
-    fn scripted(self, script: Vec<Simple>) -> Simple {
-        Simple { scripts: self.scripts.into_iter().chain([script]).collect(), ..self }
-    }
-
-    fn scripted_all(self, scripts: &[Vec<Simple>]) -> Simple {
+    fn scripted(self, scripts: &[Vec<Simple>]) -> Simple {
         Simple { scripts: self.scripts.into_iter().chain(scripts.iter().cloned()).collect(), ..self }
     }
 
