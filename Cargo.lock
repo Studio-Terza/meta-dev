@@ -218,6 +218,7 @@ dependencies = [
  "console-ports",
  "design-messages",
  "design-ports",
+ "digest-ports",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
@@ -329,17 +330,13 @@ dependencies = [
 name = "expand"
 version = "0.1.0"
 dependencies = [
- "console-ports",
  "digest-ports",
- "hex",
  "invariants",
  "json-ports",
  "proc-macro2",
  "quote",
- "rusqlite",
  "serde",
  "serde_json",
- "sha2",
  "strum",
  "syn 2.0.119",
  "test-failure",
@@ -977,8 +974,11 @@ version = "0.1.0"
 dependencies = [
  "digest-ports",
  "invariants",
+ "json-ports",
+ "newtype",
  "port-core",
  "rusqlite",
+ "serde",
  "store-ports",
 ]
 

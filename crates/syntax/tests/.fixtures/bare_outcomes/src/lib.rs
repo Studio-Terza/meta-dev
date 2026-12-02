@@ -1,6 +1,9 @@
 pub struct Switch;
 pub struct Refusal;
 pub struct Reading;
+pub struct Broke;
+
+impl std::error::Error for Broke {}
 
 impl Switch {
     pub fn is_on(&self) -> bool { true }
@@ -10,6 +13,8 @@ impl Switch {
     pub fn nested(&self) -> Result<Result<(), Refusal>, Refusal> { Ok(Ok(())) }
     pub fn flagged(&self) -> Result<bool, Refusal> { Ok(true) }
     pub fn refusal(&self) -> Option<Refusal> { None }
+    pub fn broke(&self) -> Option<Broke> { None }
+    pub fn refusals(&self) -> Vec<Refusal> { Vec::new() }
     pub fn reading(&self) -> Option<Reading> { None }
     pub fn read(&self) -> Result<Reading, Refusal> { Ok(Reading) }
     pub fn present(&self) -> Option<()> { Some(()) }
