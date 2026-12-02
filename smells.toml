@@ -3,7 +3,7 @@ owner = "529d3b1a-a212-4d58-8f9e-dd409b70308d"
 words = "this smells like tests duping prod flow"
 path = "crates/syntax/tests/lints.rs"
 item = "the_workspace_the_lint_lives_in_passes_it"
-fixed = 758
+fixed = 752
 
 [[smell]]
 owner = "fde34450-9dcb-4082-97d5-6e75c673e0e5"
