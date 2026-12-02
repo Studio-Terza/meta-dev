@@ -14,8 +14,6 @@ enum Cite<'text> {
     Project(&'text str),
     #[regex("#D[0-9]+", |lexer| lexer.slice().get(2..).and_then(Cited::numbered))]
     Detail(NonZeroU32),
-    #[token(" (part)")]
-    Part,
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,15 +78,11 @@ pub struct Heading {
 
 impl<'text> Grammar<'text> for Cited<'text> {
     fn read(text: &'text str) -> Option<Cited<'text>> {
-        let tokens: Vec<Cite<'text>> = Whole::tokens(text)?;
-        match tokens.as_slice() {
+        match Whole::exactly(text)? {
             [Cite::Project(project), Cite::Detail(detail)] => {
-                Some(Cited { project, detail: *detail, delivery: Delivery::Complete })
+                Some(Cited { project, detail, delivery: Delivery::Complete })
             }
-            [Cite::Project(project), Cite::Detail(detail), Cite::Part] => {
-                Some(Cited { project, detail: *detail, delivery: Delivery::Partial })
-            }
-            _ => None,
+            [Cite::Project(_) | Cite::Detail(_), _] => None,
         }
     }
 }
