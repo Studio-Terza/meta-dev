@@ -32,7 +32,7 @@ pub fn derive_real(input: TokenStream) -> TokenStream {
     Input::<Real>::derived(input.into()).into()
 }
 
-#[proc_macro_derive(Request, attributes(answer))]
+#[proc_macro_derive(Request, attributes(request))]
 pub fn derive_request(input: TokenStream) -> TokenStream {
     Input::<Request>::derived(input.into()).into()
 }

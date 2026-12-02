@@ -6,10 +6,11 @@ use std::ops::Not;
 use std::path::{Path, PathBuf};
 
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
+use dispatch_ports::Unanswered;
 use file_ports::{Bytes, Files, Kind};
 use gh_ports::Listed;
 use grammar::lines::Lines;
-use id_ports::UserId;
+use id_ports::{Uid, Unidentified, UserId};
 use json_ports::{Fields, Json};
 use newtype::{Enumerated, Newtype, Ours, Serialize};
 use store_ports::Store;
@@ -169,7 +170,8 @@ impl Settings {
 
     fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
         let identified = || {
-            let answered = tape.spoke(&UserId, ground.workspace(), Self::QUICK)?;
+            let answered: Result<Uid, Unanswered<Unidentified>> =
+                tape.spoke(&UserId, ground.workspace(), Self::QUICK)?;
             let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified)?;
             Ok(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS)))
         };

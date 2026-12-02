@@ -64,11 +64,11 @@ impl Installing {
     fn hooked(self, tape: &Tape<'_>, workspace: &Path, repository: &Path) -> Result<Installed, Cut<Unmade>> {
         let checkout = workspace.join(Kept::Agents.within()).join(format!("{}{}", Self::CHECKOUT, self.pull));
         Self::ran(tape, &Fetch, repository, Self::QUICK, InstallStep::Fetch)?.map_err(Cut::Failed)?;
-        let added = WorktreeAdd::new(checkout.clone());
+        let added = WorktreeAdd { checkout: checkout.clone() };
         Self::ran(tape, &added, repository, Self::QUICK, InstallStep::Checkout)?.map_err(Cut::Failed)?;
-        let installed = Install::new(PathBuf::from(Self::PACKAGE));
+        let installed = Install { package: PathBuf::from(Self::PACKAGE) };
         let built = Self::ran(tape, &installed, &checkout, Self::BUILD, InstallStep::Build)?;
-        let removing = WorktreeRemove::forced(checkout);
+        let removing = WorktreeRemove::Forced { checkout };
         let removed = Self::ran(tape, &removing, repository, Self::QUICK, InstallStep::Unchecked)?;
         built.and(removed).map_err(Cut::Failed)?;
         Self::ran(tape, &HookInstall, workspace, Self::QUICK, InstallStep::Hooks)?.map_err(Cut::Failed)?;

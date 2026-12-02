@@ -468,8 +468,6 @@ dependencies = [
  "newtype",
  "port-core",
  "serde",
- "strum",
- "thiserror",
  "timer-ports",
 ]
 

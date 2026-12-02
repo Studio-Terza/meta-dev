@@ -1,27 +1,248 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Ident, TokenStream};
 use quote::quote;
-use syn::Type;
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Token, Type, parenthesized};
 
 use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Request;
 
+#[derive(Default)]
+struct Requested {
+    program: Option<Expr>,
+    words: Vec<Expr>,
+    fed: Option<Expr>,
+    answer: Option<Answering>,
+    reading: Reading,
+}
+
+struct Asking(Requested);
+
+enum Answering {
+    Ran,
+    Json(Type),
+    Heard(Type),
+}
+
+#[derive(Clone, Copy, Default)]
+enum Reading {
+    #[default]
+    Succeeded,
+    Printed,
+}
+
+struct Answered {
+    answer: TokenStream,
+    read: TokenStream,
+}
+
 impl Request {
+    const ATTRIBUTE: &'static str = "request";
+    const PROGRAM: &'static str = "program";
+    const WORDS: &'static str = "words";
+    const FED: &'static str = "fed";
     const ANSWER: &'static str = "answer";
-    const UNANSWERED: &'static str = "a request names its answer: #[answer(Type)]";
+    const FAILED: &'static str = "failed";
+    const RAN: &'static str = "ran";
+    const JSON: &'static str = "json";
+    const HEARD: &'static str = "heard";
+    const UNPROGRAMMED: &'static str = "a request names its program: #[request(program = ...)]";
+    const UNANSWERED: &'static str = "a request names its answer: #[request(answer = ran | json(Type) | heard(Type))]";
+    const UNWORDED: &'static str = "a request spells its words: #[request(words(...))], on the type or on each variant";
+    const UNNAMED: &'static str = "a request's fields are named";
+    const UNKNOWN: &'static str = "a request setting is program, words, fed, answer or failed";
+
+    fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
+        attributes
+            .iter()
+            .filter(|attribute| attribute.path().is_ident(Request::ATTRIBUTE))
+            .try_fold(Requested::default(), |requested, attribute| {
+                Ok(requested.joined(attribute.parse_args::<Requested>()?))
+            })
+    }
+
+    fn named(fields: &Fields) -> syn::Result<Vec<&Ident>> {
+        match fields {
+            Fields::Named(named) => Ok(named.named.iter().filter_map(|field| field.ident.as_ref()).collect()),
+            Fields::Unit => Ok(Vec::new()),
+            Fields::Unnamed(unnamed) => Err(Error::new_spanned(unnamed, Request::UNNAMED)),
+        }
+    }
+
+    fn spoken(
+        program: &Expr,
+        words: &[Expr],
+        fed: Option<&Expr>,
+        fields: &Fields,
+        shape: &TokenStream,
+    ) -> syn::Result<TokenStream> {
+        words.first().ok_or_else(|| Error::new_spanned(program, Request::UNWORDED))?;
+        let named = Request::named(fields)?;
+        let feeding = fed.map(|said| quote!(.fed(::std::string::ToString::to_string(&(#said)))));
+        Ok(quote! {
+            #shape { #(#named,)* .. } => {
+                #(let _ = #named;)*
+                let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
+                ::dispatch_ports::Call::new(#program, words, directory, deadline)#feeding
+            }
+        })
+    }
+}
+
+impl Answering {
+    fn answered(&self, reading: Reading) -> Answered {
+        let printed = match reading {
+            Reading::Succeeded => quote!(ran.and_then(::dispatch_ports::Ran::succeeded)),
+            Reading::Printed => quote! {
+                match ran {
+                    ::core::option::Option::Some(
+                        ::dispatch_ports::Ran::Succeeded(printed) | ::dispatch_ports::Ran::Failed(printed, _),
+                    ) => ::core::option::Option::Some(printed),
+                    ::core::option::Option::Some(::dispatch_ports::Ran::Overdue) | ::core::option::Option::None => {
+                        ::core::option::Option::None
+                    }
+                }
+            },
+        };
+        let unrun = quote!(#printed.ok_or(::dispatch_ports::Unanswered::Unrun)?);
+        match self {
+            Answering::Ran => Answered {
+                answer: quote!(::core::option::Option<::dispatch_ports::Ran>),
+                read: quote!(::core::option::Option::<&::dispatch_ports::Ran>::cloned(ran)),
+            },
+            Answering::Json(read) => Answered {
+                answer: quote!(::core::result::Result<#read, ::dispatch_ports::Unanswered<::json_ports::JsonFailure>>),
+                read: quote!(::json_ports::Json::read(#unrun.as_ref()).map_err(::dispatch_ports::Unanswered::Unheard)),
+            },
+            Answering::Heard(read) => Answered {
+                answer: quote! {
+                    ::core::result::Result<
+                        #read,
+                        ::dispatch_ports::Unanswered<<#read as ::dispatch_ports::Heard>::Unheard>,
+                    >
+                },
+                read: quote! {
+                    <#read as ::dispatch_ports::Heard>::heard(#unrun).map_err(::dispatch_ports::Unanswered::Unheard)
+                },
+            },
+        }
+    }
+}
+
+impl Requested {
+    fn joined(self, later: Requested) -> Requested {
+        Requested {
+            program: later.program.or(self.program),
+            words: if later.words.is_empty() { self.words } else { later.words },
+            fed: later.fed.or(self.fed),
+            answer: later.answer.or(self.answer),
+            reading: match (self.reading, later.reading) {
+                (Reading::Printed, _) | (_, Reading::Printed) => Reading::Printed,
+                (Reading::Succeeded, Reading::Succeeded) => Reading::Succeeded,
+            },
+        }
+    }
+}
+
+impl Parse for Requested {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Requested> {
+        let settings = Punctuated::<Asking, Token![,]>::parse_terminated(input)?;
+        Ok(settings.into_iter().fold(Requested::default(), |requested, Asking(setting)| requested.joined(setting)))
+    }
+}
+
+impl Parse for Asking {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Asking> {
+        let name: Ident = input.parse()?;
+        let spelled = name.to_string();
+        let setting = if spelled == Request::PROGRAM {
+            input.parse::<Token![=]>()?;
+            Ok(Requested { program: Some(input.parse()?), ..Requested::default() })
+        } else if spelled == Request::FED {
+            input.parse::<Token![=]>()?;
+            Ok(Requested { fed: Some(input.parse()?), ..Requested::default() })
+        } else if spelled == Request::FAILED {
+            Ok(Requested { reading: Reading::Printed, ..Requested::default() })
+        } else if spelled == Request::WORDS {
+            let inside;
+            parenthesized!(inside in input);
+            let words = Punctuated::<Expr, Token![,]>::parse_terminated(&inside)?;
+            Ok(Requested { words: words.into_iter().collect(), ..Requested::default() })
+        } else if spelled == Request::ANSWER {
+            input.parse::<Token![=]>()?;
+            Ok(Requested { answer: Some(input.parse()?), ..Requested::default() })
+        } else {
+            Err(Error::new_spanned(name, Request::UNKNOWN))
+        };
+        setting.map(Asking)
+    }
+}
+
+impl Parse for Answering {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Answering> {
+        let kind: Ident = input.parse()?;
+        let spelled = kind.to_string();
+        let read = || -> syn::Result<Type> {
+            let inside;
+            parenthesized!(inside in input);
+            inside.parse()
+        };
+        if spelled == Request::RAN {
+            Ok(Answering::Ran)
+        } else if spelled == Request::JSON {
+            Ok(Answering::Json(read()?))
+        } else if spelled == Request::HEARD {
+            Ok(Answering::Heard(read()?))
+        } else {
+            Err(Error::new_spanned(kind, Request::UNANSWERED))
+        }
+    }
 }
 
 impl Expansion for Input<Request> {
     fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+        let input: DeriveInput = self.into_inner();
         let name = &input.ident;
-        let named = input.attrs.iter().find(|attribute| attribute.path().is_ident(Request::ANSWER));
-        let answer: Type = named.ok_or_else(|| syn::Error::new_spanned(name, Request::UNANSWERED))?.parse_args()?;
+        let requested = Request::requested(&input.attrs)?;
+        let program = requested.program.as_ref().ok_or_else(|| Error::new_spanned(name, Request::UNPROGRAMMED))?;
+        let answering = requested.answer.as_ref().ok_or_else(|| Error::new_spanned(name, Request::UNANSWERED))?;
+        let Answered { answer, read } = answering.answered(requested.reading);
+        let arms = match &input.data {
+            Data::Struct(shape) => {
+                vec![Request::spoken(program, &requested.words, requested.fed.as_ref(), &shape.fields, &quote!(Self))?]
+            }
+            Data::Enum(shape) => shape
+                .variants
+                .iter()
+                .map(|variant| {
+                    let own = Request::requested(&variant.attrs)?;
+                    let fed = own.fed.as_ref().or(requested.fed.as_ref());
+                    let ident = &variant.ident;
+                    Request::spoken(program, &own.words, fed, &variant.fields, &quote!(Self::#ident))
+                })
+                .collect::<syn::Result<Vec<TokenStream>>>()?,
+            Data::Union(shape) => return Err(Error::new_spanned(shape.union_token, Request::UNNAMED)),
+        };
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {
             impl #implemented ::port_core::Request for #name #arguments #bounds {
                 type Answer = #answer;
+            }
+
+            impl #implemented ::dispatch_ports::Command for #name #arguments #bounds {
+                fn call(
+                    &self,
+                    directory: ::std::path::PathBuf,
+                    deadline: ::timer_ports::Deadline,
+                ) -> ::dispatch_ports::Call {
+                    match self { #(#arms)* }
+                }
+
+                fn answer(ran: ::core::option::Option<&::dispatch_ports::Ran>) -> Self::Answer {
+                    #read
+                }
             }
         })
     }

@@ -22,8 +22,6 @@ json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 port-core = { path = "../port-core" }
 serde.workspace = true
-strum.workspace = true
-thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [lints]
