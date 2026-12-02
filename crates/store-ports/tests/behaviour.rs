@@ -13,9 +13,7 @@ use proptest::option;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::SqliteOpener;
-use store_ports::{
-    Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, StorePort, Written,
-};
+use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
 use tempfile::TempDir;
 use transcript_ports::{Authorship, Body, Cursor, Instant, SessionId, TaskId, Uuid};
 
@@ -122,7 +120,7 @@ impl Place {
 fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    let store = StorePort::new(run.port(place.opened::<StreamSchema>()));
+    let store = run.port(place.opened::<StreamSchema>());
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
     assert!(place.store().metadata().is_err());
@@ -140,8 +138,8 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
 fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    assert_eq!(StorePort::new(run.port(place.opened::<StreamSchema>())).write(Resumed)?, Written::new(1));
-    let reopened = StorePort::new(run.port(place.opened::<StreamSchema>()));
+    assert_eq!(run.port(place.opened::<StreamSchema>()).write(Resumed)?, Written::new(1));
+    let reopened = run.port(place.opened::<StreamSchema>());
     Passed::equal(&Place::cursor(&reopened)?, &Cursor::new(Offset::try_new(7)?))
 }
 
@@ -149,11 +147,11 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, F
 fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
-    assert_eq!(StorePort::new(run.port(place.opened::<StreamSchema>())).write(Resumed)?, Written::new(1));
-    let altered = StorePort::new(run.port(place.opened::<Altered>()));
+    assert_eq!(run.port(place.opened::<StreamSchema>()).write(Resumed)?, Written::new(1));
+    let altered = run.port(place.opened::<Altered>());
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.write(Resumed)?, Written::new(1));
-    let restored = StorePort::new(run.port(place.opened::<StreamSchema>()));
+    let restored = run.port(place.opened::<StreamSchema>());
     assert_eq!(Place::cursor(&restored)?, Cursor::new(Offset::try_new(7)?));
     Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &2)
 }
@@ -163,7 +161,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
 {
     let place = Place::new()?;
     let run = Run::root();
-    assert_eq!(StorePort::new(run.port(place.opened::<Altered>())).write(Resumed)?, Written::new(1));
+    assert_eq!(run.port(place.opened::<Altered>()).write(Resumed)?, Written::new(1));
     let [altered] = <[PathBuf; 1]>::try_from(Place::shelved(&place.store().with_extension(""))?)
         .map_err(|found| format!("{found:?}"))?;
     let unstamped = [place.store(), place.store().with_extension("sqlite-wal")];
@@ -171,12 +169,12 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
     let lately = Duration::from_hours(1);
     Place::aged(&Place::shelved(&altered)?, lately)?;
     Place::aged(&unstamped, lately)?;
-    assert_eq!(StorePort::new(run.port(place.opened::<StreamSchema>())).write(Resumed)?, Written::new(1));
+    assert_eq!(run.port(place.opened::<StreamSchema>()).write(Resumed)?, Written::new(1));
     assert!(altered.metadata().is_ok() && unstamped.iter().all(|file| file.metadata().is_ok()));
     let unused = Duration::from_hours(48);
     Place::aged(&Place::shelved(&altered)?, unused)?;
     Place::aged(&unstamped, unused)?;
-    let reopened = StorePort::new(run.port(place.opened::<StreamSchema>()));
+    let reopened = run.port(place.opened::<StreamSchema>());
     assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
     assert!(altered.metadata().is_err() && unstamped.iter().all(|file| file.metadata().is_err()));
     Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &1)
@@ -185,7 +183,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
 #[test]
 fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> {
     let run = Run::root();
-    let store = StorePort::new(run.port(SqliteOpener.in_memory::<StreamSchema>()));
+    let store = run.port(SqliteOpener.in_memory::<StreamSchema>());
     assert!(store.write(HalfWritten).is_err());
     Passed::equal(&Place::cursor(&store)?, &Cursor::default())
 }
@@ -196,9 +194,9 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
     let place = Place::new()?;
     let run = Run::root();
     let (first, second, memory) = (
-        StorePort::new(run.port(place.opened::<StreamSchema>())),
-        StorePort::new(run.port(place.opened::<StreamSchema>())),
-        StorePort::new(run.port(SqliteOpener.in_memory::<StreamSchema>())),
+        run.port(place.opened::<StreamSchema>()),
+        run.port(place.opened::<StreamSchema>()),
+        run.port(SqliteOpener.in_memory::<StreamSchema>()),
     );
     let (held, claimed) = (first.lock()?, memory.lock()?);
     assert!(matches!((second.lock(), memory.lock()), (Err(Busy::Taken(_)), Err(Busy::Claimed))));

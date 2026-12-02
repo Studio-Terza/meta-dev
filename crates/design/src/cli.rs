@@ -11,7 +11,6 @@ use dispatch_ports::ShellFiller;
 use file_ports::Disk;
 use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
-use store_ports::{StorePort, StoreUnreleased};
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
@@ -112,14 +111,12 @@ impl Invoked {
     fn passed(&self, run: &Run, start: Wall, answers: &[Answer]) -> Uttered {
         let Invoked { request, located, heard, variables } = self;
         let tape = Tape::new(start, located.kept(Kept::Agents), answers);
-        let store = StorePort::new(run.port(request.opened(located, &SqliteOpener)));
+        let store = run.port(request.opened(located, &SqliteOpener));
         let ground = Ground::new(run, Disk, located.clone(), &store, variables);
         let uttered = match request.command().written(heard.as_ref(), &ground, &tape) {
             Ok(uttered) => uttered,
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        drop(ground);
-        let StoreUnreleased { lock } = store.unreleased();
-        uttered.asking(tape.asked()).released(lock)
+        uttered.asking(tape.asked())
     }
 }

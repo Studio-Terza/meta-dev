@@ -9,7 +9,6 @@ use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
 use super::request::Asked;
-use crate::Outcome;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -53,27 +52,10 @@ pub enum Failure {
     Unsaved(#[source] FileFailure),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
-    #[error("the design store lock was not released cleanly ({} further failures): {first}", .rest.len())]
-    Released { first: Unlock, rest: Vec<Unlock> },
-    #[error("{command}; on the way out, the design store lock was not released cleanly either: {first}")]
-    Unreleased { command: Box<Failure>, first: Unlock, rest: Vec<Unlock> },
 }
 
 impl From<Asked> for Failure {
     fn from(_asked: Asked) -> Failure {
         Failure::Unanswered
-    }
-}
-
-impl Failure {
-    pub fn released(outcome: Result<Outcome, Failure>, unlocked: Vec<Unlock>) -> Result<Outcome, Failure> {
-        let mut rest = unlocked;
-        match (!rest.is_empty()).then(|| rest.remove(0)) {
-            None => outcome,
-            Some(first) => Err(match outcome {
-                Ok(_done) => Failure::Released { first, rest },
-                Err(command) => Failure::Unreleased { command: Box::new(command), first, rest },
-            }),
-        }
     }
 }

@@ -27,13 +27,6 @@ impl Returned {
         }
     }
 
-    pub fn acquired(&self) -> Option<&Type> {
-        match self {
-            Returned::Plain | Returned::Acquired(ReturnType::Default) => None,
-            Returned::Acquired(ReturnType::Type(_, filler)) => Some(filler),
-        }
-    }
-
     pub fn counting(&self) -> Ident {
         match self {
             Returned::Plain => format_ident!("counted_call"),

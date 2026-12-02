@@ -1,7 +1,7 @@
 use syn::{ItemTrait, Token, TraitItem, TraitItemFn, TypeParamBound, Visibility, parse_quote};
 
 use super::method::Method;
-use super::names::{CallerRole, FillerRole, Name, OpsRole, PortedRole, UnreleasedRole};
+use super::names::{CallerRole, FillerRole, Name, OpsRole};
 
 #[derive(Debug)]
 pub struct Declared {
@@ -9,8 +9,6 @@ pub struct Declared {
     caller: Name<CallerRole>,
     filler: Name<FillerRole>,
     ops: Name<OpsRole>,
-    ported: Name<PortedRole>,
-    unreleased: Name<UnreleasedRole>,
     methods: Vec<Method>,
 }
 
@@ -39,14 +37,6 @@ impl Declared {
         &self.ops
     }
 
-    pub(crate) fn ported_name(&self) -> &Name<PortedRole> {
-        &self.ported
-    }
-
-    pub(crate) fn unreleased_name(&self) -> &Name<UnreleasedRole> {
-        &self.unreleased
-    }
-
     pub fn parsed(declared: ItemTrait) -> Declared {
         let mut item = Self::sealed(declared);
         let methods = item.items.iter_mut().filter_map(Self::required).map(Method::declared).collect();
@@ -54,8 +44,6 @@ impl Declared {
             caller: Name::from(&item.ident),
             filler: Name::from(&item.ident),
             ops: Name::from(&item.ident),
-            ported: Name::from(&item.ident),
-            unreleased: Name::from(&item.ident),
             methods,
             item,
         }

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype::Wrapping;
 use port_core::{
-    Calls, Counted, Held, Metered, Op, Pass, Release, ReleaseReceipt, Released, Resource, Run, Snapshot, port,
+    Calls, Counted, Held, Metered, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Snapshot, port,
 };
 use test_failure::{Failed, Golden};
 
@@ -138,11 +138,7 @@ impl SessionLock {
     }
 }
 
-struct Scenario(
-    &'static str,
-    &'static [&'static str],
-    for<'run, 'port> fn(&'port TranscriptsPort<'run, Memory>) -> String,
-);
+struct Scenario(&'static str, &'static [&'static str], for<'run, 'port> fn(&'port Port<'run, Memory>) -> String);
 
 impl Scenario {
     const ALL: [Scenario; 15] = [
@@ -182,7 +178,7 @@ impl Scenario {
             format!("{:?}", port.lock(&Session("broken".to_owned())).map(|held| held.lockable))
         }),
         Scenario("a lock changed through its hold", &[], |port| Scenario::changed(port.lock_bare(&Session::a()))),
-        Scenario("a two-word trait", &[], |port| format!("{:?}", SessionCache::clear(&**port))),
+        Scenario("a two-word trait", &[], |port| format!("{:?}", SessionCache::clear(port))),
         Scenario("names", &[], |_| format!("{} {} {}", SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME)),
     ];
 
@@ -198,17 +194,17 @@ impl Scenario {
 
     fn shown(&self) -> String {
         let run = Run::root();
-        let memory = Memory { sessions: Mutex::new(self.1.iter().map(|name| Session((*name).to_owned())).collect()) };
-        let port = TranscriptsPort::new(run.port(memory));
+        let port =
+            run.port(Memory { sessions: Mutex::new(self.1.iter().map(|name| Session((*name).to_owned())).collect()) });
         let said = (self.2)(&port);
-        let unreleased: TranscriptsUnreleased = port.unreleased();
+        drop(port);
         let snapshot: Snapshot = run.finish();
         let counted: Vec<String> = snapshot
             .iter()
             .map(|counted: Counted| format!("{} {}", counted.name(), counted.calls().into_inner()))
             .collect();
         let sessions: Calls = snapshot.calls::<transcripts_ops::Sessions>();
-        format!("{}: {said}; {} sessions in [{}]; {unreleased:?}\n", self.0, sessions.into_inner(), counted.join(", "))
+        format!("{}: {said}; {} sessions in [{}]\n", self.0, sessions.into_inner(), counted.join(", "))
     }
 }
 

@@ -19,7 +19,7 @@ pub use opens::Opens;
 pub use prepared::{Batch, Execute, Prepared, Values};
 pub use query::Query;
 pub use schema::Schema;
-pub use store::{Store, StoreFiller, StorePort, StoreUnreleased, store_ops};
+pub use store::{Store, StoreFiller, store_ops};
 pub use store_failure::StoreFailure;
 pub use store_lock::{Claim, StoreLock, Unlock};
 pub use value::{Argument, Bind, FromValue, IntoArgument, Value};

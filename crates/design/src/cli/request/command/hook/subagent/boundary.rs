@@ -1,15 +1,14 @@
-use std::fmt;
-use std::num::{NonZeroU32, NonZeroU64};
 use std::path::{Path, PathBuf};
 
 use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
+use gh_ports::JobId;
+use git_ports::Branch;
 use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::lines::Lines;
-use grammar::report::{AgentReport, BranchName, Ended, JobLink, Target};
+use grammar::report::{AgentReport, Ended, Target};
 use grammar::repository::SpecTrailer;
 use invariants::Ignoring;
-use newtype::{Display, Newtype};
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Blocker, Detail};
@@ -65,43 +64,11 @@ pub struct Branched {
     head: CommitSha,
 }
 
-#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(try_from = "String")]
-pub struct Branch(String);
-
-#[derive(Debug, thiserror::Error)]
-#[error("not a branch name of the form area/topic")]
-pub struct Unbranched;
-
-#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(from = "String")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
     spec: Option<Detail>,
     title: String,
 }
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Compared {
-    commits: Vec<Committed>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Committed {
-    commit: Message,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Message {
-    message: First,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Opened {
-    number: NonZeroU32,
-}
-
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct JobId(NonZeroU64);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FailedJob {
@@ -151,6 +118,21 @@ impl Report {
             Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
         }
     }
+
+    pub fn at(&self) -> &At {
+        match self {
+            Report::Done(at) | Report::Blocked(at, _) => at,
+        }
+    }
+}
+
+impl At {
+    pub fn head(&self) -> CommitSha {
+        match self {
+            At::Pull(pushed) => pushed.head(),
+            At::Branch(branched) => branched.head(),
+        }
+    }
 }
 
 impl Pushed {
@@ -181,6 +163,10 @@ impl First {
     pub fn spec(&self) -> Option<&Detail> {
         self.spec.as_ref()
     }
+
+    pub fn title(self) -> String {
+        self.title
+    }
 }
 
 impl From<String> for First {
@@ -189,42 +175,6 @@ impl From<String> for First {
             spec: SpecTrailer::read(&message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
             title: Lines::from(message.as_str()).into_iter().next().unwrap_or_default(),
         }
-    }
-}
-
-impl Compared {
-    pub fn first(self) -> Option<First> {
-        self.commits.into_iter().next().map(|committed| committed.commit.message)
-    }
-
-    pub fn titles(self) -> Vec<String> {
-        self.commits.into_iter().map(|committed| committed.commit.message.title).collect()
-    }
-}
-
-impl Opened {
-    pub fn pull(&self) -> PullNumber {
-        PullNumber::new(self.number)
-    }
-}
-
-impl From<BranchName<'_>> for Branch {
-    fn from(lexed: BranchName<'_>) -> Branch {
-        Branch(lexed.to_string())
-    }
-}
-
-impl TryFrom<String> for Branch {
-    type Error = Unbranched;
-
-    fn try_from(text: String) -> Result<Branch, Unbranched> {
-        BranchName::read(&text).map(Branch::from).ok_or(Unbranched)
-    }
-}
-
-impl fmt::Display for Branch {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
     }
 }
 
@@ -239,11 +189,5 @@ impl FailedJob {
 
     pub fn job(&self) -> JobId {
         self.job
-    }
-}
-
-impl JobId {
-    pub fn linked(link: &str) -> Option<JobId> {
-        JobLink::read(link).map(|linked| JobId::new(linked.job()))
     }
 }
