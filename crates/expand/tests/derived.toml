@@ -1,0 +1,9 @@
+# Items each derive expands; tests/derived.txt holds what each expands to.
+ours = [
+    "struct Queue { items: Vec<Item>, read: Option<Cursor> }",
+    "enum Item { Spec(Attachment), Pull(PullNumber), Closed }",
+    "struct Wrapped<T>(T);",
+    "union Bits { word: u32, bytes: Bytes }",
+]
+foreign = ["struct Line<'text>(&'text str);"]
+real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]

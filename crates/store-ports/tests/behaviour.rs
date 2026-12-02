@@ -1,6 +1,8 @@
+use std::fs::{self, File};
 use std::num::NonZeroU32;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
@@ -92,6 +94,21 @@ impl Place {
         self.directory.path().join(".meta").join("design.sqlite")
     }
 
+    fn shelved(folder: &Path) -> Result<Vec<PathBuf>, Failed> {
+        let mut listed =
+            fs::read_dir(folder)?.map(|entry| entry.map(|found| found.path())).collect::<Result<Vec<_>, _>>()?;
+        listed.sort();
+        Ok(listed)
+    }
+
+    fn aged(files: &[PathBuf], ago: Duration) -> Result<Vec<SystemTime>, Failed> {
+        let then = SystemTime::now() - ago;
+        files
+            .iter()
+            .map(|file| Ok(File::options().write(true).open(file)?.set_modified(then).map(|()| then)?))
+            .collect()
+    }
+
     fn opened<S: Schema>(&self) -> <SqliteOpener as Opens>::Store {
         SqliteOpener.file::<S>(self.store())
     }
@@ -108,8 +125,15 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
     let store = StorePort::new(run.port(place.opened::<StreamSchema>()));
     assert!(place.store().metadata().is_err());
     assert_eq!(store.write(Resumed)?, Written::new(1));
-    assert!(place.store().metadata().is_ok());
-    Passed::when(place.store().with_file_name("design.sqlite-wal").metadata().is_ok())
+    assert!(place.store().metadata().is_err());
+    let [stamped] = <[PathBuf; 1]>::try_from(Place::shelved(&place.store().with_extension(""))?)
+        .map_err(|found| format!("{found:?}"))?;
+    let names: Vec<_> =
+        Place::shelved(&stamped)?.into_iter().filter_map(|file| file.file_name().map(ToOwned::to_owned)).collect();
+    Passed::equal(
+        names.as_slice(),
+        &["design.sqlite", "design.sqlite-shm", "design.sqlite-wal"].map(std::ffi::OsString::from),
+    )
 }
 
 #[test]
@@ -122,7 +146,7 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, F
 }
 
 #[test]
-fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<ExitCode, Failed> {
+fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(StorePort::new(run.port(place.opened::<StreamSchema>())).write(Resumed)?, Written::new(1));
@@ -130,7 +154,32 @@ fn a_store_built_for_another_schema_is_emptied_and_rebuilt() -> Result<ExitCode,
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.write(Resumed)?, Written::new(1));
     let restored = StorePort::new(run.port(place.opened::<StreamSchema>()));
-    Passed::equal(&Place::cursor(&restored)?, &Cursor::default())
+    assert_eq!(Place::cursor(&restored)?, Cursor::new(Offset::try_new(7)?));
+    Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &2)
+}
+
+#[test]
+fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<ExitCode, Failed>
+{
+    let place = Place::new()?;
+    let run = Run::root();
+    assert_eq!(StorePort::new(run.port(place.opened::<Altered>())).write(Resumed)?, Written::new(1));
+    let [altered] = <[PathBuf; 1]>::try_from(Place::shelved(&place.store().with_extension(""))?)
+        .map_err(|found| format!("{found:?}"))?;
+    let unstamped = [place.store(), place.store().with_extension("sqlite-wal")];
+    unstamped.iter().try_for_each(|file| fs::write(file, []))?;
+    let lately = Duration::from_hours(1);
+    Place::aged(&Place::shelved(&altered)?, lately)?;
+    Place::aged(&unstamped, lately)?;
+    assert_eq!(StorePort::new(run.port(place.opened::<StreamSchema>())).write(Resumed)?, Written::new(1));
+    assert!(altered.metadata().is_ok() && unstamped.iter().all(|file| file.metadata().is_ok()));
+    let unused = Duration::from_hours(48);
+    Place::aged(&Place::shelved(&altered)?, unused)?;
+    Place::aged(&unstamped, unused)?;
+    let reopened = StorePort::new(run.port(place.opened::<StreamSchema>()));
+    assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
+    assert!(altered.metadata().is_err() && unstamped.iter().all(|file| file.metadata().is_err()));
+    Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &1)
 }
 
 #[test]

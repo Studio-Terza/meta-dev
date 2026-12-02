@@ -17,6 +17,19 @@ fn walls_measure_never_negative_spans_that_add_and_show_whole_milliseconds() {
 }
 
 #[test]
+fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc_seconds() {
+    let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(Wall::read);
+    assert_eq!(
+        read.map(|wall| wall.map(|at| at.to_string())),
+        [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00Z".to_owned()), None, None]
+    );
+    assert_eq!(
+        read[1].map(|half| half.since(Wall::new(0))),
+        read[0].map(|whole| whole.since(Wall::new(0)).joined(Elapsed::from(Duration::from_millis(500))))
+    );
+}
+
+#[test]
 fn a_deadline_is_pending_before_its_timeout_and_passed_from_it_on() {
     let start = Wall::new(100 * SECOND);
     let deadline = Deadline::after(start, Timeout::new(60));
