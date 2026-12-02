@@ -1,8 +1,7 @@
+use gh_ports::PullNumber;
 use newtype::{Checked, CheckedDeserialize, Display, Newtype, Serialize};
 use port_core::Op;
 use store_ports::{Batch, Columns, Execute, Query, StoreFailure, Written};
-
-use crate::PullNumber;
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct Reporter {

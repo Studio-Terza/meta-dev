@@ -5,7 +5,8 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use design_messages::{CheckName, PullNumber, SessionCursors, StreamSchema};
+use design_messages::{SessionCursors, StreamSchema};
+use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
 use port_core::{Op, Run};
 use proptest::option;
