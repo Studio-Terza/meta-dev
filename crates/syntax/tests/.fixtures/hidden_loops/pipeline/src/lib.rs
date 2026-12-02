@@ -14,6 +14,13 @@ impl Walk {
     }
 }
 
+pub fn loose(start: u8) -> u8 {
+    let loose = iter::repeat(()).try_fold(start, |at, ()| ControlFlow::Continue(at));
+    match loose {
+        ControlFlow::Break(reached) | ControlFlow::Continue(reached) => reached,
+    }
+}
+
 impl Other {
     pub fn spun(start: u8) -> u8 {
         let spun = iter::repeat(()).try_fold(start, |at, ()| ControlFlow::Continue(at));
