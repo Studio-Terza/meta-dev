@@ -712,14 +712,18 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
+ "design-messages",
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
  "invariants",
  "newtype",
  "pipeline",
  "port-core",
  "serde",
+ "sqlite-ports",
  "store-ports",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]

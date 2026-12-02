@@ -1,7 +1,7 @@
 use gh_ports::PullNumber;
 use newtype::{Checked, CheckedDeserialize, Display, Newtype, Serialize};
 use port_core::Op;
-use store_ports::{Batch, Columns, Execute, Query, StoreFailure, Written};
+use store_ports::{Batch, Columns, Execute, Fetches, Query, StoreFailure, Written};
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct Reporter {
@@ -73,7 +73,7 @@ VALUES
 impl Query for Reporter {
     type Rows = Option<AgentId>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Option<AgentId>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Option<AgentId>, StoreFailure> {
         let Reporter { pull } = self;
         let rows = statements.rows(store_ports::query!(
             ReporterRow,

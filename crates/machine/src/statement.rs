@@ -2,7 +2,7 @@ use std::fmt;
 
 use newtype::{Deserialize, Newtype};
 use port_core::Op;
-use store_ports::{Argument, Batch, Execute, Query, StoreFailure, Value, Written};
+use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Statement {
@@ -69,7 +69,7 @@ impl From<Vec<Statement>> for Commit {
 impl Query for Statement {
     type Rows = Vec<Vec<Value>>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
         statements.fetched(self.sql.0, self.arguments)
     }
 }
@@ -85,25 +85,23 @@ impl Batch for Commit {
     }
 }
 
-impl Execute for Capture {
+impl Fetches for Capture {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         self.0.push(Statement { sql: Sql(sql), arguments });
         Ok(Vec::new())
     }
+}
 
+impl Execute for Capture {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.0.push(Statement { sql: Sql(sql), arguments });
         Ok(Written::new(0))
     }
 }
 
-impl Execute for Replay {
+impl Fetches for Replay {
     fn fetched(&mut self, _: &'static str, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         Ok(self.0.take().unwrap_or_default())
-    }
-
-    fn executed(&mut self, _: &'static str, _: Vec<Argument>) -> Result<Written, StoreFailure> {
-        Ok(Written::new(0))
     }
 }
 

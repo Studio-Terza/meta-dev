@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::iter;
 use std::sync::Mutex;
 
@@ -22,7 +23,7 @@ pub struct Crew<'ports, C: Clock, G: Shell, T: Console, F: Files, D: Stores = Un
     console: &'ports T,
     files: &'ports F,
     store: &'ports D,
-    held: Mutex<Vec<Locked>>,
+    held: Mutex<BTreeMap<File, Locked>>,
 }
 
 pub trait Stores {
@@ -110,14 +111,12 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
             Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
             Asked::Locked(file) => {
                 Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::said).map(|locked| {
-                    self.held.lock().unpoisoned().push(locked);
+                    let _replaced = self.held.lock().unpoisoned().insert(file.clone(), locked);
                     Bytes::default()
                 }))
             }
             Asked::Unlocked(file) => {
-                let mut held = self.held.lock().unpoisoned();
-                let released = held.iter().position(|locked| locked.path() == file.inner().as_path());
-                let unlocked = released.map(|at| held.remove(at)).ok_or(Refusal::Unrecorded);
+                let unlocked = self.held.lock().unpoisoned().remove(file).ok_or(Refusal::Unrecorded);
                 Answered::Filed(
                     unlocked
                         .and_then(|locked| locked.unlock().map_err(Refusal::said))
