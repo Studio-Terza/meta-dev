@@ -411,6 +411,38 @@ heard = [
 ]
 
 [[story]]
+name = "a merge closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none"
+queue = '''
+[[item]]
+spec = { project = "install", detail = 3 }
+
+[[item]]
+spec = { project = "graph", detail = 1 }
+
+[[item]]
+spec = { project = "graph", detail = 4 }
+
+[[item]]
+spec = { project = "process-rebuild", detail = 19 }
+
+[[item]]
+spec = { project = "lints-now", detail = 9 }
+
+[[item]]
+spec = { project = "lints-now", detail = 10 }
+
+[[item]]
+spec = { project = "lints-now", detail = 11 }
+'''
+
+[[story.step]]
+words = ["hook", "stop"]
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { Succeeded = '[{"number":759,"state":"MERGED","title":"D3 The new binary writes its own hooks","headRefName":"install/self-hooks","body":"spec: install#D3\n\nGenerated"},{"number":756,"state":"MERGED","title":"graph D1 and D4","headRefName":"graph/one-edge","body":"Spec: graph#D1, graph#D4\n\nD1 one-edge"},{"number":757,"state":"MERGED","title":"D19 We never lex our own output","headRefName":"grammar/own-output","body":"spec: process-rebuild#D19, lints-now#D9"},{"number":760,"state":"CLOSED","title":"Abandoned","headRefName":"lint/abandoned","body":"spec: lints-now#D10"},{"number":761,"state":"MERGED","title":"Prose first","headRefName":"lint/prose","body":"Fixes the lint.\nspec: lints-now#D11"}]' },
+]
+
+[[story]]
 name = "a queue that does not parse, or holds free text, is named in the stall and left as it is"
 records = [
   '{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}',
@@ -983,7 +1015,7 @@ queue = ""
 
 [[story.step]]
 words = ["hook", "subagent-stop"]
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #13 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}'
 heard = [
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = "worktree work/main\nHEAD fedcba9876543210fedcba9876543210fedcba98\nbranch refs/heads/main\n" },

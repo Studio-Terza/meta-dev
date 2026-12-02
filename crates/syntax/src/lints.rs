@@ -1,6 +1,7 @@
 mod bare_outcomes;
 mod derived_tables;
 mod expression_flow;
+mod hand_machines;
 mod hand_measures;
 mod hidden_types;
 mod manual_iteration;
@@ -27,6 +28,7 @@ mod vec_out_params;
 pub(crate) use bare_outcomes::{BareOutcomes, OutcomeFacts};
 pub(crate) use derived_tables::DerivedTables;
 pub(crate) use expression_flow::ExpressionFlow;
+pub(crate) use hand_machines::HandMachines;
 pub(crate) use hand_measures::HandMeasures;
 pub(crate) use hidden_types::HiddenTypes;
 pub(crate) use manual_iteration::ManualIteration;

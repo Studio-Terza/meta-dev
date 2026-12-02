@@ -16,10 +16,10 @@ use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
-    HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes,
-    NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters, PublicApiTests,
-    PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    HandMachines, HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PortModel, ProcessStarters,
+    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts,
+    TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -271,6 +271,7 @@ nodes!(walker {
         real_adapters: RealAdapters<'file> => AdapterFacts,
         module_cycles: ModuleCycles<'file> => ModuleFacts,
         hand_measures: HandMeasures => Findings,
+        hand_machines: HandMachines => Findings,
         marker_homes: MarkerHomes<'file> => HomeFacts,
         port_model: PortModel<'file> => ForeignFacts,
         one_edge: OneEdge<'file> => EdgeFacts,
