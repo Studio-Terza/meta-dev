@@ -1,5 +1,4 @@
 use std::ffi::{OsStr, OsString};
-use std::iter;
 use std::process::ExitCode;
 use std::time::Duration;
 
