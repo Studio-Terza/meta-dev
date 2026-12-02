@@ -1,3 +1,5 @@
+mod rerun;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -7,8 +9,9 @@ use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
 use file_ports::{Kind, Location, Text};
+use gh_ports::PullNumber;
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
-use machine::{Driven, Ended, Played, Read, Stat, Tape, steps};
+use machine::{Driven, Ended, Next, Played, Read, Stat, Tape, steps};
 use transcript_ports::SessionId;
 
 use super::super::Ground;
@@ -17,8 +20,9 @@ use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Given, Place, ShellLine};
+use crate::cli::request::{Given, Kept, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
+use rerun::Gate;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Running {
@@ -79,6 +83,19 @@ struct Judging<'ground> {
 }
 
 #[derive(Debug)]
+enum Verdict {
+    Denied(Denial),
+    Passed,
+    Merging(PullNumber),
+}
+
+#[derive(Next, Debug)]
+enum Probed<'ground> {
+    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Locating(Locating<'ground>),
+}
+
+#[derive(Debug)]
 enum Scope {
     Lead,
     Bounded(Bounds),
@@ -119,7 +136,7 @@ impl<'ground> Judging<'ground> {
         judging: Judging<'ground>,
         briefing: Option<Result<Text, machine::Refusal>>,
         kinds: Vec<Kind>,
-    ) -> Ended<Result<Reply<'static>, Failure>> {
+    ) -> Probed<'ground> {
         let scope = match (&running.agent, briefing, &running.session) {
             (Some(_agent), Some(read), Some(session)) => {
                 let bounds =
@@ -131,7 +148,20 @@ impl<'ground> Judging<'ground> {
         };
         let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
         let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
-        Ended(Ok(judged.judged(input)))
+        match judged.judged(input) {
+            Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: Shown::said(denial) }))),
+            Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
+            Verdict::Merging(pull) => {
+                let local = Read(judged.ground.kept(Kept::Local).file());
+                Probed::Locating(Locating { local, judging: judged, pull })
+            }
+        }
+    }
+
+    #[asks(local: Read)]
+    fn locating(judging: Judging<'ground>, pull: PullNumber, local: Result<Text, machine::Refusal>) -> Gate {
+        let checkout = Local::heard(local).checkout.map(|given| judging.ground.resolved(&given));
+        Gate::begun(pull, checkout.unwrap_or(judging.cwd).inner().clone())
     }
 
     const REPOSITORY: &'static str = ".git";
@@ -154,26 +184,26 @@ impl<'ground> Judging<'ground> {
         ancestors.collect::<BTreeSet<Place>>().into_iter().collect()
     }
 
-    fn judged(&self, input: &Input) -> Reply<'static> {
+    fn judged(&self, input: &Input) -> Verdict {
         let line = input.command.clone().unwrap_or_default();
         let command = line.inner().as_str();
-        let refused = match Plain::read(command) {
-            Ok(plain) => plain
-                .unruled()
-                .first()
-                .map(|deletion| Denial::Unruled(*deletion))
-                .or_else(|| plain.interpreted().first().map(|interpreter| Denial::Interpreted(*interpreter)))
-                .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
-                .or_else(|| match &self.scope {
-                    Scope::Lead => None,
-                    Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
-                    Scope::Unbriefed => Some(Denial::Unbriefed),
-                }),
-            Err(unreadable) => Some(Denial::Unreadable(unreadable)),
+        let plain = match Plain::read(command) {
+            Ok(plain) => plain,
+            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(unreadable)),
         };
-        refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
-            reason: Shown::said(refusal),
-        })
+        let refused = plain
+            .unruled()
+            .first()
+            .map(|deletion| Denial::Unruled(*deletion))
+            .or_else(|| plain.interpreted().first().map(|interpreter| Denial::Interpreted(*interpreter)))
+            .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
+            .or_else(|| match &self.scope {
+                Scope::Lead => None,
+                Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
+                Scope::Unbriefed => Some(Denial::Unbriefed),
+            });
+        let merging = || plain.merges().iter().find_map(|merged| self.ground.merged(merged));
+        refused.map_or_else(|| merging().map_or(Verdict::Passed, Verdict::Merging), Verdict::Denied)
     }
 
     fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Denial> {
