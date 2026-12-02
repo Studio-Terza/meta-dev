@@ -1,3 +1,4 @@
+use expand::edge::Edge;
 use expand::machine::Keyed;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Serializing, Spelled,
@@ -7,6 +8,11 @@ use expand::provenance::{Foreign, Ours};
 use expand::store::{Columns, Query};
 use expand::{Expansion, Input};
 use proc_macro::TokenStream;
+
+#[proc_macro_derive(Edge, attributes(edge))]
+pub fn derive_edge(input: TokenStream) -> TokenStream {
+    Input::<Edge>::derived(input.into()).into()
+}
 
 #[proc_macro_derive(Keyed, attributes(keyed))]
 pub fn derive_keyed(input: TokenStream) -> TokenStream {

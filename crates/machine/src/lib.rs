@@ -1,4 +1,4 @@
-pub use derive::Keyed;
+pub use derive::{Edge, Keyed};
 
 pub trait Edge<I> {
     type Next;
@@ -8,6 +8,17 @@ pub trait Edge<I> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Absent;
+
+impl Absent {
+    pub fn opened<S>(self, state: S) -> S {
+        state
+    }
+
+    #[must_use]
+    pub fn closed<S, I>(_: S, _: I) -> Absent {
+        Absent
+    }
+}
 
 pub trait Holds<S, K> {
     fn taken(&mut self, key: &K) -> Option<S>;

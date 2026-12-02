@@ -1,3 +1,4 @@
+pub mod edge;
 mod expanded;
 pub mod machine;
 pub mod newtype;

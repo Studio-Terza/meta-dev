@@ -29,11 +29,13 @@ pub(crate) struct Queue {
     uninstalled: BTreeMap<PullNumber, Uninstalled>,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 #[serde(transparent)]
 pub(crate) struct Awaited(Detail);
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 #[serde(transparent)]
 pub(crate) struct Watched(PullNumber);
 
@@ -52,7 +54,9 @@ pub(crate) struct Asked {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Cleared;
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(from = Absent, on = Uninstalled, by = Absent::opened)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Uninstalled {
     merged: PullNumber,
     step: InstallStep,
@@ -87,7 +91,9 @@ pub(crate) enum InstallStep {
     Hooks,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(from = Absent, on = Escalated, by = Absent::opened)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Escalated {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<Target>,
@@ -165,7 +171,9 @@ pub(crate) enum UnreadStep {
     Status,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(from = Absent, on = Kept, by = Absent::opened)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Kept {
     path: WorkDirectory,
     held: Held,
@@ -185,7 +193,8 @@ pub(crate) enum Held {
     Unremoved,
 }
 
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
+#[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Ruling {
     asked: MessageRef,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -313,78 +322,6 @@ impl Scope {
             Scope::Directory(path) => Some(path),
             Scope::Target(_) => None,
         }
-    }
-}
-
-impl Edge<Escalated> for Absent {
-    type Next = Escalated;
-
-    fn take(self, opened: Escalated) -> Escalated {
-        opened
-    }
-}
-
-impl Edge<Kept> for Absent {
-    type Next = Kept;
-
-    fn take(self, opened: Kept) -> Kept {
-        opened
-    }
-}
-
-impl Edge<Uninstalled> for Absent {
-    type Next = Uninstalled;
-
-    fn take(self, opened: Uninstalled) -> Uninstalled {
-        opened
-    }
-}
-
-impl Edge<Cleared> for Awaited {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
-    }
-}
-
-impl Edge<Cleared> for Watched {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
-    }
-}
-
-impl Edge<Cleared> for Escalated {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
-    }
-}
-
-impl Edge<Cleared> for Kept {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
-    }
-}
-
-impl Edge<Cleared> for Ruling {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
-    }
-}
-
-impl Edge<Cleared> for Uninstalled {
-    type Next = Absent;
-
-    fn take(self, _: Cleared) -> Absent {
-        Absent
     }
 }
 
