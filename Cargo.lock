@@ -240,7 +240,6 @@ dependencies = [
  "sqlite-ports",
  "store-ports",
  "strum",
- "syntax",
  "tempfile",
  "test-failure",
  "thiserror",
@@ -424,9 +423,9 @@ name = "fuzz"
 version = "0.1.0"
 dependencies = [
  "console-ports",
- "design",
  "file-ports",
  "invariants",
+ "lint",
  "newtype",
  "pipeline",
  "proptest",
@@ -643,6 +642,28 @@ checksum = "133c182a6a2c87864fe97778797e46c7e999672690dc9fa3ee8e241aa4a9c13f"
 dependencies = [
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "lint"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "design",
+ "digest-ports",
+ "dispatch-ports",
+ "file-ports",
+ "invariants",
+ "json-ports",
+ "newtype",
+ "sqlite-ports",
+ "store-ports",
+ "syntax",
+ "tempfile",
+ "test-failure",
+ "thiserror",
+ "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
@@ -1083,9 +1104,9 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
- "design",
  "file-ports",
  "invariants",
+ "lint",
  "pipeline",
  "proc-macro2",
  "quote",

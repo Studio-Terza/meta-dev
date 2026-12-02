@@ -4,8 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use design::{Lint, Root, Verdict};
 use file_ports::{Disk, Files};
+use lint::{Lint, Root, Verdict};
 use test_failure::{Failed, Passed};
 
 const FIXTURES: &str = "tests/.fixtures";

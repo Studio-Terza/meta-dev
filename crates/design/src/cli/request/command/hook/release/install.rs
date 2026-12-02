@@ -89,7 +89,7 @@ pub(super) struct Hooking<'ground, F: Files, S: Store> {
 }
 
 impl Installing {
-    const PACKAGE: &'static str = "crates/design";
+    const PACKAGE: &'static str = "crates/lint";
     const CHECKOUT: &'static str = "install-";
 
     pub(super) fn begun<F: Files, S: Store>(
