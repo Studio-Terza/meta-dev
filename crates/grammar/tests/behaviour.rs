@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
-use grammar::bound::Bound;
+use grammar::bound::{Bound, Envelope};
 use grammar::detail::{Cited, Spec};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
@@ -23,6 +23,7 @@ struct Texts {
     specs: Vec<String>,
     spans: Vec<String>,
     bounds: Vec<String>,
+    envelopes: Vec<String>,
     spec_lines: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
@@ -56,6 +57,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             format!("{each:?}")
         }))
         .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
+        .chain(Lexed("envelope", &texts.envelopes).shown(|text| format!("{:?}", Envelope::read(text))))
         .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
         .chain(Lexed("spec line", &texts.spec_lines).shown(|text| {
             let cited =

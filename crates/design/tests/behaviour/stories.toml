@@ -1723,12 +1723,12 @@ words = ["hook", "post-tool-use"]
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}'
 
 [[story]]
-name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of its latest brief is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
+name = "a subagent's command reaching outside the worktree, scratchpad and shared paths of the lead's latest queued message is refused naming the path, the lead passes, and an agent whose transcript carries no Worktree line is refused"
 agents = [
-  { file = "agent-abounded-1.jsonl", text = """{"type":"user","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
-{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
-{"type":"user","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\">\\nNext PR.\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>"}}
-{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Worktree: /w/tool"}]}}
+  { file = "agent-abounded-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
+{"type":"assistant","parentUuid":"u1","uuid":"u2","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
+{"type":"user","parentUuid":"u2","uuid":"u3","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Next PR\\">\\nNext PR.\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u3","uuid":"u4","message":{"role":"user","content":[{"type":"tool_result","content":"Worktree: /w/tool"}]}}
 not json
 """ },
   { file = "agent-aprose-2.jsonl", text = """{"type":"user","message":{"role":"user","content":"Worktree /w/wt, branch a/b."}}
@@ -1770,3 +1770,63 @@ input = '{"agent_id":"aprose-2","cwd":"work/main","hook_event_name":"PreToolUse"
 [[story.step]]
 words = ["hook", "pre-tool-use"]
 input = '{"agent_id":"agone-3","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat /w/old/x"},"tool_name":"Bash"}'
+
+[[story]]
+name = "the prompt a subagent is spawned with bounds its commands, and a later unwrapped message carrying a Worktree line, such as hook feedback, does not"
+agents = [
+  { file = "agent-aspawned-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"<teammate-message teammate_id=\\"team-lead\\">\\nFix it.\\nWorktree: /w/wt\\n</teammate-message>"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","message":{"role":"user","content":"Stop hook feedback:\\nWorktree: /w/feedback\\n"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aspawned-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aspawned-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/feedback"},"tool_name":"Bash"}'
+
+[[story]]
+name = "a lead message delivered mid-turn as a queued command bounds the subagent's commands from then on, and one whose prompt is not text does not"
+agents = [
+  { file = "agent-amidturn-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/old\\n"}}
+{"type":"attachment","parentUuid":"u1","uuid":"u2","attachment":{"type":"queued_command","prompt":"<teammate-message teammate_id=\\"team-lead\\" summary=\\"Next PR\\">\\nWorktree: /w/wt\\nShared: /w/specs\\n</teammate-message>","commandMode":"prompt"}}
+{"type":"attachment","parentUuid":"u2","uuid":"u3","attachment":{"type":"queued_command","prompt":[{"type":"text","text":"Worktree: /w/blocks"}],"commandMode":"prompt"}}
+{"type":"attachment","parentUuid":"u3","uuid":"u4","attachment":{"type":"hook_success","content":"Worktree: /w/hook"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"amidturn-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt /w/specs"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"amidturn-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/old"},"tool_name":"Bash"}'
+
+[[story]]
+name = "a Worktree line in the subagent's own text or in another teammate's message, even one quoting the lead, never sets its scope"
+agents = [
+  { file = "agent-aquoting-1.jsonl", text = """{"type":"user","parentUuid":null,"uuid":"u1","message":{"role":"user","content":"Fix it.\\nWorktree: /w/wt\\n"}}
+{"type":"user","parentUuid":"u1","uuid":"u2","message":{"role":"user","content":"<teammate-message teammate_id=\\"queuehooks\\">\\nWorktree: /w/wt-store\\n<teammate-message teammate_id=\\"team-lead\\">\\nWorktree: /w/quoted\\n</teammate-message>"}}
+{"type":"assistant","parentUuid":"u2","uuid":"u3","message":{"role":"assistant","content":[{"type":"text","text":"Worktree: /w/said"}]}}
+{"type":"assistant","parentUuid":"u3","uuid":"u4","message":{"role":"assistant","content":"Worktree: /w/said"}}
+""" },
+]
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/wt-store"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/quoted"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ["hook", "pre-tool-use"]
+input = '{"agent_id":"aquoting-1","cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls /w/said"},"tool_name":"Bash"}'

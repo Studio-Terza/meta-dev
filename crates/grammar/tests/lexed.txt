@@ -21,6 +21,15 @@ bound "Worktree /w/wt-store, branch b": None
 bound "Worktree: w/rel": None
 bound "Shared: /a\n/b": None
 bound "": None
+envelope "<teammate-message teammate_id=\"team-lead\" summary=\"Fix D13\">": Some(Opens("team-lead"))
+envelope "<teammate-message teammate_id=\"queuehooks\">": Some(Opens("queuehooks"))
+envelope "<teammate-message teammate_id=\"\">": Some(Opens(""))
+envelope "</teammate-message>": Some(Closes)
+envelope "<teammate-message teammate_id=\"team-lead\"> Worktree: /w/x": None
+envelope "<teammate-message teammate_id=\"team-lead\">\\n</teammate-message>": None
+envelope "<teammate-message>": None
+envelope "said <teammate-message teammate_id=\"team-lead\">": None
+envelope "": None
 span "90s": Some(90)
 span "45m": Some(2700)
 span "2h": Some(7200)
