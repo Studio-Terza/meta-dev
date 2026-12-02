@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use design_messages::{AgentId, CheckName, CommitSha, FailedBefore, Failing, Reported};
 use dispatch_ports::Ran;
 use file_ports::Files;
+use git_ports::{Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use grammar::Grammar;
-use grammar::git::Worktrees;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
@@ -24,10 +24,11 @@ pub use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{BranchName, Cause as Escalation, Item, Local, Target};
 use crate::{HookEvent, Outcome};
+pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
-pub use boundary::{Branch, Finishing};
+use gh_ports::Merge;
 pub use hub::Hub;
-use hub::{Merge, Verdict};
+use hub::Verdict;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -113,7 +114,6 @@ impl Hook for Finishing {
 }
 
 impl<F: Files, S: Store> Desk<'_, '_, F, S> {
-    const GIT: &'static str = "git";
     const QUICK: Timeout = Timeout::new(60);
 
     fn reported(&self, report: &Report, checkout: &Path, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {
@@ -139,9 +139,9 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let tip = hub.tip(tape, at)?;
         match tip.head().filter(|held| *held == at.head()) {
             Some(head) => {
-                let ran = Self::git(tape, &["worktree", "list", "--porcelain"], checkout)?;
-                let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(UnreadStep::Worktrees))?;
-                let listed = Worktrees::from(printed.as_ref());
+                let answered = tape.spoke(&WorktreeList, checkout, Self::QUICK)?;
+                let listing = answered.map_err(|_unrun| Cut::Failed(UnreadStep::Worktrees))?;
+                let listed = Listing::worktrees(&listing);
                 let found = listed
                     .listed()
                     .iter()
@@ -160,22 +160,17 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         tape: &Tape<'_>,
     ) -> Result<Option<Unsettled>, Cut<UnreadStep>> {
         let shown = self.ground.rendered(worktree.as_ref()).to_path_buf();
-        let merging = Self::git(tape, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], worktree.as_ref())?;
+        let merging = tape.spoke(&MergeHead, worktree.as_ref(), Self::QUICK)?;
         if merging.as_ref().and_then(Ran::succeeded).is_some() {
             Ok(Some(Unsettled::Merging(shown)))
         } else {
-            let status = Self::git(tape, &["status", "--short"], worktree.as_ref())?;
-            let printed = status.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(UnreadStep::Status))?;
-            let changed: Vec<String> = Lines::from(printed.as_ref()).into_iter().collect();
-            Ok(match changed.first() {
-                Some(_first) => Some(Unsettled::Dirty(shown, changed)),
+            let status = tape.spoke(&StatusShort, worktree.as_ref(), Self::QUICK)?;
+            let read = status.map_err(|_unrun| Cut::Failed(UnreadStep::Status))?;
+            Ok(match Changes::dirty(read) {
+                Some(dirty) => Some(Unsettled::Dirty(shown, dirty)),
                 None => (worktree.head() != Some(head)).then(|| Unsettled::Unpushed(shown, worktree.head())),
             })
         }
-    }
-
-    fn git(tape: &Tape<'_>, arguments: &[&str], directory: &Path) -> Result<Option<Ran>, Asked> {
-        tape.spoke(Self::GIT, arguments, directory, Self::QUICK)
     }
 
     fn landed(&self, at: &At, hub: Hub<'_>, tape: &Tape<'_>) -> Result<Reply<'static>, Failure> {

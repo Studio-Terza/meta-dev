@@ -6,9 +6,11 @@ use std::ops::Not;
 use std::path::{Path, PathBuf};
 
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
-use dispatch_ports::Ran;
+use dispatch_ports::Unanswered;
 use file_ports::{Bytes, Files, Kind};
+use gh_ports::Listed;
 use grammar::lines::Lines;
+use id_ports::{Uid, Unidentified, UserId};
 use json_ports::{Fields, Json};
 use newtype::{Enumerated, Newtype, Ours, Serialize};
 use store_ports::Store;
@@ -23,7 +25,7 @@ use super::reply::{Hook, Reply};
 use super::subagent::Hub;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Kept, Landed, Local, Named, Queue, Rooted};
+use crate::cli::request::{Detail, Kept, Local, Named, Queue, Rooted};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use harness::Stopped;
@@ -92,7 +94,7 @@ pub struct Observed<'ground, 'run, F: Files, S: Store> {
 #[derive(Debug)]
 struct Queued<'shown, 'ground, 'run, F: Files, S: Store> {
     queue: &'shown Queue,
-    landed: &'shown [Landed],
+    landed: &'shown [Listed],
     naming: &'shown Naming<'ground, 'run, F, S>,
 }
 
@@ -128,7 +130,6 @@ impl Settings {
     const HOOKS: &'static str = "hooks";
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
-    const IDENTITY: &'static str = "id";
     const QUICK: Timeout = Timeout::new(60);
 
     pub fn installed<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<Uttered, Failure> {
@@ -169,11 +170,9 @@ impl Settings {
 
     fn harness<F: Files, S: Store>(ground: &Ground<'_, F, S>, tape: &Tape<'_>) -> Result<PathBuf, Failure> {
         let identified = || {
-            let ran = tape.spoke(Self::IDENTITY, &["-u"], ground.workspace(), Self::QUICK)?;
-            let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Failure::Unidentified)?;
-            let first = Lines::from(printed.as_ref()).into_iter().next();
-            let user: u32 =
-                first.and_then(|line| line.parse().ignoring(Ignored::Unidentified)).ok_or(Failure::Unidentified)?;
+            let answered: Result<Uid, Unanswered<Unidentified>> =
+                tape.spoke(&UserId, ground.workspace(), Self::QUICK)?;
+            let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified)?;
             Ok(Path::new(Self::TEMPORARY).join(format!("{}{user}", Self::HARNESS)))
         };
         ground.harness().map_or_else(identified, |configured| Ok(ground.rendered(configured).to_path_buf()))
