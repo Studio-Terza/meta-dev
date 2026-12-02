@@ -99,7 +99,7 @@ impl Landed {
     }
 
     pub fn found(&self, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
-        checkouts.into_iter().find(|checkout| checkout.branch.as_ref() == Some(&self.branch))
+        checkouts.into_iter().find_map(|checkout| checkout.on(&self.branch))
     }
 
     pub fn pushed<'checkout>(&self, checkout: &'checkout Checkout) -> Option<&'checkout Checkout> {
@@ -114,6 +114,14 @@ impl Checkout {
             head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
             branch: listed.branch().map(Branch::from),
         }
+    }
+
+    pub fn on(self, branch: &Branch) -> Option<Checkout> {
+        (self.branch.as_ref() == Some(branch)).then_some(self)
+    }
+
+    pub fn head(&self) -> Option<CommitSha> {
+        self.head
     }
 }
 

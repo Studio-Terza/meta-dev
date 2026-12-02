@@ -22,8 +22,8 @@ use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Held, Item, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
-pub use boundary::Used;
-use boundary::{Checkout, Landed, State};
+pub use boundary::{Checkout, Used};
+use boundary::{Landed, State};
 use install::{Installed, Installing, Unmade};
 
 #[derive(Debug)]

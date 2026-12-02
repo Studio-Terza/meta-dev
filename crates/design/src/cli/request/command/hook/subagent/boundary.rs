@@ -151,6 +151,21 @@ impl Report {
             Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
         }
     }
+
+    pub fn at(&self) -> &At {
+        match self {
+            Report::Done(at) | Report::Blocked(at, _) => at,
+        }
+    }
+}
+
+impl At {
+    pub fn head(&self) -> CommitSha {
+        match self {
+            At::Pull(pushed) => pushed.head(),
+            At::Branch(branched) => branched.head(),
+        }
+    }
 }
 
 impl Pushed {

@@ -10,7 +10,7 @@ use json_ports::{Decode, Json};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::crew::{Asked, Cut, Tape};
-use super::boundary::{Branch, Branched, Compared, FailedJob, First, JobId, Opened, Pushed};
+use super::boundary::{At, Branch, Branched, Compared, FailedJob, First, JobId, Opened, Pushed};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Detail, Landed, UnreadStep};
 
@@ -27,8 +27,16 @@ pub enum Verdict {
 
 #[derive(Debug, serde::Deserialize)]
 struct Head {
+    #[serde(rename = "headRefName")]
+    branch: Branch,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
+}
+
+#[derive(Debug)]
+pub struct Tip {
+    branch: Branch,
+    head: Option<CommitSha>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -129,12 +137,6 @@ enum Conclusion {
     Unfinished,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unopened {
-    Unpushed(Option<CommitSha>),
-    Unread(UnreadStep),
-}
-
 #[derive(Clone, Copy, Debug)]
 struct Body<'spec>(&'spec Detail);
 
@@ -211,11 +213,9 @@ impl<'hook> Hub<'hook> {
         Ok(Cut::settled(self.read(tape, &asked, UnreadStep::Landed))?.ignoring(Ignored::Undrained))
     }
 
-    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<Unopened>> {
-        let held = self.remote(tape, branched.branch())?;
-        held.filter(|pushed| *pushed == branched.head()).ok_or(Cut::Failed(Unopened::Unpushed(held)))?;
+    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<UnreadStep>> {
         let first = self.first(tape, branched.head())?;
-        first.spec().cloned().ok_or(Cut::Failed(Unopened::Unread(UnreadStep::Spec)))
+        first.spec().cloned().ok_or(Cut::Failed(UnreadStep::Spec))
     }
 
     pub fn opened(
@@ -224,32 +224,41 @@ impl<'hook> Hub<'hook> {
         branched: &Branched,
         spec: &Detail,
         title: &str,
-    ) -> Result<Pushed, Cut<Unopened>> {
+    ) -> Result<Pushed, Cut<UnreadStep>> {
         let branch = branched.branch().to_string();
         let body = Body(spec).to_string();
-        let unopened = Unopened::Unread(UnreadStep::Open);
+        let unopened = UnreadStep::Open;
         let asked = ["pr", "create", "--head", &branch, "--base", Self::BASE, "--title", title, "--body", &body];
         self.ran(tape, &asked, Self::QUICK)?.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(unopened))?;
         let opened: Opened = self.read(tape, &["pr", "view", &branch, "--json", "number"], unopened)?;
         Ok(Pushed::new(opened.pull(), branched.head()))
     }
 
-    fn remote(&self, tape: &Tape<'_>, branch: &Branch) -> Result<Option<CommitSha>, Cut<Unopened>> {
+    fn remote(&self, tape: &Tape<'_>, branch: &Branch) -> Result<Option<CommitSha>, Cut<UnreadStep>> {
         let reference = format!("ref=refs/heads/{branch}");
         let query = format!("query={}", Self::REMOTE);
         let asked = [Self::API, "graphql", "-F", Self::OWNER, "-F", Self::NAME, "-f", &reference, "-f", &query];
-        let found: Found = self.read(tape, &asked, Unopened::Unread(UnreadStep::Remote))?;
+        let found: Found = self.read(tape, &asked, UnreadStep::Remote)?;
         Ok(found.data.repository.reference.map(|targeted| targeted.target.oid))
     }
 
-    fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<Unopened>> {
+    fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
         let compare = format!("{}/compare/{}...{head}", Self::REPOSITORY, Self::BASE);
-        let unread = Unopened::Unread(UnreadStep::Commits);
+        let unread = UnreadStep::Commits;
         self.read::<Compared, _>(tape, &[Self::API, &compare], unread)?.first().ok_or(Cut::Failed(unread))
     }
 
-    pub fn head(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<CommitSha, Cut<UnreadStep>> {
-        self.viewed::<Head, _>(tape, pull, "headRefOid", UnreadStep::Head).map(|read| read.head)
+    pub fn tip(&self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
+        match at {
+            At::Pull(pushed) => {
+                let fields = "headRefName,headRefOid";
+                let viewed = self.viewed::<Head, _>(tape, pushed.pull(), fields, UnreadStep::Head)?;
+                Ok(Tip { branch: viewed.branch, head: Some(viewed.head) })
+            }
+            At::Branch(branched) => {
+                Ok(Tip { branch: branched.branch().clone(), head: self.remote(tape, branched.branch())? })
+            }
+        }
     }
 
     pub fn mergeable(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Merge, Cut<UnreadStep>> {
@@ -412,9 +421,13 @@ impl From<String> for Link {
     }
 }
 
-impl From<UnreadStep> for Unopened {
-    fn from(step: UnreadStep) -> Unopened {
-        Unopened::Unread(step)
+impl Tip {
+    pub fn branch(&self) -> &Branch {
+        &self.branch
+    }
+
+    pub fn head(&self) -> Option<CommitSha> {
+        self.head
     }
 }
 
