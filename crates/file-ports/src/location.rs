@@ -1,9 +1,8 @@
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
-use std::fmt;
 use std::path::{self, Component, Path, PathBuf};
 
-#[derive(serde::Deserialize, serde::Serialize, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
 pub struct Location(PathBuf);
 
@@ -163,12 +162,6 @@ impl AsRef<OsStr> for Part<'_> {
 impl<Piece: AsRef<OsStr>> FromIterator<Piece> for Location {
     fn from_iter<I: IntoIterator<Item = Piece>>(pieces: I) -> Location {
         Location(pieces.into_iter().map(|piece| PathBuf::from(piece.as_ref())).collect())
-    }
-}
-
-impl fmt::Debug for Location {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&self.0, formatter)
     }
 }
 
