@@ -1,5 +1,13 @@
 use std::time::SystemTime;
 
+use crate::Bytes;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trailing {
+    pub bytes: Bytes,
+    pub stamps: Stamps,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stamp {
     Born,

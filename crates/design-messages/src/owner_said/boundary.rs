@@ -3,7 +3,7 @@ use std::fmt;
 
 use invariants::Ignoring;
 use port_core::Op;
-use store_ports::{Columns, Execute, Query, StoreFailure};
+use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
 
 use crate::boundary::ignored::Ignored;
@@ -53,7 +53,7 @@ pub struct Unabridged<'said>(&'said Said);
 impl Query for OwnerHistory {
     type Rows = Vec<Said>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Vec<Said>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Said>, StoreFailure> {
         SaidRow::owned(statements)
     }
 }
@@ -88,7 +88,7 @@ impl SaidRow {
     fn last_in(
         session: &SessionId,
         author: Authorship,
-        statements: &mut impl Execute,
+        statements: &mut impl Fetches,
     ) -> Result<Vec<SaidRow>, StoreFailure> {
         statements.rows(store_ports::query!(
             SaidRow,
@@ -113,13 +113,13 @@ LIMIT
         ))
     }
 
-    fn owned(statements: &mut impl Execute) -> Result<Vec<Said>, StoreFailure> {
+    fn owned(statements: &mut impl Fetches) -> Result<Vec<Said>, StoreFailure> {
         let ordered: BTreeMap<(Instant, Uuid), SaidRow> =
             SaidRow::all(statements)?.into_iter().map(|row| ((row.at.clone(), row.uuid.clone()), row)).collect();
         Ok(ordered.into_values().fold(Exchanges::default(), Exchanges::heard).owned)
     }
 
-    fn all(statements: &mut impl Execute) -> Result<Vec<SaidRow>, StoreFailure> {
+    fn all(statements: &mut impl Fetches) -> Result<Vec<SaidRow>, StoreFailure> {
         statements.rows(store_ports::query!(
             SaidRow,
             r#"
@@ -144,7 +144,7 @@ impl<'said> From<&'said Said> for Unabridged<'said> {
 impl Query for LastSaid {
     type Rows = Option<Body>;
 
-    fn rows(self, statements: &mut impl Execute) -> Result<Option<Body>, StoreFailure> {
+    fn rows(self, statements: &mut impl Fetches) -> Result<Option<Body>, StoreFailure> {
         let rows = SaidRow::last_in(&self.0, Authorship::Lead, statements)?;
         Ok(rows.into_iter().next().map(|row| Said::from(row).body))
     }

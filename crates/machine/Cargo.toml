@@ -18,9 +18,17 @@ file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
+port-core = { path = "../port-core" }
 serde.workspace = true
+store-ports = { path = "../store-ports" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
+
+[dev-dependencies]
+design-messages = { path = "../design-messages" }
+gh-ports = { path = "../gh-ports" }
+sqlite-ports = { path = "../sqlite-ports" }
+test-failure = { path = "../test-failure" }
 
 [lints]
 workspace = true

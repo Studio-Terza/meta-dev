@@ -10,7 +10,6 @@ mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
-use store_ports::Opens;
 
 use super::failure::Failure;
 use command::Command;
@@ -20,7 +19,8 @@ pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
 pub(crate) use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, Target, UnreadStep,
+    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
+    UnreadStep,
 };
 pub use typed::{Typed, Unread};
 pub use words::{Line, ShellLine, Title};
@@ -55,10 +55,6 @@ impl Request {
 
     pub fn located(&self, variables: &Variables) -> Result<Located, Failure> {
         Projects::located(variables, self.workspace.as_ref(), self.harness.as_ref())
-    }
-
-    pub fn opened<O: Opens>(&self, located: &Located, opens: &O) -> O::Store {
-        self.command.opened(located.kept(Kept::Store), opens)
     }
 
     pub fn command(&self) -> Command {

@@ -1,7 +1,7 @@
 pub(crate) mod ignored;
 
 use newtype::Wrapping;
-use store_ports::{Columns, Execute, Prepared, StoreFailure};
+use store_ports::{Columns, Fetches, Prepared, StoreFailure};
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
 
 #[derive(Debug)]
@@ -58,7 +58,7 @@ impl CursorRow {
         CursorRow { session: session.clone(), read_to: cursor.into_inner() }
     }
 
-    pub(crate) fn all(statements: &mut impl Execute) -> Result<Vec<CursorRow>, StoreFailure> {
+    pub(crate) fn all(statements: &mut impl Fetches) -> Result<Vec<CursorRow>, StoreFailure> {
         statements.rows(store_ports::query!(
             CursorRow,
             r#"

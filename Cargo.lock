@@ -239,11 +239,9 @@ dependencies = [
  "port-core",
  "proptest",
  "serde",
- "serde_json",
  "sqlite-ports",
  "store-ports",
  "strum",
- "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -671,11 +669,9 @@ dependencies = [
  "sqlite-ports",
  "store-ports",
  "syntax",
- "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
- "transcript-ports",
 ]
 
 [[package]]
@@ -728,12 +724,18 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
+ "design-messages",
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
  "invariants",
  "newtype",
  "pipeline",
+ "port-core",
  "serde",
+ "sqlite-ports",
+ "store-ports",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]
