@@ -31,12 +31,12 @@ impl Files for Disk {
 
     fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure> {
         let filed = Filed::holding(path, &bytes);
-        fs::write(path, bytes)?;
+        fs::write(path, bytes.read())?;
         Ok(filed)
     }
 
     fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.as_ref())?;
+        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.read())?;
         Ok(Filed::holding(path, bytes))
     }
 

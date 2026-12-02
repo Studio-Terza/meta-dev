@@ -5,7 +5,7 @@ mod wait;
 
 use super::place::Place;
 
-use console_ports::{Environment, Heard, Shown};
+use console_ports::{Argument, Environment, Heard, Shown};
 use file_ports::Files;
 use grammar::Grammar;
 use grammar::span::Span;
@@ -39,19 +39,19 @@ impl Command {
     const UNTIL: &'static str = "--until";
     const FOR: &'static str = "--for";
 
-    pub fn spoken(words: &[&str]) -> Result<Command, Failure> {
+    pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
         match words {
-            [Self::INGEST] => Ok(Command::Ingest(Persistence::File)),
-            [Self::INGEST, Self::DRY_RUN] => Ok(Command::Ingest(Persistence::DryRun)),
-            [Self::HOOK, Self::INSTALL] => Ok(Command::Hook(Hooked::Install)),
-            [Self::WAIT, Self::UNTIL, at] => {
-                Wall::read(at).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
+            [verb] if verb == Self::INGEST => Ok(Command::Ingest(Persistence::File)),
+            [verb, flag] if verb == Self::INGEST && flag == Self::DRY_RUN => Ok(Command::Ingest(Persistence::DryRun)),
+            [verb, flag] if verb == Self::HOOK && flag == Self::INSTALL => Ok(Command::Hook(Hooked::Install)),
+            [verb, flag, at] if verb == Self::WAIT && flag == Self::UNTIL => {
+                at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [Self::WAIT, Self::FOR, span] => {
-                let timeout = Span::read(span).map(|read| Timeout::new(read.seconds()));
+            [verb, flag, span] if verb == Self::WAIT && flag == Self::FOR => {
+                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
-            [Self::HOOK, event] => Hooked::named(event).map(Command::Hook),
+            [verb, event] if verb == Self::HOOK => Hooked::named(event).map(Command::Hook),
             _ => Err(Failure::Usage),
         }
     }
@@ -87,10 +87,10 @@ impl Command {
 }
 
 impl Hooked {
-    fn named(event: &str) -> Result<Hooked, Failure> {
+    fn named(event: &Argument) -> Result<Hooked, Failure> {
         HookEvent::VARIANTS
             .iter()
-            .find(|known| <&str>::from(**known) == event)
+            .find(|known| event == <&str>::from(**known))
             .map(|known| Hooked::On(*known))
             .ok_or(Failure::Usage)
     }

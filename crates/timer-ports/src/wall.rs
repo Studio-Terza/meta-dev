@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use invariants::Ignoring;
-use newtype::{Arbitrary, Newtype};
+use newtype::{Arbitrary, Deserialize, Newtype};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
@@ -14,7 +14,7 @@ pub struct Wall(i64);
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pause(u32);
 
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

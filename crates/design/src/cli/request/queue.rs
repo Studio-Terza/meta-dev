@@ -9,9 +9,10 @@ use gh_ports::{Listed, PullState};
 use grammar::Grammar;
 use grammar::detail::Cited;
 use grammar::spec_line::SpecLine;
-use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
 
 use super::place::Given;
+use super::words::Line;
 
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 pub struct Queue {
@@ -108,7 +109,7 @@ pub struct Detail {
     detail: DetailNumber,
 }
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct Project(String);
 
@@ -177,9 +178,9 @@ pub struct MessageRef(String);
 pub struct Unreferenced;
 
 pub trait Named {
-    fn spec(&self, cited: &Detail) -> Option<String>;
+    fn spec(&self, cited: &Detail) -> Option<Line>;
 
-    fn owner(&self, message: &str) -> Option<String>;
+    fn owner(&self, message: &MessageRef) -> Option<Line>;
 }
 
 #[derive(Debug)]
@@ -279,9 +280,9 @@ impl Closed {
 }
 
 impl<N: Named> Shown<'_, N> {
-    fn titled(landed: &[Listed], pull: PullNumber) -> String {
+    fn titled(landed: &[Listed], pull: PullNumber) -> Line {
         let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
-        format!("#{pull}{}", title.unwrap_or_default())
+        Line::new(format!("#{pull}{}", title.unwrap_or_default()))
     }
 }
 
@@ -330,12 +331,12 @@ impl Checked for Project {
 }
 
 impl Detail {
-    pub fn project(&self) -> &str {
-        &self.project.0
+    pub fn project(&self) -> &Project {
+        &self.project
     }
 
-    pub fn detail(&self) -> NonZeroU32 {
-        self.detail.0
+    pub fn detail(&self) -> DetailNumber {
+        self.detail
     }
 }
 
@@ -377,7 +378,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
         let Shown { item, landed, named } = self;
         match item {
             Item::Spec(cited) => {
-                let line = named.spec(cited).unwrap_or_else(|| cited.to_string());
+                let line = named.spec(cited).unwrap_or_else(|| Line::new(cited.to_string()));
                 write!(formatter, "- {cited} {line} (closes when its pull request merges)")
             }
             Item::Pull(pull) => {
@@ -403,7 +404,7 @@ impl<N: Named> fmt::Display for Shown<'_, N> {
                 Self::titled(landed, *merged)
             ),
             Item::Ruling(Ruling { asked, .. }) => {
-                let said = named.owner(&asked.0).map_or_else(String::new, |text| format!(": \"{text}\""));
+                let said = named.owner(asked).map_or_else(String::new, |text| format!(": \"{text}\""));
                 write!(
                     formatter,
                     "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)",

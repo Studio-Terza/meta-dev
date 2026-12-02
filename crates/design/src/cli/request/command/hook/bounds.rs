@@ -70,7 +70,7 @@ impl Bounds {
 
 impl Briefed {
     pub fn told(body: &Body) -> Option<Briefed> {
-        let lines = Lines::from(AsRef::<str>::as_ref(body));
+        let lines = Lines::from(body.read());
         let briefed = lines.into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(&line) {
             Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(PathBuf::from(path))), ..briefed },
             Some(Bound::Shared(path)) => {

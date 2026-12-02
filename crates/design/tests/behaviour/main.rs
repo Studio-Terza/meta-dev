@@ -168,7 +168,7 @@ impl Home {
         let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
         let answer = console_ports::Answer::reported(ended.as_ref()).showing(&shown);
         let complaint: &Complaint = answer.as_ref();
-        format!("{shown}{ended:?} {:?} {:?}\n{calls}", answer.code(), AsRef::<str>::as_ref(complaint))
+        format!("{shown}{ended:?} {:?} {:?}\n{calls}", answer.code(), complaint.read())
     }
 
     fn call(&self, start: Wall, asked: &Asked) -> String {
@@ -314,7 +314,7 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
     Passed::all([
         Passed::equal(
-            &settings.contains(Shown::said(format_args!("--harness \\\"/private/tmp/claude-{user}\\\"")).as_ref()),
+            &settings.contains(Shown::said(format_args!("--harness \\\"/private/tmp/claude-{user}\\\"")).read()),
             &true,
         ),
         Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),

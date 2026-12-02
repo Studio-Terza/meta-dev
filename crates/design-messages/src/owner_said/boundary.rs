@@ -153,8 +153,8 @@ impl Query for LastSaid {
 impl Said {
     #[must_use]
     pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.as_ref();
-        let excerpt: &str = quote.as_ref();
+        let body: &str = self.body.read();
+        let excerpt: &str = quote.read();
         (self.uuid == *uuid)
             .then_some(excerpt)
             .and_then(|text| text.chars().next())

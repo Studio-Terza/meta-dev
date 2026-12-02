@@ -23,6 +23,7 @@ use crate::cli::request::{Given, Held, Item, Place, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
+use console_ports::Shown;
 use install::{Installed, Installing, Unmade};
 use newtype::Wrapping;
 
@@ -87,7 +88,7 @@ impl Hook for Used {
                 Ok(match reread {
                     Some((typed, Err(read))) => {
                         let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
-                        Reply::Block { reason: misread.to_string() }
+                        Reply::Block { reason: Shown::said(misread) }
                     }
                     Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
                 })
@@ -137,10 +138,10 @@ impl Used {
         Ok(match (recorded, woken) {
             (Err(failure), _woken) => {
                 let unqueued = escalated.into_iter().fold(Queue::default(), Queue::with);
-                Reply::Block { reason: Unrecorded { pull, unqueued, failure }.to_string() }
+                Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) }
             }
             (Ok(()), Some(agent)) => {
-                Reply::Context { told: Woken { pull, agent }.to_string(), outcome: landing.outcome() }
+                Reply::Context { told: Shown::said(Woken { pull, agent }), outcome: landing.outcome() }
             }
             (Ok(()), None) => Reply::Pass(landing.outcome()),
         })

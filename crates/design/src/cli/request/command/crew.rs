@@ -1,12 +1,13 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
-use console_ports::Console;
+use console_ports::{Console, Shown};
 use dispatch_ports::{Call, Command, Complained, Printed, Ran, Shell};
 use invariants::Ignoring;
 use pipeline::Measure;
 use timer_ports::{Clock, Deadline, Elapsed, Pause, Timeout, Wall};
 
+use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use newtype::Wrapping;
@@ -22,7 +23,7 @@ pub struct Crew<'ports, C: Clock, G: Shell, T: Console> {
 pub enum Asked {
     Ran(Vec<Call>),
     Paused(Pause),
-    Said(String),
+    Said(Shown),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -34,12 +35,12 @@ pub struct Answer {
 
 #[derive(Debug, serde::Deserialize)]
 enum Recorded {
-    Succeeded(String),
-    Failed(String),
-    Refused(String),
+    Succeeded(Printed),
+    Failed(Printed),
+    Refused(Complained),
     Overdue,
     Unrun,
-    Paused(u64),
+    Paused(Pause),
     Said,
 }
 
@@ -48,7 +49,7 @@ pub struct Tape<'heard> {
     start: Wall,
     scratch: Place,
     heard: &'heard [Answer],
-    read: Cell<usize>,
+    read: Cell<Count>,
     asked: RefCell<Vec<Asked>>,
 }
 
@@ -76,7 +77,7 @@ impl<'ports, C: Clock, G: Shell, T: Console> Crew<'ports, C, G, T> {
             ),
             Asked::Paused(pause) => (self.clock.paused(*pause), Vec::new()),
             Asked::Said(line) => {
-                let _said = self.console.said(line).ignoring(Ignored::Unsaid);
+                let _said = self.console.said(line.read()).ignoring(Ignored::Unsaid);
                 (self.clock.now(), Vec::new())
             }
         };
@@ -86,7 +87,7 @@ impl<'ports, C: Clock, G: Shell, T: Console> Crew<'ports, C, G, T> {
 
 impl<'heard> Tape<'heard> {
     pub fn new(start: Wall, scratch: Place, heard: &'heard [Answer]) -> Tape<'heard> {
-        Tape { start, scratch, heard, read: Cell::default(), asked: RefCell::default() }
+        Tape { start, scratch, heard, read: Cell::new(Count::new(0)), asked: RefCell::default() }
     }
 
     fn elapsed(start: Wall, heard: &[Answer]) -> Wall {
@@ -94,7 +95,7 @@ impl<'heard> Tape<'heard> {
     }
 
     pub fn now(&self) -> Wall {
-        Tape::elapsed(self.start, self.heard.get(..self.read.get()).unwrap_or_default())
+        Tape::elapsed(self.start, self.heard.get(..self.read.get().into_inner()).unwrap_or_default())
     }
 
     pub fn scratch(&self) -> &Place {
@@ -108,8 +109,8 @@ impl<'heard> Tape<'heard> {
     fn heard(&self, asked: Asked) -> Result<&Answer, Asked> {
         self.asked.borrow_mut().push(asked.clone());
         let at = self.read.get();
-        let heard = self.heard.get(at).ok_or(asked)?;
-        self.read.set(at + 1);
+        let heard = self.heard.get(at.into_inner()).ok_or(asked)?;
+        self.read.set(at.joined(Count::new(1)));
         Ok(heard)
     }
 
@@ -144,7 +145,7 @@ impl<'heard> Tape<'heard> {
         Ok(self.now())
     }
 
-    pub fn said(&self, line: String) -> Result<Wall, Asked> {
+    pub fn said(&self, line: Shown) -> Result<Wall, Asked> {
         self.heard(Asked::Said(line))?;
         Ok(self.now())
     }
@@ -170,12 +171,12 @@ impl From<Recorded> for Answer {
     fn from(recorded: Recorded) -> Answer {
         let ran = |ran: Option<Ran>| Answer { took: Elapsed::default(), ran: vec![ran] };
         match recorded {
-            Recorded::Succeeded(printed) => ran(Some(Ran::Succeeded(Printed::new(printed)))),
-            Recorded::Failed(printed) => ran(Some(Ran::Failed(Printed::new(printed), Complained::default()))),
-            Recorded::Refused(complained) => ran(Some(Ran::Failed(Printed::default(), Complained::new(complained)))),
+            Recorded::Succeeded(printed) => ran(Some(Ran::Succeeded(printed))),
+            Recorded::Failed(printed) => ran(Some(Ran::Failed(printed, Complained::default()))),
+            Recorded::Refused(complained) => ran(Some(Ran::Failed(Printed::default(), complained))),
             Recorded::Overdue => ran(Some(Ran::Overdue)),
             Recorded::Unrun => ran(None),
-            Recorded::Paused(seconds) => Answer { took: Elapsed::from(Duration::from_secs(seconds)), ran: Vec::new() },
+            Recorded::Paused(pause) => Answer { took: Elapsed::from(Duration::from(pause)), ran: Vec::new() },
             Recorded::Said => Answer { took: Elapsed::default(), ran: Vec::new() },
         }
     }

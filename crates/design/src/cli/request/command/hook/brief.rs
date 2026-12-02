@@ -44,7 +44,7 @@ impl Brief {
             let history = store.read(OwnerHistory).ignoring(Ignored::Unanswered);
             let answers = history.map(|said| Answers::searched(tape, body, Moment::Briefing, &said)).transpose()?;
             answers.flatten().map_or_else(passed, |found| {
-                let said = self.said.telling(format!("{body}\n\n{found}"));
+                let said = self.said.telling(Briefing::new(format!("{body}\n\n{found}")));
                 Ok(Reply::Rewrite { input: Told::new(said, &self.rest) })
             })
         })
@@ -65,10 +65,10 @@ impl Said {
         }
     }
 
-    fn telling(&self, text: String) -> Telling {
+    fn telling(&self, briefing: Briefing) -> Telling {
         match self {
-            Said::Prompt(_) => Telling::Prompt(Briefing::new(text)),
-            Said::Message(_) => Telling::Message(Briefing::new(text)),
+            Said::Prompt(_) => Telling::Prompt(briefing),
+            Said::Message(_) => Telling::Message(briefing),
         }
     }
 }

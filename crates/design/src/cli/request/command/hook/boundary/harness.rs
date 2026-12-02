@@ -36,9 +36,9 @@ impl<'files, F: Files> Harness<'files, F> {
             .collect();
         listed
             .iter()
-            .filter_map(|path| Output::listed(path))
+            .filter_map(|path| Output::listed(&Place::new(path.clone())))
             .filter_map(|output| {
-                let tail = output.tailed(self.files.size(output.as_ref()).ignoring(Ignored::Untasked)?)?;
+                let tail = output.tailed(self.files.size(output.place().inner()).ignoring(Ignored::Untasked)?)?;
                 let read = self.files.read_from(tail.as_ref(), tail.offset()).ignoring(Ignored::Untasked)?;
                 let stamped = self.files.stamps(tail.as_ref()).ignoring(Ignored::Untasked)?;
                 Task::new(output, &read, stamped, self.now)

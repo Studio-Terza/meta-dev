@@ -46,7 +46,7 @@ impl Kills {
         let read = self.shards.iter().map(|shard| Shard::read(shard, |path| ports.read(path)));
         let shards = read.collect::<Result<Vec<Vec<Ran>>, Failure>>()?;
         let reported = KillMatrix.run(shards.into_iter().flatten())?;
-        ports.filed(&self.report, |files, path| files.write(path.inner(), Bytes::from(reported.json.as_ref())))?;
+        ports.filed(&self.report, |files, path| files.write(path.inner(), Bytes::from(reported.json.read())))?;
         Ok(Answer::new(ExitCode::SUCCESS).showing(reported.summary))
     }
 }

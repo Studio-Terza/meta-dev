@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::PathBuf;
 
-use console_ports::Environment;
+use console_ports::{Environment, Shown};
 use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
@@ -102,7 +102,7 @@ impl Hook for Running {
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
-                None => Ok(Reply::Deny { reason: Refusal::Unscoped.to_string() }),
+                None => Ok(Reply::Deny { reason: Shown::said(Refusal::Unscoped) }),
             },
             Tool::SendMessage(brief) => brief.told(ground, tape),
         }
@@ -129,7 +129,7 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
             Err(unreadable) => Some(Refusal::Unreadable(unreadable)),
         };
         refused.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |refusal| Reply::Deny {
-            reason: refusal.to_string(),
+            reason: Shown::said(refusal),
         })
     }
 

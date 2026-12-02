@@ -20,15 +20,11 @@ impl Place {
 
     #[must_use]
     pub fn normalised(&self) -> Place {
-        Place(self.0.components().fold(PathBuf::new(), Place::stepped))
-    }
-
-    fn stepped(resolved: PathBuf, component: Component<'_>) -> PathBuf {
-        match component {
+        Place(self.0.components().fold(PathBuf::new(), |resolved, component| match component {
             Component::ParentDir => resolved.parent().map(Path::to_path_buf).unwrap_or(resolved),
             Component::CurDir => resolved,
             Component::Prefix(_) | Component::RootDir | Component::Normal(_) => resolved.join(component),
-        }
+        }))
     }
 
     #[must_use]

@@ -95,7 +95,7 @@ impl Case {
             .map(|path| Ok((path.clone(), Contents(fs::read_to_string(root.join(&path.0))?))))
             .collect::<Result<_, Failed>>()?;
         let code = ran.status.code().map(Code);
-        let [shown_out, shown_err]: [&str; 2] = [out.as_ref(), err.as_ref()];
+        let [shown_out, shown_err]: [&str; 2] = [out.read(), err.read()];
         let held = code == Some(self.code)
             && shown_out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && shown_err.get(..self.err.0.len()) == Some(self.err.0.as_str())

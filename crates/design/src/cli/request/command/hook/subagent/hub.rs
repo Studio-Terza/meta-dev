@@ -2,7 +2,7 @@ use std::fmt;
 use std::iter;
 
 use design_messages::{CheckName, CommitSha, PullNumber};
-use dispatch_ports::{Command, Ran, Unanswered};
+use dispatch_ports::{Command, Printed, Ran, Unanswered};
 use gh_ports::{
     Attempted, BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Found, Head, JobId, JobLog, LabelEdit,
     Listed, Merge, Merging, Opened, PullCreate, PullHead, PullList, PullMerging, RemoteHead, Run, RunList, State,
@@ -15,7 +15,7 @@ use super::super::super::crew::{Asked, Cut, Tape};
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Detail, Place};
+use crate::cli::request::{Detail, Place, Title};
 use git_ports::Branch;
 
 #[derive(Clone, Copy, Debug)]
@@ -84,11 +84,11 @@ impl<'hook> Hub<'hook> {
         tape: &Tape<'_>,
         branched: &Branched,
         spec: &Detail,
-        title: &str,
+        title: &Title,
     ) -> Result<Pushed, Cut<UnreadStep>> {
         let branch = branched.branch().clone();
         let unopened = UnreadStep::Open;
-        let created = PullCreate { branch: branch.clone(), title: title.to_owned(), body: Body(spec).to_string() };
+        let created = PullCreate { branch: branch.clone(), title: title.to_string(), body: Body(spec).to_string() };
         self.spoke(tape, &created, Self::QUICK)?.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(unopened))?;
         let opened = self.read(tape, &BranchPull { branch }, unopened)?;
         Ok(Pushed::new(Opened::pull(opened), branched.head()))
@@ -97,7 +97,7 @@ impl<'hook> Hub<'hook> {
     fn first(self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
         let unread = UnreadStep::Commits;
         let messages = Compared::messages(self.read(tape, &Compare::Ahead { head }, unread)?);
-        messages.into_iter().next().map(First::from).ok_or(Cut::Failed(unread))
+        messages.first().map(First::from).ok_or(Cut::Failed(unread))
     }
 
     pub fn tip(self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
@@ -118,10 +118,10 @@ impl<'hook> Hub<'hook> {
         self.read(tape, &PullMerging { pull }, UnreadStep::Mergeable).map(Merging::merge)
     }
 
-    pub fn lacking(self, tape: &Tape<'_>, head: CommitSha) -> Result<Vec<String>, Asked> {
+    pub fn lacking(self, tape: &Tape<'_>, head: CommitSha) -> Result<Vec<Title>, Asked> {
         let read = Cut::settled(self.read(tape, &Compare::Behind { head }, UnreadStep::Lacking))?;
         Ok(read.ignoring(Ignored::Unlacked).map_or_default(|compared| {
-            compared.messages().into_iter().map(|message| First::from(message).title()).collect()
+            compared.messages().iter().map(|message| First::from(message).title()).collect()
         }))
     }
 
@@ -172,9 +172,9 @@ impl<'hook> Hub<'hook> {
             .transpose()
     }
 
-    pub fn log(self, tape: &Tape<'_>, job: JobId) -> Result<String, Asked> {
+    pub fn log(self, tape: &Tape<'_>, job: JobId) -> Result<Printed, Asked> {
         let ran = self.spoke(tape, &JobLog { job }, Self::QUICK)?;
-        Ok(ran.as_ref().and_then(Ran::succeeded).map_or_else(|| Self::UNLOGGED.to_owned(), ToString::to_string))
+        Ok(ran.as_ref().and_then(Ran::succeeded).cloned().unwrap_or_else(|| Printed::new(Self::UNLOGGED.to_owned())))
     }
 
     fn gate(checks: &[Check]) -> Option<&Check> {

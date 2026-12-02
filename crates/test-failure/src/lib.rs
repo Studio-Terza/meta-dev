@@ -109,7 +109,7 @@ impl Machine {
     }
 
     fn unleaked<'shown>(&self, named: &Fixture, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let text: &str = shown.as_ref();
+        let text: &str = shown.read();
         let leaked = self.roots.iter().find(|root| text.contains(root.0.to_string_lossy().as_ref()));
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
@@ -131,7 +131,7 @@ impl Golden {
         let machine = Machine::read();
         let rendered = Shown::said(shown);
         let vetted = machine.unleaked(&self.0, &rendered)?;
-        let text: &str = vetted.as_ref();
+        let text: &str = vetted.read();
         machine.recording.as_ref().map_or(Ok(()), |_| fs::write(&self.0.0, text))?;
         let golden = fs::read_to_string(&self.0.0)?;
         (golden == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
@@ -147,7 +147,7 @@ impl Golden {
 impl Cases {
     pub fn read<Read: Decode>(fixture: &Fixture) -> Result<Read, Failed> {
         let text = Shown::said(fs::read_to_string(&fixture.0)?);
-        let vetted: &str = Machine::read().unleaked(fixture, &text)?.as_ref();
+        let vetted: &str = Machine::read().unleaked(fixture, &text)?.read();
         Ok(Toml::read(vetted)?)
     }
 }

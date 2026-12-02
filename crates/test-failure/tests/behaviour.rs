@@ -24,7 +24,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
     let shown = Shown::said(format_args!("answer = {:?}\n", directory.path().join("x")));
     let fixture =
         Fixture::at(Manifest::new(directory.path().to_path_buf()), Relative::new(PathBuf::from("cases.toml")));
-    let text: &str = shown.as_ref();
+    let text: &str = shown.read();
     fs::write(directory.path().join("cases.toml"), text)?;
     let checked = Golden::of(fixture.clone()).checked(&shown);
     let read = Cases::read::<BTreeMap<String, String>>(&fixture);

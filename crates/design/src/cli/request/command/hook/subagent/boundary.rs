@@ -1,7 +1,8 @@
-use crate::cli::request::Given;
+use crate::cli::request::{Given, Title};
+use json_ports::Switch;
 
 use design_messages::{AgentId, CheckName, CommitSha, PullNumber};
-use gh_ports::JobId;
+use gh_ports::{CommitMessage, JobId};
 use git_ports::Branch;
 use grammar::Grammar;
 use grammar::detail::Cited;
@@ -9,6 +10,7 @@ use grammar::lines::Lines;
 use grammar::report::{AgentReport, Ended, Target};
 use grammar::repository::SpecTrailer;
 use invariants::Ignoring;
+use transcript_ports::Body;
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Blocker, Detail};
@@ -25,7 +27,7 @@ pub struct Finishing {
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
+#[serde(from = "Switch")]
 pub enum Reminder {
     #[default]
     First,
@@ -33,7 +35,7 @@ pub enum Reminder {
 }
 
 #[derive(serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-#[serde(from = "Option<String>")]
+#[serde(from = "Option<Body>")]
 pub enum Said {
     Typed(Report),
     #[default]
@@ -67,7 +69,7 @@ pub struct Branched {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct First {
     spec: Option<Detail>,
-    title: String,
+    title: Title,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,15 +96,19 @@ impl Finishing {
     }
 }
 
-impl From<bool> for Reminder {
-    fn from(active: bool) -> Reminder {
-        if active { Reminder::Repeated } else { Reminder::First }
+impl From<Switch> for Reminder {
+    fn from(active: Switch) -> Reminder {
+        match active {
+            Switch::On => Reminder::Repeated,
+            Switch::Off => Reminder::First,
+        }
     }
 }
 
-impl From<Option<String>> for Said {
-    fn from(said: Option<String>) -> Said {
-        said.as_deref().and_then(AgentReport::read).and_then(Report::typed).map_or_default(Said::Typed)
+impl From<Option<Body>> for Said {
+    fn from(said: Option<Body>) -> Said {
+        let read = said.as_ref().and_then(|body| AgentReport::read(body.read()));
+        read.and_then(Report::typed).map_or_default(Said::Typed)
     }
 }
 
@@ -164,16 +170,17 @@ impl First {
         self.spec.as_ref()
     }
 
-    pub fn title(self) -> String {
+    pub fn title(self) -> Title {
         self.title
     }
 }
 
-impl From<String> for First {
-    fn from(message: String) -> First {
+impl From<&CommitMessage> for First {
+    fn from(said: &CommitMessage) -> First {
+        let message: &str = said.as_ref();
         First {
-            spec: SpecTrailer::read(&message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
-            title: Lines::from(message.as_str()).into_iter().next().unwrap_or_default(),
+            spec: SpecTrailer::read(message).and_then(|trailer| Cited::read(trailer.value())).map(Detail::from),
+            title: Title::new(Lines::from(message).into_iter().next().unwrap_or_default()),
         }
     }
 }

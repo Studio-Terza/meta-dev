@@ -26,7 +26,7 @@ impl Heard for Uid {
     type Unheard = Unidentified;
 
     fn heard(printed: &Printed) -> Result<Uid, Unidentified> {
-        let first = Lines::from(printed.as_ref()).into_iter().next().ok_or(Unidentified::Empty)?;
+        let first = Lines::from(printed.read()).into_iter().next().ok_or(Unidentified::Empty)?;
         Ok(Uid::new(first.parse()?))
     }
 }

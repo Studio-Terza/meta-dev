@@ -7,6 +7,7 @@ use json_ports::{Decode, Json};
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Prompt, Reply};
+use console_ports::Shown;
 
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
@@ -32,7 +33,7 @@ pub struct Reading<'history> {
 #[derive(Debug)]
 pub struct Trimming<'asked> {
     asked: &'asked Asked,
-    quotes: Vec<String>,
+    quotes: Vec<Shown>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -47,7 +48,7 @@ pub struct Answers(Vec<Quote>);
 #[derive(Debug)]
 pub struct Selecting<'asked> {
     asked: &'asked Asked,
-    shown: Vec<String>,
+    shown: Vec<Shown>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -59,7 +60,7 @@ impl Asked {
     }
 
     fn selecting(&self, shown: &[impl fmt::Display]) -> Selecting<'_> {
-        Selecting { asked: self, shown: shown.iter().map(ToString::to_string).collect() }
+        Selecting { asked: self, shown: shown.iter().map(Shown::said).collect() }
     }
 
     pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
@@ -77,7 +78,11 @@ impl Asked {
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
         Trimming {
             asked: self,
-            quotes: quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
+            quotes: quotes
+                .iter()
+                .zip(1..)
+                .map(|(quote, number)| Shown::said(format_args!("{number}. {quote}")))
+                .collect(),
         }
     }
 }
@@ -99,15 +104,18 @@ impl Reading<'_> {
 }
 
 impl Replied<'_> {
+    const OPEN: char = '[';
+    const CLOSE: char = ']';
+
     pub fn listed<T: Decode>(self) -> Vec<T> {
-        Json::read(&self.braced('[', ']')).ignoring(Ignored::Unpicked).unwrap_or_default()
+        Json::read(self.braced().read()).ignoring(Ignored::Unpicked).unwrap_or_default()
     }
 
-    fn braced(self, open: char, close: char) -> String {
+    fn braced(self) -> Shown {
         let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let start = letters.iter().position(|letter| *letter == open).unwrap_or(letters.len());
-        let end = letters.iter().rposition(|letter| *letter == close).map_or(start, |last| last + 1);
-        letters.get(start..end).unwrap_or_default().iter().collect()
+        let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
+        let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
+        Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
     }
 }
 
@@ -145,7 +153,7 @@ impl fmt::Display for Selecting<'_> {
              Reply with JSON only, no prose and no code fence: a list of {{\"uuid\": the full uuid from the header, \"quote\": an excerpt of that message copied exactly, character for character, one or two sentences}}. Reply [] if none bear on it.\n\n{}",
             self.asked.moment,
             self.asked.question,
-            self.shown.join("\n\n")
+            self.shown.iter().map(Shown::read).collect::<Vec<&str>>().join("\n\n")
         )
     }
 }
@@ -161,7 +169,7 @@ impl fmt::Display for Trimming<'_> {
             self.asked.moment,
             self.asked.question,
             Answers::KEPT,
-            self.quotes.join("\n")
+            self.quotes.iter().map(Shown::read).collect::<Vec<&str>>().join("\n")
         )
     }
 }

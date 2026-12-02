@@ -36,8 +36,9 @@ impl Body {
     }
 }
 
-impl AsRef<str> for Body {
-    fn as_ref(&self) -> &str {
+impl Body {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }

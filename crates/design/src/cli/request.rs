@@ -6,8 +6,8 @@ mod persistence;
 mod place;
 mod projects;
 mod queue;
-mod shell_line;
 mod typed;
+mod words;
 
 use console_ports::{Argument, Variables};
 use store_ports::Opens;
@@ -21,10 +21,11 @@ pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
 pub use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, Item, Named, Queue, Target, UnreadStep,
+    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, Item, MessageRef, Named, Queue, Target,
+    UnreadStep,
 };
-pub use shell_line::ShellLine;
 pub use typed::{Typed, Unread};
+pub use words::{Line, ShellLine, Title};
 
 #[derive(Debug)]
 pub struct Request {
@@ -39,7 +40,8 @@ struct Words {
     flagged: Option<Given>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "kebab-case", prefix = "--")]
 enum Flag {
     Workspace,
     Harness,
@@ -49,8 +51,7 @@ impl Request {
     pub fn parsed(arguments: impl Iterator<Item = Argument>) -> Result<Request, Failure> {
         let workspace = Words::heard(&arguments.collect::<Vec<Argument>>(), Flag::Workspace)?;
         let harness = Words::heard(&workspace.spoken, Flag::Harness)?;
-        let spoken = harness.spoken.iter().map(Argument::text).collect::<Option<Vec<&str>>>();
-        let command = spoken.ok_or(Failure::Usage).and_then(|said| Command::spoken(&said))?;
+        let command = Command::spoken(&harness.spoken)?;
         Ok(Request { command, workspace: workspace.flagged, harness: harness.flagged })
     }
 
@@ -67,21 +68,9 @@ impl Request {
     }
 }
 
-impl Flag {
-    const WORKSPACE: &'static str = "--workspace";
-    const HARNESS: &'static str = "--harness";
-
-    const fn spelled(self) -> &'static str {
-        match self {
-            Flag::Workspace => Flag::WORKSPACE,
-            Flag::Harness => Flag::HARNESS,
-        }
-    }
-}
-
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word == flag.spelled());
+        let found = given.iter().position(|word| word == <&str>::from(flag));
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {

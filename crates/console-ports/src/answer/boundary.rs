@@ -84,14 +84,16 @@ impl Display for Shown {
     }
 }
 
-impl AsRef<str> for Shown {
-    fn as_ref(&self) -> &str {
+impl Shown {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }
 
-impl AsRef<str> for Complaint {
-    fn as_ref(&self) -> &str {
+impl Complaint {
+    #[must_use]
+    pub fn read(&self) -> &str {
         &self.0
     }
 }

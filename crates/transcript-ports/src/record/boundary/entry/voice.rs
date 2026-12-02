@@ -34,7 +34,7 @@ impl Source {
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
-            Source::TaskNotification => TaskNotice::read(text.as_ref())
+            Source::TaskNotification => TaskNotice::read(text.read())
                 .and_then(|notice| TaskId::try_new(notice.task().to_owned()).ignoring(Ignored::Unstopped))
                 .map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended),
             Source::Unclassified | Source::Coordinator | Source::Peer | Source::AutoContinuation => {

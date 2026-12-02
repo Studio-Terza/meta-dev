@@ -74,9 +74,9 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
     }
 
     pub fn titled(&self, specs: &Given, spec: &Detail) -> Option<Heading> {
-        let file = self.resolved(&specs.spec(&spec.project()));
+        let file = self.resolved(&specs.spec(spec.project()));
         let text = self.files.read_text(file.inner()).ignoring(Ignored::Untitled)?;
-        Spec::read(text.read()).ignoring(Ignored::Untitled)?.heading(spec.detail()).cloned()
+        Spec::read(text.read()).ignoring(Ignored::Untitled)?.heading(spec.detail().into_inner()).cloned()
     }
 
     pub fn written(&self, given: &Given) -> Option<Typed> {

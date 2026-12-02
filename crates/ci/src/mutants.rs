@@ -111,9 +111,9 @@ impl Plan {
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
         let names: String = unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect();
         let caught = Shown::said(names);
-        ports.filed(&self.unselected, |files, file| files.write(file.inner(), Bytes::from(caught.as_ref())))?;
+        ports.filed(&self.unselected, |files, file| files.write(file.inner(), Bytes::from(caught.read())))?;
         let output = Shown::said(shards.output()?);
-        ports.filed(&self.output, |files, file| files.append(file.inner(), &Bytes::from(output.as_ref())))?;
+        ports.filed(&self.output, |files, file| files.append(file.inner(), &Bytes::from(output.read())))?;
         let planned = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards };
         let [scope, plan] = planned.annotations();
         Ok(Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan))

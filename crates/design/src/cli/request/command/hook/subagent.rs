@@ -21,10 +21,12 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Cause as Escalation, Given, Item, Local, Place, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Given, Item, Line, Local, Place, Target, Title};
 use crate::{HookEvent, Outcome};
 pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
+use console_ports::Shown;
+use dispatch_ports::Printed;
 use gh_ports::Merge;
 pub use hub::Hub;
 use hub::Verdict;
@@ -33,7 +35,7 @@ use newtype::Wrapping;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
     Stop,
-    MergeMain { lacking: Vec<String> },
+    MergeMain { lacking: Vec<Title> },
     Failing(Vec<FailedJob>),
     Escalate(Escalation),
 }
@@ -64,7 +66,7 @@ struct Sent<'report> {
 #[derive(Debug)]
 struct Stalled {
     pushed: Pushed,
-    lacking: Vec<String>,
+    lacking: Vec<Title>,
 }
 
 #[derive(Debug)]
@@ -84,7 +86,7 @@ struct Logged {
 #[derive(Debug)]
 struct Excerpt {
     failed: FailedJob,
-    lines: Vec<String>,
+    lines: Vec<Line>,
 }
 
 impl Hook for Finishing {
@@ -105,7 +107,7 @@ impl Hook for Finishing {
             (Said::Typed(Report::Done(at)), _reminder, None) => {
                 desk.escalated(Some(at), Escalation::Unread(UnreadStep::NoCheckout))
             }
-            (Said::Untyped, Reminder::First, _checkout) => Ok(Reply::Block { reason: Untyped.to_string() }),
+            (Said::Untyped, Reminder::First, _checkout) => Ok(Reply::Block { reason: Shown::said(Untyped) }),
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 desk.escalated(None, Escalation::Unread(UnreadStep::Ending))
             }
@@ -120,7 +122,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let at = report.at();
         let hub = Hub::new(checkout);
         match Cut::settled(self.settled(at, hub, checkout, tape))? {
-            Ok(Some(unsettled)) => Ok(Reply::Block { reason: Sent { at, unsettled }.to_string() }),
+            Ok(Some(unsettled)) => Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }),
             Ok(None) => match report {
                 Report::Blocked(_at, blocker) => self.escalated(Some(at), Escalation::Blocker(blocker.clone())),
                 Report::Done(_at) => self.landed(at, hub, tape),
@@ -187,7 +189,7 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
         let spec = hub.cited(tape, branched)?;
         let specs = self.local.specs.as_ref().ok_or(Cut::Failed(UnreadStep::NoSpecs))?;
         let title = self.ground.titled(specs, &spec).ok_or(Cut::Failed(UnreadStep::Detail))?;
-        hub.opened(tape, branched, &spec, &title.to_string())
+        hub.opened(tape, branched, &spec, &Title::new(title.to_string()))
     }
 
     fn done(
@@ -224,9 +226,9 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
                 reported.map(|record| self.ground.store().write(record).ignoring(Ignored::Unreported));
                 self.cleared(passed)
             }
-            Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Stalled { pushed, lacking }.to_string() }),
+            Ending::MergeMain { lacking } => Ok(Reply::Block { reason: Shown::said(Stalled { pushed, lacking }) }),
             Ending::Failing(jobs) => {
-                Ok(Reply::Block { reason: Logged::fetched(tape, pushed, &jobs, hub)?.to_string() })
+                Ok(Reply::Block { reason: Shown::said(Logged::fetched(tape, pushed, &jobs, hub)?) })
             }
             Ending::Escalate(escalation) => self.escalated(Some(&At::Pull(pushed)), escalation),
         }
@@ -303,12 +305,12 @@ impl Logged {
 }
 
 impl Excerpt {
-    fn excerpted(failed: FailedJob, log: &str) -> Excerpt {
-        let whole: Vec<String> = Lines::from(log).into_iter().collect();
+    fn excerpted(failed: FailedJob, log: &Printed) -> Excerpt {
+        let whole: Vec<String> = Lines::from(log.read()).into_iter().collect();
         let missed: Vec<String> = whole.iter().filter(|line| MissedMutant::read(line).is_some()).cloned().collect();
         let skipped = whole.len().saturating_sub(Logged::LINES);
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
-        Excerpt { failed, lines }
+        Excerpt { failed, lines: lines.into_iter().map(Line::new).collect() }
     }
 }
 
