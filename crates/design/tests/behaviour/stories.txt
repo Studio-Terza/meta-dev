@@ -1095,6 +1095,33 @@ pull = 43
 
 unlock placed/queue.toml
 
+## a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the green on #12's head came on a rerun after `mutants` failed on that same head, and a rerun is no way past a gate. Do not merge it: fix what failed in a new head, or escalate."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 10 --attempt 1 --json jobs in work/main
++60 gh run view 10 --attempt 2 --json jobs in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --attempt 1 --json jobs in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the runs on the head of #12 could not be read from gh, so whether its green came on a rerun after a gate failed is unknown. Run the merge again once gh answers."}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
+
 ## shell that is not plain is refused, as is a deletion run through another command or on arguments that are not literal; a plain one passes to the harness
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for d in a b; do rm -rf \"$d\"; done"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission (it stopped at `for`). Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls."}}
