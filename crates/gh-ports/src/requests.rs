@@ -109,7 +109,7 @@ pub struct RemoteHead {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
-    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid"),
+    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid,headRefName"),
     timeout = Gh::QUICK,
     answer = json(Vec<Open>),
 )]
@@ -173,15 +173,6 @@ pub struct ChecksWatch {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, timeout = Gh::QUICK, answer = ran)]
-pub enum LabelEdit {
-    #[request(words("pr", "edit", pull, "--add-label", label))]
-    Added { pull: PullNumber, label: String, directory: Location },
-    #[request(words("pr", "edit", pull, "--remove-label", label))]
-    Removed { pull: PullNumber, label: String, directory: Location },
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
     words("run", "list", "--commit", commit, "--json", "databaseId,attempt"),
@@ -196,7 +187,7 @@ pub struct RunList {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
-    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "databaseId,headSha,status"),
+    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "headSha"),
     timeout = Gh::QUICK,
     answer = json(Vec<Running>),
 )]
@@ -206,10 +197,16 @@ pub struct MutantsRuns {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, words("run", "cancel", run), timeout = Gh::QUICK, answer = ran)]
-pub struct RunCancel {
-    run: NonZeroU64,
-    directory: Location,
+#[request(
+    program = Gh::PROGRAM,
+    words("workflow", "run", Gh::MUTANTS, "--ref", branch, "-f", format!("pull={pull}")),
+    timeout = Gh::QUICK,
+    answer = ran,
+)]
+pub struct MutantsDispatch {
+    pub branch: Branch,
+    pub pull: PullNumber,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -230,14 +227,6 @@ pub struct RunAttempt {
 pub struct JobLog {
     pub job: JobId,
     pub directory: Location,
-}
-
-impl Running {
-    #[must_use]
-    pub fn superseded(&self, head: CommitSha, directory: &Location) -> Option<RunCancel> {
-        let cancel = RunCancel { run: self.id(), directory: directory.clone() };
-        self.live().filter(|held| *held != head).map(|_held| cancel)
-    }
 }
 
 impl Run {
