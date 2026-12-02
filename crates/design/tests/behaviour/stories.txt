@@ -1523,6 +1523,86 @@ settings:
   }
 }
 
+## a hand hook install closes the failed installs in the queue and keeps its other items
+$ hook --install < 
+Ok(Settings) ExitCode(unix_exit_status(0)) ""
+queue:
+[[item]]
+
+[item.ruling]
+asked = "0123abcd"
+settings:
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook stop",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook subagent-stop",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook pre-tool-use",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 1800
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"tmp\" hook post-tool-use",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+
 ## a hook install whose queue holds a step spelling it no longer reads fails loudly and leaves the settings and the queue as they are
 $ hook --install < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n\n"

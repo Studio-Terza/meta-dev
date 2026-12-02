@@ -1622,6 +1622,13 @@ heard = ["Unrun"]
 words = ["hook", "--install"]
 
 [[story]]
+name = "a hand hook install closes the failed installs in the queue and keeps its other items"
+queue = "[[item]]\nuninstalled = { merged = 11, step = \"build\" }\n\n[[item]]\nruling = { asked = \"0123abcd\" }\n"
+
+[[story.step]]
+words = ["hook", "--install"]
+
+[[story]]
 name = "a hook install whose queue holds a step spelling it no longer reads fails loudly and leaves the settings and the queue as they are"
 queue = "[[item]]\nuninstalled = { merged = 11, step = \"fetched\" }\n"
 settings = '{"hooks":{"Stop":"old"}}'
