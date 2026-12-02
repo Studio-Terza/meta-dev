@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::iter;
+use std::ops::ControlFlow;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -46,23 +48,36 @@ impl Tree {
         Ok(Tree { texts: outline.texts.into_iter().chain(read).collect(), ..outline })
     }
 
-    fn listed(files: &impl Files, directory: &Path) -> Vec<PathBuf> {
-        let manifested = files.kind(&directory.join(Tree::MANIFEST));
-        let entries = files.entries(directory).ignoring(Ignored::Unlisted).unwrap_or_default();
-        entries
-            .into_iter()
-            .flat_map(|entry| {
-                let name = entry.file_name().unwrap_or_default();
-                let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
-                let built = manifested == Kind::File && name == Tree::BUILD_OUTPUT;
-                let source = name == Tree::MANIFEST || entry.extension() == Some(OsStr::new(Tree::SOURCE_EXTENSION));
-                match files.kind(&entry) {
-                    Kind::Directory if !hidden && !built => Tree::listed(files, &entry),
-                    Kind::File if source => vec![entry],
-                    Kind::Directory | Kind::File | Kind::Link | Kind::Missing => Vec::new(),
-                }
-            })
-            .collect()
+    fn listed(files: &impl Files, top: &Path) -> Vec<PathBuf> {
+        let start = (vec![top.to_path_buf()], Vec::new());
+        let walked = iter::repeat(()).try_fold(start, |(mut directories, mut found), ()| {
+            let Some(directory) = directories.pop() else { return ControlFlow::Break(found) };
+            let manifested = files.kind(&directory.join(Tree::MANIFEST));
+            let entries = files.entries(&directory).ignoring(Ignored::Unlisted).unwrap_or_default();
+            let deeper: Vec<PathBuf> = entries
+                .into_iter()
+                .filter_map(|entry| {
+                    let name = entry.file_name().unwrap_or_default();
+                    let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
+                    let built = manifested == Kind::File && name == Tree::BUILD_OUTPUT;
+                    let source =
+                        name == Tree::MANIFEST || entry.extension() == Some(OsStr::new(Tree::SOURCE_EXTENSION));
+                    match files.kind(&entry) {
+                        Kind::Directory if !hidden && !built => Some(entry),
+                        Kind::File if source => {
+                            found.push(entry);
+                            None
+                        }
+                        Kind::Directory | Kind::File | Kind::Link | Kind::Missing => None,
+                    }
+                })
+                .collect();
+            directories.extend(deeper.into_iter().rev());
+            ControlFlow::Continue((directories, found))
+        });
+        match walked {
+            ControlFlow::Break(found) | ControlFlow::Continue((_, found)) => found,
+        }
     }
 
     pub(crate) fn text(&self, path: &Path) -> Option<&str> {

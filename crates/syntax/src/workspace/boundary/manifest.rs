@@ -53,15 +53,20 @@ impl Members {
     }
 
     fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
-        let fitted = match pattern.split_first() {
-            None => Some(text).filter(|rest| rest.is_empty()),
-            Some((&Members::ANY, rest)) => Members::fits(rest, text).or_else(|| Members::fits(pattern, text.get(1..)?)),
-            Some((letter, rest)) => {
-                let (first, tail) = text.split_first()?;
-                Some(first).filter(|found| *found == letter).and_then(|_| Members::fits(rest, tail))
-            }
+        let starred = |at: &usize| pattern.get(*at) == Some(&Members::ANY);
+        let widened = |positions: BTreeSet<usize>| -> BTreeSet<usize> {
+            let skips = positions.iter().flat_map(|at| (*at..).take_while(|next| starred(next)).map(|star| star + 1));
+            positions.iter().copied().chain(skips.collect::<Vec<usize>>()).collect()
         };
-        fitted.map(|_| text)
+        let reached = text.iter().fold(widened(BTreeSet::from([0])), |positions, letter| {
+            let stepped = positions.iter().filter_map(|at| match pattern.get(*at) {
+                Some(&Members::ANY) => Some(*at),
+                Some(expected) if expected == letter => Some(at + 1),
+                Some(_) | None => None,
+            });
+            widened(stepped.collect())
+        });
+        reached.contains(&pattern.len()).then_some(text)
     }
 }
 

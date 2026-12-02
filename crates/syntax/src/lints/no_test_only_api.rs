@@ -8,6 +8,7 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::{Place, Source};
+use crate::tokens::Tokens;
 use crate::workspace::{Features, Listing, Package};
 
 pipeline::measured! {
@@ -74,8 +75,19 @@ impl NoTestOnlyApi<'_> {
     }
 
     fn features(tokens: TokenStream) -> Vec<Found> {
-        let trees: Vec<TokenTree> = tokens.into_iter().collect();
-        let keyed = trees.iter().zip(trees.iter().skip(2)).filter_map(|pair| match pair {
+        Tokens::streams(tokens)
+            .into_iter()
+            .flat_map(|stream| {
+                let trees: Vec<TokenTree> = stream.into_iter().collect();
+                let keyed =
+                    trees.iter().zip(trees.iter().skip(2)).filter_map(|(key, value)| NoTestOnlyApi::keyed(key, value));
+                keyed.collect::<Vec<Found>>()
+            })
+            .collect()
+    }
+
+    fn keyed(named: &TokenTree, valued: &TokenTree) -> Option<Found> {
+        match (named, valued) {
             (TokenTree::Ident(key), TokenTree::Literal(value)) if key == NoTestOnlyApi::FEATURE => {
                 match Lit::new(value.clone()) {
                     Lit::Str(feature) => {
@@ -88,12 +100,7 @@ impl NoTestOnlyApi<'_> {
                 }
             }
             _ => None,
-        });
-        let nested = trees.iter().filter_map(|tree| match tree {
-            TokenTree::Group(group) => Some(NoTestOnlyApi::features(group.stream())),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-        });
-        keyed.chain(nested.flatten()).collect()
+        }
     }
 
     fn shown(&self) -> Option<&Source> {

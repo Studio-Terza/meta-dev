@@ -1,3 +1,5 @@
+use std::iter;
+
 use syn::spanned::Spanned;
 use syn::{FnArg, GenericArgument, ItemImpl, Macro, PathArguments, Signature, Type, TypePath};
 
@@ -15,19 +17,21 @@ impl VecOutParams {
     const FIX: &'static str = "give the collection a type that owns its rules";
 
     fn vec_out(parameter: &Type) -> Option<&syn::PathSegment> {
-        match parameter {
-            Type::Reference(reference) => {
-                reference.mutability.and_then(|_| VecOutParams::last_named(&reference.elem, "Vec"))
-            }
-            Type::Path(_) => VecOutParams::last_named(parameter, "Option")
+        let unwrapped = iter::successors(Some(parameter), |layer| {
+            VecOutParams::last_named(layer, "Option")
                 .and_then(|option| match &option.arguments {
                     PathArguments::AngleBracketed(arguments) => arguments.args.first(),
                     PathArguments::None | PathArguments::Parenthesized(_) => None,
                 })
                 .and_then(|argument| match argument {
-                    GenericArgument::Type(inner) => VecOutParams::vec_out(inner),
+                    GenericArgument::Type(inner) => Some(inner),
                     _ => None,
-                }),
+                })
+        });
+        match unwrapped.last()? {
+            Type::Reference(reference) => {
+                reference.mutability.and_then(|_| VecOutParams::last_named(&reference.elem, "Vec"))
+            }
             _ => None,
         }
     }

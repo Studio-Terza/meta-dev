@@ -1,4 +1,5 @@
 use std::fmt;
+use std::iter;
 
 use newtype::{Arbitrary, Enumerated, Newtype};
 use port_core::Protocol;
@@ -13,6 +14,12 @@ pub enum Level {
 
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
 pub struct Message(String);
+
+#[derive(Debug)]
+enum Unescaping<'letters> {
+    Going(&'letters [char], String),
+    Done(Option<Message>),
+}
 
 #[derive(Arbitrary, Protocol, Clone, Debug, PartialEq, Eq)]
 #[newtype(from = Annotation::new)]
@@ -34,22 +41,28 @@ impl Annotation {
             let command = format!("::{}::", <&'static str>::from(*level));
             let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
             let letters: Vec<char> = escaped.chars().collect();
-            Message::unescaped(&letters, String::new()).map(|message| Annotation { level: *level, message })
+            Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
         })
     }
 }
 
 impl Message {
-    fn unescaped(rest: &[char], read: String) -> Option<Message> {
-        let (said, tail) = match rest {
-            ['\n'] => return Some(Message(read)),
-            ['%', '2', '5', tail @ ..] => ('%', tail),
-            ['%', '0', 'D', tail @ ..] => ('\r', tail),
-            ['%', '0', 'A', tail @ ..] => ('\n', tail),
-            ['%' | '\n', ..] | [] => return None,
-            [letter, tail @ ..] => (*letter, tail),
-        };
-        Message::unescaped(tail, format!("{read}{said}"))
+    fn unescaped(letters: &[char]) -> Option<Message> {
+        let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
+            Unescaping::Going(rest, read) => Some(match rest {
+                ['\n'] => Unescaping::Done(Some(Message(read.clone()))),
+                ['%', '2', '5', tail @ ..] => Unescaping::Going(tail, format!("{read}%")),
+                ['%', '0', 'D', tail @ ..] => Unescaping::Going(tail, format!("{read}\r")),
+                ['%', '0', 'A', tail @ ..] => Unescaping::Going(tail, format!("{read}\n")),
+                ['%' | '\n', ..] | [] => Unescaping::Done(None),
+                [letter, tail @ ..] => Unescaping::Going(tail, format!("{read}{letter}")),
+            }),
+            Unescaping::Done(_) => None,
+        });
+        match walked.last()? {
+            Unescaping::Done(message) => message,
+            Unescaping::Going(..) => None,
+        }
     }
 }
 

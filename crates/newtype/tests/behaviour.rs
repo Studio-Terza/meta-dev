@@ -179,9 +179,9 @@ impl Refused {
 
 struct Pairs;
 
-struct Json;
+struct Coding;
 
-impl Json {
+impl Coding {
     fn written<Written: json_ports::Encode>(value: &Written) -> Option<Encoded> {
         json_ports::Json::Compact.written(value).ignoring(Ignored::Unserialised).map(Encoded)
     }
@@ -191,7 +191,7 @@ impl Json {
     }
 
     fn word(label: &Label) -> Option<Word> {
-        Json::read(Json::written(&Wrapper::new(label.inner().clone())))
+        Coding::read(Coding::written(&Wrapper::new(label.inner().clone())))
     }
 
     fn built(label: Label) -> Result<Label, Empty> {
@@ -209,14 +209,14 @@ proptest! {
     #[test]
     fn newtypes_keep_write_count_and_generate_what_they_hold(number in any::<usize>(), text in any::<String>(), byte in any::<u8>(), rounds in any::<Rounds>(), word in any::<Word>(), wrapper in any::<Wrapper<u16>>(), small in any::<Small>(), digest in any::<Digest>(), even in any::<Even>(), many in any::<Many<u8>>()) {
         prop_assert_eq!((Rounds::new(number).into_inner(), Label::new(text.clone()).into_inner(), Wrapper::new(byte).into_inner()), (number, text.clone(), byte));
-        prop_assert_eq!(Json::read::<Rounds>(Json::written(&rounds)), Some(rounds));
-        prop_assert_eq!(Json::read::<Wrapper<u16>>(Json::written(&wrapper)), Some(wrapper));
-        prop_assert_eq!(Json::read::<Word>(Json::written(&word)), Some(word.clone()));
+        prop_assert_eq!(Coding::read::<Rounds>(Coding::written(&rounds)), Some(rounds));
+        prop_assert_eq!(Coding::read::<Wrapper<u16>>(Coding::written(&wrapper)), Some(wrapper));
+        prop_assert_eq!(Coding::read::<Word>(Coding::written(&word)), Some(word.clone()));
         prop_assert!(Word::checked(&word.into_inner()).is_ok());
         let built = Word::try_new(text.clone()).ignoring(Ignored::Refused);
-        let read = built.as_ref().and_then(|made| Json::read::<Word>(Json::written(made)));
-        prop_assert_eq!([Json::word(&Label::new(text)), read], [built.clone(), built]);
-        prop_assert_eq!(Json::written(&Rounds::new(number)), Some(Encoded::new(number.to_string())));
+        let read = built.as_ref().and_then(|made| Coding::read::<Word>(Coding::written(made)));
+        prop_assert_eq!([Coding::word(&Label::new(text)), read], [built.clone(), built]);
+        prop_assert_eq!(Coding::written(&Rounds::new(number)), Some(Encoded::new(number.to_string())));
         prop_assert!(Small::checked(&small.into_inner()).is_ok());
         prop_assert!(Digest::checked(&digest.into_inner()).is_ok());
         prop_assert!(even.into_inner().is_multiple_of(2));
@@ -235,8 +235,8 @@ proptest! {
 
 #[test]
 fn a_check_decides_what_is_built() {
-    assert_eq!(Json::built(Label::new(String::from("a"))), Ok(Label::new(String::from("a"))));
-    assert_eq!(Json::built(Label::new(String::new())), Err(Empty));
+    assert_eq!(Coding::built(Label::new(String::from("a"))), Ok(Label::new(String::from("a"))));
+    assert_eq!(Coding::built(Label::new(String::new())), Err(Empty));
 }
 
 #[test]

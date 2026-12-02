@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::iter;
 use std::mem;
 use std::path::Path;
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::Source;
+use crate::tokens::Tokens;
 use crate::workspace::Package;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,8 +61,7 @@ impl TraitBoundParams<'_> {
     const FIX: &'static str = "take impl Trait or T: Trait, so the edge is the trait";
 
     fn named(written: &Type) -> Option<String> {
-        match written {
-            Type::Reference(reference) => TraitBoundParams::named(&reference.elem),
+        match Tokens::bare(written) {
             Type::Path(path) => path.path.segments.last().map(|segment| segment.ident.to_string()),
             _ => None,
         }
@@ -69,19 +70,21 @@ impl TraitBoundParams<'_> {
 
 impl Uses<'_> {
     fn of<'expr>(&self, expr: &'expr Expr) -> Option<&'expr Ident> {
-        match expr {
+        let peeled = iter::successors(Some(expr), |layer| match layer {
+            Expr::Paren(paren) => Some(&*paren.expr),
+            Expr::Reference(reference) => Some(&*reference.expr),
+            _ => None,
+        });
+        match peeled.last()? {
             Expr::Path(path) => path.path.get_ident().filter(|ident| *ident == self.name),
-            Expr::Paren(paren) => self.of(&paren.expr),
-            Expr::Reference(reference) => self.of(&reference.expr),
             _ => None,
         }
     }
 
     fn mentioned(&self, tokens: TokenStream) -> Option<Ident> {
-        tokens.into_iter().find_map(|tree| match tree {
+        Tokens::streams(tokens).into_iter().flatten().find_map(|tree| match tree {
             TokenTree::Ident(ident) => Some(ident).filter(|found| found == self.name),
-            TokenTree::Group(group) => self.mentioned(group.stream()),
-            TokenTree::Punct(_) | TokenTree::Literal(_) => None,
+            TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
         })
     }
 }

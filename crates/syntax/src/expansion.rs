@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use invariants::Ignoring;
-use proc_macro2::{Group, Punct, TokenStream, TokenTree};
+use proc_macro2::{Punct, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
@@ -10,6 +10,7 @@ use syn::{Block, Expr, Macro, Stmt, Token};
 
 use crate::hooks::Expanded;
 use crate::ignored::Ignored;
+use crate::tokens::{Rebuilt, Tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Phase {
@@ -92,21 +93,22 @@ impl Expansion {
     }
 
     fn unvaried(body: TokenStream) -> TokenStream {
-        let trees: Vec<TokenTree> = body.into_iter().collect();
-        let dropped = Expansion::dropped(&trees);
-        let kept = trees.iter().enumerate().filter(|(at, _)| !dropped.contains(at));
-        kept.flat_map(|(at, tree)| Expansion::kept(tree, at.checked_sub(1).and_then(|before| trees.get(before))))
-            .collect()
+        Tokens::rebuilt(body, |trees| {
+            let dropped = Expansion::dropped(&trees);
+            let kept = trees.iter().enumerate().filter(|(at, _)| !dropped.contains(at));
+            kept.map(|(at, tree)| Expansion::kept(tree, at.checked_sub(1).and_then(|before| trees.get(before))))
+                .collect()
+        })
     }
 
-    fn kept(tree: &TokenTree, before: Option<&TokenTree>) -> Vec<TokenTree> {
+    fn kept(tree: &TokenTree, before: Option<&TokenTree>) -> Rebuilt {
         let repeated = before.and_then(Expansion::dollar);
         match tree {
             TokenTree::Group(group) => repeated.map_or_else(
-                || vec![TokenTree::Group(Group::new(group.delimiter(), Expansion::unvaried(group.stream())))],
-                |_dollar| Expansion::unvaried(group.stream()).into_iter().collect(),
+                || Rebuilt::Nested(group.delimiter(), group.stream()),
+                |_dollar| Rebuilt::Spliced(group.stream()),
             ),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => vec![tree.clone()],
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree.clone()),
         }
     }
 

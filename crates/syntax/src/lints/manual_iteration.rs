@@ -1,3 +1,4 @@
+use std::iter;
 use std::ptr;
 
 use syn::spanned::Spanned;
@@ -51,19 +52,21 @@ impl ManualIteration {
     ];
     const ACCUMULATORS: [&'static str; 4] = ["push", "extend", "insert", "push_str"];
 
-    fn accumulator(block: &Block) -> Option<&ExprMethodCall> {
-        match block.stmts.as_slice() {
-            [only] => ManualIteration::accumulating(only),
+    fn only(body: &Block) -> Option<&Stmt> {
+        match body.stmts.as_slice() {
+            [single] => Some(single),
             _ => None,
         }
     }
 
-    fn accumulating(statement: &Stmt) -> Option<&ExprMethodCall> {
-        match statement {
-            Stmt::Expr(Expr::If(branch), _) => match branch.else_branch {
-                None => ManualIteration::accumulator(&branch.then_branch),
-                Some(_) => None,
-            },
+    fn accumulator(block: &Block) -> Option<&ExprMethodCall> {
+        let guarded = iter::successors(ManualIteration::only(block), |statement| match statement {
+            Stmt::Expr(Expr::If(branch), _) if branch.else_branch.is_none() => {
+                ManualIteration::only(&branch.then_branch)
+            }
+            _ => None,
+        });
+        match guarded.last()? {
             Stmt::Expr(Expr::MethodCall(call), _) => Some(call)
                 .filter(|candidate| matches!(*candidate.receiver, Expr::Path(_) | Expr::Field(_)))
                 .filter(|on_place| ManualIteration::ACCUMULATORS.iter().any(|name| on_place.method == name)),

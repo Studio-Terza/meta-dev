@@ -4,6 +4,7 @@ use syn::{Macro, TypeTraitObject};
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
+use crate::tokens::Tokens;
 
 #[derive(Debug, Default)]
 pub(crate) struct NoDyn {
@@ -14,12 +15,12 @@ impl NoDyn {
     const KEYWORD: &'static str = "dyn";
 
     fn written(tokens: TokenStream) -> Vec<Found> {
-        tokens
+        Tokens::streams(tokens)
             .into_iter()
-            .flat_map(|tree| match tree {
-                TokenTree::Group(group) => NoDyn::written(group.stream()),
-                TokenTree::Ident(ident) if ident == NoDyn::KEYWORD => vec![NoDyn::flagged(ident.span())],
-                TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Vec::new(),
+            .flatten()
+            .filter_map(|tree| match tree {
+                TokenTree::Ident(ident) if ident == NoDyn::KEYWORD => Some(NoDyn::flagged(ident.span())),
+                TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
             })
             .collect()
     }

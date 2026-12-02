@@ -1,3 +1,5 @@
+use std::iter;
+
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{Argued, Merging, PerlFlag, SedFlag, Spelling};
@@ -154,11 +156,15 @@ impl Assigned {
 }
 
 impl Found {
-    fn command(words: &[&Word], scope: Scope<'_>) -> Result<Found, Unreadable> {
+    fn command(words: &[&Word], outer: Scope<'_>) -> Result<Found, Unreadable> {
         let spelled = |word: &&Word| Spelling::of(&word.text);
-        let run: Vec<&Word> =
-            words.iter().copied().skip_while(|word| spelled(word) == Some(Spelling::Assignment)).collect();
-        let depth = scope.depth;
+        let unwrapped = iter::successors(Some((Found::unassigned(words), outer.depth)), |(run, _depth)| {
+            let (head, arguments) = run.split_first()?;
+            let xargs = spelled(head) == Some(Spelling::Xargs);
+            xargs.then(|| (Found::unassigned(Found::utility(arguments)), Depth::Nested))
+        });
+        let (run, depth) = unwrapped.last().unwrap_or_else(|| (Vec::new(), outer.depth));
+        let scope = Scope { depth, ..outer };
         match run.split_first() {
             Some((head, arguments)) => match spelled(head) {
                 Some(Spelling::Rm) => Ok(Found::deleted(Deletion::Rm, arguments, depth)),
@@ -174,9 +180,6 @@ impl Found {
                     };
                     let first = Exec { found: deleted, run: None };
                     arguments.iter().try_fold(first, |exec, word| exec.read(word, scope))?.ended(scope)
-                }
-                Some(Spelling::Xargs) => {
-                    Found::command(Found::utility(arguments), Scope { depth: Depth::Nested, ..scope })
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {
@@ -229,10 +232,16 @@ impl Found {
                     }
                     [] | [_] | [_, _, ..] => Found::default(),
                 }),
-                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export) | None => Ok(Found::default()),
+                Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Xargs) | None => {
+                    Ok(Found::default())
+                }
             },
             None => Ok(Found::default()),
         }
+    }
+
+    fn unassigned<'word>(run: &[&'word Word]) -> Vec<&'word Word> {
+        run.iter().copied().skip_while(|word| Spelling::of(&word.text) == Some(Spelling::Assignment)).collect()
     }
 
     fn joined(self, other: Found) -> Found {
@@ -261,14 +270,15 @@ impl Found {
     }
 
     fn utility<'words, 'word>(arguments: &'words [&'word Word]) -> &'words [&'word Word] {
-        match arguments.split_first() {
-            Some((first, rest)) => match Argued::of(&first.text) {
-                Some(Argued::Valued) => Found::utility(rest.split_first().map_or(rest, |(_value, after)| after)),
-                Some(Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete) => Found::utility(rest),
-                Some(Argued::Terminator | Argued::Clean) | None => arguments,
-            },
-            None => arguments,
-        }
+        let skipped = iter::successors(Some(arguments), |remaining| {
+            let (first, rest) = remaining.split_first()?;
+            match Argued::of(&first.text) {
+                Some(Argued::Valued) => Some(rest.split_first().map_or(rest, |(_value, after)| after)),
+                Some(Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete) => Some(rest),
+                Some(Argued::Terminator | Argued::Clean) | None => None,
+            }
+        });
+        skipped.last().unwrap_or(arguments)
     }
 
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
@@ -283,12 +293,15 @@ impl Found {
     }
 
     fn positional<'word>(arguments: &[&'word Word]) -> Option<&'word Word> {
-        let (first, rest) = arguments.split_first()?;
-        match Merging::of(&first.text) {
-            Some(Merging::Valued) => Found::positional(rest.get(1..).unwrap_or_default()),
-            Some(Merging::Flag) => Found::positional(rest),
-            Some(Merging::Pr | Merging::Merge) | None => Some(first),
-        }
+        let skipped = iter::successors(Some(arguments), |remaining| {
+            let (first, rest) = remaining.split_first()?;
+            match Merging::of(&first.text) {
+                Some(Merging::Valued) => Some(rest.get(1..).unwrap_or_default()),
+                Some(Merging::Flag) => Some(rest),
+                Some(Merging::Pr | Merging::Merge) | None => None,
+            }
+        });
+        skipped.last().and_then(|remaining| remaining.first().copied())
     }
 
     fn edited(arguments: &[&Word], editor: Editor) -> Found {
