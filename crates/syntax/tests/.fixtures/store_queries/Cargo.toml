@@ -2,6 +2,7 @@
 name = "corpus"
 
 [workspace]
+members = [".hidden", "target/built"]
 
 [lib]
 test = false

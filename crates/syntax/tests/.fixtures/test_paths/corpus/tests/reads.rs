@@ -14,6 +14,11 @@ impl Fixture {
     const ABOVE: &'static str = "..";
 }
 
+#[must_use = "/not/a/path"]
+fn texted() -> String {
+    String::from("../not/a/path/either")
+}
+
 #[test]
 fn reads() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
