@@ -1,7 +1,8 @@
 use std::marker::PhantomData;
 
 use console_ports::Shown;
-use port_core::{ReleaseFailures, Snapshot};
+use port_core::Snapshot;
+use store_ports::Unlock;
 
 use super::failure::Failure;
 use super::request::Asked;
@@ -34,9 +35,12 @@ impl Uttered<Said> {
         Uttered { asked, ..self }
     }
 
-    pub(crate) fn settled(self, released: Result<Snapshot, ReleaseFailures>) -> Uttered<Settled> {
-        let ended = Failure::settled(self.ended, released);
-        Uttered { shown: self.shown, ended, asked: self.asked, state: PhantomData }
+    pub(crate) fn released(self, unlocked: Vec<Unlock>) -> Uttered<Said> {
+        Uttered { ended: Failure::released(self.ended, unlocked), ..self }
+    }
+
+    pub(crate) fn settled(self, _counted: Snapshot) -> Uttered<Settled> {
+        Uttered { shown: self.shown, ended: self.ended, asked: self.asked, state: PhantomData }
     }
 }
 

@@ -46,13 +46,12 @@ impl Transcript {
         let sessions = Transcripts::sessions(&port)?;
         let read = Transcripts::read_from(&port, sessions.first().ok_or("no session")?, cursor)?;
         drop(port);
-        let measured = run.finish();
-        let calls = [measured.snapshot().calls::<Sessions>(), measured.snapshot().calls::<ReadFrom>()];
+        let snapshot = run.finish();
+        let calls = [snapshot.calls::<Sessions>(), snapshot.calls::<ReadFrom>()];
         assert_eq!(
             (sessions.first().map(|session| session.stem().to_string()), calls),
             (Some("s1".to_owned()), [Calls::new(1); 2])
         );
-        measured.settled()?;
         Ok(read)
     }
 

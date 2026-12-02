@@ -19,6 +19,12 @@ pub struct FillerRole;
 pub struct OpsRole;
 
 #[derive(Debug)]
+pub struct PortedRole;
+
+#[derive(Debug)]
+pub struct UnreleasedRole;
+
+#[derive(Debug)]
 pub struct Name<Of: Role> {
     ident: Ident,
     role: PhantomData<Of>,
@@ -39,6 +45,18 @@ impl Role for FillerRole {
 impl Role for OpsRole {
     fn spelled(caller: &Ident) -> Ident {
         Spelling::derived(caller, Derivation::OpsModule)
+    }
+}
+
+impl Role for PortedRole {
+    fn spelled(caller: &Ident) -> Ident {
+        Spelling::derived(caller, Derivation::Ported)
+    }
+}
+
+impl Role for UnreleasedRole {
+    fn spelled(caller: &Ident) -> Ident {
+        Spelling::derived(caller, Derivation::Unreleased)
     }
 }
 

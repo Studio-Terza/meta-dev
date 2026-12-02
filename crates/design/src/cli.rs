@@ -11,6 +11,7 @@ use dispatch_ports::ShellFiller;
 use file_ports::Disk;
 use port_core::Run;
 use sqlite_ports::SqliteOpener;
+use store_ports::{StorePort, StoreUnreleased};
 use timer_ports::{ClockFiller, Wall};
 
 pub use count::Count;
@@ -62,7 +63,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
             Ok(invoked) => invoked.replayed(&run, &crew, crew.now(), Vec::new()),
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        uttered.settled(run.finish().settled())
+        uttered.settled(run.finish())
     }
 
     pub fn recorded(
@@ -76,7 +77,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
             Ok(invoked) => invoked.passed(&run, start, answers),
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        uttered.settled(run.finish().settled())
+        uttered.settled(run.finish())
     }
 
     fn invoked(&self, arguments: impl Iterator<Item = OsString>) -> Result<Invoked, Failure> {
@@ -109,12 +110,14 @@ impl Invoked {
     fn passed(&self, run: &Run, start: Wall, answers: &[Answer]) -> Uttered {
         let Invoked { request, located, heard, variables } = self;
         let tape = Tape::new(start, located.kept(Kept::Agents), answers);
-        let store = run.port(request.opened(located, &SqliteOpener));
+        let store = StorePort::new(run.port(request.opened(located, &SqliteOpener)));
         let ground = Ground::new(run, Disk, located.clone(), &store, variables);
         let uttered = match request.command().written(heard.as_ref(), &ground, &tape) {
             Ok(uttered) => uttered,
             Err(failure) => Uttered::silent(Err(failure)),
         };
-        uttered.asking(tape.asked())
+        drop(ground);
+        let StoreUnreleased { lock } = store.unreleased();
+        uttered.asking(tape.asked()).released(lock)
     }
 }

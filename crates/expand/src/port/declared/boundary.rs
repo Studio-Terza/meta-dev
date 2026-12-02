@@ -6,6 +6,8 @@ use syn::LitStr;
 pub enum Derivation {
     Filler,
     OpsModule,
+    Ported,
+    Unreleased,
 }
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
@@ -21,6 +23,8 @@ impl Spelling {
         match derivation {
             Derivation::Filler => Ident::new(&format!("{caller}Filler"), caller.span()),
             Derivation::OpsModule => Ident::new(&Self::ops_module_text(caller), caller.span()),
+            Derivation::Ported => Ident::new(&format!("{caller}Port"), caller.span()),
+            Derivation::Unreleased => Ident::new(&format!("{caller}Unreleased"), caller.span()),
         }
     }
 
