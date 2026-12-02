@@ -91,14 +91,6 @@ impl Call {
 
 impl Ran {
     #[must_use]
-    pub fn complained(&self) -> Option<&Complained> {
-        match self {
-            Ran::Failed(_, complained) => Some(complained),
-            Ran::Succeeded(_) | Ran::Overdue => None,
-        }
-    }
-
-    #[must_use]
     pub fn succeeded(&self) -> Option<&Printed> {
         match self {
             Ran::Succeeded(printed) => Some(printed),

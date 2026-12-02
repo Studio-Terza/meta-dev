@@ -17,7 +17,7 @@ impl Tree {
 
     fn depth(&self) -> u8 {
         match self {
-            Tree::Leaf(_) => 0,
+            Tree::Leaf(value) => Width::from(*value).0,
             Tree::Node(children) => children.first().map_or(0, |child| Self::total(child)),
         }
     }
@@ -32,5 +32,11 @@ impl From<u8> for Width {
 impl From<u16> for Width {
     fn from(value: u16) -> Width {
         Width::from(value.to_le_bytes()[0])
+    }
+}
+
+trait Measured {
+    fn measured(&self) -> u8 {
+        Tree::total(&Tree::Leaf(1))
     }
 }
