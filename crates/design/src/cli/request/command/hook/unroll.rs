@@ -247,8 +247,8 @@ impl fmt::Display for Refusal {
             ),
             Refusal::Outside { path, worktree } => write!(
                 formatter,
-                "Refused: {} is outside your worktree {}, your scratchpad and the shared paths your brief names. \
-                 Work only inside them.",
+                "Refused: {} is outside your worktree {}, your scratchpad, your background task outputs and the \
+                 shared paths your brief names. Work only inside them.",
                 path.inner().display(),
                 worktree.inner().display()
             ),
@@ -260,9 +260,9 @@ impl fmt::Display for Refusal {
                 worktree.inner().display()
             ),
             Refusal::Unbriefed => formatter.write_str(
-                "Refused: no message in your transcript carries a `Worktree: /absolute/path` line, so where your \
-                 commands may reach is unknown. End your turn with BLOCKED and ask the lead to send that line, with a \
-                 `Shared: /absolute/path` line for each read-only shared path.",
+                "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this \
+                 transcript, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead \
+                 to send that line, with a `Shared: /absolute/path` line for each read-only shared path.",
             ),
             Refusal::Unscoped => formatter.write_str(
                 "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory \

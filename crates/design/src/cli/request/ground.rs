@@ -123,8 +123,8 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         self.located.subagent(session, agent)
     }
 
-    pub fn scratchpad(&self, session: &SessionId) -> Option<Place> {
-        self.located.scratchpad(session)
+    pub fn own(&self, session: &SessionId) -> Vec<Place> {
+        self.located.own(session)
     }
 
     pub fn resolved(&self, given: &Given) -> Place {
