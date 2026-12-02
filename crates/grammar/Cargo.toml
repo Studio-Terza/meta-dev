@@ -18,6 +18,7 @@ bench = false
 
 [dependencies]
 derive = { path = "../derive" }
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true

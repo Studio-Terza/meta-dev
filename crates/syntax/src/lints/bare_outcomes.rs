@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::iter;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -22,7 +23,7 @@ pub(crate) struct Named {
 #[derive(Debug)]
 pub(crate) enum OutcomeFact {
     Bare(Finding),
-    Optional { failure: Named, function: String, path: Arc<Path>, line: usize },
+    Optional { failure: Named, function: String, path: Arc<Location>, line: usize },
     Failure(Named),
     Declared(Named),
 }

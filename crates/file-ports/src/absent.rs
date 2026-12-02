@@ -1,8 +1,9 @@
 use std::io;
-use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{
+    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text,
+};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -14,63 +15,63 @@ impl Absent {
 }
 
 impl Files for Absent {
-    fn read(&self, _path: &Path) -> Result<Bytes, FileFailure> {
+    fn read(&self, _path: &Location) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
-    fn read_text(&self, _path: &Path) -> Result<Text, FileFailure> {
+    fn read_text(&self, _path: &Location) -> Result<Text, FileFailure> {
         Err(Self::missing())
     }
 
-    fn read_from(&self, _path: &Path, _position: u64) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, _path: &Location, _position: u64) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
-    fn write(&self, _path: &Path, _bytes: Bytes) -> Result<Filed, FileFailure> {
+    fn write(&self, _path: &Location, _bytes: Bytes) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn append(&self, _path: &Path, _bytes: &Bytes) -> Result<Filed, FileFailure> {
+    fn append(&self, _path: &Location, _bytes: &Bytes) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn create_directories(&self, _path: &Path) -> Result<Directory, FileFailure> {
+    fn create_directories(&self, _path: &Location) -> Result<Directory, FileFailure> {
         Err(Self::missing())
     }
 
-    fn copy(&self, _from: &Path, _to: &Path) -> Result<Filed, FileFailure> {
+    fn copy(&self, _from: &Location, _to: &Location) -> Result<Filed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn entries(&self, _directory: &Path) -> Result<Vec<PathBuf>, FileFailure> {
+    fn entries(&self, _directory: &Location) -> Result<Vec<Location>, FileFailure> {
         Err(Self::missing())
     }
 
-    fn canonical(&self, _path: &Path) -> Result<PathBuf, FileFailure> {
+    fn canonical(&self, _path: &Location) -> Result<Location, FileFailure> {
         Err(Self::missing())
     }
 
-    fn kind(&self, _path: &Path) -> Kind {
+    fn kind(&self, _path: &Location) -> Kind {
         Kind::Missing
     }
 
-    fn size(&self, _path: &Path) -> Result<Size, FileFailure> {
+    fn size(&self, _path: &Location) -> Result<Size, FileFailure> {
         Err(Self::missing())
     }
 
-    fn stamps(&self, _path: &Path) -> Result<Stamps, FileFailure> {
+    fn stamps(&self, _path: &Location) -> Result<Stamps, FileFailure> {
         Err(Self::missing())
     }
 
-    fn touched(&self, _path: &Path) -> Result<SystemTime, FileFailure> {
+    fn touched(&self, _path: &Location) -> Result<SystemTime, FileFailure> {
         Err(Self::missing())
     }
 
-    fn remove(&self, _path: &Path) -> Result<Removed, FileFailure> {
+    fn remove(&self, _path: &Location) -> Result<Removed, FileFailure> {
         Err(Self::missing())
     }
 
-    fn lock(&self, _path: &Path) -> Result<Locked, LockFailure> {
+    fn lock(&self, _path: &Location) -> Result<Locked, LockFailure> {
         Err(LockFailure::Failed(Self::missing()))
     }
 }

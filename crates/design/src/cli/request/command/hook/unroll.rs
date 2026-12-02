@@ -1,11 +1,10 @@
 use std::fmt;
-use std::path::PathBuf;
 
 use console_ports::Shown;
 use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
-use file_ports::{Files, Kind};
+use file_ports::{Files, Kind, Location};
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
 use machine::{Driven, Ended, Played, Tape};
 use store_ports::Store;
@@ -188,7 +187,7 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
     }
 
     fn repository(&self, path: &Place) -> Option<Place> {
-        let marker = Given::new(PathBuf::from(Self::REPOSITORY));
+        let marker = Given::new(Location::from(Self::REPOSITORY));
         path.ancestors().into_iter().find(|directory| self.ground.kind(&directory.joined(&marker)) != Kind::Missing)
     }
 }

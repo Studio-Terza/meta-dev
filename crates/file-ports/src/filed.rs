@@ -1,26 +1,24 @@
-use std::path::{Path, PathBuf};
-
-use crate::{Bytes, Size};
+use crate::{Bytes, Location, Size};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Filed {
-    path: PathBuf,
+    path: Location,
     size: Size,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Directory(PathBuf);
+pub struct Directory(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Removed(PathBuf);
+pub struct Removed(Location);
 
 impl Filed {
-    pub(crate) fn holding(path: &Path, bytes: &Bytes) -> Filed {
-        Filed { path: path.to_path_buf(), size: Size::from(bytes) }
+    pub(crate) fn holding(path: &Location, bytes: &Bytes) -> Filed {
+        Filed { path: path.clone(), size: Size::from(bytes) }
     }
 
-    pub(crate) fn sized(path: &Path, size: Size) -> Filed {
-        Filed { path: path.to_path_buf(), size }
+    pub(crate) fn sized(path: &Location, size: Size) -> Filed {
+        Filed { path: path.clone(), size }
     }
 
     #[must_use]
@@ -30,13 +28,13 @@ impl Filed {
 }
 
 impl Directory {
-    pub(crate) fn at(path: &Path) -> Directory {
-        Directory(path.to_path_buf())
+    pub(crate) fn at(path: &Location) -> Directory {
+        Directory(path.clone())
     }
 }
 
 impl Removed {
-    pub(crate) fn at(path: &Path) -> Removed {
-        Removed(path.to_path_buf())
+    pub(crate) fn at(path: &Location) -> Removed {
+        Removed(path.clone())
     }
 }

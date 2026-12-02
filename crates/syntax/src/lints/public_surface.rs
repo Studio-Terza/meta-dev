@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use pipeline::{Edges, Measure};
 
@@ -17,7 +18,7 @@ use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) enum SurfaceFact {
-    Export { crate_name: String, name: String, path: Arc<Path>, line: usize },
+    Export { crate_name: String, name: String, path: Arc<Location>, line: usize },
     Sighting { crate_name: String, reached: Reached, reader: Reader },
     Interface { crate_name: String, holder: String, held: String },
 }

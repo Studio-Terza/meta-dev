@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::Path;
 use std::sync::Arc;
+
+use file_ports::Location;
 
 use pipeline::{Edges, Measure};
 
@@ -14,7 +15,7 @@ use crate::workspace::Package;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Callable {
-    root: Arc<Path>,
+    root: Arc<Location>,
     owner: Option<String>,
     name: String,
     via: Option<String>,
@@ -22,14 +23,14 @@ pub(crate) struct Callable {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named<'callable> {
-    root: &'callable Arc<Path>,
+    root: &'callable Arc<Location>,
     owner: Option<&'callable String>,
     name: &'callable String,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct Spot {
-    path: Arc<Path>,
+    path: Arc<Location>,
     line: usize,
 }
 

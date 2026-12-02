@@ -1,36 +1,35 @@
-use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Kind, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text};
 
 pub trait Files {
-    fn read(&self, path: &Path) -> Result<Bytes, FileFailure>;
+    fn read(&self, path: &Location) -> Result<Bytes, FileFailure>;
 
-    fn read_text(&self, path: &Path) -> Result<Text, FileFailure>;
+    fn read_text(&self, path: &Location) -> Result<Text, FileFailure>;
 
-    fn read_from(&self, path: &Path, position: u64) -> Result<Bytes, FileFailure>;
+    fn read_from(&self, path: &Location, position: u64) -> Result<Bytes, FileFailure>;
 
-    fn write(&self, path: &Path, bytes: Bytes) -> Result<Filed, FileFailure>;
+    fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure>;
 
-    fn append(&self, path: &Path, bytes: &Bytes) -> Result<Filed, FileFailure>;
+    fn append(&self, path: &Location, bytes: &Bytes) -> Result<Filed, FileFailure>;
 
-    fn create_directories(&self, path: &Path) -> Result<Directory, FileFailure>;
+    fn create_directories(&self, path: &Location) -> Result<Directory, FileFailure>;
 
-    fn copy(&self, from: &Path, to: &Path) -> Result<Filed, FileFailure>;
+    fn copy(&self, from: &Location, to: &Location) -> Result<Filed, FileFailure>;
 
-    fn entries(&self, directory: &Path) -> Result<Vec<PathBuf>, FileFailure>;
+    fn entries(&self, directory: &Location) -> Result<Vec<Location>, FileFailure>;
 
-    fn canonical(&self, path: &Path) -> Result<PathBuf, FileFailure>;
+    fn canonical(&self, path: &Location) -> Result<Location, FileFailure>;
 
-    fn kind(&self, path: &Path) -> Kind;
+    fn kind(&self, path: &Location) -> Kind;
 
-    fn size(&self, path: &Path) -> Result<Size, FileFailure>;
+    fn size(&self, path: &Location) -> Result<Size, FileFailure>;
 
-    fn stamps(&self, path: &Path) -> Result<Stamps, FileFailure>;
+    fn stamps(&self, path: &Location) -> Result<Stamps, FileFailure>;
 
-    fn touched(&self, path: &Path) -> Result<SystemTime, FileFailure>;
+    fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure>;
 
-    fn remove(&self, path: &Path) -> Result<Removed, FileFailure>;
+    fn remove(&self, path: &Location) -> Result<Removed, FileFailure>;
 
-    fn lock(&self, path: &Path) -> Result<Locked, LockFailure>;
+    fn lock(&self, path: &Location) -> Result<Locked, LockFailure>;
 }

@@ -1,10 +1,9 @@
 use std::ffi::OsStr;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
 
 use console_ports::{Environment, Variables};
 use design_messages::AgentId;
-use file_ports::{Bytes, Directory, Filed, Files, Kind};
+use file_ports::{Bytes, Directory, Filed, Files, Kind, Location};
 use gh_ports::PullNumber;
 use grammar::detail::{Heading, Spec};
 use grammar::shell::{self, Merged, Target};
@@ -147,7 +146,7 @@ impl<'run, F: Files, S: Store> Ground<'run, F, S> {
         let written = target.resolved(|name| {
             self.variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
         });
-        written.map(|text| Given::new(PathBuf::from(text)))
+        written.map(|text| Given::new(Location::from(text)))
     }
 
     pub fn directed(&self, cwd: &Place, directory: &shell::Directory) -> Option<Place> {

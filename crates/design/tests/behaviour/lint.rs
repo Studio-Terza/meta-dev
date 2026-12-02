@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use console_ports::Argument;
 use design::{Lint, Root, Verdict};
-use file_ports::Disk;
+use file_ports::{Disk, Location};
 use test_failure::{Failed, Passed};
 
 use super::words::{Spot, Text};
@@ -40,7 +40,7 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
     let clean = fixtures.0.0.join("clean");
-    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(clean), &mut Unwritable, &mut err);
+    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(Location::from(clean)), &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(
@@ -65,7 +65,7 @@ impl Fixtures {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &Root::new(self.0.0.clone()), &mut out, &mut err);
+        let verdict = lint.verdict(&Disk, &Root::new(Location::from(self.0.0.clone())), &mut out, &mut err);
         Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
     }
 }

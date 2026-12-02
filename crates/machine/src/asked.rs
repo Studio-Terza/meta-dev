@@ -1,9 +1,8 @@
-use std::path::PathBuf;
 use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
-use file_ports::Text;
+use file_ports::{Location, Text};
 use newtype::{Deserialize, Display, Newtype};
 use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
 
@@ -34,7 +33,7 @@ pub struct Answered {
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct File(PathBuf);
+pub struct File(Location);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Reason(String);

@@ -1,6 +1,7 @@
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+
+use file_ports::Location;
 
 use crate::{Argument, Variable, Variables};
 
@@ -24,7 +25,7 @@ impl Inherited {
     }
 
     #[must_use]
-    pub fn temporary(self) -> PathBuf {
-        env::temp_dir()
+    pub fn temporary(self) -> Location {
+        Location::from(env::temp_dir())
     }
 }

@@ -4,8 +4,9 @@ mod ignored;
 mod opened;
 mod place;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+use file_ports::Location;
 
 use port_core::Pass;
 
@@ -68,7 +69,7 @@ impl StoreFiller for Sqlite {
 impl Opens for SqliteOpener {
     type Store = Sqlite;
 
-    fn file<S: Schema>(&self, path: PathBuf) -> Sqlite {
+    fn file<S: Schema>(&self, path: Location) -> Sqlite {
         Sqlite::placed::<S>(Place::File(Filed::new(path, Stamped::of::<S>())))
     }
 

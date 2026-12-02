@@ -1,6 +1,4 @@
-use std::path::PathBuf;
-
-use file_ports::Text;
+use file_ports::{Location, Text};
 use json_ports::Json;
 use newtype::{Deserialize, Newtype, Serialize};
 
@@ -66,7 +64,7 @@ impl Shard {
     const OUTCOMES: &'static str = "outcomes.json";
 
     pub(crate) fn listing(directory: &File) -> File {
-        directory.joined(&File::new(PathBuf::from(Shard::OUTCOMES)))
+        directory.joined(&File::new(Location::from(Shard::OUTCOMES)))
     }
 
     pub(crate) fn outcomes(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {

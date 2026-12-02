@@ -16,6 +16,7 @@ bench = false
 [dependencies]
 digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 git-ports = { path = "../git-ports" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }

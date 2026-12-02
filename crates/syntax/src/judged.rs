@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use file_ports::Files;
+use file_ports::{Files, Location};
 use pipeline::Measure;
 
 use crate::budget::Budget;
@@ -45,7 +44,7 @@ pub enum Shown {
 }
 
 impl Judged {
-    pub fn read(files: &(impl Files + Sync), working: &Path, roots: &[PathBuf], shown: Shown) -> Judged {
+    pub fn read(files: &(impl Files + Sync), working: &Location, roots: &[Location], shown: Shown) -> Judged {
         let run = || {
             let mut judged = Judged::default();
             let whole = judged.spent.timed(Stage::Run, || {
@@ -63,7 +62,7 @@ impl Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
 
-    fn tree(files: &(impl Files + Sync), working: &Path, root: &Path, shown: Shown) -> Judged {
+    fn tree(files: &(impl Files + Sync), working: &Location, root: &Location, shown: Shown) -> Judged {
         let mut spent = Spent::default();
         let found = spent.timed(Stage::Find, || {
             Tree::read(files, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))

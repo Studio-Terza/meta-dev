@@ -1,8 +1,7 @@
 use std::fmt;
-use std::path::PathBuf;
 
 use digest_ports::{Digested, Hex};
-use file_ports::FileFailure;
+use file_ports::{FileFailure, Location};
 use json_ports::JsonFailure;
 
 #[derive(Debug)]
@@ -13,9 +12,9 @@ pub enum Unexpanded {
     #[error("no {0} in any .sqlx above this crate; regenerate the query cache with design lint --record-queries")]
     Uncached(CacheFile),
     #[error("cannot read the cached query {}: {source}", path.display())]
-    Unread { path: PathBuf, source: FileFailure },
+    Unread { path: Location, source: FileFailure },
     #[error("cannot parse the cached query {}: {source}", path.display())]
-    Unparsed { path: PathBuf, source: JsonFailure },
+    Unparsed { path: Location, source: JsonFailure },
     #[error("the query takes {wanted} parameters but {given} are bound")]
     Unbound { wanted: usize, given: usize },
 }

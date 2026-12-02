@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::path::Path;
+use std::ffi::OsStr;
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
@@ -76,7 +76,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
         .iter()
         .map(|workspace| {
             let slug = ProjectSlug::of(workspace);
-            let named: &Path = slug.as_ref();
+            let named: &OsStr = slug.as_ref();
             format!("{workspace:?}: {}\n", named.display())
         })
         .collect();

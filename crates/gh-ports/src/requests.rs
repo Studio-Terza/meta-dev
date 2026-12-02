@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
-use std::path::{Path, PathBuf};
 
+use file_ports::Location;
 use git_ports::Branch;
 use machine::Request;
 
@@ -32,7 +32,7 @@ impl Gh {
 )]
 pub struct PullHead {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub struct PullHead {
 )]
 pub struct PullMerging {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -56,14 +56,14 @@ pub struct PullMerging {
 )]
 pub struct PullLanded {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("pr", "view", branch, "--json", "number"), timeout = Gh::QUICK, answer = json(Opened))]
 pub struct BranchPull {
     pub branch: Branch,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub struct BranchPull {
     answer = json(Vec<Listed>),
 )]
 pub struct PullList {
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -88,7 +88,7 @@ pub struct PullCreate {
     pub branch: Branch,
     pub title: String,
     pub body: String,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -103,7 +103,7 @@ pub struct PullCreate {
 )]
 pub struct RemoteHead {
     pub branch: Branch,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -114,14 +114,14 @@ pub struct RemoteHead {
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("pr", "update-branch", pull), timeout = Gh::QUICK, answer = ran)]
 pub struct BranchUpdate {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -132,7 +132,7 @@ pub struct BranchUpdate {
     answer = json(Described),
 )]
 pub struct CheckedOutPull {
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -140,16 +140,16 @@ pub struct CheckedOutPull {
 pub struct BodyEdit {
     pub pull: PullNumber,
     pub body: String,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, timeout = Gh::QUICK, answer = json(Compared))]
 pub enum Compare {
     #[request(words("api", format!("{}/compare/{}...{head}", Gh::REPOSITORY, Gh::BASE)))]
-    Ahead { head: CommitSha, directory: PathBuf },
+    Ahead { head: CommitSha, directory: Location },
     #[request(words("api", format!("{}/compare/{head}...{}", Gh::REPOSITORY, Gh::BASE)))]
-    Behind { head: CommitSha, directory: PathBuf },
+    Behind { head: CommitSha, directory: Location },
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -162,23 +162,23 @@ pub enum Compare {
 )]
 pub struct ChecksList {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("pr", "checks", pull, "--watch", "--fail-fast"), timeout = Gh::WATCH, answer = ran)]
 pub struct ChecksWatch {
     pub pull: PullNumber,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, timeout = Gh::QUICK, answer = ran)]
 pub enum LabelEdit {
     #[request(words("pr", "edit", pull, "--add-label", label))]
-    Added { pull: PullNumber, label: String, directory: PathBuf },
+    Added { pull: PullNumber, label: String, directory: Location },
     #[request(words("pr", "edit", pull, "--remove-label", label))]
-    Removed { pull: PullNumber, label: String, directory: PathBuf },
+    Removed { pull: PullNumber, label: String, directory: Location },
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -190,7 +190,7 @@ pub enum LabelEdit {
 )]
 pub struct RunList {
     pub commit: CommitSha,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -202,14 +202,14 @@ pub struct RunList {
 )]
 pub struct MutantsRuns {
     pub branch: Branch,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("run", "cancel", run), timeout = Gh::QUICK, answer = ran)]
 pub struct RunCancel {
     run: NonZeroU64,
-    directory: PathBuf,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -222,30 +222,26 @@ pub struct RunCancel {
 pub struct RunAttempt {
     run: NonZeroU64,
     number: u32,
-    directory: PathBuf,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("run", "view", "--job", job, "--log-failed"), timeout = Gh::QUICK, answer = ran)]
 pub struct JobLog {
     pub job: JobId,
-    pub directory: PathBuf,
+    pub directory: Location,
 }
 
 impl Running {
     #[must_use]
-    pub fn superseded(&self, head: CommitSha, directory: &Path) -> Option<RunCancel> {
-        let cancel = RunCancel { run: self.id(), directory: directory.to_path_buf() };
+    pub fn superseded(&self, head: CommitSha, directory: &Location) -> Option<RunCancel> {
+        let cancel = RunCancel { run: self.id(), directory: directory.clone() };
         self.live().filter(|held| *held != head).map(|_held| cancel)
     }
 }
 
 impl Run {
-    pub fn earlier<'run>(&'run self, directory: &'run Path) -> impl Iterator<Item = RunAttempt> + use<'run> {
-        (1..self.attempt().get()).map(|number| RunAttempt {
-            run: self.id(),
-            number,
-            directory: directory.to_path_buf(),
-        })
+    pub fn earlier<'run>(&'run self, directory: &'run Location) -> impl Iterator<Item = RunAttempt> + use<'run> {
+        (1..self.attempt().get()).map(|number| RunAttempt { run: self.id(), number, directory: directory.clone() })
     }
 }

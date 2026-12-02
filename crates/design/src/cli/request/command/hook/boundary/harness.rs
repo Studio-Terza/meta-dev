@@ -1,9 +1,8 @@
 mod boundary;
 
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
 
-use file_ports::{Files, Kind};
+use file_ports::{Files, Kind, Location, Naming, Renaming};
 use invariants::Ignoring;
 use newtype::Wrapping;
 use timer_ports::Wall;
@@ -29,7 +28,7 @@ impl<'files, F: Files> Harness<'files, F> {
     }
 
     pub fn tasks(&self, transcript: &Place) -> Tasks {
-        let listed: Vec<PathBuf> = self
+        let listed: Vec<Location> = self
             .folders(transcript)
             .iter()
             .flat_map(|folder| self.files.entries(folder.inner()).ignoring(Ignored::Untasked).unwrap_or_default())
@@ -49,12 +48,13 @@ impl<'files, F: Files> Harness<'files, F> {
 
     fn folders(&self, transcript: &Place) -> Vec<Place> {
         let written = transcript.inner();
-        let stem = written.file_stem();
-        let slug = written.parent().and_then(Path::file_name);
+        let stem = written.name(Naming::Stem);
+        let parent = written.parent();
+        let slug = parent.as_ref().and_then(|folder| folder.name(Naming::Whole));
         let tasks = self.root.zip(slug).zip(stem).map(|((root, project), session)| {
             root.joined(&Given::new([project, session, OsStr::new(Self::TASKS)].iter().collect()))
         });
-        let subagents = Place::new(written.with_extension("").join(Self::SUBAGENTS));
+        let subagents = Place::new(written.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
         tasks
             .into_iter()
             .chain([subagents])
