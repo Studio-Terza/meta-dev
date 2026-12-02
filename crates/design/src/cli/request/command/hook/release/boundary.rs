@@ -73,7 +73,7 @@ impl AsRef<Path> for Edited {
 
 impl Checkout {
     pub fn found(landed: &Landed, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
-        checkouts.into_iter().find(|checkout| checkout.branch.as_ref() == Some(landed.branch()))
+        checkouts.into_iter().find_map(|checkout| checkout.on(landed.branch()))
     }
 
     pub fn pushed(&self, landed: &Landed) -> Option<&Checkout> {
@@ -86,6 +86,14 @@ impl Checkout {
             head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
             branch: listed.branch().map(Branch::from),
         }
+    }
+
+    pub fn on(self, branch: &Branch) -> Option<Checkout> {
+        (self.branch.as_ref() == Some(branch)).then_some(self)
+    }
+
+    pub fn head(&self) -> Option<CommitSha> {
+        self.head
     }
 }
 

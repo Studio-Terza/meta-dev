@@ -9,6 +9,8 @@ use newtype::{Display, Newtype};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Head {
+    #[serde(rename = "headRefName")]
+    branch: Branch,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
 }
@@ -181,6 +183,11 @@ enum Conclusion {
 }
 
 impl Head {
+    #[must_use]
+    pub fn branch(&self) -> &Branch {
+        &self.branch
+    }
+
     #[must_use]
     pub fn head(self) -> CommitSha {
         self.head

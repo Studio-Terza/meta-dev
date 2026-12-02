@@ -8,7 +8,7 @@ use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
 use file_ports::Files;
 use gh_ports::{Landed, PullLanded, PullState};
-use git_ports::{BranchDelete, Listing, Status, StatusShort, WorktreeList, WorktreeRemove};
+use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use store_ports::Store;
 use timer_ports::Timeout;
@@ -22,9 +22,8 @@ use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Held, Item, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
-use boundary::Checkout;
 use boundary::Tool;
-pub use boundary::Used;
+pub use boundary::{Checkout, Used};
 use install::{Installed, Installing, Unmade};
 
 #[derive(Debug)]
@@ -252,7 +251,7 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
         let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
         let status =
             tape.spoke(&StatusShort, checkout.as_ref(), Self::QUICK)?.map_err(|_unrun| held(Held::Unstatused))?;
-        Some(status).filter(|clean| *clean == Status::Clean).ok_or_else(|| held(Held::Dirty))?;
+        Changes::dirty(status).map_or(Ok(()), |_changed| Err(held(Held::Dirty)))?;
         let pushed = checkout.pushed(landed).ok_or_else(|| held(Held::Unpushed))?;
         let removed = tape.spoke(&WorktreeRemove::Here, pushed.as_ref(), Self::QUICK)?;
         removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;

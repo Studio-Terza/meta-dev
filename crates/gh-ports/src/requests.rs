@@ -18,7 +18,7 @@ impl Gh {
 }
 
 #[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, words("pr", "view", pull, "--json", "headRefOid"), answer = json(Head))]
+#[request(program = Gh::PROGRAM, words("pr", "view", pull, "--json", "headRefName,headRefOid"), answer = json(Head))]
 pub struct PullHead {
     pub pull: PullNumber,
 }

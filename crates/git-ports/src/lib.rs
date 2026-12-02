@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use dispatch_ports::{Heard, Printed};
 use grammar::git::Worktrees;
+use grammar::lines::Lines;
 use port_core::Request;
 
 pub use branch::{Branch, Unbranched};
@@ -45,14 +46,15 @@ pub struct WorktreeList;
 pub struct Listing(Printed);
 
 #[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("status", "--short"), answer = heard(Status))]
+#[request(program = Git::PROGRAM, words("status", "--short"), answer = heard(Changes))]
 pub struct StatusShort;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Status {
-    Clean,
-    Dirty,
-}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Changes(Vec<String>);
+
+#[derive(Request, Clone, Copy, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("rev-parse", "--verify", "--quiet", "MERGE_HEAD"), answer = ran)]
+pub struct MergeHead;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("branch", "-D", branch), answer = ran)]
@@ -75,10 +77,18 @@ impl Listing {
     }
 }
 
-impl Heard for Status {
+impl Heard for Changes {
     type Unheard = Infallible;
 
-    fn heard(printed: &Printed) -> Result<Status, Infallible> {
-        Ok(if AsRef::<str>::as_ref(printed).is_empty() { Status::Clean } else { Status::Dirty })
+    fn heard(printed: &Printed) -> Result<Changes, Infallible> {
+        Ok(Changes(Lines::from(printed.as_ref()).into_iter().collect()))
+    }
+}
+
+impl Changes {
+    #[must_use]
+    pub fn dirty(self) -> Option<Vec<String>> {
+        let Changes(changed) = self;
+        (!changed.is_empty()).then_some(changed)
     }
 }

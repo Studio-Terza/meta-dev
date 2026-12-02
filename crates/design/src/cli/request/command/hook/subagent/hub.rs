@@ -13,10 +13,11 @@ use json_ports::JsonFailure;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::crew::{Asked, Cut, Tape};
-use super::boundary::{Branched, FailedJob, First, Pushed};
+use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use crate::cli::request::Detail;
 use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
+use git_ports::Branch;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hub<'hook> {
@@ -29,10 +30,10 @@ pub enum Verdict {
     Red(Vec<FailedJob>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unopened {
-    Unpushed(Option<CommitSha>),
-    Unread(UnreadStep),
+#[derive(Debug)]
+pub struct Tip {
+    branch: Branch,
+    head: Option<CommitSha>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -74,12 +75,9 @@ impl<'hook> Hub<'hook> {
         Ok(Cut::settled(self.read(tape, &PullList, UnreadStep::Landed))?.ignoring(Ignored::Undrained))
     }
 
-    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<Unopened>> {
-        let remote = RemoteHead { branch: branched.branch().clone() };
-        let held = Found::head(self.read(tape, &remote, Unopened::Unread(UnreadStep::Remote))?);
-        held.filter(|pushed| *pushed == branched.head()).ok_or(Cut::Failed(Unopened::Unpushed(held)))?;
+    pub fn cited(&self, tape: &Tape<'_>, branched: &Branched) -> Result<Detail, Cut<UnreadStep>> {
         let first = self.first(tape, branched.head())?;
-        first.spec().cloned().ok_or(Cut::Failed(Unopened::Unread(UnreadStep::Spec)))
+        first.spec().cloned().ok_or(Cut::Failed(UnreadStep::Spec))
     }
 
     pub fn opened(
@@ -88,23 +86,33 @@ impl<'hook> Hub<'hook> {
         branched: &Branched,
         spec: &Detail,
         title: &str,
-    ) -> Result<Pushed, Cut<Unopened>> {
+    ) -> Result<Pushed, Cut<UnreadStep>> {
         let branch = branched.branch().clone();
-        let unopened = Unopened::Unread(UnreadStep::Open);
+        let unopened = UnreadStep::Open;
         let created = PullCreate { branch: branch.clone(), title: title.to_owned(), body: Body(spec).to_string() };
         self.spoke(tape, &created, Self::QUICK)?.as_ref().and_then(Ran::succeeded).ok_or(Cut::Failed(unopened))?;
         let opened = self.read(tape, &BranchPull { branch }, unopened)?;
         Ok(Pushed::new(Opened::pull(opened), branched.head()))
     }
 
-    fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<Unopened>> {
-        let unread = Unopened::Unread(UnreadStep::Commits);
+    fn first(&self, tape: &Tape<'_>, head: CommitSha) -> Result<First, Cut<UnreadStep>> {
+        let unread = UnreadStep::Commits;
         let messages = Compared::messages(self.read(tape, &Compare::Ahead { head }, unread)?);
         messages.into_iter().next().map(First::from).ok_or(Cut::Failed(unread))
     }
 
-    pub fn head(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<CommitSha, Cut<UnreadStep>> {
-        self.read(tape, &PullHead { pull }, UnreadStep::Head).map(Head::head)
+    pub fn tip(&self, tape: &Tape<'_>, at: &At) -> Result<Tip, Cut<UnreadStep>> {
+        match at {
+            At::Pull(pushed) => {
+                let viewed = self.read(tape, &PullHead { pull: pushed.pull() }, UnreadStep::Head)?;
+                Ok(Tip { branch: Head::branch(&viewed).clone(), head: Some(viewed.head()) })
+            }
+            At::Branch(branched) => {
+                let remote = RemoteHead { branch: branched.branch().clone() };
+                let head = Found::head(self.read(tape, &remote, UnreadStep::Remote)?);
+                Ok(Tip { branch: branched.branch().clone(), head })
+            }
+        }
     }
 
     pub fn mergeable(&self, tape: &Tape<'_>, pull: PullNumber) -> Result<Merge, Cut<UnreadStep>> {
@@ -198,9 +206,13 @@ impl Verdict {
     }
 }
 
-impl From<UnreadStep> for Unopened {
-    fn from(step: UnreadStep) -> Unopened {
-        Unopened::Unread(step)
+impl Tip {
+    pub fn branch(&self) -> &Branch {
+        &self.branch
+    }
+
+    pub fn head(&self) -> Option<CommitSha> {
+        self.head
     }
 }
 
