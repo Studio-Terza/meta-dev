@@ -1,8 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use cargo_ports::Install;
 use design_messages::PullNumber;
-use dispatch_ports::Ran;
+use design_ports::HookInstall;
+use dispatch_ports::{Command, Printed, Ran};
 use file_ports::Files;
+use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use store_ports::Store;
 use timer_ports::Timeout;
 
@@ -32,11 +35,8 @@ impl From<InstallStep> for Unmade {
 }
 
 impl Installing {
-    const GIT: &'static str = "git";
-    const CARGO: &'static str = "cargo";
-    const DESIGN: &'static str = "design";
+    const PACKAGE: &'static str = "crates/design";
     const CHECKOUT: &'static str = "install-";
-    const HERE: &'static str = ".";
     const QUICK: Timeout = Timeout::new(120);
     const BUILD: Timeout = Timeout::new(20 * 60);
 
@@ -63,35 +63,31 @@ impl Installing {
 
     fn hooked(self, tape: &Tape<'_>, workspace: &Path, repository: &Path) -> Result<Installed, Cut<Unmade>> {
         let checkout = workspace.join(Kept::Agents.within()).join(format!("{}{}", Self::CHECKOUT, self.pull));
-        let path = checkout.to_string_lossy();
-        let quick = |program, arguments: &[&str], directory, step| {
-            Self::ran(tape, program, arguments, directory, Self::QUICK, step)?.map_err(Cut::Failed)
-        };
-        quick(Self::GIT, &["fetch", "origin", "main"], repository, InstallStep::Fetch)?;
-        quick(Self::GIT, &["worktree", "add", "--detach", &path, "origin/main"], repository, InstallStep::Checkout)?;
-        let installed = ["install", "--path", "crates/design", "--locked", "--force"];
-        let built = Self::ran(tape, Self::CARGO, &installed, &checkout, Self::BUILD, InstallStep::Build)?;
-        let removing = ["worktree", "remove", "--force", &path];
-        let removed = Self::ran(tape, Self::GIT, &removing, repository, Self::QUICK, InstallStep::Unchecked)?;
+        Self::ran(tape, &Fetch, repository, Self::QUICK, InstallStep::Fetch)?.map_err(Cut::Failed)?;
+        let added = WorktreeAdd::new(checkout.clone());
+        Self::ran(tape, &added, repository, Self::QUICK, InstallStep::Checkout)?.map_err(Cut::Failed)?;
+        let installed = Install::new(PathBuf::from(Self::PACKAGE));
+        let built = Self::ran(tape, &installed, &checkout, Self::BUILD, InstallStep::Build)?;
+        let removing = WorktreeRemove::forced(checkout);
+        let removed = Self::ran(tape, &removing, repository, Self::QUICK, InstallStep::Unchecked)?;
         built.and(removed).map_err(Cut::Failed)?;
-        quick(Self::DESIGN, &["--workspace", Self::HERE, "hook", "--install"], workspace, InstallStep::Hooks)?;
+        Self::ran(tape, &HookInstall, workspace, Self::QUICK, InstallStep::Hooks)?.map_err(Cut::Failed)?;
         Ok(Installed)
     }
 
-    fn ran(
+    fn ran<Spoken: Command<Answer = Option<Ran>>>(
         tape: &Tape<'_>,
-        program: &'static str,
-        arguments: &[&str],
+        command: &Spoken,
         directory: &Path,
         timeout: Timeout,
         step: InstallStep,
-    ) -> Result<Result<String, Unmade>, Asked> {
-        let ran = tape.spoke(program, arguments, directory, timeout)?;
+    ) -> Result<Result<Printed, Unmade>, Asked> {
+        let ran = tape.spoke(command, directory, timeout)?;
         let said = ran.as_ref().and_then(Ran::complained).map(|complained| complained.clone().into_inner());
         Ok(ran
             .as_ref()
             .and_then(Ran::succeeded)
-            .map(|printed| AsRef::<str>::as_ref(printed).to_owned())
+            .cloned()
             .ok_or(Unmade { step, said: said.filter(|text| !text.is_empty()) }))
     }
 

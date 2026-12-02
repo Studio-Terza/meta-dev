@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use design_messages::{AgentId, PullNumber, Reporter};
 use dispatch_ports::Ran;
 use file_ports::Files;
-use grammar::git::Worktrees;
+use gh_ports::{Landed, PullState};
+use git_ports::{BranchDelete, Status, StatusShort, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use store_ports::Store;
 use timer_ports::Timeout;
@@ -21,9 +22,9 @@ use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Held, Item, Queue, Typed, Unread};
 use crate::{HookEvent, Outcome};
+use boundary::Checkout;
 use boundary::Tool;
 pub use boundary::Used;
-use boundary::{Checkout, Landed, State};
 use install::{Installed, Installing, Unmade};
 
 #[derive(Debug)]
@@ -209,26 +210,23 @@ impl Landing {
 }
 
 impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
-    const PROGRAM: &'static str = "git";
     const QUICK: Timeout = Timeout::new(60);
-    const HERE: &'static str = ".";
 
     fn landing(&self, tape: &Tape<'_>) -> Result<Landing, Asked> {
         Ok(match Cut::settled(self.landed(tape))? {
             Ok(landed) => match landed.state() {
-                State::Merged => Landing::Merged {
+                PullState::Merged => Landing::Merged {
                     released: Cut::settled(self.released(tape, &landed))?,
                     installed: Installing::new(self.pull).installed(self.ground, tape)?,
                 },
-                State::Open | State::Closed => Landing::Unmerged,
+                PullState::Open | PullState::Closed => Landing::Unmerged,
             },
             Err(holding) => Landing::Unviewed(holding),
         })
     }
 
     fn landed(&self, tape: &Tape<'_>) -> Result<Landed, Cut<Holding>> {
-        let hub = Hub::new(self.repository);
-        hub.viewed(tape, self.pull, "state,headRefName,headRefOid", Holding::from(Held::Unviewed))
+        Hub::new(self.repository).viewed(tape, self.pull, Holding::from(Held::Unviewed))
     }
 
     fn released(&self, tape: &Tape<'_>, landed: &Landed) -> Result<Released, Cut<Holding>> {
@@ -237,10 +235,9 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
     }
 
     fn checkout(&self, tape: &Tape<'_>, landed: &Landed, repository: &Path) -> Result<Option<Checkout>, Cut<Holding>> {
-        let ran = Self::git(tape, &["worktree", "list", "--porcelain"], repository)?;
-        let printed = ran.as_ref().and_then(Ran::succeeded).ok_or(Cut::from(Held::Unlisted))?;
-        let listed = Worktrees::from(printed.as_ref());
-        Ok(landed.found(listed.listed().iter().map(|worktree| Checkout::new(worktree, self.ground))))
+        let listing = tape.spoke(&WorktreeList, repository, Self::QUICK)?.ok_or(Cut::from(Held::Unlisted))?;
+        let listed = listing.worktrees();
+        Ok(Checkout::found(landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, self.ground))))
     }
 
     fn freed(
@@ -252,19 +249,13 @@ impl<F: Files, S: Store> Releasing<'_, '_, F, S> {
     ) -> Result<Released, Cut<Holding>> {
         let worktree = self.ground.rendered(checkout.as_ref());
         let held = |held: Held| Cut::Failed(Holding { held, worktree: Some(worktree.to_path_buf()) });
-        let status = Self::git(tape, &["status", "--short"], checkout.as_ref())?;
-        let printed = status.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unstatused))?;
-        Some(printed).filter(|clean| clean.as_ref().is_empty()).ok_or_else(|| held(Held::Dirty))?;
-        let pushed = landed.pushed(checkout).ok_or_else(|| held(Held::Unpushed))?;
-        let removed = Self::git(tape, &["worktree", "remove", Self::HERE], pushed.as_ref())?;
+        let status = tape.spoke(&StatusShort, checkout.as_ref(), Self::QUICK)?.ok_or_else(|| held(Held::Unstatused))?;
+        Some(status).filter(|clean| *clean == Status::Clean).ok_or_else(|| held(Held::Dirty))?;
+        let pushed = checkout.pushed(landed).ok_or_else(|| held(Held::Unpushed))?;
+        let removed = tape.spoke(&WorktreeRemove::here(), pushed.as_ref(), Self::QUICK)?;
         removed.as_ref().and_then(Ran::succeeded).ok_or_else(|| held(Held::Unremoved))?;
-        let branch = landed.branch().to_string();
-        Self::git(tape, &["branch", "-D", &branch], repository)?;
+        tape.spoke(&BranchDelete::new(landed.branch().clone()), repository, Self::QUICK)?;
         Ok(Released::Removed)
-    }
-
-    fn git(tape: &Tape<'_>, arguments: &[&str], directory: &Path) -> Result<Option<Ran>, Asked> {
-        tape.spoke(Self::PROGRAM, arguments, directory, Self::QUICK)
     }
 }
 

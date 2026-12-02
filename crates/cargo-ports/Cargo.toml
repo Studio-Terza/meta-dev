@@ -1,0 +1,22 @@
+[package]
+name = "cargo-ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+owns = ["cargo"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+port-core = { path = "../port-core" }
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true

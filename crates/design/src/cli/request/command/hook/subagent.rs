@@ -20,10 +20,11 @@ pub use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{BranchName, Cause as Escalation, Item, Local, Target};
 use crate::{HookEvent, Outcome};
+pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
-pub use boundary::{Branch, Finishing};
+use gh_ports::Merge;
 pub use hub::Hub;
-use hub::{Merge, Unopened, Verdict};
+use hub::{Unopened, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {

@@ -1,0 +1,25 @@
+[package]
+name = "claude-ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+owns = ["claude"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+json-ports = { path = "../json-ports" }
+port-core = { path = "../port-core" }
+serde.workspace = true
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true

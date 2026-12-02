@@ -1,0 +1,30 @@
+[package]
+name = "gh-ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+owns = ["gh"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+design-messages = { path = "../design-messages" }
+dispatch-ports = { path = "../dispatch-ports" }
+git-ports = { path = "../git-ports" }
+grammar = { path = "../grammar" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+port-core = { path = "../port-core" }
+serde.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true
