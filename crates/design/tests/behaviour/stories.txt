@@ -917,7 +917,7 @@ pull = 12
 unread = "attempt"
 
 ## a blocked agent with each typed cause and every unread step are queued on the pull request
-$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #13 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -966,6 +966,17 @@ pull = 12
 
 [item.escalation.cause]
 unread = "overdue"
+
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+pull = 13
+
+[item.escalation.cause.blocker]
+design = ["design", "cli", "Cli", "rooted"]
 
 ## a done on a pushed branch opens its pull request, waits on ci, and clears the branch's escalation
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}

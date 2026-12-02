@@ -6,7 +6,7 @@ pub trait Edge<I> {
     fn take(self, input: I) -> Self::Next;
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Absent;
 
 pub trait Holds<S, K> {
