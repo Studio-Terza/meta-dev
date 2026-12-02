@@ -1,14 +1,14 @@
 Violations
 --- out
-test budget: 0 of 65 lines are tests, at most 18% may be
+test budget: 0 of 80 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
-src/loops.rs:21: fn again; make it an associated function or a method
+src/loops.rs:36: fn again; make it an associated function or a method
 a crate exports exactly what another crate uses:
 src/lib.rs:3: Tree is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Width is exported but no other crate names it; export it when a user appears
 functions of different types never call each other in a cycle; outside one type's algebra, a loop is a machine's turn through State::next:
 src/loops.rs:6: Polling::polled, Waiting::waited call each other; recursion stays inside one type's methods, over that type's own structure; a loop over steps is a request machine whose only way back is the driver's turn through State::next
-src/loops.rs:21: again calls itself; recursion stays inside one type's methods, over that type's own structure; a loop over steps is a request machine whose only way back is the driver's turn through State::next
+src/loops.rs:36: again calls itself; recursion stays inside one type's methods, over that type's own structure; a loop over steps is a request machine whose only way back is the driver's turn through State::next
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:18: Tree has 2 edges of one shape: inherent depth at src/lib.rs:18, inherent total at src/lib.rs:11; keep one method per shape: merge them, or name what differs in a type or a trait

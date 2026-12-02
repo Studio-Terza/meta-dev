@@ -9,6 +9,13 @@ heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\
 code = 0
 out = "lint: within warn 1 s and block 1 s, took 0."
 
+# A program whose own arguments fill the place of --since and its mark still runs as given.
+[[case]]
+arguments = ["timed", "limits.toml", "lint", "sh", "-c", "true"]
+heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
+code = 0
+out = "lint: within warn 1 s and block 1 s, took 0."
+
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
 heard = [

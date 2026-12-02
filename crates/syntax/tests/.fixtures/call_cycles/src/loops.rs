@@ -18,6 +18,21 @@ impl Waiting {
     }
 }
 
+pub struct Countdown;
+
+pub trait Counted {
+    fn counted(self, left: u8) -> u8;
+}
+
+impl Counted for &Countdown {
+    fn counted(self, left: u8) -> u8 {
+        match left {
+            0 => 0,
+            _ => Self::counted(self, left - 1) + 1,
+        }
+    }
+}
+
 pub fn again(left: u8) -> u8 {
     again(left.saturating_sub(1))
 }
