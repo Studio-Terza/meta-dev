@@ -21,6 +21,7 @@ derive = { path = "../derive" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
+pipeline = { path = "../pipeline" }
 strum.workspace = true
 thiserror.workspace = true
 

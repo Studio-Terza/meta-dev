@@ -2,13 +2,12 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io;
 use std::iter;
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use file_ports::FileFailure;
 use invariants::Unpoisoned;
-use pipeline::Measure;
+use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
 
@@ -66,9 +65,61 @@ struct Parsed {
 }
 
 #[derive(Debug)]
-struct Round {
+struct Round<'reader, 'run> {
+    reader: &'reader Reader<'run>,
     pending: Vec<Result<Module, Failure>>,
     read: Read,
+}
+
+impl<'items> Nest<'items> {
+    fn modules(&self) -> impl Iterator<Item = &'items syn::ItemMod> + use<'items> {
+        self.items.iter().filter_map(|item| match item {
+            Item::Mod(module) => Some(module),
+            _ => None,
+        })
+    }
+
+    fn inline(&self) -> Vec<Nest<'items>> {
+        self.modules()
+            .filter_map(|module| {
+                let (_, inner) = module.content.as_ref()?;
+                let within = self.within.iter().cloned().chain([module.ident.to_string()]).collect();
+                let gate = self.gate.and(Gate::of(&module.attrs));
+                Some(Nest { items: inner, within, gate, reach: self.reach.and(Reach::of(&module.vis)) })
+            })
+            .collect()
+    }
+
+    fn declared(&self) -> Vec<Declared> {
+        self.modules()
+            .filter(|module| module.content.is_none())
+            .map(|module| Declared {
+                name: module.ident.to_string(),
+                inline: self.within.clone(),
+                path: Tree::path_attribute(&module.attrs),
+                gate: self.gate.and(Gate::of(&module.attrs)),
+                reach: self.reach.and(Reach::of(&module.vis)),
+            })
+            .collect()
+    }
+}
+
+impl<'reader, 'run> Frontier for Round<'reader, 'run> {
+    type Reached = Read;
+
+    fn stepped(self) -> Walked<Round<'reader, 'run>, Read> {
+        let Round { reader, pending, read } = self;
+        match pending.first() {
+            None => Walked::Reached(read),
+            Some(_first) => {
+                let parsed: Vec<Parsed> = pending.into_par_iter().map(|child| reader.visited(child)).collect();
+                let (reads, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
+                    parsed.into_iter().map(|each| (each.read, each.children)).unzip();
+                let joined = reads.into_iter().fold(read, Read::joined);
+                Walked::Going(Round { reader, pending: children.into_iter().flatten().collect(), read: joined })
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -112,22 +163,7 @@ impl<'run> Reader<'run> {
     }
 
     fn walked(&self, first: Vec<Result<Module, Failure>>) -> Read {
-        let rounds = iter::repeat(()).try_fold(Round { pending: first, read: Read::default() }, |round, ()| {
-            let Round { pending, read } = round;
-            match pending.first() {
-                None => ControlFlow::Break(read),
-                Some(_first) => {
-                    let parsed: Vec<Parsed> = pending.into_par_iter().map(|child| self.visited(child)).collect();
-                    let (reads, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
-                        parsed.into_iter().map(|each| (each.read, each.children)).unzip();
-                    let joined = reads.into_iter().fold(read, Read::joined);
-                    ControlFlow::Continue(Round { pending: children.into_iter().flatten().collect(), read: joined })
-                }
-            }
-        });
-        match rounds {
-            ControlFlow::Break(read) | ControlFlow::Continue(Round { read, .. }) => read,
-        }
+        Walk::walked(Round { reader: self, pending: first, read: Read::default() })
     }
 
     fn visited(&self, child: Result<Module, Failure>) -> Parsed {
@@ -174,37 +210,11 @@ impl<'run> Reader<'run> {
 
     fn declared(items: &[Item], inline: &[String], gate: Gate, reach: Reach) -> Vec<Declared> {
         let first = Nest { items, within: inline.to_vec(), gate, reach };
-        let walked = iter::repeat(()).try_fold((vec![first], Vec::new()), |(mut scopes, mut found), ()| {
-            let Some(scope) = scopes.pop() else { return ControlFlow::Break(found) };
-            let modules = scope.items.iter().filter_map(|item| match item {
-                Item::Mod(module) => Some(module),
-                _ => None,
-            });
-            let nested: Vec<Nest<'_>> = modules
-                .filter_map(|module| {
-                    let gated = scope.gate.and(Gate::of(&module.attrs));
-                    let reached = scope.reach.and(Reach::of(&module.vis));
-                    let name = module.ident.to_string();
-                    let declared = || Declared {
-                        name: name.clone(),
-                        inline: scope.within.clone(),
-                        path: Tree::path_attribute(&module.attrs),
-                        gate: gated,
-                        reach: reached,
-                    };
-                    found.extend(module.content.is_none().then(declared));
-                    module.content.as_ref().map(|(_, inner)| {
-                        let deeper: Vec<String> = scope.within.iter().cloned().chain([name.clone()]).collect();
-                        Nest { items: inner, within: deeper, gate: gated, reach: reached }
-                    })
-                })
-                .collect();
-            scopes.extend(nested.into_iter().rev());
-            ControlFlow::Continue((scopes, found))
+        let levels = iter::successors(Some(vec![first]), |level| {
+            let deeper: Vec<Nest<'_>> = level.iter().flat_map(Nest::inline).collect();
+            (!deeper.is_empty()).then_some(deeper)
         });
-        match walked {
-            ControlFlow::Break(found) | ControlFlow::Continue((_, found)) => found,
-        }
+        levels.flatten().flat_map(|scope| scope.declared()).collect()
     }
 
     fn child(&self, parent: &Module, declared: &Declared) -> Result<Module, Failure> {

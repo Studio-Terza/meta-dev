@@ -300,6 +300,7 @@ version = "0.1.0"
 dependencies = [
  "invariants",
  "newtype",
+ "pipeline",
  "port-core",
  "serde",
  "test-failure",
@@ -430,6 +431,7 @@ dependencies = [
  "file-ports",
  "invariants",
  "newtype",
+ "pipeline",
  "proptest",
  "strum",
  "tempfile",
@@ -505,6 +507,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "logos",
+ "pipeline",
  "serde",
  "strum",
  "test-failure",

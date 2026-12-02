@@ -16,6 +16,7 @@ bench = false
 [dependencies]
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 serde.workspace = true
 thiserror.workspace = true

@@ -1,5 +1,4 @@
 use std::iter;
-use std::ops::ControlFlow;
 
 use proc_macro2::Ident;
 use syn::UseTree;
@@ -8,6 +7,31 @@ use syn::UseTree;
 struct Under<'tree> {
     path: Vec<&'tree Ident>,
     tree: &'tree UseTree,
+}
+
+impl<'tree> Under<'tree> {
+    fn deeper(&self) -> Vec<Under<'tree>> {
+        match self.tree {
+            UseTree::Path(segment) => {
+                let longer: Vec<&'tree Ident> = self.path.iter().copied().chain([&segment.ident]).collect();
+                vec![Under { path: longer, tree: &segment.tree }]
+            }
+            UseTree::Group(group) => {
+                group.items.iter().map(|item| Under { path: self.path.clone(), tree: item }).collect()
+            }
+            UseTree::Name(_) | UseTree::Rename(_) | UseTree::Glob(_) => Vec::new(),
+        }
+    }
+
+    fn leaf(self) -> Option<UseLeaf<'tree>> {
+        let end = match self.tree {
+            UseTree::Name(name) => UseEnd { original: Some(&name.ident), bound: Some(&name.ident) },
+            UseTree::Rename(rename) => UseEnd { original: Some(&rename.ident), bound: Some(&rename.rename) },
+            UseTree::Glob(_) => UseEnd::default(),
+            UseTree::Path(_) | UseTree::Group(_) => return None,
+        };
+        Some(UseLeaf { path: self.path, end })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -24,29 +48,11 @@ pub(crate) struct UseLeaf<'tree> {
 
 impl<'tree> UseLeaf<'tree> {
     pub(crate) fn of_tree(root: &'tree UseTree) -> Vec<UseLeaf<'tree>> {
-        let start = (vec![Under { path: Vec::new(), tree: root }], Vec::new());
-        let walked = iter::repeat(()).try_fold(start, |(mut pending, mut leaves), ()| {
-            let Some(Under { path, tree }) = pending.pop() else { return ControlFlow::Break(leaves) };
-            let ended = |end| (Vec::new(), Some(end));
-            let (deeper, end): (Vec<Under<'tree>>, Option<UseEnd<'tree>>) = match tree {
-                UseTree::Path(segment) => {
-                    let longer: Vec<&'tree Ident> = path.iter().copied().chain([&segment.ident]).collect();
-                    (vec![Under { path: longer, tree: &segment.tree }], None)
-                }
-                UseTree::Group(group) => {
-                    (group.items.iter().rev().map(|item| Under { path: path.clone(), tree: item }).collect(), None)
-                }
-                UseTree::Name(name) => ended(UseEnd { original: Some(&name.ident), bound: Some(&name.ident) }),
-                UseTree::Rename(rename) => ended(UseEnd { original: Some(&rename.ident), bound: Some(&rename.rename) }),
-                UseTree::Glob(_) => ended(UseEnd::default()),
-            };
-            pending.extend(deeper);
-            leaves.extend(end.map(|bound| UseLeaf { path, end: bound }));
-            ControlFlow::Continue((pending, leaves))
+        let levels = iter::successors(Some(vec![Under { path: Vec::new(), tree: root }]), |level| {
+            let deeper: Vec<Under<'tree>> = level.iter().flat_map(Under::deeper).collect();
+            (!deeper.is_empty()).then_some(deeper)
         });
-        match walked {
-            ControlFlow::Break(leaves) | ControlFlow::Continue((_, leaves)) => leaves,
-        }
+        levels.flatten().filter_map(Under::leaf).collect()
     }
 
     pub(crate) fn path(&self) -> &[&'tree Ident] {

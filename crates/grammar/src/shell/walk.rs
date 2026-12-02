@@ -1,5 +1,6 @@
 use std::iter;
-use std::ops::ControlFlow;
+
+use pipeline::{Frontier, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
@@ -20,6 +21,40 @@ enum Depth {
 struct Assigned {
     name: String,
     parts: Vec<Part>,
+}
+
+#[derive(Debug)]
+struct Pushing<'words, 'word, 'walk> {
+    remaining: &'words [&'word Word],
+    at: Directory,
+    assigned: &'walk [Assigned],
+}
+
+impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
+    type Reached = Option<Pushed>;
+
+    fn stepped(self) -> Walked<Pushing<'words, 'word, 'walk>, Option<Pushed>> {
+        let Pushing { remaining, at, assigned } = self;
+        let Some((first, rest)) = remaining.split_first() else { return Walked::Reached(None) };
+        let going = |left, place| Walked::Going(Pushing { remaining: left, at: place, assigned });
+        match Gitting::of(&first.text) {
+            None => Walked::Reached(None),
+            Some(Gitting::Push) => Walked::Reached(Some(Pushed { directory: at })),
+            Some(Gitting::Directed) => match rest.split_first() {
+                None => Walked::Reached(None),
+                Some((target, after)) => {
+                    let step = Target::of(target, assigned);
+                    let changed = match step.opaque() {
+                        Some(_opaque) => Changed::Unknown,
+                        None => Changed::To(step),
+                    };
+                    going(after, at.changed(changed))
+                }
+            },
+            Some(Gitting::Valued) => going(rest.get(1..).unwrap_or_default(), at),
+            Some(Gitting::Flag) => going(rest, at),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -321,30 +356,7 @@ impl Found {
     }
 
     fn pushed(arguments: &[&Word], directory: Directory, assigned: &[Assigned]) -> Option<Pushed> {
-        let walked = iter::repeat(()).try_fold((arguments, directory), |(remaining, at), ()| {
-            let Some((first, rest)) = remaining.split_first() else { return ControlFlow::Break(None) };
-            match Gitting::of(&first.text) {
-                None => ControlFlow::Break(None),
-                Some(Gitting::Push) => ControlFlow::Break(Some(Pushed { directory: at })),
-                Some(Gitting::Directed) => match rest.split_first() {
-                    None => ControlFlow::Break(None),
-                    Some((target, after)) => {
-                        let step = Target::of(target, assigned);
-                        let changed = match step.opaque() {
-                            Some(_opaque) => Changed::Unknown,
-                            None => Changed::To(step),
-                        };
-                        ControlFlow::Continue((after, at.changed(changed)))
-                    }
-                },
-                Some(Gitting::Valued) => ControlFlow::Continue((rest.get(1..).unwrap_or_default(), at)),
-                Some(Gitting::Flag) => ControlFlow::Continue((rest, at)),
-            }
-        });
-        match walked {
-            ControlFlow::Break(pushed) => pushed,
-            ControlFlow::Continue(_unended) => None,
-        }
+        pipeline::Walk::walked(Pushing { remaining: arguments, at: directory, assigned })
     }
 
     fn edited(arguments: &[&Word], editor: Editor) -> Found {

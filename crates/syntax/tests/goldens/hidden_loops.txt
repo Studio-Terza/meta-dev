@@ -1,0 +1,33 @@
+Violations
+--- out
+test budget: 0 of 62 lines are tests, at most 18% may be
+--- err
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+app/src/lib.rs:9: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:9: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:22: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+app/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+pipeline/src/lib.rs:9: primitive leaf in signature; wrap it in a newtype
+pipeline/src/lib.rs:9: primitive leaf in signature; wrap it in a newtype
+pipeline/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
+pipeline/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
+a crate exports exactly what another crate uses:
+app/src/lib.rs:4: Walk is exported but no other crate names it; export it when a user appears
+app/src/lib.rs:6: Poll is exported but no other crate names it; export it when a user appears
+pipeline/src/lib.rs:4: Walk is exported but no other crate names it; export it when a user appears
+pipeline/src/lib.rs:6: Other is exported but no other crate names it; export it when a user appears
+no hidden loops: an endless source driven by a fold, or a stateful generator, is a while loop the loop lints cannot see:
+app/src/lib.rs:10: try_fold driven over an endless repeat; a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or iter::successors over owned levels
+app/src/lib.rs:19: repeat_with generator carrying its state between calls; a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or iter::successors over owned levels
+app/src/lib.rs:24: from_fn generator carrying its state between calls; a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or iter::successors over owned levels
+app/src/lib.rs:36: fold driven over an endless repeat; a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or iter::successors over owned levels
+pipeline/src/lib.rs:19: try_fold driven over an endless repeat; a loop is a pipeline::Frontier stepped by Walk::walked, or a finite iterator, or iter::successors over owned levels
+one edge between two nodes: a type has at most one method of each shape:
+app/src/lib.rs:22: Poll has 2 edges of one shape: inherent counted at app/src/lib.rs:22, inherent polled at app/src/lib.rs:18; keep one method per shape: merge them, or name what differs in a type or a trait
+app/src/lib.rs:35: Poll has 2 edges of one shape: inherent spun at app/src/lib.rs:35, inherent summed at app/src/lib.rs:27; keep one method per shape: merge them, or name what differs in a type or a trait
