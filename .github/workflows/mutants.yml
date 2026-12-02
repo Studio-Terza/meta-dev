@@ -1,17 +1,28 @@
 name: mutants
 
-# Mutants run once per head, on the head an agent reports DONE on: the subagent-stop hook adds the
-# `mutants` label, and a push leaves the new head without a `mutants` check until the next DONE, so
-# the required check blocks a merge of any head it did not run on. Any other label names the gate
-# job `unrequested`, so it can neither satisfy nor fail the required `mutants` check.
+# Mutants run once per head (ci-followups D2): the design hook dispatches this workflow on a pull
+# request's branch for a head with no mutants run yet, on DONE and after an update-branch. A newer
+# dispatch on the same pull request cancels the older run, so a superseded head holds no runner.
+#
+# A dispatched run belongs to no pull request, so its own jobs never reach the pull request's checks.
+# The run reports itself as the commit status `mutants` on the head it checks: pending when it
+# starts, then its verdict. Branch protection and the hook's check poll both read that status.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
 # and carries the rest forward as killed; a change to the harness or this plan reruns every one.
 
 on:
-  pull_request:
-    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: the pull request whose branch head this run checks
+        required: true
+        type: number
+
+concurrency:
+  group: mutants-${{ inputs.pull }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -22,6 +33,7 @@ permissions:
   actions: read
   checks: read
   pull-requests: read
+  statuses: write
 
 defaults:
   run:
@@ -29,13 +41,19 @@ defaults:
 
 jobs:
   mutants-plan:
-    if: github.event.label.name == 'mutants'
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
     env:
       RUSTFLAGS: ""
     steps:
+      - name: the head's mutants status is pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api "repos/$REPOSITORY/statuses/$HEAD" -f state=pending -f context=mutants -f target_url="$RUN"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -47,7 +65,7 @@ jobs:
         id: base
         env:
           GH_TOKEN: ${{ github.token }}
-          PULL: ${{ github.event.pull_request.number }}
+          PULL: ${{ inputs.pull }}
           REPOSITORY: ${{ github.repository }}
         run: |
           BASE=$(git merge-base origin/main HEAD)
@@ -114,13 +132,22 @@ jobs:
           if-no-files-found: ignore
 
   mutants:
-    name: ${{ github.event.label.name == 'mutants' && 'mutants' || 'unrequested' }}
-    if: always()
+    if: ${{ !cancelled() }}
     needs: mutants-shard
     runs-on: ubuntu-latest
     steps:
+      - name: the head's mutants status is the shards' verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHARDS: ${{ needs.mutants-shard.result }}
+        run: |
+          STATE=failure
+          if [ "$SHARDS" = success ]; then STATE=success; fi
+          gh api "repos/$REPOSITORY/statuses/$HEAD" -f state="$STATE" -f context=mutants -f target_url="$RUN"
       - name: every shard succeeded
         env:
-          LABEL: ${{ github.event.label.name }}
           SHARDS: ${{ needs.mutants-shard.result }}
-        run: test "$LABEL" != mutants || test "$SHARDS" = success
+        run: test "$SHARDS" = success

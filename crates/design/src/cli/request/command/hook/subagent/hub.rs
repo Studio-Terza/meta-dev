@@ -5,9 +5,8 @@ use design_messages::{FailedBefore, Failing, Reported};
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{
-    Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, LabelEdit,
-    Merge, Merging, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunCancel, RunList,
-    State as Bucket,
+    Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Merge, Merging,
+    MutantsDispatch, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunList, State as Bucket,
 };
 use git_ports::Branch;
 use grammar::Grammar;
@@ -33,12 +32,6 @@ use newtype::Wrapping;
 enum Verdict {
     Green,
     Red(Vec<FailedJob>),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Labelled {
-    Added,
-    Removed,
 }
 
 #[derive(Clone, Debug)]
@@ -129,30 +122,22 @@ pub(super) struct Lacking<'ground, F: Files, S: Store> {
 #[derive(Next, Debug)]
 pub(super) enum Gated<'ground, F: Files, S: Store> {
     Polling(Polling<'ground, F, S>),
-    Superseding(Superseding<'ground, F, S>),
+    Finding(Finding<'ground, F, S>),
 }
 
 #[derive(State, Debug)]
-#[state(to = Cancelled<'ground, F, S>, by = Superseding::listed)]
-pub(super) struct Superseding<'ground, F: Files, S: Store> {
+#[state(to = Found<'ground, F, S>, by = Finding::found)]
+pub(super) struct Finding<'ground, F: Files, S: Store> {
     #[asks]
     runs: MutantsRuns,
     watched: Watched<'ground, F, S>,
 }
 
 #[derive(Next, Debug)]
-pub(super) enum Cancelled<'ground, F: Files, S: Store> {
-    Unlabelling(Unlabelling<'ground, F, S>),
-    Cancelling(Cancelling<'ground, F, S>),
-}
-
-#[derive(State, Debug)]
-#[state(to = Cancelled<'ground, F, S>, by = Cancelling::cancelled)]
-pub(super) struct Cancelling<'ground, F: Files, S: Store> {
-    #[asks]
-    cancel: RunCancel,
-    rest: Vec<RunCancel>,
-    watched: Watched<'ground, F, S>,
+pub(super) enum Found<'ground, F: Files, S: Store> {
+    Polling(Polling<'ground, F, S>),
+    Dispatching(Dispatching<'ground, F, S>),
+    Ended(Ended<Result<Reply<'static>, Failure>>),
 }
 
 #[derive(State, Debug)]
@@ -164,18 +149,10 @@ pub(super) struct Gating<'ground, F: Files, S: Store> {
 }
 
 #[derive(State, Debug)]
-#[state(to = Labelling<'ground, F, S>, by = Unlabelling::unlabelled)]
-pub(super) struct Unlabelling<'ground, F: Files, S: Store> {
+#[state(to = Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Dispatching::dispatched)]
+pub(super) struct Dispatching<'ground, F: Files, S: Store> {
     #[asks]
-    edit: LabelEdit,
-    watched: Watched<'ground, F, S>,
-}
-
-#[derive(State, Debug)]
-#[state(to = Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>>, by = Labelling::labelled)]
-pub(super) struct Labelling<'ground, F: Files, S: Store> {
-    #[asks]
-    edit: LabelEdit,
+    dispatch: MutantsDispatch,
     watched: Watched<'ground, F, S>,
 }
 
@@ -367,20 +344,11 @@ impl<'ground, F: Files, S: Store> Watched<'ground, F, S> {
         ChecksList { pull: self.pushed.pull(), directory: self.checkout.inner().clone() }
     }
 
-    fn labelled(&self, edit: Labelled) -> LabelEdit {
-        let (pull, label, directory) = (self.pushed.pull(), Verdict::GATE.to_owned(), self.checkout.inner().clone());
-        match edit {
-            Labelled::Added => LabelEdit::Added { pull, label, directory },
-            Labelled::Removed => LabelEdit::Removed { pull, label, directory },
-        }
-    }
-
-    fn cancelling(self, cancels: &[RunCancel]) -> Cancelled<'ground, F, S> {
-        match cancels.split_first() {
-            Some((cancel, rest)) => {
-                Cancelled::Cancelling(Cancelling { cancel: cancel.clone(), rest: rest.to_vec(), watched: self })
-            }
-            None => Cancelled::Unlabelling(Unlabelling { edit: self.labelled(Labelled::Removed), watched: self }),
+    fn dispatch(&self) -> MutantsDispatch {
+        MutantsDispatch {
+            branch: self.branch.clone(),
+            pull: self.pushed.pull(),
+            directory: self.checkout.inner().clone(),
         }
     }
 
@@ -521,38 +489,27 @@ impl<'ground, F: Files, S: Store> Gating<'ground, F, S> {
             Gated::Polling(watched.polling())
         } else {
             let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.inner().clone() };
-            Gated::Superseding(Superseding { runs, watched })
+            Gated::Finding(Finding { runs, watched })
         }
     }
 }
 
-impl<'ground, F: Files, S: Store> Superseding<'ground, F, S> {
-    fn listed(self, listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>) -> Cancelled<'ground, F, S> {
+impl<'ground, F: Files, S: Store> Finding<'ground, F, S> {
+    fn found(self, listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>) -> Found<'ground, F, S> {
         let watched = self.watched;
-        let runs = listed.ignoring(Ignored::Unsuperseded).unwrap_or_default();
-        let cancels: Vec<RunCancel> =
-            runs.iter().filter_map(|run| run.superseded(watched.pushed.head(), watched.checkout.inner())).collect();
-        watched.cancelling(&cancels)
+        match listed.map(|runs| runs.iter().map(gh_ports::Running::head).find(|head| *head == watched.pushed.head())) {
+            Ok(Some(_started)) => Found::Polling(watched.polling()),
+            Ok(None) => Found::Dispatching(Dispatching { dispatch: watched.dispatch(), watched }),
+            Err(_unread) => Found::Ended(watched.unread(UnreadStep::Runs)),
+        }
     }
 }
 
-impl<'ground, F: Files, S: Store> Cancelling<'ground, F, S> {
-    fn cancelled(self, _cancelled: Option<Ran>) -> Cancelled<'ground, F, S> {
-        self.watched.cancelling(&self.rest)
-    }
-}
-
-impl<'ground, F: Files, S: Store> Unlabelling<'ground, F, S> {
-    fn unlabelled(self, _unlabelled: Option<Ran>) -> Labelling<'ground, F, S> {
-        Labelling { edit: self.watched.labelled(Labelled::Added), watched: self.watched }
-    }
-}
-
-impl<'ground, F: Files, S: Store> Labelling<'ground, F, S> {
-    fn labelled(self, labelled: Option<Ran>) -> Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>> {
-        match labelled.and_then(Ran::printed) {
+impl<'ground, F: Files, S: Store> Dispatching<'ground, F, S> {
+    fn dispatched(self, dispatched: Option<Ran>) -> Step<Polling<'ground, F, S>, Result<Reply<'static>, Failure>> {
+        match dispatched.and_then(Ran::printed) {
             Some(_printed) => Step::Next(self.watched.polling()),
-            None => Step::Ended(self.watched.unread(UnreadStep::Label)),
+            None => Step::Ended(self.watched.unread(UnreadStep::Dispatch)),
         }
     }
 }
