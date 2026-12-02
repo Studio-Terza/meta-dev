@@ -98,7 +98,6 @@ pub(super) enum Cancelled<'ground> {
 #[derive(Next, Debug)]
 pub(super) enum Polled<'ground> {
     Finished(Finished),
-    Watching(Watching<'ground>),
     Holding(Holding<'ground>),
 }
 
@@ -106,6 +105,7 @@ pub(super) enum Polled<'ground> {
 pub(super) enum Held<'ground> {
     Finished(Finished),
     Judged(Judged<'ground>),
+    Watching(Watching<'ground>),
 }
 
 #[derive(Next, Debug)]
@@ -408,13 +408,9 @@ impl<'ground> Opening<'ground> {
     ) -> Polled<'ground> {
         let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
         match read {
-            Ok(Some(verdict)) => {
+            Ok(verdict) => {
                 let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
-                Polled::Holding(Holding { head, watched, verdict })
-            }
-            Ok(None) => {
-                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
-                Polled::Watching(Watching { watch, watched, deadline })
+                Polled::Holding(Holding { head, watched, verdict, deadline })
             }
             Err(step) => Polled::Finished(watched.unread(step)),
         }
@@ -423,13 +419,20 @@ impl<'ground> Opening<'ground> {
     #[asks(head: PullHead)]
     pub(super) fn holding(
         watched: Watched<'ground>,
-        verdict: Verdict,
+        verdict: Option<Verdict>,
+        deadline: Deadline,
         viewed: Result<Head, Unanswered<JsonFailure>>,
     ) -> Held<'ground> {
-        match viewed.map(Head::head) {
-            Ok(held) if held == watched.pushed.head() => Held::Judged(watched.judged(verdict)),
-            Ok(moved) => Held::Finished(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved)))),
-            Err(_unread) => Held::Finished(watched.unread(UnreadStep::Head)),
+        match (viewed.map(Head::head), verdict) {
+            (Ok(held), Some(read)) if held == watched.pushed.head() => Held::Judged(watched.judged(read)),
+            (Ok(held), None) if held == watched.pushed.head() => {
+                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
+                Held::Watching(Watching { watch, watched, deadline })
+            }
+            (Ok(moved), _verdict) => {
+                Held::Finished(Sent::ended(&At::Pull(watched.pushed), Unsettled::Unheld(Some(moved))))
+            }
+            (Err(_unread), _verdict) => Held::Finished(watched.unread(UnreadStep::Head)),
         }
     }
 
