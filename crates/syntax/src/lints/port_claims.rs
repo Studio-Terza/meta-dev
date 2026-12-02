@@ -108,7 +108,7 @@ impl PortClaims {
                 let item = syn::parse_str::<Path>(name).ignoring(Ignored::Unparsed);
                 let wanted: Vec<String> =
                     item.map_or_default(|path| path.segments.iter().map(|segment| segment.ident.to_string()).collect());
-                let spelled = |seen: &&Used| matches!(seen, Used::Spelled(segments) if !wanted.is_empty() && segments.get(..wanted.len()) == Some(wanted.as_slice()));
+                let spelled = |seen: &&Used| matches!(seen, Used::Spelled(segments) if wanted.get(1).is_some() && segments.get(..wanted.len()) == Some(wanted.as_slice()));
                 used.get(&Used::Protocol(name.to_owned())).or_else(|| used.iter().find(spelled))
             }
         };
