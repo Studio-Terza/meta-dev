@@ -902,6 +902,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
@@ -923,6 +924,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-764
 +120 git worktree remove --force work/.meta/agents/install-764 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
@@ -1165,13 +1167,13 @@ pull = 13
 [item.escalation.cause.blocker]
 design = ["design", "cli", "Cli", "rooted"]
 
-## a done on a pushed branch opens its pull request, waits on ci, and clears the branch's escalation
+## a done on a pushed branch opens its pull request citing every commit's spec trailer, waits on ci, and clears the branch's escalation
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-+60 gh pr create --head design/open-pr --base main --title D2 Typed agent outcomes --body spec: tools-retirement#D2
++60 gh pr create --head design/open-pr --base main --title D2 Typed agent outcomes --body spec: tools-retirement#D2, other#D9
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 +60 gh pr view design/open-pr --json number in work/main
@@ -1328,7 +1330,7 @@ Ok(Released) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -1343,7 +1345,7 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
@@ -1356,17 +1358,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1378,6 +1370,19 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 git status --short in work/wt-open-pr
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1390,6 +1395,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 queue:
 [[item]]
@@ -1418,19 +1424,21 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1440,6 +1448,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1450,6 +1459,7 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
@@ -1545,6 +1555,106 @@ settings:
   }
 }
 
+## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone
+$ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
+Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 gh pr view 20 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 20 --json name,bucket,link in work/main
++60 gh pr checks 20 --json name,bucket,link in work/main
++60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 gh run list --commit 2020202020202020202020202020202020202020 --json databaseId,attempt in work/main
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Updated #20 → merges@session\nUpdated #21"}}
+Ok(Installed) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
++60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh pr update-branch 20 in work/main
++60 gh pr edit 20 --remove-label mutants in work/main
++60 gh pr edit 20 --add-label mutants in work/main
++60 gh api repos/{owner}/{repo}/compare/2121212121212121212121212121212121212121...main in work/main
++60 gh pr update-branch 21 in work/main
++60 gh pr edit 21 --remove-label mutants in work/main
++60 gh pr edit 21 --add-label mutants in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
+queue:
+
+## a merge sends a pull request that update-branch cannot update back to its agent as behind, and leaves alone one whose comparison or the open list cannot be read
+$ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
+Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 gh pr view 20 --json mergeable,mergeStateStatus in work/main
++60 gh pr checks 20 --json name,bucket,link in work/main
++60 gh pr checks 20 --json name,bucket,link in work/main
++60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 gh run list --commit 2020202020202020202020202020202020202020 --json databaseId,attempt in work/main
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Behind #20 → conflicts@session"}}
+Ok(Installed) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-12
++120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
++60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh pr update-branch 20 in work/main
++60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Installed) ExitCode(unix_exit_status(0)) ""
++60 gh pr view 13 --json state,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-13 origin/main in work/main
++1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-13
++120 git worktree remove --force work/.meta/agents/install-13 in work/main
++120 design --workspace . hook --install in work
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
+queue:
+
+## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a part kept as a part until a commit cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Respelled) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030
++60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body in work/wt
++60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030 in work/wt
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Respelled) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3131313131313131313131313131313131313131
++60 gh pr edit 31 --body spec: a#D1
+
+Written by hand.
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3232323232323232323232323232323232323232
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
++60 gh api repos/{owner}/{repo}/compare/main...3333333333333333333333333333333333333333
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push; git -C $(pwd) push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 gh pr view --json number,headRefOid,body
+queue:
+
 ## local settings naming no checkout queue the release without running gh or git in the caller's directory
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -1563,7 +1673,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
 {"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Detail\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1574,7 +1684,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +1200 cargo install --path crates/design --locked --force in work/.meta/agents/install-743
 +120 git worktree remove --force work/.meta/agents/install-743 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 queue:
 [[item]]
 spec = "unify#D13b"
@@ -1586,7 +1696,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +120 git fetch origin main in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid in work/main
 queue:
 
 ## workspace settings that do not parse are left as they are and the hook install fails

@@ -10,5 +10,6 @@ pub enum Outcome {
     Escalated,
     Released,
     Installed,
+    Respelled,
     Waited,
 }

@@ -61,9 +61,16 @@ impl Used {
 
 impl Input {
     pub fn merged<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>) -> Option<PullNumber> {
-        let command = self.command.as_ref()?.inner();
-        let plain = Plain::read(command).ignoring(Ignored::Unplain)?;
-        plain.merges().iter().find_map(|merged| ground.merged(merged))
+        self.plain()?.merges().iter().find_map(|merged| ground.merged(merged))
+    }
+
+    pub fn pushed<F: Files, S: Store>(&self, ground: &Ground<'_, F, S>, cwd: &Place) -> Vec<Place> {
+        let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
+        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalised()).collect()
+    }
+
+    fn plain(&self) -> Option<Plain> {
+        Plain::read(self.command.as_ref()?.inner()).ignoring(Ignored::Unplain)
     }
 }
 

@@ -8,7 +8,8 @@ use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Next, State};
 use store_ports::Store;
 
-use super::landing::{Draining, Holding, Installed, Landing, Released, Releasing, Unmade};
+use super::follow::Listing;
+use super::landing::{Holding, Installed, Released, Releasing, Settled, Unmade};
 use crate::cli::request::{Complaint, Given, InstallStep, Kept, Place};
 use newtype::Wrapping;
 
@@ -24,26 +25,26 @@ struct Steps<'ground, F: Files, S: Store> {
 
 #[derive(Next, Debug)]
 pub(super) enum Begun<'ground, F: Files, S: Store> {
+    Following(Listing<Settled<'ground, F, S>>),
     Fetching(Fetching<'ground, F, S>),
-    Draining(Draining<'ground, F, S>),
 }
 
 #[derive(Next, Debug)]
 pub(super) enum Fetched<'ground, F: Files, S: Store> {
+    Following(Listing<Settled<'ground, F, S>>),
     Adding(Adding<'ground, F, S>),
-    Draining(Draining<'ground, F, S>),
 }
 
 #[derive(Next, Debug)]
 pub(super) enum Added<'ground, F: Files, S: Store> {
+    Following(Listing<Settled<'ground, F, S>>),
     Building(Building<'ground, F, S>),
-    Draining(Draining<'ground, F, S>),
 }
 
 #[derive(Next, Debug)]
 pub(super) enum Cleaned<'ground, F: Files, S: Store> {
+    Following(Listing<Settled<'ground, F, S>>),
     Hooking(Hooking<'ground, F, S>),
-    Draining(Draining<'ground, F, S>),
 }
 
 #[derive(State, Debug)]
@@ -80,7 +81,7 @@ pub(super) struct Cleaning<'ground, F: Files, S: Store> {
 }
 
 #[derive(State, Debug)]
-#[state(to = Draining<'ground, F, S>, by = Hooking::hooked)]
+#[state(to = Listing<Settled<'ground, F, S>>, by = Hooking::hooked)]
 pub(super) struct Hooking<'ground, F: Files, S: Store> {
     #[asks]
     hooks: HookInstall,
@@ -104,7 +105,7 @@ impl Installing {
                 let fetch = Fetch { directory: releasing.repository.inner().clone() };
                 Begun::Fetching(Fetching { fetch, steps: Steps { releasing, released, checkout } })
             }
-            Err(_unmade) => Begun::Draining(Steps::unmade(releasing, released, Unmade::from(InstallStep::Checkout))),
+            Err(_unmade) => Begun::Following(Steps::unmade(releasing, released, Unmade::from(InstallStep::Checkout))),
         }
     }
 
@@ -125,16 +126,16 @@ impl<'ground, F: Files, S: Store> Steps<'ground, F, S> {
         releasing: Releasing<'ground, F, S>,
         released: Result<Released, Holding>,
         unmade: Unmade,
-    ) -> Draining<'ground, F, S> {
-        releasing.drained(Landing::Merged { released, installed: Err(unmade) })
+    ) -> Listing<Settled<'ground, F, S>> {
+        releasing.following(released, Err(unmade))
     }
 
-    fn failed(self, unmade: Unmade) -> Draining<'ground, F, S> {
+    fn failed(self, unmade: Unmade) -> Listing<Settled<'ground, F, S>> {
         Steps::unmade(self.releasing, self.released, unmade)
     }
 
-    fn installed(self) -> Draining<'ground, F, S> {
-        self.releasing.drained(Landing::Merged { released: self.released, installed: Ok(Installed) })
+    fn installed(self) -> Listing<Settled<'ground, F, S>> {
+        self.releasing.following(self.released, Ok(Installed))
     }
 }
 
@@ -149,7 +150,7 @@ impl<'ground, F: Files, S: Store> Fetching<'ground, F, S> {
                 };
                 Fetched::Adding(Adding { add, steps })
             }
-            Err(unmade) => Fetched::Draining(steps.failed(unmade)),
+            Err(unmade) => Fetched::Following(steps.failed(unmade)),
         }
     }
 }
@@ -163,7 +164,7 @@ impl<'ground, F: Files, S: Store> Adding<'ground, F, S> {
                     Install { package: PathBuf::from(Installing::PACKAGE), directory: steps.checkout.inner().clone() };
                 Added::Building(Building { install, steps })
             }
-            Err(unmade) => Added::Draining(steps.failed(unmade)),
+            Err(unmade) => Added::Following(steps.failed(unmade)),
         }
     }
 }
@@ -187,13 +188,13 @@ impl<'ground, F: Files, S: Store> Cleaning<'ground, F, S> {
                 let hooks = HookInstall { directory: steps.releasing.ground.workspace().inner().clone() };
                 Cleaned::Hooking(Hooking { hooks, steps })
             }
-            Err(unmade) => Cleaned::Draining(steps.failed(unmade)),
+            Err(unmade) => Cleaned::Following(steps.failed(unmade)),
         }
     }
 }
 
 impl<'ground, F: Files, S: Store> Hooking<'ground, F, S> {
-    fn hooked(self, hooked: Option<Ran>) -> Draining<'ground, F, S> {
+    fn hooked(self, hooked: Option<Ran>) -> Listing<Settled<'ground, F, S>> {
         match Installing::ran(hooked, InstallStep::Hooks) {
             Ok(_printed) => self.steps.installed(),
             Err(unmade) => self.steps.failed(unmade),

@@ -7,13 +7,14 @@ use file_ports::Files;
 use gh_ports::{Listed, PullList};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Ended, State};
+use machine::{Edge, Ended, Next, State};
 use newtype::Wrapping;
 use store_ports::Store;
 use toml_ports::Toml;
 
 use super::super::super::Ground;
 use super::super::reply::Reply;
+use super::follow::{Followed, Listing, Opens, Owned};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Complaint, Given, Held, InstallStep, Place, Queue};
@@ -29,7 +30,27 @@ pub(super) enum Released {
 pub(super) enum Landing {
     Unmerged,
     Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade> },
+    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade>, followed: Vec<Followed> },
+}
+
+#[derive(Next, Debug)]
+pub(super) enum Drained<'ground, F: Files, S: Store> {
+    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Draining(Draining<'ground, F, S>),
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Vec<Followed>, to = Drained<'ground, F, S>, by = Settled::followed)]
+pub(super) struct Settled<'ground, F: Files, S: Store> {
+    releasing: Releasing<'ground, F, S>,
+    released: Result<Released, Holding>,
+    installed: Result<Installed, Unmade>,
+}
+
+#[derive(Debug)]
+struct Told {
+    woken: Option<Woken>,
+    followed: Vec<Owned>,
 }
 
 #[derive(Debug)]
@@ -97,25 +118,68 @@ impl<'ground, F: Files, S: Store> Releasing<'ground, F, S> {
             }),
             None => unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced)),
         };
-        let woken = match landing {
-            Landing::Merged { .. } => ground.store().read(Reporter::new(pull)).ignoring(Ignored::Unreported).flatten(),
-            Landing::Unmerged | Landing::Unviewed(_) => None,
+        let reported =
+            |merged: PullNumber| ground.store().read(Reporter::new(merged)).ignoring(Ignored::Unreported).flatten();
+        let told = match landing {
+            Landing::Merged { followed, .. } => Told {
+                woken: reported(pull).map(|agent| Woken { pull, agent }),
+                followed: followed.iter().map(|follow| follow.owned(reported(follow.pull()))).collect(),
+            },
+            Landing::Unmerged | Landing::Unviewed(_) => Told { woken: None, followed: Vec::new() },
         };
-        match (recorded, woken) {
-            (Err(failure), _woken) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
-            (Ok(()), Some(agent)) => {
-                Reply::Context { told: Shown::said(Woken { pull, agent }), outcome: landing.outcome() }
-            }
+        match (recorded, told.said()) {
+            (Err(failure), _told) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
+            (Ok(()), Some(said)) => Reply::Context { told: said, outcome: landing.outcome() },
             (Ok(()), None) => Reply::Pass(landing.outcome()),
         }
+    }
+
+    pub(super) fn following(
+        self,
+        released: Result<Released, Holding>,
+        installed: Result<Installed, Unmade>,
+    ) -> Listing<Settled<'ground, F, S>> {
+        let place = self.repository.clone();
+        Opens::begun(place, Settled { releasing: self, released, installed })
     }
 
     pub(super) fn ended(&self, landing: &Landing) -> Ended<Result<Reply<'static>, Failure>> {
         Ended(Ok(Releasing::finished(self.ground, &self.directory, self.pull, landing, &[])))
     }
 
-    pub(super) fn drained(self, landing: Landing) -> Draining<'ground, F, S> {
-        Draining { listed: PullList { directory: self.repository.inner().clone() }, releasing: self, landing }
+    fn drained(self, landing: Landing) -> Drained<'ground, F, S> {
+        let local = self.ground.local();
+        match local.queue.as_ref().map(|file| self.ground.queue(file)) {
+            Some(Ok(queue)) if queue.open().is_some() => {
+                let listed = PullList { directory: self.repository.inner().clone() };
+                Drained::Draining(Draining { listed, releasing: self, landing })
+            }
+            Some(_) | None => {
+                let finished = Releasing::finished(self.ground, &self.directory, self.pull, &landing, &[]);
+                Drained::Ended(Ended(Ok(finished)))
+            }
+        }
+    }
+}
+
+impl<'ground, F: Files, S: Store> Settled<'ground, F, S> {
+    fn followed(self, followed: Vec<Followed>) -> Drained<'ground, F, S> {
+        let Settled { releasing, released, installed } = self;
+        releasing.drained(Landing::Merged { released, installed, followed })
+    }
+}
+
+impl Told {
+    fn said(&self) -> Option<Shown> {
+        (self.woken.is_some() || !self.followed.is_empty()).then(|| Shown::said(self))
+    }
+}
+
+impl fmt::Display for Told {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let woken = self.woken.iter().map(ToString::to_string);
+        let lines: Vec<String> = woken.chain(self.followed.iter().map(ToString::to_string)).collect();
+        formatter.write_str(&lines.join("\n"))
     }
 }
 
@@ -135,7 +199,7 @@ impl Landing {
         match self {
             Landing::Unmerged => queue,
             Landing::Unviewed(holding) => held(queue, holding),
-            Landing::Merged { released, installed } => {
+            Landing::Merged { released, installed, .. } => {
                 let kept = match released {
                     Ok(_released) => queue,
                     Err(holding) => held(queue, holding),
@@ -161,8 +225,8 @@ impl Landing {
             Landing::Unviewed(_)
             | Landing::Merged { released: Err(_), .. }
             | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
-            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings) } => Outcome::Released,
-            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings) } => Outcome::Installed,
+            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings), .. } => Outcome::Released,
+            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings), .. } => Outcome::Installed,
         }
     }
 }

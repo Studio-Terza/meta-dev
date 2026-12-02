@@ -5,7 +5,9 @@ use design_messages::{CommitSha, PullNumber};
 use git_ports::Branch;
 use machine::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, Head, JobId, Landed, Listed, Merging, Opened, Run, Running};
+use crate::answers::{
+    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
+};
 
 #[derive(Debug)]
 struct Gh;
@@ -101,6 +103,43 @@ pub struct PullCreate {
 )]
 pub struct RemoteHead {
     pub branch: Branch,
+    pub directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid"),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Open>),
+)]
+pub struct OpenPulls {
+    pub directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "update-branch", pull), timeout = Gh::QUICK, answer = ran)]
+pub struct BranchUpdate {
+    pub pull: PullNumber,
+    pub directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "view", "--json", "number,headRefOid,body"),
+    timeout = Gh::QUICK,
+    answer = json(Described),
+)]
+pub struct CheckedOutPull {
+    pub directory: PathBuf,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "edit", pull, "--body", body), timeout = Gh::QUICK, answer = ran)]
+pub struct BodyEdit {
+    pub pull: PullNumber,
+    pub body: String,
     pub directory: PathBuf,
 }
 

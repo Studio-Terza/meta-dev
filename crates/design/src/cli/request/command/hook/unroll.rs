@@ -1,8 +1,7 @@
-use std::ffi::OsStr;
 use std::fmt;
 use std::path::PathBuf;
 
-use console_ports::{Environment, Shown};
+use console_ports::Shown;
 use newtype::{Newtype, Wrapping};
 
 use design_messages::AgentId;
@@ -174,22 +173,12 @@ impl<F: Files, S: Store> Judging<'_, '_, F, S> {
 
     fn resolved(&self, written: &Target, directory: &Directory) -> Option<Place> {
         let given = self.expanded(written)?;
-        let base = given.absolute().or_else(|| match directory {
-            Directory::Started => Some(self.cwd.clone()),
-            Directory::Changed(steps) => {
-                steps.iter().try_fold(self.cwd.clone(), |base, step| Some(base.joined(&self.expanded(step)?)))
-            }
-            Directory::Unknown => None,
-        })?;
+        let base = given.absolute().or_else(|| self.ground.directed(self.cwd, directory))?;
         Some(base.joined(&given).normalised())
     }
 
     fn expanded(&self, target: &Target) -> Option<Given> {
-        let variables = self.ground.variables();
-        let text = target.resolved(|name| {
-            variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
-        })?;
-        Some(Given::new(PathBuf::from(text)))
+        self.ground.expanded(target)
     }
 
     fn placed(&self, path: &Place, repository: &Place) -> Placed {

@@ -10,7 +10,6 @@ use gh_ports::{
 };
 use git_ports::Branch;
 use grammar::Grammar;
-use grammar::detail::Delivery;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
@@ -19,12 +18,13 @@ use machine::{Ended, Next, State, Step};
 use store_ports::Store;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
+use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use super::desk::{Desk, Ending, Sent, Unsettled};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Target, Title, UnreadStep};
+use crate::cli::request::{Cause as Escalation, Line, Place, Target, Title, UnreadStep};
 use crate::{HookEvent, Outcome};
 use newtype::Wrapping;
 
@@ -41,10 +41,7 @@ enum Labelled {
 }
 
 #[derive(Clone, Debug)]
-struct Body {
-    spec: Detail,
-    delivery: Delivery,
-}
+struct Body(Cites);
 
 #[derive(Debug)]
 struct Opening<'ground, F: Files, S: Store> {
@@ -290,17 +287,15 @@ impl<'ground, F: Files, S: Store> Citing<'ground, F, S> {
         compared: Result<Compared, Unanswered<JsonFailure>>,
     ) -> Step<Creating<'ground, F, S>, Result<Reply<'static>, Failure>> {
         let opening = self.opening;
-        let earliest = compared.map(|read| Compared::messages(read).first().map(First::from));
-        let detail = match earliest {
-            Err(_) | Ok(None) => Err(UnreadStep::Commits),
-            Ok(Some(first)) => {
-                first.spec().cloned().map(|spec| Body { spec, delivery: first.delivery() }).ok_or(UnreadStep::Spec)
-            }
+        let cites = match compared.map(Compared::messages) {
+            Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
+            Err(_unread) => Err(UnreadStep::Commits),
         };
-        let titled = detail.and_then(|body| {
+        let titled = cites.and_then(|read| {
             let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
-            let title = opening.desk.ground.titled(specs, &body.spec).ok_or(UnreadStep::Detail)?;
-            Ok((body, title))
+            let spec = read.first().ok_or(UnreadStep::Spec)?;
+            let title = opening.desk.ground.titled(specs, spec).ok_or(UnreadStep::Detail)?;
+            Ok((Body(read), title))
         });
         match titled {
             Ok((body, title)) => {
@@ -694,11 +689,7 @@ impl Excerpt {
 
 impl fmt::Display for Body {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "spec: {}{}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
-            self.spec, self.delivery
-        )
+        write!(formatter, "{}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", self.0)
     }
 }
 

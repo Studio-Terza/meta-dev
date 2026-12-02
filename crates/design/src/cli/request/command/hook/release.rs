@@ -1,4 +1,5 @@
 mod boundary;
+mod follow;
 mod install;
 mod landing;
 
@@ -6,13 +7,12 @@ use std::convert::Infallible;
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::PullNumber;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Files;
 use gh_ports::{Landed, PullLanded, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
-use machine::{Driven, Ended, Next, Played, State, Tape};
+use machine::{Driven, Edge, Ended, Next, Played, State, Tape};
 use newtype::Wrapping;
 use store_ports::Store;
 
@@ -21,10 +21,25 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::{Given, Held, Place, Typed, Unread};
 use crate::{HookEvent, Outcome};
-use boundary::Tool;
 pub use boundary::{Checkout, Used};
+use boundary::{Input, Tool};
+use follow::{Pushes, Respelled};
 use install::{Begun, Installing};
 use landing::{Holding, Landing, Released, Releasing};
+
+#[derive(Edge, Debug)]
+#[edge(on = Respelled, to = Started<'ground, F, S>, by = Merging::merged)]
+struct Merging<'ground, F: Files, S: Store> {
+    input: &'ground Input,
+    cwd: &'ground Given,
+    ground: &'ground Ground<'ground, F, S>,
+}
+
+#[derive(Next, Debug)]
+enum Started<'ground, F: Files, S: Store> {
+    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Viewing(Viewing<'ground, F, S>),
+}
 
 #[derive(Next, Debug)]
 enum Viewed<'ground, F: Files, S: Store> {
@@ -108,12 +123,11 @@ impl Hook for Used {
         ground: &Ground<'_, F, S>,
         tape: Tape<'_>,
     ) -> Played<Result<Reply<'_>, Failure>> {
-        let untouched = || Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse))));
         match self.tool() {
-            Tool::Bash(input) => match input.merged(ground) {
-                Some(pull) => self.released(pull, ground, tape),
-                None => untouched().driven(tape),
-            },
+            Tool::Bash(input) => {
+                let pushed = input.pushed(ground, &ground.resolved(self.directory()));
+                Pushes::begun(pushed, Merging { input, cwd: self.directory(), ground }).driven(tape)
+            }
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
                 let path = edited.file();
                 let reread = ground.written(path).map(|typed| (typed, ground.reread(path, typed)));
@@ -142,22 +156,24 @@ impl fmt::Display for Misread {
     }
 }
 
-impl Used {
-    fn released<F: Files, S: Store>(
-        &self,
-        pull: PullNumber,
-        ground: &Ground<'_, F, S>,
-        tape: Tape<'_>,
-    ) -> Played<Result<Reply<'static>, Failure>> {
+impl<'ground, F: Files, S: Store> Merging<'ground, F, S> {
+    fn merged(self, respelled: Respelled) -> Started<'ground, F, S> {
+        let Merging { input, cwd, ground } = self;
+        let Respelled(pulls) = respelled;
+        let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
         let local = ground.local();
-        let directory = ground.resolved(self.directory());
+        let directory = ground.resolved(cwd);
         let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
-        if let Some(repository) = checkout {
-            let landed = PullLanded { pull, directory: repository.inner().clone() };
-            Viewing { landed, releasing: Releasing { ground, repository, directory, pull } }.driven(tape)
-        } else {
-            let landing = Landing::Unviewed(Holding::from(Held::NoCheckout));
-            Ended(Ok(Releasing::finished(ground, &directory, pull, &landing, &[]))).driven(tape)
+        match (input.merged(ground), checkout) {
+            (None, _checkout) => Started::Ended(Ended(Ok(Reply::Pass(pushed)))),
+            (Some(pull), Some(repository)) => {
+                let landed = PullLanded { pull, directory: repository.inner().clone() };
+                Started::Viewing(Viewing { landed, releasing: Releasing { ground, repository, directory, pull } })
+            }
+            (Some(pull), None) => {
+                let landing = Landing::Unviewed(Holding::from(Held::NoCheckout));
+                Started::Ended(Ended(Ok(Releasing::finished(ground, &directory, pull, &landing, &[]))))
+            }
         }
     }
 }

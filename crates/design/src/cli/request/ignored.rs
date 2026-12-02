@@ -22,7 +22,10 @@ invariants::ignored! {
         Unsliced => "a wait's slice is clamped to a minute, so it always fits a pause",
         Unsaid => "a progress line that cannot be written is lost, and the wait goes on to its deadline",
         Unreported => "a DONE reporter that cannot be written or read names no agent to wake on its merge; the merge still lands",
-        Unplain => "a command that is not plain shell was refused before it ran, so it merged nothing to release",
+        Unplain => "a command that is not plain shell was refused before it ran, so it merged or pushed nothing to follow",
         Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so its release is skipped",
+        Unfollowed => "open pull requests that cannot be listed are not updated after a merge; each agent's DONE still sends it to merge main",
+        Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; its agent's DONE still sends it to merge main",
+        Unrespelled => "a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
     }
 }

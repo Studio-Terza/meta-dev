@@ -11,12 +11,18 @@ pub struct Plain {
     unruled: Vec<Deletion>,
     edits: Vec<Edited>,
     merges: Vec<Merged>,
+    pushes: Vec<Pushed>,
     named: Vec<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
     pull: Option<Target>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pushed {
+    directory: Directory,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,6 +138,11 @@ impl Plain {
     }
 
     #[must_use]
+    pub fn pushes(&self) -> &[Pushed] {
+        &self.pushes
+    }
+
+    #[must_use]
     pub fn named(&self) -> &[Target] {
         &self.named
     }
@@ -141,6 +152,17 @@ impl Merged {
     #[must_use]
     pub fn pull(&self) -> Option<&Target> {
         self.pull.as_ref()
+    }
+}
+
+impl Pushed {
+    #[must_use]
+    pub fn directory(&self) -> &Directory {
+        &self.directory
+    }
+
+    fn beneath(self, outer: &Directory) -> Pushed {
+        Pushed { directory: outer.clone().within(self.directory) }
     }
 }
 
@@ -163,14 +185,7 @@ impl Edited {
     }
 
     fn beneath(self, outer: &Directory) -> Edited {
-        let directory = match self.directory {
-            Directory::Started => outer.clone(),
-            Directory::Changed(steps) => {
-                steps.into_iter().fold(outer.clone(), |directory, step| directory.changed(Changed::To(step)))
-            }
-            Directory::Unknown => Directory::Unknown,
-        };
-        Edited { edit: self.edit, directory }
+        Edited { edit: self.edit, directory: outer.clone().within(self.directory) }
     }
 }
 
@@ -199,6 +214,16 @@ impl fmt::Display for Target {
 }
 
 impl Directory {
+    fn within(self, inner: Directory) -> Directory {
+        match inner {
+            Directory::Started => self,
+            Directory::Changed(steps) => {
+                steps.into_iter().fold(self, |directory, step| directory.changed(Changed::To(step)))
+            }
+            Directory::Unknown => Directory::Unknown,
+        }
+    }
+
     fn changed(self, changed: Changed) -> Directory {
         match (self, changed) {
             (_, Changed::To(step)) if Path::new(&step.text).is_absolute() => Directory::Changed(vec![step]),
