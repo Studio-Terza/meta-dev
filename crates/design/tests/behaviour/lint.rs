@@ -7,8 +7,8 @@ use design::{Lint, Verdict};
 use file_ports::Disk;
 use test_failure::{Failed, Golden, Passed};
 
-const RUNS: [&[&str]; 3] =
-    [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"]];
+const RUNS: [&[&str]; 4] =
+    [&["workspace"], &["/nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 #[derive(Debug)]
 struct Fixtures(PathBuf);

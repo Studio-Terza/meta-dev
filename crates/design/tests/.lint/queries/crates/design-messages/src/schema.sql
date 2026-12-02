@@ -1,0 +1,4 @@
+CREATE TABLE people (
+  id INTEGER PRIMARY KEY NOT NULL,
+  name TEXT
+) STRICT;

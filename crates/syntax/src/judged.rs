@@ -1,4 +1,6 @@
+use std::collections::BTreeSet;
 use std::io::{self, Write};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -8,6 +10,7 @@ use pipeline::Measure;
 use crate::budget::Budget;
 use crate::failure::Failure;
 use crate::finding::Findings;
+use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::spent::{Spent, Stage};
@@ -21,6 +24,7 @@ pipeline::measured! {
         failures: Vec<Failure>,
         findings: Findings,
         budget: Budget,
+        queries: QueryFacts,
         spent: Spent,
     }
 }
@@ -65,13 +69,19 @@ impl Judged {
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures, facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
+                let Read { failures, mut facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
+                let queries = mem::take(&mut facts.store_queries);
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
-                Judged { failures, findings, budget, spent: spent.joined(reading) }
+                Judged { failures, findings, budget, queries, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
+    }
+
+    #[must_use]
+    pub fn queries(&self) -> &BTreeSet<String> {
+        self.queries.queries()
     }
 
     fn decided(&self) -> Verdict {
@@ -82,7 +92,7 @@ impl Judged {
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
         let decided = self.decided();
-        let Judged { failures, findings, budget, spent } = self;
+        let Judged { failures, findings, budget, spent, .. } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;

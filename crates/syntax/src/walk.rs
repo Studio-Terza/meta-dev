@@ -18,8 +18,8 @@ use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, DerivedTables, EdgeFacts, ExpressionFlow, ForeignFacts,
     HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes,
     NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OptoutFacts, OutcomeFacts, PortModel, ProcessStarters,
-    PublicApiTests, PublicSurface, RealAdapters, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts,
+    TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::source::Source;
 use crate::workspace::Package;
@@ -276,6 +276,7 @@ nodes!(walker {
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         target_optouts: TargetOptouts => OptoutFacts,
         test_paths: TestPaths => Findings,
+        store_queries: StoreQueries => QueryFacts,
         test_budget: TestBudget => Budget,
     ]
 });

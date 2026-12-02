@@ -21,6 +21,7 @@ bench = false
 invariants = { path = "../invariants" }
 console-ports = { path = "../console-ports" }
 design-messages = { path = "../design-messages" }
+digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 timer-ports = { path = "../timer-ports" }
 file-ports = { path = "../file-ports" }

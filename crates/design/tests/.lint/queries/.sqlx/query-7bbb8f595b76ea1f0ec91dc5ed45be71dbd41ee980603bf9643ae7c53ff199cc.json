@@ -1,0 +1,17 @@
+{
+  "query": "SELECT name FROM people WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  }
+}

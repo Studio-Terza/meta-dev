@@ -1,3 +1,4 @@
+mod cache;
 mod ignored;
 
 use std::ffi::OsString;
@@ -8,6 +9,7 @@ use file_ports::Files;
 use invariants::Ignoring;
 use syntax::{Judged, Shown};
 
+use cache::{Cache, Drift, Recording};
 use ignored::Ignored;
 pub use syntax::Verdict;
 
@@ -15,11 +17,13 @@ pub use syntax::Verdict;
 pub struct Lint {
     roots: Vec<PathBuf>,
     shown: Shown,
+    recording: Recording,
 }
 
 impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
+    const RECORD: &'static str = "--record-queries";
     const CURRENT: &'static str = ".";
 
     #[must_use]
@@ -33,13 +37,15 @@ impl Lint {
     pub fn from_args(arguments: impl IntoIterator<Item = OsString>) -> Lint {
         let given: Vec<OsString> = arguments.into_iter().collect();
         let shown = given.iter().find(|argument| *argument == Lint::TIMINGS).map_or(Shown::Gate, |_| Shown::Timings);
-        let named: Vec<PathBuf> =
-            given.iter().filter(|argument| *argument != Lint::TIMINGS).map(PathBuf::from).collect();
+        let recording =
+            given.iter().find(|argument| *argument == Lint::RECORD).map_or(Recording::Checked, |_| Recording::Recorded);
+        let flag = |argument: &&OsString| *argument == Lint::TIMINGS || *argument == Lint::RECORD;
+        let named: Vec<PathBuf> = given.iter().filter(|argument| !flag(argument)).map(PathBuf::from).collect();
         let roots = match named.first() {
             Some(_) => named,
             None => vec![PathBuf::from(Lint::CURRENT)],
         };
-        Lint { roots, shown }
+        Lint { roots, shown, recording }
     }
 
     pub fn verdict(
@@ -49,7 +55,20 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        match Judged::read(files, working, &self.roots).written(self.shown, out, err) {
+        let judged = Judged::read(files, working, &self.roots);
+        let drifts: Vec<Drift> = self
+            .roots
+            .iter()
+            .flat_map(|root| Cache::new(files, working, root).drifts(judged.queries(), self.recording))
+            .collect();
+        let written = judged.written(self.shown, out, err).and_then(|verdict| {
+            drifts.iter().try_for_each(|drift| writeln!(err, "{drift}"))?;
+            Ok(match (verdict, drifts.first()) {
+                (Verdict::Clean, Some(_drifted)) => Verdict::Violations,
+                (decided, _) => decided,
+            })
+        });
+        match written {
             Ok(verdict) => verdict,
             Err(failure) => {
                 writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);
