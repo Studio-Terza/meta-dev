@@ -57,10 +57,8 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
             .collect();
         format!("{}alone {alone:?}\n", ran.concat())
     };
-    let measured = run.finish();
-    let snapshot = measured.snapshot();
+    let snapshot = run.finish();
     let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
     assert_eq!(counted, [Calls::new(1); 2]);
-    measured.settled()?;
     test_failure::golden!("tests/ran.txt").checked(shown)
 }

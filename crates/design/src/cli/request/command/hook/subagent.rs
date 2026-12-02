@@ -19,9 +19,9 @@ use super::super::crew::{Asked, Cut, Tape};
 use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-pub use crate::cli::request::UnreadStep;
+pub(crate) use crate::cli::request::UnreadStep;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Cause as Escalation, Given, Item, Line, Local, Place, Target, Title};
+use crate::cli::request::{BranchName, Cause as Escalation, Given, Line, Local, Place, Target, Title};
 use crate::{HookEvent, Outcome};
 pub use boundary::Finishing;
 use boundary::{At, Branched, FailedJob, Pushed, Reminder, Report, Said};
@@ -248,8 +248,8 @@ impl<F: Files, S: Store> Desk<'_, '_, F, S> {
 
     fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Result<Reply<'static>, Failure> {
         let file = self.local.queue.as_ref().ok_or(Failure::Unplaced)?;
-        let item = Item::escalated(at.map(Target::from), escalation, &self.ground.rendered(self.directory));
-        let queue = self.ground.queue(file)?.with(item);
+        let from = self.ground.rendered(self.directory);
+        let queue = self.ground.queue(file)?.escalated(at.map(Target::from), escalation, &from);
         self.ground.queued(file, &queue)?;
         Ok(Reply::Pass(Outcome::Escalated))
     }

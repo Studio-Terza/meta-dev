@@ -1,0 +1,7 @@
+[package]
+name = "queue"
+
+[lib]
+test = false
+doctest = false
+bench = false

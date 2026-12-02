@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype::{Display, Newtype, Wrapping};
 use port_core::{
-    Calls, Counted, Held, Measured, Metered, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, port,
+    Calls, Counted, Held, Metered, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Snapshot, port,
 };
 use test_failure::Failed;
 
@@ -220,24 +220,13 @@ impl Scenario {
         let port = run.port(Memory { sessions: Mutex::new(seeded) });
         let said = (self.2)(&port);
         drop(port);
-        let measured: Measured = run.finish();
-        let counted: Vec<String> = measured
-            .snapshot()
+        let snapshot: Snapshot = run.finish();
+        let counted: Vec<String> = snapshot
             .iter()
             .map(|counted: Counted| format!("{} {}", counted.name(), counted.calls().into_inner()))
             .collect();
-        let sessions: Calls = measured.snapshot().calls::<transcripts_ops::Sessions>();
-        let settled = match measured.settled() {
-            Ok(_snapshot) => "settled".to_owned(),
-            Err(failures) => failures.to_string(),
-        };
-        Said(format!(
-            "{}: {}; {} sessions in [{}]; {settled}\n",
-            self.0.0,
-            said.0,
-            sessions.into_inner(),
-            counted.join(", ")
-        ))
+        let sessions: Calls = snapshot.calls::<transcripts_ops::Sessions>();
+        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.into_inner(), counted.join(", ")))
     }
 }
 

@@ -229,6 +229,7 @@ dependencies = [
  "id-ports",
  "invariants",
  "json-ports",
+ "machine",
  "newtype",
  "pipeline",
  "port-core",
@@ -690,6 +691,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "machine"
+version = "0.1.0"
+dependencies = [
+ "derive",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1059,6 +1067,7 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
+ "console-ports",
  "design",
  "file-ports",
  "invariants",
@@ -1067,6 +1076,7 @@ dependencies = [
  "quote",
  "ra-ap-rustc_lexer",
  "rayon",
+ "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",

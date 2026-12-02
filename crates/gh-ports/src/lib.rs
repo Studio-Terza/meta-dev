@@ -4,8 +4,8 @@ mod answers;
 mod requests;
 
 pub use answers::{
-    Attempted, Check, CommitMessage, Compared, Found, Head, JobId, Landed, Listed, Merge, Merging, Opened, PullState,
-    Run, State,
+    Attempted, Check, CommitMessage, Compared, Found, Head, HeadName, JobId, Landed, Listed, Merge, Merging, Opened,
+    PullState, Run, State,
 };
 pub use requests::{
     BranchPull, ChecksList, ChecksWatch, Compare, JobLog, LabelEdit, PullCreate, PullHead, PullLanded, PullList,

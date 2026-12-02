@@ -20,9 +20,8 @@ pub use local::Local;
 pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
-pub use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, Item, MessageRef, Named, Queue, Target,
-    UnreadStep,
+pub(crate) use queue::{
+    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, Target, UnreadStep,
 };
 pub use typed::{Typed, Unread};
 pub use words::{Line, ShellLine, Title};

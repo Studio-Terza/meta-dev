@@ -27,9 +27,9 @@ fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
 fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let run = Run::root();
     let said = run.port(Process).said("a progress line");
-    let measured = run.finish();
+    let snapshot = run.finish();
     assert!(said.is_ok_and(|line| AsRef::<str>::as_ref(&line) == "a progress line"));
-    assert_eq!(measured.snapshot().calls::<console_ops::Said>(), Calls::new(1));
+    assert_eq!(snapshot.calls::<console_ops::Said>(), Calls::new(1));
 }
 
 #[test]

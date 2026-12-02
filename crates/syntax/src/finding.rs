@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Write};
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -44,6 +46,12 @@ pipeline::measured! {
 impl Findings {
     pub(crate) fn found(headline: &'static str, path: &Arc<Path>, found: Vec<Found>) -> Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
+    }
+
+    pub(crate) fn flagging(&self, place: &Path, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
+        let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
+        let flagging = self.0.iter().filter(|finding| finding.path.starts_with(place) && within(finding.found.line));
+        flagging.map(|finding| finding.headline).collect()
     }
 
     pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Told> {

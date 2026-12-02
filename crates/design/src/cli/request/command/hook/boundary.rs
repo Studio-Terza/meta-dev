@@ -117,7 +117,7 @@ struct Stop {
 #[derive(Debug)]
 enum Drained {
     Unread(Shown),
-    Read { file: Given, queue: Queue, changed_from: Option<Queue>, shown: Option<Shown> },
+    Read { file: Given, queue: Box<Queue>, changed_from: Option<Queue>, shown: Option<Shown> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -318,7 +318,7 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
     fn queued(&self, tape: &Tape<'_>, owners: Vec<Said>) -> Result<Option<Drained>, Asked> {
         let local = self.ground.local();
         match local.queue.as_ref().map(|file| (file, self.ground.queue(file))) {
-            Some((file, Ok(queue))) if !queue.items().is_empty() => {
+            Some((file, Ok(queue))) if queue.open().is_some() => {
                 self.drained(tape, &local, file, &queue, owners).map(Some)
             }
             Some((_, Ok(_))) | None => Ok(None),
@@ -342,11 +342,8 @@ impl<'ground, 'run, F: Files, S: Store> Observed<'ground, 'run, F, S> {
         let drained = queue.clone().drained(&landed, |given| self.ground.kind(&self.ground.resolved(given)));
         let changed_from = (drained != *queue).then(|| queue.clone());
         let naming = Naming { ground: self.ground, specs: local.specs.as_ref(), owners };
-        let shown = drained
-            .items()
-            .first()
-            .map(|_open| Shown::said(Queued { queue: &drained, landed: &landed, naming: &naming }));
-        Ok(Drained::Read { file: file.clone(), queue: drained, changed_from, shown })
+        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed: &landed, naming: &naming }));
+        Ok(Drained::Read { file: file.clone(), queue: Box::new(drained), changed_from, shown })
     }
 }
 
@@ -373,7 +370,7 @@ impl<F: Files, S: Store> Queued<'_, '_, '_, F, S> {
 impl<F: Files, S: Store> fmt::Display for Queued<'_, '_, '_, F, S> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(formatter, "{}", Self::HEADER)?;
-        self.queue.items().iter().try_for_each(|item| writeln!(formatter, "{}", item.shown(self.landed, self.naming)))
+        write!(formatter, "{}", self.queue.shown(self.landed, self.naming))
     }
 }
 
