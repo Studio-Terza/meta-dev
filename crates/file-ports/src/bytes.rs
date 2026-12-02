@@ -18,11 +18,6 @@ impl Bytes {
     pub fn read(&self) -> &[u8] {
         &self.0
     }
-
-    #[must_use]
-    pub fn into_inner(self) -> Vec<u8> {
-        self.0
-    }
 }
 
 impl<Shown: fmt::Display + ?Sized> From<&Shown> for Bytes {

@@ -13,11 +13,6 @@ impl Text {
     pub fn read(&self) -> &str {
         &self.0
     }
-
-    #[must_use]
-    pub fn into_inner(self) -> String {
-        self.0
-    }
 }
 
 impl fmt::Display for Text {
