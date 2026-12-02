@@ -18,6 +18,16 @@ struct Spoken {
     arguments: Vec<String>,
     fed: Option<String>,
     seconds: u32,
+    #[serde(default)]
+    output: Output,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Output {
+    #[default]
+    Captured,
+    Inherited,
 }
 
 impl Spoken {
@@ -29,9 +39,13 @@ impl Spoken {
             PathBuf::from(env!("CARGO_MANIFEST_DIR")),
             deadline,
         );
+        let shown = match self.output {
+            Output::Captured => call,
+            Output::Inherited => call.inherited(),
+        };
         match self.fed.clone() {
-            Some(fed) => call.fed(fed),
-            None => call,
+            Some(fed) => shown.fed(fed),
+            None => shown,
         }
     }
 }

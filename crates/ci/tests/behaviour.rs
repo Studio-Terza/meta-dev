@@ -41,6 +41,28 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
     Passed::equal(&drifted, &Vec::new())
 }
 
+#[test]
+fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
+    let ran = ports::Ci::ran(&["unknown"])?;
+    let err = String::from_utf8(ran.stderr)?;
+    let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
+    Passed::equal(&(ran.status.code(), err.get(..usage.len())), &(Some(1), Some(usage)))
+}
+
+mod ports {
+    use std::process::{Command, Output};
+    use test_failure::Failed;
+
+    #[derive(Debug)]
+    pub struct Ci;
+
+    impl Ci {
+        pub fn ran(arguments: &[&str]) -> Result<Output, Failed> {
+            Ok(Command::new(env!("CARGO_BIN_EXE_ci")).args(arguments).output()?)
+        }
+    }
+}
+
 impl Case {
     fn drifted(&self, start: Wall) -> Option<String> {
         let arguments: Vec<OsString> = self.arguments.iter().map(OsString::from).collect();
