@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use file_ports::Files;
 use invariants::Ignoring;
-use syntax::{Judged, Shown};
+use syntax::{Half, Judged, Shown};
 
 use cache::{Cache, Drift, Recording};
 use ignored::Ignored;
@@ -24,6 +24,8 @@ impl Lint {
     const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
     const RECORD: &'static str = "--record-queries";
+    const SMELLS: &'static str = "--smells";
+    const SEALED: &'static str = "--smells=test";
     const CURRENT: &'static str = ".";
 
     #[must_use]
@@ -36,11 +38,20 @@ impl Lint {
 
     pub fn from_args(arguments: impl IntoIterator<Item = OsString>) -> Lint {
         let given: Vec<OsString> = arguments.into_iter().collect();
-        let shown = given.iter().find(|argument| *argument == Lint::TIMINGS).map_or(Shown::Gate, |_| Shown::Timings);
-        let recording =
-            given.iter().find(|argument| *argument == Lint::RECORD).map_or(Recording::Checked, |_| Recording::Recorded);
-        let flag = |argument: &&OsString| *argument == Lint::TIMINGS || *argument == Lint::RECORD;
-        let named: Vec<PathBuf> = given.iter().filter(|argument| !flag(argument)).map(PathBuf::from).collect();
+        let flag = |argument: &OsString| match argument.to_str() {
+            Some(Lint::TIMINGS) => Some(Shown::Timings),
+            Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
+            Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
+            Some(_) | None => None,
+        };
+        let recorded = |argument: &OsString| (argument == Lint::RECORD).then_some(Recording::Recorded);
+        let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
+        let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
+        let named: Vec<PathBuf> = given
+            .iter()
+            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
+            .map(PathBuf::from)
+            .collect();
         let roots = match named.first() {
             Some(_) => named,
             None => vec![PathBuf::from(Lint::CURRENT)],
@@ -55,7 +66,7 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let judged = Judged::read(files, working, &self.roots);
+        let judged = Judged::read(files, working, &self.roots, self.shown);
         let drifts: Vec<Drift> = self
             .roots
             .iter()
