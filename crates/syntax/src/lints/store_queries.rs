@@ -1,31 +1,36 @@
 use std::collections::BTreeSet;
+use std::mem;
 use std::sync::Arc;
 
-use invariants::Ignoring;
 use proc_macro2::TokenStream;
 use syn::parse::{ParseStream, Parser};
+use syn::spanned::Spanned;
 use syn::{LitStr, Macro, Token, Type};
 
-use crate::finding::Finding;
+use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Expanded, Hooks};
-use crate::ignored::Ignored;
 use crate::lint::{Fact, Lint, Reads};
 use crate::source::Source;
 use crate::workspace::Package;
 
 pipeline::measured! {
     #[derive(Debug)]
-    pub(crate) struct QueryFacts(BTreeSet<String>);
+    pub(crate) struct QueryFacts {
+        queries: BTreeSet<String>,
+        unread: Findings,
+    }
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct StoreQueries {
-    found: QueryFacts,
+    queries: BTreeSet<String>,
+    unread: Vec<Found>,
 }
 
 impl StoreQueries {
     const PORT: &'static str = "store_ports";
     const QUERY: &'static str = "query";
+    const FIX: &'static str = "write the query as a string literal, so the cache check can read it";
 
     fn literal(input: ParseStream<'_>) -> syn::Result<LitStr> {
         let typed = (!input.peek(LitStr)).then(|| input.parse::<Type>().and_then(|_typed| input.parse::<Token![,]>()));
@@ -38,7 +43,11 @@ impl StoreQueries {
 
 impl QueryFacts {
     pub(crate) fn queries(&self) -> &BTreeSet<String> {
-        &self.0
+        &self.queries
+    }
+
+    pub(crate) fn asked(&mut self) -> QueryFacts {
+        QueryFacts { queries: mem::take(&mut self.queries), unread: Findings::default() }
     }
 }
 
@@ -47,9 +56,21 @@ impl Hooks for StoreQueries {
         let segments = &invocation.path.segments;
         let port = segments.first().filter(|first| first.ident == StoreQueries::PORT);
         let query = port.and(segments.last()).filter(|last| last.ident == StoreQueries::QUERY);
-        let literal = query
-            .and_then(|_query| StoreQueries::literal.parse2(invocation.tokens.clone()).ignoring(Ignored::Unparsed));
-        self.found.0.extend(literal.map(|written| written.value()));
+        let read = query.map(|_query| StoreQueries::literal.parse2(invocation.tokens.clone()));
+        let (written, unread) = match read {
+            Some(Ok(written)) => (Some(written.value()), None),
+            Some(Err(_unread)) => (
+                None,
+                Some(Found::spanned(
+                    invocation.path.span(),
+                    "a store query that is not a string literal cannot be checked against the cache",
+                    StoreQueries::FIX,
+                )),
+            ),
+            None => (None, None),
+        };
+        self.queries.extend(written);
+        self.unread.extend(unread);
         Expanded::Path
     }
 }
@@ -64,13 +85,16 @@ impl<'file> Lint<'file> for StoreQueries {
         StoreQueries::default()
     }
 
-    fn fact(self, _: &'file Source) -> QueryFacts {
-        self.found
+    fn fact(self, source: &'file Source) -> QueryFacts {
+        QueryFacts {
+            queries: self.queries,
+            unread: Findings::found(StoreQueries::HEADLINE, source.shown(), self.unread),
+        }
     }
 }
 
 impl Fact for QueryFacts {
     fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        Vec::new()
+        self.unread.into_iter().collect()
     }
 }

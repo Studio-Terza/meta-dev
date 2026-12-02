@@ -29,14 +29,16 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let fixtures = Fixtures(manifest.join("tests/.lint"));
     let shown = RUNS.iter().map(|arguments| Ok(fixtures.ran(arguments)?.shown(arguments)));
     let golden = Golden::at(manifest, "tests/behaviour/runs.txt").checked(&shown.collect::<Result<String, Failed>>()?);
-    let [timed, failed] =
-        [fixtures.ran(&["--timings", "workspace/store-ports"])?.out, fixtures.ran(&["--timings", "nowhere"])?.out];
+    let timing = fixtures.ran(&["--timings", "workspace/store-ports"])?;
+    let untimed = fixtures.ran(&["workspace/store-ports"])?;
+    let [timed, failed] = [timing.out, fixtures.ran(&["--timings", "nowhere"])?.out];
     let mut err = Vec::new();
     let clean = fixtures.0.join("clean");
     let unwritten = Lint::from_args([]).verdict(&Disk, &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::when(timed.contains("run:") && !timed.contains(" 0  run:") && failed.contains("find:")),
+        Passed::equal(&(timing.verdict, timing.err), &(untimed.verdict, untimed.err)),
         Passed::equal(
             &(unwritten, String::from_utf8(err)?),
             &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),

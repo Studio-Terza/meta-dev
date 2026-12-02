@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
-use std::mem;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -71,7 +70,7 @@ impl Judged {
                 let packages = workspace.packages().to_vec();
                 let Read { failures, mut facts, spent: reading } = Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
-                let queries = mem::take(&mut facts.store_queries);
+                let queries = facts.store_queries.asked();
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 Judged { failures, findings, budget, queries, spent: spent.joined(reading) }
             }
