@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use console_ports::{ConsoleFiller, Environment, Heard, Variables};
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
-use port_core::Run;
+use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
 use timer_ports::{ClockFiller, Wall};
 
@@ -39,7 +39,7 @@ struct Invoked {
     variables: Variables,
 }
 
-impl<C: ClockFiller, G: ShellFiller, T: ConsoleFiller> Agents<C, G, T> {
+impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
     pub fn new(clock: C, shell: G, console: T) -> Agents<C, G, T> {
         Agents { clock, shell, console }
     }
@@ -50,7 +50,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         Cli { environment }
     }
 
-    pub fn rooted<C: ClockFiller, G: ShellFiller, T: ConsoleFiller>(
+    pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
         &self,
         agents: Agents<C, G, T>,
         arguments: impl Iterator<Item = OsString>,
