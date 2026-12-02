@@ -7,8 +7,27 @@ use crate::cli::request::{Place, Queue, QueuePatch};
 
 #[derive(Debug, Default)]
 pub struct Emitted {
-    queue: Option<Patched>,
+    rewrite: Option<Rewrite>,
     commits: Vec<Commit>,
+}
+
+#[derive(Debug)]
+struct Rewrite {
+    write: Option<Write>,
+    unlock: Option<Unlock>,
+    patched: Result<(), Failure>,
+}
+
+#[derive(Debug)]
+pub struct Locked {
+    file: Place,
+    unlock: Option<Unlock>,
+}
+
+#[derive(Debug)]
+pub struct Taken {
+    pub locked: Locked,
+    pub queue: Result<Queue, Failure>,
 }
 
 #[derive(Debug)]
@@ -32,29 +51,64 @@ where
     Rewriting(Rewriting<K>),
 }
 
-#[steps]
-impl Emitted {
-    pub fn new(queue: Option<Patched>, commits: Vec<Commit>) -> Emitted {
-        Emitted { queue, commits: commits.into_iter().filter(|commit| !commit.statements().is_empty()).collect() }
+impl Locked {
+    pub fn held(file: Place, locked: Result<Written, Refusal>, read: Result<Text, Refusal>) -> Taken {
+        let unlock = locked.is_ok().then(|| Unlock(file.file()));
+        let queue = locked.map_err(Failure::Unqueued).and_then(|_locked| Queue::heard(read));
+        Taken { locked: Locked { file, unlock }, queue }
     }
 
-    pub fn applied<K: Edge<Applied>>(self, then: K) -> Applying<K>
+    pub fn rewritten(self, before: &Queue, after: &Queue) -> Emitted {
+        let Locked { file, unlock } = self;
+        let written = (after != before).then(|| Toml::written(after)).transpose();
+        let rewrite = match written {
+            Ok(text) => {
+                Rewrite { write: text.map(|toml| Write(file.file(), Text::new(toml))), unlock, patched: Ok(()) }
+            }
+            Err(failure) => Rewrite { write: None, unlock, patched: Err(Failure::Unwritten(failure)) },
+        };
+        Emitted { rewrite: Some(rewrite), commits: Vec::new() }
+    }
+
+    pub fn released(held: Option<Locked>) -> Emitted {
+        let rewrite = held.map(|Locked { unlock, .. }| Rewrite { write: None, unlock, patched: Ok(()) });
+        Emitted { rewrite, commits: Vec::new() }
+    }
+}
+
+#[steps]
+impl Emitted {
+    pub fn committed(self, commits: Vec<Commit>) -> Emitted {
+        Emitted { commits: commits.into_iter().filter(|commit| !commit.statements().is_empty()).collect(), ..self }
+    }
+
+    pub fn patched<K: Edge<Applied>>(queue: Option<Patched>, commits: Vec<Commit>, then: K) -> Applying<K>
     where
         K::Next: Driven,
     {
-        let Emitted { queue, commits } = self;
         match queue.filter(|patched| patched.patch != QueuePatch::default()) {
             Some(Patched { file, patch }) => {
                 let (lock, read) = (Lock(file.file()), Read(file.file()));
                 Applying::Rereading(Rereading { lock, read, file, patch, commits, then })
             }
-            None => Applying::Rewriting(Rewriting { write: None, unlock: None, commits, patched: Ok(()), then }),
+            None => Applying::Rewriting(Emitted::default().committed(commits).applied(then)),
+        }
+    }
+
+    pub fn applied<K: Edge<Applied>>(self, then: K) -> Rewriting<K>
+    where
+        K::Next: Driven,
+    {
+        let Emitted { rewrite, commits } = self;
+        match rewrite {
+            Some(Rewrite { write, unlock, patched }) => Rewriting { write, unlock, commits, patched, then },
+            None => Rewriting { write: None, unlock: None, commits, patched: Ok(()), then },
         }
     }
 
     #[asks(lock: Lock, read: Read)]
     pub fn rereading<K: Edge<Applied>>(
-        file: &Place,
+        file: Place,
         patch: QueuePatch,
         commits: Vec<Commit>,
         then: K,
@@ -64,16 +118,13 @@ impl Emitted {
     where
         K::Next: Driven,
     {
-        let unlock = locked.is_ok().then(|| Unlock(file.file()));
-        let rewritten = locked.map_err(Failure::Unqueued).and_then(|_locked| {
-            let queue = Queue::heard(read)?;
-            let patched = queue.clone().acted(patch);
-            let text = Toml::written(&patched).map_err(Failure::Unwritten)?;
-            Ok((patched != queue).then(|| Write(file.file(), Text::new(text))))
-        });
-        match rewritten {
-            Ok(write) => Rewriting { write, unlock, commits, patched: Ok(()), then },
-            Err(failure) => Rewriting { write: None, unlock, commits, patched: Err(failure), then },
+        let Taken { locked: held, queue } = Locked::held(file, locked, read);
+        match queue {
+            Ok(before) => held.rewritten(&before, &before.clone().acted(patch)).committed(commits).applied(then),
+            Err(failure) => {
+                let kept = Emitted::default().committed(commits).commits;
+                Rewriting { write: None, unlock: held.unlock, commits: kept, patched: Err(failure), then }
+            }
         }
     }
 

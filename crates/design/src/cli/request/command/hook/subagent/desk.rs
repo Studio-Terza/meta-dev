@@ -78,7 +78,7 @@ impl Desk<'_> {
     }
 
     fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
-        Finished::Applying(Emitted::new(queue, commits).applied(Concluding { reply }))
+        Finished::Applying(Emitted::patched(queue, commits, Concluding { reply }))
     }
 
     fn queue(&self) -> Option<Place> {
