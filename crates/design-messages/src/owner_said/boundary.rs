@@ -29,23 +29,26 @@ struct Exchanges {
     owned: Vec<Said>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Said {
     uuid: Uuid,
     at: Instant,
     body: Body,
+    #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<Asked>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Quote {
     uuid: Uuid,
     at: Instant,
     excerpt: Body,
+    #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<Asked>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(transparent)]
 struct Asked(Body);
 
 #[derive(Clone, Copy, Debug)]

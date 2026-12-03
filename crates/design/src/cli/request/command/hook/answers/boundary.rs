@@ -15,6 +15,19 @@ pub struct Asked {
     question: Body,
     moment: Moment,
     length: Length,
+    format: Format,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Headed,
+    Json,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct Passage<'quote> {
+    number: usize,
+    quote: &'quote Quote,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,34 +74,41 @@ pub struct Replied<'reply>(&'reply Reply);
 
 impl Asked {
     pub fn new(said: &Body, moment: Moment) -> Asked {
-        Asked { question: said.clone(), moment, length: Length::Sentences }
+        Asked { question: said.clone(), moment, length: Length::Sentences, format: Format::Headed }
     }
 
     pub fn quoting(self, length: Length) -> Asked {
         Asked { length, ..self }
     }
 
-    fn selecting(&self, shown: &[impl fmt::Display]) -> Selecting<'_> {
-        Selecting { asked: self, shown: shown.iter().map(ToString::to_string).collect() }
+    pub fn formatted(self, format: Format) -> Asked {
+        Asked { format, ..self }
+    }
+
+    fn selecting(&self, chunk: &[Said]) -> Selecting<'_> {
+        let shown = match self.format {
+            Format::Headed => chunk.iter().map(|said| Unabridged::from(said).to_string()).collect(),
+            Format::Json => vec![Json::written(chunk).ignoring(Ignored::Unpicked).unwrap_or_default()],
+        };
+        Selecting { asked: self, shown }
     }
 
     pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
         let chunks: Vec<&[Said]> = history.chunks(Reading::CHUNK).collect();
-        let prompts = chunks
-            .iter()
-            .map(|chunk| {
-                let whole: Vec<Unabridged<'_>> = chunk.iter().map(Unabridged::from).collect();
-                Prompt::from(&self.selecting(&whole))
-            })
-            .collect();
+        let prompts = chunks.iter().map(|chunk| Prompt::from(&self.selecting(chunk))).collect();
         Reading { chunks, prompts }
     }
 
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
-        Trimming {
-            asked: self,
-            quotes: quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
-        }
+        let quotes = match self.format {
+            Format::Headed => quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
+            Format::Json => {
+                let numbered: Vec<Passage<'_>> =
+                    quotes.iter().zip(1..).map(|(quote, number)| Passage { number, quote }).collect();
+                vec![Json::written(&numbered).ignoring(Ignored::Unpicked).unwrap_or_default()]
+            }
+        };
+        Trimming { asked: self, quotes }
     }
 }
 
@@ -157,6 +177,18 @@ impl Answers {
 
 impl fmt::Display for Selecting<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.format == Format::Json {
+            return write!(
+                formatter,
+                "{}\n{}\n\n\
+                 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.\n\
+                 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.\n\
+                 Reply with JSON only, no prose and no code fence: a list of {{\"uuid\": the full uuid of the message, \"quote\": an excerpt of its body copied exactly, character for character, one or two sentences}}. Reply [] if none bear on it.\n\n{}",
+                self.asked.moment,
+                self.asked.question,
+                self.shown.join("")
+            );
+        }
         write!(
             formatter,
             "{}\n{}\n\n\
@@ -182,6 +214,18 @@ impl fmt::Display for Length {
 
 impl fmt::Display for Trimming<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.format == Format::Json {
+            return write!(
+                formatter,
+                "{}\n{}\n\n\
+                 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
+                 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most eight.\n\
+                 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.\n\n{}",
+                self.asked.moment,
+                self.asked.question,
+                self.quotes.join("")
+            );
+        }
         write!(
             formatter,
             "{}\n{}\n\n\

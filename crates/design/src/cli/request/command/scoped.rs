@@ -14,7 +14,7 @@ use transcript_ports::{Instant, Uuid};
 
 use super::Ground;
 use super::crew::{Asked, Model, Prompt, Tape};
-use super::hook::answers::{Length, Moment, Question};
+use super::hook::answers::{Format, Length, Moment, Question};
 use super::ideals::Consolidate;
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -40,6 +40,7 @@ enum Slice {
     NewStop,
     NewShort,
     NewLow,
+    NewJson,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -116,18 +117,21 @@ impl Scoped {
                     Slice::NewLex20 => Some(20),
                     Slice::NewLex40 => Some(40),
                     Slice::NewLex80 => Some(80),
-                    Slice::TuneStop | Slice::NewStop | Slice::NewShort | Slice::NewLow => None,
+                    Slice::TuneStop | Slice::NewStop | Slice::NewShort | Slice::NewLow | Slice::NewJson => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
                 }
-                let (length, model) = match self.slice {
-                    Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => (Length::Sentences, Model::Haiku),
-                    Slice::NewShort => (Length::Short, Model::Haiku),
-                    Slice::NewLow => (Length::Sentences, Model::HaikuLow),
-                    Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku),
+                let (length, model, format) = match self.slice {
+                    Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => {
+                        (Length::Sentences, Model::Haiku, Format::Headed)
+                    }
+                    Slice::NewShort => (Length::Short, Model::Haiku, Format::Headed),
+                    Slice::NewLow => (Length::Sentences, Model::HaikuLow, Format::Headed),
+                    Slice::NewJson => (Length::Sentences, Model::Haiku, Format::Json),
+                    Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku, Format::Headed),
                 };
-                Trial::run(tape, *index, stop, (length, model), &among, &history)
+                Trial::run(tape, *index, stop, (length, model, format), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -140,7 +144,13 @@ impl Scoped {
                 let tuned = frozen.len().saturating_mul(Scoped::TUNED) / Scoped::TENTHS;
                 frozen.into_iter().take(tuned).collect()
             }
-            Slice::NewStop | Slice::NewShort | Slice::NewLow | Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
+            Slice::NewStop
+            | Slice::NewShort
+            | Slice::NewLow
+            | Slice::NewJson
+            | Slice::NewLex20
+            | Slice::NewLex40
+            | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
         };
         placed
             .into_iter()
@@ -156,12 +166,12 @@ impl Trial {
         tape: &Tape<'_>,
         index: usize,
         stop: &Stop,
-        (length, model): (Length, Model),
+        (length, model, format): (Length, Model, Format),
         among: &[Said],
         history: &[Said],
     ) -> Result<Trial, Asked> {
         let before = tape.now();
-        let question = Question::new(stop.said(), Moment::Stopping).quoting(length);
+        let question = Question::new(stop.said(), Moment::Stopping).quoting(length).formatted(format);
         let reading = question.reading(among);
         let prompts: Vec<Prompt> = reading.prompts().to_vec();
         let heard = tape.fanned(model, &prompts, Scoped::TIMEOUT)?;
