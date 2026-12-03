@@ -79,6 +79,8 @@ fn reads(at: &str) -> String {
 fn tidy(at: &str) -> String {
     crate::helper(at);
     Vec::new();
+    str::from_utf8(at);
+    u32::from(at);
     io::stdin();
     std::fs::write(at, "").ok();
     at.to_owned()

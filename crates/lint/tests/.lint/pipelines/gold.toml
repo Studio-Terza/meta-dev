@@ -35,6 +35,18 @@ members = [
 ]
 
 [[family]]
+pull = 8
+half = "tune"
+before = "split"
+after = "moved"
+name = "two loaders moved to a module of their own"
+owner = ["sixth"]
+members = [
+    { path = "src/lib.rs", line = 11 },
+    { path = "src/lib.rs", line = 17 },
+]
+
+[[family]]
 pull = 7
 half = "test"
 before = "moved"

@@ -45,6 +45,10 @@ impl Reader {
     }
 }
 
+fn opened(at: &PathBuf, many: Amount) -> Ledger {
+    Ledger::from(String::new())
+}
+
 impl Writer {
     pub fn load(&self, path: &PathBuf) -> Result<Ledger, String> {
         std::fs::read_to_string(path).map(Ledger::from).map_err(|error| error.to_string())
@@ -84,6 +88,10 @@ impl Writer {
     fn save(&self, at: &str) {
         std::fs::write(at, "").ok();
     }
+}
+
+fn closed(at: &PathBuf, many: Amount) -> Ledger {
+    Ledger::from(String::new())
 }
 
 impl Sub for Amount {
@@ -145,6 +153,8 @@ fn reads(at: &str) -> String {
 fn tidy(at: &str) -> String {
     crate::helper(at);
     Vec::new();
+    str::from_utf8(at);
+    u32::from(at);
     std::io::stdin();
     std::fs::write(at, "").ok();
     at.to_owned()
