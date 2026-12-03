@@ -53,6 +53,7 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
  "machine",
  "timer-ports",
 ]
@@ -239,6 +240,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "proptest",
+ "reconcile",
  "serde",
  "store-ports",
  "strum",
@@ -253,7 +255,6 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
- "gh-ports",
  "grammar",
  "invariants",
  "json-ports",
@@ -272,7 +273,10 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
+ "grammar",
  "machine",
+ "thiserror",
  "timer-ports",
 ]
 
@@ -473,6 +477,7 @@ dependencies = [
  "machine",
  "newtype",
  "serde",
+ "strum",
  "thiserror",
  "timer-ports",
 ]
@@ -736,7 +741,6 @@ dependencies = [
  "design-messages",
  "dispatch-ports",
  "file-ports",
- "gh-ports",
  "invariants",
  "newtype",
  "pipeline",
@@ -746,6 +750,7 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
@@ -909,6 +914,19 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
+]
+
+[[package]]
+name = "reconcile"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "gh-ports",
+ "git-ports",
+ "newtype",
+ "proptest",
+ "strum",
+ "test-failure",
 ]
 
 [[package]]

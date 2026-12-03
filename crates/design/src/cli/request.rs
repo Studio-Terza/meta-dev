@@ -1,6 +1,6 @@
 mod command;
 mod ground;
-mod ignored;
+pub(crate) mod ignored;
 mod local;
 mod persistence;
 mod place;
@@ -19,11 +19,11 @@ pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
 pub(crate) use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
+    Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
 pub use typed::{Typed, Unread};
-pub use words::{Line, ShellLine, Title};
+pub use words::{Line, ShellLine};
 
 #[derive(Debug)]
 pub struct Request {

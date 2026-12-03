@@ -23,6 +23,7 @@ json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 machine = { path = "../machine" }
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

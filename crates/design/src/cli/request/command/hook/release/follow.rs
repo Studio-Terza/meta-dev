@@ -1,10 +1,5 @@
-use std::fmt;
-
-use design_messages::AgentId;
 use dispatch_ports::{Ran, Unanswered};
-use gh_ports::{
-    BodyEdit, BranchUpdate, CheckedOutPull, Compare, Compared, Described, MutantsDispatch, Open, OpenPulls, PullNumber,
-};
+use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumber};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge, Next, steps};
@@ -14,18 +9,6 @@ use super::super::cites::Cites;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Followed {
-    Updated(PullNumber),
-    Behind(PullNumber),
-}
-
-#[derive(Debug)]
-pub struct Owned {
-    followed: Followed,
-    agent: Option<AgentId>,
-}
-
 #[derive(Debug)]
 pub struct Respelled(pub Vec<PullNumber>);
 
@@ -33,14 +16,6 @@ pub struct Respelled(pub Vec<PullNumber>);
 pub struct Pushes<K> {
     places: Vec<Place>,
     respelled: Vec<PullNumber>,
-    then: K,
-}
-
-#[derive(Debug)]
-pub struct Opens<K> {
-    place: Place,
-    open: Vec<Open>,
-    followed: Vec<Followed>,
     then: K,
 }
 
@@ -53,17 +28,6 @@ where
     Describing(Describing<K>),
     Respelling(Respelling<K>),
     Spelling(Spelling<K>),
-}
-
-#[derive(Next, Debug)]
-pub enum Following<K: Edge<Vec<Followed>>>
-where
-    K::Next: Driven,
-{
-    Done(K::Next),
-    Comparing(Comparing<K>),
-    Updating(Updating<K>),
-    Dispatching(Dispatching<K>),
 }
 
 impl<K: Edge<Respelled>> Pushes<K>
@@ -87,39 +51,8 @@ where
     }
 }
 
-impl<K: Edge<Vec<Followed>>> Opens<K>
-where
-    K::Next: Driven,
-{
-    pub fn begun(place: Place, then: K) -> Listing<K> {
-        let pulls = OpenPulls { directory: place.inner().clone() };
-        Listing { pulls, opens: Opens { place, open: Vec::new(), followed: Vec::new(), then } }
-    }
-
-    fn next(self) -> Following<K> {
-        let Opens { place, open, followed, then } = self;
-        match open.split_first() {
-            Some((first, rest)) => {
-                let behind = Compare::Behind { head: first.head(), directory: place.inner().clone() };
-                let opens = Opens { place, open: rest.to_vec(), followed, then };
-                Following::Comparing(Comparing { behind, opens, open: first.clone() })
-            }
-            None => Following::Done(then.take(followed)),
-        }
-    }
-
-    fn with(self, followed: Followed) -> Following<K> {
-        let all = self.followed.iter().copied().chain([followed]).collect();
-        Opens { followed: all, ..self }.next()
-    }
-
-    fn dispatch(&self, open: &Open) -> MutantsDispatch {
-        MutantsDispatch { branch: open.branch().clone(), pull: open.number(), directory: self.place.inner().clone() }
-    }
-}
-
 #[steps]
-impl Followed {
+impl Respelled {
     #[asks(viewed: CheckedOutPull)]
     pub fn describing<K: Edge<Respelled>>(
         pushes: Pushes<K>,
@@ -166,78 +99,5 @@ impl Followed {
     {
         let respelled = pushes.respelled.iter().copied().chain([edit.pull]).collect();
         Pushes { respelled, ..pushes }.next()
-    }
-
-    #[asks(pulls: OpenPulls)]
-    pub fn listing<K: Edge<Vec<Followed>>>(
-        opens: Opens<K>,
-        listed: Result<Vec<Open>, Unanswered<JsonFailure>>,
-    ) -> Following<K>
-    where
-        K::Next: Driven,
-    {
-        let open = listed.ignoring(Ignored::Unfollowed).unwrap_or_default();
-        Opens { open, ..opens }.next()
-    }
-
-    #[asks(behind: Compare)]
-    pub fn comparing<K: Edge<Vec<Followed>>>(
-        opens: Opens<K>,
-        open: Open,
-        compared: Result<Compared, Unanswered<JsonFailure>>,
-    ) -> Following<K>
-    where
-        K::Next: Driven,
-    {
-        match compared.ignoring(Ignored::Uncompared).and_then(Compared::behind) {
-            Some(_lacking) => {
-                let update = BranchUpdate { pull: open.number(), directory: opens.place.inner().clone() };
-                Following::Updating(Updating { update, opens, open })
-            }
-            None => opens.next(),
-        }
-    }
-
-    #[asks(update: BranchUpdate)]
-    pub fn updating<K: Edge<Vec<Followed>>>(opens: Opens<K>, open: &Open, ran: Option<Ran>) -> Following<K>
-    where
-        K::Next: Driven,
-    {
-        match ran.and_then(Ran::printed) {
-            Some(_updated) => Following::Dispatching(Dispatching { dispatch: opens.dispatch(open), opens }),
-            None => opens.with(Followed::Behind(open.number())),
-        }
-    }
-
-    #[asks(dispatch: MutantsDispatch)]
-    pub fn dispatching<K: Edge<Vec<Followed>>>(
-        dispatch: &MutantsDispatch,
-        opens: Opens<K>,
-        _dispatched: Option<Ran>,
-    ) -> Following<K>
-    where
-        K::Next: Driven,
-    {
-        opens.with(Followed::Updated(dispatch.pull))
-    }
-
-    pub fn pull(self) -> PullNumber {
-        match self {
-            Followed::Updated(pull) | Followed::Behind(pull) => pull,
-        }
-    }
-
-    pub fn owned(self, agent: Option<AgentId>) -> Owned {
-        Owned { followed: self, agent }
-    }
-}
-
-impl fmt::Display for Owned {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.followed {
-            Followed::Updated(pull) => write!(formatter, "Updated #{pull}"),
-            Followed::Behind(pull) => write!(formatter, "Behind #{pull}"),
-        }?;
-        self.agent.as_ref().map_or(Ok(()), |agent| write!(formatter, " → {agent}"))
     }
 }

@@ -2,13 +2,12 @@ use std::ffi::OsStr;
 use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
-use design_messages::AgentId;
 use file_ports::Location;
 use gh_ports::PullNumber;
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
-use transcript_ports::SessionId;
+use transcript_ports::{AgentId, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;

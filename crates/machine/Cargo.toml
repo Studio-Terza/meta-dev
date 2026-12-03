@@ -26,8 +26,8 @@ timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 design-messages = { path = "../design-messages" }
-gh-ports = { path = "../gh-ports" }
 test-failure = { path = "../test-failure" }
+transcript-ports = { path = "../transcript-ports" }
 
 [lints]
 workspace = true

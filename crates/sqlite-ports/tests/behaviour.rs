@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use design_messages::{AgentId, Reported, Reporter, SessionCursors, StreamSchema};
+use design_messages::{Overran, Overruns, SessionCursors, StreamSchema};
 use file_ports::Disk;
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
@@ -257,11 +257,10 @@ fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Ex
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     let at = Wall::read("2026-12-02T00:00:00Z").ok_or("the start is not a time")?;
-    let pull = PullNumber::new(NonZeroU32::new(776).ok_or("a pull is never zero")?);
-    let agent = AgentId::try_new("worker".to_owned())?;
-    let written = store.committed(Commit::of(Reported::new(pull, agent.clone())));
-    let fetch = Fetch(Reporter::new(pull));
+    let task = Body::try_new("worker".to_owned())?;
+    let written = store.committed(Commit::of(Overran::from(vec![task.clone()])));
+    let fetch = Fetch(Overruns);
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
     let heard = fetch.heard(&Answered::Rows(store.fetched(statement)), at);
-    Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(Some(agent))))
+    Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(vec![task])))
 }

@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use test_failure::Failed;
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
-use design::{Cli, Failure};
+use design::{Built, Cli, Failure};
 use machine::{Answered, Asked};
 use newtype::Wrapping;
 use serde::Deserialize as Deserialized;
@@ -51,6 +51,8 @@ struct Step {
     input: Text,
     #[serde(default)]
     heard: Vec<Answered>,
+    #[serde(default)]
+    built: Option<Text>,
 }
 
 #[derive(Debug)]
@@ -77,7 +79,8 @@ impl Home {
             .into_iter()
             .chain(step.words.iter().map(|word| word.0.clone()))
             .map(|word| Argument::new(OsString::from(word)));
-        let uttered = Cli::new(&environment).recorded(spoken, self.at, &step.heard);
+        let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
+        let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
         let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
