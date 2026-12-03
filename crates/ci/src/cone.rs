@@ -66,10 +66,7 @@ enum Gathered {
 
 #[steps]
 impl Cone {
-    const OUTPUT: &'static str = "packages";
     const CRATES: &'static str = "crates";
-    const PACKAGE: &'static str = "-p";
-    const EVERY: &'static str = "--workspace";
 
     pub(crate) fn new([metadata, changed, output]: [File; 3]) -> Cone {
         Cone { metadata, changed, output }
@@ -136,22 +133,14 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
-        let (packages, crates): (Vec<String>, &BTreeSet<Crate>) = match reached {
-            Reached::Every { every, .. } => (vec![String::from(Cone::EVERY)], every),
-            Reached::Crates(crates) => {
-                (crates.iter().flat_map(|name| [String::from(Cone::PACKAGE), name.inner().clone()]).collect(), crates)
-            }
+        let crates = match reached {
+            Reached::Every { every, .. } => every,
+            Reached::Crates(crates) => crates,
         };
         let named: Vec<String> = crates.iter().map(|name| name.inner().clone()).collect();
-        let shown = [(Cone::OUTPUT, packages), (Cone::CRATES, named)]
-            .into_iter()
-            .map(|(output, words)| {
-                let value = OutputValue::try_new(words.join(" ")).map_err(Failure::Unassigned)?;
-                let name = OutputName::try_new(String::from(output)).map_err(Failure::Unassigned)?;
-                Ok(Shown::said(StepOutput::new(name, value)).read().to_owned())
-            })
-            .collect::<Result<Vec<String>, Failure>>()?;
-        Ok(Text::new(shown.concat()))
+        let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
+        let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
+        Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
     }
 
     #[asks(read: Read)]
