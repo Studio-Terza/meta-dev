@@ -33,7 +33,6 @@ enum Runner {
 enum Status {
     Finished,
     Live,
-    Attended,
     Hung,
     Gone,
 }
@@ -122,9 +121,8 @@ impl Runner {
     fn status(self, ending: Option<Ended>, aged: Aged) -> Status {
         let within = |stamp: Stamp, limit: Timeout| aged.since(stamp) < Elapsed::from(limit);
         let open = || {
-            within(Stamp::from(self), Task::QUIET)
+            (within(Stamp::from(self), Task::QUIET) || within(Stamp::Touched, Task::QUIET))
                 .then_some(Status::Live)
-                .or_else(|| within(Stamp::Touched, Task::QUIET).then_some(Status::Attended))
                 .or_else(|| within(Stamp::Touched, Task::GONE).then_some(Status::Hung))
                 .unwrap_or(Status::Gone)
         };
@@ -211,7 +209,7 @@ impl From<Task> for Tasks {
             (Status::Live, Runner::Shell) => Tasks { shells: Count::new(1), ..Tasks::default() },
             (Status::Live, Runner::Agent) => Tasks { agents: Count::new(1), ..Tasks::default() },
             (Status::Hung, _) => Tasks { hung: BTreeSet::from([task.name]), ..Tasks::default() },
-            (Status::Finished | Status::Attended | Status::Gone, _) => Tasks::default(),
+            (Status::Finished | Status::Gone, _) => Tasks::default(),
         }
     }
 }

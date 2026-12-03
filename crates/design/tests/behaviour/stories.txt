@@ -269,6 +269,68 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
 
+## a shell started over twenty minutes ago that still writes output is running and passes
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
+fetch  SELECT   session,   read_to FROM   cursors []
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit  INSERT   OR IGNORE INTO messages (uuid, session, parent, at, author, body) VALUES   (?1, ?2, ?3, ?4, ?5, ?6) [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")]
+commit  INSERT   OR IGNORE INTO messages (uuid, session, parent, at, author, body) VALUES   (?1, ?2, ?3, ?4, ?5, ?6) [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")]
+commit  INSERT INTO   cursors (session, read_to) VALUES   (?1, ?2) ON CONFLICT (session) DO UPDATE SET   read_to = excluded.read_to WHERE   read_to != excluded.read_to [Text("s"), Integer(387)]
+fetch  SELECT   task FROM   ended []
+fetch  SELECT   uuid,   at,   author,   body FROM   messages WHERE   session = ?1   AND author = ?2 ORDER BY   at DESC LIMIT   1 [Text("s"), Text("lead")]
+fetch  SELECT   uuid,   at,   author,   body FROM   messages []
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+tail tmp/-h-work/s/tasks/b8klq98et.output last 256
+read placed/queue.toml
+fetch  SELECT   task FROM   overruns []
+make work/.meta/agents
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Understood.
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
+
+
+## a shell started over twenty minutes ago and silent for twenty overruns
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them: bsilent"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch  SELECT   session,   read_to FROM   cursors []
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit  INSERT   OR IGNORE INTO messages (uuid, session, parent, at, author, body) VALUES   (?1, ?2, ?3, ?4, ?5, ?6) [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")]
+commit  INSERT   OR IGNORE INTO messages (uuid, session, parent, at, author, body) VALUES   (?1, ?2, ?3, ?4, ?5, ?6) [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")]
+commit  INSERT INTO   cursors (session, read_to) VALUES   (?1, ?2) ON CONFLICT (session) DO UPDATE SET   read_to = excluded.read_to WHERE   read_to != excluded.read_to [Text("s"), Integer(387)]
+fetch  SELECT   task FROM   ended []
+fetch  SELECT   uuid,   at,   author,   body FROM   messages WHERE   session = ?1   AND author = ?2 ORDER BY   at DESC LIMIT   1 [Text("s"), Text("lead")]
+fetch  SELECT   uuid,   at,   author,   body FROM   messages []
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+tail tmp/-h-work/s/tasks/bsilent.output last 256
+read placed/queue.toml
+fetch  SELECT   task FROM   overruns []
+make work/.meta/agents
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Understood.
+
+Below are earlier messages from the owner, each headed by [uuid timestamp].
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid from the header, "quote": an excerpt of that message copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[o1 2026-01-01T00:00:00Z] Merge only when CI is green.
+
+commit  INSERT   OR IGNORE INTO overruns (task) VALUES   (?1) [Text("bsilent")]
+
 ## an agent quiet under twenty minutes passes
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
