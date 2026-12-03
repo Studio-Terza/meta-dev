@@ -1,12 +1,28 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
-use test_failure::{Cases, Failed, Golden, Location, Passed};
+use test_failure::{Cases, Failed, Golden, Location, Passed, Pattern, Text};
 
 const HOME: Option<&str> = option_env!("HOME");
+
+#[test]
+fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
+    let padded = Passed::spelled::<u8>(Pattern::new("0[1-9]")).is_ok();
+    let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
+    let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
+    let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
+    Passed::equal(&(padded, plain, unread, reread), &(false, true, false, true))
+}
+
+#[test]
+fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
+    let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
+    let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
+    Passed::equal(&(varied, first == again), &(Ok(true), true))
+}
 
 #[test]
 fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {

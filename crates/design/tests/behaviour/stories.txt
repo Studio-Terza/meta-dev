@@ -248,6 +248,18 @@ read work/.meta/local.toml
 +60 git worktree remove . in work/wt-seven
 +60 git worktree remove . in work/wt-eight
 +60 git branch -D graph/seven in work/main
+$ reconcile < 
+{"cancel":{"run":20,"carried":"refused"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
+read work/.meta/local.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh run cancel 20 in work/main
 
 ## a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked
 $ reconcile < 

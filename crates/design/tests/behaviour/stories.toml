@@ -256,6 +256,21 @@ branch refs/heads/graph/nine
   { Succeeded = '' },
 ]
 
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+''' },
+  { All = [{ Succeeded = '''[
+{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Failed = 'run 20 cannot be cancelled' }] },
+]
+
 [[story]]
 name = 'a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked'
 
