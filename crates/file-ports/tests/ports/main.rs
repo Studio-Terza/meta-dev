@@ -97,6 +97,12 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
 }
 
 #[test]
+fn text_reads_back_exactly_what_it_shows() -> Result<ExitCode, Failed> {
+    let text = Text::new("two\nlines ".to_owned());
+    Passed::equal(&text.to_string().parse::<Text>()?, &text)
+}
+
+#[test]
 fn a_failure_gives_back_its_error() {
     let missing = io::Error::from(FileFailure::from(io::Error::from(io::ErrorKind::NotFound)));
     let denied = io::Error::from(FileFailure::from(io::Error::from(io::ErrorKind::PermissionDenied)));

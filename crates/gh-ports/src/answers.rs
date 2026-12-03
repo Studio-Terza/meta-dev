@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use git_ports::Branch;
@@ -103,6 +104,15 @@ pub struct PullBody(String);
 #[derive(Debug, serde::Deserialize)]
 #[serde(transparent)]
 pub struct HeadName(String);
+
+impl PullBody {
+    const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+
+    #[must_use]
+    pub fn generated(spec: &impl fmt::Display) -> PullBody {
+        PullBody(format!("{spec}\n\n{}", PullBody::GENERATED))
+    }
+}
 
 impl AsRef<str> for HeadName {
     fn as_ref(&self) -> &str {

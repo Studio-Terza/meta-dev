@@ -1,14 +1,11 @@
-use std::fmt;
-use std::str::FromStr;
-
 use console_ports::Shown;
 use design_messages::{FailedBefore, Failing, Reported};
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Text;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Merge, Merging,
-    MutantsDispatch, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, PullNumber, Run, RunAttempt, RunList,
-    State as Bucket,
+    MutantsDispatch, MutantsRuns, Opened, PullBody, PullCreate, PullHead, PullMerging, PullNumber, Run, RunAttempt,
+    RunList, State as Bucket,
 };
 use git_ports::Branch;
 use grammar::Grammar;
@@ -19,7 +16,7 @@ use json_ports::JsonFailure;
 use machine::{Commit, Fetch, Next, Read, Refusal, steps};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
-use super::super::cites::{Cites, Unspelled};
+use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use super::desk::{Desk, Ending, Finished, Sent, Then, Unsettled};
@@ -32,9 +29,6 @@ pub(super) enum Verdict {
     Green,
     Red(Vec<FailedJob>),
 }
-
-#[derive(Clone, Debug)]
-pub(super) struct Body(Cites);
 
 #[derive(Debug)]
 pub(super) struct Opening<'ground> {
@@ -259,7 +253,7 @@ impl<'ground> Opening<'ground> {
             let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
             let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
             let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
-            Ok((spec, Body(read), detail))
+            Ok((spec, read, detail))
         });
         match titling {
             Ok((spec, body, detail)) => Then::Next(Titling { spec, opening, body, detail }),
@@ -270,7 +264,7 @@ impl<'ground> Opening<'ground> {
     #[asks(spec: Read)]
     pub(super) fn titling(
         opening: Opening<'ground>,
-        body: &Body,
+        body: &Cites,
         detail: &Detail,
         read: Result<Text, Refusal>,
     ) -> Then<Creating<'ground>> {
@@ -280,7 +274,7 @@ impl<'ground> Opening<'ground> {
                 let create = PullCreate {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
-                    body: body.to_string(),
+                    body: PullBody::generated(body).into_inner(),
                     directory: opening.checkout.inner().clone(),
                 };
                 Then::Next(Creating { create, opening })
@@ -526,28 +520,6 @@ impl Excerpt {
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
         let job = Job::new(failed.job().to_string());
         Excerpt { check: failed.check().clone(), job, lines: lines.into_iter().map(Line::new).collect() }
-    }
-}
-
-impl Body {
-    const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
-}
-
-impl FromStr for Body {
-    type Err = Unspelled;
-
-    fn from_str(text: &str) -> Result<Body, Unspelled> {
-        let lines: Vec<String> = Lines::from(text).into_iter().collect();
-        match lines.as_slice() {
-            [spec, blank, generated] if blank.is_empty() && generated == Body::GENERATED => spec.parse().map(Body),
-            _ => Err(Unspelled),
-        }
-    }
-}
-
-impl fmt::Display for Body {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}\n\n{}", self.0, Body::GENERATED)
     }
 }
 
