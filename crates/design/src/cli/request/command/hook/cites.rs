@@ -1,10 +1,7 @@
 use gh_ports::{CommitMessage, PullBody};
-use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
-use grammar::lines::{KeptLines, Lines};
 use grammar::repository::SpecTrailer;
 use grammar::spec_line::SpecLine;
-use newtype::Wrapping;
 
 use crate::cli::request::Detail;
 
@@ -30,14 +27,7 @@ impl Cites {
 
     pub fn respelled(&self, body: &PullBody) -> Option<PullBody> {
         self.first()?;
-        let written = body.inner().as_str();
-        let first = Lines::from(written).into_iter().next().unwrap_or_default();
-        let kept: Vec<String> = KeptLines::from(written).into_iter().collect();
-        let rest = match SpecLine::read(&first) {
-            Some(_spelled) => kept.get(1..).unwrap_or_default().concat(),
-            None => format!("\n{written}"),
-        };
-        Some(PullBody::new(format!("{}\n{rest}", self.line()))).filter(|respelled| respelled != body)
+        Some(PullBody::generated(&self.line())).filter(|respelled| respelled != body)
     }
 
     pub fn line(&self) -> SpecLine<'_> {

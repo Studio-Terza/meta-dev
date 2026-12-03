@@ -3100,7 +3100,7 @@ Ok(Respelled) ExitCode(unix_exit_status(0)) ""
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
-## a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
+## a push regenerates the pull request body, its spec line from the union of every commit's Spec trailers and nothing else kept from what the body said, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view --json number,headRefOid,body
@@ -3118,7 +3118,7 @@ Ok(Respelled) ExitCode(unix_exit_status(0)) ""
 +60 gh api repos/{owner}/{repo}/compare/main...3131313131313131313131313131313131313131
 +60 gh pr edit 31 --body spec: a#D1
 
-Written by hand.
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view --json number,headRefOid,body

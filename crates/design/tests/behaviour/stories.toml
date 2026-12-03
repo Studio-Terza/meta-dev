@@ -3828,7 +3828,7 @@ heard = [
 
 [[story]]
 name = '''
-a push respells the pull request body's spec line from the union of every commit's Spec trailers, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read'''
+a push regenerates the pull request body, its spec line from the union of every commit's Spec trailers and nothing else kept from what the body said, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read'''
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
