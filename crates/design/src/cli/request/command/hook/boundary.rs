@@ -14,7 +14,7 @@ use id_ports::{Uid, Unidentified, UserId};
 use invariants::Ignoring;
 use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{
-    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Make, Next, Patch, Played, Read, Refusal, Stat,
+    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
     Tail, Tailed, Tape, Write, Written, steps,
 };
 use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
@@ -23,7 +23,7 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 use super::super::Ground;
 use super::super::ingest::{Ingest, Tally};
 use super::answers::{Answers, Moment, Search};
-use super::emit::{Applied, Applying, Emitted, Patched};
+use super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -111,7 +111,6 @@ struct Stop<'ground> {
     local: Local,
     owners: Vec<Said>,
     said: Option<Body>,
-    queue: Option<Result<Queue, Failure>>,
     fresh: Vec<Body>,
     lines: Vec<Shown>,
 }
@@ -126,9 +125,10 @@ struct Measuring<'ground> {
 #[derive(Next, Debug)]
 enum Measured<'ground> {
     Ended(Ended<Result<Reply<'static>, Failure>>),
+    Locking(Locking<'ground>),
     Draining(Draining<'ground>),
     Settling(Settling<'ground>),
-    Applying(Applying<Finishing>),
+    Rewriting(Rewriting<Finishing>),
 }
 
 #[derive(Edge, Debug)]
@@ -160,7 +160,7 @@ enum Identified<'ground> {
 #[derive(Next, Debug)]
 enum Saved {
     Saving(Saving),
-    Ended(Ended<Result<Uttered, Failure>>),
+    Rewriting(Rewriting<Clearing>),
 }
 
 #[derive(Edge, Debug)]
@@ -248,12 +248,17 @@ impl Settings {
 
     #[asks(folder: Option<Make>, settings: Write)]
     fn saving(
-        cleared: Option<Patched>,
+        held: Option<Locked>,
+        before: Option<Queue>,
         made: Option<Result<Written, Refusal>>,
         wrote: Result<Written, Refusal>,
-    ) -> Applying<Clearing> {
+    ) -> Rewriting<Clearing> {
         let saved = made.unwrap_or(Ok(Written)).and(wrote).map(|_saved| ()).map_err(Failure::Unsaved);
-        Emitted::new(cleared.filter(|_patched| saved.is_ok()), Vec::new()).applied(Clearing { saved })
+        let emitted = match (held, before.filter(|_queue| saved.is_ok())) {
+            (Some(locked), Some(queue)) => locked.rewritten(&queue, &queue.clone().installed()),
+            (locked, _queue) => Locked::released(locked),
+        };
+        emitted.applied(Clearing { saved })
     }
 }
 
@@ -268,42 +273,41 @@ impl<'ground> Identified<'ground> {
     #[asks(local: Read)]
     fn locating(ground: &'ground Ground<'ground>, harness: Given, read: Result<Text, Refusal>) -> Reading<'ground> {
         let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
-        let queue = queued.as_ref().map(|file| Read(file.file()));
-        Reading { queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
+        let (lock, queue) =
+            (queued.as_ref().map(|file| Lock(file.file())), queued.as_ref().map(|file| Read(file.file())));
+        Reading { lock, queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
     }
 
-    #[asks(queue: Option<Read>, read: Read)]
+    #[asks(lock: Option<Lock>, queue: Option<Read>, read: Read)]
     fn reading(
         ground: &'ground Ground<'ground>,
         harness: &Given,
         queued: Option<Place>,
-        held: Option<Result<Text, Refusal>>,
+        locked: Option<Result<Written, Refusal>>,
+        unread: Option<Result<Text, Refusal>>,
         read: Result<Text, Refusal>,
     ) -> Saved {
         let file = ground.kept(Kept::Settings);
-        let installs = held.map(Queue::heard).transpose().map(|queue| {
-            queued.zip(queue).map(|(place, before)| {
-                let patch = Queue::between(&before, &before.clone().installed());
-                Patched { file: place, patch }
-            })
-        });
+        let opened = queued.zip(locked.zip(unread)).map(|(place, (lock, queue))| Locked::held(place, lock, queue));
+        let (held, before) =
+            opened.map_or((None, Ok(None)), |Taken { locked: holding, queue }| (Some(holding), queue.map(Some)));
         let configured = match read {
             Ok(text) => Json::read(text.read()).map_err(Failure::Unsettled),
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
-        let rendered = installs.and_then(|patched| {
+        let rendered = before.and_then(|queue| {
             let fields = configured?;
             let listed = Settings::listed(HookEvent::VARIANTS, harness, fields.without(Settings::HOOKS));
-            Ok((patched, Json::Pretty.written(&listed).map_err(Failure::Render)?))
+            Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?))
         });
         match rendered {
-            Ok((cleared, written)) => {
+            Ok((queue, written)) => {
                 let folder = file.parent().map(|directory| Make(directory.file()));
                 let settings = Write(file.file(), Text::new(format!("{written}\n")));
-                Saved::Saving(Saving { folder, settings, cleared })
+                Saved::Saving(Saving { folder, settings, held, before: queue })
             }
-            Err(failure) => Saved::Ended(Ended(Err(failure))),
+            Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
         }
     }
 
@@ -398,14 +402,12 @@ impl<'ground> Measuring<'ground> {
             Ok(ended) => {
                 let local = Local::heard(configured);
                 let outputs = stopping.session.as_ref().map(|_session| Harness::outputs(listed));
-                let queue = local.queue.as_ref().map(|file| Read(ground.resolved(file).file()));
                 let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.clone().or(last);
-                let stop = Stop { ground, local, owners, said, queue: None, fresh: Vec::new(), lines: Vec::new() };
+                let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
-                    queue,
                     overruns: Fetch(Overruns),
                     scratch: Make(ground.kept(Kept::Agents).file()),
                     outputs,
@@ -417,13 +419,12 @@ impl<'ground> Measuring<'ground> {
         }
     }
 
-    #[asks(tails: Vec<Tail>, queue: Option<Read>, overruns: Fetch<Overruns>, scratch: Make)]
+    #[asks(tails: Vec<Tail>, overruns: Fetch<Overruns>, scratch: Make)]
     fn tailing(
         outputs: Option<Vec<Output>>,
         stopped: &Stopped,
         stop: Stop<'ground>,
         tails: Vec<Result<Tailed, Refusal>>,
-        queue: Option<Result<Text, Refusal>>,
         overran: Result<Vec<Body>, Refusal>,
         made: Result<Written, Refusal>,
     ) -> Search<Measuring<'ground>> {
@@ -441,7 +442,7 @@ impl<'ground> Measuring<'ground> {
         let history = stop.owners.clone();
         let scratch = stop.ground.kept(Kept::Agents);
         let said = stop.said.clone();
-        let measuring = Measuring { stop: Stop { queue: queue.map(Queue::heard), fresh, ..stop }, halt };
+        let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
         match (made, said) {
             (Err(refused), _said) => Search::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
             (Ok(_made), Some(last)) => Answers::searched(&scratch, &last, Moment::Stopping, &history, measuring),
@@ -450,39 +451,55 @@ impl<'ground> Measuring<'ground> {
     }
 
     fn measured(self, answers: Option<Answers>) -> Measured<'ground> {
-        let Measuring { stop: Stop { ground, local, owners, said, queue: read, fresh, .. }, halt } = self;
+        let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.map(Shown::said)).collect();
-        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
-        let queued = local.queue.clone().zip(read).filter(|_queued| halt == Halt::Stalled);
-        let stop = Stop { ground, local, owners, said, queue: None, fresh, lines };
-        match (queued, checkout) {
-            (Some((file, Ok(queue))), Some(directory)) if queue.open().is_some() => Measured::Draining(Draining {
+        let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
+        let stop = Stop { ground, local, owners, said, fresh, lines };
+        match queued {
+            Some(file) => Measured::Locking(Locking { lock: Lock(file.file()), read: Read(file.file()), stop, file }),
+            None => Measured::Rewriting(stop.finished(None, Emitted::default())),
+        }
+    }
+
+    #[asks(lock: Lock, read: Read)]
+    fn locking(
+        stop: Stop<'ground>,
+        file: Place,
+        locked: Result<Written, Refusal>,
+        read: Result<Text, Refusal>,
+    ) -> Measured<'ground> {
+        let Taken { locked: held, queue: opened } = Locked::held(file, locked, read);
+        let checkout = stop.local.checkout.as_ref().map(|checkout| stop.ground.resolved(checkout));
+        match (opened, checkout) {
+            (Ok(queue), Some(directory)) if queue.open().is_some() => Measured::Draining(Draining {
                 listed: PullList { directory: directory.into_inner() },
                 stop,
-                file,
+                held,
                 queue,
             }),
-            (Some((file, Ok(queue))), None) => Measured::Settling(stop.settling(file, queue, Vec::new())),
-            (Some((_file, Err(unread))), _) => Measured::Applying(stop.finished(Some(Shown::said(unread)), None)),
-            (Some((_, Ok(_))), Some(_)) | (None, _) => Measured::Applying(stop.finished(None, None)),
+            (Ok(queue), None) => Measured::Settling(stop.settling(held, queue, Vec::new())),
+            (Err(unread), _) => {
+                Measured::Rewriting(stop.finished(Some(Shown::said(unread)), Locked::released(Some(held))))
+            }
+            (Ok(_queue), Some(_directory)) => Measured::Rewriting(stop.finished(None, Locked::released(Some(held)))),
         }
     }
 }
 
 impl<'ground> Stop<'ground> {
-    fn settling(self, file: Given, queue: Queue, landed: Vec<Listed>) -> Settling<'ground> {
+    fn settling(self, held: Locked, queue: Queue, landed: Vec<Listed>) -> Settling<'ground> {
         let stats = queue.directories().iter().map(|directory| Stat(self.ground.resolved(directory).file())).collect();
         let specs = self.specs(&queue).iter().map(|spec| Read(self.ground.resolved(spec).file())).collect();
-        Settling { stats, specs, stop: self, file, queue, landed }
+        Settling { stats, specs, stop: self, held, queue, landed }
     }
 
     fn specs(&self, queue: &Queue) -> Vec<Given> {
         self.local.specs.as_ref().map_or_default(|folder| queue.specs(folder))
     }
 
-    fn finished(self, shown: Option<Shown>, queue: Option<Patched>) -> Applying<Finishing> {
+    fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {
         let commits = vec![Commit::of(Overran::from(self.fresh))];
-        Emitted::new(queue, commits).applied(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
+        emitted.committed(commits).applied(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
     }
 }
 
@@ -491,31 +508,29 @@ impl<'ground> Measuring<'ground> {
     #[asks(listed: PullList)]
     fn draining(
         stop: Stop<'ground>,
-        file: Given,
+        held: Locked,
         queue: Queue,
         listed: Result<Vec<Listed>, Unanswered<JsonFailure>>,
     ) -> Settling<'ground> {
-        stop.settling(file, queue, listed.ignoring(Ignored::Undrained).unwrap_or_default())
+        stop.settling(held, queue, listed.ignoring(Ignored::Undrained).unwrap_or_default())
     }
 
     #[asks(stats: Vec<Stat>, specs: Vec<Read>)]
     fn settling(
         stop: Stop<'ground>,
-        file: &Given,
+        held: Locked,
         queue: &Queue,
         landed: &[Listed],
         kinds: Vec<Kind>,
         specs: Vec<Result<Text, Refusal>>,
-    ) -> Applying<Finishing> {
+    ) -> Rewriting<Finishing> {
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
         let drained = queue.clone().drained(landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
         let read = stop.specs(queue).into_iter().zip(specs);
         let texts = read.filter_map(|(spec, text)| Some((spec, text.ignoring(Ignored::Untitled)?))).collect();
         let naming = Naming { folder: stop.local.specs.as_ref(), texts, owners: &stop.owners };
         let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming }));
-        let patch = Queue::between(queue, &drained);
-        let place = stop.ground.resolved(file);
-        stop.finished(shown, Some(Patched { file: place, patch }))
+        stop.finished(shown, held.rewritten(queue, &drained))
     }
 }
 
