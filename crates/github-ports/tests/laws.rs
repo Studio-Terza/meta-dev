@@ -4,17 +4,13 @@ use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use proptest::test_runner::{Config, RngSeed};
 
+test_failure::round_trips! {
+    parsed Annotation => any::<Annotation>();
+    parsed StepOutput => any::<StepOutput>();
+}
+
 proptest! {
     #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
-    #[test]
-    fn every_workflow_command_and_step_output_reads_back_as_it_was_rendered(
-        annotation in any::<Annotation>(),
-        output in any::<StepOutput>(),
-    ) {
-        prop_assert_eq!(annotation.to_string().parse::<Annotation>().map_err(|unread| unread.to_string()), Ok(annotation));
-        prop_assert_eq!(output.to_string().parse::<StepOutput>().map_err(|unread| unread.to_string()), Ok(output));
-    }
-
     #[test]
     fn a_step_output_name_is_a_letter_or_underscore_then_letters_digits_underscores_or_dashes(
         named in "[A-Za-z_][A-Za-z0-9_-]{0,12}",

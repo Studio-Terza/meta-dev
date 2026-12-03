@@ -15,11 +15,8 @@ fn walls_measure_never_negative_spans_that_add() {
     assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
 }
 
-proptest::proptest! {
-    #[test]
-    fn a_wall_reads_back_exactly_what_it_shows(wall: Wall) {
-        proptest::prop_assert_eq!(wall.to_string().parse::<Wall>().map_err(|unread| unread.to_string()), Ok(wall));
-    }
+test_failure::round_trips! {
+    parsed Wall => proptest::prelude::any::<Wall>();
 }
 
 #[test]

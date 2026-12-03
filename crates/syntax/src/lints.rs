@@ -34,7 +34,7 @@ pub(crate) use bare_outcomes::{BareOutcomes, OutcomeFacts};
 pub(crate) use call_cycles::{CallCycles, CallFacts};
 pub(crate) use derived_tables::DerivedTables;
 pub(crate) use expression_flow::ExpressionFlow;
-pub(crate) use hand_display::HandDisplay;
+pub(crate) use hand_display::{DisplayFacts, HandDisplay};
 pub(crate) use hand_machines::HandMachines;
 pub(crate) use hand_measures::HandMeasures;
 pub(crate) use hidden_loops::HiddenLoops;

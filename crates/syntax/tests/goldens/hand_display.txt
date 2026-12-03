@@ -7,5 +7,5 @@ a crate exports exactly what another crate uses:
 src/lib.rs:4: Prose is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: Token is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Words is exported but no other crate names it; export it when a user appears
-no hand-written Display except a renderer paired with its parser: output is serde-derived or a format that reads back:
-src/lib.rs:10: hand-written Display for Prose; derive the output with serde through a port, or pair this renderer with its parser (Grammar or FromStr) in this file so the two can be held to a round trip
+no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back:
+src/lib.rs:10: hand-written Display for Prose; derive the output with serde through a port, or pair this renderer with its parser and hold the pair to its law with test_failure::round_trips! in a test

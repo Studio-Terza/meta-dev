@@ -378,6 +378,7 @@ version = "0.1.0"
 dependencies = [
  "invariants",
  "pipeline",
+ "proptest",
  "serde",
  "tempfile",
  "test-failure",
@@ -503,6 +504,7 @@ dependencies = [
  "port-core",
  "proptest",
  "strum",
+ "test-failure",
  "thiserror",
 ]
 
@@ -1190,6 +1192,7 @@ dependencies = [
  "golden-recorder",
  "json-ports",
  "newtype",
+ "proptest",
  "toml-ports",
 ]
 
@@ -1224,6 +1227,7 @@ dependencies = [
  "port-core",
  "proptest",
  "serde",
+ "test-failure",
  "thiserror",
 ]
 

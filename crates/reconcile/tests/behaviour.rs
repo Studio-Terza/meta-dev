@@ -234,6 +234,11 @@ impl Opening {
     }
 }
 
+test_failure::round_trips! {
+    spelled CommitSha => "[0-9a-f]{40}";
+    spelled Branch => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
+}
+
 proptest! {
     #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
     #[test]

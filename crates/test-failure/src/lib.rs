@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::process::ExitCode;
+use std::str::FromStr;
 
 use console_ports::Shown;
 pub use derive::tree;
@@ -8,6 +9,9 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::Decode;
 use newtype::Newtype;
+use proptest::prelude::{Strategy, prop_assert_eq};
+use proptest::string::string_regex;
+use proptest::test_runner::{Config, RngSeed, TestRunner};
 use toml_ports::Toml;
 
 #[derive(PartialEq, Eq)]
@@ -44,6 +48,9 @@ pub struct Cases;
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Root(Location);
 
+#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pattern(&'static str);
+
 #[derive(Debug)]
 struct Machine;
 
@@ -64,6 +71,28 @@ macro_rules! cases {
             include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
             &$crate::Location::from($relative),
         )
+    };
+}
+
+#[macro_export]
+macro_rules! round_trips {
+    ($($kind:ident $spelled:ty => $strategy:expr;)+) => {
+        #[test]
+        fn every_rendered_value_reads_back_as_it_was_rendered()
+        -> ::std::result::Result<::std::process::ExitCode, $crate::Failed> {
+            $crate::Passed::all([$($crate::round_trips!(@ $kind $spelled, $strategy)),+])
+        }
+    };
+    (@ parsed $spelled:ty, $strategy:expr) => {
+        $crate::Passed::parsed::<$spelled>($strategy)
+    };
+    (@ spelled $spelled:ty, $strategy:expr) => {
+        $crate::Passed::spelled::<$spelled>($crate::Pattern::new($strategy))
+    };
+    (@ read $spelled:ty, $strategy:expr) => {
+        $crate::Passed::read($crate::Pattern::new($strategy), |text: &$crate::Text| {
+            <$spelled as ::grammar::Grammar>::read(text.read()).map(|read| $crate::Text::new(read.to_string()))
+        })
     };
 }
 
@@ -189,6 +218,47 @@ impl Passed {
 
     pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
         outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
+    }
+
+    pub fn parsed<Spelled>(values: impl Strategy<Value = Spelled>) -> Result<ExitCode, Failed>
+    where
+        Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug,
+        Spelled::Err: fmt::Display,
+    {
+        Passed::lawful().run(&values, |value| {
+            let read = value.to_string().parse::<Spelled>().map_err(|unread| unread.to_string());
+            prop_assert_eq!(read, Ok(value));
+            Ok(())
+        })?;
+        Ok(ExitCode::SUCCESS)
+    }
+
+    pub fn spelled<Spelled>(texts: Pattern) -> Result<ExitCode, Failed>
+    where
+        Spelled: fmt::Display + FromStr,
+        Spelled::Err: fmt::Display,
+    {
+        let canonical = string_regex(texts.0)?.prop_map(Text::new);
+        Passed::lawful().run(&canonical, |text| {
+            let parsed = text.read().parse::<Spelled>();
+            let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
+            prop_assert_eq!(reread, Ok(text));
+            Ok(())
+        })?;
+        Ok(ExitCode::SUCCESS)
+    }
+
+    pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
+        let canonical = string_regex(texts.0)?.prop_map(Text::new);
+        Passed::lawful().run(&canonical, |text| {
+            prop_assert_eq!(reread(&text), Some(text));
+            Ok(())
+        })?;
+        Ok(ExitCode::SUCCESS)
+    }
+
+    fn lawful() -> TestRunner {
+        TestRunner::new(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })
     }
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {

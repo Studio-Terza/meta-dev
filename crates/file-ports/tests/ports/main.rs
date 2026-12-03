@@ -1,5 +1,6 @@
 mod ignored;
 
+use proptest::prelude::Strategy;
 use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
@@ -96,10 +97,8 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
     Passed::equal(&Disk.kind(&link), &Kind::Link)
 }
 
-#[test]
-fn text_reads_back_exactly_what_it_shows() -> Result<ExitCode, Failed> {
-    let text = Text::new("two\nlines ".to_owned());
-    Passed::equal(&text.to_string().parse::<Text>()?, &text)
+test_failure::round_trips! {
+    parsed Text => "(?s).{0,40}".prop_map(Text::new);
 }
 
 #[test]
