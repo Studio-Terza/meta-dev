@@ -259,20 +259,40 @@ proptest! {
 }
 
 #[test]
-fn a_head_made_by_update_branch_gets_a_mutants_run_though_an_older_head_had_one() -> Result<ExitCode, Failed> {
+fn a_head_gets_one_mutants_run_once_its_ci_is_green_though_an_older_head_had_one_and_none_before()
+-> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let runs =
-        [Ran::first(Head::Old, Workflow::Mutants, Status::Passed), Ran::first(Head::New, Workflow::Ci, Status::Active)];
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &vec![fixtures.dispatch()])
+    let older = Ran::first(Head::Old, Workflow::Mutants, Status::Passed);
+    let ci = |status| [older, Ran::first(Head::New, Workflow::Ci, status)];
+    let judged = [Status::Active, Status::Failed, Status::Passed].map(|status| {
+        let runs = ci(status);
+        fixtures.reconciled(Mergeable::Clean, &runs)
+    });
+    Passed::equal(&judged, &[Vec::new(), Vec::new(), vec![fixtures.dispatch()]])
 }
 
 #[test]
-fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own() -> Result<ExitCode, Failed> {
+fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own_once_its_ci_is_green()
+-> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let runs =
-        [Ran::first(Head::Old, Workflow::Mutants, Status::Active), Ran::first(Head::New, Workflow::Ci, Status::Active)];
+    let stale = Ran::first(Head::Old, Workflow::Mutants, Status::Active);
+    let running = [stale, Ran::first(Head::New, Workflow::Ci, Status::Active)];
+    let green = [stale, Ran::first(Head::New, Workflow::Ci, Status::Passed)];
     let cancel = Action::Cancel(RunId::new(NonZeroU64::MIN));
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &vec![cancel, fixtures.dispatch()])
+    Passed::equal(
+        &[fixtures.reconciled(Mergeable::Clean, &running), fixtures.reconciled(Mergeable::Clean, &green)],
+        &[vec![cancel.clone()], vec![cancel, fixtures.dispatch()]],
+    )
+}
+
+#[test]
+fn a_green_pull_held_on_an_open_question_or_conflicting_with_main_gets_no_mutants_run() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs = [Ran::first(Head::New, Workflow::Ci, Status::Passed)];
+    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
+    let held = Observed { held: vec![Lane::One.number()], ..observed };
+    let conflicting = vec![Action::Escalate(fixtures.raised(Cause::Conflicting))];
+    Passed::equal(&[held.reconciled(), fixtures.reconciled(Mergeable::Conflicting, &runs)], &[Vec::new(), conflicting])
 }
 
 #[test]
@@ -346,7 +366,7 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Ex
     let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
     let expected = vec![
         vec![Action::Merge { pull: Lane::One.number(), head: fixtures.head(Head::New) }],
-        vec![Action::Update(Lane::One.number()), fixtures.dispatch()],
+        vec![Action::Update(Lane::One.number())],
         vec![Action::Escalate(fixtures.raised(Cause::Conflicting))],
     ];
     Passed::equal(&landed, &expected)
@@ -363,12 +383,15 @@ fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<ExitCode, F
 }
 
 #[test]
-fn a_pull_behind_main_is_updated_at_once_and_mutants_run_on_its_updated_head_not_its_doomed_one()
+fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run_even_when_green()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let runs = [Ran::first(Head::New, Workflow::Ci, Status::Failed)];
-    let updated = vec![Action::Update(Lane::One.number()), fixtures.dispatch()];
-    Passed::equal(&fixtures.reconciled(Mergeable::Behind, &runs), &updated)
+    let judged = [Status::Failed, Status::Passed].map(|status| {
+        let runs = [Ran::first(Head::New, Workflow::Ci, status)];
+        fixtures.reconciled(Mergeable::Behind, &runs)
+    });
+    let updated = vec![Action::Update(Lane::One.number())];
+    Passed::equal(&judged, &[updated.clone(), updated])
 }
 
 #[test]
@@ -389,7 +412,7 @@ fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_o
         ..observed.clone()
     };
     let removed = vec![fixtures.removal(Lane::One, Head::New), fixtures.removal(Lane::Two, Head::New)];
-    let kept = vec![fixtures.dispatch(), fixtures.removal(Lane::Two, Head::New)];
+    let kept = vec![fixtures.removal(Lane::Two, Head::New)];
     Passed::equal(&[observed.reconciled(), reopened.reconciled()], &[removed, kept])
 }
 

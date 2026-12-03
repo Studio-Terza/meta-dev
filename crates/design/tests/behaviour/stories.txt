@@ -129,13 +129,12 @@ file work/.claude/settings.local.json:
 $ hook stop < not json
 Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "cannot read the hook input: expected ident at line 1 column 2\n"
 
-## a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun
+## a reconcile dry run plans from what gh shows now: a mutants run for a head with green ci and none yet, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun
 $ reconcile --dry-run < 
 install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 cancel run 11
 dispatch mutants for #1 on graph/one
 update #2 from main
-dispatch mutants for #2 on graph/two
 merge #4 at 4444444444444444444444444444444444444444
 escalate #5: mutants cancelled on the current head
 escalate #6: ci green only on a rerun
@@ -175,7 +174,6 @@ $ reconcile <
 merge #1 at 1111111111111111111111111111111111111111
 cancel run 20
 update #2 from main
-dispatch mutants for #2 on graph/two
 dispatch mutants for #3 on graph/three
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -191,7 +189,6 @@ read work/.meta/local.toml
 +60 gh run cancel 20 in work/main
 +60 gh pr update-branch 2 in work/main
 +60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
-+60 gh workflow run mutants.yml --ref graph/two -f pull=2 in work/main
 +60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
 $ reconcile < 
 install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
@@ -1604,7 +1601,6 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1628,8 +1624,6 @@ read work/.meta/local.toml
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
-+60 gh workflow run mutants.yml --ref design/other -f pull=13 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1665,7 +1659,6 @@ read work/.meta/local.toml
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 +60 gh pr update-branch 12 in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
 
 ## a done or a block is sent back naming its worktree's uncommitted changes or unfinished merge, a superseded head, a commit its worktree has not pushed or a branch not on the remote, and worktrees that cannot be listed or statused are queued
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -1811,7 +1804,7 @@ read work/.meta/local.toml
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 
-## a done right after opening, whose head has no mutants run yet, dispatches one, waits for checks to appear, watches them, stops on green clearing its escalations
+## a done right after opening, whose head has no green ci yet, dispatches no mutants, waits for checks to appear, watches them, stops on green clearing its escalations
 $ hook subagent-stop < {"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -1820,7 +1813,6 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 +1200 gh pr checks 12 --watch --fail-fast in work/main
@@ -2182,7 +2174,6 @@ read placed/specs/tools-retirement.md
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -2887,7 +2878,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"update #20 from main\ndispatch mutants for #20 on process/twenty\nupdate #21 from main\ndispatch mutants for #21 on process/twenty-one\nmerge #22 at 2222222222222222222222222222222222222222 (withheld)\n"}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"update #20 from main\nupdate #21 from main\nmerge #22 at 2222222222222222222222222222222222222222 (withheld)\n"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
@@ -2902,8 +2893,6 @@ read placed/queue.toml
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh pr update-branch 20 in work/main
 +60 gh pr update-branch 21 in work/main
-+60 gh workflow run mutants.yml --ref process/twenty -f pull=20 in work/main
-+60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
 
 ## a merge runs the reconcile, which blocks naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read; an open list that cannot be read fails the reconcile and blocks
 $ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
@@ -2919,7 +2908,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\nupdate #20 from main (refused)\ndispatch mutants for #20 on process/twenty (withheld)\n"}
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\nupdate #20 from main (refused)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml

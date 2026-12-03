@@ -122,24 +122,21 @@ impl Observed {
         let cancels = stale.map(|run| Action::Cancel(run.id));
         let verdicts = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
         let judged = match pull.merge {
-            Mergeable::Behind => {
-                vec![Action::Update(pull.number), Action::Dispatch { pull: pull.number, branch: pull.branch.clone() }]
-            }
+            Mergeable::Behind => vec![Action::Update(pull.number)],
             Mergeable::Clean | Mergeable::Conflicting => self.judged(pull, verdicts),
         };
         cancels.chain(judged).collect()
     }
 
     fn judged(&self, pull: &Pull, [ci, mutants]: [Gate; 2]) -> Vec<Action> {
-        let dispatch =
-            (mutants == Gate::Missing).then(|| Action::Dispatch { pull: pull.number, branch: pull.branch.clone() });
         let conflict = (pull.merge == Mergeable::Conflicting).then_some(Cause::Conflicting);
         let cause = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).next();
         let raised = cause.map(|first| Raised { pull: pull.number, head: pull.head, cause: first });
         let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).map(Action::Escalate);
-        let free = pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
-        let green = [ci, mutants] == [Gate::Green; 2] && free;
-        let merge = green.then_some(Action::Merge { pull: pull.number, head: pull.head });
+        let ready = ci == Gate::Green && pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
+        let dispatch = (ready && mutants == Gate::Missing)
+            .then(|| Action::Dispatch { pull: pull.number, branch: pull.branch.clone() });
+        let merge = (ready && mutants == Gate::Green).then_some(Action::Merge { pull: pull.number, head: pull.head });
         dispatch.into_iter().chain(escalations).chain(merge).collect()
     }
 
