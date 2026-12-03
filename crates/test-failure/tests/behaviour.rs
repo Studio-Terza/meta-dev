@@ -1,9 +1,30 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-use test_failure::{Cases, Failed, Golden, Location, Passed};
+use grammar::Grammar;
+use grammar::lines::Lines;
+use grammar::test_log::TestLine;
+use test_failure::{Cases, Failed, Golden, Location, Passed, Pattern, Text};
 
 const HOME: Option<&str> = option_env!("HOME");
+
+#[test]
+fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
+    let padded = Passed::spelled::<u8>(Pattern::new("0[1-9]")).is_ok();
+    let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
+    let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
+    let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
+    let numbers = Passed::parsed(0..=u8::MAX).is_ok();
+    let unequal = Passed::parsed(proptest::num::f32::QUIET_NAN).is_ok();
+    Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
+}
+
+#[test]
+fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
+    let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
+    let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
+    Passed::equal(&(varied, first == again), &(Ok(true), true))
+}
 
 #[test]
 fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {
@@ -12,15 +33,21 @@ fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Fail
 }
 
 #[test]
-fn a_differing_golden_says_which_file_differs_and_what_was_shown() -> Result<ExitCode, Failed> {
+fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and_what_was_shown()
+-> Result<ExitCode, Failed> {
     let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {
         Ok(_held) => String::new(),
         Err(failure) => format!("{failure:?}"),
     };
-    Passed::equal(
-        said.as_str(),
-        "golden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
-    )
+    let first = Lines::from(said.as_str()).into_iter().next().unwrap_or_default();
+    let marked = TestLine::read(&first);
+    Passed::all([
+        Passed::equal(&marked, &Some(TestLine::Differed)),
+        Passed::equal(
+            said.as_str(),
+            "golden-differs\ngolden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
+        ),
+    ])
 }
 
 #[test]

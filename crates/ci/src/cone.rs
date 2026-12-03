@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::iter;
 use std::process::ExitCode;
 
@@ -202,20 +201,15 @@ impl Metadata {
 
 impl Reached {
     fn annotation(&self) -> Annotation {
-        Annotation::new(Level::Notice, Message::new(self.to_string()))
-    }
-}
-
-impl fmt::Display for Reached {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
+        let said = match self {
             Reached::Every { outside, .. } => {
-                write!(formatter, "cone: {} lies outside every crate, so every crate is checked", outside.0.display())
+                format!("cone: {} lies outside every crate, so every crate is checked", outside.0.display())
             }
             Reached::Crates(crates) => {
                 let named: Vec<String> = crates.iter().map(ToString::to_string).collect();
-                write!(formatter, "cone: {} crates reached: {}", crates.len(), named.join(", "))
+                format!("cone: {} crates reached: {}", crates.len(), named.join(", "))
             }
-        }
+        };
+        Annotation::new(Level::Notice, Message::new(said))
     }
 }

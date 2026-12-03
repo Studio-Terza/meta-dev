@@ -1,16 +1,9 @@
-use std::fmt::{self, Display};
 use std::marker::PhantomData;
 
 use newtype::Newtype;
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct OpName(&'static str);
-
-impl Display for OpName {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.0)
-    }
-}
 
 pub trait Op {
     const NAME: OpName;

@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::fmt;
 use std::process::ExitCode;
+
+use derive::Ours;
 
 use console_ports::{Answer, Shown};
 use file_ports::{Location, Naming, Part, Text};
@@ -11,7 +12,7 @@ use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
 use machine::{Answerer, Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, steps};
-use newtype::{Newtype, Wrapping};
+use newtype::{Newtype, Serialize, Wrapping};
 use pipeline::Measure;
 
 use crate::failure::Failure;
@@ -58,6 +59,18 @@ pipeline::measured! {
 
 #[derive(Newtype, Clone, Copy, Debug)]
 struct Shards(usize);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Shard(usize);
+
+#[derive(Newtype, Serialize, Clone, Debug)]
+struct Tested(String);
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Reaching {
+    tested: Vec<Tested>,
+    reaching: Vec<Binary>,
+}
 
 #[derive(Newtype, Clone, Copy, Debug)]
 struct Tally(usize);
@@ -133,7 +146,7 @@ impl Plan {
         let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
         let planned = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards };
-        let [scope, plan] = planned.annotations();
+        let [scope, plan] = planned.annotations()?;
         let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan);
         Ok(Selection { names, output, answer })
     }
@@ -286,37 +299,18 @@ impl Changed {
     }
 }
 
-impl fmt::Display for Changed {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Changed {
+    const EVERY: &'static str = "mutants: the test harness or the mutants plan changed, so every one reruns";
+
+    fn said(&self) -> Result<Message, Failure> {
         match self.scope {
-            Scope::Every => {
-                write!(formatter, "mutants: the test harness or the mutants plan changed, so every one reruns")
-            }
+            Scope::Every => Ok(Message::new(String::from(Changed::EVERY))),
             Scope::Reached => {
-                write!(formatter, "mutants: tests changed in [")?;
-                self.tested.iter().enumerate().try_for_each(|(at, root)| {
-                    let comma = if at == 0 { "" } else { ", " };
-                    write!(formatter, "{comma}{}", root.0.display())
-                })?;
-                write!(formatter, "], reaching the mutants of [")?;
-                self.binaries.iter().enumerate().try_for_each(|(at, binary)| {
-                    let comma = if at == 0 { "" } else { ", " };
-                    write!(formatter, "{comma}{}/{}", binary.package(), binary.name())
-                })?;
-                write!(formatter, "]")
+                let tested = self.tested.iter().map(|root| Tested(root.0.display().to_string())).collect();
+                let reaching = Reaching { tested, reaching: self.binaries.iter().cloned().collect() };
+                Json::Compact.written(&reaching).map(Message::new).map_err(Failure::Unserialized)
             }
         }
-    }
-}
-
-impl fmt::Display for Shards {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "[")?;
-        (0..self.0).try_for_each(|index| {
-            let comma = if index == 0 { "" } else { "," };
-            write!(formatter, "{comma}{index}")
-        })?;
-        write!(formatter, "]")
     }
 }
 
@@ -324,14 +318,16 @@ impl Shards {
     const OUTPUT: &'static str = "shards";
 
     fn output(self) -> Result<StepOutput, Failure> {
-        let value = OutputValue::try_new(self.to_string()).map_err(Failure::Unassigned)?;
+        let indices: Vec<Shard> = (0..self.0).map(Shard).collect();
+        let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
+        let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
 }
 
 impl Planned<'_> {
-    fn annotations(&self) -> [Annotation; 2] {
+    fn annotations(&self) -> Result<[Annotation; 2], Failure> {
         let Planned { changed, selected, count, in_diff, shards } = self;
         let planned = format!(
             "mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
@@ -340,6 +336,6 @@ impl Planned<'_> {
             in_diff.len(),
             shards.0
         );
-        [changed.to_string(), planned].map(|said| Annotation::new(Level::Notice, Message::new(said)))
+        Ok([changed.said()?, Message::new(planned)].map(|said| Annotation::new(Level::Notice, said)))
     }
 }

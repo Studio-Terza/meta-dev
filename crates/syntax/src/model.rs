@@ -1,4 +1,3 @@
-use std::fmt;
 use std::iter;
 use std::marker::PhantomData;
 use std::ptr;
@@ -709,27 +708,19 @@ impl PartialEq for Name<'_> {
     }
 }
 
-impl fmt::Display for Name<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
-
 impl Word {
     pub(crate) fn line(&self) -> usize {
         self.0.span().start().line
+    }
+
+    pub(crate) fn text(&self) -> String {
+        self.0.to_string()
     }
 }
 
 impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Word {
     fn eq(&self, other: &Spelled) -> bool {
         self.0 == other
-    }
-}
-
-impl fmt::Display for Word {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
     }
 }
 
@@ -740,6 +731,10 @@ impl Text {
 }
 
 impl Stream {
+    pub(crate) fn text(&self) -> String {
+        self.0.to_string()
+    }
+
     pub(crate) fn trees(&self) -> Vec<Token> {
         self.0.clone().into_iter().map(Token::of).collect()
     }
@@ -763,12 +758,6 @@ impl Stream {
 
     pub(crate) fn test_mark(&self) -> Option<TestMark> {
         TestMark::written(self.0.clone()).iter().find_map(TestMark::on).map(|_marked| TestMark)
-    }
-}
-
-impl fmt::Display for Stream {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(formatter)
     }
 }
 

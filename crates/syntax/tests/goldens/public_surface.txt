@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 0 of 50 lines are tests, at most 18% may be
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 exporter/src/inner.rs:13: primitive leaf in type-argument; wrap it in a newtype

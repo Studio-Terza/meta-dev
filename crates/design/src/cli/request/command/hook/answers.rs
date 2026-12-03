@@ -5,12 +5,12 @@ use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned, Next, steps};
-use newtype::Wrapping;
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-pub use boundary::{Answers, Moment};
+pub use boundary::Answers;
+pub(crate) use boundary::Moment;
 use boundary::{Asked as Question, Reading};
 
 #[derive(Next, Debug)]
@@ -64,7 +64,7 @@ impl Answers {
         let quoted: Vec<Quote> = reading.quoted(&replies).into_iter().flatten().collect();
         match quoted.first() {
             Some(_first) => {
-                let trimming = Prompt::new(&asked.trimming(&quoted), scratch.inner());
+                let trimming = asked.trimming(&quoted, scratch);
                 Picked::Narrowing(Narrowing { trimming, quoted, then })
             }
             None => Picked::Found(then.take(None)),

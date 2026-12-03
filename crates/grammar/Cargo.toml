@@ -27,6 +27,7 @@ strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 serde.workspace = true
 test-failure = { path = "../test-failure" }
 

@@ -31,7 +31,7 @@ impl HiddenTypes {
         HiddenTypes::ERASING.iter().any(|erasing| name == erasing).then(|| {
             Found::at(
                 name.line(),
-                format_args!("{name} erases a type"),
+                format_args!("{} erases a type", name.text()),
                 "take a generic or name an enum of the known types",
             )
         })
@@ -48,7 +48,7 @@ impl HiddenTypes {
         let found = untyped.map(|name| {
             Found::at(
                 name.line(),
-                format_args!("{name} is untyped data outside a boundary module"),
+                format_args!("{} is untyped data outside a boundary module", name.text()),
                 "parse it into typed structs inside a module named boundary",
             )
         });
@@ -101,7 +101,7 @@ impl Hooks for HiddenTypes {
         let name = alias.name();
         self.found.extend([Found::at(
             name.line(),
-            format_args!("type {name} renames a type"),
+            format_args!("type {} renames a type", name.text()),
             "name the type itself, or make the alias a newtype",
         )]);
         Descent::Into

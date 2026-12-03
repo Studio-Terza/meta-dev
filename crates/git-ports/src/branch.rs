@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 use grammar::Grammar;
 use grammar::report::BranchName;
@@ -22,6 +23,14 @@ impl TryFrom<String> for Branch {
 
     fn try_from(text: String) -> Result<Branch, Unbranched> {
         BranchName::read(&text).map(Branch::from).ok_or(Unbranched)
+    }
+}
+
+impl FromStr for Branch {
+    type Err = Unbranched;
+
+    fn from_str(text: &str) -> Result<Branch, Unbranched> {
+        Branch::try_from(text.to_owned())
     }
 }
 

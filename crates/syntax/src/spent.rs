@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::io::{self, Write};
 use std::mem;
 use std::time::Duration;
@@ -9,12 +8,17 @@ use timer_ports::Wall;
 
 use crate::told::Told;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
+    #[strum(serialize = "run: wall time of the whole run")]
     Run,
+    #[strum(serialize = "find: read the tree once and list its packages and crate roots")]
     Find,
+    #[strum(serialize = "parse: parse each file once")]
     Parse,
+    #[strum(serialize = "visit: walk each file's tree once through every lint and the test budget")]
     Visit,
+    #[strum(serialize = "reduce: join the graph lints' facts")]
     Reduce,
 }
 
@@ -37,19 +41,5 @@ impl Spent {
         self.0.iter().try_fold(Told::line(), |told, (stage, spent)| {
             writeln!(out, "{:>10}  {stage}", spent.as_micros()).map(|()| told.joined(Told::line()))
         })
-    }
-}
-
-impl fmt::Display for Stage {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Stage::Run => formatter.write_str("run: wall time of the whole run"),
-            Stage::Find => formatter.write_str("find: read the tree once and list its packages and crate roots"),
-            Stage::Parse => formatter.write_str("parse: parse each file once"),
-            Stage::Visit => {
-                formatter.write_str("visit: walk each file's tree once through every lint and the test budget")
-            }
-            Stage::Reduce => formatter.write_str("reduce: join the graph lints' facts"),
-        }
     }
 }

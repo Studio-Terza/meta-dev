@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use git_ports::Branch;
@@ -14,6 +15,21 @@ pub struct Head {
     branch: Branch,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Viewed {
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    body: PullBody,
+    files: Vec<Changed>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct Changed {
+    path: String,
+    additions: u32,
+    deletions: u32,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,6 +155,15 @@ pub struct PullBody(String);
 #[serde(transparent)]
 pub struct HeadName(String);
 
+impl PullBody {
+    const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+
+    #[must_use]
+    pub fn generated(spec: &impl fmt::Display) -> PullBody {
+        PullBody(format!("{spec}\n\n{}", PullBody::GENERATED))
+    }
+}
+
 impl AsRef<str> for HeadName {
     fn as_ref(&self) -> &str {
         &self.0
@@ -256,6 +281,24 @@ enum Conclusion {
     StartupFailure,
     #[serde(other)]
     Unfinished,
+}
+
+impl Viewed {
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+
+    #[must_use]
+    pub fn body(&self) -> &PullBody {
+        &self.body
+    }
+
+    #[must_use]
+    pub fn net(&self, under: impl Fn(&str) -> bool) -> i64 {
+        let changed = self.files.iter().filter(|file| under(&file.path));
+        changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
+    }
 }
 
 impl Head {

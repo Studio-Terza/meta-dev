@@ -157,19 +157,19 @@ impl Judged<'_> {
 
     pub(crate) fn annotation(&self) -> Annotation {
         let Judged { stage, limit, verdict, spent } = self;
-        let warn = limit.warn;
+        let (warn, took) = (limit.warn, spent.seconds());
         let block = limit.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
         match verdict {
             Verdict::Within => Annotation::new(
                 Level::Notice,
-                Message::new(format!("{stage}: within warn {warn} s and block {block}, took {spent}")),
+                Message::new(format!("{stage}: within warn {warn} s and block {block}, took {took} s")),
             ),
             Verdict::Warned => Annotation::new(
                 Level::Warning,
-                Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {spent}")),
+                Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {took} s")),
             ),
             Verdict::Over => {
-                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {spent}")))
+                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {took} s")))
             }
         }
     }

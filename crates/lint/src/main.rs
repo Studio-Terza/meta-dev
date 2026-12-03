@@ -18,7 +18,7 @@ fn main() -> ExitCode {
             let agents = Agents::new(SystemClock, SystemShell, Process, Disk, SqliteOpener::new(Disk));
             let built = Built::from(option_env!("DESIGN_HEAD").map(str::parse));
             let uttered = Cli::new(&Process, built).rooted(agents, arguments.into_iter());
-            let shown = AsRef::<Shown>::as_ref(&uttered).clone();
+            let shown = AsRef::<Shown>::as_ref(&uttered).read().to_owned();
             Answer::reported(uttered.ended()).showing(shown).written(out, err)
         }
     })

@@ -82,7 +82,8 @@ impl Gathered {
             (_, None) => match KillMatrix.run(ran) {
                 Ok(Reported { json, summary }) => {
                     let write = Write(kills.report.asked(), Text::new(json.read().to_owned()));
-                    Followed::Reporting(Reporting { write, file: kills.report, summary })
+                    let answer = Answer::new(ExitCode::SUCCESS).showing(summary.read());
+                    Followed::Reporting(Reporting { write, file: kills.report, answer })
                 }
                 Err(failure) => Followed::Ended(Ended(Err(failure))),
             },
@@ -119,8 +120,8 @@ impl Gathered {
     }
 
     #[asks(write: Write)]
-    fn reporting(file: File, summary: Shown, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let answered = written.map(|Written| Answer::new(ExitCode::SUCCESS).showing(summary));
+    fn reporting(file: File, answer: Answer, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let answered = written.map(|Written| answer);
         Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
     }
 }
@@ -141,6 +142,7 @@ impl Pipeline for KillMatrix {
 
     fn act(&self, report: Report) -> Result<Reported, Failure> {
         let json = Json::Pretty.written(&report).map_err(Failure::Unserialized)?;
-        Ok(Reported { json: Shown::said(format_args!("{json}\n")), summary: Shown::said(format_args!("{report}\n")) })
+        let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
+        Ok(Reported { json: Shown::said(format_args!("{json}\n")), summary: Shown::said(format_args!("{summary}\n")) })
     }
 }

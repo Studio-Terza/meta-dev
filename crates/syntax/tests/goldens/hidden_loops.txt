@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 0 of 69 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 pipeline/src/lib.rs:17: fn loose; make it an associated function or a method

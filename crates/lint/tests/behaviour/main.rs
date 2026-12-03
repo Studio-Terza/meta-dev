@@ -102,7 +102,8 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
     let clean = Root::new(Location::from(LINTED).join("clean"));
-    let unwritten = Lint::from_args(&[]).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
+    let timings = [Argument::new(OsString::from("--timings"))];
+    let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(

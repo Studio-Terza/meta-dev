@@ -25,7 +25,7 @@ impl HandMachines {
     fn found(ident: Name<'_>) -> Found {
         Found::at(
             ident.line(),
-            format_args!("hand-written impl {ident}"),
+            format_args!("hand-written impl {}", ident.text()),
             "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
              branch, and Request spells a command",
         )

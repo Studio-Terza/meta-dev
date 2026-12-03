@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::sync::Arc;
 
 use file_ports::Location;
@@ -208,7 +207,7 @@ impl Fact for CallFacts {
             .filter_map(|cycle| {
                 let first = cycle.first()?;
                 let spot = defined.get(*first)?;
-                let named: Vec<String> = cycle.iter().map(ToString::to_string).collect();
+                let named: Vec<String> = cycle.iter().map(|callable| callable.path()).collect();
                 let calling = if named.len() == 1 { "calls itself" } else { "call each other" };
                 let problem = format_args!("{} {calling}", named.join(", "));
                 Some(Found::at(spot.line, problem, CallCycles::FIX).in_file(CallCycles::HEADLINE, &spot.path))
@@ -223,11 +222,8 @@ impl Callable {
     }
 }
 
-impl fmt::Display for Callable {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.owner {
-            Some(owner) => write!(formatter, "{owner}::{}", self.name),
-            None => formatter.write_str(&self.name),
-        }
+impl Callable {
+    fn path(&self) -> String {
+        self.owner.iter().chain([&self.name]).cloned().collect::<Vec<String>>().join("::")
     }
 }

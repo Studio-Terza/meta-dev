@@ -10,12 +10,12 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, EdgeFacts,
-    ExpressionFlow, ForeignFacts, HandMachines, HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration,
-    MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge,
-    OutcomeFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts,
-    RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
-    VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DisplayFacts,
+    EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes,
+    HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
+    NoTestOnlyApi, OneEdge, OutcomeFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests,
+    PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -308,6 +308,7 @@ nodes!(walker {
         real_adapters: RealAdapters<'file> => AdapterFacts,
         module_cycles: ModuleCycles<'file> => ModuleFacts,
         hand_measures: HandMeasures => Findings,
+        hand_display: HandDisplay => DisplayFacts,
         hand_machines: HandMachines => Findings,
         port_cells: PortCells => Findings,
         hidden_loops: HiddenLoops => Findings,

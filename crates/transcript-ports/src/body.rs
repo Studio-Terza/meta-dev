@@ -1,5 +1,5 @@
 use grammar::prose::Prose;
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
+use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Malformed {
@@ -9,7 +9,7 @@ pub enum Malformed {
     Oversized,
 }
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Body(String);
 

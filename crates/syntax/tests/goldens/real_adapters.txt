@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 4 of 39 lines are tests, at most 18% may be
 --- err
 a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it:
 app/src/lib.rs:1: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs

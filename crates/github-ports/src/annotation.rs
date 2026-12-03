@@ -1,8 +1,13 @@
 use std::fmt;
 use std::iter;
+use std::str::FromStr;
 
 use newtype::{Arbitrary, Enumerated, Newtype};
 use port_core::Protocol;
+
+#[derive(Debug, thiserror::Error)]
+#[error("not a workflow annotation line of the form ::level::message")]
+pub struct Unannotated;
 
 #[derive(Arbitrary, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
@@ -34,16 +39,6 @@ impl Annotation {
     pub fn new(level: Level, message: Message) -> Annotation {
         Annotation { level, message }
     }
-
-    #[must_use]
-    pub fn read(line: &str) -> Option<Annotation> {
-        Level::VARIANTS.iter().find_map(|level| {
-            let command = format!("::{}::", <&'static str>::from(*level));
-            let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
-            let letters: Vec<char> = escaped.chars().collect();
-            Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
-        })
-    }
 }
 
 impl Message {
@@ -63,6 +58,20 @@ impl Message {
             Unescaping::Done(message) => message,
             Unescaping::Going(..) => None,
         }
+    }
+}
+
+impl FromStr for Annotation {
+    type Err = Unannotated;
+
+    fn from_str(line: &str) -> Result<Annotation, Unannotated> {
+        let read = Level::VARIANTS.iter().find_map(|level| {
+            let command = format!("::{}::", <&'static str>::from(*level));
+            let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
+            let letters: Vec<char> = escaped.chars().collect();
+            Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
+        });
+        read.ok_or(Unannotated)
     }
 }
 

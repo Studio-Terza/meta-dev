@@ -1,5 +1,3 @@
-use std::fmt;
-
 use digest_ports::{Digested, Hex};
 use file_ports::{FileFailure, Location};
 use json_ports::JsonFailure;
@@ -9,7 +7,10 @@ pub struct CacheFile(String);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unexpanded {
-    #[error("no {0} in any .sqlx above this crate; regenerate the query cache with design lint --record-queries")]
+    #[error(
+        "no query-{}.json in any .sqlx above this crate; regenerate the query cache with design lint --record-queries",
+        .0.0
+    )]
     Uncached(CacheFile),
     #[error("cannot read the cached query {}: {source}", path.display())]
     Unread { path: Location, source: FileFailure },
@@ -25,8 +26,9 @@ impl From<&str> for CacheFile {
     }
 }
 
-impl fmt::Display for CacheFile {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "query-{}.json", self.0)
+impl CacheFile {
+    #[must_use]
+    pub fn located(&self, directory: &str) -> Location {
+        Location::from(directory).join(format!("query-{}.json", self.0))
     }
 }
