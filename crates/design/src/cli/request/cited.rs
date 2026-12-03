@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use grammar::Grammar;
-use grammar::detail::Cited;
+use grammar::detail::{Cited, Delivery};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,6 +47,10 @@ impl Detail {
     pub fn number(&self) -> DetailNumber {
         self.detail
     }
+
+    pub fn cited(&self, delivery: Delivery) -> Option<Cited<'_>> {
+        Cited::new(&self.project.0, self.detail.0, delivery)
+    }
 }
 
 impl From<Cited<'_>> for Detail {
@@ -86,8 +90,6 @@ impl Checked for Project {
     type Error = Unprojected;
 
     fn checked(text: &String) -> Result<&String, Unprojected> {
-        let spelled =
-            text.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-');
-        (spelled && !text.is_empty()).then_some(text).ok_or(Unprojected)
+        Cited::new(text, NonZeroU32::MIN, Delivery::Complete).map(|_cited| text).ok_or(Unprojected)
     }
 }

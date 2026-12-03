@@ -52,6 +52,14 @@ impl<'text> Grammar<'text> for Cited<'text> {
 
 impl<'text> Cited<'text> {
     #[must_use]
+    pub fn new(project: &'text str, detail: NonZeroU32, delivery: Delivery) -> Option<Cited<'text>> {
+        match Whole::exactly(project)? {
+            [Cite::Project(_)] => Some(Cited { project, detail, delivery }),
+            [Cite::Detail(_)] => None,
+        }
+    }
+
+    #[must_use]
     pub fn each(text: &'text str) -> Vec<Cited<'text>> {
         let listed: Vec<Listed<'text>> =
             Listed::lexer(text).filter_map(|token| token.ignoring(Unlexed::NotThisGrammar)).collect();

@@ -237,7 +237,7 @@ impl<'ground> Opening<'ground> {
                 let create = PullCreate {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
-                    body: PullBody::generated(body).into_inner(),
+                    body: PullBody::generated(&body.line()).into_inner(),
                     directory: opening.checkout.inner().clone(),
                 };
                 Then::Next(Creating { create, opening })

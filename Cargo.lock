@@ -517,6 +517,7 @@ dependencies = [
  "json-ports",
  "logos",
  "pipeline",
+ "proptest",
  "serde",
  "strum",
  "test-failure",
