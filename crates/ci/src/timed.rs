@@ -24,7 +24,7 @@ pub struct Timed {
 }
 
 #[derive(Debug)]
-struct Judged<'timed> {
+pub(crate) struct Judged<'timed> {
     stage: &'timed StageName,
     limit: &'timed Stage,
     verdict: Verdict,
@@ -32,7 +32,7 @@ struct Judged<'timed> {
 }
 
 #[derive(Debug)]
-struct Unfinished<'timed>(&'timed StageName);
+pub(crate) struct Unfinished<'timed>(&'timed StageName);
 
 #[derive(Next, Debug)]
 enum Finished {
@@ -136,26 +136,40 @@ impl Timed {
 }
 
 impl Unfinished<'_> {
-    fn annotation(&self) -> Annotation {
+    pub(crate) fn new(stage: &StageName) -> Unfinished<'_> {
+        Unfinished(stage)
+    }
+
+    pub(crate) fn annotation(&self) -> Annotation {
         Annotation::new(Level::Error, Message::new(format!("{} failed", self.0)))
     }
 }
 
 impl Judged<'_> {
-    fn annotation(&self) -> Annotation {
+    pub(crate) fn new<'timed>(
+        stage: &'timed StageName,
+        limit: &'timed Stage,
+        verdict: Verdict,
+        spent: Took,
+    ) -> Judged<'timed> {
+        Judged { stage, limit, verdict, spent }
+    }
+
+    pub(crate) fn annotation(&self) -> Annotation {
         let Judged { stage, limit, verdict, spent } = self;
-        let (warn, block) = (limit.warn, limit.block);
+        let warn = limit.warn;
+        let block = limit.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
         match verdict {
             Verdict::Within => Annotation::new(
                 Level::Notice,
-                Message::new(format!("{stage}: within warn {warn} s and block {block} s, took {spent}")),
+                Message::new(format!("{stage}: within warn {warn} s and block {block}, took {spent}")),
             ),
             Verdict::Warned => Annotation::new(
                 Level::Warning,
-                Message::new(format!("{stage}: above warn {warn} s, within block {block} s, took {spent}")),
+                Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {spent}")),
             ),
             Verdict::Over => {
-                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block} s, took {spent}")))
+                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {spent}")))
             }
         }
     }

@@ -19,7 +19,7 @@ struct Limits(BTreeMap<StageName, Stage>);
 pub(crate) struct Stage {
     pub within: Option<StageName>,
     pub warn: Seconds,
-    pub block: Seconds,
+    pub block: Option<Seconds>,
 }
 
 #[derive(Newtype, Deserialize, Display, Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -29,20 +29,25 @@ pub(crate) struct Seconds(f64);
 pub(crate) struct Took(Duration);
 
 impl Seconds {
-    fn spanned(self) -> Result<Duration, Failure> {
+    pub(crate) fn spanned(self) -> Result<Duration, Failure> {
         Ok(Duration::try_from_secs_f64(self.0)?)
     }
 }
 
 impl Stage {
     pub(crate) fn read(text: &Text, stage: &StageName) -> Result<Stage, Failure> {
-        let limits: Limits = Toml::read(text.read())?;
-        let mut stages = limits.fitted()?;
+        let mut stages = Stage::read_all(text)?;
         stages.remove(stage).ok_or_else(|| Failure::Unlimited(stage.clone()))
     }
 
     pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
-        Ok(Limit::warned(Took(self.warn.spanned()?), Took(self.block.spanned()?)).judged(&spent))
+        let block = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Duration::MAX);
+        Ok(Limit::warned(Took(self.warn.spanned()?), Took(block)).judged(&spent))
+    }
+
+    pub(crate) fn read_all(text: &Text) -> Result<BTreeMap<StageName, Stage>, Failure> {
+        let limits: Limits = Toml::read(text.read())?;
+        limits.fitted()
     }
 }
 
@@ -60,7 +65,8 @@ impl Limits {
         let blocks = self
             .0
             .iter()
-            .map(|(name, stage)| Ok((name, stage.block.spanned()?)))
+            .filter_map(|(name, stage)| stage.block.map(|block| (name, block)))
+            .map(|(name, block)| Ok((name, block.spanned()?)))
             .collect::<Result<BTreeMap<&StageName, Duration>, Failure>>()?;
         let within = |parent: &StageName| {
             let children = blocks.iter().filter(|(child, _)| tree.ancestors(child).first() == Some(&&parent));
@@ -68,6 +74,12 @@ impl Limits {
         };
         let over = blocks.iter().find(|(name, block)| within(name) > **block).map(|(name, _)| (*name).clone());
         over.map_or(Ok(self.0), |name| Err(Failure::Overspent(name)))
+    }
+}
+
+impl From<Duration> for Took {
+    fn from(spent: Duration) -> Took {
+        Took(spent)
     }
 }
 

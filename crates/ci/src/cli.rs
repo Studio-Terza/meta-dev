@@ -5,10 +5,13 @@ use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
 use port_core::Run;
 use timer_ports::{ClockFiller, Wall};
 
+use crate::budgets::Budgets;
+use crate::cone::Cone;
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
 use crate::named::File;
+use crate::suites::Suites;
 use crate::timed::Timed;
 
 #[derive(Clone, Debug)]
@@ -16,6 +19,9 @@ pub enum Cli {
     Timed(Timed),
     Plan(Plan),
     Kills(Kills),
+    Cone(Cone),
+    Budgets(Budgets),
+    Suites(Suites),
     Usage,
 }
 
@@ -23,6 +29,9 @@ impl Cli {
     const TIMED: &'static str = "timed";
     const PLAN: &'static str = "mutants-plan";
     const KILLS: &'static str = "kill-matrix";
+    const CONE: &'static str = "cone";
+    const BUDGETS: &'static str = "crate-budgets";
+    const SUITES: &'static str = "crate-tests";
     const SINCE: &'static str = "--since";
 
     #[must_use]
@@ -39,6 +48,15 @@ impl Cli {
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
+            }
+            [name, metadata, changed, output] if name == Cli::CONE => {
+                Cli::Cone(Cone::new([metadata, changed, output].map(Cli::file)))
+            }
+            [name, limits, metadata, timings] if name == Cli::BUDGETS => {
+                Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
+            }
+            [name, limits, metadata, artifacts] if name == Cli::SUITES => {
+                Cli::Suites(Suites::new([limits, metadata, artifacts].map(Cli::file)))
             }
             _ => Cli::Usage,
         }
@@ -74,6 +92,9 @@ impl Cli {
             Cli::Timed(timed) => timed.played(tape),
             Cli::Plan(plan) => plan.played(tape),
             Cli::Kills(kills) => kills.played(tape),
+            Cli::Cone(cone) => cone.played(tape),
+            Cli::Budgets(budgets) => budgets.played(tape),
+            Cli::Suites(suites) => suites.played(tape),
             Cli::Usage => Ended(Err(Failure::Usage)).driven(tape),
         }
     }
