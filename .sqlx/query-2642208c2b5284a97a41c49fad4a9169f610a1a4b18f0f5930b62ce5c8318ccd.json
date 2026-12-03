@@ -1,0 +1,10 @@
+{
+  "query": "\nINSERT\n  OR IGNORE INTO tool_uses (id, message, name, target)\nVALUES\n  (?1, ?2, ?3, ?4)\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  }
+}

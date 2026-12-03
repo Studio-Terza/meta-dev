@@ -4534,3 +4534,49 @@ heard = [
 ''' }] },
 ]
 
+[[story]]
+name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals'
+
+[[story.step]]
+words = ['ledger', '--day', '2026-13-01']
+
+[[story.step]]
+words = ['ledger', '--day', '2026-12-03']
+heard = [
+  { All = [{ Read = 'specs = "/h/specs"' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl'] }] },
+  { All = [{ Read = '''
+{"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"Merge it."}}
+{"type":"assistant","uuid":"a1","parentUuid":"o1","sessionId":"s","timestamp":"2026-12-03T10:00:04.000Z","cwd":"/h/wt-ledger","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":3,"cache_creation_input_tokens":200,"cache_read_input_tokens":1000,"output_tokens":50},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cargo test --workspace"}}]}}
+''' }, { Read = '''
+{"type":"user","uuid":"h1","parentUuid":null,"sessionId":"h","timestamp":"2026-12-03T10:01:00.000Z","message":{"role":"user","content":"Pick the quotes."}}
+{"type":"assistant","uuid":"h2","parentUuid":"h1","sessionId":"h","timestamp":"2026-12-03T10:01:02.000Z","message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":10,"output_tokens":5},"content":[{"type":"text","text":"[]"}]}}
+''' }] },
+  { All = [{ Committed = 6 }, { Committed = 4 }] },
+  { All = [
+    { Rows = [
+      ['m2', 'h', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
+      ['m1', 's', 'claude-opus-5-5', 3, 200, 1000, 50, '/h/wt-ledger', 'o1', 'owner', 4000],
+      ['m3', 's', 'claude-opus-5-5', 1, 0, 1200, 900, '/h/wt-ledger', 'o1', 'owner', 9000],
+    ] },
+    { Rows = [['m1', 'Bash', 'cargo test --workspace'], ['m3', 'Bash', 'gh run watch 7 --interval 300']] },
+    { Rows = [['/h/wt-ledger', '''git commit -m "Store calls
+
+Spec: ledger#D2 (part)"'''], ['/h/wt-ledger', '''git commit -m "Read calls
+
+Spec: ledger#D2 (part)"'''], ['/h/wt-other', '''git commit -m "x
+
+Spec: ledger#D9"''']] },
+  ] },
+  { All = [{ Read = '''
+project = "ledger"
+about = "Ledger"
+
+[[detail]]
+id = 2
+title = "Turn ledger"
+status = "open"
+feature = { tier = "core", text = "Count turns." }
+''' }] },
+]
+

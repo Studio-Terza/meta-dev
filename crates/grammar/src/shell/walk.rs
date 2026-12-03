@@ -4,10 +4,10 @@ use pipeline::{Frontier, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
-use super::spelled::{Argued, Flag, Gitting, Merging, SedFlag, Spelling};
+use super::spelled::{Argued, Flag, Gitting, Merging, Pathed, SedFlag, Spelling};
 use super::{
-    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed, Simple,
-    Target, Unreadable, Word,
+    Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed, Ran,
+    Simple, Target, Unreadable, Word,
 };
 use crate::{Prefixed, Whole};
 
@@ -73,6 +73,7 @@ struct Walk {
     merges: Vec<Merged>,
     pushes: Vec<Pushed>,
     named: Vec<Target>,
+    ran: Vec<Ran>,
 }
 
 #[derive(Debug, Default)]
@@ -113,7 +114,19 @@ impl Plain {
             merges: walked.merges,
             pushes: walked.pushes,
             named: walked.named,
+            ran: walked.ran,
         })
+    }
+}
+
+impl Ran {
+    fn of(words: &[&Word]) -> Option<Ran> {
+        let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
+        let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
+        let (head, rest) = run.split_first()?;
+        let program = Pathed::base(&head.text).unwrap_or(&head.text).to_owned();
+        let verb = rest.iter().find(|word| Flag::of(&word.text).is_none()).map(|word| word.text.clone());
+        Some(Ran { program, verb })
     }
 }
 
@@ -161,8 +174,11 @@ impl Walk {
         let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
+        let ran = Ran::of(&Found::unassigned(&words));
+        let inner_ran = scripts.iter().flat_map(|plain| plain.ran.iter().cloned());
         Ok(Walk {
             directory: next,
+            ran: self.ran.into_iter().chain(ran).chain(inner_ran).collect(),
             unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
             interpreted: self.interpreted.into_iter().chain(found.interpreted).chain(inner_interpreted).collect(),
             merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),

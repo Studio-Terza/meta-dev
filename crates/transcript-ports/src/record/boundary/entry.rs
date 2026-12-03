@@ -10,6 +10,7 @@ mod voice;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Object};
 
+use crate::step::Step;
 use crate::{Ignored, Line, Unrecognised};
 use assistant::Assistant;
 use attachment::Attached;
@@ -63,6 +64,14 @@ pub(crate) enum Entry {
 }
 
 impl Entry {
+    pub fn step(&self) -> Option<Step> {
+        match self {
+            Entry::Known(Known::User(user)) => user.step(),
+            Entry::Known(Known::Assistant(assistant)) => assistant.step(),
+            Entry::Known(Known::Attachment(_) | Known::Passing(_)) | Entry::Unknown(_) => None,
+        }
+    }
+
     pub fn closing(&self) -> Closing {
         match self {
             Entry::Known(Known::Assistant(assistant)) => assistant.closing(),

@@ -13,6 +13,13 @@ pub struct Plain {
     merges: Vec<Merged>,
     pushes: Vec<Pushed>,
     named: Vec<Target>,
+    ran: Vec<Ran>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Ran {
+    program: String,
+    verb: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -158,6 +165,23 @@ impl Plain {
     #[must_use]
     pub fn named(&self) -> &[Target] {
         &self.named
+    }
+
+    #[must_use]
+    pub fn ran(&self) -> &[Ran] {
+        &self.ran
+    }
+}
+
+impl Ran {
+    #[must_use]
+    pub fn program(&self) -> &str {
+        &self.program
+    }
+
+    #[must_use]
+    pub fn verb(&self) -> Option<&str> {
+        self.verb.as_deref()
     }
 }
 

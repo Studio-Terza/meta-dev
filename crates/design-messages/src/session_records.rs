@@ -1,15 +1,23 @@
 use pipeline::Measure;
 use port_core::Op;
 use store_ports::{Batch, Execute, StoreFailure, Written};
-use transcript_ports::{Authorship, Cursor, Kind, Line, SessionId};
+use transcript_ports::{Authorship, Kind, Line, Read, SessionId};
 
 use crate::boundary::{CursorRow, MessageRow};
 use crate::ended::EndedRow;
+use crate::ledger::Ledger;
 
 #[derive(Debug, Op)]
 pub struct SessionRecords {
     lifted: Lifted,
+    ledger: Ledger,
     cursor: CursorRow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Workspace,
+    Foreign,
 }
 
 pipeline::measured! {
@@ -23,10 +31,15 @@ pipeline::measured! {
 
 impl SessionRecords {
     #[must_use]
-    pub fn read(session: &SessionId, cursor: Cursor, lines: &[Line]) -> SessionRecords {
+    pub fn read(session: &SessionId, read: &Read, reach: Reach) -> SessionRecords {
+        let lifted = match reach {
+            Reach::Workspace => Lifted::total(read.lines().iter().map(Lifted::from)),
+            Reach::Foreign => Lifted::default(),
+        };
         SessionRecords {
-            lifted: Lifted::total(lines.iter().map(Lifted::from)),
-            cursor: CursorRow::reached(session, cursor),
+            lifted,
+            ledger: Ledger::total(read.steps().iter().map(Ledger::from)),
+            cursor: CursorRow::reached(session, read.cursor()),
         }
     }
 
@@ -59,6 +72,6 @@ impl Batch for SessionRecords {
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         let messages = self.lifted.messages.iter().map(MessageRow::inserted);
         let ended = self.lifted.ended.iter().map(EndedRow::inserted);
-        statements.written(messages.chain(ended).chain([self.cursor.upserted()]))
+        statements.written(messages.chain(ended).chain(self.ledger.inserted()).chain([self.cursor.upserted()]))
     }
 }

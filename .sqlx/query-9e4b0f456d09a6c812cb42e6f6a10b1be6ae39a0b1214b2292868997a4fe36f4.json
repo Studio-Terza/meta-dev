@@ -1,0 +1,67 @@
+{
+  "query": "\nSELECT\n  c.message,\n  c.session,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date('now'))\nORDER BY\n  c.session,\n  c.at\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "message",
+        "type_info": "Text"
+      },
+      {
+        "name": "session",
+        "type_info": "Text"
+      },
+      {
+        "name": "model",
+        "type_info": "Text"
+      },
+      {
+        "name": "fresh",
+        "type_info": "Integer"
+      },
+      {
+        "name": "written",
+        "type_info": "Integer"
+      },
+      {
+        "name": "read",
+        "type_info": "Integer"
+      },
+      {
+        "name": "output",
+        "type_info": "Integer"
+      },
+      {
+        "name": "place",
+        "type_info": "Text"
+      },
+      {
+        "name": "opening",
+        "type_info": "Text"
+      },
+      {
+        "name": "trigger",
+        "type_info": "Text"
+      },
+      {
+        "name": "elapsed?: i64",
+        "type_info": "Null"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  }
+}

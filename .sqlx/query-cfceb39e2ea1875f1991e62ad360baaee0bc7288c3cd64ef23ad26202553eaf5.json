@@ -1,0 +1,27 @@
+{
+  "query": "\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date('now'))\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "message",
+        "type_info": "Text"
+      },
+      {
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "name": "target",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  }
+}

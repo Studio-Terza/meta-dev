@@ -144,7 +144,7 @@ enum Assigned {
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Pathed<'text> {
+pub(super) enum Pathed<'text> {
     #[regex(r"[^/\x00]*/")]
     Directory,
     #[regex(r"[^/\x00]+", |lexer| lexer.slice())]
@@ -189,7 +189,7 @@ impl Written {
 }
 
 impl<'text> Pathed<'text> {
-    fn base(text: &'text str) -> Option<&'text str> {
+    pub(super) fn base(text: &'text str) -> Option<&'text str> {
         let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
         match pieces.as_slice() {
             [Pathed::Directory, .., Pathed::Base(base)] => Some(base),

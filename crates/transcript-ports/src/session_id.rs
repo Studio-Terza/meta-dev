@@ -2,12 +2,14 @@ mod ignored;
 
 use file_ports::{Location, Naming};
 use invariants::Ignoring;
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
+use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;
 use ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 #[newtype(checked)]
 pub struct SessionId(String);
 

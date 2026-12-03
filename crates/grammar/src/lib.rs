@@ -2,11 +2,13 @@
 
 pub mod bare;
 pub mod bound;
+pub mod day;
 pub mod detail;
 pub mod git;
 pub mod lines;
 pub mod mutant;
 pub mod notice;
+pub mod opening;
 pub mod prose;
 pub mod report;
 pub mod repository;

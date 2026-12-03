@@ -77,6 +77,15 @@ impl FromValue for i64 {
     }
 }
 
+impl<Inner: FromValue> FromValue for Option<Inner> {
+    fn from_value(value: Value) -> Result<Option<Inner>, ColumnFailure> {
+        match value {
+            Value::Null => Ok(None),
+            Value::Integer(_) | Value::Real(_) | Value::Text(_) | Value::Blob(_) => Inner::from_value(value).map(Some),
+        }
+    }
+}
+
 impl FromValue for String {
     fn from_value(value: Value) -> Result<String, ColumnFailure> {
         match value {

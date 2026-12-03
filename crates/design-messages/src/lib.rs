@@ -3,10 +3,12 @@
 mod boundary;
 mod cursors;
 mod ended;
+mod ledger;
 mod overruns;
 mod owner_said;
 mod session_cursors;
 mod session_records;
+mod spent;
 mod stream_schema;
 
 pub use boundary::CursorRow;
@@ -15,5 +17,6 @@ pub use ended::EndedTasks;
 pub use overruns::{Overran, Overruns};
 pub use owner_said::{LastSaid, OwnerHistory, Quote, Said};
 pub use session_cursors::SessionCursors;
-pub use session_records::SessionRecords;
+pub use session_records::{Reach, SessionRecords};
+pub use spent::{CallSpent, Day, DayCalls, DayTools, Millis, PlaceTrailers, ToolSpent, Trailered, Undated};
 pub use stream_schema::StreamSchema;
