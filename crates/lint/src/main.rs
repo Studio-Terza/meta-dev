@@ -13,7 +13,7 @@ use timer_ports::SystemClock;
 fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
-            ExitCode::from(lint.verdict(&Disk, &Root::new(Location::default()), out, err))
+            ExitCode::from(lint.run(&Disk, &Root::new(Location::default()), out, err))
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Process, Disk, SqliteOpener::new(Disk));
             let uttered = Cli::new(&Process).rooted(agents, arguments.into_iter());

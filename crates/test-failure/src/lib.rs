@@ -1,10 +1,10 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::process::ExitCode;
 
 use console_ports::Shown;
 pub use derive::tree;
-pub use file_ports::Location;
-use file_ports::{FileFailure, Files, Memory};
+pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::Decode;
 use newtype::Newtype;
@@ -29,7 +29,7 @@ pub struct Passed;
 #[derive(Debug)]
 pub struct Tree {
     base: Location,
-    files: Memory,
+    files: BTreeMap<Location, Text>,
 }
 
 #[derive(Debug)]
@@ -93,22 +93,26 @@ impl fmt::Debug for Failed {
 
 impl Tree {
     #[must_use]
-    pub fn new(base: Location, files: Memory) -> Tree {
+    pub fn new(base: Location, files: BTreeMap<Location, Text>) -> Tree {
         Tree { base, files }
     }
 
     #[must_use]
-    pub fn files(&self) -> &Memory {
+    pub fn files(&self) -> &BTreeMap<Location, Text> {
         &self.files
     }
 
-    pub fn golden(&self, relative: &Location) -> Result<Golden, Failed> {
-        let held = match self.files.read_text(relative) {
-            Ok(text) => text.read().to_owned(),
-            Err(FileFailure::Missing(_unrecorded)) => String::new(),
-            Err(failure @ FileFailure::Failed(_)) => return Err(Failed::from(failure)),
-        };
-        Ok(Golden { held: Shown::said(held), path: self.base.join(relative) })
+    #[must_use]
+    pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
+        let depth = directory.components().count();
+        let inside = self.files.keys().filter_map(|path| path.under(directory));
+        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.as_os_str()))).collect()
+    }
+
+    #[must_use]
+    pub fn golden(&self, relative: &Location) -> Golden {
+        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
+        Golden { held: Shown::said(held), path: self.base.join(relative) }
     }
 }
 

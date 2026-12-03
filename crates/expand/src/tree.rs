@@ -30,13 +30,13 @@ impl Tree {
         found.sort();
         let entries = found.iter().map(|path| {
             let shown = path.display().to_string();
-            quote!((::file_ports::Location::from(#shown), ::file_ports::Bytes::new(::std::vec::Vec::from(include_bytes!(#shown).as_slice()))))
+            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::new(::std::string::String::from(include_str!(#shown)))))
         });
         let shown = base.display().to_string();
         Ok(quote! {
             ::test_failure::Tree::new(
                 ::file_ports::Location::from(#shown),
-                ::file_ports::Memory::holding(::std::collections::BTreeMap::from([#(#entries),*])),
+                ::std::collections::BTreeMap::from([#(#entries),*]),
             )
         })
     }

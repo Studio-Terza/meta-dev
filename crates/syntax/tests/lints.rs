@@ -3,8 +3,8 @@ use std::fmt;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Files, Location, Memory, Naming};
-use lint::{Lint, Root, Verdict};
+use file_ports::{Location, Naming};
+use lint::{Holding, Lint, Root, Verdict};
 use test_failure::{Failed, Passed, tree};
 
 const FIXTURES: &str = ".fixtures";
@@ -24,13 +24,10 @@ struct Linted {
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let fixtures = tree!(".fixtures");
     let goldens = tree!("goldens");
-    Passed::all(fixtures.files().entries(&Location::from(FIXTURES))?.iter().map(|fixture| {
+    let holding = Holding::from(fixtures.files().clone());
+    Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
-        goldens.golden(&Location::from(format!("{GOLDENS}/{name}.txt")))?.checked(Linted::of(
-            fixtures.files(),
-            fixture,
-            SMELLS,
-        )?)
+        goldens.golden(&Location::from(format!("{GOLDENS}/{name}.txt"))).checked(Linted::of(&holding, fixture, SMELLS)?)
     }))
 }
 
@@ -38,16 +35,17 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
     let fixtures = tree!(".fixtures");
     let goldens = tree!("goldens");
-    let linted = Linted::of(fixtures.files(), &Location::from(FIXTURES).join(SMELLED), SEALED)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt")))?.checked(linted)
+    let holding = Holding::from(fixtures.files().clone());
+    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
 }
 
 impl Linted {
-    fn of(files: &Memory, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
+    fn of(holding: &Holding, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let arguments = [Argument::new(OsString::from(flag))];
-        let verdict = Lint::from_args(&arguments).verdict(files, &Root::new(fixture.clone()), &mut out, &mut err);
+        let verdict = Lint::from_args(&arguments).verdict(holding, &Root::new(fixture.clone()), &mut out, &mut err);
         Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

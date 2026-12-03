@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Memory, Naming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Size, Stamp, Stamps, Text,
 };
 use invariants::Ignoring;
 
@@ -132,41 +132,16 @@ fn absent_holds_nothing_and_takes_nothing() {
 fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let at = |name: &str| Location::from(scratch.path()).join(name);
-    Disk.create_directories(&at("tree"))?;
+    Disk.create_directories(&at("tree/inner"))?;
+    Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
+    Disk.write(&at("file.txt"), Bytes::from("file"))?;
     std::os::unix::fs::symlink(at("tree"), at("link"))?;
-    let link = [Checks::named(&Disk.remove(&at("link"))), format!("{:?}", Disk.kind(&at("link")))];
-    let memory = Memory::default();
-    memory.create_directories(&Location::from("/memory"))?;
-    Passed::all([
-        Passed::equal(&link, &["ok".to_owned(), "Missing".to_owned()]),
-        Removals::of(&Disk, &Location::from(scratch.path())),
-        Removals::of(&memory, &Location::from("/memory")),
-    ])
-}
-
-#[test]
-fn memory_keeps_the_contract_and_answers_path_by_path() -> Result<ExitCode, Failed> {
-    let memory = Memory::default();
-    let root = Location::from("/memory");
-    memory.create_directories(&root)?;
-    Checks::kept(&memory, &root)
-}
-
-struct Removals;
-
-impl Removals {
-    fn of(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
-        let at = |name: &str| root.join(name);
-        files.create_directories(&at("tree/inner"))?;
-        files.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
-        files.write(&at("file.txt"), Bytes::from("file"))?;
-        let removed = ["tree", "file.txt", "absent.txt"].map(|name| Checks::named(&files.remove(&at(name))));
-        let left = ["tree", "tree/inner/leaf.txt", "file.txt"].map(|name| files.kind(&at(name)));
-        Passed::equal(
-            &(removed, left, files.entries(root)?),
-            &(["ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
-        )
-    }
+    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
+    let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
+    Passed::equal(
+        &(removed, left, Disk.entries(&Location::from(scratch.path()))?),
+        &(["ok", "ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
+    )
 }
 
 #[test]
@@ -244,45 +219,31 @@ impl Tails {
             .and_then(|_filed| files.read_from(&path, offset))
             .ignoring(Ignored::Failing)
     }
-
-    fn all(files: &impl Files, root: &Location) -> Vec<Option<Bytes>> {
-        (0..16).map(|at| Tails::of(files, root, at)).collect()
-    }
-
-    fn last(files: &impl Files, root: &Location) -> Result<[Option<Bytes>; 3], FileFailure> {
-        let path = root.join("tail.txt");
-        files.write(&path, Bytes::from("0123456789"))?;
-        Ok([3, 10, 16]
-            .map(|length| files.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing)))
-    }
 }
 
 #[test]
 fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let memory = Memory::default();
-    memory.create_directories(&Location::from("/memory"))?;
+    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &Location::from(scratch.path()), at)).collect();
     let wanted: Vec<Option<Bytes>> =
         (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
-    Passed::equal(
-        &[Tails::all(&Disk, &Location::from(scratch.path())), Tails::all(&memory, &Location::from("/memory"))],
-        &[wanted.clone(), wanted],
-    )
+    Passed::equal(&tails, &wanted)
 }
 
 #[test]
 fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("tail.txt");
-    let memory = Memory::default();
-    memory.create_directories(&Location::from("/memory"))?;
+    Disk.write(&path, Bytes::from("0123456789"))?;
     let tails =
-        [Tails::last(&Disk, &Location::from(scratch.path()))?, Tails::last(&memory, &Location::from("/memory"))?];
+        [3, 10, 16].map(|length| Disk.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
     let stamps = Disk.tail(&path, 0)?.stamps;
     let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), 1));
-    let wanted = [Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))];
     Passed::all([
-        Passed::equal(&tails, &[wanted.clone(), wanted]),
+        Passed::equal(
+            &tails,
+            &[Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))],
+        ),
         Passed::equal(&(stamps, absent.as_str()), &(Disk.stamps(&path)?, "missing")),
     ])
 }

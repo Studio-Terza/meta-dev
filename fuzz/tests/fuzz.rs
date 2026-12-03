@@ -4,9 +4,9 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Argument;
-use file_ports::{Bytes, Location, Memory};
+use file_ports::{Bytes, Location};
 use invariants::{Ignoring, ignored};
-use lint::{Lint, Root, Verdict};
+use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
 use proptest::collection::vec;
@@ -202,18 +202,18 @@ impl Input {
         .boxed()
     }
 
-    fn placed(&self) -> Memory {
+    fn placed(&self) -> Holding {
         let place = Location::from(PLACE);
-        Memory::holding(BTreeMap::from([
+        Holding::from(BTreeMap::from([
             (place.join(MANIFEST_FILE), self.manifest.clone()),
             (place.join(self.file.0), self.source.clone()),
         ]))
     }
 
-    fn run(files: &Memory, root: &Root) -> Run {
+    fn run(holding: &Holding, root: &Root) -> Run {
         let mut err = Vec::new();
         let named = [Argument::new(OsString::from(ROOT))];
-        let verdict = Lint::from_args(&named).verdict(files, root, &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args(&named).verdict(holding, root, &mut Vec::new(), &mut err);
         Run { verdict, err: Bytes::new(err) }
     }
 

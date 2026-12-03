@@ -15,8 +15,14 @@ struct Destination(String);
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Records(Vec<Record>);
+
+impl From<Vec<Record>> for Records {
+    fn from(records: Vec<Record>) -> Records {
+        Records(records)
+    }
+}
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recorded(usize);
