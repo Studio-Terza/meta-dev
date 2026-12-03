@@ -33,6 +33,7 @@ jobs:
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          echo "any=clippy-${{ runner.os }}-" >> "$GITHUB_OUTPUT"
           echo "prefix=clippy-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
@@ -45,6 +46,7 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
+            ${{ steps.target.outputs.any }}
       - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked --workspace --all-targets --all-features -- -D warnings'
 
   test:
@@ -62,6 +64,7 @@ jobs:
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          echo "any=target-${{ runner.os }}-" >> "$GITHUB_OUTPUT"
           echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
@@ -74,6 +77,7 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
+            ${{ steps.target.outputs.any }}
       - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
       - run: '"$TIMER" timed ci/limits.toml test-run cargo test --locked --workspace'
       - uses: actions/upload-artifact@v4

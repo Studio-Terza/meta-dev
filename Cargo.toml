@@ -26,6 +26,10 @@ thiserror = "2.0.18"
 toml = "1.1.8"
 
 [profile.dev]
+debug = false
+strip = "none"
+
+[profile.dev.package."*"]
 debug = "line-tables-only"
 
 [profile.release]
