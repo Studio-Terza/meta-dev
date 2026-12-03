@@ -69,7 +69,8 @@ impl FromStr for Detail {
 
 impl fmt::Display for Detail {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}#D{}", self.project.0, self.detail.0)
+        let cited = self.cited(Delivery::Complete).ok_or(fmt::Error)?;
+        write!(formatter, "{cited}")
     }
 }
 
