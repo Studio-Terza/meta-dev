@@ -5,8 +5,7 @@ use git_ports::Branch;
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
-    Workflowed,
+    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Workflowed,
 };
 use crate::names::{CommitSha, PullNumber, RunId};
 
@@ -219,18 +218,6 @@ pub struct ChecksWatch {
 )]
 pub struct RunList {
     pub commit: CommitSha,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "headSha"),
-    timeout = Gh::QUICK,
-    answer = json(Vec<Running>),
-)]
-pub struct MutantsRuns {
-    pub branch: Branch,
     pub directory: Location,
 }
 

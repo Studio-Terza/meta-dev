@@ -6,23 +6,26 @@ use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Text;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Merge, Merging,
-    MutantsDispatch, MutantsRuns, Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunList, State as Bucket,
+    Opened, PullCreate, PullHead, PullMerging, Run, RunAttempt, RunList, State as Bucket,
 };
-use git_ports::Branch;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Commit, Fetch, Next, Read, Refusal, steps};
+use machine::{Commit, Edge, Fetch, Next, Read, Refusal, steps};
+use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
+use super::super::super::reconciling::{Merges, Observing, Reconciled, Reconciles};
 use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
 use super::desk::{Desk, Ending, Finished, Sent, Then, Unsettled};
+use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Target, Title, UnreadStep};
+use crate::cli::request::persistence::Persistence;
+use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Queue, Target, Title, UnreadStep};
 use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +48,6 @@ pub(super) struct Opening<'ground> {
 pub(super) struct Watched<'ground> {
     desk: Desk<'ground>,
     checkout: Place,
-    branch: Branch,
     pushed: Pushed,
     passed: Vec<Target>,
     before: Vec<CheckName>,
@@ -73,21 +75,12 @@ pub(super) struct Excerpt {
 pub(super) enum Merged<'ground> {
     Finished(Finished),
     Lacking(Lacking<'ground>),
-    Gating(Gating<'ground>),
+    Reconciling(Observing<Awaiting<'ground>>),
 }
 
-#[derive(Next, Debug)]
-pub(super) enum Gated<'ground> {
-    Polling(Polling<'ground>),
-    Finding(Finding<'ground>),
-}
-
-#[derive(Next, Debug)]
-pub(super) enum Found<'ground> {
-    Finished(Finished),
-    Polling(Polling<'ground>),
-    Dispatching(Dispatching<'ground>),
-}
+#[derive(Edge, Debug)]
+#[edge(on = Result<Reconciled, Failure>, to = Then<Polling<'ground>>, by = Awaiting::awaited)]
+pub(super) struct Awaiting<'ground>(Watched<'ground>);
 
 #[derive(Next, Debug)]
 pub(super) enum Polled<'ground> {
@@ -128,6 +121,18 @@ impl<'ground> Citing<'ground> {
     }
 }
 
+impl<'ground> Awaiting<'ground> {
+    fn awaited(self, reconciled: Result<Reconciled, Failure>) -> Then<Polling<'ground>> {
+        let Awaiting(watched) = self;
+        let pull = watched.pushed.pull();
+        let refused = reconciled.ignoring(Ignored::Unreconciled).is_some_and(|done| {
+            done.refused()
+                .any(|action| matches!(action, Action::Dispatch { pull: dispatched, .. } if *dispatched == pull))
+        });
+        if refused { Then::finished(watched.unread(UnreadStep::Dispatch)) } else { Then::Next(watched.polling()) }
+    }
+}
+
 impl<'ground> Watched<'ground> {
     const WATCH: Timeout = Timeout::new(20 * 60);
     const POLL: Pause = Pause::new(10);
@@ -139,14 +144,6 @@ impl<'ground> Watched<'ground> {
 
     fn listed(&self) -> ChecksList {
         ChecksList { pull: self.pushed.pull(), directory: self.checkout.inner().clone() }
-    }
-
-    fn dispatch(&self) -> MutantsDispatch {
-        MutantsDispatch {
-            branch: self.branch.clone(),
-            pull: self.pushed.pull(),
-            directory: self.checkout.inner().clone(),
-        }
     }
 
     fn polling(self) -> Polling<'ground> {
@@ -220,13 +217,12 @@ impl<'ground> Checking<'ground> {
     pub(super) fn began(
         desk: Desk<'ground>,
         checkout: Place,
-        branch: Branch,
         pushed: Pushed,
         passed: Vec<Target>,
     ) -> Checking<'ground> {
         let failed = Fetch(FailedBefore::new(pushed.pull(), pushed.head()));
         let merging = PullMerging { pull: pushed.pull(), directory: checkout.inner().clone() };
-        let watched = Watched { desk, checkout, branch, pushed, passed, before: Vec::new() };
+        let watched = Watched { desk, checkout, pushed, passed, before: Vec::new() };
         Checking { failed, merging, unread: watched }
     }
 }
@@ -303,7 +299,7 @@ impl<'ground> Opening<'ground> {
                 let Opening { desk, checkout, branched } = opening;
                 let pushed = Pushed::new(Opened::pull(opened), branched.head());
                 let passed = vec![Target::from(&pushed), Target::from(&branched)];
-                Then::Next(Checking::began(desk, checkout, branched.branch().clone(), pushed, passed))
+                Then::Next(Checking::began(desk, checkout, pushed, passed))
             }
             Err(_unread) => Then::finished(opening.unread(UnreadStep::Open)),
         }
@@ -322,7 +318,17 @@ impl<'ground> Opening<'ground> {
                     Compare::Behind { head: watched.pushed.head(), directory: watched.checkout.inner().clone() };
                 Merged::Lacking(Lacking { compare, watched })
             }
-            Ok(Merge::Current) => Merged::Gating(Gating { checks: watched.listed(), watched }),
+            Ok(Merge::Current) => {
+                let checkout = watched.checkout.clone();
+                let awaiting = Awaiting(watched);
+                Merged::Reconciling(Reconciles::begun(
+                    checkout,
+                    Queue::default(),
+                    Persistence::File,
+                    Merges::Withheld,
+                    awaiting,
+                ))
+            }
             Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),
         }
     }
@@ -336,40 +342,6 @@ impl<'ground> Opening<'ground> {
             .ignoring(Ignored::Unlacked)
             .map_or_default(|read| read.messages().iter().map(|message| First::from(message).title()).collect());
         watched.concluded(Ending::MergeMain { lacking }, None)
-    }
-
-    #[asks(checks: ChecksList)]
-    pub(super) fn gating(
-        watched: Watched<'ground>,
-        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
-    ) -> Gated<'ground> {
-        let checks = listed.ignoring(Ignored::Unlisted).unwrap_or_default();
-        if Verdict::started(&checks).is_some() {
-            Gated::Polling(watched.polling())
-        } else {
-            let runs = MutantsRuns { branch: watched.branch.clone(), directory: watched.checkout.inner().clone() };
-            Gated::Finding(Finding { runs, watched })
-        }
-    }
-
-    #[asks(runs: MutantsRuns)]
-    pub(super) fn finding(
-        watched: Watched<'ground>,
-        listed: Result<Vec<gh_ports::Running>, Unanswered<JsonFailure>>,
-    ) -> Found<'ground> {
-        match listed.map(|runs| runs.iter().map(gh_ports::Running::head).find(|head| *head == watched.pushed.head())) {
-            Ok(Some(_started)) => Found::Polling(watched.polling()),
-            Ok(None) => Found::Dispatching(Dispatching { dispatch: watched.dispatch(), watched }),
-            Err(_unread) => Found::Finished(watched.unread(UnreadStep::Runs)),
-        }
-    }
-
-    #[asks(dispatch: MutantsDispatch)]
-    pub(super) fn dispatching(watched: Watched<'ground>, dispatched: Option<Ran>) -> Then<Polling<'ground>> {
-        match dispatched.and_then(Ran::printed) {
-            Some(_printed) => Then::Next(watched.polling()),
-            None => Then::finished(watched.unread(UnreadStep::Dispatch)),
-        }
     }
 
     #[asks(checks: ChecksList)]
@@ -471,17 +443,8 @@ impl<'ground> Opening<'ground> {
 impl Verdict {
     const GATE: &'static str = "mutants";
 
-    const PLAN: &'static str = "mutants-plan";
-
     fn gate(checks: &[Check]) -> Option<&Check> {
         checks.iter().find(|check| check.name().to_string() == Verdict::GATE)
-    }
-
-    fn started(checks: &[Check]) -> Option<&CheckName> {
-        checks
-            .iter()
-            .filter_map(Check::started)
-            .find(|name| [Verdict::PLAN, Verdict::GATE].contains(&name.to_string().as_str()))
     }
 
     fn read(checks: &[Check]) -> Result<Option<Verdict>, UnreadStep> {

@@ -112,14 +112,14 @@ impl<'ground> Settling<'ground> {
         }
     }
 
-    fn landing(self, branch: Branch) -> Landing<'ground> {
+    fn landing(self) -> Landing<'ground> {
         let Settling { desk, report, checkout } = self;
         match report {
             Report::Blocked(at, blocker) => {
                 Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone()), Vec::new()))
             }
             Report::Done(At::Pull(pushed)) => {
-                Landing::Checking(Checking::began(desk, checkout, branch, *pushed, vec![Target::from(pushed)]))
+                Landing::Checking(Checking::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
             }
             Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, checkout, branched.clone())),
         }
@@ -174,7 +174,7 @@ impl<'ground> Settling<'ground> {
     #[asks(worktrees: WorktreeList)]
     fn seeking(
         settling: Settling<'ground>,
-        branch: Branch,
+        branch: &Branch,
         head: CommitSha,
         answered: Result<Listing, Unanswered<Infallible>>,
     ) -> Sought<'ground> {
@@ -185,7 +185,7 @@ impl<'ground> Settling<'ground> {
                 .listed()
                 .iter()
                 .map(|worktree| Checkout::new(worktree, ground))
-                .find_map(|worktree| worktree.on(&branch))
+                .find_map(|worktree| worktree.on(branch))
         });
         match found {
             Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
@@ -193,10 +193,9 @@ impl<'ground> Settling<'ground> {
                 merging: MergeHead { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
-                branch,
                 head,
             }),
-            Ok(None) => Sought::Landing(settling.landing(branch)),
+            Ok(None) => Sought::Landing(settling.landing()),
         }
     }
 
@@ -204,7 +203,6 @@ impl<'ground> Settling<'ground> {
     fn probing(
         settling: Settling<'ground>,
         worktree: Checkout,
-        branch: Branch,
         head: CommitSha,
         merging: Option<Ran>,
     ) -> Then<Surveying<'ground>> {
@@ -217,7 +215,6 @@ impl<'ground> Settling<'ground> {
                 status: StatusShort { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
-                branch,
                 head,
             }),
         }
@@ -227,7 +224,6 @@ impl<'ground> Settling<'ground> {
     fn surveying(
         settling: Settling<'ground>,
         worktree: &Checkout,
-        branch: Branch,
         head: CommitSha,
         status: Result<Changes, Unanswered<Infallible>>,
     ) -> Surveyed<'ground> {
@@ -239,7 +235,7 @@ impl<'ground> Settling<'ground> {
             Ok(None) if worktree.head() != Some(head) => {
                 Surveyed::Finished(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
             }
-            Ok(None) => Surveyed::Landing(settling.landing(branch)),
+            Ok(None) => Surveyed::Landing(settling.landing()),
         }
     }
 }

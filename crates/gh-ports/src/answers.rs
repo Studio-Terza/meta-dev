@@ -242,12 +242,6 @@ pub struct Run {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Running {
-    #[serde(rename = "headSha")]
-    head: CommitSha,
-}
-
-#[derive(Debug, serde::Deserialize)]
 pub struct Attempted {
     jobs: Vec<Job>,
 }
@@ -480,13 +474,6 @@ impl Check {
             Bucket::Pass | Bucket::Fail | Bucket::Pending => Some(&self.name),
             Bucket::Skipping | Bucket::Cancel => None,
         }
-    }
-}
-
-impl Running {
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
     }
 }
 

@@ -340,6 +340,10 @@ impl Telling {
 }
 
 impl Reconciled {
+    pub fn refused(&self) -> impl Iterator<Item = &Action> {
+        self.0.iter().filter(|emitted| emitted.carried == Carried::Refused).map(|emitted| &emitted.action)
+    }
+
     pub fn followed(&self) -> Vec<Followed> {
         self.0
             .iter()
