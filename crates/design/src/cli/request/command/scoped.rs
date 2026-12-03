@@ -5,7 +5,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use console_ports::Shown;
-use design_messages::{OwnerHistory, Quote, Said};
+use design_messages::{OwnerHistory, Quote, Said, Unabridged};
 use file_ports::Files;
 use store_ports::Store;
 use strum::VariantArray;
@@ -40,6 +40,9 @@ enum Slice {
     NewStop,
     NewShort,
     NewLow,
+    NewLex20,
+    NewLex40,
+    NewLex80,
 }
 
 #[derive(Debug)]
@@ -109,7 +112,17 @@ impl Scoped {
             .map(|Chosen { index, stop }| {
                 let among: Vec<Said> =
                     history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < stop.at()).cloned().collect();
+                let ranked = match self.slice {
+                    Slice::NewLex20 => Some(20),
+                    Slice::NewLex40 => Some(40),
+                    Slice::NewLex80 => Some(80),
+                    Slice::TuneStop | Slice::NewStop | Slice::NewShort | Slice::NewLow => None,
+                };
+                if let Some(kept) = ranked {
+                    return Ok(Trial::ranked(*index, stop, kept, &among, &history));
+                }
                 let (length, model) = match self.slice {
+                    Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => (Length::Sentences, Model::Haiku),
                     Slice::NewShort => (Length::Short, Model::Haiku),
                     Slice::NewLow => (Length::Sentences, Model::HaikuLow),
                     Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku),
@@ -127,7 +140,7 @@ impl Scoped {
                 let tuned = frozen.len().saturating_mul(Scoped::TUNED) / Scoped::TENTHS;
                 frozen.into_iter().take(tuned).collect()
             }
-            Slice::NewStop | Slice::NewShort | Slice::NewLow => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
+            Slice::NewStop | Slice::NewShort | Slice::NewLow | Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
         };
         placed
             .into_iter()
@@ -172,6 +185,56 @@ impl Trial {
 
     fn found(&self) -> usize {
         self.gold.iter().filter(|uuid| self.retrieved().contains(uuid)).count()
+    }
+
+    fn words(text: &str) -> Vec<String> {
+        text.split(|letter: char| !letter.is_alphanumeric())
+            .filter(|word| word.chars().count() >= 3)
+            .map(str::to_lowercase)
+            .collect()
+    }
+
+    fn ranked(index: usize, stop: &Stop, kept: usize, among: &[Said], history: &[Said]) -> Trial {
+        let documents: Vec<(Uuid, Vec<String>)> = among
+            .iter()
+            .map(|said| (AsRef::<Uuid>::as_ref(said).clone(), Trial::words(&Unabridged::from(said).to_string())))
+            .collect();
+        let count = documents.len().max(1) as f64;
+        let average = documents.iter().map(|(_, words)| words.len()).sum::<usize>() as f64 / count;
+        let mut holding: BTreeMap<&str, usize> = BTreeMap::new();
+        documents.iter().for_each(|(_, words)| {
+            words.iter().map(String::as_str).collect::<BTreeSet<&str>>().into_iter().for_each(|word| {
+                *holding.entry(word).or_default() += 1;
+            });
+        });
+        let asked: BTreeSet<String> = Trial::words(stop.said().as_ref()).into_iter().collect();
+        let mut scored: Vec<(f64, &Uuid)> = documents
+            .iter()
+            .map(|(uuid, words)| {
+                let length = words.len() as f64;
+                let score: f64 = asked
+                    .iter()
+                    .map(|word| {
+                        let frequency = words.iter().filter(|seen| *seen == word).count() as f64;
+                        let held = holding.get(word.as_str()).copied().unwrap_or_default() as f64;
+                        let rarity = ((count - held + 0.5) / (held + 0.5) + 1.0).ln();
+                        rarity * frequency * 2.2 / (frequency + 1.2 * (0.25 + 0.75 * length / average.max(1.0)))
+                    })
+                    .sum();
+                (score, uuid)
+            })
+            .collect();
+        scored.sort_by(|left, right| right.0.total_cmp(&left.0));
+        Trial {
+            index,
+            at: stop.at().clone(),
+            scoped: 0,
+            candidates: among.len(),
+            ideal: BTreeSet::new(),
+            picked: scored.into_iter().take(kept).map(|(_, uuid)| uuid.clone()).collect(),
+            gold: stop.gold(history),
+            took: Elapsed::default(),
+        }
     }
 
     fn recall(&self) -> Option<usize> {
