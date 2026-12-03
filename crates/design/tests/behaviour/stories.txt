@@ -284,7 +284,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b8klq98et.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -315,7 +314,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/bsilent.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:

@@ -231,7 +231,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b8klq98et.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
-''', touched = 1 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 1 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -255,7 +255,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 building
-''', touched = 20 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 20 } }, { Rows = [] }, 'Written'] },
   'Unrun',
   { All = [{ Committed = 1 }] },
 ]
