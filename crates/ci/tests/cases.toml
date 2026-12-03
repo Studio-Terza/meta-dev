@@ -614,7 +614,7 @@ heard = [
 ]
 code = 0
 out = "::notice::cone: 3 crates reached: a, b, c\n"
-appended = { "output" = "packages=-p a -p b -p c\ncrates=a b c\n" }
+appended = { "output" = "crates=a b c\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
@@ -625,7 +625,7 @@ heard = [
 ]
 code = 0
 out = "::notice::cone: 2 crates reached: e, f\n"
-appended = { "output" = "packages=-p e -p f\ncrates=e f\n" }
+appended = { "output" = "crates=e f\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
@@ -636,7 +636,7 @@ heard = [
 ]
 code = 0
 out = "::notice::cone: /w/Cargo.lock lies outside every crate, so every crate is checked\n"
-appended = { "output" = "packages=--workspace\ncrates=a b\n" }
+appended = { "output" = "crates=a b\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
@@ -677,7 +677,7 @@ out = """
 # Only test builds with an executable run, each from its crate's directory; a failed suite fails the step
 # and every crate is still judged against its own budget.
 [[case]]
-arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "a", "b"]
 heard = [
   { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n\n[\"test b\"]\nwarn = 1\nblock = 2\n" },
   { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
@@ -697,7 +697,7 @@ code = 1
 out = "::error::test b failed\n::notice::test a: within warn 1 s and block 2 s, took 0 s\n::notice::test b: within warn 1 s and block 2 s, took 0 s\n"
 
 [[case]]
-arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "b"]
 heard = [
   { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n" },
   { Read = '{"workspace_root":"/w","packages":[{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
@@ -709,7 +709,7 @@ out = "::error::test b: the limits hold no budget for it, took 0 s\n"
 
 # A crate's suites add up against its one budget.
 [[case]]
-arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "a"]
 heard = [
   { Read = "[\"test a\"]\nwarn = 2\nblock = 4\n" },
   { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]}]}' },
@@ -722,6 +722,21 @@ heard = [
 ]
 code = 0
 out = "::warning::test a: above warn 2 s, within block 4 s, took 3 s\n"
+
+# The whole workspace is built, but only the cone's crates run their tests.
+[[case]]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "b"]
+heard = [
+  { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n\n[\"test b\"]\nwarn = 1\nblock = 2\n" },
+  { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+  { Read = """
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}
+""" },
+  { SucceededAfter = 1 },
+]
+code = 0
+out = "::notice::test b: within warn 1 s and block 2 s, took 1 s\n"
 
 # Another command with crate-tests' shape is not crate-tests.
 [[case]]

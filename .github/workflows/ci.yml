@@ -23,8 +23,6 @@ jobs:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
       - run: cargo fmt --check
@@ -40,12 +38,6 @@ jobs:
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - name: clippy starts here, before target/ is restored
         run: date +%s.%N > ../clippy.start
-      - name: the cone, the crates the diff changes and every crate depending on them
-        id: cone
-        run: |
-          git diff --numstat --no-renames HEAD^1 HEAD > ../changed
-          cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
-          "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: restore
         with:
@@ -63,7 +55,7 @@ jobs:
           git fetch --no-tags --depth=1 origin "$built"
           git ls-files -z | xargs -0 touch -d @946684800
           git diff -z --name-only --no-renames --diff-filter=d "$built" HEAD | xargs -0 -r touch
-      - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked ${{ steps.cone.outputs.packages }} --all-targets --all-features -- -D warnings'
+      - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked --workspace --all-targets --all-features -- -D warnings'
 
   test:
     runs-on: ubuntu-latest
@@ -110,13 +102,14 @@ jobs:
           git fetch --no-tags --depth=1 origin "$built"
           git ls-files -z | xargs -0 touch -d @946684800
           git diff -z --name-only --no-renames --diff-filter=d "$built" HEAD | xargs -0 -r touch
-      - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked ${{ steps.cone.outputs.packages }} --no-run --timings'
+      - name: the whole workspace builds, as seed did, so features unify alike and only the cone is stale
+        run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
       - name: each crate's compile against its own budget, so a trip names the crate
         run: '"$TIMER" crate-budgets ci/limits.toml ../metadata.json target/cargo-timings/cargo-timing.html'
-      - name: the cone's test binaries, listed from the build without rebuilding
-        run: 'cargo test --locked ${{ steps.cone.outputs.packages }} --no-run --message-format=json > ../artifacts.json'
-      - name: each crate's tests against its own budget, so a trip names the crate
-        run: '"$TIMER" timed ci/limits.toml test-run "$TIMER" crate-tests ci/limits.toml ../metadata.json ../artifacts.json'
+      - name: the test binaries, listed from the build without rebuilding
+        run: 'cargo test --locked --workspace --no-run --message-format=json > ../artifacts.json'
+      - name: the cone's tests, each crate against its own budget, so a trip names the crate
+        run: '"$TIMER" timed ci/limits.toml test-run "$TIMER" crate-tests ci/limits.toml ../metadata.json ../artifacts.json ${{ steps.cone.outputs.crates }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
