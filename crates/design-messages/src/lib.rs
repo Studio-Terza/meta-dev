@@ -10,6 +10,7 @@ mod session_cursors;
 mod session_records;
 mod spent;
 mod stream_schema;
+mod worked;
 
 pub use boundary::CursorRow;
 pub use cursors::Cursors;
@@ -18,5 +19,9 @@ pub use overruns::{Overran, Overruns};
 pub use owner_said::{LastSaid, OwnerHistory, Quote, Said};
 pub use session_cursors::SessionCursors;
 pub use session_records::{Reach, SessionRecords};
-pub use spent::{CallSpent, Day, DayCalls, DayTools, Millis, PlaceTrailers, ToolSpent, Trailered, Undated};
+pub use spent::{CallSpent, Day, DayCalls, DayTools, Millis, ToolSpent, Undated};
 pub use stream_schema::StreamSchema;
+pub use worked::{
+    Branching, Branchings, DetailId, Headed, ProjectName, PullDetail, PullDetails, PullId, PullRow, Pulls, Standing,
+    Worked,
+};

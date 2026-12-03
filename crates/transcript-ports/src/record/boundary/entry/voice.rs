@@ -52,7 +52,7 @@ impl Source {
             Source::TaskNotification => Trigger::Notification,
             Source::Coordinator | Source::Peer => Trigger::Peer,
             Source::AutoContinuation => Trigger::Continued,
-            Source::Unclassified => Trigger::Tick,
+            Source::Unclassified => Trigger::Unclassified,
         }
     }
 }
@@ -63,7 +63,7 @@ impl Origin {
     pub fn trigger(&self) -> Trigger {
         match self {
             Origin::Known(source) => source.trigger(),
-            Origin::Unknown(_) => Trigger::Tick,
+            Origin::Unknown(_) => Trigger::Unclassified,
         }
     }
 

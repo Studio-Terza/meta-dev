@@ -4,7 +4,7 @@
 {"called":{"message":"msg_2","session":"s1","at":"2026-12-03T10:00:10.000Z","model":"claude-opus-5-5","usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5},"tools":[{"id":"t2","name":"Read","target":"/work/wt-ledger/src/lib.rs"},{"id":"t3","name":"Grep","target":null},{"id":"t4","name":"TaskList","target":null}],"place":null}}
 {"opened":{"uuid":"u03","session":"s1","at":"2026-12-03T10:01:00.000Z","trigger":"hook_block"}}
 {"opened":{"uuid":"u04","session":"s1","at":"2026-12-03T10:02:00.000Z","trigger":"peer"}}
-{"opened":{"uuid":"u05","session":"s1","at":"2026-12-03T10:03:00.000Z","trigger":"continued"}}
+{"opened":{"uuid":"u05","session":"s1","at":"2026-12-03T10:03:00.000Z","trigger":"restarted"}}
 {"opened":{"uuid":"u06","session":"s1","at":"2026-12-03T10:04:00.000Z","trigger":"tick"}}
 {"opened":{"uuid":"u07","session":"s1","at":"2026-12-03T10:05:00.000Z","trigger":"owner"}}
 {"opened":{"uuid":"u08","session":"s1","at":"2026-12-03T10:06:00.000Z","trigger":"owner"}}
@@ -12,8 +12,8 @@
 {"opened":{"uuid":"u10","session":"s1","at":"2026-12-03T10:08:00.000Z","trigger":"peer"}}
 {"opened":{"uuid":"u11","session":"s1","at":"2026-12-03T10:09:00.000Z","trigger":"peer"}}
 {"opened":{"uuid":"u12","session":"s1","at":"2026-12-03T10:10:00.000Z","trigger":"continued"}}
-{"opened":{"uuid":"u13","session":"s1","at":"2026-12-03T10:11:00.000Z","trigger":"tick"}}
-{"opened":{"uuid":"u14","session":"s1","at":"2026-12-03T10:12:00.000Z","trigger":"tick"}}
+{"opened":{"uuid":"u13","session":"s1","at":"2026-12-03T10:11:00.000Z","trigger":"unclassified"}}
+{"opened":{"uuid":"u14","session":"s1","at":"2026-12-03T10:12:00.000Z","trigger":"unclassified"}}
 {"opened":{"uuid":"u15","session":"s1","at":"2026-12-03T10:13:00.000Z","trigger":"hook_block"}}
 {"opened":{"uuid":"u16","session":"s1","at":"2026-12-03T10:14:00.000Z","trigger":"owner"}}
 {"called":{"message":"msg_5","session":"s1","at":"2026-12-03T10:15:30.000Z","model":"claude-haiku-5-5","usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":7},"tools":[{"id":"t5","name":"Edit","target":"/work/a.rs"}],"place":"/work"}}
@@ -21,7 +21,7 @@
 {"opened":{"uuid":"u19","session":"s2","at":"2026-12-03T10:17:00.000Z","trigger":"spawned"}}
 {"opened":{"uuid":"u20","session":"s1","at":"2026-12-03T10:18:00.000Z","trigger":"owner"}}
 {"opened":{"uuid":"u21","session":"s1","at":"2026-12-03T10:19:00.000Z","trigger":"notification"}}
-{"opened":{"uuid":"u22","session":"s1","at":"2026-12-03T10:20:00.000Z","trigger":"continued"}}
+{"opened":{"uuid":"u22","session":"s1","at":"2026-12-03T10:20:00.000Z","trigger":"compacted"}}
 {"opened":{"uuid":"u23","session":"s1","at":"2026-12-03T10:21:00.000Z","trigger":"tick"}}
-{"opened":{"uuid":"u24","session":"s1","at":"2026-12-03T10:22:00.000Z","trigger":"owner"}}
+{"opened":{"uuid":"u24","session":"s1","at":"2026-12-03T10:22:00.000Z","trigger":"unclassified"}}
 {"called":{"message":"msg_26","session":"s1","at":"2026-12-03T10:22:03.000Z","model":"claude-opus-5-5","usage":{"input_tokens":0,"cache_creation_input_tokens":1,"cache_read_input_tokens":0,"output_tokens":7},"tools":[],"place":"/work/wt-ledger"}}

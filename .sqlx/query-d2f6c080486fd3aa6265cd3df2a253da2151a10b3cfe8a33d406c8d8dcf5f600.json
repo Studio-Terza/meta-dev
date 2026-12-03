@@ -1,5 +1,5 @@
 {
-  "query": "\nSELECT\n  c.message,\n  c.session,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n",
+  "query": "\nSELECT\n  c.message,\n  c.session,\n  c.at,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n",
   "describe": {
     "columns": [
       {
@@ -8,6 +8,10 @@
       },
       {
         "name": "session",
+        "type_info": "Text"
+      },
+      {
+        "name": "at",
         "type_info": "Text"
       },
       {
@@ -51,6 +55,7 @@
       "Right": 1
     },
     "nullable": [
+      false,
       false,
       false,
       false,

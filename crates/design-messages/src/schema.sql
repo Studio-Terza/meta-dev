@@ -60,3 +60,16 @@ CREATE TABLE openings (
 ) STRICT;
 
 CREATE INDEX openings_by_session ON openings (session, at);
+
+CREATE TABLE pulls (
+    number INTEGER PRIMARY KEY NOT NULL CHECK (number > 0),
+    branch TEXT NOT NULL CHECK (branch <> ''),
+    state TEXT NOT NULL CHECK (state IN ('open', 'merged', 'closed'))
+) STRICT;
+
+CREATE TABLE pull_details (
+    pull INTEGER NOT NULL REFERENCES pulls (number),
+    project TEXT NOT NULL CHECK (project <> ''),
+    detail INTEGER NOT NULL CHECK (detail > 0),
+    PRIMARY KEY (pull, project, detail)
+) STRICT;

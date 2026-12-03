@@ -85,7 +85,8 @@ impl User {
         let opening = self.content.opening()?;
         let rooted = self.stamp.parent().is_none();
         let trigger = match (self.compacted.0, Harnessed::read(opening), self.turn) {
-            (Some(Injected), _, _) | (None, Some(Harnessed::Continuation), _) => Trigger::Continued,
+            (Some(Injected), _, _) => Trigger::Compacted,
+            (None, Some(Harnessed::Continuation), _) => Trigger::Restarted,
             (None, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
             (None, None, Some(TurnOrigin::Sdk)) if rooted => Trigger::Spawned,
             (None, Some(Harnessed::PeerMessage), _) | (None, None, Some(TurnOrigin::Peer | TurnOrigin::Sdk)) => {
@@ -94,7 +95,8 @@ impl User {
             (None, None, Some(TurnOrigin::Human)) => Trigger::Owner,
             (None, None, Some(TurnOrigin::TaskNotification)) => Trigger::Notification,
             (None, None, Some(TurnOrigin::Scheduled)) => Trigger::Tick,
-            (None, None, Some(TurnOrigin::Other) | None) => self.fallen(),
+            (None, None, Some(TurnOrigin::Other)) => Trigger::Unclassified,
+            (None, None, None) => self.fallen(),
         };
         Some(Step::Opened(self.stamp.opened(trigger)))
     }

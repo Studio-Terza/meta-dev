@@ -4543,7 +4543,10 @@ words = ['ledger', '--day', '2026-13-01']
 [[story.step]]
 words = ['ledger', '--day', '2026-12-03']
 heard = [
-  { All = [{ Read = 'specs = "/h/specs"' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
+  { All = [{ Read = '''
+specs = "/h/specs"
+checkout = "/h/repo"
+''' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
   { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl'] }] },
   { All = [{ Read = '''
 {"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"Merge it."}}
@@ -4553,36 +4556,54 @@ heard = [
 {"type":"assistant","uuid":"h2","parentUuid":"h1","sessionId":"h","timestamp":"2026-12-03T10:01:02.000Z","message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":10,"output_tokens":5},"content":[{"type":"text","text":"[]"}]}}
 ''' }] },
   { All = [{ Committed = 6 }, { Committed = 4 }] },
+  { Succeeded = '''[
+{"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
+{"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
+{"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"}
+]''' },
+  { All = [{ Committed = 6 }] },
   { All = [
     { Rows = [
-      ['m2', 'h', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
-      ['m1', 's', 'claude-opus-5-5', 3, 200, 1000, 50, '/h/wt-ledger', 'o1', 'owner', 4000],
-      ['m3', 's', 'claude-opus-5-5', 1, 0, 1200, 900, '/h/wt-ledger', 'o1', 'owner', 9000],
-      ['m7', 's', 'claude-opus-5-5', 1, 0, 0, 20, '/h/wt-ledger', 'o2', 'notification', 1000],
-      ['m8', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x1', 'owner', 1000],
-      ['m9', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x2', 'owner', 1000],
-      ['m10', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x3', 'owner', 1000],
-      ['m11', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x4', 'owner', 1000],
-      ['m12', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x5', 'owner', 1000],
+      ['m2', 'h', '2026-12-03T10:01:02.000Z', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
+      ['m1', 's', '2026-12-03T10:00:04.000Z', 'claude-opus-5-5', 3, 200, 1000, 50, '/h/wt-ledger', 'o1', 'owner', 4000],
+      ['m4', 's', '2026-12-03T10:00:06.000Z', 'claude-opus-5-5', 1, 0, 0, 30, '/h/work', 'o1', 'owner', 6000],
+      ['m3', 's', '2026-12-03T10:00:09.000Z', 'claude-opus-5-5', 1, 0, 1200, 900, '/h/work', 'o1', 'owner', 9000],
+      ['m7', 's', '2026-12-03T10:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/wt-ledger', 'o2', 'notification', 1000],
+      ['m13', 's', '2026-12-03T10:06:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o3', 'notification', 1000],
+      ['m14', 's', '2026-12-03T10:07:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o4', 'restarted', 1000],
+      ['m19', 's', '2026-12-03T10:08:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o5', 'peer', 1000],
+      ['m8', 'x', '2026-12-03T11:00:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x1', 'owner', 1000],
+      ['m9', 'x', '2026-12-03T11:01:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x2', 'owner', 1000],
+      ['m10', 'x', '2026-12-03T11:02:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x3', 'owner', 1000],
+      ['m11', 'x', '2026-12-03T11:03:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x4', 'owner', 1000],
+      ['m12', 'x', '2026-12-03T11:04:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x5', 'owner', 1000],
+      ['m15', 'x', '2026-12-03T11:05:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x6', 'owner', 1000],
+      ['m16', 'x', '2026-12-03T11:06:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x7', 'owner', 1000],
+      ['m17', 'x', '2026-12-03T11:07:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x8', 'owner', 1000],
+      ['m18', 'x', '2026-12-03T11:08:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x9', 'owner', 1000],
     ] },
     { Rows = [
-      ['m1', 'Bash', 'cargo test --workspace'],
-      ['m3', 'Bash', 'gh run watch 7 --interval 300'],
+      ['m1', 'Bash', 'cargo test --workspace | tail -3'],
+      ['m3', 'Read', '/h/wt-old/src/a.rs'],
+      ['m7', 'Edit', '/h/wt-ledger/src/b.rs'],
+      ['m13', 'Bash', 'cd /h/wt-new && git status --short'],
       ['m8', 'Bash', 'design lint .'],
       ['m9', 'Bash', 'design reconcile'],
       ['m10', 'Bash', 'gh api repos/o/r/pulls'],
-      ['m11', 'Bash', 'git status --short'],
+      ['m11', 'Bash', 'git -C /h/work ls-tree HEAD | head'],
       ['m12', 'Bash', 'git push -u origin ledger'],
+      ['m15', 'Bash', 'for f in a; do cat $f; done'],
+      ['m16', 'Bash', 'frob x'],
+      ['m17', 'mcp__far__get', 'x'],
+      ['m18', 'Bash', 'gh run watch 7 --interval 300'],
     ] },
-    { Rows = [['/h/wt-ledger', '''git commit -m "Store calls
-
-Spec: ledger#D2 (part)"'''], ['/h/wt-ledger', '''git commit -m "Count calls
-
-Spec: ledger#D3 (part)"'''], ['/h/wt-ledger', '''git commit -m "Read calls
-
-Spec: ledger#D2 (part)"'''], ['/h/wt-other', '''git commit -m "x
-
-Spec: ledger#D9"''']] },
+    { Rows = [
+      ['/h/work', '2026-12-03T09:00:00.000Z', 'git worktree add ../wt-ledger -b ledger/two'],
+      ['/h/work', '2026-12-03T09:10:00.000Z', 'git worktree add -q /h/wt-old -b ledger/old origin/main'],
+      ['/h/work', '2026-12-03T09:20:00.000Z', 'cd /h/wt-new && git switch -c ledger/new'],
+    ] },
+    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged']] },
+    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3]] },
   ] },
   { All = [{ Read = '''
 project = "ledger"
@@ -4636,7 +4657,9 @@ heard = [
 ''' }] },
   { All = [{ Committed = 1 }] },
   { All = [
-    { Rows = [['m1', 'late', 'claude-opus-5-5', 1, 0, 0, 2, '/h/work', 'o9', 'owner', 1000]] },
+    { Rows = [['m1', 'late', '2026-11-30T09:00:01.000Z', 'claude-opus-5-5', 1, 0, 0, 2, '/h/work', 'o9', 'owner', 1000]] },
+    { Rows = [] },
+    { Rows = [] },
     { Rows = [] },
     { Rows = [] },
   ] },

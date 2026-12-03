@@ -12,14 +12,22 @@ pub struct Plain {
     edits: Vec<Edited>,
     merges: Vec<Merged>,
     pushes: Vec<Pushed>,
+    branched: Vec<Branched>,
     named: Vec<Target>,
     ran: Vec<Ran>,
+    ended: Directory,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Branched {
+    directory: Directory,
+    branch: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ran {
     program: String,
-    verb: Option<String>,
+    spoken: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -163,6 +171,16 @@ impl Plain {
     }
 
     #[must_use]
+    pub fn branched(&self) -> &[Branched] {
+        &self.branched
+    }
+
+    #[must_use]
+    pub fn ended(&self) -> &Directory {
+        &self.ended
+    }
+
+    #[must_use]
     pub fn named(&self) -> &[Target] {
         &self.named
     }
@@ -180,8 +198,8 @@ impl Ran {
     }
 
     #[must_use]
-    pub fn verb(&self) -> Option<&str> {
-        self.verb.as_deref()
+    pub fn spoken(&self) -> &[String] {
+        &self.spoken
     }
 }
 
@@ -200,6 +218,22 @@ impl Pushed {
 
     fn beneath(self, outer: &Directory) -> Pushed {
         Pushed { directory: outer.clone().within(self.directory) }
+    }
+}
+
+impl Branched {
+    #[must_use]
+    pub fn directory(&self) -> &Directory {
+        &self.directory
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> &str {
+        &self.branch
+    }
+
+    fn beneath(self, outer: &Directory) -> Branched {
+        Branched { directory: outer.clone().within(self.directory), branch: self.branch }
     }
 }
 

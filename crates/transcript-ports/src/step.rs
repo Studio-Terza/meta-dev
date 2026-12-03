@@ -88,6 +88,9 @@ pub enum Trigger {
     Peer,
     Spawned,
     Continued,
+    Compacted,
+    Restarted,
+    Unclassified,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Ours)]

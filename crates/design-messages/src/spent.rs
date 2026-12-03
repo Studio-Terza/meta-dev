@@ -4,7 +4,7 @@ use newtype::{Checked, Newtype, Serialize};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{
-    Body, MessageId, ModelName, SessionId, Spend, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
+    Body, Instant, MessageId, ModelName, SessionId, Spend, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
@@ -28,6 +28,7 @@ pub struct DayTools(Option<Day>);
 pub struct CallSpent {
     message: MessageId,
     session: SessionId,
+    at: Instant,
     model: ModelName,
     fresh: Tokens,
     written: Tokens,
@@ -37,15 +38,6 @@ pub struct CallSpent {
     opening: Option<Uuid>,
     trigger: Option<Trigger>,
     elapsed: Option<Millis>,
-}
-
-#[derive(Clone, Copy, Debug, Op)]
-pub struct PlaceTrailers;
-
-#[derive(Debug, Columns)]
-pub struct Trailered {
-    place: WorkingDirectory,
-    target: Body,
 }
 
 #[derive(Debug, Columns)]
@@ -86,6 +78,7 @@ impl Query for DayCalls {
 SELECT
   c.message,
   c.session,
+  c.at,
   c.model,
   c.fresh,
   c.written,
@@ -121,40 +114,6 @@ ORDER BY
     }
 }
 
-impl Query for PlaceTrailers {
-    type Rows = Vec<Trailered>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Trailered>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            Trailered,
-            r#"
-SELECT
-  c.place AS "place!",
-  t.target AS "target!"
-FROM
-  tool_uses t
-  JOIN calls c ON c.message = t.message
-WHERE
-  t.name = 'Bash'
-  AND c.place IS NOT NULL
-  AND t.target LIKE '%Spec: %'
-"#
-        ))
-    }
-}
-
-impl Trailered {
-    #[must_use]
-    pub fn place(&self) -> &WorkingDirectory {
-        &self.place
-    }
-
-    #[must_use]
-    pub fn target(&self) -> &Body {
-        &self.target
-    }
-}
-
 impl Query for DayTools {
     type Rows = Vec<ToolSpent>;
 
@@ -187,6 +146,11 @@ impl CallSpent {
     #[must_use]
     pub fn session(&self) -> &SessionId {
         &self.session
+    }
+
+    #[must_use]
+    pub fn at(&self) -> &Instant {
+        &self.at
     }
 
     #[must_use]
