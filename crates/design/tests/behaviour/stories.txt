@@ -129,7 +129,7 @@ file work/.claude/settings.local.json:
 $ hook stop < not json
 Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "cannot read the hook input: expected ident at line 1 column 2\n"
 
-## a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one
+## a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun
 $ reconcile --dry-run < 
 cancel run 11
 dispatch mutants for #1 on graph/one
@@ -138,6 +138,7 @@ merge #4 at 4444444444444444444444444444444444444444
 escalate #5: Failed(Ci)
 escalate #5: Cancelled(Mutants)
 escalate #5: Conflicting
+escalate #6: Rerun(Ci)
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -148,6 +149,7 @@ read placed/queue.toml
 +60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/4444444444444444444444444444444444444444...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/5555555555555555555555555555555555555555...main in work/main
++60 gh api repos/{owner}/{repo}/compare/7777777777777777777777777777777777777777...main in work/main
 $ reconcile --dry-run < 
 Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml

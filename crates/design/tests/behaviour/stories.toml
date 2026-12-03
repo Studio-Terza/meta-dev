@@ -72,7 +72,7 @@ words = ['hook', 'stop']
 input = 'not json'
 
 [[story]]
-name = 'a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one'
+name = 'a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun'
 
 [[story.step]]
 words = ['reconcile', '--dry-run']
@@ -86,7 +86,8 @@ checkout = "work/main"
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":""},
 {"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"design/held","mergeable":"MERGEABLE","body":"spec: architecture#D1 (part)\n\nmore"},
 {"number":4,"headRefOid":"4444444444444444444444444444444444444444","headRefName":"design/free","mergeable":"UNKNOWN","body":"spec: architecture#D2"},
-{"number":5,"headRefOid":"5555555555555555555555555555555555555555","headRefName":"design/red","mergeable":"CONFLICTING"}
+{"number":5,"headRefOid":"5555555555555555555555555555555555555555","headRefName":"design/red","mergeable":"CONFLICTING"},
+{"number":6,"headRefOid":"7777777777777777777777777777777777777777","headRefName":"design/rerun","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '''[
 {"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
 {"databaseId":11,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""},
@@ -97,7 +98,9 @@ checkout = "work/main"
 {"databaseId":41,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
 {"databaseId":50,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"ci","attempt":1,"status":"completed","conclusion":"skipped"},
 {"databaseId":51,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"cancelled"},
-{"databaseId":60,"headBranch":"main","headSha":"6666666666666666666666666666666666666666","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"}
+{"databaseId":60,"headBranch":"main","headSha":"6666666666666666666666666666666666666666","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":70,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
+{"databaseId":71,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
 ]''' }, { Read = '''
 [[item]]
 
@@ -111,7 +114,7 @@ pull = 3
 project = "architecture"
 detail = 1
 ''' }] },
-  { All = [{ Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #9"}}]}' }, { Succeeded = '{"commits":[]}' }, 'Unrun', { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #9"}}]}' }, { Succeeded = '{"commits":[]}' }, 'Unrun', { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
 ]
 
 [[story.step]]
