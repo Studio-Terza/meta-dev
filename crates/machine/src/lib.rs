@@ -15,6 +15,6 @@ pub use asked::{
 pub use crew::{Crew, Stores, Unstored};
 pub use derive::{Edge, Keyed, Next, Patch, Request, steps};
 pub use keyed::{Absent, Edge, Keyed, Patch};
-pub use state::{Boxed, Driven, Ended, Played, State, Step, Tape};
+pub use state::{Answerer, Boxed, Driven, Ended, Heard, Played, State, Step, Tape};
 pub use statement::{Commit, Statement};
 pub use stored::Fetch;

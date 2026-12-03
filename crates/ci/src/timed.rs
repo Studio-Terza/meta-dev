@@ -5,7 +5,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Step, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Step, Tape, steps};
 use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::Wall;
@@ -59,7 +59,7 @@ impl Timed {
         }
     }
 
-    pub(crate) fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         Limiting { limits: Read(self.limits.asked()), timed: self }.driven(tape)
     }
 

@@ -15,13 +15,23 @@ pub trait State: Sized {
 pub trait Driven: Sized {
     type Ended;
 
-    fn driven(self, tape: Tape<'_>) -> Played<Self::Ended>;
+    fn driven<A: Answerer>(self, tape: Tape<A>) -> Played<Self::Ended>;
+}
+
+pub trait Answerer: Sized {
+    fn answered(self, asked: &Asked, now: Wall) -> Heard<Self>;
 }
 
 #[derive(Debug)]
-pub struct Tape<'heard> {
+pub struct Heard<A> {
+    pub answered: Option<Answered>,
+    pub rest: A,
+}
+
+#[derive(Debug)]
+pub struct Tape<A> {
     now: Wall,
-    heard: &'heard [Answered],
+    answers: A,
     asked: Vec<Asked>,
 }
 
@@ -40,10 +50,10 @@ pub enum Step<S: Driven<Ended = O>, O> {
     Ended(Ended<O>),
 }
 
-impl<'heard> Tape<'heard> {
+impl<A: Answerer> Tape<A> {
     #[must_use]
-    pub fn new(start: Wall, heard: &'heard [Answered]) -> Tape<'heard> {
-        Tape { now: start, heard, asked: Vec::new() }
+    pub fn new(start: Wall, answers: A) -> Tape<A> {
+        Tape { now: start, answers, asked: Vec::new() }
     }
 
     #[must_use]
@@ -52,18 +62,32 @@ impl<'heard> Tape<'heard> {
     }
 
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
-        let Tape { now, heard, asked: before } = self;
+        let Tape { now, answers, asked: before } = self;
         let asks = state.asks();
-        match (asks.asked(now), heard.split_first()) {
-            (Asked::All(each), _first) if each.is_empty() => {
-                state.next(asks.heard(&Answered::idle(), now)).driven(Tape { now, heard, asked: before })
+        match asks.asked(now) {
+            Asked::All(each) if each.is_empty() => {
+                state.next(asks.heard(&Answered::idle(), now)).driven(Tape { now, answers, asked: before })
             }
-            (asking, Some((first, rest))) => {
-                let later = now.after(first.took());
+            asking => {
+                let Heard { answered, rest } = answers.answered(&asking, now);
                 let asked = before.into_iter().chain([asking]).collect();
-                state.next(asks.heard(first, later)).driven(Tape { now: later, heard: rest, asked })
+                match answered {
+                    Some(first) => {
+                        let later = now.after(first.took());
+                        state.next(asks.heard(&first, later)).driven(Tape { now: later, answers: rest, asked })
+                    }
+                    None => Played { asked, ended: None },
+                }
             }
-            (asking, None) => Played { asked: before.into_iter().chain([asking]).collect(), ended: None },
+        }
+    }
+}
+
+impl Answerer for &[Answered] {
+    fn answered(self, _: &Asked, _: Wall) -> Heard<Self> {
+        match self.split_first() {
+            Some((first, rest)) => Heard { answered: Some(first.clone()), rest },
+            None => Heard { answered: None, rest: self },
         }
     }
 }
@@ -77,7 +101,7 @@ impl<E> Played<E> {
 impl<S: State> Driven for S {
     type Ended = <S::Next as Driven>::Ended;
 
-    fn driven(self, tape: Tape<'_>) -> Played<Self::Ended> {
+    fn driven<A: Answerer>(self, tape: Tape<A>) -> Played<Self::Ended> {
         tape.played(self)
     }
 }
@@ -94,7 +118,7 @@ impl<D> Boxed<D> {
 impl<D: Driven> Driven for Boxed<D> {
     type Ended = D::Ended;
 
-    fn driven(self, tape: Tape<'_>) -> Played<D::Ended> {
+    fn driven<A: Answerer>(self, tape: Tape<A>) -> Played<D::Ended> {
         (*self.0).driven(tape)
     }
 }
@@ -102,7 +126,7 @@ impl<D: Driven> Driven for Boxed<D> {
 impl<O> Driven for Ended<O> {
     type Ended = O;
 
-    fn driven(self, tape: Tape<'_>) -> Played<O> {
+    fn driven<A: Answerer>(self, tape: Tape<A>) -> Played<O> {
         Played { asked: tape.asked, ended: Some(self.0) }
     }
 }

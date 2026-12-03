@@ -12,7 +12,7 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Driven, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Driven, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
@@ -70,10 +70,10 @@ enum Surveyed<'ground> {
 }
 
 impl Hook for Finishing {
-    fn answered<'hook>(
+    fn answered<'hook, A: Answerer>(
         &'hook self,
         ground: &'hook Ground<'hook>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());
         let desk = Desk { ground, local: Local::default(), directory, agent: self.agent(), start: tape.now() };

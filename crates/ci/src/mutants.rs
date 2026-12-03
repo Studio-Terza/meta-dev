@@ -10,7 +10,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, steps};
+use machine::{Answerer, Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, steps};
 use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 
@@ -108,7 +108,7 @@ impl Plan {
         Plan { workspace, diff, changed, reach, unselected, output }
     }
 
-    pub(crate) fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         let read = Read(self.workspace.asked());
         Gathering { read, file: self.workspace.clone(), plan: self, read_so_far: Vec::new() }.driven(tape)
     }
