@@ -79,8 +79,7 @@ enum Gate {
 impl Observed {
     #[must_use]
     pub fn reconciled(&self) -> Vec<Action> {
-        let behind = self.main.zip(self.installed).filter(|(main, installed)| main != installed);
-        let install = behind.map(|(main, _installed)| Action::Install(main));
+        let install = self.main.filter(|main| self.installed != Some(*main)).map(Action::Install);
         install.into_iter().chain(self.pulls.iter().flat_map(|pull| self.settled(pull))).collect()
     }
 

@@ -13,13 +13,15 @@ use newtype::Wrapping;
 use toml_ports::Toml;
 
 use super::super::super::Ground;
-use super::super::super::reconciling::{Followed, Merges, Observing, Reconciled, Reconciles};
+use super::super::super::reconciling::{
+    Followed, Installed, Merges, Observing, Reconciled, Reconciles, Reconciling, Unmade,
+};
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Complaint, Given, Held, InstallStep, Local, Place, Queue};
+use crate::cli::request::{Given, Held, InstallStep, Local, Place, Queue};
 use crate::{HookEvent, Outcome};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +48,6 @@ pub(super) enum Drained<'ground> {
 pub(super) struct Settled<'ground> {
     releasing: Releasing<'ground>,
     released: Result<Released, Holding>,
-    installed: Result<Installed, Unmade>,
 }
 
 #[derive(Debug)]
@@ -65,15 +66,6 @@ struct Owned {
 pub(super) struct Holding {
     held: Held,
     worktree: Option<Given>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Installed;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Unmade {
-    step: InstallStep,
-    said: Option<Complaint>,
 }
 
 #[derive(Debug)]
@@ -115,14 +107,11 @@ struct Woken {
 }
 
 impl<'ground> Releasing<'ground> {
-    pub(super) fn following(
-        self,
-        released: Result<Released, Holding>,
-        installed: Result<Installed, Unmade>,
-    ) -> Observing<Settled<'ground>> {
+    pub(super) fn following(self, released: Result<Released, Holding>) -> Observing<Settled<'ground>> {
         let place = self.repository.clone();
-        let settled = Settled { releasing: self, released, installed };
-        Reconciles::begun(place, Queue::default(), Persistence::File, Merges::Withheld, settled)
+        let installs = Reconciling::taken(self.ground);
+        let settled = Settled { releasing: self, released };
+        Reconciles::begun(place, Queue::default(), Persistence::File, Merges::Withheld, installs, settled)
     }
 
     pub(super) fn locking(self, landing: Landing) -> Locking<'ground> {
@@ -143,7 +132,11 @@ impl<'ground> Releasing<'ground> {
 #[steps]
 impl<'ground> Settled<'ground> {
     fn followed(self, reconciled: Result<Reconciled, Failure>) -> Locking<'ground> {
-        let Settled { releasing, released, installed } = self;
+        let Settled { releasing, released } = self;
+        let installed = match &reconciled {
+            Ok(done) => done.installed(),
+            Err(_unobserved) => Err(Unmade::from(InstallStep::Observe)),
+        };
         let followed = reconciled.ignoring(Ignored::Unfollowed).map_or_else(Vec::new, |done| done.followed());
         releasing.locking(Landing::Merged { released, installed, followed })
     }
@@ -275,7 +268,7 @@ impl Landing {
                 };
                 match installed {
                     Ok(_settings) => kept,
-                    Err(unmade) => kept.uninstalled(pull, unmade.step, unmade.said.clone()),
+                    Err(unmade) => kept.uninstalled(pull, unmade.step(), unmade.complaint()),
                 }
             }
         }
@@ -299,21 +292,9 @@ impl Holding {
     }
 }
 
-impl Unmade {
-    pub(super) fn said(step: InstallStep, said: Option<Complaint>) -> Unmade {
-        Unmade { step, said }
-    }
-}
-
 impl From<Held> for Holding {
     fn from(held: Held) -> Holding {
         Holding { held, worktree: None }
-    }
-}
-
-impl From<InstallStep> for Unmade {
-    fn from(step: InstallStep) -> Unmade {
-        Unmade { step, said: None }
     }
 }
 

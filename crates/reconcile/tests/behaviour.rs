@@ -332,14 +332,15 @@ fn a_pull_behind_main_is_updated_at_once_and_mutants_run_on_its_updated_head_not
 }
 
 #[test]
-fn main_ahead_of_the_installed_binary_installs_it_and_an_unknown_side_installs_nothing() -> Result<ExitCode, Failed> {
+fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_and_an_unseen_main_installs_nothing()
+-> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let observed = fixtures.observed(&[], &[]);
     let stale = Observed { installed: Some(fixtures.moved), ..observed.clone() };
-    let unrecorded = Observed { installed: None, ..observed.clone() };
+    let unversioned = Observed { installed: None, ..observed.clone() };
     let unseen = Observed { main: None, ..stale.clone() };
     Passed::equal(
-        &[observed.reconciled(), stale.reconciled(), unrecorded.reconciled(), unseen.reconciled()],
-        &[Vec::new(), vec![Action::Install(fixtures.main)], Vec::new(), Vec::new()],
+        &[observed.reconciled(), stale.reconciled(), unversioned.reconciled(), unseen.reconciled()],
+        &[Vec::new(), vec![Action::Install(fixtures.main)], vec![Action::Install(fixtures.main)], Vec::new()],
     )
 }

@@ -10,7 +10,7 @@ pub use answers::{
 };
 pub use names::{CheckName, CommitSha, PullNumber, RunId, Unhexed, Unnamed};
 pub use requests::{
-    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, Compare, JobLog, MutantsDispatch,
-    OpenPulls, PullCreate, PullHead, PullLanded, PullList, PullMerge, PullMerging, RecentRuns, RemoteHead, RunAttempt,
-    RunCancel, RunList,
+    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, Compare, JobLog, MainHead,
+    MutantsDispatch, OpenPulls, PullCreate, PullHead, PullLanded, PullList, PullMerge, PullMerging, RecentRuns,
+    RemoteHead, RunAttempt, RunCancel, RunList,
 };

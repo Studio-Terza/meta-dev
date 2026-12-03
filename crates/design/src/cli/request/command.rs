@@ -6,12 +6,13 @@ mod wait;
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
 use grammar::span::Span;
-use machine::{Answerer, Driven, Played, Tape};
+use machine::{Answerer, Driven, Ended, Played, Tape};
 use newtype::Enumerated;
 use timer_ports::{Timeout, Wall};
 
 use super::Ground;
 use super::persistence::Persistence;
+use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
@@ -27,6 +28,7 @@ pub enum Command {
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
+    Version,
 }
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,8 @@ enum Word {
     Wait,
     #[strum(serialize = "reconcile")]
     Reconcile,
+    #[strum(serialize = "version")]
+    Version,
     #[strum(serialize = "--dry-run")]
     DryRun,
     #[strum(serialize = "--install")]
@@ -58,6 +62,7 @@ impl Command {
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
+            ([Some(Word::Version)], _) => Ok(Command::Version),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
@@ -73,7 +78,11 @@ impl Command {
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Install) | Command::Wait(_) | Command::Reconcile(_) => Ok(None),
+            Command::Ingest(_)
+            | Command::Hook(Hooked::Install)
+            | Command::Wait(_)
+            | Command::Reconcile(_)
+            | Command::Version => Ok(None),
         }
     }
 
@@ -81,6 +90,7 @@ impl Command {
         self,
         heard: Option<&Heard>,
         ground: &Ground<'_>,
+        built: Built,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         match self {
@@ -88,6 +98,7 @@ impl Command {
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
+            Command::Version => Ended(built.uttered()).driven(tape),
         }
     }
 }

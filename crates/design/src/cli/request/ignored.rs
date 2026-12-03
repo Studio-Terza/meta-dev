@@ -28,6 +28,7 @@ invariants::ignored! {
         Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",
         Unrespelled =>"a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
         Unreconciled => "a reconcile that cannot read the open pull requests or runs acts on nothing; the next hook call reconciles again",
+        Unversioned => "a build head that is not a full commit sha names no head, so the build reads as unversioned and the next reconcile installs main",
         Unbranched =>"a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
     }
 }

@@ -40,15 +40,15 @@ commit  INSERT INTO   cursors (session, read_to) VALUES   (?1, ?2) ON CONFLICT (
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -131,6 +131,7 @@ Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(un
 
 ## a reconcile dry run plans from what gh shows now: a mutants run for a head without one, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun
 $ reconcile --dry-run < 
+install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 cancel run 11
 dispatch mutants for #1 on graph/one
 update #2 from main
@@ -144,6 +145,8 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
@@ -155,6 +158,8 @@ $ reconcile --dry-run <
 Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 $ reconcile --dry-run < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n\n"
 read work/.meta/local.toml
@@ -173,6 +178,8 @@ dispatch mutants for #3 on graph/three
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
@@ -183,20 +190,47 @@ read work/.meta/local.toml
 +60 gh workflow run mutants.yml --ref graph/two -f pull=2 in work/main
 +60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
 $ reconcile < 
+install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 merge #1 at 1111111111111111111111111111111111111111 (refused)
 merge #2 at 2222222222222222222222222222222222222222
-Err("reconcile planned actions that gh did not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that gh did not carry out\n"
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
 +60 gh pr merge 2 --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
+make work/.meta/agents
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
++120 design --workspace . hook --install in work
+$ reconcile < 
+the install's observe step failed
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
+read work/.meta/local.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
+
+## design version names the main head its install was built from, and a build that no install made, or one given no full sha, names none
+$ version < 
+a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+Ok(Versioned) ExitCode(unix_exit_status(0)) ""
+$ version < 
+Err("this design was not built by an install, so it names no head") ExitCode(unix_exit_status(1)) "this design was not built by an install, so it names no head\n"
+$ version < 
+Err("this design was not built by an install, so it names no head") ExitCode(unix_exit_status(1)) "this design was not built by an install, so it names no head\n"
 
 ## a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read
 $ wait --for 2m30s < 
@@ -218,17 +252,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 waited 0s; the deadline has passed
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run]) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -1683,13 +1717,15 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1712,13 +1748,15 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 764 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-764 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-764
-+120 git worktree remove --force work/.meta/agents/install-764 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2551,13 +2589,15 @@ read work/.meta/local.toml
 +60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
@@ -2576,13 +2616,15 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
@@ -2607,13 +2649,15 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2634,13 +2678,15 @@ read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2668,13 +2714,15 @@ read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2704,13 +2752,15 @@ read work/.meta/local.toml
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2828,13 +2878,15 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2845,9 +2897,11 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
@@ -2867,10 +2921,12 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2888,12 +2944,14 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -2912,13 +2970,15 @@ Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -3130,7 +3190,7 @@ unlock placed/queue.toml
 
 ## a hook install whose queue holds a step spelling it no longer reads fails loudly and writes neither the settings nor the queue
 $ hook --install < 
-Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n\n"
+Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `observe`, `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `observe`, `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n\n"
 read work/.meta/local.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -3160,13 +3220,9 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2121212121212121212121212121212121212121...main in work/main
@@ -3205,37 +3261,42 @@ Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
-+120 git worktree remove --force work/.meta/agents/install-12 in work/main
-+120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
 +60 gh pr update-branch 20 in work/main
+make work/.meta/agents
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
++120 design --workspace . hook --install in work
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 13 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-13 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-13
-+120 git worktree remove --force work/.meta/agents/install-13 in work/main
-+120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(13)]
+file placed/queue.toml:
+[[item]]
+
+[item.uninstalled]
+merged = 13
+step = "observe"
+
 unlock placed/queue.toml
 
 ## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
@@ -3301,9 +3362,11 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
@@ -3314,13 +3377,15 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-743 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-743
-+120 git worktree remove --force work/.meta/agents/install-743 in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
@@ -3333,9 +3398,11 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
 make work/.meta/agents
 +120 git fetch origin main in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
 
 ## workspace settings that do not parse are left as they are and the hook install fails

@@ -1,6 +1,6 @@
 mod command;
 mod ground;
-mod ignored;
+pub(crate) mod ignored;
 mod local;
 mod persistence;
 mod place;

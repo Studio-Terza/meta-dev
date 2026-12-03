@@ -13,11 +13,11 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Commit, Edge, Fetch, Next, Read, Refusal, steps};
+use machine::{Boxed, Commit, Edge, Fetch, Next, Read, Refusal, steps};
 use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
-use super::super::super::reconciling::{Merges, Observing, Reconciled, Reconciles};
+use super::super::super::reconciling::{Installs, Merges, Observing, Reconciled, Reconciles};
 use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
@@ -75,7 +75,7 @@ pub(super) struct Excerpt {
 pub(super) enum Merged<'ground> {
     Finished(Finished),
     Lacking(Lacking<'ground>),
-    Reconciling(Observing<Awaiting<'ground>>),
+    Reconciling(Boxed<Observing<Awaiting<'ground>>>),
 }
 
 #[derive(Edge, Debug)]
@@ -321,13 +321,10 @@ impl<'ground> Opening<'ground> {
             Ok(Merge::Current) => {
                 let checkout = watched.checkout.clone();
                 let awaiting = Awaiting(watched);
-                Merged::Reconciling(Reconciles::begun(
-                    checkout,
-                    Queue::default(),
-                    Persistence::File,
-                    Merges::Withheld,
-                    awaiting,
-                ))
+                let (queue, persistence) = (Queue::default(), Persistence::File);
+                let begun =
+                    Reconciles::begun(checkout, queue, persistence, Merges::Withheld, Installs::Withheld, awaiting);
+                Merged::Reconciling(Boxed::new(begun))
             }
             Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),
         }

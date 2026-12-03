@@ -110,6 +110,20 @@ pub struct RemoteHead {
 #[request(
     program = Gh::PROGRAM,
     words(
+        "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
+        "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
+    ),
+    timeout = Gh::QUICK,
+    answer = json(Found),
+)]
+pub struct MainHead {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words(
         "pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json",
         "number,headRefOid,headRefName,mergeable,body",
     ),

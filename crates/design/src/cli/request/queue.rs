@@ -92,6 +92,7 @@ pub(crate) struct DetailNumber(NonZeroU32);
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum InstallStep {
+    Observe,
     Unplaced,
     Fetch,
     Checkout,

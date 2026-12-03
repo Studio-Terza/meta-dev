@@ -1,6 +1,5 @@
 mod boundary;
 mod follow;
-mod install;
 mod landing;
 
 use std::convert::Infallible;
@@ -12,10 +11,11 @@ use file_ports::Text;
 use gh_ports::{Landed, PullLanded, PullNumber, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
-use machine::{Answerer, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
+use super::super::reconciling::Observing;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::{Given, Held, Kept, Local, Place, Typed, Unread};
@@ -23,8 +23,7 @@ use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use follow::{Pushes, Pushing, Respelled};
-use install::{Begun, Installing};
-use landing::{Holding, Landing, Locking, Released, Releasing};
+use landing::{Holding, Landing, Locking, Released, Releasing, Settled};
 
 #[derive(Edge, Debug)]
 #[edge(on = Respelled, to = Started<'ground>, by = Merging::merged)]
@@ -56,20 +55,20 @@ enum Viewed<'ground> {
 
 #[derive(Next, Debug)]
 enum Located<'ground> {
-    Inspecting(Inspecting<'ground>),
-    Installing(Begun<'ground>),
+    Inspecting(Boxed<Inspecting<'ground>>),
+    Following(Boxed<Observing<Settled<'ground>>>),
 }
 
 #[derive(Next, Debug)]
 enum Inspected<'ground> {
-    Removing(Removing<'ground>),
-    Installing(Begun<'ground>),
+    Removing(Boxed<Removing<'ground>>),
+    Following(Boxed<Observing<Settled<'ground>>>),
 }
 
 #[derive(Next, Debug)]
 enum Removed<'ground> {
     Deleting(Deleting<'ground>),
-    Installing(Begun<'ground>),
+    Following(Boxed<Observing<Settled<'ground>>>),
 }
 
 #[derive(Debug)]
@@ -141,13 +140,9 @@ impl<'ground> Merging<'ground> {
 }
 
 impl<'ground> Releasing<'ground> {
-    fn installing(self, released: Result<Released, Holding>) -> Begun<'ground> {
-        Installing::started(self, released)
-    }
-
-    fn held(self, held: Held, worktree: &Place) -> Begun<'ground> {
+    fn held(self, held: Held, worktree: &Place) -> Observing<Settled<'ground>> {
         let rendered = self.ground.rendered(worktree);
-        self.installing(Err(Holding::kept(held, rendered)))
+        self.following(Err(Holding::kept(held, rendered)))
     }
 }
 
@@ -203,10 +198,10 @@ impl<'ground> Merging<'ground> {
         match found {
             Ok(Some(checkout)) => {
                 let status = StatusShort { directory: checkout.place().inner().clone() };
-                Located::Inspecting(Inspecting { status, releasing, landed, checkout })
+                Located::Inspecting(Boxed::new(Inspecting { status, releasing, landed, checkout }))
             }
-            Ok(None) => Located::Installing(releasing.installing(Ok(Released::Untouched))),
-            Err(_unlisted) => Located::Installing(releasing.installing(Err(Holding::from(Held::Unlisted)))),
+            Ok(None) => Located::Following(Boxed::new(releasing.following(Ok(Released::Untouched)))),
+            Err(_unlisted) => Located::Following(Boxed::new(releasing.following(Err(Holding::from(Held::Unlisted))))),
         }
     }
 
@@ -224,10 +219,10 @@ impl<'ground> Merging<'ground> {
             Ok(None) => checkout.pushed(&landed).map_or(Some(Held::Unpushed), |_pushed| None),
         };
         if let Some(held) = kept {
-            Inspected::Installing(releasing.held(held, &worktree))
+            Inspected::Following(Boxed::new(releasing.held(held, &worktree)))
         } else {
             let removal = WorktreeRemove::Here { directory: worktree.inner().clone() };
-            Inspected::Removing(Removing { removal, releasing, landed, worktree })
+            Inspected::Removing(Boxed::new(Removing { removal, releasing, landed, worktree }))
         }
     }
 
@@ -244,12 +239,12 @@ impl<'ground> Merging<'ground> {
                     BranchDelete { branch: landed.branch().clone(), directory: releasing.repository.inner().clone() };
                 Removed::Deleting(Deleting { deletion, releasing })
             }
-            None => Removed::Installing(releasing.held(Held::Unremoved, worktree)),
+            None => Removed::Following(Boxed::new(releasing.held(Held::Unremoved, worktree))),
         }
     }
 
     #[asks(deletion: BranchDelete)]
-    fn deleting(releasing: Releasing<'ground>, _deleted: Option<Ran>) -> Begun<'ground> {
-        releasing.installing(Ok(Released::Removed))
+    fn deleting(releasing: Releasing<'ground>, _deleted: Option<Ran>) -> Observing<Settled<'ground>> {
+        releasing.following(Ok(Released::Removed))
     }
 }

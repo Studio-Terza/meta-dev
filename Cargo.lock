@@ -53,6 +53,7 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
  "machine",
  "timer-ports",
 ]
@@ -273,7 +274,10 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
+ "gh-ports",
+ "grammar",
  "machine",
+ "thiserror",
  "timer-ports",
 ]
 
