@@ -6,7 +6,7 @@ use dispatch_ports::{Printed, Ran};
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Make, Next, Refusal, Written, steps};
 
-use super::follow::Listing;
+use super::super::super::reconciling::Observing as Listing;
 use super::landing::{Holding, Installed, Released, Releasing, Settled, Unmade};
 use crate::cli::request::{Complaint, Given, InstallStep, Kept, Place};
 use newtype::Wrapping;

@@ -13,11 +13,12 @@ use newtype::Wrapping;
 use toml_ports::Toml;
 
 use super::super::super::Ground;
+use super::super::super::reconciling::{Followed, Merges, Observing, Reconciled, Reconciles};
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::reply::Reply;
-use super::follow::{Followed, Listing, Opens, Owned};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Complaint, Given, Held, InstallStep, Local, Place, Queue};
 use crate::{HookEvent, Outcome};
 
@@ -41,7 +42,7 @@ pub(super) enum Drained<'ground> {
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Vec<Followed>, to = Locking<'ground>, by = Settled::followed)]
+#[edge(on = Result<Reconciled, Failure>, to = Locking<'ground>, by = Settled::followed)]
 pub(super) struct Settled<'ground> {
     releasing: Releasing<'ground>,
     released: Result<Released, Holding>,
@@ -52,6 +53,12 @@ pub(super) struct Settled<'ground> {
 struct Told {
     woken: Option<Woken>,
     followed: Vec<Owned>,
+}
+
+#[derive(Debug)]
+struct Owned {
+    followed: Followed,
+    agent: Option<AgentId>,
 }
 
 #[derive(Debug)]
@@ -112,9 +119,10 @@ impl<'ground> Releasing<'ground> {
         self,
         released: Result<Released, Holding>,
         installed: Result<Installed, Unmade>,
-    ) -> Listing<Settled<'ground>> {
+    ) -> Observing<Settled<'ground>> {
         let place = self.repository.clone();
-        Opens::begun(place, Settled { releasing: self, released, installed })
+        let settled = Settled { releasing: self, released, installed };
+        Reconciles::begun(place, Queue::default(), Persistence::File, Merges::Withheld, settled)
     }
 
     pub(super) fn locking(self, landing: Landing) -> Locking<'ground> {
@@ -134,8 +142,9 @@ impl<'ground> Releasing<'ground> {
 
 #[steps]
 impl<'ground> Settled<'ground> {
-    fn followed(self, followed: Vec<Followed>) -> Locking<'ground> {
+    fn followed(self, reconciled: Result<Reconciled, Failure>) -> Locking<'ground> {
         let Settled { releasing, released, installed } = self;
+        let followed = reconciled.ignoring(Ignored::Unfollowed).map_or_else(Vec::new, |done| done.followed());
         releasing.locking(Landing::Merged { released, installed, followed })
     }
 
@@ -189,7 +198,11 @@ impl<'ground> Settled<'ground> {
         let told = match (landing, reported.split_first()) {
             (Landing::Merged { followed, .. }, Some((merged, rest))) => Told {
                 woken: merged.clone().map(|agent| Woken { pull, agent }),
-                followed: followed.iter().zip(rest).map(|(follow, agent)| follow.owned(agent.clone())).collect(),
+                followed: followed
+                    .iter()
+                    .zip(rest)
+                    .map(|(follow, agent)| Owned { followed: *follow, agent: agent.clone() })
+                    .collect(),
             },
             (Landing::Merged { .. }, None) | (Landing::Unmerged | Landing::Unviewed(_), _) => {
                 Told { woken: None, followed: Vec::new() }
@@ -314,6 +327,16 @@ impl fmt::Display for Unrecorded {
             }
             Ok(_) | Err(_) => Ok(()),
         }
+    }
+}
+
+impl fmt::Display for Owned {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.followed {
+            Followed::Updated(pull) => write!(formatter, "Updated #{pull}"),
+            Followed::Behind(pull) => write!(formatter, "Behind #{pull}"),
+        }?;
+        self.agent.as_ref().map_or(Ok(()), |agent| write!(formatter, " → {agent}"))
     }
 }
 

@@ -57,7 +57,8 @@ pub enum Cause {
     Conflicting,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(strum::EnumDiscriminants, Clone, Debug, PartialEq, Eq)]
+#[strum_discriminants(name(Kind), derive(strum::VariantArray))]
 pub enum Action {
     Dispatch { pull: PullNumber, branch: Branch },
     Cancel(RunId),
@@ -91,7 +92,9 @@ impl Observed {
         let cancels = stale.map(|run| Action::Cancel(run.id));
         let verdicts = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
         let judged = match pull.merge {
-            Mergeable::Behind => vec![Action::Update(pull.number)],
+            Mergeable::Behind => {
+                vec![Action::Update(pull.number), Action::Dispatch { pull: pull.number, branch: pull.branch.clone() }]
+            }
             Mergeable::Clean | Mergeable::Conflicting => self.judged(pull, verdicts),
         };
         cancels.chain(judged).collect()

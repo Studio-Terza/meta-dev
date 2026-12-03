@@ -306,7 +306,7 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Ex
     let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
     let expected = vec![
         vec![Action::Merge { pull: Lane::One.number(), head: fixtures.head(Head::New) }],
-        vec![Action::Update(Lane::One.number())],
+        vec![Action::Update(Lane::One.number()), fixtures.dispatch()],
         vec![Action::Escalate(fixtures.raised(Cause::Conflicting))],
     ];
     Passed::equal(&landed, &expected)
@@ -323,10 +323,12 @@ fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<ExitCode, F
 }
 
 #[test]
-fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run() -> Result<ExitCode, Failed> {
+fn a_pull_behind_main_is_updated_at_once_and_mutants_run_on_its_updated_head_not_its_doomed_one()
+-> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let runs = [Ran::first(Head::New, Workflow::Ci, Status::Failed)];
-    Passed::equal(&fixtures.reconciled(Mergeable::Behind, &runs), &vec![Action::Update(Lane::One.number())])
+    let updated = vec![Action::Update(Lane::One.number()), fixtures.dispatch()];
+    Passed::equal(&fixtures.reconciled(Mergeable::Behind, &runs), &updated)
 }
 
 #[test]

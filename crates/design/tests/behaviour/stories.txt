@@ -134,6 +134,7 @@ $ reconcile --dry-run <
 cancel run 11
 dispatch mutants for #1 on graph/one
 update #2 from main
+dispatch mutants for #2 on graph/two
 merge #4 at 4444444444444444444444444444444444444444
 escalate #5: Failed(Ci)
 escalate #5: Cancelled(Mutants)
@@ -141,9 +142,9 @@ escalate #5: Conflicting
 escalate #6: Rerun(Ci)
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-read placed/queue.toml
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
@@ -154,12 +155,9 @@ $ reconcile --dry-run <
 Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 $ reconcile --dry-run < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 read placed/queue.toml
 $ reconcile --dry-run < 
 Err("cannot reconcile: the workspace local.toml names no checkout") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout\n"
@@ -170,6 +168,7 @@ $ reconcile <
 merge #1 at 1111111111111111111111111111111111111111
 cancel run 20
 update #2 from main
+dispatch mutants for #2 on graph/two
 dispatch mutants for #3 on graph/three
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -178,12 +177,13 @@ read work/.meta/local.toml
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
-+60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
 +60 gh run cancel 20 in work/main
 +60 gh pr update-branch 2 in work/main
 +60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
++60 gh workflow run mutants.yml --ref graph/two -f pull=2 in work/main
++60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
 $ reconcile < 
-merge #1 at 1111111111111111111111111111111111111111
+merge #1 at 1111111111111111111111111111111111111111 (refused)
 Err("reconcile planned actions that gh did not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that gh did not carry out\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -194,7 +194,6 @@ $ reconcile <
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 
 ## a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read
 $ wait --for 2m30s < 
@@ -3165,7 +3164,7 @@ read placed/queue.toml
 read work/.claude/settings.local.json
 unlock placed/queue.toml
 
-## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone
+## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone, never merging it from the hook even when both its gates are green
 $ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -3195,13 +3194,14 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
-+60 gh pr update-branch 20 in work/main
-+60 gh workflow run mutants.yml --ref process/twenty -f pull=20 in work/main
 +60 gh api repos/{owner}/{repo}/compare/2121212121212121212121212121212121212121...main in work/main
-+60 gh pr update-branch 21 in work/main
-+60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr update-branch 20 in work/main
++60 gh pr update-branch 21 in work/main
++60 gh workflow run mutants.yml --ref process/twenty -f pull=20 in work/main
++60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
@@ -3239,9 +3239,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
-+60 gh pr update-branch 20 in work/main
 +60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
++60 gh pr update-branch 20 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
