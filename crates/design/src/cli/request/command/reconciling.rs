@@ -269,28 +269,25 @@ where
         let Heads { main, installed, landed, checkouts } = self.heads.clone();
         let escalated = self.queue.raised();
         let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts };
-        let planned: Vec<Emitted> = observed
-            .reconciled()
-            .into_iter()
-            .map(|action| {
-                let withheld = match &action {
-                    Action::Merge { .. } => match self.merges {
-                        Merges::Withheld => true,
-                        Merges::Taken => false,
-                    },
-                    Action::Install(_) | Action::Remove { .. } => match self.installs {
-                        Installs::Withheld => true,
-                        Installs::Taken(_) => false,
-                    },
-                    Action::Escalate(_) => match self.escalations {
-                        Escalations::Withheld => true,
-                        Escalations::Taken(_) => false,
-                    },
-                    Action::Dispatch { .. } | Action::Cancel(_) | Action::Update(_) => false,
-                };
-                Emitted { action, carried: if withheld { Carried::Withheld } else { Carried::Planned } }
-            })
-            .collect();
+        let carried = |action: &Action| match (action, self.merges, &self.installs, &self.escalations) {
+            (Action::Merge { .. }, Merges::Withheld, _, _)
+            | (Action::Install(_) | Action::Remove { .. }, _, Installs::Withheld, _)
+            | (Action::Escalate(_), _, _, Escalations::Withheld) => Carried::Withheld,
+            (
+                Action::Dispatch { .. }
+                | Action::Cancel(_)
+                | Action::Update(_)
+                | Action::Merge { .. }
+                | Action::Install(_)
+                | Action::Remove { .. }
+                | Action::Escalate(_),
+                _,
+                _,
+                _,
+            ) => Carried::Planned,
+        };
+        let emitted = |action: Action| Emitted { carried: carried(&action), action };
+        let planned: Vec<Emitted> = observed.reconciled().into_iter().map(emitted).collect();
         match self.persistence {
             Persistence::DryRun => Judged::Done(self.ended(Ok(planned))),
             Persistence::File => self.advanced(planned),
