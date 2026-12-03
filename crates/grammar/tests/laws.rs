@@ -2,6 +2,7 @@ use std::num::NonZeroU32;
 
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
+use grammar::report::BranchName;
 use grammar::spec_line::SpecLine;
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -22,6 +23,18 @@ proptest! {
         let line = SpecLine::new(cited);
         let rendered = line.to_string();
         prop_assert_eq!(SpecLine::read(&rendered), Some(line));
+    }
+
+    #[test]
+    fn every_cited_detail_and_branch_name_reads_back_as_it_was_rendered(
+        project in "[a-z0-9-]{1,12}",
+        detail in any::<NonZeroU32>(),
+        branch in "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}",
+    ) {
+        let cited = Cited::new(&project, detail, Delivery::Complete);
+        let rendered = cited.map(|read| read.to_string());
+        prop_assert_eq!(rendered.as_deref().and_then(Cited::read), cited);
+        prop_assert_eq!(BranchName::read(&branch).map(|read| read.to_string()), Some(branch));
     }
 
     #[test]
