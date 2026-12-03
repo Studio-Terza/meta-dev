@@ -286,6 +286,39 @@ out = """
 """
 appended = { "output" = "shards=[0,1,2]\n" }
 
+# A golden difference belongs to the binary that reports it: a test that failed in the binary before
+# is not golden because a later binary's golden test differed.
+[[case]]
+arguments = ["kill-matrix", "report.json", "."]
+heard = [
+  { Read = '''
+{
+  "outcomes": [
+    { "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log", "diff_path": null },
+    { "scenario": { "Mutant": { "name": "a.rs:1:1: m1", "package": "ci" } }, "summary": "CaughtMutant", "log_path": "m1.log" }
+  ],
+  "total_mutants": 1
+}
+''' },
+  { Read = '''
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+test every_case_as_recorded ... ok
+     Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+test a_lint_pins ... ok
+''' },
+  { Read = '''
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+test every_case_as_recorded ... FAILED
+---- every_case_as_recorded stdout ----
+     Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+Error: golden-differs
+test a_lint_pins ... FAILED
+''' },
+  "Written",
+]
+code = 0
+out = '{"caught":1,"unattributed":0,"missed":0,"unviable":0,"tests":2,"golden":0,'
+
 # The kill matrix reads each shard's outcomes, then each outcome's log, then writes its report: m1 is
 # caught by the golden test and two twins, so all three are redundant; m2 by a test no golden test
 # notices; m3 times out with no named test failing, m4 is missed and m5 is unviable. A test that fails
