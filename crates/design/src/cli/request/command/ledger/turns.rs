@@ -70,6 +70,7 @@ struct Totals {
     models: Vec<ModelTotal>,
     triggers: Vec<TriggerTotal>,
     activities: Vec<ActivityTotal>,
+    headline: Vec<ValueTotal>,
     values: Vec<ValueTotal>,
     waste: Usage,
     forced: Usage,
@@ -98,7 +99,7 @@ impl Ledger {
             .filter_map(|turn| Turn::of(turn, &used))
             .map(|turn| Turn { value: places.valued(turn.place.as_ref(), turn.trigger, specs), ..turn })
             .collect();
-        let totals = Totals::of(calls, &turns);
+        let totals = Totals::of(calls, &turns, specs);
         Ledger { rows: turns.into_iter().map(Row::Turn).chain([Row::Totals(totals)]).collect() }
     }
 
@@ -152,7 +153,7 @@ impl Usage {
 }
 
 impl Totals {
-    fn of(calls: &[CallSpent], turns: &[Turn]) -> Totals {
+    fn of(calls: &[CallSpent], turns: &[Turn], specs: &[Spec]) -> Totals {
         let models = Totals::grouped(calls, CallSpent::model).into_iter().map(|(model, each)| ModelTotal {
             model: model.clone(),
             calls: Count::new(each.len()),
@@ -169,12 +170,20 @@ impl Totals {
                 turns: Count::new(each.len()),
                 usage: each.into_iter().map(|turn| turn.usage).fold(Usage::default(), Usage::joined),
             });
-        let values = Totals::grouped(turns, |turn| turn.value.clone()).into_iter().map(|(value, each)| ValueTotal {
-            value,
-            turns: Count::new(each.len()),
-            usage: each.iter().map(|turn| turn.usage).fold(Usage::default(), Usage::joined),
-            wall: Sum(each.iter().filter_map(|turn| turn.wall).map(Millis::into_inner).fold(0, i64::saturating_add)),
-        });
+        let values: Vec<ValueTotal> = Totals::grouped(turns, |turn| turn.value.clone())
+            .into_iter()
+            .map(|(value, each)| ValueTotal {
+                value,
+                turns: Count::new(each.len()),
+                usage: each.iter().map(|turn| turn.usage).fold(Usage::default(), Usage::joined),
+                wall: Sum(each
+                    .iter()
+                    .filter_map(|turn| turn.wall)
+                    .map(Millis::into_inner)
+                    .fold(0, i64::saturating_add)),
+            })
+            .collect();
+        let headline = values.iter().filter(|total| Places::closed(&total.value, specs).is_some()).cloned().collect();
         let summed = |kept: fn(&Turn) -> bool| {
             turns.iter().filter(|turn| kept(turn)).map(|turn| turn.usage).fold(Usage::default(), Usage::joined)
         };
@@ -182,7 +191,8 @@ impl Totals {
             models: models.collect(),
             triggers: triggers.collect(),
             activities: activities.collect(),
-            values: values.collect(),
+            headline,
+            values,
             waste: summed(|turn| turn.activity == Activity::Wait || turn.value == Value::Overhead),
             forced: summed(|turn| matches!(turn.trigger, Some(Trigger::HookBlock | Trigger::Tick))),
         }

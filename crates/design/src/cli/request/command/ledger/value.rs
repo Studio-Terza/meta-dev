@@ -9,7 +9,7 @@ use transcript_ports::{Trigger, WorkingDirectory};
 
 use crate::cli::request::Given;
 use crate::cli::request::cited::Detail;
-use crate::cli::request::spec::{Entry, Lane, Spec};
+use crate::cli::request::spec::{Entry, Lane, Spec, Status};
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
@@ -69,6 +69,11 @@ impl Places {
             (Some(Trigger::Spawned | Trigger::Continued | Trigger::Tick), _)
             | (Some(Trigger::HookBlock | Trigger::Notification | Trigger::Peer) | None, None) => Value::Overhead,
         }
+    }
+
+    pub fn closed(value: &Value, specs: &[Spec]) -> Option<Status> {
+        let Value::Core(detail) = value else { return None };
+        specs.iter().find_map(|spec| spec.entry(detail)).map(Entry::status).filter(|status| *status == Status::Done)
     }
 
     fn laned(detail: &Detail, specs: &[Spec]) -> Value {

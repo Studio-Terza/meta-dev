@@ -4575,7 +4575,7 @@ about = "Ledger"
 [[detail]]
 id = 2
 title = "Turn ledger"
-status = "open"
+status = "done"
 feature = { tier = "core", text = "Count turns." }
 ''' }] },
 ]

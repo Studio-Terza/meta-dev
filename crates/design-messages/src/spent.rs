@@ -111,7 +111,7 @@ FROM
       1
   )
 WHERE
-  date(c.at) = coalesce(?1, date('now'))
+  date(c.at) = coalesce(?1, date(c.at))
 ORDER BY
   c.session,
   c.at
@@ -171,7 +171,7 @@ FROM
   tool_uses t
   JOIN calls c ON c.message = t.message
 WHERE
-  date(c.at) = coalesce(?1, date('now'))
+  date(c.at) = coalesce(?1, date(c.at))
 "#,
             day: Option<Day>
         ))

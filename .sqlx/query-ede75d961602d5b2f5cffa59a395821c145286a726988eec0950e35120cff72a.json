@@ -1,5 +1,5 @@
 {
-  "query": "\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date('now'))\n",
+  "query": "\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\n",
   "describe": {
     "columns": [
       {
