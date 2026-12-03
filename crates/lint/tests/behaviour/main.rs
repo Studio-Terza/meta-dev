@@ -1,10 +1,11 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
-use file_ports::Location;
+use file_ports::{Bytes, Location};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Display, Newtype};
 use test_failure::{Failed, Passed, Tree, tree};
@@ -56,6 +57,34 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
             &(Some(0_i32), false, Some(1_i32), true),
         ),
         Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+    ])
+}
+
+#[test]
+fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
+    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let home = Spot(manifest.0.join("tests/.home"));
+    let arguments = [Text("lint".to_owned()), Text("tests/.lint/queries".to_owned())];
+    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
+    let shown = format!("--- out\n{}--- err\n{}", String::from_utf8(ran.stdout)?, String::from_utf8(ran.stderr)?);
+    Passed::all([test_failure::golden!("tests/behaviour/read.txt").checked(shown)])
+}
+
+#[test]
+fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(tree!("../.lint"));
+    let bytes: BTreeMap<Location, Bytes> =
+        fixtures.0.files().iter().map(|(path, text)| (path.clone(), Bytes::from(text.read()))).collect();
+    let root = Root::new(Location::from(LINTED).join("queries"));
+    let linted = |holding: &Holding| {
+        let mut err = Vec::new();
+        let verdict = Lint::from_args(&[]).verdict(holding, &root, &mut Vec::new(), &mut err);
+        (verdict, err)
+    };
+    let (verdict, err) = linted(&Holding::from(bytes));
+    Passed::all([
+        Passed::equal(&(verdict, err.clone()), &linted(&fixtures.held())),
+        Passed::equal(&(verdict, err.is_empty()), &(Verdict::Violations, false)),
     ])
 }
 
