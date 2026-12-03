@@ -60,6 +60,7 @@ pub enum Cut<E> {
 #[strum(serialize_all = "lowercase")]
 pub enum Model {
     Haiku,
+    HaikuLow,
     Sonnet,
 }
 
@@ -161,7 +162,12 @@ impl<'heard> Tape<'heard> {
 
     pub fn fanned(&self, model: Model, prompts: &[Prompt], timeout: Timeout) -> Result<Vec<Option<Reply>>, Asked> {
         let deadline = Deadline::after(self.now(), timeout);
-        let asked: Vec<String> = Self::ASKED.into_iter().map(str::to_owned).chain([model.to_string()]).collect();
+        let effort: &[&str] = match model {
+            Model::HaikuLow => &["haiku", "--effort", "low"],
+            Model::Haiku => &["haiku"],
+            Model::Sonnet => &["sonnet"],
+        };
+        let asked: Vec<String> = Self::ASKED.into_iter().chain(effort.iter().copied()).map(str::to_owned).collect();
         let calls: Vec<Call> = prompts
             .iter()
             .map(|prompt| Call::new(Self::MODEL, asked.clone(), self.scratch.clone(), deadline).fed(prompt.0.clone()))

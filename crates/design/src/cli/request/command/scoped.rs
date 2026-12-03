@@ -39,6 +39,7 @@ enum Slice {
     TuneStop,
     NewStop,
     NewShort,
+    NewLow,
 }
 
 #[derive(Debug)]
@@ -108,11 +109,12 @@ impl Scoped {
             .map(|Chosen { index, stop }| {
                 let among: Vec<Said> =
                     history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < stop.at()).cloned().collect();
-                let length = match self.slice {
-                    Slice::NewShort => Length::Short,
-                    Slice::TuneStop | Slice::NewStop => Length::Sentences,
+                let (length, model) = match self.slice {
+                    Slice::NewShort => (Length::Short, Model::Haiku),
+                    Slice::NewLow => (Length::Sentences, Model::HaikuLow),
+                    Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku),
                 };
-                Trial::run(tape, *index, stop, length, &among, &history)
+                Trial::run(tape, *index, stop, (length, model), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -125,7 +127,7 @@ impl Scoped {
                 let tuned = frozen.len().saturating_mul(Scoped::TUNED) / Scoped::TENTHS;
                 frozen.into_iter().take(tuned).collect()
             }
-            Slice::NewStop | Slice::NewShort => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
+            Slice::NewStop | Slice::NewShort | Slice::NewLow => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
         };
         placed
             .into_iter()
@@ -141,7 +143,7 @@ impl Trial {
         tape: &Tape<'_>,
         index: usize,
         stop: &Stop,
-        length: Length,
+        (length, model): (Length, Model),
         among: &[Said],
         history: &[Said],
     ) -> Result<Trial, Asked> {
@@ -149,7 +151,7 @@ impl Trial {
         let question = Question::new(stop.said(), Moment::Stopping).quoting(length);
         let reading = question.reading(among);
         let prompts: Vec<Prompt> = reading.prompts().to_vec();
-        let heard = tape.fanned(Model::Haiku, &prompts, Scoped::TIMEOUT)?;
+        let heard = tape.fanned(model, &prompts, Scoped::TIMEOUT)?;
         let took = tape.now().since(before);
         let quoted: Vec<Quote> = reading.quoted(&heard).into_iter().flatten().collect();
         Ok(Trial {
