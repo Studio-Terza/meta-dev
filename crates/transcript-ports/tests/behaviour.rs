@@ -20,9 +20,6 @@ ignored! {
 }
 
 const FIXTURE: &str = include_str!("lines.jsonl");
-const GOLDEN: &str = "tests/lines.txt";
-const SLUGS: &str = "tests/slugs.toml";
-const SLUGGED: &str = "tests/slugs.txt";
 
 struct Transcript;
 
@@ -70,7 +67,7 @@ struct Slugs {
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
-    let slugs: Slugs = test_failure::cases!(SLUGS)?;
+    let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
     let shown: Vec<String> = slugs
         .workspaces
         .iter()
@@ -80,7 +77,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
             format!("{workspace:?}: {}\n", named.display())
         })
         .collect();
-    test_failure::golden!(SLUGGED).checked(shown.concat())
+    test_failure::golden!("tests/slugs.txt").checked(shown.concat())
 }
 
 #[test]
@@ -88,7 +85,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
     let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    test_failure::golden!(GOLDEN).checked(shown)
+    test_failure::golden!("tests/lines.txt").checked(shown)
 }
 
 #[test]

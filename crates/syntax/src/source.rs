@@ -6,7 +6,7 @@ use invariants::Ignoring;
 use crate::gate::Gate;
 use crate::ignored::Ignored;
 use crate::model::Reach;
-use crate::workspace::{Charter, CrateKind, Folder, Package};
+use crate::workspace::{Built, Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -134,9 +134,13 @@ impl Source {
         }
     }
 
-    pub(crate) fn binary_root(&self) -> Option<&Location> {
+    pub(crate) fn program_root(&self) -> Option<&Location> {
         let main = self.real.name(Naming::Whole).filter(|name| *name == Source::MAIN);
-        main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real)
+        let binary = main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real);
+        let root = self.module.names.is_empty().then_some(&*self.real);
+        let expander =
+            root.filter(|_root| self.reached == CrateKind::Library && self.package.built() == Built::ProcMacro);
+        binary.or(expander)
     }
 
     pub(crate) fn own_crate(&self) -> Option<String> {

@@ -213,6 +213,7 @@ name = "derive"
 version = "0.1.0"
 dependencies = [
  "expand",
+ "file-ports",
 ]
 
 [[package]]
@@ -239,7 +240,6 @@ dependencies = [
  "port-core",
  "proptest",
  "serde",
- "sqlite-ports",
  "store-ports",
  "strum",
  "test-failure",
@@ -434,7 +434,6 @@ dependencies = [
  "pipeline",
  "proptest",
  "strum",
- "tempfile",
  "test-failure",
  "timer-ports",
 ]
@@ -500,6 +499,18 @@ dependencies = [
  "proptest",
  "strum",
  "thiserror",
+]
+
+[[package]]
+name = "golden-recorder"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "file-ports",
+ "json-ports",
+ "newtype",
+ "serde",
+ "test-failure",
 ]
 
 [[package]]
@@ -731,7 +742,6 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
- "sqlite-ports",
  "store-ports",
  "test-failure",
  "thiserror",
@@ -796,6 +806,7 @@ name = "port-core"
 version = "0.1.0"
 dependencies = [
  "derive",
+ "file-ports",
  "invariants",
  "newtype",
  "pipeline",
@@ -1035,16 +1046,23 @@ checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 name = "sqlite-ports"
 version = "0.1.0"
 dependencies = [
+ "design-messages",
  "digest-ports",
  "file-ports",
+ "gh-ports",
  "invariants",
  "json-ports",
+ "machine",
  "newtype",
  "port-core",
+ "proptest",
  "rusqlite",
  "serde",
  "store-ports",
+ "tempfile",
+ "test-failure",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
@@ -1052,19 +1070,13 @@ name = "store-ports"
 version = "0.1.0"
 dependencies = [
  "derive",
- "design-messages",
  "file-ports",
- "gh-ports",
  "invariants",
  "newtype",
  "pipeline",
  "port-core",
  "proptest",
- "sqlite-ports",
- "tempfile",
- "test-failure",
  "thiserror",
- "transcript-ports",
 ]
 
 [[package]]
@@ -1152,10 +1164,11 @@ name = "test-failure"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive",
  "file-ports",
+ "golden-recorder",
  "json-ports",
  "newtype",
- "tempfile",
  "toml-ports",
 ]
 

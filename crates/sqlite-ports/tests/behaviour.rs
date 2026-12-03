@@ -5,9 +5,11 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use design_messages::{SessionCursors, StreamSchema};
+use design_messages::{AgentId, Reported, Reporter, SessionCursors, StreamSchema};
+use file_ports::Disk;
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
+use machine::{Answered, Asked, Commit, Fetch, Request, Stores};
 use port_core::{Op, Run};
 use proptest::option;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
@@ -15,6 +17,7 @@ use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::SqliteOpener;
 use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
 use tempfile::TempDir;
+use timer_ports::Wall;
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, SessionId, TaskId, Uuid};
 
 ignored! {
@@ -107,8 +110,8 @@ impl Place {
             .collect()
     }
 
-    fn opened<S: Schema>(&self) -> <SqliteOpener as Opens>::Store {
-        SqliteOpener.file::<S>(file_ports::Location::from(self.store()))
+    fn opened<S: Schema>(&self) -> <SqliteOpener<Disk> as Opens>::Store {
+        SqliteOpener::new(Disk).file::<S>(file_ports::Location::from(self.store()))
     }
 
     fn cursor(store: &impl Store) -> Result<Cursor, Failed> {
@@ -183,7 +186,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
 #[test]
 fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> {
     let run = Run::root();
-    let store = run.port(SqliteOpener.in_memory::<StreamSchema>());
+    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     assert!(store.write(HalfWritten).is_err());
     Passed::equal(&Place::cursor(&store)?, &Cursor::default())
 }
@@ -196,7 +199,7 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
     let (first, second, memory) = (
         run.port(place.opened::<StreamSchema>()),
         run.port(place.opened::<StreamSchema>()),
-        run.port(SqliteOpener.in_memory::<StreamSchema>()),
+        run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>()),
     );
     let (held, claimed) = (first.lock()?, memory.lock()?);
     assert!(matches!((second.lock(), memory.lock()), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
@@ -247,4 +250,18 @@ fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_ch
     Passed::all(["", "ci\ntest", "\u{7f}"].map(|refused| {
         Passed::equal(&matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), &true)
     }))
+}
+
+#[test]
+fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<ExitCode, Failed> {
+    let run = Run::root();
+    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
+    let at = Wall::read("2026-12-02T00:00:00Z").ok_or("the start is not a time")?;
+    let pull = PullNumber::new(NonZeroU32::new(776).ok_or("a pull is never zero")?);
+    let agent = AgentId::try_new("worker".to_owned())?;
+    let written = store.committed(Commit::of(Reported::new(pull, agent.clone())));
+    let fetch = Fetch(Reporter::new(pull));
+    let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
+    let heard = fetch.heard(&Answered::Rows(store.fetched(statement)), at);
+    Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(Some(agent))))
 }

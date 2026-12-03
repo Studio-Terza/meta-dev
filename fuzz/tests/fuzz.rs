@@ -1,10 +1,10 @@
-use std::ffi::{OsStr, OsString};
+use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Argument;
-use console_ports::Inherited;
-use file_ports::{Bytes, Disk, FileFailure, Files, Location};
+use file_ports::{Bytes, Location, Memory};
 use invariants::{Ignoring, ignored};
 use lint::{Lint, Root, Verdict};
 use newtype::{Arbitrary, Display, Newtype};
@@ -13,7 +13,6 @@ use proptest::collection::vec;
 use proptest::prelude::{BoxedStrategy, Strategy, any, prop_assert_eq, prop_oneof};
 use proptest::sample::{Index, select};
 use proptest::test_runner::{Config, TestCaseError, TestError, TestRunner};
-use tempfile::TempDir;
 use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 
@@ -24,6 +23,7 @@ ignored! {
 }
 
 const ROOT: &str = ".";
+const PLACE: &str = "fuzzed";
 const MANIFEST_FILE: &str = "Cargo.toml";
 const MANIFEST: &str = "[package]\nname = \"fuzzed\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
 const FILES: [&str; 3] = ["src/lib.rs", "src/main.rs", "tests/fuzzed.rs"];
@@ -82,7 +82,7 @@ const BYTES: usize = 512;
 const LISTED: usize = 4;
 const ITEMS: usize = 10;
 const BATCH: u32 = 64;
-const SECONDS: &str = "FUZZ_SECONDS";
+const SECONDS: Option<&str> = option_env!("FUZZ_SECONDS");
 const DEFAULT_SECONDS: u64 = 5;
 
 #[derive(Clone, Debug)]
@@ -142,8 +142,7 @@ struct File;
 
 #[test]
 fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Failed> {
-    let seconds =
-        Inherited.variable(OsStr::new(SECONDS)).and_then(|text| text.to_str()?.parse().ignoring(Ignored::Unset));
+    let seconds = SECONDS.and_then(|text| text.parse().ignoring(Ignored::Unset));
     let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));
     Walk::walked(Batches { deadline, inputs: Input::all(), ran: None })
 }
@@ -203,28 +202,26 @@ impl Input {
         .boxed()
     }
 
-    fn placed(&self) -> Result<TempDir, FileFailure> {
-        let root = TempDir::new()?;
-        let place = Location::from(root.path());
-        let source = place.join(self.file.0);
-        source.parent().map(|directory| Disk.create_directories(&directory)).transpose()?;
-        Disk.write(&place.join(MANIFEST_FILE), self.manifest.clone())?;
-        Disk.write(&source, self.source.clone())?;
-        Ok(root)
+    fn placed(&self) -> Memory {
+        let place = Location::from(PLACE);
+        Memory::holding(BTreeMap::from([
+            (place.join(MANIFEST_FILE), self.manifest.clone()),
+            (place.join(self.file.0), self.source.clone()),
+        ]))
     }
 
-    fn run(root: &Root) -> Run {
+    fn run(files: &Memory, root: &Root) -> Run {
         let mut err = Vec::new();
         let named = [Argument::new(OsString::from(ROOT))];
-        let verdict = Lint::from_args(&named).verdict(&Disk, root, &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args(&named).verdict(files, root, &mut Vec::new(), &mut err);
         Run { verdict, err: Bytes::new(err) }
     }
 
     fn checked(self) -> Result<Run, TestCaseError> {
-        let placed = self.placed().map_err(|unplaced| TestCaseError::fail(unplaced.to_string()))?;
-        let root = Root::new(Location::from(placed.path()));
-        let run = Input::run(&root);
-        prop_assert_eq!(&run, &Input::run(&root), "two runs of the runner disagreed");
+        let files = self.placed();
+        let root = Root::new(Location::from(PLACE));
+        let run = Input::run(&files, &root);
+        prop_assert_eq!(&run, &Input::run(&files, &root), "two runs of the runner disagreed");
         prop_assert_eq!(
             run.err.read().is_empty(),
             run.verdict == Verdict::Clean,

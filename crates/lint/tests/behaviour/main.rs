@@ -4,12 +4,13 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
-use file_ports::{Disk, Location};
+use file_ports::Location;
 use lint::{Lint, Root, Verdict};
 use newtype::{Display, Newtype};
-use test_failure::{Failed, Passed};
+use test_failure::{Failed, Passed, Tree, tree};
 
 const WORKSPACE: &str = "work";
+const LINTED: &str = "../.lint";
 
 #[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
 struct Text(String);
@@ -21,7 +22,7 @@ const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 #[derive(Debug)]
-struct Fixtures(Spot);
+struct Fixtures(Tree);
 
 #[derive(Debug)]
 struct Ran {
@@ -59,8 +60,8 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
 }
 
 #[test]
-fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/.lint")));
+fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(tree!("../.lint"));
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = RUNS.iter().map(|arguments| {
         let spoken = words(arguments);
@@ -71,8 +72,8 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
-    let clean = fixtures.0.0.join("clean");
-    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(Location::from(clean)), &mut Unwritable, &mut err);
+    let clean = Root::new(Location::from(LINTED).join("clean"));
+    let unwritten = Lint::from_args(&[]).verdict(fixtures.0.files(), &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(
@@ -97,7 +98,7 @@ impl Fixtures {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &Root::new(Location::from(self.0.0.clone())), &mut out, &mut err);
+        let verdict = lint.verdict(self.0.files(), &Root::new(Location::from(LINTED)), &mut out, &mut err);
         Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
     }
 }

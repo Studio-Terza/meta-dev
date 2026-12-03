@@ -4,7 +4,7 @@ use crate::{FileFailure, Location};
 
 #[derive(Debug)]
 pub struct Locked {
-    file: File,
+    file: Option<File>,
     path: Location,
 }
 
@@ -21,11 +21,15 @@ pub enum LockFailure {
 
 impl Locked {
     pub(crate) fn holding(file: File, path: &Location) -> Locked {
-        Locked { file, path: path.clone() }
+        Locked { file: Some(file), path: path.clone() }
+    }
+
+    pub(crate) fn remembered(path: &Location) -> Locked {
+        Locked { file: None, path: path.clone() }
     }
 
     pub fn unlock(&self) -> Result<Unlocked, FileFailure> {
-        self.file.unlock()?;
+        self.file.as_ref().map(File::unlock).transpose()?;
         Ok(Unlocked(self.path.clone()))
     }
 }

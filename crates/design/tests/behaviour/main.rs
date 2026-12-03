@@ -15,8 +15,6 @@ use transcript_ports::ProjectSlug;
 
 use words::{Spot, Text};
 
-const STORIES: &str = "tests/behaviour/stories.toml";
-const GOLDEN: &str = "tests/behaviour/stories.txt";
 const HOME: &str = "/h";
 const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
@@ -140,7 +138,7 @@ impl Spot {
 
 impl Story {
     fn all() -> Result<Vec<Story>, Failed> {
-        Ok(test_failure::cases!(STORIES).map(|stories: Stories| stories)?.story)
+        Ok(test_failure::cases!("tests/behaviour/stories.toml").map(|stories: Stories| stories)?.story)
     }
 
     fn shown(&self, home: &Home) -> Text {
@@ -160,5 +158,5 @@ impl Story {
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
     let shown: String = Story::all()?.iter().map(|story| story.shown(&home).0).collect();
-    test_failure::golden!(GOLDEN).checked(shown)
+    test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
 }

@@ -2,10 +2,11 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 
 use file_ports::Location;
+use port_core::Real;
 
 use crate::{Argument, Variable, Variables};
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Real, Clone, Copy, Debug, Default)]
 pub struct Inherited;
 
 impl Inherited {

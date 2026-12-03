@@ -27,7 +27,6 @@ timer-ports = { path = "../timer-ports" }
 [dev-dependencies]
 design-messages = { path = "../design-messages" }
 gh-ports = { path = "../gh-ports" }
-sqlite-ports = { path = "../sqlite-ports" }
 test-failure = { path = "../test-failure" }
 
 [lints]
