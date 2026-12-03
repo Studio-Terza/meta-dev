@@ -2434,7 +2434,7 @@ from = "work/agent"
 pull = 12
 
 [item.escalation.cause]
-unread = "runs"
+unread = "head"
 
 [[item]]
 

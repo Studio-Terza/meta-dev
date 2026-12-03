@@ -165,7 +165,6 @@ pub(crate) struct Unprojected;
 pub(crate) enum UnreadStep {
     Ending,
     Head,
-    Mergeable,
     Dispatch,
     Overdue,
     Checks,
@@ -176,10 +175,6 @@ pub(crate) enum UnreadStep {
     Spec,
     Detail,
     Open,
-    Runs,
-    Attempt,
-    Landed,
-    Lacking,
     Worktrees,
     Status,
 }
