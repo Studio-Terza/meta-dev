@@ -5,8 +5,8 @@ use std::num::NonZeroU32;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use newtype::{Newtype, Wrapping};
-pub use work::{Session, Tending};
+use newtype::{Newtype, Serialize, Wrapping};
+pub use work::{Restart, Session};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {
@@ -18,6 +18,7 @@ pub struct Observed {
     pub installed: Option<CommitSha>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
+    pub work: Option<Session>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +60,7 @@ pub struct Raised {
     pub cause: Cause,
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Attempt(NonZeroU32);
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +87,7 @@ pub struct Plan {
     pub escalations: Vec<Raised>,
     pub merges: Vec<Merge>,
     pub removals: Vec<Removal>,
+    pub restart: Option<Restart>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,8 +123,9 @@ impl Observed {
     pub fn reconciled(&self) -> Plan {
         let install = self.main.filter(|main| self.installed != Some(*main));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
+        let restart = self.work.as_ref().and_then(|work| work.restart(self.runs.iter().map(|run| run.status)));
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
-        settled.fold(Plan { install, removals, ..Plan::default() }, Plan::joined)
+        settled.fold(Plan { install, removals, restart, ..Plan::default() }, Plan::joined)
     }
 
     fn released(&self, checkout: &Checkout) -> Option<Removal> {
@@ -175,6 +178,7 @@ impl Plan {
             escalations: Plan::chained(self.escalations, more.escalations),
             merges: Plan::chained(self.merges, more.merges),
             removals: Plan::chained(self.removals, more.removals),
+            restart: self.restart.or(more.restart),
         }
     }
 

@@ -10,8 +10,8 @@ use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::test_runner::{Config, RngSeed};
 use reconcile::{
-    Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run, Session,
-    Tending,
+    Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Restart, Run,
+    Session,
 };
 use strum::VariantArray;
 use test_failure::{Failed, Passed};
@@ -147,6 +147,7 @@ impl Fixtures {
             installed: Some(self.main),
             landed: Vec::new(),
             checkouts: Vec::new(),
+            work: None,
         }
     }
 
@@ -204,6 +205,8 @@ impl Fixtures {
         for Removal { checkout, .. } in &plan.removals {
             observed.checkouts.retain(|kept| kept.path != *checkout);
         }
+        let resumed = Session { running: vec![Pid::new(NonZeroU32::MAX)], quiet: Elapsed::from(Duration::ZERO) };
+        observed.work = plan.restart.as_ref().map(|_restarted| resumed).or(observed.work);
         observed
     }
 
@@ -241,6 +244,7 @@ impl Plans {
             escalations: Plans::shared(&first.escalations, &again.escalations),
             merges: Plans::shared(&first.merges, &again.merges),
             removals: Plans::shared(&first.removals, &again.removals),
+            restart: first.restart.clone().filter(|_restarted| again.restart.is_some()),
         }
     }
 
@@ -283,13 +287,19 @@ proptest! {
         current in any::<bool>(),
         landings in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
         checkouts in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
+        work in proptest::option::of((any::<bool>(), 0..40_u64)),
     ) {
         let fixtures = Fixtures::new().map_err(|failed| TestCaseError::fail(format!("{failed:?}")))?;
         let seen = fixtures.observed(&openings, &runs);
+        let session = |(live, minutes): (bool, u64)| Session {
+            running: live.then_some(Pid::new(NonZeroU32::MIN)).into_iter().collect(),
+            quiet: Elapsed::from(Duration::from_mins(minutes)),
+        };
         let observed = Observed {
             installed: Some(if current { fixtures.main } else { fixtures.moved }),
             landed: landings.iter().map(|(lane, head)| fixtures.landed(*lane, *head)).collect(),
             checkouts: checkouts.iter().map(|(lane, head)| fixtures.checkout(*lane, *head)).collect(),
+            work: work.map(session),
             ..seen
         };
         let first = observed.reconciled();
@@ -487,20 +497,18 @@ fn a_work_session_quiet_for_twenty_minutes_is_resumed_or_if_its_process_lives_wi
     let fixtures = Fixtures::new()?;
     let pid = Pid::new(NonZeroU32::MIN);
     let minutes = |count: u64| Elapsed::from(Duration::from_mins(count));
-    let runs = |status| fixtures.observed(&[], &[Ran::first(Head::New, Workflow::Ci, status)]).runs;
-    let [checking, settled] = [Status::Active, Status::Passed].map(runs);
-    let tended = [Vec::new(), vec![pid]].map(|running| {
+    let observed = |status| fixtures.observed(&[], &[Ran::first(Head::New, Workflow::Ci, status)]);
+    let [checking, settled] = [Status::Active, Status::Passed].map(observed);
+    let restarts = [Vec::new(), vec![pid]].map(|running| {
         [minutes(19), minutes(20)].map(|quiet| {
             let session = Session { running: running.clone(), quiet };
-            [&checking, &settled].map(|seen| session.tended(seen.iter().map(|run| run.status)))
+            [&checking, &settled]
+                .map(|seen| Observed { work: Some(session.clone()), ..seen.clone() }.reconciled().restart)
         })
     });
-    let working = || [Tending::Working, Tending::Working];
+    let resume = Some(Restart::Resume);
     Passed::equal(
-        &tended,
-        &[
-            [working(), [Tending::Resume, Tending::Resume]],
-            [working(), [Tending::Working, Tending::Replace(vec![pid])]],
-        ],
+        &restarts,
+        &[[[None, None], [resume.clone(), resume]], [[None, None], [None, Some(Restart::Replace(vec![pid]))]]],
     )
 }

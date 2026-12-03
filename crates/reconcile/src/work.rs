@@ -11,8 +11,7 @@ pub struct Session {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Tending {
-    Working,
+pub enum Restart {
     Resume,
     Replace(Vec<Pid>),
 }
@@ -33,14 +32,14 @@ impl Session {
     const QUIET: Duration = Duration::from_mins(20);
 
     #[must_use]
-    pub fn tended(&self, statuses: impl IntoIterator<Item = Status>) -> Tending {
+    pub fn restart(&self, statuses: impl IntoIterator<Item = Status>) -> Option<Restart> {
         let heard = if Duration::from(self.quiet) < Session::QUIET { Heard::Lately } else { Heard::Quiet };
         let active = statuses.into_iter().find(|status| *status == Status::Active);
         let checks = active.map_or(Checks::Settled, |_running| Checks::Running);
         match (self.running.as_slice(), heard, checks) {
-            ([], Heard::Quiet, _) => Tending::Resume,
-            ([_, ..], Heard::Quiet, Checks::Settled) => Tending::Replace(self.running.clone()),
-            (_, Heard::Lately, _) | ([_, ..], Heard::Quiet, Checks::Running) => Tending::Working,
+            ([], Heard::Quiet, _) => Some(Restart::Resume),
+            ([_, ..], Heard::Quiet, Checks::Settled) => Some(Restart::Replace(self.running.clone())),
+            (_, Heard::Lately, _) | ([_, ..], Heard::Quiet, Checks::Running) => None,
         }
     }
 }
