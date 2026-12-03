@@ -20,7 +20,7 @@ use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
-use rerun::{Barring, Gate};
+use rerun::{Gate, Merging};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Running {
@@ -196,7 +196,7 @@ impl<'ground> Judging<'ground> {
         let specs = local.specs.map(|given| ground.resolved(&given));
         let queue = local.queue.map(|given| ground.resolved(&given));
         let from = ground.rendered(&checkout);
-        Gate::begun(Barring { pull, directory: checkout.inner().clone(), specs, queue, from })
+        Gate::begun(Merging { pull, directory: checkout.inner().clone(), specs, queue, from })
     }
 
     const REPOSITORY: &'static str = ".git";

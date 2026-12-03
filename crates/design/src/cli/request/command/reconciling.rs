@@ -1,14 +1,15 @@
 mod installing;
 mod state;
 
+use std::collections::BTreeSet;
 use std::convert::Infallible;
 
 use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
-    BranchUpdate, Closed, ClosedPulls, CommitSha, Compare, Compared, Found, MainHead, Mergeability, MutantsDispatch,
-    Open, OpenPulls, PullMerge, PullNumber, RecentRuns, RunCancel, Workflowed,
+    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, CommitSha, Compare, Compared, Found, MainHead, Mergeability,
+    MutantsDispatch, Open, OpenPulls, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Viewed, Workflowed,
 };
 use git_ports::{Branch, BranchDelete, Listing, WorktreeList, WorktreeRemove};
 use grammar::git::Worktree;
@@ -24,7 +25,7 @@ use super::emit::{Applied, Applying, Emitted as Emission, Patched};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{InstallStep, Kept, Local, Place, Queue};
+use crate::cli::request::{Barred, Given, InstallStep, Judgment, Kept, Local, Misses, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
 use state::{Carried, Emitted, Heads};
@@ -82,6 +83,8 @@ where
 {
     Done(K::Next),
     Comparing(Boxed<Comparing<K>>),
+    Viewing(Boxed<Viewing<K>>),
+    Reading(Boxed<Reading<K>>),
     Moving(Moving<K>),
     Dispatching(Dispatching<K>),
     Queuing(Boxed<Applying<Queuing<K>>>),
@@ -105,7 +108,7 @@ where
 {
     fn queued(self, applied: Applied) -> Judged<K> {
         let Queuing { reconciles, planned } = self;
-        reconciles.advanced(Emitted::queued(planned, applied))
+        Reconciles { missed: Vec::new(), ..reconciles }.advanced(Emitted::queued(planned, applied))
     }
 }
 
@@ -242,8 +245,9 @@ where
             ),
         };
         let heads = Heads::default();
+        let (unmade, missed) = (None, Vec::new());
         let reconciles =
-            Reconciles { checkout, queue, persistence, merges, installs, escalations, heads, unmade: None, then };
+            Reconciles { checkout, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
         Observing { pulls: OpenPulls { directory }, main, installed, closed: landed, worktrees, reconciles }
     }
 
@@ -268,7 +272,7 @@ where
         let Heads { main, installed, landed, checkouts } = self.heads.clone();
         let escalated = self.queue.raised();
         let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts };
-        let carried = |action: &Action| match (action, self.merges, &self.installs, &self.escalations) {
+        let carried = |action: &Action| match (action, &self.merges, &self.installs, &self.escalations) {
             (Action::Merge { .. }, Merges::Withheld, _, _)
             | (Action::Install(_) | Action::Remove { .. }, _, Installs::Withheld, _)
             | (Action::Escalate(_), _, _, Escalations::Withheld) => Carried::Withheld,
@@ -287,14 +291,34 @@ where
         };
         let emitted = |action: Action| Emitted { carried: carried(&action), action };
         let planned: Vec<Emitted> = observed.reconciled().into_iter().map(emitted).collect();
-        match self.persistence {
-            Persistence::DryRun => Judged::Done(self.ended(Ok(planned))),
-            Persistence::File => self.advanced(planned),
+        let merging = Emitted::merging(&planned);
+        match (&self.merges, merging.is_empty()) {
+            (Merges::Taken { specs: Some(specs) }, false) => {
+                let at = self.checkout.inner();
+                let views = merging.iter().map(|pull| PullFiles { pull: *pull, directory: at.clone() }).collect();
+                let checks = merging.iter().map(|pull| ChecksList { pull: *pull, directory: at.clone() }).collect();
+                let folder = specs.clone();
+                Judged::Viewing(Boxed::new(Viewing { views, checks, reconciles: self, planned, merging, folder }))
+            }
+            (Merges::Taken { .. } | Merges::Withheld, _) => self.advanced(planned),
         }
     }
 
+    fn judging(self, planned: Vec<Emitted>, barred: &[Barred], specs: &[Spec]) -> Judged<K> {
+        let judged: Vec<(PullNumber, Judgment)> = barred.iter().map(|bars| (bars.pull(), bars.judged(specs))).collect();
+        let refusing = judged.iter().filter(|(_pull, judgment)| matches!(judgment, Judgment::Refused(_)));
+        let refused: Vec<PullNumber> = refusing.map(|(pull, _judgment)| *pull).collect();
+        let fresh = judged.into_iter().filter_map(|(pull, judgment)| match judgment {
+            Judgment::Clear => None,
+            Judgment::Refused(missed) | Judgment::Signalled(missed) => Some(Misses { pull, missed }),
+        });
+        let missed = self.missed.iter().cloned().chain(fresh).collect();
+        Reconciles { missed, ..self }.advanced(Emitted::barred(planned, &refused))
+    }
+
     fn advanced(self, planned: Vec<Emitted>) -> Judged<K> {
-        let pending = planned.iter().filter(|emitted| emitted.carried == Carried::Planned);
+        let carrying = self.persistence == Persistence::File;
+        let pending = planned.iter().filter(|emitted| carrying && emitted.carried == Carried::Planned);
         let directory = self.checkout.inner().clone();
         let batches = pending.fold(Batches::default(), |batches, emitted| batches.with(&emitted.action, &directory));
         let Batches { cancels, updates, merges, dispatches, raised, built, removals, branches } = batches;
@@ -303,8 +327,9 @@ where
             Installs::Withheld => None,
         };
         let raising = match &self.escalations {
-            Escalations::Taken(ledger) => (!raised.is_empty())
-                .then(|| Patched { file: ledger.file.clone(), patch: Queue::raising(&raised, &ledger.from) }),
+            Escalations::Taken(ledger) => (carrying && !(raised.is_empty() && self.missed.is_empty())).then(|| {
+                Patched { file: ledger.file.clone(), patch: Queue::raising(&raised, &self.missed, &ledger.from) }
+            }),
             Escalations::Withheld => None,
         };
         if !(cancels.is_empty() && updates.is_empty() && merges.is_empty()) {
@@ -332,7 +357,9 @@ impl<'ground> Reconciling {
         persistence: Persistence,
         read: Result<Text, Refusal>,
     ) -> Located<Telling> {
-        Reconciling::located(ground, Local::heard(read), persistence, Merges::Taken, Telling(persistence))
+        let local = Local::heard(read);
+        let merges = Merges::Taken { specs: local.specs.as_ref().map(|folder| ground.resolved(folder)) };
+        Reconciling::located(ground, local, persistence, merges, Telling(persistence))
     }
 }
 
@@ -415,6 +442,44 @@ impl Reconciling {
         let held = open.iter().filter_map(|pull| reconciles.queue.holding(pull)).collect();
         let runs = listed.iter().filter_map(Reconciling::run).collect();
         reconciles.judged(pulls.collect(), runs, held)
+    }
+
+    #[asks(views: Vec<PullFiles>, checks: Vec<ChecksList>)]
+    pub fn viewing<K: Edge<Result<Reconciled, Failure>>>(
+        reconciles: Reconciles<K>,
+        planned: Vec<Emitted>,
+        merging: &[PullNumber],
+        folder: &Place,
+        viewed: Vec<Result<Viewed, Unanswered<JsonFailure>>>,
+        listed: Vec<Result<Vec<Check>, Unanswered<JsonFailure>>>,
+    ) -> Judged<K>
+    where
+        K::Next: Driven,
+    {
+        let answered = merging.iter().zip(viewed.into_iter().zip(listed));
+        let (barred, unread) =
+            answered.fold((Vec::new(), Vec::new()), |(barred, unread), (pull, answers)| match answers {
+                (Ok(view), Ok(checks)) => (Batches::added(barred, Barred::new(*pull, view, &checks)), unread),
+                (Err(_unviewed), _) => (barred, Batches::added(unread, *pull)),
+                (_, Err(_unlisted)) => (barred, Batches::added(unread, *pull)),
+            });
+        let files: BTreeSet<Given> = barred.iter().flat_map(Barred::files).collect();
+        let specs = files.iter().map(|file| Read(folder.joined(file).file())).collect();
+        let held = Emitted::barred(planned, &unread);
+        Judged::Reading(Boxed::new(Reading { specs, reconciles, planned: held, barred }))
+    }
+
+    #[asks(specs: Vec<Read>)]
+    pub fn reading<K: Edge<Result<Reconciled, Failure>>>(
+        reconciles: Reconciles<K>,
+        planned: Vec<Emitted>,
+        barred: &[Barred],
+        read: Vec<Result<Text, Refusal>>,
+    ) -> Judged<K>
+    where
+        K::Next: Driven,
+    {
+        reconciles.judging(planned, barred, &Barred::specs(read))
     }
 
     #[asks(cancels: Vec<RunCancel>, updates: Vec<BranchUpdate>, merges: Vec<PullMerge>)]

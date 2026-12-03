@@ -11,6 +11,7 @@ use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use reconcile::Raised;
 use toml_ports::Toml;
 
+use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
@@ -221,11 +222,14 @@ impl Queue {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
-    pub fn raising(raised: &[Raised], from: &Given) -> QueuePatch {
+    pub fn raising(raised: &[Raised], missed: &[Misses], from: &Given) -> QueuePatch {
         let escalated = raised.iter().fold(Queue::default(), |queue, fresh| {
             queue.escalated(Some(Target::Pull(fresh.pull)), Cause::from(fresh.cause), from)
         });
-        Queue::between(&Queue::default(), &escalated)
+        let barred = missed.iter().fold(escalated, |queue, misses| {
+            queue.escalated(Some(Target::Pull(misses.pull)), Cause::Missed(misses.missed.clone()), from)
+        });
+        Queue::between(&Queue::default(), &barred)
     }
 
     pub fn raised(&self) -> Vec<PullNumber> {

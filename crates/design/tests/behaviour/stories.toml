@@ -1408,6 +1408,55 @@ ruling = { asked = "4c371128", ruled = "f6484f7e" }
 ]
 
 [[story]]
+name = 'a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers'
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Read = '' },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE","body":"spec: bars#D1"},
+{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":"spec: bars#D2"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [
+    { Succeeded = '{"headRefOid":"1111111111111111111111111111111111111111","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":1,"deletions":4}]}' },
+    { Succeeded = '{"headRefOid":"2222222222222222222222222222222222222222","body":"spec: bars#D2\n","files":[{"path":"crates/a/src/lib.rs","additions":30,"deletions":4}]}' },
+    { Succeeded = '[{"name":"lint","bucket":"fail","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
+    { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/2/job/3"}]' },
+  ] },
+  { All = [{ Read = '''
+project = "bars"
+about = "Bars judged at merge."
+
+[[detail]]
+id = 1
+title = "A linted thesis"
+status = "open"
+thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }] }
+
+[[detail]]
+id = 2
+title = "A measured thesis"
+status = "open"
+thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }] }
+''' }] },
+  { All = [{ Succeeded = '' }] },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
 name = 'a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused'
 
 [[story.step]]

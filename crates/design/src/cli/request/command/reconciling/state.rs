@@ -9,11 +9,11 @@ use reconcile::{Action, Checkout, Kind, Landed, Raised};
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
 use crate::cli::failure::Failure;
-use crate::cli::request::{BranchName, Cause, Complaint, Encoded, Given, InstallStep, Place, Queue, Sha};
+use crate::cli::request::{BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Place, Queue, Sha};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Merges {
-    Taken,
+    Taken { specs: Option<Place> },
     Withheld,
 }
 
@@ -59,6 +59,7 @@ pub struct Reconciles<K> {
     pub escalations: Escalations,
     pub heads: Heads,
     pub unmade: Option<Unmade>,
+    pub missed: Vec<Misses>,
     pub then: K,
 }
 
@@ -110,6 +111,7 @@ pub enum Carried {
     Done,
     Refused,
     Withheld,
+    Barred,
 }
 
 impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
@@ -162,7 +164,7 @@ impl Reconciled {
                 match emitted.carried {
                     Carried::Done => Some(Followed::Updated(pull)),
                     Carried::Refused => Some(Followed::Behind(pull)),
-                    Carried::Planned | Carried::Withheld => None,
+                    Carried::Planned | Carried::Withheld | Carried::Barred => None,
                 }
             })
             .collect()
@@ -196,6 +198,36 @@ impl Emitted {
             Err(_unqueued) => Carried::Refused,
         };
         Emitted::settled(planned, Kind::Escalate, carried)
+    }
+
+    pub(super) fn merging(planned: &[Emitted]) -> Vec<PullNumber> {
+        let pending = planned.iter().filter(|emitted| emitted.carried == Carried::Planned);
+        pending
+            .filter_map(|emitted| match emitted.action {
+                Action::Merge { pull, .. } => Some(pull),
+                Action::Dispatch { .. }
+                | Action::Cancel(_)
+                | Action::Update(_)
+                | Action::Escalate(_)
+                | Action::Install(_)
+                | Action::Remove { .. } => None,
+            })
+            .collect()
+    }
+
+    pub(super) fn barred(planned: Vec<Emitted>, barred: &[PullNumber]) -> Vec<Emitted> {
+        let held = |emitted: &Emitted| match emitted.action {
+            Action::Merge { pull, .. } => emitted.carried == Carried::Planned && barred.contains(&pull),
+            Action::Dispatch { .. }
+            | Action::Cancel(_)
+            | Action::Update(_)
+            | Action::Escalate(_)
+            | Action::Install(_)
+            | Action::Remove { .. } => false,
+        };
+        let marked =
+            |emitted: Emitted| if held(&emitted) { Emitted { carried: Carried::Barred, ..emitted } } else { emitted };
+        planned.into_iter().map(marked).collect()
     }
 
     fn settled(planned: Vec<Emitted>, kind: Kind, carried: Carried) -> Vec<Emitted> {

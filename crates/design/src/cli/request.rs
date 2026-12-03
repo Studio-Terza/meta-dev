@@ -1,3 +1,4 @@
+mod bars;
 mod cited;
 mod command;
 mod ground;
@@ -14,6 +15,7 @@ mod words;
 use console_ports::{Argument, Variables};
 
 use super::failure::Failure;
+pub(crate) use bars::{Barred, Judgment, Misses};
 use command::Command;
 pub use ground::Ground;
 pub use local::Local;
