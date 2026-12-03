@@ -1413,9 +1413,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## pull requests that cannot be listed still let worktrees and rulings close
+## pull requests that cannot be listed still let worktrees and rulings close, while two questions raised from one departed directory are each kept under its own detail
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"pull\":43,\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"pull\":43,\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"architecture\",\"detail\":1}}},\"from\":\"placed/gone\"},\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"graph\",\"detail\":7}}},\"from\":\"placed/gone\"},\"title\":null}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1448,6 +1448,24 @@ stat placed/gone
 file placed/queue.toml:
 [[item]]
 pull = 43
+
+[[item]]
+
+[item.escalation]
+from = "placed/gone"
+
+[item.escalation.cause.blocker.question]
+project = "architecture"
+detail = 1
+
+[[item]]
+
+[item.escalation]
+from = "placed/gone"
+
+[item.escalation.cause.blocker.question]
+project = "graph"
+detail = 7
 
 unlock placed/queue.toml
 

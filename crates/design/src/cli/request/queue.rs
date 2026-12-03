@@ -53,6 +53,7 @@ pub(crate) struct Watched(PullNumber);
 #[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Scope {
     Target(Target),
+    Question(Detail),
     Directory(WorkDirectory),
 }
 
@@ -237,7 +238,7 @@ impl Queue {
             .keys()
             .filter_map(|scope| match scope {
                 Scope::Target(Target::Pull(pull)) => Some(*pull),
-                Scope::Target(Target::Branch(_)) | Scope::Directory(_) => None,
+                Scope::Target(Target::Branch(_)) | Scope::Question(_) | Scope::Directory(_) => None,
             })
             .collect()
     }
@@ -411,7 +412,7 @@ impl Scope {
     fn directory(&self) -> Option<&WorkDirectory> {
         match self {
             Scope::Directory(path) => Some(path),
-            Scope::Target(_) => None,
+            Scope::Target(_) | Scope::Question(_) => None,
         }
     }
 }
@@ -445,7 +446,21 @@ impl From<&Watched> for PullNumber {
 
 impl From<&Escalated> for Scope {
     fn from(escalated: &Escalated) -> Scope {
-        escalated.at.clone().map_or_else(|| Scope::Directory(escalated.from.clone()), Scope::Target)
+        match (&escalated.at, &escalated.cause) {
+            (Some(target), _) => Scope::Target(target.clone()),
+            (None, Cause::Blocker(Blocker::Question(detail))) => Scope::Question(detail.clone()),
+            (
+                None,
+                Cause::Blocked
+                | Cause::Blocker(Blocker::Design(_) | Blocker::Infrastructure)
+                | Cause::Unread(_)
+                | Cause::Repeated(_)
+                | Cause::Rerun(_)
+                | Cause::Cancelled(_)
+                | Cause::Conflicting
+                | Cause::Missed(_),
+            ) => Scope::Directory(escalated.from.clone()),
+        }
     }
 }
 

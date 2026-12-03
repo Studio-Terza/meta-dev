@@ -1373,7 +1373,7 @@ spec = { project = "Tools Retirement", detail = 1 }
 ]
 
 [[story]]
-name = 'pull requests that cannot be listed still let worktrees and rulings close'
+name = 'pull requests that cannot be listed still let worktrees and rulings close, while two questions raised from one departed directory are each kept under its own detail'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -1401,6 +1401,12 @@ worktree = { path = "placed/gone", held = "dirty", merged = 40 }
 
 [[item]]
 ruling = { asked = "4c371128", ruled = "f6484f7e" }
+
+[[item]]
+escalation = { cause = { blocker = { question = { project = "graph", detail = 7 } } }, from = "placed/gone" }
+
+[[item]]
+escalation = { cause = { blocker = { question = { project = "architecture", detail = 1 } } }, from = "placed/gone" }
 ''' }] },
   { Failed = '' },
   { All = [{ Kind = 'missing' }] },
