@@ -25,7 +25,7 @@ pub struct Merging {
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
-enum Mergeability {
+pub enum Mergeability {
     #[serde(rename = "MERGEABLE")]
     Clean,
     Conflicting,
@@ -86,6 +86,49 @@ pub struct Open {
     head: CommitSha,
     #[serde(rename = "headRefName")]
     branch: Branch,
+    mergeable: Mergeability,
+    #[serde(default)]
+    body: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Workflowed {
+    #[serde(rename = "databaseId")]
+    id: NonZeroU64,
+    #[serde(rename = "headBranch")]
+    branch: HeadName,
+    #[serde(rename = "headSha")]
+    head: CommitSha,
+    #[serde(rename = "workflowName")]
+    workflow: Workflow,
+    attempt: NonZeroU32,
+    status: Progress,
+    conclusion: Conclusion,
+}
+
+#[derive(serde::Deserialize, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Workflow {
+    Ci,
+    Mutants,
+    #[serde(other)]
+    Other,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Progress {
+    Completed,
+    #[serde(other)]
+    Unfinished,
+}
+
+#[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunStatus {
+    Active,
+    Passed,
+    Failed,
+    Cancelled,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -317,6 +360,61 @@ impl Open {
     #[must_use]
     pub fn branch(&self) -> &Branch {
         &self.branch
+    }
+
+    #[must_use]
+    pub fn mergeable(&self) -> Mergeability {
+        self.mergeable
+    }
+
+    #[must_use]
+    pub fn summary(&self) -> Option<String> {
+        Lines::from(self.body.as_str()).into_iter().next()
+    }
+}
+
+impl Workflowed {
+    #[must_use]
+    pub fn id(&self) -> NonZeroU64 {
+        self.id
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> &HeadName {
+        &self.branch
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+
+    #[must_use]
+    pub fn workflow(&self) -> Workflow {
+        self.workflow
+    }
+
+    #[must_use]
+    pub fn attempt(&self) -> NonZeroU32 {
+        self.attempt
+    }
+
+    #[must_use]
+    pub fn status(&self) -> RunStatus {
+        match (self.status, self.conclusion) {
+            (Progress::Unfinished, _) => RunStatus::Active,
+            (Progress::Completed, Conclusion::Success) => RunStatus::Passed,
+            (Progress::Completed, Conclusion::Cancelled) => RunStatus::Cancelled,
+            (
+                Progress::Completed,
+                Conclusion::Failure
+                | Conclusion::TimedOut
+                | Conclusion::StartupFailure
+                | Conclusion::Skipped
+                | Conclusion::Neutral
+                | Conclusion::Unfinished,
+            ) => RunStatus::Failed,
+        }
     }
 }
 

@@ -27,5 +27,6 @@ invariants::ignored! {
         Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; its agent's DONE still sends it to merge main",
         Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",
         Unrespelled =>"a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
+        Unbranched => "a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
     }
 }

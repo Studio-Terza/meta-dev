@@ -1,5 +1,6 @@
 mod hook;
 mod ingest;
+mod reconciling;
 mod wait;
 
 use console_ports::{Argument, Environment, Heard};
@@ -17,6 +18,7 @@ use crate::{HookEvent, Outcome};
 use hook::Hooked;
 pub use ingest::Ingest;
 use ingest::Told;
+use reconciling::Reconciling;
 use wait::Waiting;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +26,7 @@ pub enum Command {
     Ingest(Persistence),
     Hook(Hooked),
     Wait(Waiting),
+    Reconcile,
 }
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +37,8 @@ enum Word {
     Hook,
     #[strum(serialize = "wait")]
     Wait,
+    #[strum(serialize = "reconcile")]
+    Reconcile,
     #[strum(serialize = "--dry-run")]
     DryRun,
     #[strum(serialize = "--install")]
@@ -51,6 +56,7 @@ impl Command {
             ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
+            ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
@@ -66,7 +72,7 @@ impl Command {
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Install) | Command::Wait(_) => Ok(None),
+            Command::Ingest(_) | Command::Hook(Hooked::Install) | Command::Wait(_) | Command::Reconcile => Ok(None),
         }
     }
 
@@ -80,6 +86,7 @@ impl Command {
             Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
+            Command::Reconcile => Reconciling::planned(ground, tape),
         }
     }
 }

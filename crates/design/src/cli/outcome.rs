@@ -12,4 +12,5 @@ pub enum Outcome {
     Installed,
     Respelled,
     Waited,
+    Reconciled,
 }

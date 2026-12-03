@@ -6,6 +6,7 @@ use machine::Request;
 
 use crate::answers::{
     Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
+    Workflowed,
 };
 use crate::names::{CommitSha, PullNumber};
 
@@ -109,11 +110,28 @@ pub struct RemoteHead {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
-    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid,headRefName"),
+    words(
+        "pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json",
+        "number,headRefOid,headRefName,mergeable,body",
+    ),
     timeout = Gh::QUICK,
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words(
+        "run", "list", "--limit", "200", "--json",
+        "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion",
+    ),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Workflowed>),
+)]
+pub struct RecentRuns {
     pub directory: Location,
 }
 

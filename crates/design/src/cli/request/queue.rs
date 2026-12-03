@@ -3,7 +3,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{CheckName, Listed, PullNumber, PullState};
+use gh_ports::{CheckName, Listed, Open, PullNumber, PullState};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery, Heading, Spec};
 use grammar::spec_line::SpecLine;
@@ -303,6 +303,16 @@ impl Queue {
             ruled: queue.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
         };
         closing.closed(queue)
+    }
+
+    pub fn holding(&self, open: &Open) -> Option<PullNumber> {
+        let summary = open.summary();
+        let line = summary.as_deref().and_then(SpecLine::read)?;
+        let asked = |detail: Detail| {
+            let question = Cause::Blocker(Blocker::Question(detail));
+            self.escalations.values().any(|escalated| escalated.cause == question)
+        };
+        line.cited().iter().copied().map(Detail::from).any(asked).then_some(open.number())
     }
 
     #[must_use]

@@ -1,0 +1,343 @@
+use std::num::{NonZeroU32, NonZeroU64};
+use std::process::ExitCode;
+
+use gh_ports::{CommitSha, PullNumber, RunStatus as Status, Workflow};
+use git_ports::Branch;
+use proptest::prelude::*;
+use proptest::sample::select;
+use proptest::test_runner::{Config, RngSeed};
+use reconcile::{Action, Attempt, Cause, Mergeable, Observed, Pull, Raised, Run, RunId};
+use strum::VariantArray;
+use test_failure::{Failed, Passed};
+
+#[derive(VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+enum Lane {
+    One,
+    Two,
+}
+
+#[derive(VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+enum Head {
+    Old,
+    New,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Opening {
+    head: Head,
+    merge: Mergeable,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Ran {
+    lane: Lane,
+    head: Head,
+    workflow: Workflow,
+    attempt: Attempt,
+    status: Status,
+}
+
+#[derive(Debug)]
+struct Lanes<T> {
+    one: T,
+    two: T,
+}
+
+#[derive(Debug)]
+struct Fixtures {
+    heads: [CommitSha; 3],
+    main: CommitSha,
+    moved: CommitSha,
+    updated: Lanes<CommitSha>,
+    merged: Lanes<CommitSha>,
+    branches: Lanes<Branch>,
+}
+
+impl<T> Lanes<T> {
+    fn at(&self, lane: Lane) -> &T {
+        match lane {
+            Lane::One => &self.one,
+            Lane::Two => &self.two,
+        }
+    }
+}
+
+impl Lane {
+    fn number(self) -> PullNumber {
+        PullNumber::new(match self {
+            Lane::One => NonZeroU32::MIN,
+            Lane::Two => NonZeroU32::MIN.saturating_add(1),
+        })
+    }
+
+    fn of(pull: PullNumber) -> Option<Lane> {
+        Lane::VARIANTS.iter().copied().find(|lane| lane.number() == pull)
+    }
+}
+
+impl Ran {
+    fn first(head: Head, workflow: Workflow, status: Status) -> Ran {
+        Ran { lane: Lane::One, head, workflow, attempt: Attempt::new(NonZeroU32::MIN), status }
+    }
+
+    fn rerun(self) -> Ran {
+        Ran { attempt: Attempt::new(NonZeroU32::MIN.saturating_add(1)), ..self }
+    }
+}
+
+impl Fixtures {
+    fn new() -> Result<Fixtures, Failed> {
+        let sha = |spelled: String| -> Result<CommitSha, Failed> { Ok(spelled.parse::<CommitSha>()?) };
+        let marked = |mark: char| -> Result<Lanes<CommitSha>, Failed> {
+            Ok(Lanes { one: sha(format!("{mark}{:039x}", 1_u8))?, two: sha(format!("{mark}{:039x}", 2_u8))? })
+        };
+        let branch = |named: &str| Branch::try_from(named.to_owned());
+        Ok(Fixtures {
+            heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
+            main: sha(format!("a{:039x}", 1_u8))?,
+            moved: sha(format!("a{:039x}", 2_u8))?,
+            updated: marked('b')?,
+            merged: marked('c')?,
+            branches: Lanes { one: branch("graph/one")?, two: branch("graph/two")? },
+        })
+    }
+
+    fn head(&self, head: Head) -> CommitSha {
+        let [old, new, other] = self.heads;
+        match head {
+            Head::Old => old,
+            Head::New => new,
+            Head::Other => other,
+        }
+    }
+
+    fn pull(&self, lane: Lane, opening: Opening) -> Pull {
+        let branch = self.branches.at(lane).clone();
+        Pull { number: lane.number(), branch, head: self.head(opening.head), merge: opening.merge }
+    }
+
+    fn observed(&self, openings: &[Opening], ran: &[Ran]) -> Observed {
+        let pulls = Lane::VARIANTS.iter().zip(openings).map(|(lane, opening)| self.pull(*lane, *opening));
+        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
+        let runs = ids.zip(ran).map(|(id, seeded)| Run {
+            id,
+            branch: self.branches.at(seeded.lane).clone(),
+            head: self.head(seeded.head),
+            workflow: seeded.workflow,
+            attempt: seeded.attempt,
+            status: seeded.status,
+        });
+        Observed {
+            pulls: pulls.collect(),
+            runs: runs.collect(),
+            raised: Vec::new(),
+            held: Vec::new(),
+            main: Some(self.main),
+            installed: Some(self.main),
+        }
+    }
+
+    fn applied(&self, mut observed: Observed, actions: &[Action]) -> Observed {
+        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
+        let mut fresh = ids.skip(observed.runs.len());
+        for action in actions {
+            match action {
+                Action::Dispatch { pull, branch } => {
+                    let next = fresh.next();
+                    let tip = observed.pulls.iter().find(|open| open.number == *pull).map(|open| open.head);
+                    let started = next.zip(tip).map(|(id, head)| Run {
+                        id,
+                        branch: branch.clone(),
+                        head,
+                        workflow: Workflow::Mutants,
+                        attempt: Attempt::new(NonZeroU32::MIN),
+                        status: Status::Active,
+                    });
+                    observed.runs.extend(started);
+                }
+                Action::Cancel(cancelled) => {
+                    let found = observed.runs.iter_mut().filter(|run| run.id == *cancelled);
+                    found.for_each(|run| run.status = Status::Cancelled);
+                }
+                Action::Update(updated) => {
+                    let head = Lane::of(*updated).map(|lane| *self.updated.at(lane));
+                    let found = observed.pulls.iter_mut().filter(|open| open.number == *updated);
+                    found.zip(head).for_each(|(open, moved)| {
+                        *open = Pull { head: moved, merge: Mergeable::Clean, ..open.clone() };
+                    });
+                }
+                Action::Merge { pull: landed, .. } => {
+                    observed.pulls.retain(|open| open.number != *landed);
+                    observed.main = Lane::of(*landed).map(|lane| *self.merged.at(lane)).or(observed.main);
+                }
+                Action::Escalate(raised) => observed.raised.push(raised.clone()),
+                Action::Install(head) => observed.installed = Some(*head),
+            }
+        }
+        observed
+    }
+
+    fn reconciled(&self, merge: Mergeable, ran: &[Ran]) -> Vec<Action> {
+        self.observed(&[Opening { head: Head::New, merge }], ran).reconciled()
+    }
+
+    fn raised(&self, cause: Cause) -> Raised {
+        Raised { pull: Lane::One.number(), head: self.head(Head::New), cause }
+    }
+
+    fn dispatch(&self) -> Action {
+        Action::Dispatch { pull: Lane::One.number(), branch: self.branches.one.clone() }
+    }
+}
+
+impl Ran {
+    fn any() -> impl Strategy<Value = Ran> {
+        let attempts = [NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Attempt::new);
+        (
+            select(Lane::VARIANTS),
+            select(Head::VARIANTS),
+            select(Workflow::VARIANTS),
+            select(attempts.to_vec()),
+            select(Status::VARIANTS),
+        )
+            .prop_map(|(lane, head, workflow, attempt, status)| Ran { lane, head, workflow, attempt, status })
+    }
+}
+
+impl Opening {
+    fn any() -> impl Strategy<Value = Opening> {
+        (select(Head::VARIANTS), select(Mergeable::VARIANTS)).prop_map(|(head, merge)| Opening { head, merge })
+    }
+}
+
+proptest! {
+    #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
+    #[test]
+    fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them(
+        openings in proptest::collection::vec(Opening::any(), 0..=2),
+        runs in proptest::collection::vec(Ran::any(), 0..8),
+        current in any::<bool>(),
+    ) {
+        let fixtures = Fixtures::new().map_err(|failed| TestCaseError::fail(format!("{failed:?}")))?;
+        let seen = fixtures.observed(&openings, &runs);
+        let observed = Observed { installed: Some(if current { fixtures.main } else { fixtures.moved }), ..seen };
+        let first = observed.reconciled();
+        let again = fixtures.applied(observed, &first).reconciled();
+        prop_assert!(first.iter().all(|action| !again.contains(action)), "{first:?} then {again:?}");
+    }
+}
+
+#[test]
+fn a_head_made_by_update_branch_gets_a_mutants_run_though_an_older_head_had_one() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::Old, Workflow::Mutants, Status::Passed), Ran::first(Head::New, Workflow::Ci, Status::Active)];
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &vec![fixtures.dispatch()])
+}
+
+#[test]
+fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::Old, Workflow::Mutants, Status::Active), Ran::first(Head::New, Workflow::Ci, Status::Active)];
+    let cancel = Action::Cancel(RunId::new(NonZeroU64::MIN));
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &vec![cancel, fixtures.dispatch()])
+}
+
+#[test]
+fn a_mutants_run_already_on_the_head_is_never_started_twice() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::New, Workflow::Mutants, Status::Active), Ran::first(Head::New, Workflow::Ci, Status::Passed)];
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Vec::new())
+}
+
+#[test]
+fn green_on_an_older_head_merges_nothing_whatever_was_reported_done() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs = [
+        Ran::first(Head::Old, Workflow::Mutants, Status::Passed),
+        Ran::first(Head::Old, Workflow::Ci, Status::Passed),
+        Ran::first(Head::New, Workflow::Ci, Status::Active),
+        Ran::first(Head::New, Workflow::Mutants, Status::Active),
+    ];
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Vec::new())
+}
+
+#[test]
+fn a_failure_on_an_older_head_is_not_judged_against_the_current_one() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs = [
+        Ran::first(Head::Old, Workflow::Ci, Status::Failed),
+        Ran::first(Head::New, Workflow::Ci, Status::Active),
+        Ran::first(Head::New, Workflow::Mutants, Status::Active),
+    ];
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Vec::new())
+}
+
+#[test]
+fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs = [
+        Ran::first(Head::New, Workflow::Ci, Status::Passed).rerun(),
+        Ran::first(Head::New, Workflow::Mutants, Status::Passed),
+    ];
+    let raised = fixtures.raised(Cause::Rerun(Workflow::Ci));
+    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &vec![Action::Escalate(raised)])
+}
+
+#[test]
+fn a_failure_already_escalated_on_this_head_is_not_raised_again() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::New, Workflow::Ci, Status::Failed), Ran::first(Head::New, Workflow::Mutants, Status::Active)];
+    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
+    let raised = fixtures.raised(Cause::Failed(Workflow::Ci));
+    let seen = Observed { raised: vec![raised.clone()], ..observed.clone() };
+    Passed::equal(&[observed.reconciled(), seen.reconciled()], &[vec![Action::Escalate(raised)], Vec::new()])
+}
+
+#[test]
+fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
+    let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
+    let expected = vec![
+        vec![Action::Merge { pull: Lane::One.number(), head: fixtures.head(Head::New) }],
+        vec![Action::Update(Lane::One.number())],
+        vec![Action::Escalate(fixtures.raised(Cause::Conflicting))],
+    ];
+    Passed::equal(&landed, &expected)
+}
+
+#[test]
+fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs =
+        [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
+    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
+    let held = Observed { held: vec![Lane::One.number()], ..observed };
+    Passed::equal(&held.reconciled(), &Vec::new())
+}
+
+#[test]
+fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let runs = [Ran::first(Head::New, Workflow::Ci, Status::Failed)];
+    Passed::equal(&fixtures.reconciled(Mergeable::Behind, &runs), &vec![Action::Update(Lane::One.number())])
+}
+
+#[test]
+fn main_ahead_of_the_installed_binary_installs_it_and_an_unknown_side_installs_nothing() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let observed = fixtures.observed(&[], &[]);
+    let stale = Observed { installed: Some(fixtures.moved), ..observed.clone() };
+    let unrecorded = Observed { installed: None, ..observed.clone() };
+    let unseen = Observed { main: None, ..stale.clone() };
+    Passed::equal(
+        &[observed.reconciled(), stale.reconciled(), unrecorded.reconciled(), unseen.reconciled()],
+        &[Vec::new(), vec![Action::Install(fixtures.main)], Vec::new(), Vec::new()],
+    )
+}
