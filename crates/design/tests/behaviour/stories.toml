@@ -181,7 +181,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output'] }, 'Missing'] },
-  { All = [{ Aged = { born = 0, touched = 0 } }] },
   { All = [{ Tailed = { born = 0, text = '''
 building
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
@@ -206,7 +205,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b2.output'] }, 'Missing'] },
-  { All = [{ Aged = { born = 0, touched = 0 } }] },
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
@@ -231,7 +229,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b8klq98et.output'] }, 'Missing'] },
-  { All = [{ Aged = { born = 45, touched = 1 } }] },
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
 ''', touched = 1 } }, { Rows = [] }, 'Written'] },
@@ -256,7 +253,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
-  { All = [{ Aged = { born = 45, touched = 20 } }] },
   { All = [{ Tailed = { born = 45, text = '''
 building
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
@@ -282,7 +278,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-busy.jsonl'] }] },
-  { All = [{ Aged = { born = 19, touched = 19 } }] },
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
@@ -307,7 +302,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl'] }] },
-  { All = [{ Aged = { born = 19, touched = 19 } }] },
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
@@ -333,7 +327,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output', '/h/tmp/-h-work/s/tasks/b2.log', '/h/tmp/-h-work/s/tasks/b3.output'] }, { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-done.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-done.meta.json'] }] },
-  { All = [{ Aged = { born = 0, touched = 0 } }, { Aged = { born = 0, touched = 0 } }, { Aged = { born = 20, touched = 20 } }] },
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 [exited with code 0]
@@ -369,7 +362,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
-  { All = [{ Aged = { born = 20, touched = 20 } }, { Aged = { born = 20, touched = 20 } }, { Aged = { born = 20, touched = 20 } }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"user"}
 {"type":"api-request"}
@@ -395,7 +387,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
-  { All = [{ Aged = { born = 20, touched = 20 } }, { Aged = { born = 20, touched = 20 } }, { Aged = { born = 20, touched = 20 } }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"user"}
 {"type":"api-request"}
@@ -429,7 +420,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-blocked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-checked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-erred.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-gone.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-let.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-sequenced.jsonl'] }] },
-  { All = [{ Aged = { born = 20, touched = 20 } }, { Aged = { born = 59, touched = 59 } }, { Aged = { born = 20, touched = 20 } }, { Aged = { born = 60, touched = 60 } }, { Aged = { born = 20, touched = 20 } }, { Aged = { born = 20, touched = 20 } }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
@@ -441,7 +431,7 @@ checkout = "work/main"
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"hook_non_blocking_error","hookEvent":"SubagentStop","hookName":"SubagentStop","exitCode":1}}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { born = 60, text = '', touched = 60 } }, { Tailed = { born = 20, text = '''
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"prompt_snapshot","tools":[]}}

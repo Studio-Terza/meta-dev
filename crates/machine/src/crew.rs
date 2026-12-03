@@ -7,7 +7,7 @@ use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
 use store_ports::{Store, Value};
-use timer_ports::{Clock, Wall};
+use timer_ports::{Clock, Elapsed, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
@@ -63,18 +63,22 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
             Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
-            Asked::Tailed(file, length) => Answered::Tailed(
-                self.files
-                    .tail(file.inner(), length.into_inner())
-                    .map_err(Refusal::from)
-                    .map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }),
-            ),
-            Asked::Aged(file) => Answered::Aged(
-                self.files
-                    .tail(file.inner(), 0)
-                    .map_err(Refusal::from)
-                    .map(|Trailing { stamps, .. }| self.aged(stamps)),
-            ),
+            Asked::Tailed(file, length, bound) => {
+                let tailed = |last: u64| {
+                    self.files
+                        .tail(file.inner(), last)
+                        .map_err(Refusal::from)
+                        .map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) })
+                };
+                let fresh = |stamped: &Tailed| stamped.aged.since(Stamp::Touched) < Elapsed::from(*bound);
+                Answered::Tailed(
+                    tailed(0).and_then(
+                        |stamped| {
+                            if fresh(&stamped) { tailed(length.into_inner()) } else { Ok(stamped) }
+                        },
+                    ),
+                )
+            }
             Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
             Asked::Listed(file) => {
                 let listed = self.files.entries(file.inner()).map_err(Refusal::from);
