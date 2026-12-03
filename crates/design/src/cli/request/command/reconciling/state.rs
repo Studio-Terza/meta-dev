@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, iter};
 
 use console_ports::Shown;
 use dispatch_ports::Ran;
@@ -178,34 +178,27 @@ impl Emitted {
     }
 
     fn settled(planned: Vec<Emitted>, kind: Kind, carried: Carried) -> Vec<Emitted> {
-        let asked = |emitted: &Emitted| emitted.carried == Carried::Planned && Kind::from(&emitted.action) == kind;
-        planned
-            .into_iter()
-            .map(|emitted| if asked(&emitted) { Emitted { carried, ..emitted } } else { emitted })
-            .collect()
+        Emitted::marked(planned, kind, iter::repeat(carried))
     }
 
     pub(super) fn carried(planned: Vec<Emitted>, kind: Kind, heard: Vec<Option<Ran>>) -> Vec<Emitted> {
-        let succeeded: Vec<bool> =
-            heard.into_iter().map(|answer| answer.as_ref().and_then(Ran::succeeded).is_some()).collect();
-        let asked = |emitted: &Emitted| emitted.carried == Carried::Planned && Kind::from(&emitted.action) == kind;
-        let ranks = planned.iter().scan(0, |seen, emitted| {
-            let rank = *seen;
-            *seen += usize::from(asked(emitted));
-            Some(rank)
+        let answers = heard.into_iter().map(|answer| match answer.as_ref().and_then(Ran::succeeded) {
+            Some(_printed) => Carried::Done,
+            None => Carried::Refused,
         });
-        let ranked: Vec<usize> = ranks.collect();
-        planned
-            .into_iter()
-            .zip(ranked)
-            .map(|(emitted, rank)| match emitted.carried {
-                Carried::Planned if asked(&emitted) => {
-                    let done = succeeded.get(rank) == Some(&true);
-                    Emitted { carried: if done { Carried::Done } else { Carried::Refused }, ..emitted }
-                }
-                Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld => emitted,
+        Emitted::marked(planned, kind, answers)
+    }
+
+    fn marked(planned: Vec<Emitted>, kind: Kind, answers: impl Iterator<Item = Carried>) -> Vec<Emitted> {
+        let asked = |emitted: &Emitted| emitted.carried == Carried::Planned && Kind::from(&emitted.action) == kind;
+        let marked = planned.into_iter().scan(answers, |pending, emitted| {
+            let answered = asked(&emitted).then(|| pending.next().unwrap_or(Carried::Refused));
+            Some(match answered {
+                Some(carried) => Emitted { carried, ..emitted },
+                None => emitted,
             })
-            .collect()
+        });
+        marked.collect()
     }
 }
 
