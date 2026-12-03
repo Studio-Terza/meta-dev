@@ -139,7 +139,7 @@ impl Run {
                 let run = if joined { self } else { self.ended() };
                 Run {
                     line: run.line.or(Some(word.line())),
-                    segments: run.segments.into_iter().chain([word.to_string()]).collect(),
+                    segments: run.segments.into_iter().chain([word.text()]).collect(),
                     colons: 0,
                     found: run.found,
                 }

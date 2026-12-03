@@ -1,3 +1,5 @@
+mod bars;
+mod cited;
 mod command;
 mod ground;
 pub(crate) mod ignored;
@@ -6,12 +8,14 @@ mod persistence;
 mod place;
 mod projects;
 mod queue;
+mod spec;
 mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
 
 use super::failure::Failure;
+pub(crate) use bars::{Barred, Judgment, Misses};
 use command::Command;
 pub use ground::Ground;
 pub use local::Local;
@@ -22,8 +26,9 @@ pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
-pub use typed::{Typed, Unread};
-pub use words::{Line, ShellLine};
+pub(crate) use spec::{Missed, Spec};
+pub use typed::Typed;
+pub use words::{Encoded, Job, Line, Reason, Sha, ShellLine};
 
 #[derive(Debug)]
 pub struct Request {

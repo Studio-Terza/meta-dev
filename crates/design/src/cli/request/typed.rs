@@ -1,12 +1,13 @@
 use file_ports::Text;
-use grammar::detail::{Spec, Unheaded};
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
 use super::local::Local;
 use super::queue::Queue;
+use super::spec::Spec;
 
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Typed {
     #[strum(serialize = "the workspace local.toml")]
     Local,
@@ -22,8 +23,6 @@ pub enum Unread {
     Unreadable(#[source] Refusal),
     #[error(transparent)]
     Toml(TomlFailure),
-    #[error(transparent)]
-    Spec(Unheaded),
 }
 
 impl Typed {
@@ -32,7 +31,7 @@ impl Typed {
         match self {
             Typed::Local => Local::read(&text).map(|_local| self).map_err(Unread::Toml),
             Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| self).map_err(Unread::Toml),
-            Typed::Spec => Spec::read(text.read()).map(|_spec| self).map_err(Unread::Spec),
+            Typed::Spec => Toml::read::<Spec>(text.read()).map(|_spec| self).map_err(Unread::Toml),
         }
     }
 }

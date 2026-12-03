@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -30,7 +29,8 @@ struct Unit {
     duration: Seconds,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
 pub(crate) enum Measured {
     Compile,
     Test,
@@ -92,10 +92,8 @@ impl Budgets {
         spent: BTreeMap<Crate, Duration>,
         unfinished: Vec<Annotation>,
     ) -> Result<Answer, Failure> {
-        let named: Vec<(StageName, Took)> = spent
-            .into_iter()
-            .map(|(name, took)| (StageName::new(format!("{measured} {name}")), Took::from(took)))
-            .collect();
+        let named: Vec<(StageName, Took)> =
+            spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
         let judged = named.iter().map(|(stage, took)| match stages.get(stage) {
             Some(limit) => {
                 let verdict = limit.judged(*took)?;
@@ -105,7 +103,7 @@ impl Budgets {
                 Verdict::Over,
                 Annotation::new(
                     Level::Error,
-                    Message::new(format!("{stage}: the limits hold no budget for it, took {took}")),
+                    Message::new(format!("{stage}: the limits hold no budget for it, took {} s", took.seconds())),
                 ),
             )),
         });
@@ -140,11 +138,9 @@ impl Budgets {
     }
 }
 
-impl fmt::Display for Measured {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Measured::Compile => formatter.write_str("compile"),
-            Measured::Test => formatter.write_str("test"),
-        }
+impl Measured {
+    pub(crate) fn stage(self, name: &Crate) -> StageName {
+        let measured: &'static str = self.into();
+        StageName::new(format!("{measured} {name}"))
     }
 }

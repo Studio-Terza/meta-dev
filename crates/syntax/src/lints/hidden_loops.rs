@@ -87,7 +87,7 @@ impl Hooks for HiddenLoops {
         let generator =
             HiddenLoops::named(expr).filter(|name| HiddenLoops::GENERATORS.iter().any(|known| name == known));
         generator.map_or_default(|name| {
-            self.flagged(name.line(), &format!("{name} generator carrying its state between calls"));
+            self.flagged(name.line(), &format!("{} generator carrying its state between calls", name.text()));
         });
         Descent::Into
     }
@@ -97,7 +97,7 @@ impl Hooks for HiddenLoops {
         let driven = HiddenLoops::DRIVERS.iter().any(|driver| method == driver);
         let source = driven.then(|| HiddenLoops::sourced(call.receiver())).flatten();
         source.map_or_default(|name| {
-            self.flagged(method.line(), &format!("{method} driven over an endless {name}"));
+            self.flagged(method.line(), &format!("{} driven over an endless {name}", method.text()));
         });
         Descent::Into
     }

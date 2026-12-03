@@ -61,7 +61,7 @@ impl<F: Files> Filed<F> {
 
     pub(super) fn new(named: Location, schema: Stamped, files: F) -> Filed<F> {
         let shelf = named.renamed(Renaming::Extension(""));
-        let own = shelf.join(schema.to_string());
+        let own = schema.shelved(&shelf);
         Filed { named, shelf, own, files }
     }
 

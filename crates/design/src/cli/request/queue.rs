@@ -1,20 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
-use std::num::NonZeroU32;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{Listed, Open, PullNumber, PullState, Workflow};
+use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
-use grammar::detail::{Cited, Delivery, Heading, Spec};
+use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use reconcile::Raised;
 use toml_ports::Toml;
 
+use super::bars::Misses;
+pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
+use super::spec::{Entry, Heading, Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
 
@@ -52,6 +53,7 @@ pub(crate) struct Watched(PullNumber);
 #[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Scope {
     Target(Target),
+    Question(Detail),
     Directory(WorkDirectory),
 }
 
@@ -85,9 +87,6 @@ pub(crate) struct BranchName(String);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Segment(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct DetailNumber(NonZeroU32);
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
@@ -129,6 +128,7 @@ pub(crate) enum Cause {
     Rerun(Workflow),
     Cancelled(Workflow),
     Conflicting,
+    Missed(Vec<Missed>),
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -142,20 +142,6 @@ pub(crate) enum Blocker {
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(transparent)]
 pub(crate) struct Function(Vec<Segment>);
-
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Detail {
-    project: Project,
-    detail: DetailNumber,
-}
-
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
-pub(crate) struct Project(String);
-
-#[derive(Debug, thiserror::Error)]
-#[error("a project is named in lowercase letters, digits and hyphens")]
-pub(crate) struct Unprojected;
 
 #[derive(
     strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
@@ -177,6 +163,7 @@ pub(crate) enum UnreadStep {
     Open,
     Worktrees,
     Status,
+    Unscheduled,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
@@ -209,25 +196,21 @@ pub(crate) struct Ruling {
     ruled: Option<MessageRef>,
 }
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
-pub(crate) struct MessageRef(String);
-
-#[derive(Debug, thiserror::Error)]
-#[error("a message id is eight or more hexadecimal digits")]
-pub(crate) struct Unreferenced;
-
 pub(crate) trait Named {
     fn spec(&self, cited: &Detail) -> Option<Line>;
 
     fn owner(&self, message: &MessageRef) -> Option<Line>;
 }
 
-#[derive(Debug)]
-pub(crate) struct Shown<'shown, N: Named> {
-    queue: &'shown Queue,
-    landed: &'shown [Listed],
-    named: &'shown N,
+#[derive(Ours, Debug, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum Open {
+    Spec { spec: Awaited, title: Option<Line> },
+    Pull { pull: PullNumber, title: Option<Line> },
+    Escalation { escalation: Escalated, title: Option<Line> },
+    Worktree { worktree: Kept, title: Option<Line> },
+    Ruling { ruling: Ruling, said: Option<Line> },
+    Uninstalled { uninstalled: Uninstalled, title: Option<Line> },
 }
 
 impl Queue {
@@ -240,11 +223,14 @@ impl Queue {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
-    pub fn raising(raised: &[Raised], from: &Given) -> QueuePatch {
+    pub fn raising(raised: &[Raised], missed: &[Misses], from: &Given) -> QueuePatch {
         let escalated = raised.iter().fold(Queue::default(), |queue, fresh| {
             queue.escalated(Some(Target::Pull(fresh.pull)), Cause::from(fresh.cause), from)
         });
-        Queue::between(&Queue::default(), &escalated)
+        let barred = missed.iter().fold(escalated, |queue, misses| {
+            queue.escalated(Some(Target::Pull(misses.pull)), Cause::Missed(misses.missed.clone()), from)
+        });
+        Queue::between(&Queue::default(), &barred)
     }
 
     pub fn raised(&self) -> Vec<PullNumber> {
@@ -252,7 +238,7 @@ impl Queue {
             .keys()
             .filter_map(|scope| match scope {
                 Scope::Target(Target::Pull(pull)) => Some(*pull),
-                Scope::Target(Target::Branch(_)) | Scope::Directory(_) => None,
+                Scope::Target(Target::Branch(_)) | Scope::Question(_) | Scope::Directory(_) => None,
             })
             .collect()
     }
@@ -290,7 +276,9 @@ impl Queue {
         let citing: Vec<Citation> = settled
             .iter()
             .flat_map(|listed| {
-                Detail::cited(listed).into_iter().map(|detail| Citation { detail, pull: listed.number() })
+                Detail::delivered(listed, &[Delivery::Complete])
+                    .into_iter()
+                    .map(|detail| Citation { detail, pull: listed.number() })
             })
             .collect();
         let earlier: Vec<Citation> = citing.iter().filter(|citation| Some(citation.pull) != merging).cloned().collect();
@@ -310,7 +298,7 @@ impl Queue {
         closing.closed(queue)
     }
 
-    pub fn holding(&self, open: &Open) -> Option<PullNumber> {
+    pub fn holding(&self, open: &OpenPull) -> Option<PullNumber> {
         let summary = open.summary();
         let line = summary.as_deref().and_then(SpecLine::read)?;
         let asked = |detail: Detail| {
@@ -326,8 +314,50 @@ impl Queue {
         self.closed::<Uninstalled, PullNumber>(merged)
     }
 
-    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Listed], named: &'shown N) -> Shown<'shown, N> {
-        Shown { queue: self, landed, named }
+    pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
+        let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
+        let merged = landed.iter().filter(|listed| listed.state() == PullState::Merged);
+        let last = merged.max_by_key(|listed| listed.number()).and_then(|listed| {
+            Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
+        });
+        let ready: Vec<(&Detail, Lane)> = self
+            .specs
+            .keys()
+            .filter_map(|detail| {
+                let spec = specs.iter().find(|spec| spec.project() == detail.project())?;
+                let entry = spec.entry(detail)?.ready(spec)?;
+                Some((detail, entry.lane()))
+            })
+            .collect();
+        let lanes: Vec<Lane> = ready.iter().map(|(_detail, lane)| *lane).collect();
+        let turn = Lane::turn(last, &lanes)?;
+        ready.into_iter().find(|(_detail, lane)| *lane == turn).map(|(detail, _lane)| detail.clone())
+    }
+
+    pub fn listed(&self, landed: &[Listed], named: &impl Named) -> Vec<Open> {
+        let titled = |pull: &PullNumber| {
+            landed.iter().find(|listed| listed.number() == *pull).map(|listed| Line::new(listed.title().to_owned()))
+        };
+        let pulled = |escalated: &Escalated| match &escalated.at {
+            Some(Target::Pull(pull)) => titled(pull),
+            Some(Target::Branch(_)) | None => None,
+        };
+        let specs =
+            self.specs.iter().map(|(detail, spec)| Open::Spec { spec: spec.clone(), title: named.spec(detail) });
+        let pulls = self.pulls.keys().map(|pull| Open::Pull { pull: *pull, title: titled(pull) });
+        let escalations =
+            self.escalations.values().map(|held| Open::Escalation { escalation: held.clone(), title: pulled(held) });
+        let worktrees =
+            self.worktrees.values().map(|kept| Open::Worktree { worktree: kept.clone(), title: titled(&kept.merged) });
+        let rulings = self
+            .rulings
+            .values()
+            .map(|ruling| Open::Ruling { ruling: ruling.clone(), said: named.owner(&ruling.asked) });
+        let uninstalled = self
+            .uninstalled
+            .values()
+            .map(|failed| Open::Uninstalled { uninstalled: failed.clone(), title: titled(&failed.merged) });
+        specs.chain(pulls).chain(escalations).chain(worktrees).chain(rulings).chain(uninstalled).collect()
     }
 
     fn opened<S, K>(mut self, key: K, state: S) -> Queue
@@ -382,7 +412,7 @@ impl Scope {
     fn directory(&self) -> Option<&WorkDirectory> {
         match self {
             Scope::Directory(path) => Some(path),
-            Scope::Target(_) => None,
+            Scope::Target(_) | Scope::Question(_) => None,
         }
     }
 }
@@ -404,7 +434,7 @@ impl Awaited {
 
 impl From<&Awaited> for Detail {
     fn from(awaited: &Awaited) -> Detail {
-        Detail { project: awaited.project.clone(), detail: awaited.detail }
+        Detail::new(awaited.project.clone(), awaited.detail)
     }
 }
 
@@ -416,7 +446,21 @@ impl From<&Watched> for PullNumber {
 
 impl From<&Escalated> for Scope {
     fn from(escalated: &Escalated) -> Scope {
-        escalated.at.clone().map_or_else(|| Scope::Directory(escalated.from.clone()), Scope::Target)
+        match (&escalated.at, &escalated.cause) {
+            (Some(target), _) => Scope::Target(target.clone()),
+            (None, Cause::Blocker(Blocker::Question(detail))) => Scope::Question(detail.clone()),
+            (
+                None,
+                Cause::Blocked
+                | Cause::Blocker(Blocker::Design(_) | Blocker::Infrastructure)
+                | Cause::Unread(_)
+                | Cause::Repeated(_)
+                | Cause::Rerun(_)
+                | Cause::Cancelled(_)
+                | Cause::Conflicting
+                | Cause::Missed(_),
+            ) => Scope::Directory(escalated.from.clone()),
+        }
     }
 }
 
@@ -439,12 +483,12 @@ impl From<&Uninstalled> for PullNumber {
 }
 
 impl Detail {
-    fn cited(listed: &Listed) -> Vec<Detail> {
+    fn delivered(listed: &Listed, deliveries: &[Delivery]) -> Vec<Detail> {
         let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
         let first = merged.and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
-        let complete = |cited: &&Cited<'_>| cited.delivery() == Delivery::Complete;
-        line.map_or_default(|read| read.cited().iter().filter(complete).copied().map(Detail::from).collect())
+        let kept = |cited: &&Cited<'_>| deliveries.contains(&cited.delivery());
+        line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(Detail::from).collect())
     }
 }
 
@@ -452,45 +496,6 @@ impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
         let branch = BranchName(listed.headed().as_ref().to_owned());
         [Scope::Target(Target::Pull(listed.number())), Scope::Target(Target::Branch(branch))]
-    }
-}
-
-impl<N: Named> Shown<'_, N> {
-    fn titled(landed: &[Listed], pull: PullNumber) -> Line {
-        let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
-        Line::new(format!("#{pull}{}", title.unwrap_or_default()))
-    }
-}
-
-impl MessageRef {
-    const SHORTEST: usize = 8;
-}
-
-impl Checked for MessageRef {
-    type Error = Unreferenced;
-
-    fn checked(text: &String) -> Result<&String, Unreferenced> {
-        let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
-    }
-}
-
-impl fmt::Display for Cause {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Cause::Blocked => formatter.write_str("blocked"),
-            Cause::Blocker(Blocker::Design(function)) => {
-                let segments: Vec<&str> = function.0.iter().map(|segment| segment.0.as_str()).collect();
-                write!(formatter, "blocked on a design call on {}", segments.join(Function::JOINER))
-            }
-            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {asked}"),
-            Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
-            Cause::Unread(step) => write!(formatter, "unread {step}"),
-            Cause::Repeated(workflow) => write!(formatter, "{workflow} failed on this head and on the one before"),
-            Cause::Rerun(workflow) => write!(formatter, "{workflow} green only on a rerun"),
-            Cause::Cancelled(workflow) => write!(formatter, "{workflow} cancelled on the current head"),
-            Cause::Conflicting => formatter.write_str("conflicting with main"),
-        }
     }
 }
 
@@ -505,39 +510,19 @@ impl From<reconcile::Cause> for Cause {
     }
 }
 
-impl Function {
-    const JOINER: &'static str = "::";
-}
-
-impl Checked for Project {
-    type Error = Unprojected;
-
-    fn checked(text: &String) -> Result<&String, Unprojected> {
-        let spelled =
-            text.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-');
-        (spelled && !text.is_empty()).then_some(text).ok_or(Unprojected)
-    }
-}
-
 impl Detail {
-    pub fn project(&self) -> &Project {
-        &self.project
+    pub fn titled(&self, spec: &Text) -> Result<Heading, UnreadStep> {
+        let read = Toml::read::<Spec>(spec.read()).ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec)?;
+        let entry = read.entry(self).ok_or(UnreadStep::Detail)?;
+        entry.open().map(|open| open.title().clone()).ok_or(UnreadStep::Unscheduled)
     }
 
-    pub fn titled(&self, spec: &Text) -> Option<Heading> {
-        Spec::read(spec.read()).ignoring(Ignored::Untitled)?.heading(self.detail.into_inner()).cloned()
+    fn entry<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Entry> {
+        specs.iter().find_map(|spec| spec.entry(self))
     }
-}
 
-impl From<Cited<'_>> for Detail {
-    fn from(cited: Cited<'_>) -> Detail {
-        Detail { project: Project(cited.project().to_owned()), detail: DetailNumber(cited.detail()) }
-    }
-}
-
-impl fmt::Display for Detail {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}#D{}", self.project.0, self.detail.0)
+    pub fn heading<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Heading> {
+        self.entry(specs).map(Entry::title)
     }
 }
 
@@ -550,61 +535,5 @@ impl From<grammar::report::Cause<'_>> for Blocker {
             grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
             grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
-    }
-}
-
-impl fmt::Display for Target {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Target::Pull(pull) => write!(formatter, "#{pull}"),
-            Target::Branch(branch) => formatter.write_str(&branch.0),
-        }
-    }
-}
-
-impl<N: Named> fmt::Display for Shown<'_, N> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Shown { queue, landed, named } = self;
-        queue.specs.keys().try_for_each(|cited| {
-            let line = named.spec(cited).unwrap_or_else(|| Line::new(cited.to_string()));
-            writeln!(formatter, "- {cited} {line} (closes when its pull request merges)")
-        })?;
-        queue.pulls.keys().try_for_each(|pull| {
-            writeln!(formatter, "- {} (closes when it merges or closes)", Self::titled(landed, *pull))
-        })?;
-        queue.escalations.values().try_for_each(|Escalated { at, cause, from }| {
-            write!(formatter, "- agent outcome: {cause}")?;
-            match at {
-                Some(Target::Pull(pull)) => write!(formatter, " on {}", Self::titled(landed, *pull)),
-                Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
-                None => Ok(()),
-            }?;
-            let closes = at.as_ref().map_or_else(
-                || format!("{} is removed", from.0.display()),
-                |target| format!("a DONE on {target} passes, or it merges or closes"),
-            );
-            writeln!(formatter, ", from {} (closes when {closes})", from.0.display())
-        })?;
-        queue.worktrees.values().try_for_each(|Kept { path, held, merged }| {
-            writeln!(
-                formatter,
-                "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
-                path.0.display(),
-                Self::titled(landed, *merged)
-            )
-        })?;
-        queue.rulings.keys().try_for_each(|Asked { asked, .. }| {
-            let said = named.owner(asked).map_or_else(String::new, |text| format!(": \"{text}\""));
-            writeln!(formatter, "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)", asked.0)
-        })?;
-        queue.uninstalled.values().try_for_each(|Uninstalled { merged, step, said }| {
-            let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
-            writeln!(
-                formatter,
-                "- design not installed after {} merged: the {step} step failed{told} (closes when a later install \
-                 succeeds, on a merge or by hand with `design hook --install`)",
-                Self::titled(landed, *merged)
-            )
-        })
     }
 }

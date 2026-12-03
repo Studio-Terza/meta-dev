@@ -20,6 +20,8 @@ bench = false
 derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
 quote.workspace = true

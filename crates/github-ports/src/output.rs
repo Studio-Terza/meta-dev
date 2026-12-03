@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 use newtype::{Arbitrary, Checked, Newtype};
 use port_core::Protocol;
@@ -53,8 +54,12 @@ impl StepOutput {
     pub fn new(name: OutputName, value: OutputValue) -> StepOutput {
         StepOutput { name, value }
     }
+}
 
-    pub fn read(line: &str) -> Result<StepOutput, Unassignable> {
+impl FromStr for StepOutput {
+    type Err = Unassignable;
+
+    fn from_str(line: &str) -> Result<StepOutput, Unassignable> {
         let letters: Vec<char> = line.chars().collect();
         let name: String = letters.iter().take_while(|letter| **letter != '=').collect();
         let value: String = match letters.get(name.chars().count()..) {

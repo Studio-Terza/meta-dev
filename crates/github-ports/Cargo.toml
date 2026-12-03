@@ -20,5 +20,8 @@ proptest.workspace = true
 strum.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true

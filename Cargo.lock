@@ -112,6 +112,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
+ "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -378,6 +379,7 @@ version = "0.1.0"
 dependencies = [
  "invariants",
  "pipeline",
+ "proptest",
  "serde",
  "tempfile",
  "test-failure",
@@ -503,6 +505,7 @@ dependencies = [
  "port-core",
  "proptest",
  "strum",
+ "test-failure",
  "thiserror",
 ]
 
@@ -528,6 +531,7 @@ dependencies = [
  "json-ports",
  "logos",
  "pipeline",
+ "proptest",
  "serde",
  "strum",
  "test-failure",
@@ -1148,7 +1152,9 @@ dependencies = [
  "derive",
  "file-ports",
  "invariants",
+ "json-ports",
  "lint",
+ "newtype",
  "pipeline",
  "proc-macro2",
  "quote",
@@ -1185,8 +1191,10 @@ dependencies = [
  "derive",
  "file-ports",
  "golden-recorder",
+ "grammar",
  "json-ports",
  "newtype",
+ "proptest",
  "toml-ports",
 ]
 
@@ -1221,6 +1229,8 @@ dependencies = [
  "port-core",
  "proptest",
  "serde",
+ "test-failure",
+ "thiserror",
 ]
 
 [[package]]

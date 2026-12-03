@@ -13,7 +13,7 @@ pub use boundary::CursorRow;
 pub use cursors::Cursors;
 pub use ended::EndedTasks;
 pub use overruns::{Overran, Overruns};
-pub use owner_said::{LastSaid, OwnerHistory, Quote, Said, Unabridged};
+pub use owner_said::{LastSaid, OwnerHistory, Quote, Said};
 pub use session_cursors::SessionCursors;
 pub use session_records::SessionRecords;
 pub use stream_schema::StreamSchema;

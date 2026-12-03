@@ -3,5 +3,5 @@
 mod annotation;
 mod output;
 
-pub use annotation::{Annotation, Level, Message};
+pub use annotation::{Annotation, Level, Message, Unannotated};
 pub use output::{OutputName, OutputValue, StepOutput, Unassignable};

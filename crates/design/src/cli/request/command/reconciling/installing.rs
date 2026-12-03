@@ -7,7 +7,7 @@ use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, Next, Refusal, Written, steps};
 use newtype::Wrapping;
 
-use super::state::{Emitted, Installed, Reconciled, Reconciles, Site, Unmade};
+use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unmade};
 use crate::cli::failure::Failure;
 use crate::cli::request::{Complaint, Given, InstallStep, Place};
 
@@ -17,7 +17,7 @@ pub struct Installer;
 #[derive(Debug)]
 pub struct Steps<K> {
     reconciles: Reconciles<K>,
-    planned: Vec<Emitted>,
+    planned: Carrying,
     head: CommitSha,
     checkout: Place,
     workspace: Place,
@@ -69,7 +69,7 @@ impl<K: Edge<Result<Reconciled, Failure>>> Begun<K>
 where
     K::Next: Driven,
 {
-    pub fn started(reconciles: Reconciles<K>, planned: Vec<Emitted>, head: CommitSha, site: Site) -> Begun<K> {
+    pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
         let Site { scratch, workspace } = site;
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
         let fetch = Fetch { directory: reconciles.checkout.inner().clone() };

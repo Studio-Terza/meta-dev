@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 30 of 111 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:41: fn gated_free; make it an associated function or a method
@@ -81,4 +80,4 @@ src/lib.rs:70: type GatedType renames a type; name the type itself, or make the 
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:27: Shown has 6 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent helper at src/lib.rs:17, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait
 test budget:
-Cargo.toml:1: test budget: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+Cargo.toml:1: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

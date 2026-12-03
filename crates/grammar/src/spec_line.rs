@@ -1,3 +1,5 @@
+use std::fmt;
+
 use derive::Foreign;
 use logos::Logos;
 
@@ -25,7 +27,22 @@ impl<'text> Grammar<'text> for SpecLine<'text> {
 
 impl<'text> SpecLine<'text> {
     #[must_use]
+    pub fn new(cited: Vec<Cited<'text>>) -> SpecLine<'text> {
+        SpecLine { cited }
+    }
+
+    #[must_use]
     pub fn cited(&self) -> &[Cited<'text>] {
         &self.cited
+    }
+}
+
+impl fmt::Display for SpecLine<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("spec: ")?;
+        self.cited.iter().enumerate().try_for_each(|(at, cited)| {
+            let comma = if at == 0 { "" } else { ", " };
+            write!(formatter, "{comma}{cited}{}", cited.delivery())
+        })
     }
 }

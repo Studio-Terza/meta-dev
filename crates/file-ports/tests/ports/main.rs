@@ -1,5 +1,6 @@
 mod ignored;
 
+use proptest::prelude::Strategy;
 use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
@@ -94,6 +95,10 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
     let link = Location::from(scratch.path()).join("link");
     std::os::unix::fs::symlink(&target, &link)?;
     Passed::equal(&Disk.kind(&link), &Kind::Link)
+}
+
+test_failure::round_trips! {
+    parsed Text => "(?s).{0,40}".prop_map(Text::new);
 }
 
 #[test]

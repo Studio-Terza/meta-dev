@@ -1,10 +1,13 @@
 use console_ports::{Heard, Shown};
+use invariants::Ignoring;
 use json_ports::{Decode, Fields, Json};
-use machine::{Answerer, Played, Tape};
+use machine::{Answerer, Edge, Ended, Played, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 
 use super::super::Ground;
+use super::super::emit::Applied;
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -18,6 +21,24 @@ pub trait Hook: Decode {
         ground: &'hook Ground<'hook>,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>>;
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Concluding::concluded)]
+pub struct Concluding {
+    reply: Result<Reply<'static>, Failure>,
+}
+
+impl Concluding {
+    pub fn new(reply: Result<Reply<'static>, Failure>) -> Concluding {
+        Concluding { reply }
+    }
+
+    fn concluded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
+        let Applied { queued, stored } = applied;
+        let _stored = stored.ignoring(Ignored::Unremembered);
+        Ended(queued.and(self.reply))
+    }
 }
 
 #[derive(Debug, serde::Serialize, Ours)]

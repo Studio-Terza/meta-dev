@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 use std::time::Duration;
 
 use file_ports::Text;
@@ -89,8 +88,8 @@ impl From<Elapsed> for Took {
     }
 }
 
-impl fmt::Display for Took {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{:.1} s", self.0.as_secs_f64())
+impl Took {
+    pub(crate) fn seconds(self) -> Seconds {
+        Seconds(self.0.as_secs_f64())
     }
 }
