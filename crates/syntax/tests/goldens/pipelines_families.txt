@@ -1,60 +1,97 @@
 Violations
 --- out
-{"kind":"stage","shape":"Observed(&Path|,)->Result<Ledger,Text>|","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":33,"end":35},{"path":"alpha/src/nested.rs","start":14,"end":16}]}
-{"kind":"stage","shape":"Observed(&Text|,)->","sites":[{"path":"alpha/src/lib.rs","start":52,"end":54},{"path":"alpha/src/nested.rs","start":29,"end":31},{"path":"beta/src/lib.rs","start":26,"end":28}]}
-{"kind":"stage","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24},{"path":"beta/src/lib.rs","start":30,"end":32}]}
-{"kind":"interface","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":91,"end":93},{"path":"alpha/src/nested.rs","start":3,"end":5}]}
-{"kind":"interface","shape":"Observed(T|,)->T|","sites":[{"path":"alpha/src/lib.rs","start":97,"end":99},{"path":"alpha/src/nested.rs","start":7,"end":9}]}
-{"kind":"foreign","shape":"Sub","sites":[{"path":"alpha/src/lib.rs","start":57,"end":63},{"path":"beta/src/lib.rs","start":35,"end":41}]}
-{"kind":"foreign","shape":"serde::Serialize","sites":[{"path":"alpha/src/lib.rs","start":85,"end":89},{"path":"beta/src/lib.rs","start":43,"end":47}]}
-{"kind":"foreign","shape":"std::ops::Add","sites":[{"path":"alpha/src/lib.rs","start":65,"end":71},{"path":"beta/src/lib.rs","start":55,"end":61}]}
-{"kind":"call","shape":"serde_json","sites":[{"path":"alpha/src/lib.rs","start":86,"end":88},{"path":"beta/src/lib.rs","start":30,"end":32}]}
-{"kind":"call","shape":"std::env","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/lib.rs","start":101,"end":105},{"path":"alpha/src/lib.rs","start":108,"end":111},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24}]}
-{"kind":"call","shape":"std::fs","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":33,"end":35},{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/lib.rs","start":52,"end":54},{"path":"alpha/src/lib.rs","start":101,"end":105},{"path":"alpha/src/lib.rs","start":108,"end":111},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24},{"path":"beta/src/lib.rs","start":26,"end":28}]}
-{"kind":"chain","shape":"crate::Self::save + std::env::var + std::fs::read_to_string","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24}]}
+{"kind":"stage","shape":"Detached(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":145,"end":151},{"path":"alpha/src/nested.rs","start":40,"end":46},{"path":"beta/src/lib.rs","start":79,"end":85}]}
+{"kind":"stage","shape":"Observed(&Cursor|,Vec<#>|Num;#|,)->Ledger|","sites":[{"path":"alpha/src/lib.rs","start":39,"end":41},{"path":"alpha/src/lib.rs","start":69,"end":71}]}
+{"kind":"stage","shape":"Observed(&Path|,)->Result<Ledger,Text>|","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":49,"end":51},{"path":"alpha/src/nested.rs","start":16,"end":18}]}
+{"kind":"stage","shape":"Observed(&Path|,Num|,)->Ledger|","sites":[{"path":"alpha/src/lib.rs","start":35,"end":37},{"path":"alpha/src/lib.rs","start":65,"end":67}]}
+{"kind":"stage","shape":"Observed(&Self|,&Path|,)->Self|","sites":[{"path":"alpha/src/lib.rs","start":31,"end":33},{"path":"alpha/src/lib.rs","start":61,"end":63}]}
+{"kind":"stage","shape":"Observed(&Text|,)->","sites":[{"path":"alpha/src/lib.rs","start":84,"end":86},{"path":"alpha/src/nested.rs","start":31,"end":33},{"path":"beta/src/lib.rs","start":27,"end":29}]}
+{"kind":"stage","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":77,"end":82},{"path":"alpha/src/nested.rs","start":24,"end":29},{"path":"beta/src/lib.rs","start":19,"end":25},{"path":"beta/src/lib.rs","start":31,"end":33}]}
+{"kind":"stage","shape":"Observed(Item|,&Path|,)->Ledger|","sites":[{"path":"alpha/src/lib.rs","start":43,"end":45},{"path":"alpha/src/lib.rs","start":73,"end":75}]}
+{"kind":"interface","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":123,"end":125},{"path":"alpha/src/nested.rs","start":5,"end":7}]}
+{"kind":"interface","shape":"Observed(T|,)->T|","sites":[{"path":"alpha/src/lib.rs","start":129,"end":131},{"path":"alpha/src/nested.rs","start":9,"end":11}]}
+{"kind":"foreign","shape":"Sub","sites":[{"path":"alpha/src/lib.rs","start":89,"end":95},{"path":"beta/src/lib.rs","start":36,"end":42}]}
+{"kind":"foreign","shape":"serde::Serialize","sites":[{"path":"alpha/src/lib.rs","start":117,"end":121},{"path":"beta/src/lib.rs","start":44,"end":48}]}
+{"kind":"foreign","shape":"std::ops::Add","sites":[{"path":"alpha/src/lib.rs","start":97,"end":103},{"path":"beta/src/lib.rs","start":56,"end":62}]}
+{"kind":"call","shape":"serde_json","sites":[{"path":"alpha/src/lib.rs","start":118,"end":120},{"path":"beta/src/lib.rs","start":31,"end":33}]}
+{"kind":"call","shape":"std::env","sites":[{"path":"alpha/src/lib.rs","start":77,"end":82},{"path":"alpha/src/lib.rs","start":133,"end":137},{"path":"alpha/src/lib.rs","start":140,"end":143},{"path":"alpha/src/nested.rs","start":24,"end":29},{"path":"beta/src/lib.rs","start":19,"end":25}]}
+{"kind":"call","shape":"std::fs","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":49,"end":51},{"path":"alpha/src/lib.rs","start":77,"end":82},{"path":"alpha/src/lib.rs","start":84,"end":86},{"path":"alpha/src/lib.rs","start":133,"end":137},{"path":"alpha/src/lib.rs","start":140,"end":143},{"path":"alpha/src/lib.rs","start":145,"end":151},{"path":"alpha/src/nested.rs","start":24,"end":29},{"path":"alpha/src/nested.rs","start":40,"end":46},{"path":"beta/src/lib.rs","start":19,"end":25},{"path":"beta/src/lib.rs","start":27,"end":29},{"path":"beta/src/lib.rs","start":79,"end":85}]}
+{"kind":"call","shape":"std::io","sites":[{"path":"alpha/src/lib.rs","start":145,"end":151},{"path":"alpha/src/nested.rs","start":40,"end":46},{"path":"beta/src/lib.rs","start":79,"end":85}]}
+{"kind":"chain","shape":"crate::Self::save + std::env::var + std::fs::read_to_string","sites":[{"path":"alpha/src/lib.rs","start":77,"end":82},{"path":"alpha/src/nested.rs","start":24,"end":29},{"path":"beta/src/lib.rs","start":19,"end":25}]}
+{"kind":"chain","shape":"std::fs::write + std::io::stdin","sites":[{"path":"alpha/src/lib.rs","start":145,"end":151},{"path":"alpha/src/nested.rs","start":40,"end":46},{"path":"beta/src/lib.rs","start":79,"end":85}]}
 --- err
+free functions are not allowed; make them associated functions or methods:
+alpha/src/lib.rs:145: fn tidy; make it an associated function or a method
+alpha/src/nested.rs:40: fn tidy; make it an associated function or a method
+beta/src/lib.rs:79: fn tidy; make it an associated function or a method
+lifetimes are named with a word, never a letter:
+alpha/src/lib.rs:39: 'a; name the lifetime with a word that says what it borrows from
+alpha/src/lib.rs:69: 'b; name the lifetime with a word that says what it borrows from
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:15: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:33: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:33: Result with a String error; errors are an enum with thiserror
-alpha/src/lib.rs:33: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:41: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:52: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:92: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:92: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:108: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:108: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:4: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:4: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:14: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:14: Result with a String error; errors are an enum with thiserror
-alpha/src/nested.rs:14: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:22: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:22: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:29: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:3: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:5: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:11: primitive leaf in type-argument; wrap it in a newtype
-beta/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:26: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:49: Result with a String error; errors are an enum with thiserror
+alpha/src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:57: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:69: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:73: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:77: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:77: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:84: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:124: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:124: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:140: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:140: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:145: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:145: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:16: Result with a String error; errors are an enum with thiserror
+alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:31: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:4: primitive leaf in field; wrap it in a newtype
+beta/src/lib.rs:6: primitive leaf in field; wrap it in a newtype
+beta/src/lib.rs:12: primitive leaf in type-argument; wrap it in a newtype
+beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 alpha/src/lib.rs:8: Reader is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:10: Writer is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:12: Amount is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:91: Source is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:95: Marker is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:97: Hold is exported but no other crate names it; export it when a user appears
-beta/src/lib.rs:5: Total is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:123: Source is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:127: Marker is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:129: Hold is exported but no other crate names it; export it when a user appears
+beta/src/lib.rs:6: Total is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
-alpha/src/lib.rs:108: test code in src; move it to the package's tests directory and call the public API from there
+alpha/src/lib.rs:140: test code in src; move it to the package's tests directory and call the public API from there
+beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there
 one edge between two nodes: a type has at most one method of each shape:
-beta/src/lib.rs:30: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:30, inherent sweep at beta/src/lib.rs:18; keep one method per shape: merge them, or name what differs in a type or a trait
+beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:31, inherent sweep at beta/src/lib.rs:19; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -1,48 +1,78 @@
 Violations
 --- out
 --- err
+free functions are not allowed; make them associated functions or methods:
+alpha/src/lib.rs:145: fn tidy; make it an associated function or a method
+alpha/src/nested.rs:40: fn tidy; make it an associated function or a method
+beta/src/lib.rs:79: fn tidy; make it an associated function or a method
+lifetimes are named with a word, never a letter:
+alpha/src/lib.rs:39: 'a; name the lifetime with a word that says what it borrows from
+alpha/src/lib.rs:69: 'b; name the lifetime with a word that says what it borrows from
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:15: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:33: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:33: Result with a String error; errors are an enum with thiserror
-alpha/src/lib.rs:33: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:41: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:52: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:92: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:92: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:108: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:108: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:4: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:4: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:14: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:14: Result with a String error; errors are an enum with thiserror
-alpha/src/nested.rs:14: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:22: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:22: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:29: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:3: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:5: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:11: primitive leaf in type-argument; wrap it in a newtype
-beta/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:18: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:26: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:49: Result with a String error; errors are an enum with thiserror
+alpha/src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:57: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:69: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:73: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:77: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:77: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:84: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:124: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:124: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:140: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:140: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:145: primitive leaf in signature; wrap it in a newtype
+alpha/src/lib.rs:145: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:16: Result with a String error; errors are an enum with thiserror
+alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:31: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
+alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:4: primitive leaf in field; wrap it in a newtype
+beta/src/lib.rs:6: primitive leaf in field; wrap it in a newtype
+beta/src/lib.rs:12: primitive leaf in type-argument; wrap it in a newtype
+beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
+beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 a crate exports exactly what another crate uses:
 alpha/src/lib.rs:8: Reader is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:10: Writer is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:12: Amount is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:91: Source is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:95: Marker is exported but no other crate names it; export it when a user appears
-alpha/src/lib.rs:97: Hold is exported but no other crate names it; export it when a user appears
-beta/src/lib.rs:5: Total is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:123: Source is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:127: Marker is exported but no other crate names it; export it when a user appears
+alpha/src/lib.rs:129: Hold is exported but no other crate names it; export it when a user appears
+beta/src/lib.rs:6: Total is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
-alpha/src/lib.rs:108: test code in src; move it to the package's tests directory and call the public API from there
+alpha/src/lib.rs:140: test code in src; move it to the package's tests directory and call the public API from there
+beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there
 one edge between two nodes: a type has at most one method of each shape:
-beta/src/lib.rs:30: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:30, inherent sweep at beta/src/lib.rs:18; keep one method per shape: merge them, or name what differs in a type or a trait
+beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:31, inherent sweep at beta/src/lib.rs:19; keep one method per shape: merge them, or name what differs in a type or a trait

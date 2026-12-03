@@ -27,6 +27,22 @@ impl Reader {
     pub fn fresh() -> Reader {
         Reader
     }
+
+    pub fn merged(&self, other: &Reader, at: &PathBuf) -> Reader {
+        Reader
+    }
+
+    pub fn seek(&self, at: &PathBuf, offset: u32) -> Ledger {
+        Ledger::from(String::new())
+    }
+
+    pub fn cursor<'a>(&self, at: &Cursor<'a>, bytes: Vec<[u8; 4]>) -> Ledger {
+        Ledger::from(String::new())
+    }
+
+    pub fn push<Item>(&self, item: Item, at: &PathBuf) -> Ledger {
+        Ledger::from(String::new())
+    }
 }
 
 impl Writer {
@@ -40,6 +56,22 @@ impl Writer {
 
     pub fn count(&self, many: u64) -> Writer {
         Writer
+    }
+
+    pub fn merged(&self, other: &Writer, at: &PathBuf) -> Writer {
+        Writer
+    }
+
+    pub fn seek(&self, at: &PathBuf, offset: u64) -> Ledger {
+        Ledger::from(String::new())
+    }
+
+    pub fn cursor<'b>(&self, at: &Cursor<'b>, bytes: Vec<[u8; 8]>) -> Ledger {
+        Ledger::from(String::new())
+    }
+
+    pub fn push<Item>(&self, item: Item, at: &PathBuf) -> Ledger {
+        Ledger::from(String::new())
     }
 
     fn sweep(&self, at: &str) -> String {
@@ -108,4 +140,12 @@ fn main() {
 fn reads(at: &str) -> String {
     let home = std::env::var("HOME").unwrap_or_default();
     std::fs::read_to_string(home).unwrap_or_default()
+}
+
+fn tidy(at: &str) -> String {
+    crate::helper(at);
+    Vec::new();
+    std::io::stdin();
+    std::fs::write(at, "").ok();
+    at.to_owned()
 }

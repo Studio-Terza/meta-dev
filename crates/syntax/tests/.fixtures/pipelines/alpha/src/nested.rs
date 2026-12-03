@@ -1,3 +1,5 @@
+use std::io::{self};
+
 use crate::Reader;
 
 pub trait Store {
@@ -29,4 +31,16 @@ impl Gatherer {
     fn save(&self, at: &str) {
         super::Reader::fresh();
     }
+}
+
+fn main(at: &str) -> String {
+    at.to_owned()
+}
+
+fn tidy(at: &str) -> String {
+    crate::helper(at);
+    Vec::new();
+    io::stdin();
+    std::fs::write(at, "").ok();
+    at.to_owned()
 }

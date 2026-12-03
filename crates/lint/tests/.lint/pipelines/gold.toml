@@ -1,0 +1,47 @@
+[[family]]
+pull = 2
+half = "tune"
+before = "split"
+after = "joined"
+name = "two loaders unified into one"
+owner = ["first"]
+members = [
+    { path = "src/lib.rs", line = 11 },
+    { path = "src/lib.rs", line = 17 },
+]
+
+[[family]]
+pull = 4
+half = "tune"
+before = "split"
+after = "split"
+name = "two loaders left apart"
+owner = ["second", "third"]
+members = [
+    { path = "src/lib.rs", line = 10 },
+    { path = "src/lib.rs", line = 18 },
+]
+
+[[family]]
+pull = 6
+half = "tune"
+before = "split"
+after = "joined"
+name = "a loader and a type the detector cannot pair"
+owner = ["fourth"]
+members = [
+    { path = "src/lib.rs", line = 3 },
+    { path = "src/lib.rs", line = 16 },
+]
+
+[[family]]
+pull = 7
+half = "test"
+before = "moved"
+after = "joined"
+name = "two loaders in a module unified into one"
+owner = ["fifth"]
+members = [
+    { path = "src/other.rs", line = 6 },
+    { path = "src/other.rs", line = 12 },
+]

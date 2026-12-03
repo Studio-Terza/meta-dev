@@ -608,10 +608,7 @@ impl Roles<'_> {
             _ if Roles::KEYWORDS.contains(&name) => name.to_owned(),
             _ if name == Roles::SELF_TYPE || stage.owner.as_deref() == Some(name) => String::from("Self"),
             _ if stage.generics.iter().any(|generic| generic == name) => String::from("T"),
-            _ if Roles::TEXT.contains(&name) || Roles::PATHS.contains(&name) || Roles::NUMBERS.contains(&name) => {
-                Roles::standard(name)
-            }
-            _ => name.to_owned(),
+            _ => Roles::standard(name),
         }
     }
 
