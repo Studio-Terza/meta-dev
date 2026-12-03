@@ -1,5 +1,6 @@
 use std::num::NonZeroU32;
 
+use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Wrapping};
@@ -12,6 +13,22 @@ pub struct Observed {
     pub held: Vec<PullNumber>,
     pub main: Option<CommitSha>,
     pub installed: Option<CommitSha>,
+    pub landed: Vec<Landed>,
+    pub checkouts: Vec<Checkout>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landed {
+    pub number: PullNumber,
+    pub branch: Branch,
+    pub head: CommitSha,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checkout {
+    pub path: Location,
+    pub branch: Branch,
+    pub head: CommitSha,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,6 +83,7 @@ pub enum Action {
     Merge { pull: PullNumber, head: CommitSha },
     Escalate(Raised),
     Install(CommitSha),
+    Remove { pull: PullNumber, checkout: Location, branch: Branch },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +99,19 @@ impl Observed {
     #[must_use]
     pub fn reconciled(&self) -> Vec<Action> {
         let install = self.main.filter(|main| self.installed != Some(*main)).map(Action::Install);
-        install.into_iter().chain(self.pulls.iter().flat_map(|pull| self.settled(pull))).collect()
+        let settled = self.pulls.iter().flat_map(|pull| self.settled(pull));
+        install
+            .into_iter()
+            .chain(settled)
+            .chain(self.checkouts.iter().filter_map(|checkout| self.released(checkout)))
+            .collect()
+    }
+
+    fn released(&self, checkout: &Checkout) -> Option<Action> {
+        let open = self.pulls.iter().find(|pull| pull.branch == checkout.branch);
+        let landed = self.landed.iter().find(|landed| landed.branch == checkout.branch && landed.head == checkout.head);
+        let pull = landed.filter(|_landed| open.is_none())?.number;
+        Some(Action::Remove { pull, checkout: checkout.path.clone(), branch: checkout.branch.clone() })
     }
 
     fn settled(&self, pull: &Pull) -> Vec<Action> {

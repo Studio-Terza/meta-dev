@@ -910,6 +910,7 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "gh-ports",
  "git-ports",
  "newtype",

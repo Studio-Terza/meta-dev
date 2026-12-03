@@ -5,7 +5,7 @@ use git_ports::Branch;
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Open, Opened, Run, Workflowed,
+    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merged, Open, Opened, Run, Workflowed,
 };
 use crate::names::{CommitSha, PullNumber, RunId};
 
@@ -119,6 +119,17 @@ pub struct MainHead {
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "list", "--state", "merged", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefName,headRefOid"),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Merged>),
+)]
+pub struct MergedPulls {
     pub directory: Location,
 }
 

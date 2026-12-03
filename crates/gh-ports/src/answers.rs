@@ -57,6 +57,15 @@ pub struct Listed {
     body: String,
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Merged {
+    number: PullNumber,
+    #[serde(rename = "headRefName")]
+    branch: HeadName,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+}
+
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct Open {
     number: PullNumber,
@@ -345,6 +354,23 @@ impl Open {
     #[must_use]
     pub fn summary(&self) -> Option<String> {
         Lines::from(self.body.as_str()).into_iter().next()
+    }
+}
+
+impl Merged {
+    #[must_use]
+    pub fn number(&self) -> PullNumber {
+        self.number
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> &HeadName {
+        &self.branch
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
     }
 }
 

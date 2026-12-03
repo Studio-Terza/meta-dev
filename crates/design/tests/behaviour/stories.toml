@@ -224,6 +224,37 @@ checkout = "work/main"
   { Failed = 'cannot write the settings' },
 ]
 
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+''' },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
+{"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777"},
+{"number":8,"headRefName":"graph/eight","headRefOid":"8888888888888888888888888888888888888888"},
+{"number":9,"headRefName":"graph/nine","headRefOid":"9999999999999999999999999999999999999999"},
+{"number":10,"headRefName":"dependabot","headRefOid":"1010101010101010101010101010101010101010"}
+]''' }, { Succeeded = '''worktree work/main
+HEAD a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+branch refs/heads/main
+
+worktree work/wt-seven
+HEAD 7777777777777777777777777777777777777777
+branch refs/heads/graph/seven
+
+worktree work/wt-eight
+HEAD 8888888888888888888888888888888888888888
+branch refs/heads/graph/eight
+
+worktree work/wt-nine
+HEAD 0000000000000000000000000000000000000009
+branch refs/heads/graph/nine
+''' }] },
+  { All = [{ Succeeded = '' }, { Failed = "fatal: 'work/wt-eight' contains modified or untracked files, use --force to delete it" }] },
+  { Succeeded = '' },
+]
+
 [[story]]
 name = 'a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked'
 

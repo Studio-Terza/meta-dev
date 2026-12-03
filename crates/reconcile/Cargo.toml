@@ -11,6 +11,7 @@ doctest = false
 bench = false
 
 [dependencies]
+file-ports = { path = "../file-ports" }
 gh-ports = { path = "../gh-ports" }
 git-ports = { path = "../git-ports" }
 newtype = { path = "../newtype" }

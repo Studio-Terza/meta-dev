@@ -3,7 +3,7 @@ use std::fmt;
 use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber};
 use machine::Edge;
-use reconcile::{Action, Kind, Raised};
+use reconcile::{Action, Checkout, Kind, Landed, Raised};
 
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
@@ -40,10 +40,12 @@ pub struct Site {
     pub workspace: Place,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Heads {
     pub main: Option<CommitSha>,
     pub installed: Option<CommitSha>,
+    pub landed: Vec<Landed>,
+    pub checkouts: Vec<Checkout>,
 }
 
 #[derive(Debug)]
@@ -115,7 +117,8 @@ impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
                     | Action::Cancel(_)
                     | Action::Update(_)
                     | Action::Merge { .. }
-                    | Action::Escalate(_),
+                    | Action::Escalate(_)
+                    | Action::Remove { .. },
                     Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
                 ) => emitted,
             })
@@ -138,7 +141,8 @@ impl Reconciled {
                 | Action::Cancel(_)
                 | Action::Update(_)
                 | Action::Merge { .. }
-                | Action::Install(_),
+                | Action::Install(_)
+                | Action::Remove { .. },
                 Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
             ) => None,
         })
@@ -160,7 +164,8 @@ impl Reconciled {
                     | Action::Cancel(_)
                     | Action::Merge { .. }
                     | Action::Escalate(_)
-                    | Action::Install(_),
+                    | Action::Install(_)
+                    | Action::Remove { .. },
                     Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
                 ) => None,
             })
@@ -212,7 +217,8 @@ impl Emitted {
                     | Action::Cancel(_)
                     | Action::Update(_)
                     | Action::Merge { .. }
-                    | Action::Install(_),
+                    | Action::Install(_)
+                    | Action::Remove { .. },
                     Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
                 ) => emitted,
             })
@@ -259,6 +265,9 @@ impl fmt::Display for Emitted {
             Action::Merge { pull, head } => write!(formatter, "merge #{pull} at {head}"),
             Action::Escalate(raised) => write!(formatter, "escalate #{}: {}", raised.pull, Cause::from(raised.cause)),
             Action::Install(head) => write!(formatter, "install {head}"),
+            Action::Remove { pull, checkout, .. } => {
+                write!(formatter, "remove {} merged in #{pull}", checkout.display())
+            }
         }?;
         match self.carried {
             Carried::Planned | Carried::Done => Ok(()),

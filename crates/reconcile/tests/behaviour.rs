@@ -1,12 +1,13 @@
 use std::num::{NonZeroU32, NonZeroU64};
 use std::process::ExitCode;
 
+use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::test_runner::{Config, RngSeed};
-use reconcile::{Action, Attempt, Cause, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Action, Attempt, Cause, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 use strum::VariantArray;
 use test_failure::{Failed, Passed};
 
@@ -135,7 +136,23 @@ impl Fixtures {
             held: Vec::new(),
             main: Some(self.main),
             installed: Some(self.main),
+            landed: Vec::new(),
+            checkouts: Vec::new(),
         }
+    }
+
+    fn landed(&self, lane: Lane, head: Head) -> Landed {
+        Landed { number: lane.number(), branch: self.branches.at(lane).clone(), head: self.head(head) }
+    }
+
+    fn checkout(&self, lane: Lane, head: Head) -> Checkout {
+        let path = Location::from(format!("wt-{lane:?}-{head:?}"));
+        Checkout { path, branch: self.branches.at(lane).clone(), head: self.head(head) }
+    }
+
+    fn removal(&self, lane: Lane, head: Head) -> Action {
+        let Checkout { path, branch, .. } = self.checkout(lane, head);
+        Action::Remove { pull: lane.number(), checkout: path, branch }
     }
 
     fn applied(&self, mut observed: Observed, actions: &[Action]) -> Observed {
@@ -167,12 +184,18 @@ impl Fixtures {
                         *open = Pull { head: moved, merge: Mergeable::Clean, ..open.clone() };
                     });
                 }
-                Action::Merge { pull: landed, .. } => {
+                Action::Merge { pull: landed, head } => {
+                    let merged = observed.pulls.iter().filter(|open| open.number == *landed);
+                    let lands: Vec<Landed> = merged
+                        .map(|open| Landed { number: open.number, branch: open.branch.clone(), head: *head })
+                        .collect();
+                    observed.landed.extend(lands);
                     observed.pulls.retain(|open| open.number != *landed);
                     observed.main = Lane::of(*landed).map(|lane| *self.merged.at(lane)).or(observed.main);
                 }
                 Action::Escalate(raised) => observed.escalated.push(raised.pull),
                 Action::Install(head) => observed.installed = Some(*head),
+                Action::Remove { checkout, .. } => observed.checkouts.retain(|kept| kept.path != *checkout),
             }
         }
         observed
@@ -218,10 +241,17 @@ proptest! {
         openings in proptest::collection::vec(Opening::any(), 0..=2),
         runs in proptest::collection::vec(Ran::any(), 0..8),
         current in any::<bool>(),
+        landings in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
+        checkouts in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
     ) {
         let fixtures = Fixtures::new().map_err(|failed| TestCaseError::fail(format!("{failed:?}")))?;
         let seen = fixtures.observed(&openings, &runs);
-        let observed = Observed { installed: Some(if current { fixtures.main } else { fixtures.moved }), ..seen };
+        let observed = Observed {
+            installed: Some(if current { fixtures.main } else { fixtures.moved }),
+            landed: landings.iter().map(|(lane, head)| fixtures.landed(*lane, *head)).collect(),
+            checkouts: checkouts.iter().map(|(lane, head)| fixtures.checkout(*lane, *head)).collect(),
+            ..seen
+        };
         let first = observed.reconciled();
         let again = fixtures.applied(observed, &first).reconciled();
         prop_assert!(first.iter().all(|action| !again.contains(action)), "{first:?} then {again:?}");
@@ -339,6 +369,28 @@ fn a_pull_behind_main_is_updated_at_once_and_mutants_run_on_its_updated_head_not
     let runs = [Ran::first(Head::New, Workflow::Ci, Status::Failed)];
     let updated = vec![Action::Update(Lane::One.number()), fixtures.dispatch()];
     Passed::equal(&fixtures.reconciled(Mergeable::Behind, &runs), &updated)
+}
+
+#[test]
+fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_open_pull_on_its_branch_is_kept()
+-> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let observed = Observed {
+        landed: vec![fixtures.landed(Lane::One, Head::New), fixtures.landed(Lane::Two, Head::New)],
+        checkouts: vec![
+            fixtures.checkout(Lane::One, Head::New),
+            fixtures.checkout(Lane::One, Head::Old),
+            fixtures.checkout(Lane::Two, Head::New),
+        ],
+        ..fixtures.observed(&[], &[])
+    };
+    let reopened = Observed {
+        pulls: vec![fixtures.pull(Lane::One, Opening { head: Head::Other, merge: Mergeable::Clean })],
+        ..observed.clone()
+    };
+    let removed = vec![fixtures.removal(Lane::One, Head::New), fixtures.removal(Lane::Two, Head::New)];
+    let kept = vec![fixtures.dispatch(), fixtures.removal(Lane::Two, Head::New)];
+    Passed::equal(&[observed.reconciled(), reopened.reconciled()], &[removed, kept])
 }
 
 #[test]
