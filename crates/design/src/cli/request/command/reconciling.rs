@@ -29,7 +29,7 @@ use crate::cli::request::{InstallStep, Kept, Local, Place, Queue};
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
 use state::{Carried, Emitted, Heads};
-pub use state::{Escalations, Followed, Installed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
+pub use state::{Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
 
 #[derive(Debug)]
 pub struct Reconciling;
@@ -58,16 +58,22 @@ struct Seen {
 }
 
 #[derive(Next, Debug)]
-enum Located {
-    Ended(Ended<Result<Uttered, Failure>>),
-    Queueing(Queueing),
-    Observing(Boxed<Observing<Telling>>),
+pub enum Located<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    Ended(K::Next),
+    Queueing(Queueing<K>),
+    Observing(Boxed<Observing<K>>),
 }
 
 #[derive(Next, Debug)]
-enum Queued {
-    Ended(Ended<Result<Uttered, Failure>>),
-    Observing(Boxed<Observing<Telling>>),
+pub enum Queued<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    Ended(K::Next),
+    Observing(Boxed<Observing<K>>),
 }
 
 #[derive(Next, Debug)]
@@ -146,6 +152,33 @@ impl Reconciling {
             Some(Checkout { path: Location::from(listed.path()), branch: Branch::from(listed.branch()?), head })
         };
         worktrees.listed().iter().filter_map(checkout).collect()
+    }
+
+    pub fn located<K: Edge<Result<Reconciled, Failure>>>(
+        ground: &Ground<'_>,
+        local: Local,
+        persistence: Persistence,
+        merges: Merges,
+        then: K,
+    ) -> Located<K>
+    where
+        K::Next: Driven,
+    {
+        let queued = local.queue.map(|file| ground.resolved(&file));
+        let installs = Reconciling::taken(ground);
+        match (local.checkout.map(|checkout| ground.resolved(&checkout)), queued) {
+            (Some(checkout), Some(file)) => {
+                let queue = Read(file.file());
+                let ledger = Ledger { file, from: ground.rendered(&checkout) };
+                Located::Queueing(Queueing { queue, checkout, persistence, merges, installs, ledger, then })
+            }
+            (Some(checkout), None) => {
+                let (queue, withheld) = (Queue::default(), Escalations::Withheld);
+                let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, withheld, then);
+                Located::Observing(Boxed::new(begun))
+            }
+            (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
+        }
     }
 
     pub fn taken(ground: &Ground<'_>) -> Installs {
@@ -318,48 +351,37 @@ where
 #[steps]
 impl<'ground> Reconciling {
     #[asks(local: Read)]
-    fn locating(ground: &'ground Ground<'ground>, persistence: Persistence, read: Result<Text, Refusal>) -> Located {
-        let local = Local::heard(read);
-        let queued = local.queue.map(|file| ground.resolved(&file));
-        match (local.checkout.map(|checkout| ground.resolved(&checkout)), queued) {
-            (Some(checkout), Some(file)) => {
-                let queue = Read(file.file());
-                let ledger = Ledger { file, from: ground.rendered(&checkout) };
-                let installs = Reconciling::taken(ground);
-                Located::Queueing(Queueing { queue, checkout, persistence, installs, ledger })
-            }
-            (Some(checkout), None) => {
-                let telling = Telling(persistence);
-                let installs = Reconciling::taken(ground);
-                let queue = Queue::default();
-                let withheld = Escalations::Withheld;
-                let begun = Reconciles::begun(checkout, queue, persistence, Merges::Taken, installs, withheld, telling);
-                Located::Observing(Boxed::new(begun))
-            }
-            (None, _queue) => Located::Ended(Ended(Err(Failure::Uncheckedout))),
-        }
+    fn locating(
+        ground: &'ground Ground<'ground>,
+        persistence: Persistence,
+        read: Result<Text, Refusal>,
+    ) -> Located<Telling> {
+        Reconciling::located(ground, Local::heard(read), persistence, Merges::Taken, Telling(persistence))
     }
 }
 
 #[steps]
 impl Reconciling {
     #[asks(queue: Read)]
-    fn queueing(
+    pub fn queueing<K: Edge<Result<Reconciled, Failure>>>(
         checkout: Place,
         persistence: Persistence,
+        merges: Merges,
         installs: Installs,
         ledger: Ledger,
+        then: K,
         read: Result<Text, Refusal>,
-    ) -> Queued {
+    ) -> Queued<K>
+    where
+        K::Next: Driven,
+    {
         match Queue::heard(read) {
             Ok(queue) => {
-                let telling = Telling(persistence);
                 let escalations = Escalations::Taken(ledger);
-                let begun =
-                    Reconciles::begun(checkout, queue, persistence, Merges::Taken, installs, escalations, telling);
+                let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, escalations, then);
                 Queued::Observing(Boxed::new(begun))
             }
-            Err(failure) => Queued::Ended(Ended(Err(failure))),
+            Err(failure) => Queued::Ended(then.take(Err(failure))),
         }
     }
 

@@ -1,32 +1,28 @@
 mod boundary;
 mod follow;
-mod landing;
 
 use std::fmt;
 
 use console_ports::Shown;
-use dispatch_ports::Unanswered;
 use file_ports::Text;
-use gh_ports::{Landed, PullLanded, PullNumber, PullState};
-use json_ports::JsonFailure;
+use gh_ports::PullNumber;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
-use super::super::reconciling::Observing;
+use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Given, Held, Kept, Local, Place, Typed, Unread};
+use crate::cli::request::persistence::Persistence;
+use crate::cli::request::{Given, Kept, Local, Place, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use follow::{Pushes, Pushing, Respelled};
-use landing::{Landing, Locking, Releasing, Settled};
 
 #[derive(Edge, Debug)]
-#[edge(on = Respelled, to = Started<'ground>, by = Merging::merged)]
+#[edge(on = Respelled, to = Started, by = Merging::merged)]
 struct Merging<'ground> {
-    cwd: &'ground Given,
     pushed: Vec<Place>,
     ground: &'ground Ground<'ground>,
     merged: Option<Merged>,
@@ -39,16 +35,19 @@ struct Merged {
 }
 
 #[derive(Next, Debug)]
-enum Started<'ground> {
+enum Started {
     Ended(Ended<Result<Reply<'static>, Failure>>),
-    Viewing(Viewing<'ground>),
-    Locking(Locking<'ground>),
+    Reconciling(Boxed<Located<Released>>),
 }
 
-#[derive(Next, Debug)]
-enum Viewed<'ground> {
-    Following(Boxed<Observing<Settled<'ground>>>),
-    Locking(Boxed<Locking<'ground>>),
+#[derive(Edge, Debug)]
+#[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply<'static>, Failure>>, by = Released::told)]
+struct Released(PullNumber);
+
+#[derive(Debug)]
+struct Unsettled {
+    pull: PullNumber,
+    reconciled: Result<Reconciled, Failure>,
 }
 
 #[derive(Debug)]
@@ -68,7 +67,7 @@ impl Hook for Used {
         match self.tool() {
             Tool::Bash(input) => {
                 let pushed = input.pushed(ground, &ground.resolved(self.directory()));
-                let merging = Merging { cwd: self.directory(), pushed, ground, merged: None };
+                let merging = Merging { pushed, ground, merged: None };
                 match input.merged(ground) {
                     Some(pull) => Opening { local, merging, pull }.driven(tape),
                     None => merging.pushes().driven(tape),
@@ -101,20 +100,37 @@ impl<'ground> Merging<'ground> {
         Pushes::begun(pushed, self)
     }
 
-    fn merged(self, respelled: Respelled) -> Started<'ground> {
-        let Merging { cwd, ground, merged, .. } = self;
+    fn merged(self, respelled: Respelled) -> Started {
+        let Merging { ground, merged, .. } = self;
         let Respelled(pulls) = respelled;
         let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
-        let directory = ground.resolved(cwd);
         let Some(Merged { pull, local }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
-        let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
-        let repository = checkout.clone().unwrap_or_else(|| directory.clone());
-        let releasing = Releasing { ground, repository, directory, pull, local };
-        match checkout {
-            Some(main) => {
-                Started::Viewing(Viewing { landed: PullLanded { pull, directory: main.into_inner() }, releasing })
-            }
-            None => Started::Locking(releasing.locking(Landing::Unviewed(Held::NoCheckout))),
+        let located = Reconciling::located(ground, local, Persistence::File, Merges::Withheld, Released(pull));
+        Started::Reconciling(Boxed::new(located))
+    }
+}
+
+impl Released {
+    fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply<'static>, Failure>> {
+        let Released(pull) = self;
+        let settled = match &reconciled {
+            Ok(done) if done.refused().next().is_none() && done.installed().is_ok() => Some(done.said()),
+            Ok(_) | Err(_) => None,
+        };
+        Ended(Ok(match settled {
+            Some(Some(told)) => Reply::Context { told, outcome: Outcome::Released },
+            Some(None) => Reply::Pass(Outcome::Released),
+            None => Reply::Block { reason: Shown::said(Unsettled { pull, reconciled }) },
+        }))
+    }
+}
+
+impl fmt::Display for Unsettled {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Unsettled { pull, reconciled } = self;
+        match reconciled {
+            Ok(done) => write!(formatter, "The reconcile after merging #{pull} did not carry out its plan:\n{done}"),
+            Err(failure) => write!(formatter, "The reconcile after merging #{pull} failed: {failure}"),
         }
     }
 }
@@ -141,16 +157,5 @@ impl<'ground> Merging<'ground> {
     #[asks(local: Read)]
     fn opening(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Pushing<Merging<'ground>> {
         Merging { merged: Some(Merged { pull, local: Local::heard(read) }), ..merging }.pushes()
-    }
-
-    #[asks(landed: PullLanded)]
-    fn viewing(releasing: Releasing<'ground>, viewed: Result<Landed, Unanswered<JsonFailure>>) -> Viewed<'ground> {
-        match viewed.map(|landed| landed.state()) {
-            Ok(PullState::Merged) => Viewed::Following(Boxed::new(releasing.following())),
-            Ok(PullState::Open | PullState::Closed) => {
-                Viewed::Locking(Boxed::new(releasing.locking(Landing::Unmerged)))
-            }
-            Err(_unviewed) => Viewed::Locking(Boxed::new(releasing.locking(Landing::Unviewed(Held::Unviewed)))),
-        }
     }
 }

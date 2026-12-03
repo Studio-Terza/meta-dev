@@ -25,15 +25,6 @@ pub enum Mergeability {
     Unknown,
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct Landed {
-    state: PullState,
-    #[serde(rename = "headRefName")]
-    branch: Branch,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum PullState {
@@ -275,23 +266,6 @@ impl Head {
 
     #[must_use]
     pub fn head(self) -> CommitSha {
-        self.head
-    }
-}
-
-impl Landed {
-    #[must_use]
-    pub fn state(&self) -> PullState {
-        self.state
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
         self.head
     }
 }

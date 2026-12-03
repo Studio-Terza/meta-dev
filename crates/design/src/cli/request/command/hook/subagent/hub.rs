@@ -1,7 +1,6 @@
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::Reported;
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Text;
 use gh_ports::{
@@ -13,7 +12,7 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Boxed, Commit, Edge, Next, Read, Refusal, steps};
+use machine::{Boxed, Edge, Next, Read, Refusal, steps};
 use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
@@ -123,10 +122,10 @@ impl<'ground> Awaiting<'ground> {
         let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.pull() == pull));
         match (refused, escalated, moved) {
             (true, _escalated, _moved) => Then::finished(watched.unread(UnreadStep::Dispatch)),
-            (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)), Vec::new())),
+            (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
             (false, false, Some(followed)) => {
                 let reason = Shown::said(Moved { pushed: watched.pushed, followed });
-                Then::finished(Desk::finished(Ok(Reply::Block { reason }), Vec::new()))
+                Then::finished(Desk::finished(Ok(Reply::Block { reason })))
             }
             (false, false, None) => Then::Next(watched.polling()),
         }
@@ -139,13 +138,8 @@ impl<'ground> Judging<'ground> {
         let pull = watched.pushed.pull();
         let done = reconciled.ignoring(Ignored::Unreconciled);
         match (done.as_ref().and_then(|read| read.escalation(pull)), verdict) {
-            (Some(_raised), _verdict) => {
-                Concluded::Finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)), Vec::new()))
-            }
-            (None, Verdict::Green) => {
-                let reported = watched.desk.agent.map(|agent| Commit::of(Reported::new(pull, agent.clone())));
-                Concluded::Finished(watched.desk.cleared(&watched.passed, reported.into_iter().collect()))
-            }
+            (Some(_raised), _verdict) => Concluded::Finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
+            (None, Verdict::Green) => Concluded::Finished(watched.desk.cleared(&watched.passed)),
             (None, Verdict::Red(jobs)) => watched.logging(jobs, Vec::new()),
         }
     }
@@ -179,7 +173,7 @@ impl<'ground> Watched<'ground> {
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(&At::Pull(self.pushed)), Escalation::Unread(step), Vec::new())
+        self.desk.escalated(Some(&At::Pull(self.pushed)), Escalation::Unread(step))
     }
 
     fn listed(&self) -> ChecksList {
@@ -197,7 +191,7 @@ impl<'ground> Watched<'ground> {
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self })
         } else {
             let reason = Shown::said(Logged { pushed: self.pushed, jobs: excerpts });
-            Concluded::Finished(Desk::finished(Ok(Reply::Block { reason }), Vec::new()))
+            Concluded::Finished(Desk::finished(Ok(Reply::Block { reason })))
         }
     }
 }
@@ -205,7 +199,7 @@ impl<'ground> Watched<'ground> {
 #[steps]
 impl<'ground> Opening<'ground> {
     fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step), Vec::new())
+        self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step))
     }
 
     #[asks(compare: Compare)]

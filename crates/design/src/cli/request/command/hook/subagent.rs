@@ -77,7 +77,7 @@ impl Hook for Finishing {
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());
-        let desk = Desk { ground, local: Local::default(), directory, agent: self.agent(), start: tape.now() };
+        let desk = Desk { ground, local: Local::default(), directory, start: tape.now() };
         Opening { local: Read(ground.kept(Kept::Local).file()), finishing: self, unread: desk }.driven(tape)
     }
 }
@@ -97,7 +97,7 @@ impl<'ground> Settling<'ground> {
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(self.report.at()), Escalation::Unread(step), Vec::new())
+        self.desk.escalated(Some(self.report.at()), Escalation::Unread(step))
     }
 
     fn tipped(self, tip: Tip) -> Then<Seeking<'ground>> {
@@ -117,7 +117,7 @@ impl<'ground> Settling<'ground> {
         let Settling { desk, report, checkout } = self;
         match report {
             Report::Blocked(at, blocker) => {
-                Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone()), Vec::new()))
+                Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone())))
             }
             Report::Done(At::Pull(pushed)) => {
                 Landing::Checking(Watched::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
@@ -133,8 +133,7 @@ impl<'ground> Settling<'ground> {
     fn opening(finishing: &'ground Finishing, unread: Desk<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
         let desk = Desk { local: Local::heard(read), ..unread };
         let resolved = desk.local.checkout.as_ref().map(|checkout| desk.ground.resolved(checkout));
-        let escalated =
-            |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation, Vec::new()));
+        let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
         match (finishing.said(), finishing.reminder(), resolved) {
             (Said::Typed(report), _reminder, Some(checkout)) => Settling { desk, report, checkout }.began(),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
@@ -144,7 +143,7 @@ impl<'ground> Settling<'ground> {
                 escalated(&desk, Some(at), Escalation::Unread(UnreadStep::NoCheckout))
             }
             (Said::Untyped, Reminder::First, _checkout) => {
-                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped) }), Vec::new()))
+                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped) })))
             }
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 escalated(&desk, None, Escalation::Unread(UnreadStep::Ending))

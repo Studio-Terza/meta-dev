@@ -4,6 +4,7 @@ use console_ports::Shown;
 use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber};
 use machine::Edge;
+use newtype::Wrapping;
 use reconcile::{Action, Checkout, Kind, Landed, Raised};
 
 use super::super::super::persistence::Persistence;
@@ -133,9 +134,8 @@ impl Reconciled {
         self.emitted.iter().filter(|emitted| emitted.carried == Carried::Refused).map(|emitted| &emitted.action)
     }
 
-    pub fn kept(&self) -> Vec<Shown> {
-        let refused = self.emitted.iter().filter(|emitted| emitted.carried == Carried::Refused);
-        refused.filter(|emitted| Kind::from(&emitted.action) == Kind::Remove).map(Shown::said).collect()
+    pub fn said(&self) -> Option<Shown> {
+        (!self.emitted.is_empty() || self.unmade.is_some()).then(|| Shown::said(self))
     }
 
     pub fn escalation(&self, pull: PullNumber) -> Option<&Raised> {
@@ -182,14 +182,6 @@ impl Reconciled {
 impl Unmade {
     pub fn said(step: InstallStep, said: Option<Complaint>) -> Unmade {
         Unmade { step, said }
-    }
-
-    pub fn step(&self) -> InstallStep {
-        self.step
-    }
-
-    pub fn complaint(&self) -> Option<Complaint> {
-        self.said.clone()
     }
 }
 
@@ -258,7 +250,11 @@ impl Emitted {
 impl fmt::Display for Reconciled {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.emitted.iter().try_for_each(|emitted| writeln!(formatter, "{emitted}"))?;
-        self.unmade.as_ref().map_or(Ok(()), |unmade| writeln!(formatter, "the install's {} step failed", unmade.step))
+        self.unmade.as_ref().map_or(Ok(()), |unmade| {
+            write!(formatter, "the install's {} step failed", unmade.step)?;
+            let said = unmade.said.as_ref().map(|complaint| format!(": {}", complaint.inner()));
+            writeln!(formatter, "{}", said.unwrap_or_default())
+        })
     }
 }
 

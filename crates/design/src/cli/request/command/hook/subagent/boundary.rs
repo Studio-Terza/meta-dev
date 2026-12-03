@@ -1,7 +1,6 @@
 use crate::cli::request::Given;
 use json_ports::Switch;
 
-use design_messages::AgentId;
 use gh_ports::{CheckName, CommitSha, JobId, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
@@ -19,8 +18,6 @@ pub struct Finishing {
     #[serde(rename = "last_assistant_message", default)]
     said: Said,
     cwd: Given,
-    #[serde(rename = "agent_id", default)]
-    agent: Option<AgentId>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,10 +77,6 @@ impl Finishing {
 
     pub fn directory(&self) -> &Given {
         &self.cwd
-    }
-
-    pub fn agent(&self) -> Option<&AgentId> {
-        self.agent.as_ref()
     }
 }
 

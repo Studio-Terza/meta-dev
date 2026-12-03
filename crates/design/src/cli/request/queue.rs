@@ -285,17 +285,6 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn kept(self, path: &Given, held: Held, merged: PullNumber) -> Queue {
-        let kept = Kept { path: WorkDirectory(path.inner().clone()), held, merged };
-        self.opened(kept.path.clone(), kept)
-    }
-
-    #[must_use]
-    pub fn uninstalled(self, merged: PullNumber, step: InstallStep, said: Option<Complaint>) -> Queue {
-        self.opened(merged, Uninstalled { merged, step, said })
-    }
-
-    #[must_use]
     pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
         let citing: Vec<Citation> = settled

@@ -28,8 +28,3 @@ CREATE TABLE failed_checks (
     name TEXT NOT NULL CHECK (name <> ''),
     PRIMARY KEY (pull, name)
 ) STRICT;
-
-CREATE TABLE reporters (
-    pull INTEGER PRIMARY KEY NOT NULL CHECK (pull > 0),
-    agent TEXT NOT NULL CHECK (agent <> '')
-) STRICT;

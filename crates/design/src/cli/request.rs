@@ -19,7 +19,7 @@ pub use place::{Given, Place};
 use projects::Projects;
 pub use projects::{Kept, Located};
 pub(crate) use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
+    Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
 pub use typed::{Typed, Unread};

@@ -1566,10 +1566,6 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-$ hook subagent-stop < {"agent_id":"golden\u0007","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-Err("cannot read the hook input: an agent id is blank or holds a control character at line 1 column 26") ExitCode(unix_exit_status(1)) "cannot read the hook input: an agent id is blank or holds a control character at line 1 column 26\n"
-$ hook subagent-stop < {"agent_id":"","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
-Err("cannot read the hook input: an agent id is blank or holds a control character at line 1 column 14") ExitCode(unix_exit_status(1)) "cannot read the hook input: an agent id is blank or holds a control character at line 1 column 14\n"
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr/ 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design <path::to::function> when that function cannot change without a design call, question <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure fails. Anything else is not a block: go on with the work."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1788,7 +1784,7 @@ read work/.meta/local.toml
 +60 gh pr checks 12 --json name,bucket,link in work/main
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 
-## a done right after opening, whose head has no mutants run yet, dispatches one, waits for checks to appear, watches them, stops on green clearing its escalations, and its merge names the agent to wake
+## a done right after opening, whose head has no mutants run yet, dispatches one, waits for checks to appear, watches them, stops on green clearing its escalations
 $ hook subagent-stop < {"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -1827,68 +1823,6 @@ from = "work/agent"
 
 [item.escalation.at]
 pull = 13
-
-unlock placed/queue.toml
-commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(12), Text("golden@session")]
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Merged #12 → golden@session"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.escalation]
-cause = "blocked"
-from = "work/agent"
-
-[item.escalation.at]
-pull = 13
-
-unlock placed/queue.toml
-
-## a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and a detail cited only as a part stays
-$ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 764 --merge"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 764 --json state,headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(764)]
-file placed/queue.toml:
-[[item]]
-
-[item.spec]
-project = "graph"
-detail = 7
-landed = []
 
 unlock placed/queue.toml
 
@@ -2496,11 +2430,12 @@ unread = "no-checkout"
 
 unlock placed/queue.toml
 
-## a merge's reconcile removes the merged pull request's clean worktree at its merged head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused
+## a merge runs the reconcile, which removes the closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused, and a refusal blocks naming it
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr, #12 is closed\n"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2508,138 +2443,42 @@ read work/.meta/local.toml
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-lock placed/queue.toml
-read placed/queue.toml
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\nremove work/wt-open-pr, #12 is closed (refused)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-lock placed/queue.toml
 read placed/queue.toml
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unviewed"
-merged = 12
-
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr, #12 is closed (refused)"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-stat work/wt-open-pr
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr, #12 is closed (refused)"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\nremove work/wt-open-pr, #12 is closed (refused)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2647,29 +2486,8 @@ read work/.meta/local.toml
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-stat work/wt-open-pr
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
 
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-unlock placed/queue.toml
-
-## a merge installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, and each failed install step is queued until a later install, on a merge or by hand, clears it
+## a merge runs the reconcile, which installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step blocks naming it, and an install by hand clears an install escalation still queued
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -2759,9 +2577,10 @@ file work/.claude/settings.local.json:
 
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\n"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2773,15 +2592,11 @@ make work/.meta/agents
 +1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\ninstall a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 (refused)\nthe install's fetch step failed: fatal: cannot lock ref 'refs/remotes/origin/main'\n\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2789,24 +2604,11 @@ read work/.meta/local.toml
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "fetch"
-said = """
-fatal: cannot lock ref 'refs/remotes/origin/main'
-"""
-
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\ninstall a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 (refused)\nthe install's checkout step failed\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2815,22 +2617,11 @@ read work/.meta/local.toml
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "checkout"
-
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\ninstall a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 (refused)\nthe install's build step failed: error: could not compile `design`\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2841,23 +2632,11 @@ make work/.meta/agents
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
 +1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "build"
-said = "error: could not compile `design`"
-
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\ninstall a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 (refused)\nthe install's hooks step failed: the workspace settings do not read as JSON, so they are left as they are\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2869,26 +2648,6 @@ make work/.meta/agents
 +1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "hooks"
-said = "the workspace settings do not read as JSON, so they are left as they are"
-
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-lock placed/queue.toml
-read placed/queue.toml
-unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later install succeeds, on a merge or by hand with `design hook --install`)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -3087,7 +2846,7 @@ read placed/queue.toml
 read work/.claude/settings.local.json
 unlock placed/queue.toml
 
-## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone, never merging it from the hook even when both its gates are green
+## a merge runs the reconcile, which updates each open pull request behind main with GitHub's update-branch and asks for mutants on its new head, and leaves one already current alone, never merging it from the hook even when both its gates are green
 $ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -3100,12 +2859,11 @@ read work/.meta/local.toml
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
-commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("merges@session")]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Updated #20 → merges@session\nUpdated #21"}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"update #20 from main\ndispatch mutants for #20 on process/twenty\nupdate #21 from main\ndispatch mutants for #21 on process/twenty-one\nmerge #22 at 2222222222222222222222222222222222222222 (withheld)\n"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3119,14 +2877,8 @@ read work/.meta/local.toml
 +60 gh pr update-branch 21 in work/main
 +60 gh workflow run mutants.yml --ref process/twenty -f pull=20 in work/main
 +60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(21)]
-unlock placed/queue.toml
 
-## a merge sends a pull request that update-branch cannot update back to its agent as behind, and leaves alone one whose comparison or the open list cannot be read
+## a merge runs the reconcile, which blocks naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read; an open list that cannot be read fails the reconcile and blocks
 $ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -3139,12 +2891,11 @@ read work/.meta/local.toml
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
-commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("conflicts@session")]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Behind #20 → conflicts@session"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #12 did not carry out its plan:\nupdate #20 from main (refused)\ndispatch mutants for #20 on process/twenty (withheld)\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3154,37 +2905,16 @@ read work/.meta/local.toml
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
 +60 gh pr update-branch 20 in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
-unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"decision":"block","reason":"The reconcile after merging #13 failed: cannot reconcile: the open pull requests or the recent runs cannot be read"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 13 --json state,headRefName,headRefOid in work/main
+read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(13)]
-file placed/queue.toml:
-[[item]]
-
-[item.uninstalled]
-merged = 13
-step = "observe"
-
-unlock placed/queue.toml
 
 ## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -3226,74 +2956,28 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 gh pr view --json number,headRefOid,body
 
-## local settings naming no checkout queue the release without running gh or git in the caller's directory
+## local settings naming no checkout fail a merge's reconcile, which blocks without running gh or git in the caller's directory
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-lock placed/queue.toml
-read placed/queue.toml
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "no-checkout"
-merged = 12
-
-unlock placed/queue.toml
-
-## a merge whose release cannot be queued, because the queue does not parse, blocks naming what it would have queued
-$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
+{"decision":"block","reason":"The reconcile after merging #12 failed: cannot reconcile: the workspace local.toml names no checkout"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 743 --json state,headRefName,headRefOid in work/main
+
+## a merge whose queue does not parse blocks naming it, before the reconcile runs gh or git
+$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
+{"decision":"block","reason":"The reconcile after merging #743 failed: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+
+## a merge with no queue named still runs the reconcile, with nothing to escalate to, and passes when every pull request and the install are current
+$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
+Ok(Released) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
-unlock placed/queue.toml
-$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 743 --json state,headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
-unlock placed/queue.toml
-
-## a merge with no queue named blocks naming what it would have queued
-$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The release of #743 could not be recorded in the queue: cannot write the queue: the workspace local.toml names no queue path\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 743 --json state,headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
 
 ## workspace settings that do not parse are left as they are and the hook install fails
 $ hook --install < 
@@ -3478,21 +3162,25 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number releases nothing
+## a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number runs no reconcile
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 12'"},"tool_name":"Bash","tool_response":{}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-lock placed/queue.toml
 read placed/queue.toml
-unlock placed/queue.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 13 --json state,headRefName,headRefOid in work/main
-lock placed/queue.toml
 read placed/queue.toml
-unlock placed/queue.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 
