@@ -16,13 +16,13 @@ use newtype::{Ours, Wrapping};
 use super::super::Ground;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Encoded, Given, Held, Kept, Local, Place, Queue, Reason, Typed};
+use crate::cli::request::{Encoded, Given, Held, Kept, Local, Place, Reason, Typed};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use follow::{Pushes, Pushing, Respelled};
 use install::{Begun, Installing};
-use landing::{Holding, Landing, Released, Releasing, Settling};
+use landing::{Holding, Landing, Locking, Released, Releasing};
 
 #[derive(Edge, Debug)]
 #[edge(on = Respelled, to = Started<'ground>, by = Merging::merged)]
@@ -37,20 +37,19 @@ struct Merging<'ground> {
 struct Merged {
     pull: PullNumber,
     local: Local,
-    queue: Result<Queue, Failure>,
 }
 
 #[derive(Next, Debug)]
 enum Started<'ground> {
     Ended(Ended<Result<Reply<'static>, Failure>>),
     Viewing(Viewing<'ground>),
-    Settling(Settling<'ground>),
+    Locking(Locking<'ground>),
 }
 
 #[derive(Next, Debug)]
 enum Viewed<'ground> {
     Locating(Locating<'ground>),
-    Settling(Settling<'ground>),
+    Locking(Locking<'ground>),
 }
 
 #[derive(Next, Debug)]
@@ -114,17 +113,15 @@ impl<'ground> Merging<'ground> {
         let Respelled(pulls) = respelled;
         let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
         let directory = ground.resolved(cwd);
-        let Some(Merged { pull, local, queue }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
+        let Some(Merged { pull, local }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
         let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         let repository = checkout.clone().unwrap_or_else(|| directory.clone());
-        let releasing = Releasing { ground, repository, directory, pull, local, queue };
+        let releasing = Releasing { ground, repository, directory, pull, local };
         match checkout {
             Some(main) => {
                 Started::Viewing(Viewing { landed: PullLanded { pull, directory: main.into_inner() }, releasing })
             }
-            None => {
-                Started::Settling(releasing.settling(Landing::Unviewed(Holding::from(Held::NoCheckout)), Vec::new()))
-            }
+            None => Started::Locking(releasing.locking(Landing::Unviewed(Holding::from(Held::NoCheckout)))),
         }
     }
 }
@@ -160,21 +157,8 @@ impl<'ground> Merging<'ground> {
     }
 
     #[asks(local: Read)]
-    fn opening(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Queueing<'ground> {
-        let local = Local::heard(read);
-        let queue = local.queue.as_ref().map(|file| Read(merging.ground.resolved(file).file()));
-        Queueing { queue, merging, pull, local }
-    }
-
-    #[asks(queue: Option<Read>)]
-    fn queueing(
-        merging: Merging<'ground>,
-        pull: PullNumber,
-        local: Local,
-        read: Option<Result<Text, Refusal>>,
-    ) -> Pushing<Merging<'ground>> {
-        let queue = read.map_or(Ok(Queue::default()), Queue::heard);
-        Merging { merged: Some(Merged { pull, local, queue }), ..merging }.pushes()
+    fn opening(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Pushing<Merging<'ground>> {
+        Merging { merged: Some(Merged { pull, local: Local::heard(read) }), ..merging }.pushes()
     }
 
     #[asks(landed: PullLanded)]
@@ -185,13 +169,9 @@ impl<'ground> Merging<'ground> {
                     let worktrees = WorktreeList { directory: releasing.repository.inner().clone() };
                     Viewed::Locating(Locating { worktrees, releasing, landed })
                 }
-                PullState::Open | PullState::Closed => {
-                    Viewed::Settling(releasing.settling(Landing::Unmerged, Vec::new()))
-                }
+                PullState::Open | PullState::Closed => Viewed::Locking(releasing.locking(Landing::Unmerged)),
             },
-            Err(_unviewed) => {
-                Viewed::Settling(releasing.settling(Landing::Unviewed(Holding::from(Held::Unviewed)), Vec::new()))
-            }
+            Err(_unviewed) => Viewed::Locking(releasing.locking(Landing::Unviewed(Holding::from(Held::Unviewed)))),
         }
     }
 

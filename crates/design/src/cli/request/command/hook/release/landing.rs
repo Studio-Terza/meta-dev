@@ -3,16 +3,16 @@ use std::collections::BTreeMap;
 use console_ports::Shown;
 use design_messages::{AgentId, Reporter};
 use dispatch_ports::Unanswered;
-use file_ports::Kind;
+use file_ports::{Kind, Text};
 use gh_ports::{Listed, PullList, PullNumber};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Edge, Ended, Fetch, Next, Patch, Refusal, Stat, steps};
+use machine::{Edge, Ended, Fetch, Lock, Next, Read, Refusal, Stat, Written, steps};
 use newtype::Wrapping;
 use toml_ports::Toml;
 
 use super::super::super::Ground;
-use super::super::emit::{Applied, Applying, Emitted, Patched};
+use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::reply::Reply;
 use super::follow::{Followed, Listing, Opens, Owned};
 use crate::cli::failure::Failure;
@@ -40,7 +40,7 @@ pub(super) enum Drained<'ground> {
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Vec<Followed>, to = Drained<'ground>, by = Settled::followed)]
+#[edge(on = Vec<Followed>, to = Locking<'ground>, by = Settled::followed)]
 pub(super) struct Settled<'ground> {
     releasing: Releasing<'ground>,
     released: Result<Released, Holding>,
@@ -75,7 +75,12 @@ pub(super) struct Releasing<'ground> {
     pub directory: Place,
     pub pull: PullNumber,
     pub local: Local,
-    pub queue: Result<Queue, Failure>,
+}
+
+#[derive(Debug)]
+pub(super) struct Opened {
+    held: Option<Locked>,
+    queue: Result<Queue, Failure>,
 }
 
 #[derive(Edge, Debug)]
@@ -117,52 +122,71 @@ impl<'ground> Releasing<'ground> {
         Opens::begun(place, Settled { releasing: self, released, installed })
     }
 
-    pub(super) fn settling(self, landing: Landing, landed: Vec<Listed>) -> Settling<'ground> {
-        let stats = self.directories().iter().map(|directory| Stat(self.ground.resolved(directory).file())).collect();
+    pub(super) fn locking(self, landing: Landing) -> Locking<'ground> {
+        let file = self.local.queue.as_ref().map(|file| self.ground.resolved(file));
+        let (lock, read) =
+            (file.as_ref().map(|place| Lock(place.file())), file.as_ref().map(|place| Read(place.file())));
+        Locking { lock, read, releasing: self, landing }
+    }
+
+    fn settling(self, landing: Landing, opened: Opened, landed: Vec<Listed>) -> Settling<'ground> {
+        let directories: Vec<Given> = opened.queue.iter().flat_map(Queue::directories).collect();
+        let stats = directories.iter().map(|directory| Stat(self.ground.resolved(directory).file())).collect();
         let reporters = landing.pulls(self.pull).into_iter().map(|pull| Fetch(Reporter::new(pull))).collect();
-        Settling { stats, reporters, releasing: self, landing, landed }
-    }
-
-    fn directories(&self) -> Vec<Given> {
-        self.queue.iter().flat_map(Queue::directories).collect()
-    }
-
-    fn drained(self, landing: Landing) -> Drained<'ground> {
-        match self.queue.as_ref().map(Queue::open) {
-            Ok(Some(_open)) => {
-                let listed = PullList { directory: self.repository.inner().clone() };
-                Drained::Draining(Draining { listed, releasing: self, landing })
-            }
-            Ok(None) | Err(_) => Drained::Settling(self.settling(landing, Vec::new())),
-        }
+        Settling { stats, reporters, releasing: self, landing, opened, landed }
     }
 }
 
 #[steps]
 impl<'ground> Settled<'ground> {
-    fn followed(self, followed: Vec<Followed>) -> Drained<'ground> {
+    fn followed(self, followed: Vec<Followed>) -> Locking<'ground> {
         let Settled { releasing, released, installed } = self;
-        releasing.drained(Landing::Merged { released, installed, followed })
+        releasing.locking(Landing::Merged { released, installed, followed })
+    }
+
+    #[asks(lock: Option<Lock>, read: Option<Read>)]
+    pub(super) fn locking(
+        releasing: Releasing<'ground>,
+        landing: Landing,
+        locked: Option<Result<Written, Refusal>>,
+        read: Option<Result<Text, Refusal>>,
+    ) -> Drained<'ground> {
+        let file = releasing.local.queue.as_ref().map(|file| releasing.ground.resolved(file));
+        let held = file.zip(locked.zip(read)).map(|(place, (lock, text))| Locked::held(place, lock, text));
+        let opened =
+            held.map_or(Opened { held: None, queue: Ok(Queue::default()) }, |Taken { locked: holding, queue }| {
+                Opened { held: Some(holding), queue }
+            });
+        match opened.queue.as_ref().map(Queue::open) {
+            Ok(Some(_open)) if matches!(landing, Landing::Merged { .. }) => {
+                let listed = PullList { directory: releasing.repository.inner().clone() };
+                Drained::Draining(Draining { listed, releasing, landing, opened })
+            }
+            Ok(Some(_) | None) | Err(_) => Drained::Settling(releasing.settling(landing, opened, Vec::new())),
+        }
     }
 
     #[asks(listed: PullList)]
     pub(super) fn draining(
         releasing: Releasing<'ground>,
         landing: Landing,
+        opened: Opened,
         listed: Result<Vec<Listed>, Unanswered<JsonFailure>>,
     ) -> Settling<'ground> {
-        releasing.settling(landing, listed.ignoring(Ignored::Undrained).unwrap_or_default())
+        releasing.settling(landing, opened, listed.ignoring(Ignored::Undrained).unwrap_or_default())
     }
 
     #[asks(stats: Vec<Stat>, reporters: Vec<Fetch<Reporter>>)]
     pub(super) fn settling(
         releasing: Releasing<'ground>,
         landing: &Landing,
+        opened: Opened,
         landed: &[Listed],
         kinds: Vec<Kind>,
         reporters: Vec<Result<Option<AgentId>, Refusal>>,
-    ) -> Applying<Recording> {
-        let Releasing { ground, directory, pull, local, queue, .. } = releasing;
+    ) -> Rewriting<Recording> {
+        let Releasing { ground, directory, pull, .. } = releasing;
+        let Opened { held, queue } = opened;
         let rendered = ground.rendered(&directory);
         let unqueued = landing.escalated(Queue::default(), &rendered, pull);
         let reported: Vec<Option<AgentId>> =
@@ -179,15 +203,13 @@ impl<'ground> Settled<'ground> {
         let gone: BTreeMap<Given, Kind> = queue.iter().flat_map(Queue::directories).zip(kinds).collect();
         let recording =
             |unplaced| Recording { pull, unqueued: unqueued.clone(), unplaced, told, outcome: landing.outcome() };
-        match (&local.queue, queue) {
-            (Some(file), Ok(read)) => {
+        match (held, queue) {
+            (Some(locked), Ok(read)) => {
                 let drained =
                     read.clone().drained(landed, Some(pull), |given| gone.get(given).copied().unwrap_or(Kind::File));
-                let patch = Queue::between(&read, &landing.escalated(drained, &rendered, pull));
-                Emitted::new(Some(Patched { file: ground.resolved(file), patch }), Vec::new())
-                    .applied(recording(Ok(())))
+                locked.rewritten(&read, &landing.escalated(drained, &rendered, pull)).applied(recording(Ok(())))
             }
-            (Some(_file), Err(failure)) => Emitted::default().applied(recording(Err(failure))),
+            (Some(locked), Err(failure)) => Locked::released(Some(locked)).applied(recording(Err(failure))),
             (None, _queue) => {
                 let unplaced = unqueued.open().map_or(Ok(()), |_escalated| Err(Failure::Unplaced));
                 Emitted::default().applied(recording(unplaced))
