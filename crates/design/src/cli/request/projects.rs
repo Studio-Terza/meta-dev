@@ -1,10 +1,9 @@
 use std::ffi::OsStr;
 
 use console_ports::Environment;
-use design_messages::AgentId;
 use file_ports::{Location, Naming};
 use newtype::Wrapping;
-use transcript_ports::{ProjectSlug, SessionId};
+use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
 use super::place::{Given, Place};
 use crate::cli::failure::Failure;

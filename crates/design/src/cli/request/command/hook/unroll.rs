@@ -7,12 +7,11 @@ use console_ports::Shown;
 use invariants::Ignoring;
 use newtype::{Newtype, Wrapping};
 
-use design_messages::AgentId;
 use file_ports::{Kind, Location, Text};
 use gh_ports::PullNumber;
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
-use transcript_ports::SessionId;
+use transcript_ports::{AgentId, SessionId};
 
 use super::super::Ground;
 use super::bounds::Bounds;

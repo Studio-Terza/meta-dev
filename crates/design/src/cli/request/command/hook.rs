@@ -3,7 +3,6 @@ mod boundary;
 mod bounds;
 mod brief;
 mod cites;
-mod emit;
 mod release;
 mod reply;
 mod subagent;

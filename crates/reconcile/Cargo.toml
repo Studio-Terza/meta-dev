@@ -1,0 +1,25 @@
+[package]
+name = "reconcile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+gh-ports = { path = "../gh-ports" }
+git-ports = { path = "../git-ports" }
+newtype = { path = "../newtype" }
+strum.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

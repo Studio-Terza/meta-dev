@@ -16,7 +16,10 @@ bench = false
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
+gh-ports = { path = "../gh-ports" }
+grammar = { path = "../grammar" }
 machine = { path = "../machine" }
+thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [lints]

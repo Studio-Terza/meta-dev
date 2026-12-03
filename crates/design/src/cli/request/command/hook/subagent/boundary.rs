@@ -1,11 +1,9 @@
-use crate::cli::request::{Given, Title};
+use crate::cli::request::Given;
 use json_ports::Switch;
 
-use design_messages::AgentId;
-use gh_ports::{CheckName, CommitMessage, CommitSha, JobId, PullNumber};
+use gh_ports::{CheckName, CommitSha, JobId, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
-use grammar::lines::Lines;
 use grammar::report::{AgentReport, Ended, Target};
 use invariants::Ignoring;
 use transcript_ports::Body;
@@ -20,8 +18,6 @@ pub struct Finishing {
     #[serde(rename = "last_assistant_message", default)]
     said: Said,
     cwd: Given,
-    #[serde(rename = "agent_id", default)]
-    agent: Option<AgentId>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,11 +61,6 @@ pub struct Branched {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct First {
-    title: Title,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FailedJob {
     check: CheckName,
     job: JobId,
@@ -86,10 +77,6 @@ impl Finishing {
 
     pub fn directory(&self) -> &Given {
         &self.cwd
-    }
-
-    pub fn agent(&self) -> Option<&AgentId> {
-        self.agent.as_ref()
     }
 }
 
@@ -159,19 +146,6 @@ impl Branched {
 
     pub fn head(&self) -> CommitSha {
         self.head
-    }
-}
-
-impl First {
-    pub fn title(self) -> Title {
-        self.title
-    }
-}
-
-impl From<&CommitMessage> for First {
-    fn from(said: &CommitMessage) -> First {
-        let message: &str = said.as_ref();
-        First { title: Title::new(Lines::from(message).into_iter().next().unwrap_or_default()) }
     }
 }
 
