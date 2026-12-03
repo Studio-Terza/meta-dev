@@ -143,8 +143,10 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   'Unrun',
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -158,7 +160,7 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
 ]
 
 [[story]]
@@ -181,7 +183,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 0, text = '''
 building
-''', touched = 0 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 0 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -205,7 +207,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b2.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-''', touched = 0 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 0 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -229,7 +231,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b8klq98et.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
-''', touched = 1 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 1 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -253,7 +255,7 @@ checkout = "work/main"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 building
-''', touched = 20 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 20 } }, { Rows = [] }, 'Written'] },
   'Unrun',
   { All = [{ Committed = 1 }] },
 ]
@@ -278,7 +280,7 @@ checkout = "work/main"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-busy.jsonl'] }] },
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
-''', touched = 19 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 19 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -303,7 +305,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
-''', touched = 19 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 19 } }, { Rows = [] }, 'Written'] },
   'Unrun',
 ]
 
@@ -334,8 +336,10 @@ building
 [killed]''', touched = 0 } }, { Tailed = { born = 20, text = '''
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
-''', touched = 20 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 20 } }, { Rows = [] }, 'Written'] },
   'Unrun',
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -367,7 +371,7 @@ checkout = "work/main"
 ''', touched = 20 } }, { Tailed = { born = 20, text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 20 } }, { Rows = [] }, 'Written'] },
   'Unrun',
   { All = [{ Committed = 1 }] },
 ]
@@ -392,8 +396,10 @@ checkout = "work/main"
 ''', touched = 20 } }, { Tailed = { born = 20, text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, 'Missing', { Rows = [['agent-hung']] }, 'Written'] },
+''', touched = 20 } }, { Rows = [['agent-hung']] }, 'Written'] },
   'Unrun',
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -438,7 +444,7 @@ checkout = "work/main"
 {"type":"user","message":{"role":"user"}}
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"stop_sequence"}}
-''', touched = 20 } }, 'Missing', { Rows = [] }, 'Written'] },
+''', touched = 20 } }, { Rows = [] }, 'Written'] },
   'Unrun',
   { All = [{ Committed = 2 }] },
 ]
@@ -461,9 +467,11 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"Keep: [1]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -484,8 +492,10 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Never said this.\"}]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -499,8 +509,10 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Failed = '{"subtype":"error_during_execution","is_error":true,"result":"refused"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -514,8 +526,10 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = 'not json' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -594,9 +608,11 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -627,9 +643,11 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = ['Missing', { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"a2\", \"quote\": \"yes\"}, {\"uuid\": \"a4\", \"quote\": \"Next, port the hook\"}, {\"uuid\": \"a6\", \"quote\": \"sure\"}, {\"uuid\": \"a8\", \"quote\": \"no\"}, {\"uuid\": \"a10\", \"quote\": \"merge it\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -653,60 +671,8 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
-[[item]]
-spec = { project = "tools-retirement", detail = 1, landed = [] }
-
-[[item]]
-spec = { project = "tools-retirement", detail = 3, landed = [] }
-
-[[item]]
-pull = 42
-
-[[item]]
-pull = 43
-
-[[item]]
-pull = 99
-
-[[item]]
-escalation = { at = { pull = 42 }, cause = { repeat-failure = "test" }, from = "agent" }
-
-[[item]]
-escalation = { at = { branch = "design/x" }, cause = { unread = "open" }, from = "agent" }
-
-[[item]]
-escalation = { at = { branch = "design/queue" }, cause = "blocked", from = "agent" }
-
-[[item]]
-escalation = { at = { pull = 43 }, cause = { blocker = { design = ["design", "cli", "Cli", "rooted"] } }, from = "agent" }
-
-[[item]]
-escalation = { at = { pull = 43 }, cause = { blocker = { question = { project = "tools-retirement", detail = 3 } } }, from = "agent" }
-
-[[item]]
-escalation = { cause = { unread = "ending" }, from = "placed/gone" }
-
-[[item]]
-worktree = { path = "placed/gone", held = "dirty", merged = 40 }
-
-[[item]]
-worktree = { path = "placed", held = "unpushed", merged = 41 }
-
-[[item]]
-ruling = { asked = "4c371128" }
-
-[[item]]
-ruling = { asked = "4c371128", ruled = "f6484f7e" }
-''' }, { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   'Unrun',
-  { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: none"}]' },
-  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Read = '''
-# Tools retirement
-
-D1 Dropped until missed (D2 later): waits.
-D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
-''' }] },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "tools-retirement", detail = 1, landed = [] }
@@ -753,6 +719,13 @@ ruling = { asked = "4c371128" }
 [[item]]
 ruling = { asked = "4c371128", ruled = "f6484f7e" }
 ''' }] },
+  { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: none"}]' },
+  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Read = '''
+# Tools retirement
+
+D1 Dropped until missed (D2 later): waits.
+D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
+''' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -769,7 +742,9 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
+  { All = [{ Rows = [] }, 'Written'] },
+  'Unrun',
+  { All = ['Written', { Read = '''
 [[item]]
 
 [item.spec]
@@ -814,8 +789,7 @@ merged = 41
 
 [item.ruling]
 asked = "4c371128"
-''' }, { Rows = [] }, 'Written'] },
-  'Unrun',
+''' }] },
   { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: none"}]' },
   { All = [{ Kind = 'directory' }, { Read = '''
 # Tools retirement
@@ -839,30 +813,7 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
-[[item]]
-spec = { project = "install", detail = 3, landed = [] }
-
-[[item]]
-spec = { project = "graph", detail = 1, landed = [] }
-
-[[item]]
-spec = { project = "graph", detail = 4, landed = [] }
-
-[[item]]
-spec = { project = "process-rebuild", detail = 19, landed = [] }
-
-[[item]]
-spec = { project = "lints-now", detail = 9, landed = [] }
-
-[[item]]
-spec = { project = "lints-now", detail = 10, landed = [] }
-
-[[item]]
-spec = { project = "lints-now", detail = 11, landed = [] }
-''' }, { Rows = [] }, 'Written'] },
-  { Succeeded = '[{"number":759,"state":"MERGED","title":"D3 The new binary writes its own hooks","headRefName":"install/self-hooks","body":"spec: install#D3\n\nGenerated"},{"number":756,"state":"MERGED","title":"graph D1 and D4","headRefName":"graph/one-edge","body":"Spec: graph#D1, graph#D4\n\nD1 one-edge"},{"number":757,"state":"MERGED","title":"D19 We never lex our own output","headRefName":"grammar/own-output","body":"spec: process-rebuild#D19, lints-now#D9"},{"number":760,"state":"CLOSED","title":"Abandoned","headRefName":"lint/abandoned","body":"spec: lints-now#D10"},{"number":761,"state":"MERGED","title":"Prose first","headRefName":"lint/prose","body":"Fixes the lint.\nspec: lints-now#D11"}]' },
-  { All = ['Missing', 'Missing', 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "install", detail = 3, landed = [] }
@@ -885,6 +836,8 @@ spec = { project = "lints-now", detail = 10, landed = [] }
 [[item]]
 spec = { project = "lints-now", detail = 11, landed = [] }
 ''' }] },
+  { Succeeded = '[{"number":759,"state":"MERGED","title":"D3 The new binary writes its own hooks","headRefName":"install/self-hooks","body":"spec: install#D3\n\nGenerated"},{"number":756,"state":"MERGED","title":"graph D1 and D4","headRefName":"graph/one-edge","body":"Spec: graph#D1, graph#D4\n\nD1 one-edge"},{"number":757,"state":"MERGED","title":"D19 We never lex our own output","headRefName":"grammar/own-output","body":"spec: process-rebuild#D19, lints-now#D9"},{"number":760,"state":"CLOSED","title":"Abandoned","headRefName":"lint/abandoned","body":"spec: lints-now#D10"},{"number":761,"state":"MERGED","title":"Prose first","headRefName":"lint/prose","body":"Fixes the lint.\nspec: lints-now#D11"}]' },
+  { All = ['Missing', 'Missing', 'Missing', 'Missing'] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -902,16 +855,13 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
-[[item]]
-spec = { project = "transcript-design", detail = 5 }
-''' }, { Rows = [] }, 'Written'] },
-  { Succeeded = '[{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
-  { All = ['Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "transcript-design", detail = 5 }
 ''' }] },
+  { Succeeded = '[{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
+  { All = ['Missing'] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -926,16 +876,13 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
-[[item]]
-spec = { project = "transcript-design", detail = 5, landed = [685] }
-''' }, { Rows = [] }, 'Written'] },
-  { Succeeded = '[{"number":790,"state":"MERGED","title":"A running shell is live","headRefName":"hook/live","body":"spec: transcript-design#D5\n\nGenerated"},{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
-  { All = [] },
+  { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "transcript-design", detail = 5, landed = [685] }
 ''' }] },
+  { Succeeded = '[{"number":790,"state":"MERGED","title":"A running shell is live","headRefName":"hook/live","body":"spec: transcript-design#D5\n\nGenerated"},{"number":685,"state":"MERGED","title":"D5 Stop classification","headRefName":"hook/stop","body":"spec: transcript-design#D2, transcript-design#D5\n\nGenerated"}]' },
+  { All = [] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -957,12 +904,14 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
+  { All = [{ Rows = [] }, 'Written'] },
+  'Unrun',
+  { All = ['Written', { Read = '''
 [[item]]
 said = "free text is not an item"
 pull = 44
-''' }, { Rows = [] }, 'Written'] },
-  'Unrun',
+''' }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -983,11 +932,13 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
+  { All = [{ Rows = [] }, 'Written'] },
+  'Unrun',
+  { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "Tools Retirement", detail = 1 }
-''' }, { Rows = [] }, 'Written'] },
-  'Unrun',
+''' }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -1008,19 +959,8 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
-[[item]]
-pull = 43
-
-[[item]]
-worktree = { path = "placed/gone", held = "dirty", merged = 40 }
-
-[[item]]
-ruling = { asked = "4c371128", ruled = "f6484f7e" }
-''' }, { Rows = [] }, 'Written'] },
+  { All = [{ Rows = [] }, 'Written'] },
   'Unrun',
-  { Failed = '' },
-  { All = [{ Kind = 'missing' }] },
   { All = ['Written', { Read = '''
 [[item]]
 pull = 43
@@ -1031,6 +971,8 @@ worktree = { path = "placed/gone", held = "dirty", merged = 40 }
 [[item]]
 ruling = { asked = "4c371128", ruled = "f6484f7e" }
 ''' }] },
+  { Failed = '' },
+  { All = [{ Kind = 'missing' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -1728,19 +1670,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-pull = 12
-
-[[item]]
-
-[item.escalation]
-cause = "blocked"
-from = "work/agent"
-
-[item.escalation.at]
-pull = 13
-''' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -1749,8 +1678,6 @@ pull = 13
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[{"number":12,"state":"MERGED","title":"Open the pull request","headRefName":"design/other","body":"spec: tools-retirement#D2"},{"number":13,"state":"OPEN","title":"Still open","headRefName":"design/open","body":""}]' },
-  { All = [{ Rows = [['golden@session']] }] },
   { All = ['Written', { Read = '''
 [[item]]
 pull = 12
@@ -1764,6 +1691,8 @@ from = "work/agent"
 [item.escalation.at]
 pull = 13
 ''' }] },
+  { Succeeded = '[{"number":12,"state":"MERGED","title":"Open the pull request","headRefName":"design/other","body":"spec: tools-retirement#D2"},{"number":13,"state":"OPEN","title":"Still open","headRefName":"design/open","body":""}]' },
+  { All = [{ Rows = [['golden@session']] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -1780,25 +1709,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-spec = { project = "graph", detail = 1, landed = [] }
-
-[[item]]
-spec = { project = "graph", detail = 4, landed = [] }
-
-[[item]]
-spec = { project = "graph", detail = 7 }
-
-[[item]]
-spec = { project = "lints-now", detail = 12 }
-
-[[item]]
-pull = 756
-
-[[item]]
-escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work/agent" }
-''' },
   { Succeeded = '{"headRefName":"ports/typed-releases","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -1807,8 +1717,6 @@ escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[{"number":764,"state":"MERGED","title":"D12 Releases are typed per resource","headRefName":"ports/typed-releases","body":"spec: lints-now#D12\n\nGenerated"},{"number":756,"state":"MERGED","title":"D1 One edge","headRefName":"lint/graph","body":"Spec: graph#D1, graph#D4\n\nGenerated"},{"number":765,"state":"MERGED","title":"D6 Machines are thin edges","headRefName":"graph/machines","body":"spec: graph#D7 (part)\n\nGenerated"}]' },
-  { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "graph", detail = 1, landed = [] }
@@ -1828,6 +1736,8 @@ pull = 756
 [[item]]
 escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work/agent" }
 ''' }] },
+  { Succeeded = '[{"number":764,"state":"MERGED","title":"D12 Releases are typed per resource","headRefName":"ports/typed-releases","body":"spec: lints-now#D12\n\nGenerated"},{"number":756,"state":"MERGED","title":"D1 One edge","headRefName":"lint/graph","body":"Spec: graph#D1, graph#D4\n\nGenerated"},{"number":765,"state":"MERGED","title":"D6 Machines are thin edges","headRefName":"graph/machines","body":"spec: graph#D7 (part)\n\nGenerated"}]' },
+  { All = [{ Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3125,7 +3035,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '''
 worktree work/main
@@ -3149,7 +3058,9 @@ detached
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
+  { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3165,8 +3076,9 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"OPEN"}' },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3178,7 +3090,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '''
 worktree work/wt-open-pr
@@ -3191,7 +3102,9 @@ branch refs/heads/design/open-pr
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
+  { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3203,7 +3116,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Failed = '' },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
@@ -3218,14 +3130,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unviewed"
-merged = 12
-''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Failed = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -3234,8 +3138,6 @@ merged = 12
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Kind = 'directory' }, { Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3244,6 +3146,8 @@ path = "work/agent"
 held = "unviewed"
 merged = 12
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Kind = 'directory' }, { Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3255,14 +3159,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '''
@@ -3279,8 +3175,6 @@ branch refs/heads/design/open-pr
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Kind = 'directory' }, { Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3289,6 +3183,8 @@ path = "work/agent"
 held = "unlisted"
 merged = 12
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Kind = 'directory' }, { Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3300,21 +3196,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "dirty"
-merged = 12
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98","state":"MERGED"}' },
   { Succeeded = '''
@@ -3329,8 +3210,6 @@ branch refs/heads/design/open-pr
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3346,6 +3225,8 @@ path = "work/wt-open-pr"
 held = "dirty"
 merged = 12
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3357,21 +3238,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "unpushed"
-merged = 12
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '''
@@ -3387,8 +3253,6 @@ branch refs/heads/design/open-pr
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3404,6 +3268,8 @@ path = "work/wt-open-pr"
 held = "unpushed"
 merged = 12
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3418,8 +3284,9 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { All = [{ Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
+  { All = ['Written', { Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
   { All = ['Written', 'Written'] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3430,10 +3297,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-uninstalled = { merged = 11, step = "build" }
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
@@ -3443,8 +3306,13 @@ uninstalled = { merged = 11, step = "build" }
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
+  { All = ['Written', { Read = '''
+[[item]]
+uninstalled = { merged = 11, step = "build" }
+''' }] },
   { Succeeded = '[]' },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3456,15 +3324,14 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Refused = '''
 fatal: cannot lock ref 'refs/remotes/origin/main'
 ''' }] },
   { Succeeded = '[]' },
-  { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '' }] },
+  { All = [{ Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3477,23 +3344,11 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "fetch"
-said = """
-fatal: cannot lock ref 'refs/remotes/origin/main'
-"""
-''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
   { Failed = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3504,6 +3359,8 @@ said = """
 fatal: cannot lock ref 'refs/remotes/origin/main'
 """
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3515,13 +3372,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "checkout"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
@@ -3530,8 +3380,6 @@ step = "checkout"
   { Refused = 'error: could not compile `design`' },
   { Succeeded = '' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3539,6 +3387,8 @@ step = "checkout"
 merged = 12
 step = "checkout"
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3550,14 +3400,6 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
-''' },
-  { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "build"
-said = "error: could not compile `design`"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
@@ -3567,8 +3409,6 @@ said = "error: could not compile `design`"
   { Succeeded = '' },
   { Refused = 'the workspace settings do not read as JSON, so they are left as they are' },
   { Succeeded = '[]' },
-  { Succeeded = '[]' },
-  { All = [{ Rows = [] }] },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3577,6 +3417,8 @@ merged = 12
 step = "build"
 said = "error: could not compile `design`"
 ''' }] },
+  { Succeeded = '[]' },
+  { All = [{ Rows = [] }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3589,15 +3431,16 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"OPEN"}' },
+  { All = ['Written', { Read = '''
 [[item]]
 
 [item.uninstalled]
 merged = 12
 step = "hooks"
 said = "the workspace settings do not read as JSON, so they are left as they are"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"OPEN"}' },
+''' }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3611,15 +3454,17 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
+  { All = [{ Rows = [] }, 'Written'] },
+  { All = ['Written', { Read = '''
 [[item]]
 
 [item.uninstalled]
 merged = 12
 step = "hooks"
 said = "the workspace settings do not read as JSON, so they are left as they are"
-''' }, { Rows = [] }, 'Written'] },
+''' }] },
   'Unrun',
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3630,7 +3475,7 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { All = [{ Read = '''
+  { All = ['Written', { Read = '''
 [[item]]
 
 [item.uninstalled]
@@ -3639,14 +3484,6 @@ step = "hooks"
 said = "the workspace settings do not read as JSON, so they are left as they are"
 ''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
   { All = ['Written', 'Written'] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "hooks"
-said = "the workspace settings do not read as JSON, so they are left as they are"
-''' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3659,7 +3496,7 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 ''' },
-  { All = [{ Read = '''
+  { All = ['Written', { Read = '''
 [[item]]
 uninstalled = { merged = 11, step = "build" }
 
@@ -3667,13 +3504,6 @@ uninstalled = { merged = 11, step = "build" }
 ruling = { asked = "0123abcd" }
 ''' }, 'Missing'] },
   { All = ['Written', 'Written'] },
-  { All = ['Written', { Read = '''
-[[item]]
-uninstalled = { merged = 11, step = "build" }
-
-[[item]]
-ruling = { asked = "0123abcd" }
-''' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3686,10 +3516,11 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 ''' },
-  { All = [{ Read = '''
+  { All = ['Written', { Read = '''
 [[item]]
 uninstalled = { merged = 11, step = "fetched" }
 ''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -3729,7 +3560,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -3745,7 +3575,9 @@ checkout = "work/main"
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '{"commits":[]}' },
+  { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }, { Rows = [['merges@session']] }, { Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -3784,7 +3616,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -3796,7 +3627,9 @@ checkout = "work/main"
   { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
   { Refused = 'X Cannot update PR branch due to conflicts' },
   { Failed = '' },
+  { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }, { Rows = [['conflicts@session']] }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3808,7 +3641,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/more","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -3817,7 +3649,9 @@ checkout = "work/main"
   { Succeeded = '' },
   { Succeeded = '' },
   { Failed = '' },
+  { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -3913,17 +3747,18 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-spec = "unify#D13b"
-''' },
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Refused = '''
 fatal: not a git repository (or any of the parent directories): .git
 ''' }] },
   { Succeeded = '[]' },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = "unify#D13b"
+''' }] },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -3935,10 +3770,6 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '''
-[[item]]
-spec = "unify#D13b"
-''' },
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
   { Succeeded = '' },
   { All = ['Written', { Succeeded = '' }] },
@@ -3947,7 +3778,12 @@ spec = "unify#D13b"
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '[]' },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = "unify#D13b"
+''' }] },
   { All = [{ Rows = [] }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -4166,14 +4002,16 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
-  { All = [{ Read = '''
+  { All = [{ Rows = [] }, 'Written'] },
+  'Unrun',
+  { All = ['Written', { Read = '''
 [[item]]
 ruling = { asked = "4c37" }
 
 [[item]]
 ruling = { asked = "not-a-message-id" }
-''' }, { Rows = [] }, 'Written'] },
-  'Unrun',
+''' }] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -4189,8 +4027,9 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"OPEN"}' },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -4202,8 +4041,9 @@ queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' },
-  { Read = '' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"CLOSED"}' },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]

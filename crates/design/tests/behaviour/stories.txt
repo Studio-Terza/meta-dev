@@ -184,7 +184,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -197,6 +196,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"stop_hook_active":false}
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch  SELECT   session,   read_to FROM   cursors []
@@ -205,7 +207,6 @@ read .claude/projects/-h-work/s.jsonl from 387
 fetch  SELECT   task FROM   ended []
 fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 
@@ -225,7 +226,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b1.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -255,7 +255,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b2.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -285,7 +284,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b8klq98et.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -316,7 +314,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/bsilent.output last 256
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -347,7 +344,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -377,7 +373,6 @@ read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -410,7 +405,6 @@ list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b1.output last 256
 tail tmp/-h-work/s/tasks/b3.output last 256
 tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -423,6 +417,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## an agent quiet for twenty minutes overruns once, and agents the lead stopped or the harness reported ended do not
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -445,7 +442,6 @@ list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -474,7 +470,6 @@ list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -487,6 +482,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## agents that stopped on a stop sequence, were let stop by SubagentStop or went silent an hour ago do not overrun, and agents told to go on do
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -510,7 +508,6 @@ tail .claude/projects/-h-work/s/subagents/agent-erred.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-gone.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-let.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last 1048576
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -541,7 +538,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -564,6 +560,9 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 1. o1 2026-01-01T00:00:00Z: "Merge only when CI is green."
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## a quote the owner never wrote, a refused reading and an unparsed reply quote nothing
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
@@ -580,7 +579,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -593,6 +591,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -604,7 +605,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -617,6 +617,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -628,7 +631,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -641,6 +643,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
@@ -763,7 +768,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -786,6 +790,9 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 1. o1 2026-01-01T00:00:00Z: "Merge only when CI is green."
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## short owner replies carry the lead question they answered
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
@@ -810,7 +817,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -845,6 +851,9 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 4. a8 2026-01-01T00:00:00Z: the lead said "Anything else" and the owner replied "no"
 5. a10 2026-01-01T00:00:00Z: "merge it"
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -863,7 +872,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -879,12 +887,12 @@ Some things need a ruling.
 
 [f6484f7e-0000-4000-8000-000000000000 2026-01-01T00:00:00Z] Defer the merge queue.
 
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 stat placed/gone
 read placed/specs/tools-retirement.md
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -944,7 +952,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -960,11 +967,59 @@ Some things need a ruling.
 
 [f6484f7e-0000-4000-8000-000000000000 2026-01-01T00:00:00Z] Defer the merge queue.
 
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 read placed/specs/tools-retirement.md
-lock placed/queue.toml
-read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.spec]
+project = "tools-retirement"
+detail = 3
+landed = []
+
+[[item]]
+pull = 43
+
+[[item]]
+pull = 99
+
+[[item]]
+
+[item.escalation]
+from = "agent"
+
+[item.escalation.at]
+pull = 43
+
+[item.escalation.cause.blocker.question]
+project = "tools-retirement"
+detail = 3
+
+[[item]]
+
+[item.escalation]
+cause = "blocked"
+from = "agent"
+
+[item.escalation.at]
+branch = "design/queue"
+
+[[item]]
+
+[item.worktree]
+path = "placed"
+held = "unpushed"
+merged = 41
+
+[[item]]
+
+[item.ruling]
+asked = "4c371128"
+
+unlock placed/queue.toml
 
 ## a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -979,16 +1034,15 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/graph.md
 read placed/specs/install.md
 read placed/specs/lints-now.md
 read placed/specs/process-rebuild.md
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -1019,13 +1073,12 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-read placed/specs/transcript-design.md
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/transcript-design.md
 file placed/queue.toml:
 [[item]]
 
@@ -1047,13 +1100,12 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-read placed/specs/transcript-design.md
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/transcript-design.md
 file placed/queue.toml:
 
 unlock placed/queue.toml
@@ -1074,7 +1126,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -1087,6 +1138,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## a queue citing a project spelled other than in lowercase letters, digits and hyphens is named in the stall and left as it is
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -1104,7 +1158,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -1117,6 +1170,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## pull requests that cannot be listed still let worktrees and rulings close
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -1134,7 +1190,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -1147,10 +1202,10 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat placed/gone
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+stat placed/gone
 file placed/queue.toml:
 [[item]]
 pull = 43
@@ -1535,7 +1590,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Merged #12 → golden@session"}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -1545,10 +1599,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 file placed/queue.toml:
 [[item]]
 
@@ -1565,7 +1619,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 764 --merge"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 764 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -1575,10 +1628,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-764 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(764)]
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(764)]
 file placed/queue.toml:
 [[item]]
 
@@ -2434,7 +2487,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
@@ -2447,18 +2499,22 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -2468,11 +2524,13 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 lock placed/queue.toml
 read placed/queue.toml
@@ -2488,7 +2546,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -2498,11 +2555,11 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat work/agent
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -2515,7 +2572,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
@@ -2526,11 +2582,11 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat work/agent
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -2550,7 +2606,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
@@ -2561,12 +2616,12 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat work/agent
 stat work/wt-open-pr
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -2586,7 +2641,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git status --short in work/wt-open-pr
@@ -2598,12 +2652,12 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat work/agent
 stat work/wt-open-pr
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -2625,6 +2679,7 @@ unlock placed/queue.toml
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
+lock placed/queue.toml
 read placed/queue.toml
 read work/.claude/settings.local.json
 make work/.claude
@@ -2708,10 +2763,10 @@ file work/.claude/settings.local.json:
   }
 }
 
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -2721,20 +2776,22 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 lock placed/queue.toml
 read placed/queue.toml
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 file placed/queue.toml:
 [[item]]
 
@@ -2749,17 +2806,16 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-12 origin/main in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 file placed/queue.toml:
 [[item]]
 
@@ -2771,7 +2827,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -2780,10 +2835,10 @@ make work/.meta/agents
 +1200 cargo install --path crates/lint --locked --force in work/.meta/agents/install-12
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 file placed/queue.toml:
 [[item]]
 
@@ -2796,7 +2851,6 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -2806,10 +2860,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 file placed/queue.toml:
 [[item]]
 
@@ -2822,8 +2876,10 @@ unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- design not installed after #12 merged: the hooks step failed, saying \"the workspace settings do not read as JSON, so they are left as they are\" (closes when a later install succeeds, on a merge or by hand with `design hook --install`)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -2836,13 +2892,16 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
+lock placed/queue.toml
+read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+unlock placed/queue.toml
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
+lock placed/queue.toml
 read placed/queue.toml
 read work/.claude/settings.local.json
 make work/.claude
@@ -2918,8 +2977,6 @@ file work/.claude/settings.local.json:
   }
 }
 
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 
 unlock placed/queue.toml
@@ -2928,6 +2985,7 @@ unlock placed/queue.toml
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
+lock placed/queue.toml
 read placed/queue.toml
 read work/.claude/settings.local.json
 make work/.claude
@@ -3003,8 +3061,6 @@ file work/.claude/settings.local.json:
   }
 }
 
-lock placed/queue.toml
-read placed/queue.toml
 file placed/queue.toml:
 [[item]]
 
@@ -3017,8 +3073,10 @@ unlock placed/queue.toml
 $ hook --install < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 37\n  |\n2 | uninstalled = { merged = 11, step = \"fetched\" }\n  |                                     ^^^^^^^^^\nunknown variant `fetched`, expected one of `unplaced`, `fetch`, `checkout`, `build`, `unchecked`, `hooks`\n\n"
 read work/.meta/local.toml
+lock placed/queue.toml
 read placed/queue.toml
 read work/.claude/settings.local.json
+unlock placed/queue.toml
 
 ## a merge updates each open pull request behind main with GitHub's update-branch, asks for mutants on its new head and tells its reporting agent to pull, and leaves one already current alone
 $ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
@@ -3041,7 +3099,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Updated #20 → merges@session\nUpdated #21"}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -3058,9 +3115,12 @@ make work/.meta/agents
 +60 gh pr update-branch 21 in work/main
 +60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(21)]
+unlock placed/queue.toml
 
 ## a merge sends a pull request that update-branch cannot update back to its agent as behind, and leaves alone one whose comparison or the open list cannot be read
 $ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
@@ -3083,7 +3143,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Behind #20 → conflicts@session"}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -3096,12 +3155,14 @@ make work/.meta/agents
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh pr update-branch 20 in work/main
 +60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 13 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -3111,7 +3172,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-13 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(13)]
+unlock placed/queue.toml
 
 ## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -3157,7 +3221,6 @@ Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -3175,18 +3238,19 @@ $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl",
 {"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\nFix the queue, then add what the release would have queued:\n[[item]]\n\n[item.uninstalled]\nmerged = 743\nstep = \"fetch\"\nsaid = \"\"\"\nfatal: not a git repository (or any of the parent directories): .git\n\"\"\"\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
 {"decision":"block","reason":"The release of #743 could not be recorded in the queue: the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
@@ -3196,7 +3260,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-743 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName in work/main
+lock placed/queue.toml
+read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(743)]
+unlock placed/queue.toml
 
 ## a merge with no queue named blocks naming what it would have queued
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
@@ -3377,7 +3444,6 @@ fetch  SELECT   uuid,   at,   author,   body FROM   messages []
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
@@ -3390,18 +3456,25 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [o1 2026-01-01T00:00:00Z] Merge only when CI is green.
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number releases nothing
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 12'"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/queue.toml
 +60 gh pr view 13 --json state,headRefName,headRefOid in work/main
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 
