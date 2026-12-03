@@ -42,10 +42,6 @@ impl Location {
         Location(self.0.join(more))
     }
 
-    pub fn push(&mut self, more: impl AsRef<Path>) {
-        self.0.push(more);
-    }
-
     #[must_use]
     pub fn parent(&self) -> Option<Location> {
         self.0.parent().map(Location::from)

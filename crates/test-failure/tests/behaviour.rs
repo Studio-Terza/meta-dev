@@ -1,45 +1,43 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::process::ExitCode;
 
-use console_ports::Shown;
-use tempfile::TempDir;
-use test_failure::{Cases, Failed, Fixture, Golden, Location, Manifest, Passed, Relative};
+use test_failure::{Cases, Failed, Golden, Location, Passed};
+
+const HOME: Option<&str> = option_env!("HOME");
 
 #[test]
-fn a_golden_holds_exactly_when_its_file_ends_up_saying_what_was_shown() -> Result<ExitCode, Failed> {
-    let directory = TempDir::new()?;
-    let path = directory.path().join("golden.txt");
-    fs::write(&path, "recorded")?;
-    let fixture =
-        Fixture::at(Manifest::new(Location::from(directory.path())), Relative::new(Location::from("golden.txt")));
-    let held = Golden::of(fixture).checked("shown");
-    Passed::equal(&held.is_ok(), &(fs::read_to_string(&path)? == "shown"))
+fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {
+    let golden = Golden::embedded("recorded", Location::from("golden.txt"));
+    Passed::equal(&(golden.checked("recorded").is_ok(), golden.checked("shown").is_ok()), &(true, false))
+}
+
+#[test]
+fn a_differing_golden_says_which_file_differs_and_what_was_shown() -> Result<ExitCode, Failed> {
+    let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {
+        Ok(_held) => String::new(),
+        Err(failure) => format!("{failure:?}"),
+    };
+    Passed::equal(
+        said.as_str(),
+        "golden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
+    )
 }
 
 #[test]
 fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<ExitCode, Failed> {
-    let directory = TempDir::new()?;
-    let shown = Shown::said(format_args!("answer = {:?}\n", directory.path().join("x")));
-    let fixture =
-        Fixture::at(Manifest::new(Location::from(directory.path())), Relative::new(Location::from("cases.toml")));
-    let text: &str = shown.read();
-    fs::write(directory.path().join("cases.toml"), text)?;
-    let checked = Golden::of(fixture.clone()).checked(&shown);
-    let read = Cases::read::<BTreeMap<String, String>>(&fixture);
+    let home = HOME.ok_or("the build names its home")?;
+    let shown = format!("answer = \"{home}/x\"\n");
+    let checked = Golden::embedded(&shown, Location::from("cases.toml")).checked(&shown);
+    let read = Cases::parsed::<BTreeMap<String, String>>(&shown, &Location::from("cases.toml"));
     Passed::equal(&(checked.is_err(), read.is_err()), &(true, true))
 }
 
 #[test]
 fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Result<ExitCode, Failed> {
-    let directory = TempDir::new()?;
-    let root: Location = std::env::temp_dir().components().map(|part| part.as_os_str().to_owned()).collect();
-    let padding = " ".repeat(root.as_os_str().len());
-    let shown = format!("nested = /h{0}/x\nsibling = {0}-x\n{padding}{0}x\n", root.display());
-    fs::write(directory.path().join("golden.txt"), &shown)?;
-    let fixture =
-        Fixture::at(Manifest::new(Location::from(directory.path())), Relative::new(Location::from("golden.txt")));
-    Golden::of(fixture).checked(&shown)
+    let home = HOME.ok_or("the build names its home")?;
+    let padding = " ".repeat(home.len());
+    let shown = format!("nested = /h{home}/x\nsibling = {home}-x\n{padding}{home}x\n");
+    Golden::embedded(&shown, Location::from("golden.txt")).checked(&shown)
 }
 
 #[test]

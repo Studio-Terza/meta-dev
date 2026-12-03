@@ -13,6 +13,7 @@ bench = false
 
 [dependencies]
 expand = { path = "../expand" }
+file-ports = { path = "../file-ports" }
 
 [lints]
 workspace = true

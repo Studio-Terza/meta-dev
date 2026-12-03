@@ -1,0 +1,30 @@
+[package]
+name = "golden-recorder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "golden-recorder"
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+console-ports = { path = "../console-ports" }
+file-ports = { path = "../file-ports" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+serde.workspace = true
+
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

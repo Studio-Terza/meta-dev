@@ -3,12 +3,12 @@ use std::fmt;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Disk, Files, Location, Naming};
-use lint::{Lint, Root, Verdict};
-use test_failure::{Failed, Passed};
+use file_ports::{Location, Naming};
+use lint::{Holding, Lint, Root, Verdict};
+use test_failure::{Failed, Passed, tree};
 
-const FIXTURES: &str = "tests/.fixtures";
-const GOLDENS: &str = "tests/goldens";
+const FIXTURES: &str = ".fixtures";
+const GOLDENS: &str = "goldens";
 const SMELLS: &str = "--smells";
 const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
@@ -22,26 +22,30 @@ struct Linted {
 
 #[test]
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
-    let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
-    Passed::all(Disk.entries(&manifest.join(FIXTURES))?.iter().map(|fixture| {
+    let fixtures = tree!(".fixtures");
+    let goldens = tree!("goldens");
+    let holding = Holding::from(fixtures.files().clone());
+    Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
-        test_failure::golden!(format!("{GOLDENS}/{name}.txt")).checked(Linted::of(fixture, SMELLS)?)
+        goldens.golden(&Location::from(format!("{GOLDENS}/{name}.txt"))).checked(Linted::of(&holding, fixture, SMELLS)?)
     }))
 }
 
 #[test]
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
-    let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
-    let linted = Linted::of(&manifest.join(FIXTURES).join(SMELLED), SEALED)?;
-    test_failure::golden!(format!("{GOLDENS}/{SMELLED}_sealed.txt")).checked(linted)
+    let fixtures = tree!(".fixtures");
+    let goldens = tree!("goldens");
+    let holding = Holding::from(fixtures.files().clone());
+    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
 }
 
 impl Linted {
-    fn of(fixture: &Location, flag: &str) -> Result<Linted, Failed> {
+    fn of(holding: &Holding, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let arguments = [Argument::new(OsString::from(flag))];
-        let verdict = Lint::from_args(&arguments).verdict(&Disk, &Root::new(fixture.clone()), &mut out, &mut err);
+        let verdict = Lint::from_args(&arguments).verdict(holding, &Root::new(fixture.clone()), &mut out, &mut err);
         Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

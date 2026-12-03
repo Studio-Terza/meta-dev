@@ -13,8 +13,6 @@ use timer_ports::Wall;
 
 use ports::Word;
 
-const CASES: &str = "tests/cases.toml";
-
 #[derive(Debug, Deserialized)]
 struct Fixture {
     case: Vec<Case>,
@@ -53,7 +51,7 @@ enum Filing {
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!(CASES)?;
+    let cases: Fixture = test_failure::cases!("tests/cases.toml")?;
     let start = Wall::now();
     let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
     Passed::equal(&drifted, &Vec::new())

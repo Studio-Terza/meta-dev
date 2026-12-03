@@ -8,7 +8,8 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{LitStr, Token, Type};
 
-use crate::Expansion;
+use file_ports::Files;
+
 use crate::store::cache::{Entry, Unexpanded};
 use bound::Bound;
 use ignored::Ignored;
@@ -22,11 +23,19 @@ pub struct Query {
     bounds: Punctuated<Bound, Token![,]>,
 }
 
-impl Expansion for Query {
-    fn expansion(self) -> syn::Result<TokenStream> {
+impl Query {
+    #[must_use]
+    pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
+        match syn::parse2::<Query>(tokens).and_then(|query| query.expansion(files)) {
+            Ok(expansion) => expansion,
+            Err(error) => error.to_compile_error(),
+        }
+    }
+
+    fn expansion(self, files: &impl Files) -> syn::Result<TokenStream> {
         let Query { row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| syn::Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = Entry::found(&source.value()).map_err(failed)?;
+        let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let arguments: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();

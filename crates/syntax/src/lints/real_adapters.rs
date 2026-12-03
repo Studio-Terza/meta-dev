@@ -13,9 +13,9 @@ use crate::workspace::Package;
 #[derive(Debug)]
 pub(crate) enum AdapterFact {
     Real { crate_name: String, name: String },
-    Named { crate_name: String, name: String, path: Arc<Location>, line: usize },
+    Named { crate_name: String, name: String, path: Arc<Location>, line: usize, contract: Option<String> },
     Port { crate_name: String, name: String },
-    Doubled { crate_name: String, name: String, path: Arc<Location>, line: usize },
+    Doubled { crate_name: String, name: String, path: Arc<Location>, line: usize, contract: Option<String> },
 }
 
 pipeline::measured! {
@@ -40,8 +40,17 @@ struct Imported {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Admitted {
     Everything,
-    Own(String),
+    Own { own: String, built_over: BTreeSet<String> },
     Nothing,
+}
+
+impl Admitted {
+    fn contract(&self, crate_name: &str) -> Option<String> {
+        match self {
+            Admitted::Own { own, built_over } => built_over.contains(crate_name).then(|| own.clone()),
+            Admitted::Everything | Admitted::Nothing => None,
+        }
+    }
 }
 
 impl RealAdapters<'_> {
@@ -49,7 +58,7 @@ impl RealAdapters<'_> {
     const DERIVE: &'static str = "derive";
     const PORT: &'static str = "port";
     const FILLER: &'static str = "Filler";
-    const FIX: &'static str = "build over a double here, and wire the real adapter in a binary's main.rs";
+    const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs";
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
     fn doubled(&self, item: Impl<'_>) -> Option<AdapterFact> {
@@ -63,6 +72,7 @@ impl RealAdapters<'_> {
             Some(_) | None => self.imported.get(&last.text()).cloned(),
         }?;
         (written.crate_name != self.source.package().crate_name()).then(|| AdapterFact::Doubled {
+            contract: self.admitted.contract(&written.crate_name),
             crate_name: written.crate_name,
             name: written.name,
             path: Arc::clone(self.source.shown()),
@@ -79,10 +89,11 @@ impl RealAdapters<'_> {
         let crate_name = first?.text();
         let admitted = match &self.admitted {
             Admitted::Everything => true,
-            Admitted::Own(own) => *own == crate_name,
+            Admitted::Own { own, .. } => *own == crate_name,
             Admitted::Nothing => false,
         };
         (!admitted).then(|| AdapterFact::Named {
+            contract: self.admitted.contract(&crate_name),
             crate_name,
             name: name.text(),
             path: Arc::clone(self.source.shown()),
@@ -155,15 +166,18 @@ impl Hooks for RealAdapters<'_> {
 }
 
 impl<'file> Lint<'file> for RealAdapters<'file> {
-    const HEADLINE: &'static str = "a port's real adapter is named only in a binary's main.rs and in its own port crate's tests, and only that crate's tests implement its traits";
+    const HEADLINE: &'static str = "a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it";
     const READS: Reads = Reads::Every;
 
     type Fact = AdapterFacts;
 
     fn new(source: &'file Source) -> RealAdapters<'file> {
-        let admitted = match (source.binary_root(), source.place()) {
+        let admitted = match (source.program_root(), source.place()) {
             (Some(_main), _) => Admitted::Everything,
-            (None, Place::Tests) => Admitted::Own(source.package().crate_name()),
+            (None, Place::Tests) => Admitted::Own {
+                own: source.package().crate_name(),
+                built_over: source.package().built_over().collect(),
+            },
             (None, Place::Shipped | Place::Elsewhere) => Admitted::Nothing,
         };
         RealAdapters { source, admitted, imported: BTreeMap::new(), facts: Vec::new() }
@@ -191,10 +205,12 @@ impl Fact for AdapterFacts {
                 AdapterFact::Named { .. } | AdapterFact::Real { .. } | AdapterFact::Doubled { .. } => None,
             })
             .collect();
+        let holders: BTreeSet<&str> = real.iter().map(|(crate_name, _name)| *crate_name).collect();
+        let unheld = |contract: &Option<String>| contract.as_deref().is_none_or(|own| !holders.contains(own));
         facts
             .iter()
             .filter_map(|fact| match fact {
-                AdapterFact::Named { crate_name, name, path, line } => {
+                AdapterFact::Named { crate_name, name, path, line, contract } if unheld(contract) => {
                     real.get(&(crate_name.as_str(), name.as_str())).map(|_real| {
                         Found::at(
                             *line,
@@ -204,14 +220,17 @@ impl Fact for AdapterFacts {
                         .in_file(RealAdapters::HEADLINE, path)
                     })
                 }
-                AdapterFact::Doubled { crate_name, name, path, line } => {
+                AdapterFact::Doubled { crate_name, name, path, line, contract } if unheld(contract) => {
                     ports.get(&(crate_name.as_str(), name.as_str())).map(|_port| {
                         let said =
                             format_args!("a test implements {crate_name}::{name}, a port's trait, outside its crate");
                         Found::at(*line, said, RealAdapters::DOUBLED).in_file(RealAdapters::HEADLINE, path)
                     })
                 }
-                AdapterFact::Real { .. } | AdapterFact::Port { .. } => None,
+                AdapterFact::Named { .. }
+                | AdapterFact::Doubled { .. }
+                | AdapterFact::Real { .. }
+                | AdapterFact::Port { .. } => None,
             })
             .collect()
     }

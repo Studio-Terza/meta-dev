@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use file_ports::{Files, Location};
+use file_ports::Location;
 use invariants::Ignoring;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
@@ -16,7 +16,7 @@ use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::ignored::Ignored;
 use crate::tokens::Tokens;
-use crate::tree::Tree;
+use crate::tree::{Holding, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -65,12 +65,9 @@ struct Named<'name> {
 }
 
 impl Smells {
-    const FILE: &'static str = "smells.toml";
-
-    pub(crate) fn read(files: &impl Files, tree: &Tree) -> Result<Smells, Failure> {
-        let path = tree.root().join(Smells::FILE);
-        let text = files.read_text(&path).ignoring(Ignored::Unsmelled);
-        let parsed = text.map(|read| Toml::read(read.read()));
+    pub(crate) fn read(holding: &Holding, tree: &Tree) -> Result<Smells, Failure> {
+        let path = tree.root().join(Tree::SMELLS);
+        let parsed = holding.text(&path).map(|read| Toml::read(read.read()));
         parsed
             .unwrap_or_else(|| Ok(Smells::default()))
             .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(&path)), source })

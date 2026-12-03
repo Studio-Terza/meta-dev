@@ -22,3 +22,4 @@ mod workspace;
 
 pub use judged::{Judged, Shown, Verdict};
 pub use smells::Half;
+pub use tree::Holding;

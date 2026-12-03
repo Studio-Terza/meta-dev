@@ -7,14 +7,15 @@ use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Location};
 use lint::{Lint, Root};
+use sqlite_ports::SqliteOpener;
 use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
-            ExitCode::from(lint.verdict(&Disk, &Root::new(Location::default()), out, err))
+            ExitCode::from(lint.run(&Disk, &Root::new(Location::default()), out, err))
         } else {
-            let agents = Agents::new(SystemClock, SystemShell, Process);
+            let agents = Agents::new(SystemClock, SystemShell, Process, Disk, SqliteOpener::new(Disk));
             let built = Built::from(option_env!("DESIGN_HEAD").map(str::parse));
             let uttered = Cli::new(&Process, built).rooted(agents, arguments.into_iter());
             let shown = AsRef::<Shown>::as_ref(&uttered).clone();
