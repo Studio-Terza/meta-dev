@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said as History};
 use invariants::Ignoring;
 use json_ports::{Fields, Lenient};
-use machine::{Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, Tape, Written, steps};
+use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, Tape, Written, steps};
 use transcript_ports::Body;
 
 use super::super::Ground;
@@ -46,7 +46,11 @@ enum Ingested<'brief> {
 }
 
 impl Brief {
-    pub fn told<'brief>(&'brief self, ground: &Ground<'_>, tape: Tape<'_>) -> Played<Result<Reply<'brief>, Failure>> {
+    pub fn told<'brief, A: Answerer>(
+        &'brief self,
+        ground: &Ground<'_>,
+        tape: Tape<A>,
+    ) -> Played<Result<Reply<'brief>, Failure>> {
         match self.said.body() {
             Some(body) => {
                 let rewriting = Rewriting { brief: self, body, scratch: ground.kept(Kept::Agents) };

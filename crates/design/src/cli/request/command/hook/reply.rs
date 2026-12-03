@@ -1,6 +1,6 @@
 use console_ports::{Heard, Shown};
 use json_ports::{Decode, Fields, Json};
-use machine::{Played, Tape};
+use machine::{Answerer, Played, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 
 use super::super::Ground;
@@ -13,10 +13,10 @@ pub trait Hook: Decode {
         Json::read(&heard.into_inner()).map_err(Failure::Unheard)
     }
 
-    fn answered<'hook>(
+    fn answered<'hook, A: Answerer>(
         &'hook self,
         ground: &'hook Ground<'hook>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>>;
 }
 

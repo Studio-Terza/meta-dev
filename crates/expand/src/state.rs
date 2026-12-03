@@ -54,7 +54,10 @@ impl Expansion for Input<Next> {
             impl #implemented ::machine::Driven for #name #arguments #bounds {
                 type Ended = #ended;
 
-                fn driven(self, tape: ::machine::Tape<'_>) -> ::machine::Played<#ended> {
+                fn driven<Answers: ::machine::Answerer>(
+                    self,
+                    tape: ::machine::Tape<Answers>,
+                ) -> ::machine::Played<#ended> {
                     match self { #(#arms,)* }
                 }
             }

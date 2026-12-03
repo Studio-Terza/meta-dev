@@ -5,7 +5,7 @@ mod wait;
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
 use grammar::span::Span;
-use machine::{Driven, Played, Tape};
+use machine::{Answerer, Driven, Played, Tape};
 use newtype::Enumerated;
 use timer_ports::{Timeout, Wall};
 
@@ -70,11 +70,11 @@ impl Command {
         }
     }
 
-    pub fn written(
+    pub fn written<A: Answerer>(
         self,
         heard: Option<&Heard>,
         ground: &Ground<'_>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         match self {
             Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
