@@ -6,8 +6,9 @@ use machine::Edge;
 use reconcile::{Action, Kind};
 
 use super::super::super::persistence::Persistence;
+use super::super::emit::Applied;
 use crate::cli::failure::Failure;
-use crate::cli::request::{Complaint, InstallStep, Place, Queue};
+use crate::cli::request::{Cause, Complaint, Given, InstallStep, Place, Queue};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Merges {
@@ -19,6 +20,18 @@ pub enum Merges {
 pub enum Installs {
     Withheld,
     Taken(Site),
+}
+
+#[derive(Debug)]
+pub enum Escalations {
+    Withheld,
+    Taken(Ledger),
+}
+
+#[derive(Clone, Debug)]
+pub struct Ledger {
+    pub file: Place,
+    pub from: Given,
 }
 
 #[derive(Clone, Debug)]
@@ -40,6 +53,7 @@ pub struct Reconciles<K> {
     pub persistence: Persistence,
     pub merges: Merges,
     pub installs: Installs,
+    pub escalations: Escalations,
     pub heads: Heads,
     pub unmade: Option<Unmade>,
     pub then: K,
@@ -168,6 +182,28 @@ impl Followed {
 }
 
 impl Emitted {
+    pub(super) fn queued(planned: Vec<Emitted>, applied: Applied) -> Vec<Emitted> {
+        let carried = match applied.queued {
+            Ok(()) => Carried::Done,
+            Err(_unqueued) => Carried::Refused,
+        };
+        planned
+            .into_iter()
+            .map(|emitted| match (&emitted.action, emitted.carried) {
+                (Action::Escalate(_), Carried::Planned) => Emitted { carried, ..emitted },
+                (
+                    Action::Escalate(_)
+                    | Action::Dispatch { .. }
+                    | Action::Cancel(_)
+                    | Action::Update(_)
+                    | Action::Merge { .. }
+                    | Action::Install(_),
+                    Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
+                ) => emitted,
+            })
+            .collect()
+    }
+
     pub(super) fn carried(planned: Vec<Emitted>, kind: Kind, heard: Vec<Option<Ran>>) -> Vec<Emitted> {
         let succeeded: Vec<bool> =
             heard.into_iter().map(|answer| answer.as_ref().and_then(Ran::succeeded).is_some()).collect();
@@ -206,7 +242,7 @@ impl fmt::Display for Emitted {
             Action::Cancel(run) => write!(formatter, "cancel run {run}"),
             Action::Update(pull) => write!(formatter, "update #{pull} from main"),
             Action::Merge { pull, head } => write!(formatter, "merge #{pull} at {head}"),
-            Action::Escalate(raised) => write!(formatter, "escalate #{}: {:?}", raised.pull, raised.cause),
+            Action::Escalate(raised) => write!(formatter, "escalate #{}: {}", raised.pull, Cause::from(raised.cause)),
             Action::Install(head) => write!(formatter, "install {head}"),
         }?;
         match self.carried {

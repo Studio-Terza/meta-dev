@@ -106,8 +106,22 @@ pub struct Workflowed {
     conclusion: Conclusion,
 }
 
-#[derive(serde::Deserialize, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    serde::Deserialize,
+    serde::Serialize,
+    newtype::Ours,
+    strum::VariantArray,
+    strum::Display,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Workflow {
     Ci,
     Mutants,

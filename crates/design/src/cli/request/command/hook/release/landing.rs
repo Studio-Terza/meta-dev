@@ -13,10 +13,10 @@ use newtype::Wrapping;
 use toml_ports::Toml;
 
 use super::super::super::Ground;
+use super::super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::super::reconciling::{
-    Followed, Installed, Merges, Observing, Reconciled, Reconciles, Reconciling, Unmade,
+    Escalations, Followed, Installed, Merges, Observing, Reconciled, Reconciles, Reconciling, Unmade,
 };
-use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -111,7 +111,8 @@ impl<'ground> Releasing<'ground> {
         let place = self.repository.clone();
         let installs = Reconciling::taken(self.ground);
         let settled = Settled { releasing: self, released };
-        Reconciles::begun(place, Queue::default(), Persistence::File, Merges::Withheld, installs, settled)
+        let (queue, escalations) = (Queue::default(), Escalations::Withheld);
+        Reconciles::begun(place, queue, Persistence::File, Merges::Withheld, installs, escalations, settled)
     }
 
     pub(super) fn locking(self, landing: Landing) -> Locking<'ground> {

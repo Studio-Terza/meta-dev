@@ -1,3 +1,4 @@
+mod emit;
 mod hook;
 mod ingest;
 mod reconciling;

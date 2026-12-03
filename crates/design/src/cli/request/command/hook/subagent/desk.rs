@@ -10,7 +10,7 @@ use newtype::Wrapping;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
-use super::super::emit::{Applied, Applying, Emitted, Patched};
+use super::super::super::emit::{Applied, Applying, Emitted, Patched};
 use super::super::reply::Reply;
 use super::boundary::{At, FailedJob};
 use crate::cli::failure::Failure;

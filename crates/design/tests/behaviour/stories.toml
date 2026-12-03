@@ -211,6 +211,80 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked'
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+checkout = "work/main"
+''' },
+  { Read = '''
+[[item]]
+
+[item.escalation]
+from = "work"
+
+[item.escalation.at]
+pull = 3
+
+[item.escalation.cause.blocker.question]
+project = "architecture"
+detail = 1
+''' },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
+{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"},
+{"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"graph/three","mergeable":"MERGEABLE"},
+{"number":4,"headRefOid":"4444444444444444444444444444444444444444","headRefName":"graph/four","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":12,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
+{"databaseId":31,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":40,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":41,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
+  { All = ['Written', { Read = '''
+[[item]]
+
+[item.escalation]
+from = "work"
+
+[item.escalation.at]
+pull = 3
+
+[item.escalation.cause.blocker.question]
+project = "architecture"
+detail = 1
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+checkout = "work/main"
+''' },
+  { Read = '' },
+  { All = [{ Succeeded = '''[
+{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Refused = 'the queue is locked by another writer' }, { Read = '' }] },
+]
+
+[[story]]
 name = 'design version names the main head its install was built from, and a build that no install made, or one given no full sha, names none'
 
 [[story.step]]

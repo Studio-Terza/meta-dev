@@ -3,13 +3,14 @@ use std::fmt;
 use std::num::NonZeroU32;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{CheckName, Listed, Open, PullNumber, PullState};
+use gh_ports::{CheckName, Listed, Open, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery, Heading, Spec};
 use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+use reconcile::Raised;
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
@@ -126,6 +127,10 @@ pub(crate) enum Cause {
     RepeatFailure(CheckName),
     GatedRerun(CheckName),
     Unread(UnreadStep),
+    Repeated(Workflow),
+    Rerun(Workflow),
+    Cancelled(Workflow),
+    Conflicting,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -240,6 +245,23 @@ impl Queue {
 
     pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
+    }
+
+    pub fn raising(raised: &[Raised], from: &Given) -> QueuePatch {
+        let escalated = raised.iter().fold(Queue::default(), |queue, fresh| {
+            queue.escalated(Some(Target::Pull(fresh.pull)), Cause::from(fresh.cause), from)
+        });
+        Queue::between(&Queue::default(), &escalated)
+    }
+
+    pub fn raised(&self) -> Vec<PullNumber> {
+        self.escalations
+            .keys()
+            .filter_map(|scope| match scope {
+                Scope::Target(Target::Pull(pull)) => Some(*pull),
+                Scope::Target(Target::Branch(_)) | Scope::Directory(_) => None,
+            })
+            .collect()
     }
 
     pub fn clearing(passed: &[Target]) -> QueuePatch {
@@ -484,6 +506,21 @@ impl fmt::Display for Cause {
             Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
             Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
             Cause::Unread(step) => write!(formatter, "unread {step}"),
+            Cause::Repeated(workflow) => write!(formatter, "{workflow} failed on this head and on the one before"),
+            Cause::Rerun(workflow) => write!(formatter, "{workflow} green only on a rerun"),
+            Cause::Cancelled(workflow) => write!(formatter, "{workflow} cancelled on the current head"),
+            Cause::Conflicting => formatter.write_str("conflicting with main"),
+        }
+    }
+}
+
+impl From<reconcile::Cause> for Cause {
+    fn from(cause: reconcile::Cause) -> Cause {
+        match cause {
+            reconcile::Cause::Repeated(workflow) => Cause::Repeated(workflow),
+            reconcile::Cause::Rerun(workflow) => Cause::Rerun(workflow),
+            reconcile::Cause::Cancelled(workflow) => Cause::Cancelled(workflow),
+            reconcile::Cause::Conflicting => Cause::Conflicting,
         }
     }
 }

@@ -137,10 +137,8 @@ dispatch mutants for #1 on graph/one
 update #2 from main
 dispatch mutants for #2 on graph/two
 merge #4 at 4444444444444444444444444444444444444444
-escalate #5: Failed(Ci)
-escalate #5: Cancelled(Mutants)
-escalate #5: Conflicting
-escalate #6: Rerun(Ci)
+escalate #5: mutants cancelled on the current head
+escalate #6: ci green only on a rerun
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
@@ -222,6 +220,70 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
+
+## a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked
+$ reconcile < 
+escalate #1: ci failed on this head and on the one before
+escalate #2: conflicting with main
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
++60 gh api repos/{owner}/{repo}/compare/4444444444444444444444444444444444444444...main in work/main
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.escalation]
+from = "work/main"
+
+[item.escalation.at]
+pull = 1
+
+[item.escalation.cause]
+repeated = "ci"
+
+[[item]]
+
+[item.escalation]
+cause = "conflicting"
+from = "work/main"
+
+[item.escalation.at]
+pull = 2
+
+[[item]]
+
+[item.escalation]
+from = "work"
+
+[item.escalation.at]
+pull = 3
+
+[item.escalation.cause.blocker.question]
+project = "architecture"
+detail = 1
+
+unlock placed/queue.toml
+$ reconcile < 
+escalate #2: conflicting with main (refused)
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
+read work/.meta/local.toml
+read placed/queue.toml
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
+lock placed/queue.toml
+read placed/queue.toml
 
 ## design version names the main head its install was built from, and a build that no install made, or one given no full sha, names none
 $ version < 

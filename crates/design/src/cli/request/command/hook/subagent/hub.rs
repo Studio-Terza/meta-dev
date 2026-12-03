@@ -17,7 +17,7 @@ use machine::{Boxed, Commit, Edge, Fetch, Next, Read, Refusal, steps};
 use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
-use super::super::super::reconciling::{Installs, Merges, Observing, Reconciled, Reconciles};
+use super::super::super::reconciling::{Escalations, Installs, Merges, Observing, Reconciled, Reconciles};
 use super::super::cites::Cites;
 use super::super::reply::Reply;
 use super::boundary::{At, Branched, FailedJob, First, Pushed};
@@ -322,8 +322,8 @@ impl<'ground> Opening<'ground> {
                 let checkout = watched.checkout.clone();
                 let awaiting = Awaiting(watched);
                 let (queue, persistence) = (Queue::default(), Persistence::File);
-                let begun =
-                    Reconciles::begun(checkout, queue, persistence, Merges::Withheld, Installs::Withheld, awaiting);
+                let (merges, installs, escalations) = (Merges::Withheld, Installs::Withheld, Escalations::Withheld);
+                let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, escalations, awaiting);
                 Merged::Reconciling(Boxed::new(begun))
             }
             Err(_unread) => Merged::Finished(watched.unread(UnreadStep::Mergeable)),

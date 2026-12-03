@@ -131,7 +131,7 @@ impl Fixtures {
         Observed {
             pulls: pulls.collect(),
             runs: runs.collect(),
-            raised: Vec::new(),
+            escalated: Vec::new(),
             held: Vec::new(),
             main: Some(self.main),
             installed: Some(self.main),
@@ -171,7 +171,7 @@ impl Fixtures {
                     observed.pulls.retain(|open| open.number != *landed);
                     observed.main = Lane::of(*landed).map(|lane| *self.merged.at(lane)).or(observed.main);
                 }
-                Action::Escalate(raised) => observed.raised.push(raised.clone()),
+                Action::Escalate(raised) => observed.escalated.push(raised.pull),
                 Action::Install(head) => observed.installed = Some(*head),
             }
         }
@@ -288,14 +288,24 @@ fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<Exit
 }
 
 #[test]
-fn a_failure_already_escalated_on_this_head_is_not_raised_again() -> Result<ExitCode, Failed> {
+fn a_failure_is_left_to_its_worker_until_the_previous_head_failed_too_and_an_escalated_pull_is_not_raised_again()
+-> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let runs =
-        [Ran::first(Head::New, Workflow::Ci, Status::Failed), Ran::first(Head::New, Workflow::Mutants, Status::Active)];
-    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
-    let raised = fixtures.raised(Cause::Failed(Workflow::Ci));
-    let seen = Observed { raised: vec![raised.clone()], ..observed.clone() };
-    Passed::equal(&[observed.reconciled(), seen.reconciled()], &[vec![Action::Escalate(raised)], Vec::new()])
+    let failed = |head| Ran::first(head, Workflow::Ci, Status::Failed);
+    let waiting = Ran::first(Head::New, Workflow::Mutants, Status::Active);
+    let opened = [Opening { head: Head::New, merge: Mergeable::Clean }];
+    let once = fixtures.observed(&opened, &[failed(Head::New), waiting]);
+    let after = fixtures.observed(&opened, &[failed(Head::New), failed(Head::Other), waiting]);
+    let between =
+        [failed(Head::Old), Ran::first(Head::Other, Workflow::Ci, Status::Passed), failed(Head::New), waiting];
+    let mended = fixtures.observed(&opened, &between);
+    let repeated = fixtures.observed(&opened, &[failed(Head::Old), failed(Head::New), waiting]);
+    let seen = Observed { escalated: vec![Lane::One.number()], ..repeated.clone() };
+    let raised = Action::Escalate(fixtures.raised(Cause::Repeated(Workflow::Ci)));
+    Passed::equal(
+        &[once.reconciled(), after.reconciled(), mended.reconciled(), repeated.reconciled(), seen.reconciled()],
+        &[Vec::new(), Vec::new(), Vec::new(), vec![raised], Vec::new()],
+    )
 }
 
 #[test]

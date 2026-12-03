@@ -8,7 +8,7 @@ use newtype::{Newtype, Wrapping};
 pub struct Observed {
     pub pulls: Vec<Pull>,
     pub runs: Vec<Run>,
-    pub raised: Vec<Raised>,
+    pub escalated: Vec<PullNumber>,
     pub held: Vec<PullNumber>,
     pub main: Option<CommitSha>,
     pub installed: Option<CommitSha>,
@@ -51,7 +51,7 @@ pub enum Mergeable {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause {
-    Failed(Workflow),
+    Repeated(Workflow),
     Rerun(Workflow),
     Cancelled(Workflow),
     Conflicting,
@@ -72,6 +72,7 @@ pub enum Action {
 enum Gate {
     Missing,
     Waiting,
+    Failing,
     Green,
     Raised(Cause),
 }
@@ -103,9 +104,9 @@ impl Observed {
         let dispatch =
             (mutants == Gate::Missing).then(|| Action::Dispatch { pull: pull.number, branch: pull.branch.clone() });
         let conflict = (pull.merge == Mergeable::Conflicting).then_some(Cause::Conflicting);
-        let causes: Vec<Cause> = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).collect();
-        let raised = causes.iter().map(|cause| Raised { pull: pull.number, head: pull.head, cause: *cause });
-        let escalations = raised.filter(|fresh| !self.raised.contains(fresh)).map(Action::Escalate);
+        let cause = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).next();
+        let raised = cause.map(|first| Raised { pull: pull.number, head: pull.head, cause: first });
+        let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).map(Action::Escalate);
         let free = pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
         let green = [ci, mutants] == [Gate::Green; 2] && free;
         let merge = green.then_some(Action::Merge { pull: pull.number, head: pull.head });
@@ -113,13 +114,19 @@ impl Observed {
     }
 
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
-        let on_head = self.runs.iter().filter(|run| run.branch == pull.branch && run.head == pull.head);
-        let latest = on_head.filter(|run| run.workflow == workflow).max_by_key(|run| run.id);
+        let gating = || self.runs.iter().filter(move |run| run.branch == pull.branch && run.workflow == workflow);
+        let latest = gating().filter(|run| run.head == pull.head).max_by_key(|run| run.id);
         latest.map_or(Gate::Missing, |run| match (run.status, run.attempt.into_inner().get()) {
             (Status::Active, _) => Gate::Waiting,
             (Status::Passed, 1) => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
-            (Status::Failed, _) => Gate::Raised(Cause::Failed(workflow)),
+            (Status::Failed, _) => {
+                let earlier = gating().filter(|before| before.head != pull.head && before.id < run.id);
+                match earlier.max_by_key(|before| before.id).map(|before| before.status) {
+                    Some(Status::Failed) => Gate::Raised(Cause::Repeated(workflow)),
+                    Some(Status::Active | Status::Passed | Status::Cancelled) | None => Gate::Failing,
+                }
+            }
             (Status::Cancelled, _) => Gate::Raised(Cause::Cancelled(workflow)),
         })
     }
@@ -129,7 +136,7 @@ impl Gate {
     fn cause(self) -> Option<Cause> {
         match self {
             Gate::Raised(cause) => Some(cause),
-            Gate::Missing | Gate::Waiting | Gate::Green => None,
+            Gate::Missing | Gate::Waiting | Gate::Failing | Gate::Green => None,
         }
     }
 }
