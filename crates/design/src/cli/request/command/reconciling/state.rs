@@ -272,7 +272,7 @@ impl fmt::Display for Emitted {
             Action::Escalate(raised) => write!(formatter, "escalate #{}: {}", raised.pull, Cause::from(raised.cause)),
             Action::Install(head) => write!(formatter, "install {head}"),
             Action::Remove { pull, checkout, .. } => {
-                write!(formatter, "remove {} merged in #{pull}", checkout.display())
+                write!(formatter, "remove {}, #{pull} is closed", checkout.display())
             }
         }?;
         match self.carried {

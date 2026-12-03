@@ -58,7 +58,7 @@ pub struct Listed {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Merged {
+pub struct Closed {
     number: PullNumber,
     #[serde(rename = "headRefName")]
     branch: HeadName,
@@ -357,7 +357,7 @@ impl Open {
     }
 }
 
-impl Merged {
+impl Closed {
     #[must_use]
     pub fn number(&self) -> PullNumber {
         self.number

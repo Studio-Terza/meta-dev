@@ -8,7 +8,7 @@ use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
-    BranchUpdate, CommitSha, Compare, Compared, Found, MainHead, Mergeability, Merged, MergedPulls, MutantsDispatch,
+    BranchUpdate, Closed, ClosedPulls, CommitSha, Compare, Compared, Found, MainHead, Mergeability, MutantsDispatch,
     Open, OpenPulls, PullMerge, PullNumber, RecentRuns, RunCancel, Workflowed,
 };
 use git_ports::{Branch, BranchDelete, Listing, WorktreeList, WorktreeRemove};
@@ -53,7 +53,7 @@ struct Batches {
 #[derive(Debug)]
 struct Seen {
     installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
-    merged: Vec<Result<Vec<Merged>, Unanswered<JsonFailure>>>,
+    closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
     worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
 }
 
@@ -134,9 +134,9 @@ impl Reconciling {
         })
     }
 
-    fn landed(merged: &Merged) -> Option<Landed> {
-        let branch = Branch::try_from(merged.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
-        Some(Landed { number: merged.number(), branch, head: merged.head() })
+    fn landed(closed: &Closed) -> Option<Landed> {
+        let branch = Branch::try_from(closed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+        Some(Landed { number: closed.number(), branch, head: closed.head() })
     }
 
     fn checkouts(listing: &Listing) -> Vec<Checkout> {
@@ -205,20 +205,20 @@ where
             Installs::Taken(site) => (
                 vec![MainHead { directory: directory.clone() }],
                 vec![InstalledHead { directory: site.workspace.inner().clone() }],
-                vec![MergedPulls { directory: directory.clone() }],
+                vec![ClosedPulls { directory: directory.clone() }],
                 vec![WorktreeList { directory: directory.clone() }],
             ),
         };
         let heads = Heads::default();
         let reconciles =
             Reconciles { checkout, queue, persistence, merges, installs, escalations, heads, unmade: None, then };
-        Observing { pulls: OpenPulls { directory }, main, installed, merged: landed, worktrees, reconciles }
+        Observing { pulls: OpenPulls { directory }, main, installed, closed: landed, worktrees, reconciles }
     }
 
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
         let unread = main.iter().any(Result::is_err).then(|| Unmade::from(InstallStep::Observe));
-        let Seen { installed, merged: read_merged, worktrees: read_worktrees } = seen;
-        let merged = read_merged.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
+        let Seen { installed, closed: read_closed, worktrees: read_worktrees } = seen;
+        let closed = read_closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
         let worktrees = read_worktrees.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved));
         let heads = Heads {
             main: main.into_iter().find_map(|read| match read {
@@ -226,7 +226,7 @@ where
                 Err(_unread) => None,
             }),
             installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
-            landed: merged.filter_map(|landed| Reconciling::landed(&landed)).collect(),
+            landed: closed.filter_map(|landed| Reconciling::landed(&landed)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
         };
         Reconciles { heads, unmade: unread, ..self }
@@ -367,7 +367,7 @@ impl Reconciling {
         pulls: OpenPulls,
         main: Vec<MainHead>,
         installed: Vec<InstalledHead>,
-        merged: Vec<MergedPulls>,
+        closed: Vec<ClosedPulls>,
         worktrees: Vec<WorktreeList>
     )]
     pub fn observing<K: Edge<Result<Reconciled, Failure>>>(
@@ -375,13 +375,13 @@ impl Reconciling {
         opened: Result<Vec<Open>, Unanswered<JsonFailure>>,
         main: Vec<Result<Found, Unanswered<JsonFailure>>>,
         installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
-        merged: Vec<Result<Vec<Merged>, Unanswered<JsonFailure>>>,
+        closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
         worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
     ) -> Judged<K>
     where
         K::Next: Driven,
     {
-        let seen = reconciles.seen(main, Seen { installed, merged, worktrees });
+        let seen = reconciles.seen(main, Seen { installed, closed, worktrees });
         match opened {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {

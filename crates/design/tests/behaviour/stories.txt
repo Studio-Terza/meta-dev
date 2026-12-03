@@ -145,7 +145,7 @@ read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
@@ -160,7 +160,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile --dry-run < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n\n"
@@ -182,7 +182,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
@@ -202,7 +202,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
@@ -222,7 +222,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
@@ -230,7 +230,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 install a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 (refused)
@@ -240,7 +240,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -249,14 +249,14 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
 $ reconcile < 
-remove work/wt-seven merged in #7
-remove work/wt-eight merged in #8 (refused)
+remove work/wt-seven, #7 is closed
+remove work/wt-eight, #8 is closed (refused)
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-seven
 +60 git worktree remove . in work/wt-eight
@@ -272,7 +272,7 @@ read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
@@ -323,7 +323,7 @@ read placed/queue.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
@@ -1838,7 +1838,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -1870,7 +1870,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2504,7 +2504,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
@@ -2534,7 +2534,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2568,7 +2568,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2583,14 +2583,14 @@ stat work/agent
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr merged in #12 (refused)"}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr, #12 is closed (refused)"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 make work/.meta/agents
@@ -2612,7 +2612,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2636,14 +2636,14 @@ merged = 12
 
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr merged in #12 (refused)"}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr, #12 is closed (refused)"}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
@@ -2765,7 +2765,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2785,7 +2785,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2810,7 +2810,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2834,7 +2834,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2861,7 +2861,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -3109,7 +3109,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
@@ -3148,7 +3148,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
@@ -3172,7 +3172,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 lock placed/queue.toml
 read placed/queue.toml
@@ -3251,7 +3251,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -3267,7 +3267,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -3289,7 +3289,7 @@ read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
