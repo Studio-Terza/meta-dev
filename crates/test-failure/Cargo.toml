@@ -21,5 +21,8 @@ newtype = { path = "../newtype" }
 proptest.workspace = true
 toml-ports = { path = "../toml-ports" }
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

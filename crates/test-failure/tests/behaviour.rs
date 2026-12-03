@@ -14,7 +14,9 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
     let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
     let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
     let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
-    Passed::equal(&(padded, plain, unread, reread), &(false, true, false, true))
+    let numbers = Passed::parsed(0..=u8::MAX).is_ok();
+    let unequal = Passed::parsed(proptest::num::f32::QUIET_NAN).is_ok();
+    Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
 }
 
 #[test]

@@ -1501,7 +1501,7 @@ about = "Bars judged at merge."
 id = 1
 title = "A measured thesis"
 status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }] }
+thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = -6 } }] }
 ''' }] },
 ]
 
