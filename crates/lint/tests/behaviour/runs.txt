@@ -42,7 +42,7 @@ $ design lint nowhere bad_manifest/notes
 Refused
 --- out
 --- err
-cannot read nowhere: No such file or directory (os error 2)
+cannot read nowhere: entity not found
 no Rust sources found under bad_manifest/notes
 $ design lint workspace/app workspace/store-ports
 Violations
@@ -87,6 +87,8 @@ Violations
 --- out
 --- err
 a crate exports exactly what another crate uses:
-queries/src/lib.rs:1: People is exported but no other crate names it; export it when a user appears
+queries/src/lib.rs:1: target is exported but no other crate names it; export it when a user appears
+queries/src/lib.rs:3: People is exported but no other crate names it; export it when a user appears
+queries/src/target/mod.rs:1: Kept is exported but no other crate names it; export it when a user appears
 queries/.sqlx/query-f6b19b06cd166d8ceb762dfe36821508b0fdaa05ebe8cf6497c177deae0f1d8c.json: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries
 queries/.sqlx/query-orphaned.json: the query cache holds a query no code asks for; remove it

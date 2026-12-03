@@ -8,11 +8,10 @@ pub(crate) mod uttered;
 use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
 use design_messages::StreamSchema;
 use dispatch_ports::ShellFiller;
-use file_ports::Disk;
+use file_ports::Files;
 use machine::{Answered, Answerer, Crew, Played, Tape};
 use newtype::Wrapping;
 use port_core::{Real, Run};
-use sqlite_ports::SqliteOpener;
 use store_ports::Opens;
 use timer_ports::{ClockFiller, Wall};
 
@@ -23,10 +22,12 @@ use request::{Ground, Kept, Located, Request};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
-pub struct Agents<C, G, T> {
+pub struct Agents<C, G, T, F, O> {
     clock: C,
     shell: G,
     console: T,
+    files: F,
+    opener: O,
 }
 
 #[derive(Debug)]
@@ -44,9 +45,11 @@ struct Invoked {
     built: Built,
 }
 
-impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
-    pub fn new(clock: C, shell: G, console: T) -> Agents<C, G, T> {
-        Agents { clock, shell, console }
+impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real, F: Files + Real, O: Opens + Real>
+    Agents<C, G, T, F, O>
+{
+    pub fn new(clock: C, shell: G, console: T, files: F, opener: O) -> Agents<C, G, T, F, O> {
+        Agents { clock, shell, console, files, opener }
     }
 }
 
@@ -55,9 +58,15 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         Cli { environment, built }
     }
 
-    pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
+    pub fn rooted<
+        C: ClockFiller + Real,
+        G: ShellFiller + Real,
+        T: ConsoleFiller + Real,
+        F: Files + Real,
+        O: Opens + Real,
+    >(
         &self,
-        agents: Agents<C, G, T>,
+        agents: Agents<C, G, T, F, O>,
         arguments: impl Iterator<Item = Argument>,
     ) -> Uttered<Settled> {
         let run = Run::root();
@@ -66,8 +75,9 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let console = run.port(agents.console);
         let uttered = match self.invoked(arguments) {
             Ok(invoked) => {
-                let store = run.port(SqliteOpener.file::<StreamSchema>(invoked.located.kept(Kept::Store).into_inner()));
-                let crew = Crew::new(&clock, &shell, &console, &Disk).stored(&store);
+                let opened = agents.opener.file::<StreamSchema>(invoked.located.kept(Kept::Store).into_inner());
+                let store = run.port(opened);
+                let crew = Crew::new(&clock, &shell, &console, &agents.files).stored(&store);
                 Invoked::uttered(crew.played(|tape| invoked.played(tape)))
             }
             Err(failure) => Uttered::silent(Err(failure)),

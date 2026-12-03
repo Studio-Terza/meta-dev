@@ -13,7 +13,6 @@ protocols = [
     "std::env::args_os",
     "std::env::var_os",
     "std::env::vars_os",
-    "std::env::temp_dir",
 ]
 
 [lib]

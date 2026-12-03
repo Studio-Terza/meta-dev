@@ -1,0 +1,8 @@
+--- out
+--- err
+a crate exports exactly what another crate uses:
+tests/.lint/queries/src/lib.rs:1: target is exported but no other crate names it; export it when a user appears
+tests/.lint/queries/src/lib.rs:3: People is exported but no other crate names it; export it when a user appears
+tests/.lint/queries/src/target/mod.rs:1: Kept is exported but no other crate names it; export it when a user appears
+tests/.lint/queries/.sqlx/query-f6b19b06cd166d8ceb762dfe36821508b0fdaa05ebe8cf6497c177deae0f1d8c.json: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries
+tests/.lint/queries/.sqlx/query-orphaned.json: the query cache holds a query no code asks for; remove it

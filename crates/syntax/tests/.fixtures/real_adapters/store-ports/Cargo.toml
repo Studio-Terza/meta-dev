@@ -1,0 +1,13 @@
+[package]
+name = "store-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::fs::File"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+clock-ports = { path = "../clock-ports" }

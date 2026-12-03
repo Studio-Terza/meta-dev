@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use file_ports::{Files, Location};
+use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
 
@@ -13,7 +13,7 @@ use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
-use crate::tree::Tree;
+use crate::tree::{Holding, Tree};
 use crate::walk::Walker;
 use crate::workspace::Workspace;
 
@@ -43,11 +43,12 @@ pub enum Shown {
 }
 
 impl Judged {
-    pub fn read(files: &(impl Files + Sync), working: &Location, roots: &[Location], shown: Shown) -> Judged {
+    #[must_use]
+    pub fn read(holding: &Holding, working: &Location, roots: &[Location], shown: Shown) -> Judged {
         let run = || {
             let mut judged = Judged::default();
             let whole = judged.spent.timed(Stage::Run, || {
-                Judged::total(roots.iter().map(|root| Judged::tree(files, working, root, shown)))
+                Judged::total(roots.iter().map(|root| Judged::tree(holding, working, root, shown)))
             });
             judged.joined(whole)
         };
@@ -61,10 +62,10 @@ impl Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
 
-    fn tree(files: &(impl Files + Sync), working: &Location, root: &Location, shown: Shown) -> Judged {
+    fn tree(holding: &Holding, working: &Location, root: &Location, shown: Shown) -> Judged {
         let mut spent = Spent::default();
         let found = spent.timed(Stage::Find, || {
-            Tree::read(files, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
+            Tree::of(holding, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
         });
         match found {
             Ok((tree, workspace)) => {
@@ -77,12 +78,12 @@ impl Judged {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings => None,
                 };
-                let (smelled, unread) = match asked.map(|half| Smells::read(files, &tree).map(|smells| (half, smells)))
-                {
-                    Some(Ok((half, smells))) => (smells.judged(half, &tree, &findings), None),
-                    Some(Err(failure)) => (Vec::new(), Some(failure)),
-                    None => (Vec::new(), None),
-                };
+                let (smelled, unread) =
+                    match asked.map(|half| Smells::read(holding, &tree).map(|smells| (half, smells))) {
+                        Some(Ok((half, smells))) => (smells.judged(half, &tree, &findings), None),
+                        Some(Err(failure)) => (Vec::new(), Some(failure)),
+                        None => (Vec::new(), None),
+                    };
                 let failures = unparsed.into_iter().chain(unread).collect();
                 Judged { failures, findings, queries, smelled, spent: spent.joined(reading) }
             }

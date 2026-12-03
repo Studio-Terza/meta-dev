@@ -3,7 +3,7 @@ mod unexpanded;
 
 use declared::Column;
 pub use declared::{Described, Nullable, Storage};
-use file_ports::{Disk, FileFailure, Files};
+use file_ports::{FileFailure, Files};
 use json_ports::{Decode, Json};
 pub use unexpanded::{CacheFile, Unexpanded};
 
@@ -27,10 +27,10 @@ enum Parameters {
 impl<Name: Decode> Entry<Name> {
     const DIRECTORY: &'static str = ".sqlx";
 
-    pub fn found(sql: &str) -> Result<Entry<Name>, Unexpanded> {
+    pub fn found(sql: &str, files: &impl Files) -> Result<Entry<Name>, Unexpanded> {
         let file = CacheFile::from(sql);
         let path = file.located(Self::DIRECTORY);
-        let text = Disk.read_text(&path).map_err(|failed| match failed {
+        let text = files.read_text(&path).map_err(|failed| match failed {
             FileFailure::Missing(_) => Unexpanded::Uncached(file),
             FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
         })?;

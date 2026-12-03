@@ -6,12 +6,14 @@ use invariants::Ignoring;
 
 use crate::ignored::Ignored;
 use crate::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text,
-    Trailing,
+    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Removed, Size, Stamps,
+    Text, Trailing,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
+
+impl Real for Disk {}
 
 impl Files for Disk {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure> {

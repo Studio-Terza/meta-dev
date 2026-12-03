@@ -1,15 +1,17 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
-use file_ports::{Disk, Location};
-use lint::{Lint, Root, Verdict};
+use file_ports::{Bytes, Location};
+use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Display, Newtype};
-use test_failure::{Failed, Passed};
+use test_failure::{Failed, Passed, Tree, tree};
 
 const WORKSPACE: &str = "work";
+const LINTED: &str = "../.lint";
 
 #[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
 struct Text(String);
@@ -21,7 +23,7 @@ const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 #[derive(Debug)]
-struct Fixtures(Spot);
+struct Fixtures(Tree);
 
 #[derive(Debug)]
 struct Ran {
@@ -59,8 +61,36 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
 }
 
 #[test]
-fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/.lint")));
+fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
+    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let home = Spot(manifest.0.join("tests/.home"));
+    let arguments = [Text("lint".to_owned()), Text("tests/.lint/queries".to_owned())];
+    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
+    let shown = format!("--- out\n{}--- err\n{}", String::from_utf8(ran.stdout)?, String::from_utf8(ran.stderr)?);
+    Passed::all([test_failure::golden!("tests/behaviour/read.txt").checked(shown)])
+}
+
+#[test]
+fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(tree!("../.lint"));
+    let bytes: BTreeMap<Location, Bytes> =
+        fixtures.0.files().iter().map(|(path, text)| (path.clone(), Bytes::from(text.read()))).collect();
+    let root = Root::new(Location::from(LINTED).join("queries"));
+    let linted = |holding: &Holding| {
+        let mut err = Vec::new();
+        let verdict = Lint::from_args(&[]).verdict(holding, &root, &mut Vec::new(), &mut err);
+        (verdict, err)
+    };
+    let (verdict, err) = linted(&Holding::from(bytes));
+    Passed::all([
+        Passed::equal(&(verdict, err.clone()), &linted(&fixtures.held())),
+        Passed::equal(&(verdict, err.is_empty()), &(Verdict::Violations, false)),
+    ])
+}
+
+#[test]
+fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(tree!("../.lint"));
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = RUNS.iter().map(|arguments| {
         let spoken = words(arguments);
@@ -71,9 +101,9 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
-    let clean = Root::new(Location::from(fixtures.0.0.join("clean")));
+    let clean = Root::new(Location::from(LINTED).join("clean"));
     let timings = [Argument::new(OsString::from("--timings"))];
-    let unwritten = Lint::from_args(&timings).verdict(&Disk, &clean, &mut Unwritable, &mut err);
+    let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(
@@ -98,8 +128,12 @@ impl Fixtures {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&Disk, &Root::new(Location::from(self.0.0.clone())), &mut out, &mut err);
+        let verdict = lint.verdict(&self.held(), &Root::new(Location::from(LINTED)), &mut out, &mut err);
         Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
+    }
+
+    fn held(&self) -> Holding {
+        Holding::from(self.0.files().clone())
     }
 }
 

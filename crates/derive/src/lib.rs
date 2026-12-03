@@ -9,7 +9,9 @@ use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::store::{Columns, Query};
+use expand::tree::Tree;
 use expand::{Expansion, Input};
+use file_ports::{Disk, Location};
 use proc_macro::TokenStream;
 
 #[proc_macro_derive(Edge, attributes(edge))]
@@ -124,7 +126,14 @@ pub fn derive_spelled(input: TokenStream) -> TokenStream {
 
 #[proc_macro]
 pub fn query(input: TokenStream) -> TokenStream {
-    Query::derived(input.into()).into()
+    Query::read(input.into(), &Disk).into()
+}
+
+#[proc_macro]
+pub fn tree(input: TokenStream) -> TokenStream {
+    let calling = input.clone().into_iter().next().and_then(|named| named.span().local_file()).map(Location::from);
+    let base = calling.and_then(|file| file.parent()).unwrap_or_default();
+    Tree::read(input.into(), &Disk, &base).into()
 }
 
 #[proc_macro_derive(Columns)]

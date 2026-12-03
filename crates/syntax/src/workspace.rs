@@ -43,7 +43,7 @@ pub(crate) enum Needed {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Built {
+pub(crate) enum Built {
     Plain,
     ProcMacro,
 }
@@ -225,12 +225,22 @@ impl Package {
         &self.binaries
     }
 
+    pub(crate) fn built(&self) -> Built {
+        self.built
+    }
+
     pub(crate) fn manifest(&self) -> &Arc<Location> {
         &self.manifest
     }
 
     pub(crate) fn dependencies(&self) -> &[Dependency] {
         &self.dependencies
+    }
+
+    pub(crate) fn built_over(&self) -> impl Iterator<Item = String> + '_ {
+        self.expands_with
+            .iter()
+            .map(|name| name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
