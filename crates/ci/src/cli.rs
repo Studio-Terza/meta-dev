@@ -6,7 +6,7 @@ use port_core::Run;
 use timer_ports::{ClockFiller, Wall};
 
 use crate::budgets::Budgets;
-use crate::cone::Cone;
+use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
@@ -55,9 +55,10 @@ impl Cli {
             [name, limits, metadata, timings] if name == Cli::BUDGETS => {
                 Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
             }
-            [name, limits, metadata, artifacts] if name == Cli::SUITES => {
-                Cli::Suites(Suites::new([limits, metadata, artifacts].map(Cli::file)))
-            }
+            [name, limits, metadata, artifacts, cone @ ..] if name == Cli::SUITES => Cli::Suites(Suites::new(
+                [limits, metadata, artifacts].map(Cli::file),
+                cone.iter().map(|named| Crate::new(named.lossy())).collect(),
+            )),
             _ => Cli::Usage,
         }
     }

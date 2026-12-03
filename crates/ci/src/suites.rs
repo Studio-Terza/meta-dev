@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use console_ports::Answer;
@@ -20,6 +20,7 @@ pub struct Suites {
     limits: File,
     metadata: File,
     artifacts: File,
+    cone: BTreeSet<Crate>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -66,8 +67,8 @@ enum Gathered {
 
 #[steps]
 impl Suites {
-    pub(crate) fn new([limits, metadata, artifacts]: [File; 3]) -> Suites {
-        Suites { limits, metadata, artifacts }
+    pub(crate) fn new([limits, metadata, artifacts]: [File; 3], cone: BTreeSet<Crate>) -> Suites {
+        Suites { limits, metadata, artifacts, cone }
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
@@ -79,7 +80,7 @@ impl Suites {
         [&self.limits, &self.metadata, &self.artifacts]
     }
 
-    fn running(texts: Vec<Result<Text, Failure>>) -> Result<Running, Failure> {
+    fn running(&self, texts: Vec<Result<Text, Failure>>) -> Result<Running, Failure> {
         let [limits, metadata, artifacts] = Budgets::texts(texts)?;
         let stages = Stage::read_all(&limits)?;
         let manifests = Metadata::read(&metadata)?.manifests();
@@ -98,6 +99,7 @@ impl Suites {
                 }
                 Emitted::CompilerArtifact(_) | Emitted::Other => None,
             })
+            .filter(|suite| self.cone.contains(&suite.name))
             .collect();
         Ok(Running { stages, suites, spent: BTreeMap::new(), failed: Vec::new() })
     }
@@ -116,7 +118,7 @@ impl Suites {
             Some(next) => {
                 Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, suites, read_so_far: texts })
             }
-            None => match Suites::running(texts) {
+            None => match suites.running(texts) {
                 Ok(running) => running.following(),
                 Err(failure) => Gathered::Ended(Ended(Err(failure))),
             },
