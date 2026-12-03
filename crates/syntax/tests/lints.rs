@@ -11,6 +11,8 @@ const GOLDENS: &str = "goldens";
 const SMELLS: &str = "--smells";
 const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
+const FAMILIES: &str = "--families";
+const PIPELINES: &str = "pipelines";
 
 #[derive(Debug)]
 struct Linted {
@@ -39,6 +41,15 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
+}
+
+#[test]
+fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
+    let fixtures = tree!(".fixtures");
+    let goldens = tree!("goldens");
+    let holding = Holding::from(fixtures.files().clone());
+    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
 }
 
 impl Linted {

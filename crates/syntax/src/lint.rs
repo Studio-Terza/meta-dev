@@ -20,7 +20,7 @@ pub(crate) trait Lint<'file>: Hooks + Sized {
     const HEADLINE: &'static str;
     const READS: Reads;
 
-    type Fact: Fact;
+    type Fact: Measure + Send;
 
     fn new(source: &'file Source) -> Self;
 

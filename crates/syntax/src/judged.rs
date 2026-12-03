@@ -8,7 +8,7 @@ use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::finding::Findings;
-use crate::lints::QueryFacts;
+use crate::lints::{Families, Family, QueryFacts};
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
@@ -23,6 +23,7 @@ pipeline::measured! {
         failures: Vec<Failure>,
         findings: Findings,
         queries: QueryFacts,
+        families: Families,
         smelled: Vec<Smelled>,
         spent: Spent,
     }
@@ -40,6 +41,7 @@ pub enum Shown {
     Gate,
     Timings,
     Smells(Half),
+    Families,
 }
 
 impl Judged {
@@ -73,10 +75,14 @@ impl Judged {
                 let Read { failures: unparsed, mut facts, spent: reading } =
                     Reader::new(&tree).read(workspace.into_roots());
                 let queries = facts.store_queries.asked();
+                let families = match shown {
+                    Shown::Families => facts.disjointed_pipelines.families(&packages),
+                    Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
+                };
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
-                    Shown::Gate | Shown::Timings => None,
+                    Shown::Gate | Shown::Timings | Shown::Families => None,
                 };
                 let (smelled, unread) =
                     match asked.map(|half| Smells::read(holding, &tree).map(|smells| (half, smells))) {
@@ -85,7 +91,7 @@ impl Judged {
                         None => (Vec::new(), None),
                     };
                 let failures = unparsed.into_iter().chain(unread).collect();
-                Judged { failures, findings, queries, smelled, spent: spent.joined(reading) }
+                Judged { failures, findings, queries, families, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
@@ -96,8 +102,15 @@ impl Judged {
         self.queries.queries()
     }
 
+    #[must_use]
+    pub fn families(self) -> Families {
+        self.families
+    }
+
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
-        let Judged { failures, findings, smelled, spent, .. } = self;
+        let Judged { failures, findings, families, smelled, spent, .. } = self;
+        let listed = |family: &Family| Json::Compact.written(family).map_err(io::Error::other);
+        families.listed().iter().try_for_each(|family| writeln!(out, "{}", listed(family)?))?;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
@@ -111,7 +124,7 @@ impl Judged {
         };
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate | Shown::Smells(_) => Ok(decided),
+            Shown::Gate | Shown::Smells(_) | Shown::Families => Ok(decided),
         }
     }
 }

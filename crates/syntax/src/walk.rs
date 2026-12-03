@@ -10,12 +10,12 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads, Reduction};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DisplayFacts,
-    EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes,
-    HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
-    NoTestOnlyApi, OneEdge, OutcomeFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests,
-    PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables,
+    DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
+    HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells,
+    PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries,
+    SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -149,21 +149,28 @@ macro_rules! dispatched {
 }
 
 macro_rules! lineup {
-    ($life:lifetime [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]) => {
+    (
+        $life:lifetime
+        [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]
+        [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
+    ) => {
         #[derive(Debug)]
         struct Lineup<$life> {
             $($lint: Pausable<$kind>,)*
+            $($report: Pausable<$told>,)*
         }
 
         #[derive(Clone, Copy, Debug)]
         struct Chosen {
             $($lint: Option<Expanded>,)*
+            $($report: Option<Expanded>,)*
         }
 
         pipeline::measured! {
             #[derive(Debug)]
             pub(crate) struct Facts {
                 $(pub $lint: $fact,)*
+                $(pub $report: $gathered,)*
             }
         }
 
@@ -175,12 +182,20 @@ macro_rules! lineup {
                         <$kind as Lint<$life>>::READS,
                         source,
                     ),)*
+                    $($report: Pausable::admitted(
+                        <$told as Lint<$life>>::new(source),
+                        <$told as Lint<$life>>::READS,
+                        source,
+                    ),)*
                 }
             }
 
             fn facts(self, source: &$life Source) -> Facts {
-                let Lineup { $($lint),* } = self;
-                Facts { $($lint: $lint.woken().map_or_default(|lint| lint.fact(source)),)* }
+                let Lineup { $($lint,)* $($report,)* } = self;
+                Facts {
+                    $($lint: $lint.woken().map_or_default(|lint| lint.fact(source)),)*
+                    $($report: $report.woken().map_or_default(|lint| lint.fact(source)),)*
+                }
             }
 
             fn headlines() -> Vec<&'static str> {
@@ -188,7 +203,7 @@ macro_rules! lineup {
             }
 
             fn awake(&self) -> Option<State> {
-                [$(self.$lint.active()),*].into_iter().flatten().next()
+                [$(self.$lint.active(),)* $(self.$report.active(),)*].into_iter().flatten().next()
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
@@ -197,28 +212,37 @@ macro_rules! lineup {
                         Hook::Written => self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),
                         Hook::Inherited => self.$lint.chose(|_| Expanded::INHERITED),
                     },)*
+                    $($report: match <$told as Hooks>::HOOKED.macro_called {
+                        Hook::Written => self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),
+                        Hook::Inherited => self.$report.chose(|_| Expanded::INHERITED),
+                    },)*
                 }
             }
 
             fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
                 $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
+                $(self.$report.held(depth, chosen.$report.and_then(|choice| phase.admitted(choice)));)*
             }
 
             fn released(&mut self, depth: usize) {
                 $(self.$lint.left(depth, |_| {});)*
+                $(self.$report.left(depth, |_| {});)*
             }
         }
 
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
-                let Facts { $($lint),* } = self;
+                let Facts { $($lint,)* .. } = self;
                 [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
             }
         }
 
         impl Chosen {
             fn wanting(self, phase: Phase) -> Option<Expanded> {
-                [$(self.$lint.and_then(|choice| phase.admitted(choice))),*].into_iter().flatten().next()
+                [$(self.$lint.and_then(|choice| phase.admitted(choice)),)* $(self.$report.and_then(|choice| phase.admitted(choice)),)*]
+                    .into_iter()
+                    .flatten()
+                    .next()
             }
         }
     };
@@ -228,11 +252,12 @@ macro_rules! walker {
     (
         $life:lifetime;
         lints $lints:tt
+        reports $reports:tt
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
-        lineup!($life $lints);
+        lineup!($life $lints $reports);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -249,8 +274,10 @@ macro_rules! walker {
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $hook $left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $hook $left, depth, node);
                     });
                 }
             )*
@@ -260,8 +287,10 @@ macro_rules! walker {
                     let gate = Gate::of(&node.attrs);
                     self.deeper(|walker, depth| {
                         dispatched!(gated walker.lineup, $lints, $gated_hook $gated_left, gate, depth, node);
+                        dispatched!(gated walker.lineup, $reports, $gated_hook $gated_left, gate, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
                         dispatched!(gated_left walker.lineup, $lints, $gated_hook $gated_left, gate, depth, node);
+                        dispatched!(gated_left walker.lineup, $reports, $gated_hook $gated_left, gate, depth, node);
                     });
                 }
             )*
@@ -321,5 +350,8 @@ nodes!(walker {
         test_paths: TestPaths => Findings,
         store_queries: StoreQueries => QueryFacts,
         test_budget: TestBudget => Budget,
+    ]
+    reports [
+        disjointed_pipelines: DisjointedPipelines<'file> => PipelineFacts,
     ]
 });
