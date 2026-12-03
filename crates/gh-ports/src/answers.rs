@@ -448,14 +448,6 @@ impl Check {
     pub fn job(&self) -> Option<JobId> {
         self.link.0
     }
-
-    #[must_use]
-    pub fn started(&self) -> Option<&CheckName> {
-        match self.bucket {
-            Bucket::Pass | Bucket::Fail | Bucket::Pending => Some(&self.name),
-            Bucket::Skipping | Bucket::Cancel => None,
-        }
-    }
 }
 
 impl From<String> for Link {

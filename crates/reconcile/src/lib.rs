@@ -121,7 +121,7 @@ impl Observed {
             (Status::Passed, 1) => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
             (Status::Failed, _) => {
-                let earlier = gating().filter(|before| before.head != pull.head && before.id < run.id);
+                let earlier = gating().filter(|before| before.id < run.id);
                 match earlier.max_by_key(|before| before.id).map(|before| before.status) {
                     Some(Status::Failed) => Gate::Raised(Cause::Repeated(workflow)),
                     Some(Status::Active | Status::Passed | Status::Cancelled) | None => Gate::Failing,
