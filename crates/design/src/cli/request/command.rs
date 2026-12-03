@@ -26,7 +26,7 @@ pub enum Command {
     Ingest(Persistence),
     Hook(Hooked),
     Wait(Waiting),
-    Reconcile,
+    Reconcile(Persistence),
 }
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +56,8 @@ impl Command {
             ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
-            ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile),
+            ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
+            ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
@@ -72,7 +73,7 @@ impl Command {
     pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_) | Command::Hook(Hooked::Install) | Command::Wait(_) | Command::Reconcile => Ok(None),
+            Command::Ingest(_) | Command::Hook(Hooked::Install) | Command::Wait(_) | Command::Reconcile(_) => Ok(None),
         }
     }
 
@@ -86,7 +87,7 @@ impl Command {
             Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
-            Command::Reconcile => Reconciling::planned(ground, tape),
+            Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
         }
     }
 }

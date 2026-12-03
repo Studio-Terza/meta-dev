@@ -1,6 +1,6 @@
-use std::num::{NonZeroU32, NonZeroU64};
+use std::num::NonZeroU32;
 
-use gh_ports::{CommitSha, PullNumber, RunStatus as Status, Workflow};
+use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Wrapping};
 
@@ -38,9 +38,6 @@ pub struct Raised {
     pub head: CommitSha,
     pub cause: Cause,
 }
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct RunId(NonZeroU64);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Attempt(NonZeroU32);

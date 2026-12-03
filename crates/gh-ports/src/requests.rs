@@ -8,7 +8,7 @@ use crate::answers::{
     Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
     Workflowed,
 };
-use crate::names::{CommitSha, PullNumber};
+use crate::names::{CommitSha, PullNumber, RunId};
 
 #[derive(Debug)]
 struct Gh;
@@ -132,6 +132,26 @@ pub struct OpenPulls {
     answer = json(Vec<Workflowed>),
 )]
 pub struct RecentRuns {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("run", "cancel", run), timeout = Gh::QUICK, answer = ran)]
+pub struct RunCancel {
+    pub run: RunId,
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "merge", pull, "--merge", "--match-head-commit", head),
+    timeout = Gh::QUICK,
+    answer = ran,
+)]
+pub struct PullMerge {
+    pub pull: PullNumber,
+    pub head: CommitSha,
     pub directory: Location,
 }
 

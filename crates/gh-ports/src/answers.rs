@@ -6,7 +6,7 @@ use grammar::lines::Lines;
 use grammar::report::JobLink;
 use newtype::{Display, Newtype};
 
-use crate::names::{CheckName, CommitSha, PullNumber};
+use crate::names::{CheckName, CommitSha, PullNumber, RunId};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Head {
@@ -94,7 +94,7 @@ pub struct Open {
 #[derive(Debug, serde::Deserialize)]
 pub struct Workflowed {
     #[serde(rename = "databaseId")]
-    id: NonZeroU64,
+    id: RunId,
     #[serde(rename = "headBranch")]
     branch: HeadName,
     #[serde(rename = "headSha")]
@@ -375,7 +375,7 @@ impl Open {
 
 impl Workflowed {
     #[must_use]
-    pub fn id(&self) -> NonZeroU64 {
+    pub fn id(&self) -> RunId {
         self.id
     }
 

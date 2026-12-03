@@ -1,12 +1,12 @@
 use std::num::{NonZeroU32, NonZeroU64};
 use std::process::ExitCode;
 
-use gh_ports::{CommitSha, PullNumber, RunStatus as Status, Workflow};
+use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::test_runner::{Config, RngSeed};
-use reconcile::{Action, Attempt, Cause, Mergeable, Observed, Pull, Raised, Run, RunId};
+use reconcile::{Action, Attempt, Cause, Mergeable, Observed, Pull, Raised, Run};
 use strum::VariantArray;
 use test_failure::{Failed, Passed};
 
