@@ -7,9 +7,10 @@ use newtype::Wrapping;
 
 fn main() -> ExitCode {
     Process::tell(|_arguments| {
-        let heard = Process.input().map_err(Shown::said);
-        let records = heard.and_then(|output| Records::heard(&Shown::said(output.into_inner())).map_err(Shown::said));
-        let written = records.and_then(|read| read.written(&Disk).map_err(Shown::said));
+        let heard = Process.input().map_err(|unheard| unheard.to_string());
+        let records = heard
+            .and_then(|output| Records::heard(&Shown::said(output.into_inner())).map_err(|unread| unread.to_string()));
+        let written = records.and_then(|read| read.written(&Disk).map_err(|unwritten| unwritten.to_string()));
         Answer::answered(
             written.map(|count| Answer::new(ExitCode::SUCCESS).showing(format_args!("recorded {count} goldens\n"))),
         )

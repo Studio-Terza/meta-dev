@@ -1,12 +1,14 @@
 use grammar::Grammar;
 use grammar::bare::Bare;
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype};
+use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0:?} is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'")]
 pub struct Unbare(String);
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+)]
 #[newtype(checked, strategy = "[A-Za-z0-9_][A-Za-z0-9_-]{0,36}")]
 pub struct Uuid(String);
 

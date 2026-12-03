@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 17 of 65 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:48: fn tested; make it an associated function or a method
@@ -51,4 +50,4 @@ one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:10: Switch has 2 edges of one shape: inherent is_off at src/lib.rs:10, inherent is_on at src/lib.rs:9; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait
 test budget:
-Cargo.toml:1: test budget: 17 of 65 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+Cargo.toml:1: 17 of 65 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

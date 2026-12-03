@@ -11,14 +11,6 @@ cited = [
     "(part) graph#D6",
     "graph#D6 (whole)",
 ]
-# Spec files: every line opening with D and a digit must be a detail heading.
-specs = [
-    "# p\n\nD1 Keep (owner a): b\nD2 x\nsaid D3 here\nD2 experiments\nDone, and Dx too\n",
-    "D1 a\n\nD13b Levels backtest (labels)",
-    "D7\nD8 b",
-    "D9\tTabbed",
-    "",
-]
 # Brief lines bounding where a subagent's commands may reach.
 bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
 # Lines opening and closing a teammate message as the harness delivers it to a subagent.
@@ -89,6 +81,13 @@ logs = [
     "test  a ... ok",
     "running 1 test",
     "",
+    "---- tests::nested::name stdout ----",
+    "---- name stderr ----",
+    "---- two words stdout ----",
+    "golden-differs",
+    "Error: golden-differs",
+    "Error: golden-differs tests/cases.txt",
+    "Error: \"golden-differs\"",
 ]
 shell = [
     'for d in a b; do rm -rf "$d"; done',

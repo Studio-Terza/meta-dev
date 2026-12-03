@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
@@ -19,6 +20,10 @@ pub struct Pause(u32);
 
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Deadline(Wall);
+
+#[derive(Debug, thiserror::Error)]
+#[error("not an RFC 3339 time")]
+pub struct Unstamped;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Due {
@@ -63,7 +68,15 @@ impl Wall {
 
 impl fmt::Display for Wall {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.at().to_rfc3339_opts(SecondsFormat::Secs, true))
+        write!(formatter, "{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))
+    }
+}
+
+impl FromStr for Wall {
+    type Err = Unstamped;
+
+    fn from_str(text: &str) -> Result<Wall, Unstamped> {
+        Wall::read(text).ok_or(Unstamped)
     }
 }
 

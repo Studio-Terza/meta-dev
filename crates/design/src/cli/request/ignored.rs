@@ -25,10 +25,12 @@ invariants::ignored! {
         Unfollowed => "open pull requests that cannot be listed are not updated after a merge; each agent's DONE still sends it to merge main",
         Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; its agent's DONE still sends it to merge main",
         Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",
+        Unencoded => "a value that cannot be encoded as JSON is left out of the output it would have been a line of",
         Unrespelled =>"a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
         Unreconciled => "a reconcile that cannot read the open pull requests or runs acts on nothing; the next hook call reconciles again",
         Unversioned => "a build head that is not a full commit sha names no head, so the build reads as unversioned and the next reconcile installs main",
         Unremoved => "closed pull requests or worktrees that cannot be listed remove no worktree; the next reconcile lists them again",
         Unbranched =>"a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
+        Unbarred => "a cited spec file that cannot be read as the typed model holds no bars, so its details judge nothing at merge",
     }
 }

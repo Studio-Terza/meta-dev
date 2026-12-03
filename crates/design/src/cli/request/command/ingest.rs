@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
-use std::fmt;
 
 use console_ports::Shown;
 use design_messages::{Cursors, SessionCursors, SessionRecords};
 use file_ports::{Bytes, Size};
 use machine::{Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, steps};
-use newtype::Wrapping;
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use pipeline::Measure;
 use store_ports::Written;
 use transcript_ports::{Authorship, Cursor, Kind, Line, Read, SessionId};
@@ -15,6 +14,7 @@ use super::super::persistence::Persistence;
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
+use crate::cli::request::Encoded;
 use crate::cli::uttered::Uttered;
 
 #[derive(Debug)]
@@ -27,6 +27,29 @@ struct Lifted {
 struct ReadTo {
     session: SessionId,
     cursor: Cursor,
+}
+
+#[derive(Newtype, Serialize, Clone, Debug)]
+struct Named(String);
+
+#[derive(Ours, serde::Serialize, Debug)]
+struct Reached {
+    session: Named,
+    read_to: Named,
+}
+
+#[derive(Ours, serde::Serialize, Debug)]
+struct Counted {
+    counted: Named,
+    count: Count,
+}
+
+#[derive(Ours, serde::Serialize, Debug)]
+struct Ingested {
+    ends: Vec<Reached>,
+    authorship: Vec<Counted>,
+    unrecognised: Vec<Counted>,
+    written: Count,
 }
 
 #[derive(Debug)]
@@ -157,15 +180,29 @@ impl Tally {
 
 impl Told {
     fn told(self, tally: Result<Tally, Failure>) -> Ended<Result<Uttered, Failure>> {
-        Ended(tally.map(|read| Uttered::new(Shown::said(read), Ok(self.0))))
+        Ended(tally.map(|read| Uttered::new(read.shown(), Ok(self.0))))
     }
 }
 
-impl fmt::Display for Tally {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.ends.iter().try_for_each(|end| writeln!(formatter, "session {} read to {}", end.session, end.cursor))?;
-        self.authorship.iter().try_for_each(|(author, count)| writeln!(formatter, "authorship {author} {count}"))?;
-        self.unrecognised.iter().try_for_each(|(kind, count)| writeln!(formatter, "unrecognised {kind} {count}"))?;
-        writeln!(formatter, "written {}", Count::new(self.written.into_inner()))
+impl Tally {
+    fn shown(&self) -> Shown {
+        let reached =
+            |end: &ReadTo| Reached { session: Named(end.session.to_string()), read_to: Named(end.cursor.to_string()) };
+        let counted = |name: Named, count: &Count| Counted { counted: name, count: *count };
+        let ingested = Ingested {
+            ends: self.ends.iter().map(reached).collect(),
+            authorship: self
+                .authorship
+                .iter()
+                .map(|(author, count)| counted(Named(author.to_string()), count))
+                .collect(),
+            unrecognised: self
+                .unrecognised
+                .iter()
+                .map(|(kind, count)| counted(Named(kind.to_string()), count))
+                .collect(),
+            written: Count::new(self.written.into_inner()),
+        };
+        Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
     }
 }

@@ -3,8 +3,6 @@ mod reading;
 mod spelled;
 mod walk;
 
-use std::fmt;
-
 use file_ports::Location;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,6 +204,11 @@ impl Edited {
 
 impl Target {
     #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    #[must_use]
     pub fn resolved(&self, variable: impl Fn(&str) -> Option<String>) -> Option<String> {
         self.parts
             .iter()
@@ -219,12 +222,6 @@ impl Target {
 
     fn opaque(&self) -> Option<&Part> {
         self.parts.iter().find(|part| **part == Part::Opaque)
-    }
-}
-
-impl fmt::Display for Target {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.text)
     }
 }
 

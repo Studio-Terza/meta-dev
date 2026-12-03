@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
-use std::fmt;
 
 use invariants::Ignoring;
+use newtype::{Newtype, Ours, Serialize};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
@@ -28,27 +28,26 @@ struct Exchanges {
     owned: Vec<Said>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Ours, Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Said {
     uuid: Uuid,
     at: Instant,
     body: Body,
+    #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<Asked>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Ours, Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Quote {
     uuid: Uuid,
     at: Instant,
     excerpt: Body,
+    #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<Asked>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Asked(Body);
-
-#[derive(Clone, Copy, Debug)]
-pub struct Unabridged<'said>(&'said Said);
 
 impl Query for OwnerHistory {
     type Rows = Vec<Said>;
@@ -135,12 +134,6 @@ FROM
     }
 }
 
-impl<'said> From<&'said Said> for Unabridged<'said> {
-    fn from(said: &'said Said) -> Unabridged<'said> {
-        Unabridged(said)
-    }
-}
-
 impl Query for LastSaid {
     type Rows = Option<Body>;
 
@@ -194,26 +187,5 @@ impl AsRef<Body> for Said {
 impl AsRef<Uuid> for Quote {
     fn as_ref(&self) -> &Uuid {
         &self.uuid
-    }
-}
-
-impl fmt::Display for Unabridged<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "[{} {}] ", self.0.uuid, self.0.at)?;
-        self.0.asked.iter().try_for_each(|Asked(asked)| write!(formatter, "(replying to the lead's \"{asked}\") "))?;
-        write!(formatter, "{}", self.0.body)
-    }
-}
-
-impl fmt::Display for Quote {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.asked {
-            None => write!(formatter, "{} {}: \"{}\"", self.uuid, self.at, self.excerpt),
-            Some(Asked(asked)) => write!(
-                formatter,
-                "{} {}: the lead said \"{}\" and the owner replied \"{}\"",
-                self.uuid, self.at, asked, self.excerpt
-            ),
-        }
     }
 }

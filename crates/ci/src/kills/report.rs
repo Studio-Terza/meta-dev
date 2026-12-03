@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
-use std::fmt;
 
 use derive::Ours;
 use grammar::test_log::Verdict;
-use newtype::{Display, Newtype, Serialize};
+use newtype::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
-use crate::kills::log::{Kind, Test};
+use crate::kills::log::Test;
 use crate::kills::outcomes::{Fate, Mutant, Ran};
 
 pipeline::measured! {
@@ -16,6 +15,7 @@ pipeline::measured! {
         caught: BTreeSet<Mutant>,
         missed: BTreeSet<Mutant>,
         unviable: BTreeSet<Mutant>,
+        golden: BTreeSet<Test>,
     }
 }
 
@@ -32,7 +32,21 @@ pub(crate) struct Report {
     kills: Vec<Row>,
 }
 
-#[derive(Newtype, Display, Serialize, Clone, Copy, Debug)]
+#[derive(Ours, Debug, serde::Serialize)]
+pub(crate) struct Summary {
+    caught: Count,
+    unattributed: Count,
+    missed: Count,
+    unviable: Count,
+    tests: Count,
+    golden: Count,
+    tautological: Count,
+    redundant: Count,
+    groups: Count,
+    pinning: Count,
+}
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Count(usize);
 
 #[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
@@ -56,7 +70,8 @@ impl Matrix {
             Fate::Caught(mutant) => {
                 let failed = ran.log().runs.iter().filter(|run| run.verdict == Verdict::Failed);
                 let killed = failed.map(|run| Edges::edge(run.test.clone(), mutant.clone()));
-                Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), ..Matrix::default() }
+                let golden = ran.log().differed.clone();
+                Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), golden, ..Matrix::default() }
             }
             Fate::Missed(mutant) => Matrix { kills: seen, missed: fated(mutant), ..Matrix::default() },
             Fate::Unviable(mutant) => Matrix { kills: seen, unviable: fated(mutant), ..Matrix::default() },
@@ -68,7 +83,7 @@ impl From<Matrix> for Report {
     fn from(matrix: Matrix) -> Report {
         let kills = &matrix.kills;
         let attributed = kills.reached();
-        let golden: Vec<&Test> = kills.nodes().filter(|test| test.kind() == Kind::Golden).collect();
+        let golden: Vec<&Test> = kills.nodes().filter(|test| matrix.golden.contains(*test)).collect();
         let noticed: BTreeSet<Mutant> =
             golden.iter().filter_map(|test| kills.targets(test)).flatten().cloned().collect();
         let killed = |test: &Test| kills.targets(test).cloned().unwrap_or_default();
@@ -88,7 +103,7 @@ impl From<Matrix> for Report {
                 .collect(),
             pinning: kills
                 .nodes()
-                .filter(|test| test.kind() == Kind::Other)
+                .filter(|test| !matrix.golden.contains(*test))
                 .filter(|test| killed(test).first().is_some() && killed(test).is_disjoint(&noticed))
                 .cloned()
                 .collect(),
@@ -116,21 +131,19 @@ impl Row {
     }
 }
 
-impl fmt::Display for Report {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "kill matrix: {} mutants caught, {} by no named test, {} missed, {} unviable; {} tests, {} golden: {} tautological, {} in {} redundant groups, {} pinning",
-            self.caught,
-            self.unattributed.len(),
-            self.missed.len(),
-            self.unviable,
-            self.kills.len(),
-            self.golden.len(),
-            self.tautological.len(),
-            self.redundant.iter().map(Vec::len).sum::<usize>(),
-            self.redundant.len(),
-            self.pinning.len(),
-        )
+impl Report {
+    pub(crate) fn summary(&self) -> Summary {
+        Summary {
+            caught: self.caught,
+            unattributed: Count(self.unattributed.len()),
+            missed: Count(self.missed.len()),
+            unviable: self.unviable,
+            tests: Count(self.kills.len()),
+            golden: Count(self.golden.len()),
+            tautological: Count(self.tautological.len()),
+            redundant: Count(self.redundant.iter().map(Vec::len).sum()),
+            groups: Count(self.redundant.len()),
+            pinning: Count(self.pinning.len()),
+        }
     }
 }

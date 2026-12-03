@@ -1,14 +1,14 @@
-use std::fmt;
 use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
 use machine::{Answerer, Driven, Ended, Next, Played, Say, Tape, steps};
-use newtype::Wrapping;
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::Outcome;
 use crate::cli::failure::Failure;
+use crate::cli::request::Encoded;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 
@@ -32,11 +32,18 @@ enum Watched {
     Pausing(Pausing),
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Left(Elapsed);
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Seconds(u64);
 
-#[derive(Clone, Copy, Debug)]
-struct Waited(Elapsed);
+#[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
+struct Left {
+    left: Seconds,
+}
+
+#[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
+struct Waited {
+    waited: Seconds,
+}
 
 impl Waiting {
     pub fn waited<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
@@ -57,7 +64,8 @@ impl Watch {
     fn watched(self, now: Wall) -> Watched {
         match self.deadline.due(now) {
             Due::Passed => {
-                let said = Shown::said(format_args!("{}\n", Waited(now.since(self.start))));
+                let waited = Waited { waited: Seconds::of(now.since(self.start)) };
+                let said = Shown::said(format!("{}\n", Encoded::lines([&waited]).read()));
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
@@ -65,7 +73,10 @@ impl Watch {
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 match Deadline::new(self.told).due(now) {
-                    Due::Passed => Watched::Telling(Telling { said: Say(Shown::said(Left(left))), pause, watch: self }),
+                    Due::Passed => {
+                        let said = Say(Encoded::lines([&Left { left: Seconds::of(left) }]));
+                        Watched::Telling(Telling { said, pause, watch: self })
+                    }
                     Due::Pending => Watched::Pausing(Pausing { pause, watch: self }),
                 }
             }
@@ -83,14 +94,8 @@ impl Watch {
     }
 }
 
-impl fmt::Display for Left {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "waiting: {}s left", Duration::from(self.0).as_secs())
-    }
-}
-
-impl fmt::Display for Waited {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "waited {}s; the deadline has passed", Duration::from(self.0).as_secs())
+impl Seconds {
+    fn of(span: Elapsed) -> Seconds {
+        Seconds(Duration::from(span).as_secs())
     }
 }

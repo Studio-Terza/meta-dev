@@ -5,7 +5,7 @@ use git_ports::Branch;
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, Run, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, Run, Viewed, Workflowed,
 };
 use crate::names::{CommitSha, PullNumber, RunId};
 
@@ -31,6 +31,18 @@ impl Gh {
     answer = json(Head),
 )]
 pub struct PullHead {
+    pub pull: PullNumber,
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "view", pull, "--json", "headRefOid,body,files"),
+    timeout = Gh::QUICK,
+    answer = json(Viewed),
+)]
+pub struct PullFiles {
     pub pull: PullNumber,
     pub directory: Location,
 }

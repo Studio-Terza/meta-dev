@@ -1,11 +1,9 @@
-use std::fmt;
-
 use console_ports::Shown;
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Text;
 use gh_ports::{
-    BranchPull, Check, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Opened, PullCreate, PullHead,
-    State as Bucket,
+    BranchPull, Check, CheckName, ChecksList, ChecksWatch, Compare, Compared, Head, JobLog, Opened, PullBody,
+    PullCreate, PullHead, PullNumber, State as Bucket,
 };
 use grammar::Grammar;
 use grammar::lines::Lines;
@@ -13,11 +11,10 @@ use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Edge, Next, Read, Refusal, steps};
-use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
-    Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles,
+    Attempted, Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles,
 };
 use super::super::cites::Cites;
 use super::super::reply::Reply;
@@ -27,17 +24,14 @@ use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Cause as Escalation, Detail, Line, Place, Queue, Target, UnreadStep};
-use newtype::Wrapping;
+use crate::cli::request::{Cause as Escalation, Detail, Encoded, Job, Line, Place, Queue, Sha, Target, UnreadStep};
+use newtype::{Ours, Wrapping};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Verdict {
     Green,
     Red(Vec<FailedJob>),
 }
-
-#[derive(Clone, Debug)]
-pub(super) struct Body(Cites);
 
 #[derive(Debug)]
 pub(super) struct Opening<'ground> {
@@ -54,21 +48,23 @@ pub(super) struct Watched<'ground> {
     passed: Vec<Target>,
 }
 
-#[derive(Debug)]
+#[derive(Ours, serde::Serialize, Debug)]
 struct Moved {
-    pushed: Pushed,
+    head: Sha,
     followed: Followed,
 }
 
-#[derive(Debug)]
+#[derive(Ours, serde::Serialize, Debug)]
 struct Logged {
-    pushed: Pushed,
+    failed: PullNumber,
+    head: Sha,
     jobs: Vec<Excerpt>,
 }
 
-#[derive(Debug)]
+#[derive(Ours, serde::Serialize, Debug)]
 pub(super) struct Excerpt {
-    failed: FailedJob,
+    check: CheckName,
+    job: Job,
     lines: Vec<Line>,
 }
 
@@ -114,17 +110,16 @@ impl<'ground> Awaiting<'ground> {
         let Awaiting(watched) = self;
         let pull = watched.pushed.pull();
         let done = reconciled.ignoring(Ignored::Unreconciled);
-        let refused = done.as_ref().is_some_and(|read| {
-            read.refused()
-                .any(|action| matches!(action, Action::Dispatch { pull: dispatched, .. } if *dispatched == pull))
-        });
+        let refused = done.as_ref().and_then(|read| read.dispatch(pull)) == Some(Attempted::Refused);
         let escalated = done.as_ref().and_then(|read| read.escalation(pull)).is_some();
         let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.pull() == pull));
         match (refused, escalated, moved) {
             (true, _escalated, _moved) => Then::finished(watched.unread(UnreadStep::Dispatch)),
             (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
             (false, false, Some(followed)) => {
-                let reason = Shown::said(Moved { pushed: watched.pushed, followed });
+                let head = Sha::new(watched.pushed.head().to_string());
+                let told = Moved { head, followed };
+                let reason = Encoded::told(&Shown::said(Moved::TOLD), [&told]);
                 Then::finished(Desk::finished(Ok(Reply::Block { reason })))
             }
             (false, false, None) => Then::Next(watched.polling()),
@@ -190,7 +185,9 @@ impl<'ground> Watched<'ground> {
             let log = JobLog { job, directory: self.checkout.inner().clone() };
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self })
         } else {
-            let reason = Shown::said(Logged { pushed: self.pushed, jobs: excerpts });
+            let head = Sha::new(self.pushed.head().to_string());
+            let logged = Logged { failed: self.pushed.pull(), head, jobs: excerpts };
+            let reason = Encoded::told(&Shown::said(Logged::TOLD), [&logged]);
             Concluded::Finished(Desk::finished(Ok(Reply::Block { reason })))
         }
     }
@@ -215,7 +212,7 @@ impl<'ground> Opening<'ground> {
             let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
             let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
             let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
-            Ok((spec, Body(read), detail))
+            Ok((spec, read, detail))
         });
         match titling {
             Ok((spec, body, detail)) => Then::Next(Titling { spec, opening, body, detail }),
@@ -226,21 +223,22 @@ impl<'ground> Opening<'ground> {
     #[asks(spec: Read)]
     pub(super) fn titling(
         opening: Opening<'ground>,
-        body: &Body,
+        body: &Cites,
         detail: &Detail,
         read: Result<Text, Refusal>,
     ) -> Then<Creating<'ground>> {
-        match read.ignoring(Ignored::Untitled).and_then(|spec| detail.titled(&spec)) {
-            Some(title) => {
+        let titled = read.ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec).and_then(|spec| detail.titled(&spec));
+        match titled {
+            Ok(title) => {
                 let create = PullCreate {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
-                    body: body.to_string(),
+                    body: PullBody::generated(&body.line()).into_inner(),
                     directory: opening.checkout.inner().clone(),
                 };
                 Then::Next(Creating { create, opening })
             }
-            None => Then::finished(opening.unread(UnreadStep::Detail)),
+            Err(step) => Then::finished(opening.unread(step)),
         }
     }
 
@@ -334,7 +332,7 @@ impl<'ground> Opening<'ground> {
     ) -> Concluded<'ground> {
         let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::UNLOGGED.to_owned()));
         let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
-        let excerpted = current.map(|failed| Excerpt::excerpted(failed, &log));
+        let excerpted = current.map(|failed| Excerpt::excerpted(&failed, &log));
         watched.logging(rest, excerpts.into_iter().chain(excerpted).collect())
     }
 }
@@ -364,52 +362,27 @@ impl Verdict {
 impl Excerpt {
     const LINES: usize = 40;
 
-    fn excerpted(failed: FailedJob, log: &Printed) -> Excerpt {
+    fn excerpted(failed: &FailedJob, log: &Printed) -> Excerpt {
         let whole: Vec<String> = Lines::from(log.read()).into_iter().collect();
         let missed: Vec<String> = whole.iter().filter(|line| MissedMutant::read(line).is_some()).cloned().collect();
         let skipped = whole.len().saturating_sub(Excerpt::LINES);
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
-        Excerpt { failed, lines: lines.into_iter().map(Line::new).collect() }
-    }
-}
-
-impl fmt::Display for Body {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", self.0)
-    }
-}
-
-impl fmt::Display for Moved {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let pull = self.pushed.pull();
-        let head = self.pushed.head();
-        match self.followed {
-            Followed::Updated(_pull) => write!(
-                formatter,
-                "Pull request #{pull} at {head} was behind main, so it was updated from main on the remote. Pull its \
-                 branch, then end with DONE #{pull} <full sha of the updated head>."
-            ),
-            Followed::Behind(_pull) => write!(
-                formatter,
-                "Pull request #{pull} at {head} is behind main and GitHub could not update it. Merge origin/main, \
-                 resolve any conflicts keeping both sides' behaviour, push, then end with DONE #{pull} <full sha of \
-                 the pushed head>."
-            ),
+        Excerpt {
+            check: failed.check().clone(),
+            job: Job::new(failed.job().to_string()),
+            lines: lines.into_iter().map(Line::new).collect(),
         }
     }
 }
 
-impl fmt::Display for Logged {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let pull = self.pushed.pull();
-        writeln!(
-            formatter,
-            "CI failed on #{pull} at {}. Fix these jobs, push, then end with DONE #{pull} <full sha>.",
-            self.pushed.head()
-        )?;
-        self.jobs.iter().try_for_each(|Excerpt { failed, lines }| {
-            write!(formatter, "\n{} (job {}):\n", failed.check(), failed.job())?;
-            lines.iter().try_for_each(|line| writeln!(formatter, "{line}"))
-        })
-    }
+impl Moved {
+    const TOLD: &'static str = "The pull request named in followed was behind main at head. When followed is updated, GitHub updated it \
+         from main on the remote: pull its branch, then end with DONE #<pr> <full sha of the updated head>. When \
+         followed is behind, GitHub could not update it: merge origin/main, resolve any conflicts keeping both sides' \
+         behaviour, push, then end with DONE #<pr> <full sha of the pushed head>.";
+}
+
+impl Logged {
+    const TOLD: &'static str = "CI failed on the pull request below. Fix these jobs, whose log lines follow each, \
+         push, then end with DONE #<pr> <full sha>.";
 }
