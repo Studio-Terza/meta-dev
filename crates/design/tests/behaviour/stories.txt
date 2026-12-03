@@ -184,12 +184,15 @@ read work/.meta/local.toml
 +60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
 $ reconcile < 
 merge #1 at 1111111111111111111111111111111111111111 (refused)
+merge #2 at 2222222222222222222222222222222222222222
 Err("reconcile planned actions that gh did not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that gh did not carry out\n"
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
++60 gh pr merge 2 --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
