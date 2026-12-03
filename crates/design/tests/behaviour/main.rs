@@ -3,7 +3,6 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Duration;
 use test_failure::Failed;
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
@@ -83,14 +82,14 @@ impl Home {
         let uttered = Cli::new(&environment).recorded(spoken, self.at, &step.heard);
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
-        let calls: String = leaves.map(|leaf| self.leaf(&leaf).0).collect();
+        let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
         let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
         let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
         let complaint: &Complaint = answer.as_ref();
         Text(format!("{}{ended:?} {:?} {:?}\n{calls}", shown.read(), answer.code(), complaint.read()))
     }
 
-    fn leaf(&self, asked: &Asked) -> Text {
+    fn leaf(asked: &Asked) -> Text {
         let rooted = |file: &machine::File| {
             Spot(AsRef::<Path>::as_ref(file.inner()).to_path_buf()).rooted().0.display().to_string()
         };
@@ -121,7 +120,7 @@ impl Home {
                     let elsewhere = Some(shown).filter(|directory| *directory != Path::new(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = Duration::from(call.deadline().into_inner().since(self.at)).as_secs();
+                    let after = call.timeout().into_inner();
                     format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
                 })
                 .collect::<Vec<String>>()

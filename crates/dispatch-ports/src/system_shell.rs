@@ -81,7 +81,7 @@ impl SystemShell {
             .for_each(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);
-        Ok(Running { child, deadline: call.deadline(), reading, complaining })
+        Ok(Running { child, deadline: Deadline::after(Wall::now(), call.timeout()), reading, complaining })
     }
 
     fn fed(input: String, mut stdin: ChildStdin) {
