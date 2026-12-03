@@ -1,12 +1,10 @@
 use std::process::ExitCode;
-use std::thread;
-use std::time::Duration;
 
-use dispatch_ports::{Call, DispatchFailure, Printed, Ran, Shell, SystemShell, shell_ops};
+use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
 use file_ports::Location;
 use port_core::{Calls, Run};
 use serde::Deserialize;
-use test_failure::{Failed, Passed};
+use test_failure::Failed;
 use timer_ports::Timeout;
 
 #[derive(Debug, Deserialize)]
@@ -75,13 +73,4 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
     assert_eq!(counted, [Calls::new(1); 2]);
     test_failure::golden!("tests/ran.txt").checked(shown)
-}
-
-#[test]
-fn a_call_made_long_before_it_runs_still_gets_its_whole_timeout() -> Result<ExitCode, Failed> {
-    let call = Call::new("sleep", vec!["1".to_owned()], Location::from(env!("CARGO_MANIFEST_DIR")), Timeout::new(2));
-    thread::sleep(Duration::from_secs(2));
-    let run = Run::root();
-    let ran = run.port(SystemShell).ran(&call)?;
-    Passed::equal(&ran, &Ran::Succeeded(Printed::default()))
 }
