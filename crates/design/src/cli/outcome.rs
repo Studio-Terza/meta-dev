@@ -9,7 +9,6 @@ pub enum Outcome {
     Briefed,
     Escalated,
     Released,
-    Installed,
     Respelled,
     Waited,
     Reconciled,

@@ -2,14 +2,12 @@ mod boundary;
 mod follow;
 mod landing;
 
-use std::convert::Infallible;
 use std::fmt;
 
 use console_ports::Shown;
-use dispatch_ports::{Ran, Unanswered};
+use dispatch_ports::Unanswered;
 use file_ports::Text;
 use gh_ports::{Landed, PullLanded, PullNumber, PullState};
-use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
@@ -23,7 +21,7 @@ use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
 use follow::{Pushes, Pushing, Respelled};
-use landing::{Holding, Landing, Locking, Released, Releasing, Settled};
+use landing::{Landing, Locking, Releasing, Settled};
 
 #[derive(Edge, Debug)]
 #[edge(on = Respelled, to = Started<'ground>, by = Merging::merged)]
@@ -49,26 +47,8 @@ enum Started<'ground> {
 
 #[derive(Next, Debug)]
 enum Viewed<'ground> {
-    Locating(Locating<'ground>),
-    Locking(Locking<'ground>),
-}
-
-#[derive(Next, Debug)]
-enum Located<'ground> {
-    Inspecting(Boxed<Inspecting<'ground>>),
     Following(Boxed<Observing<Settled<'ground>>>),
-}
-
-#[derive(Next, Debug)]
-enum Inspected<'ground> {
-    Removing(Boxed<Removing<'ground>>),
-    Following(Boxed<Observing<Settled<'ground>>>),
-}
-
-#[derive(Next, Debug)]
-enum Removed<'ground> {
-    Deleting(Deleting<'ground>),
-    Following(Boxed<Observing<Settled<'ground>>>),
+    Locking(Boxed<Locking<'ground>>),
 }
 
 #[derive(Debug)]
@@ -134,15 +114,8 @@ impl<'ground> Merging<'ground> {
             Some(main) => {
                 Started::Viewing(Viewing { landed: PullLanded { pull, directory: main.into_inner() }, releasing })
             }
-            None => Started::Locking(releasing.locking(Landing::Unviewed(Holding::from(Held::NoCheckout)))),
+            None => Started::Locking(releasing.locking(Landing::Unviewed(Held::NoCheckout))),
         }
-    }
-}
-
-impl<'ground> Releasing<'ground> {
-    fn held(self, held: Held, worktree: &Place) -> Observing<Settled<'ground>> {
-        let rendered = self.ground.rendered(worktree);
-        self.following(Err(Holding::kept(held, rendered)))
     }
 }
 
@@ -172,79 +145,12 @@ impl<'ground> Merging<'ground> {
 
     #[asks(landed: PullLanded)]
     fn viewing(releasing: Releasing<'ground>, viewed: Result<Landed, Unanswered<JsonFailure>>) -> Viewed<'ground> {
-        match viewed {
-            Ok(landed) => match landed.state() {
-                PullState::Merged => {
-                    let worktrees = WorktreeList { directory: releasing.repository.inner().clone() };
-                    Viewed::Locating(Locating { worktrees, releasing, landed })
-                }
-                PullState::Open | PullState::Closed => Viewed::Locking(releasing.locking(Landing::Unmerged)),
-            },
-            Err(_unviewed) => Viewed::Locking(releasing.locking(Landing::Unviewed(Holding::from(Held::Unviewed)))),
-        }
-    }
-
-    #[asks(worktrees: WorktreeList)]
-    fn locating(
-        releasing: Releasing<'ground>,
-        landed: Landed,
-        answered: Result<Listing, Unanswered<Infallible>>,
-    ) -> Located<'ground> {
-        let ground = releasing.ground;
-        let found = answered.map(|listing| {
-            let listed = Listing::worktrees(&listing);
-            Checkout::found(&landed, listed.listed().iter().map(|worktree| Checkout::new(worktree, ground)))
-        });
-        match found {
-            Ok(Some(checkout)) => {
-                let status = StatusShort { directory: checkout.place().inner().clone() };
-                Located::Inspecting(Boxed::new(Inspecting { status, releasing, landed, checkout }))
+        match viewed.map(|landed| landed.state()) {
+            Ok(PullState::Merged) => Viewed::Following(Boxed::new(releasing.following())),
+            Ok(PullState::Open | PullState::Closed) => {
+                Viewed::Locking(Boxed::new(releasing.locking(Landing::Unmerged)))
             }
-            Ok(None) => Located::Following(Boxed::new(releasing.following(Ok(Released::Untouched)))),
-            Err(_unlisted) => Located::Following(Boxed::new(releasing.following(Err(Holding::from(Held::Unlisted))))),
+            Err(_unviewed) => Viewed::Locking(Boxed::new(releasing.locking(Landing::Unviewed(Held::Unviewed)))),
         }
-    }
-
-    #[asks(status: StatusShort)]
-    fn inspecting(
-        releasing: Releasing<'ground>,
-        landed: Landed,
-        checkout: &Checkout,
-        status: Result<Changes, Unanswered<Infallible>>,
-    ) -> Inspected<'ground> {
-        let worktree = checkout.place().clone();
-        let kept = match status.map(Changes::dirty) {
-            Err(_unrun) => Some(Held::Unstatused),
-            Ok(Some(_changed)) => Some(Held::Dirty),
-            Ok(None) => checkout.pushed(&landed).map_or(Some(Held::Unpushed), |_pushed| None),
-        };
-        if let Some(held) = kept {
-            Inspected::Following(Boxed::new(releasing.held(held, &worktree)))
-        } else {
-            let removal = WorktreeRemove::Here { directory: worktree.inner().clone() };
-            Inspected::Removing(Boxed::new(Removing { removal, releasing, landed, worktree }))
-        }
-    }
-
-    #[asks(removal: WorktreeRemove)]
-    fn removing(
-        releasing: Releasing<'ground>,
-        landed: &Landed,
-        worktree: &Place,
-        removed: Option<Ran>,
-    ) -> Removed<'ground> {
-        match removed.and_then(Ran::printed) {
-            Some(_printed) => {
-                let deletion =
-                    BranchDelete { branch: landed.branch().clone(), directory: releasing.repository.inner().clone() };
-                Removed::Deleting(Deleting { deletion, releasing })
-            }
-            None => Removed::Following(Boxed::new(releasing.held(Held::Unremoved, worktree))),
-        }
-    }
-
-    #[asks(deletion: BranchDelete)]
-    fn deleting(releasing: Releasing<'ground>, _deleted: Option<Ran>) -> Observing<Settled<'ground>> {
-        releasing.following(Ok(Released::Removed))
     }
 }

@@ -1832,10 +1832,9 @@ unlock placed/queue.toml
 commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(12), Text("golden@session")]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Merged #12 → golden@session"}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -1865,10 +1864,9 @@ unlock placed/queue.toml
 
 ## a merge drains the queue as a stalled stop does: every settled pull request's cited details, pulls and escalations close, and a detail cited only as a part stays
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 764 --merge"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 764 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2498,20 +2496,18 @@ unread = "no-checkout"
 
 unlock placed/queue.toml
 
-## a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone
+## a merge's reconcile removes the merged pull request's clean worktree at its merged head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+60 git worktree remove . in work/wt-open-pr
-+60 git branch -D design/open-pr in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
++60 git worktree remove . in work/wt-open-pr
++60 git branch -D design/open-pr in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -2532,10 +2528,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2567,10 +2562,9 @@ merged = 12
 
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2587,99 +2581,34 @@ read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat work/agent
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr merged in #12 (refused)"}}
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "dirty"
-merged = 12
-
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
-+10 design version in work
-+60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-make work/.meta/agents
-+120 git fetch origin main in work/main
-+120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
-+1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-+120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
-+120 design --workspace . hook --install in work
-lock placed/queue.toml
-read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-stat work/agent
-stat work/wt-open-pr
-fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
-file placed/queue.toml:
-[[item]]
-
-[item.worktree]
-path = "work/agent"
-held = "unlisted"
-merged = 12
-
-[[item]]
-
-[item.worktree]
-path = "work/wt-open-pr"
-held = "unpushed"
-merged = 12
-
-unlock placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Escalated) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
-+60 git status --short in work/wt-open-pr
 +60 git worktree remove . in work/wt-open-pr
+make work/.meta/agents
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
++120 design --workspace . hook --install in work
+lock placed/queue.toml
+read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+stat work/agent
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+unlock placed/queue.toml
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Released) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2705,11 +2634,37 @@ path = "work/agent"
 held = "unlisted"
 merged = 12
 
+unlock placed/queue.toml
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"remove work/wt-open-pr merged in #12 (refused)"}}
+Ok(Released) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json state,headRefName,headRefOid in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --state merged --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 git worktree remove . in work/wt-open-pr
++60 git branch -D design/open-pr in work/main
+make work/.meta/agents
++120 git fetch origin main in work/main
++120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
++1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
++120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
++120 design --workspace . hook --install in work
+lock placed/queue.toml
+read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+stat work/agent
+stat work/wt-open-pr
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+file placed/queue.toml:
 [[item]]
 
 [item.worktree]
-path = "work/wt-open-pr"
-held = "unremoved"
+path = "work/agent"
+held = "unlisted"
 merged = 12
 
 unlock placed/queue.toml
@@ -2804,10 +2759,9 @@ file work/.claude/settings.local.json:
 
 unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2828,7 +2782,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2854,7 +2807,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2879,7 +2831,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -2907,7 +2858,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3153,10 +3103,9 @@ unlock placed/queue.toml
 commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("merges@session")]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Updated #20 → merges@session\nUpdated #21"}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3193,10 +3142,9 @@ unlock placed/queue.toml
 commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("conflicts@session")]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Behind #20 → conflicts@session"}}
-Ok(Installed) ExitCode(unix_exit_status(0)) ""
+Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3221,7 +3169,6 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 13 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3301,7 +3248,6 @@ $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl",
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3318,7 +3264,6 @@ $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl",
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -3341,7 +3286,6 @@ $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl",
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 743 --json state,headRefName,headRefOid in work/main
-+60 git worktree list --porcelain in work/main
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work

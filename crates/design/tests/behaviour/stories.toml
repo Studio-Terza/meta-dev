@@ -1973,7 +1973,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -2012,7 +2011,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"ports/typed-releases","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3059,7 +3057,7 @@ unread = "no-checkout"
 
 [[story]]
 name = '''
-a merged pull request's clean pushed worktree is removed with its local branch, and any other is kept and queued until it is gone'''
+a merge's reconcile removes the merged pull request's clean worktree at its merged head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused'''
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
@@ -3071,7 +3069,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '''
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
@@ -3083,11 +3081,9 @@ branch refs/heads/design/open-pr
 worktree work/detached
 HEAD 0123456789abcdef0123456789abcdef01234567
 detached
-''' },
+''' }] },
   { Succeeded = '' },
   { Succeeded = '' },
-  { Succeeded = '' },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
@@ -3126,12 +3122,11 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '''
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, { Succeeded = '[{"number":12,"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
-''' },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
+''' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
@@ -3166,7 +3161,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Failed = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3196,15 +3190,12 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '''
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
-''' },
-  { Succeeded = '''
- M src/lib.rs
-''' },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
+''' }] },
+  { Failed = "fatal: 'work/wt-open-pr' contains modified or untracked files, use --force to delete it" },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
@@ -3233,13 +3224,11 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98","state":"MERGED"}' },
-  { Succeeded = '''
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
-''' },
-  { Succeeded = '' },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
+''' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
@@ -3275,14 +3264,13 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '''
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
-''' },
+''' }] },
   { Succeeded = '' },
-  { Failed = '' },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
+  { Failed = "error: cannot delete branch 'design/open-pr' used by worktree" },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
@@ -3334,7 +3322,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3360,7 +3347,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Refused = '''
 fatal: cannot lock ref 'refs/remotes/origin/main'
@@ -3380,7 +3366,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Failed = '' },
@@ -3409,7 +3394,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3437,7 +3421,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3595,7 +3578,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":21,"headRefOid":"2121212121212121212121212121212121212121","headRefName":"process/twenty-one","mergeable":"MERGEABLE"},{"number":22,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"process/twenty-two","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [
     { Succeeded = '[{"databaseId":22,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},{"databaseId":21,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}]' },
@@ -3646,7 +3628,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":23,"headRefOid":"2323232323232323232323232323232323232323","headRefName":"process/twenty-three","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = [
     { Succeeded = '[{"databaseId":23,"headBranch":"process/twenty-three","headSha":"2323232323232323232323232323232323232323","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""}]' },
@@ -3674,7 +3655,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"design/more","headRefOid":"0123456789abcdef0123456789abcdef01234567","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Failed = '' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Read = '' }] },
   { All = [{ Rows = [] }] },
@@ -3775,7 +3755,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Refused = '''
 fatal: not a git repository (or any of the parent directories): .git
@@ -3798,7 +3777,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
@@ -3824,7 +3802,6 @@ heard = [
 checkout = "work/main"
 ''' },
   { Succeeded = '{"headRefName":"install/git-in-checkout","headRefOid":"c6a82771115783967d8cd3ab2d25a58450493b1c","state":"MERGED"}' },
-  { Succeeded = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Refused = '''
 fatal: not a git repository (or any of the parent directories): .git

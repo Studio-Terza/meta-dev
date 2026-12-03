@@ -24,17 +24,11 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Given, Held, InstallStep, Local, Place, Queue};
 use crate::{HookEvent, Outcome};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Released {
-    Removed,
-    Untouched,
-}
-
 #[derive(Debug)]
 pub(super) enum Landing {
     Unmerged,
-    Unviewed(Holding),
-    Merged { released: Result<Released, Holding>, installed: Result<Installed, Unmade>, followed: Vec<Followed> },
+    Unviewed(Held),
+    Merged { installed: Result<Installed, Unmade>, followed: Vec<Followed>, refused: Vec<Shown> },
 }
 
 #[derive(Next, Debug)]
@@ -47,25 +41,19 @@ pub(super) enum Drained<'ground> {
 #[edge(on = Result<Reconciled, Failure>, to = Locking<'ground>, by = Settled::followed)]
 pub(super) struct Settled<'ground> {
     releasing: Releasing<'ground>,
-    released: Result<Released, Holding>,
 }
 
 #[derive(Debug)]
 struct Told {
     woken: Option<Woken>,
     followed: Vec<Owned>,
+    refused: Vec<Shown>,
 }
 
 #[derive(Debug)]
 struct Owned {
     followed: Followed,
     agent: Option<AgentId>,
-}
-
-#[derive(Debug)]
-pub(super) struct Holding {
-    held: Held,
-    worktree: Option<Given>,
 }
 
 #[derive(Debug)]
@@ -107,10 +95,10 @@ struct Woken {
 }
 
 impl<'ground> Releasing<'ground> {
-    pub(super) fn following(self, released: Result<Released, Holding>) -> Observing<Settled<'ground>> {
+    pub(super) fn following(self) -> Observing<Settled<'ground>> {
         let place = self.repository.clone();
         let installs = Reconciling::taken(self.ground);
-        let settled = Settled { releasing: self, released };
+        let settled = Settled { releasing: self };
         let (queue, escalations) = (Queue::default(), Escalations::Withheld);
         Reconciles::begun(place, queue, Persistence::File, Merges::Withheld, installs, escalations, settled)
     }
@@ -133,13 +121,15 @@ impl<'ground> Releasing<'ground> {
 #[steps]
 impl<'ground> Settled<'ground> {
     fn followed(self, reconciled: Result<Reconciled, Failure>) -> Locking<'ground> {
-        let Settled { releasing, released } = self;
+        let Settled { releasing } = self;
         let installed = match &reconciled {
             Ok(done) => done.installed(),
             Err(_unobserved) => Err(Unmade::from(InstallStep::Observe)),
         };
-        let followed = reconciled.ignoring(Ignored::Unfollowed).map_or_else(Vec::new, |done| done.followed());
-        releasing.locking(Landing::Merged { released, installed, followed })
+        let done = reconciled.ignoring(Ignored::Unfollowed);
+        let followed = done.as_ref().map_or_else(Vec::new, Reconciled::followed);
+        let refused = done.as_ref().map_or_else(Vec::new, Reconciled::kept);
+        releasing.locking(Landing::Merged { installed, followed, refused })
     }
 
     #[asks(lock: Option<Lock>, read: Option<Read>)]
@@ -190,16 +180,17 @@ impl<'ground> Settled<'ground> {
         let reported: Vec<Option<AgentId>> =
             reporters.into_iter().map(|read| read.ignoring(Ignored::Unreported).flatten()).collect();
         let told = match (landing, reported.split_first()) {
-            (Landing::Merged { followed, .. }, Some((merged, rest))) => Told {
+            (Landing::Merged { followed, refused, .. }, Some((merged, rest))) => Told {
                 woken: merged.clone().map(|agent| Woken { pull, agent }),
                 followed: followed
                     .iter()
                     .zip(rest)
                     .map(|(follow, agent)| Owned { followed: *follow, agent: agent.clone() })
                     .collect(),
+                refused: refused.clone(),
             },
             (Landing::Merged { .. }, None) | (Landing::Unmerged | Landing::Unviewed(_), _) => {
-                Told { woken: None, followed: Vec::new() }
+                Told { woken: None, followed: Vec::new(), refused: Vec::new() }
             }
         };
         let gone: BTreeMap<Given, Kind> = queue.iter().flat_map(Queue::directories).zip(kinds).collect();
@@ -233,14 +224,15 @@ impl Recording {
 
 impl Told {
     fn said(&self) -> Option<Shown> {
-        (self.woken.is_some() || !self.followed.is_empty()).then(|| Shown::said(self))
+        (self.woken.is_some() || !self.followed.is_empty() || !self.refused.is_empty()).then(|| Shown::said(self))
     }
 }
 
 impl fmt::Display for Told {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let woken = self.woken.iter().map(ToString::to_string);
-        let lines: Vec<String> = woken.chain(self.followed.iter().map(ToString::to_string)).collect();
+        let followed = woken.chain(self.followed.iter().map(ToString::to_string));
+        let lines: Vec<String> = followed.chain(self.refused.iter().map(ToString::to_string)).collect();
         formatter.write_str(&lines.join("\n"))
     }
 }
@@ -256,21 +248,11 @@ impl Landing {
     }
 
     fn escalated(&self, queue: Queue, directory: &Given, pull: PullNumber) -> Queue {
-        let held = |holding_in: Queue, holding: &Holding| {
-            holding_in.kept(holding.worktree.as_ref().unwrap_or(directory), holding.held, pull)
-        };
         match self {
-            Landing::Unmerged => queue,
-            Landing::Unviewed(holding) => held(queue, holding),
-            Landing::Merged { released, installed, .. } => {
-                let kept = match released {
-                    Ok(_released) => queue,
-                    Err(holding) => held(queue, holding),
-                };
-                match installed {
-                    Ok(_settings) => kept,
-                    Err(unmade) => kept.uninstalled(pull, unmade.step(), unmade.complaint()),
-                }
+            Landing::Unmerged | Landing::Merged { installed: Ok(_), .. } => queue,
+            Landing::Unviewed(held) => queue.kept(directory, *held, pull),
+            Landing::Merged { installed: Err(unmade), .. } => {
+                queue.uninstalled(pull, unmade.step(), unmade.complaint())
             }
         }
     }
@@ -278,24 +260,9 @@ impl Landing {
     fn outcome(&self) -> Outcome {
         match self {
             Landing::Unmerged => Outcome::Hooked(HookEvent::PostToolUse),
-            Landing::Unviewed(_)
-            | Landing::Merged { released: Err(_), .. }
-            | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
-            Landing::Merged { released: Ok(Released::Removed), installed: Ok(_settings), .. } => Outcome::Released,
-            Landing::Merged { released: Ok(Released::Untouched), installed: Ok(_settings), .. } => Outcome::Installed,
+            Landing::Unviewed(_) | Landing::Merged { installed: Err(_), .. } => Outcome::Escalated,
+            Landing::Merged { installed: Ok(_settings), .. } => Outcome::Released,
         }
-    }
-}
-
-impl Holding {
-    pub(super) fn kept(held: Held, worktree: Given) -> Holding {
-        Holding { held, worktree: Some(worktree) }
-    }
-}
-
-impl From<Held> for Holding {
-    fn from(held: Held) -> Holding {
-        Holding { held, worktree: None }
     }
 }
 

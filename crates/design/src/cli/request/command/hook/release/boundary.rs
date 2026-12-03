@@ -1,6 +1,6 @@
 use file_ports::Location;
 
-use gh_ports::{CommitSha, Landed, PullNumber};
+use gh_ports::{CommitSha, PullNumber};
 use git_ports::Branch;
 use grammar::git::Worktree;
 use grammar::shell::Plain;
@@ -77,14 +77,6 @@ impl Edited {
 }
 
 impl Checkout {
-    pub fn found(landed: &Landed, checkouts: impl IntoIterator<Item = Checkout>) -> Option<Checkout> {
-        checkouts.into_iter().find_map(|checkout| checkout.on(landed.branch()))
-    }
-
-    pub fn pushed(&self, landed: &Landed) -> Option<&Checkout> {
-        (self.head == Some(landed.head())).then_some(self)
-    }
-
     pub fn new(listed: &Worktree<'_>, ground: &Ground<'_>) -> Checkout {
         Checkout {
             path: ground.resolved(&Given::new(Location::from(listed.path()))),

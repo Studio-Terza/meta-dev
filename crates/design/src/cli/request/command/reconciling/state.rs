@@ -1,5 +1,6 @@
 use std::fmt;
 
+use console_ports::Shown;
 use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber};
 use machine::Edge;
@@ -130,6 +131,11 @@ impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
 impl Reconciled {
     pub fn refused(&self) -> impl Iterator<Item = &Action> {
         self.emitted.iter().filter(|emitted| emitted.carried == Carried::Refused).map(|emitted| &emitted.action)
+    }
+
+    pub fn kept(&self) -> Vec<Shown> {
+        let refused = self.emitted.iter().filter(|emitted| emitted.carried == Carried::Refused);
+        refused.filter(|emitted| Kind::from(&emitted.action) == Kind::Remove).map(Shown::said).collect()
     }
 
     pub fn escalation(&self, pull: PullNumber) -> Option<&Raised> {
