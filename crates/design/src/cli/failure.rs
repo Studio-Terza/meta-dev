@@ -8,7 +8,7 @@ use transcript_ports::ReadFailure;
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>)) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
@@ -43,4 +43,12 @@ pub enum Failure {
     Unsaved(#[source] Refusal),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
+    #[error("cannot reconcile: the workspace local.toml names no checkout")]
+    Uncheckedout,
+    #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]
+    Unobserved,
+    #[error("reconcile planned actions that it could not carry out")]
+    Unemitted,
+    #[error("this design was not built by an install, so it names no head")]
+    Unversioned,
 }

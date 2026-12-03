@@ -10,9 +10,6 @@ use super::ignored::Ignored;
 #[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShellLine(String);
 
-#[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Title(String);
-
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Sha(String);
 

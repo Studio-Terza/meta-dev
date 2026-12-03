@@ -11,10 +11,11 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Answerer, Driven, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
+use super::super::reconciling::Observing;
 use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
@@ -23,7 +24,7 @@ use crate::cli::request::{BranchName, Cause as Escalation, Kept, Local, Place, T
 pub use boundary::Finishing;
 use boundary::{At, Branched, Pushed, Reminder, Report, Said};
 use desk::{Desk, Finished, Sent, Then, Unsettled};
-use hub::{Checking, Citing};
+use hub::{Awaiting, Citing, Watched};
 
 #[derive(Debug)]
 struct Untyped;
@@ -52,7 +53,7 @@ enum Began<'ground> {
 enum Landing<'ground> {
     Finished(Finished),
     Citing(Citing<'ground>),
-    Checking(Checking<'ground>),
+    Checking(Boxed<Observing<Awaiting<'ground>>>),
 }
 
 #[derive(Next, Debug)]
@@ -75,7 +76,7 @@ impl Hook for Finishing {
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());
-        let desk = Desk { ground, local: Local::default(), directory, agent: self.agent(), start: tape.now() };
+        let desk = Desk { ground, local: Local::default(), directory, start: tape.now() };
         Opening { local: Read(ground.kept(Kept::Local).file()), finishing: self, unread: desk }.driven(tape)
     }
 }
@@ -95,7 +96,7 @@ impl<'ground> Settling<'ground> {
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(self.report.at()), Escalation::Unread(step), Vec::new())
+        self.desk.escalated(Some(self.report.at()), Escalation::Unread(step))
     }
 
     fn tipped(self, tip: Tip) -> Then<Seeking<'ground>> {
@@ -111,14 +112,14 @@ impl<'ground> Settling<'ground> {
         }
     }
 
-    fn landing(self, branch: Branch) -> Landing<'ground> {
+    fn landing(self) -> Landing<'ground> {
         let Settling { desk, report, checkout } = self;
         match report {
             Report::Blocked(at, blocker) => {
-                Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone()), Vec::new()))
+                Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone())))
             }
             Report::Done(At::Pull(pushed)) => {
-                Landing::Checking(Checking::began(desk, checkout, branch, *pushed, vec![Target::from(pushed)]))
+                Landing::Checking(Watched::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
             }
             Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, checkout, branched.clone())),
         }
@@ -131,8 +132,7 @@ impl<'ground> Settling<'ground> {
     fn opening(finishing: &'ground Finishing, unread: Desk<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
         let desk = Desk { local: Local::heard(read), ..unread };
         let resolved = desk.local.checkout.as_ref().map(|checkout| desk.ground.resolved(checkout));
-        let escalated =
-            |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation, Vec::new()));
+        let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
         match (finishing.said(), finishing.reminder(), resolved) {
             (Said::Typed(report), _reminder, Some(checkout)) => Settling { desk, report, checkout }.began(),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
@@ -142,7 +142,7 @@ impl<'ground> Settling<'ground> {
                 escalated(&desk, Some(at), Escalation::Unread(UnreadStep::NoCheckout))
             }
             (Said::Untyped, Reminder::First, _checkout) => {
-                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped::TOLD) }), Vec::new()))
+                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped::TOLD) })))
             }
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 escalated(&desk, None, Escalation::Unread(UnreadStep::Ending))
@@ -173,7 +173,7 @@ impl<'ground> Settling<'ground> {
     #[asks(worktrees: WorktreeList)]
     fn seeking(
         settling: Settling<'ground>,
-        branch: Branch,
+        branch: &Branch,
         head: CommitSha,
         answered: Result<Listing, Unanswered<Infallible>>,
     ) -> Sought<'ground> {
@@ -184,7 +184,7 @@ impl<'ground> Settling<'ground> {
                 .listed()
                 .iter()
                 .map(|worktree| Checkout::new(worktree, ground))
-                .find_map(|worktree| worktree.on(&branch))
+                .find_map(|worktree| worktree.on(branch))
         });
         match found {
             Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
@@ -192,10 +192,9 @@ impl<'ground> Settling<'ground> {
                 merging: MergeHead { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
-                branch,
                 head,
             }),
-            Ok(None) => Sought::Landing(settling.landing(branch)),
+            Ok(None) => Sought::Landing(settling.landing()),
         }
     }
 
@@ -203,7 +202,6 @@ impl<'ground> Settling<'ground> {
     fn probing(
         settling: Settling<'ground>,
         worktree: Checkout,
-        branch: Branch,
         head: CommitSha,
         merging: Option<Ran>,
     ) -> Then<Surveying<'ground>> {
@@ -216,7 +214,6 @@ impl<'ground> Settling<'ground> {
                 status: StatusShort { directory: worktree.place().inner().clone() },
                 settling,
                 worktree,
-                branch,
                 head,
             }),
         }
@@ -226,7 +223,6 @@ impl<'ground> Settling<'ground> {
     fn surveying(
         settling: Settling<'ground>,
         worktree: &Checkout,
-        branch: Branch,
         head: CommitSha,
         status: Result<Changes, Unanswered<Infallible>>,
     ) -> Surveyed<'ground> {
@@ -238,7 +234,7 @@ impl<'ground> Settling<'ground> {
             Ok(None) if worktree.head() != Some(head) => {
                 Surveyed::Finished(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
             }
-            Ok(None) => Surveyed::Landing(settling.landing(branch)),
+            Ok(None) => Surveyed::Landing(settling.landing()),
         }
     }
 }

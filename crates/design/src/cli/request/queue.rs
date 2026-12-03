@@ -1,13 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{CheckName, Listed, PullNumber, PullState};
+use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use reconcile::Raised;
 use toml_ports::Toml;
 
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
@@ -89,6 +90,7 @@ pub(crate) struct Segment(String);
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum InstallStep {
+    Observe,
     Unplaced,
     Fetch,
     Checkout,
@@ -119,9 +121,11 @@ pub(crate) enum Target {
 pub(crate) enum Cause {
     Blocked,
     Blocker(Blocker),
-    RepeatFailure(CheckName),
-    GatedRerun(CheckName),
     Unread(UnreadStep),
+    Repeated(Workflow),
+    Rerun(Workflow),
+    Cancelled(Workflow),
+    Conflicting,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -144,7 +148,6 @@ pub(crate) struct Function(Vec<Segment>);
 pub(crate) enum UnreadStep {
     Ending,
     Head,
-    Mergeable,
     Dispatch,
     Overdue,
     Checks,
@@ -155,10 +158,6 @@ pub(crate) enum UnreadStep {
     Spec,
     Detail,
     Open,
-    Runs,
-    Attempt,
-    Landed,
-    Lacking,
     Worktrees,
     Status,
     Unscheduled,
@@ -221,6 +220,23 @@ impl Queue {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
+    pub fn raising(raised: &[Raised], from: &Given) -> QueuePatch {
+        let escalated = raised.iter().fold(Queue::default(), |queue, fresh| {
+            queue.escalated(Some(Target::Pull(fresh.pull)), Cause::from(fresh.cause), from)
+        });
+        Queue::between(&Queue::default(), &escalated)
+    }
+
+    pub fn raised(&self) -> Vec<PullNumber> {
+        self.escalations
+            .keys()
+            .filter_map(|scope| match scope {
+                Scope::Target(Target::Pull(pull)) => Some(*pull),
+                Scope::Target(Target::Branch(_)) | Scope::Directory(_) => None,
+            })
+            .collect()
+    }
+
     pub fn clearing(passed: &[Target]) -> QueuePatch {
         let escalations = passed.iter().map(|target| (Scope::Target(target.clone()), None)).collect();
         QueuePatch { escalations, ..QueuePatch::default() }
@@ -249,17 +265,6 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn kept(self, path: &Given, held: Held, merged: PullNumber) -> Queue {
-        let kept = Kept { path: WorkDirectory(path.inner().clone()), held, merged };
-        self.opened(kept.path.clone(), kept)
-    }
-
-    #[must_use]
-    pub fn uninstalled(self, merged: PullNumber, step: InstallStep, said: Option<Complaint>) -> Queue {
-        self.opened(merged, Uninstalled { merged, step, said })
-    }
-
-    #[must_use]
     pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
         let citing: Vec<Citation> = settled
@@ -285,6 +290,16 @@ impl Queue {
             ruled: queue.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
         };
         closing.closed(queue)
+    }
+
+    pub fn holding(&self, open: &OpenPull) -> Option<PullNumber> {
+        let summary = open.summary();
+        let line = summary.as_deref().and_then(SpecLine::read)?;
+        let asked = |detail: Detail| {
+            let question = Cause::Blocker(Blocker::Question(detail));
+            self.escalations.values().any(|escalated| escalated.cause == question)
+        };
+        line.cited().iter().copied().map(Detail::from).any(asked).then_some(open.number())
     }
 
     #[must_use]
@@ -461,6 +476,17 @@ impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
         let branch = BranchName(listed.headed().as_ref().to_owned());
         [Scope::Target(Target::Pull(listed.number())), Scope::Target(Target::Branch(branch))]
+    }
+}
+
+impl From<reconcile::Cause> for Cause {
+    fn from(cause: reconcile::Cause) -> Cause {
+        match cause {
+            reconcile::Cause::Repeated(workflow) => Cause::Repeated(workflow),
+            reconcile::Cause::Rerun(workflow) => Cause::Rerun(workflow),
+            reconcile::Cause::Cancelled(workflow) => Cause::Cancelled(workflow),
+            reconcile::Cause::Conflicting => Cause::Conflicting,
+        }
     }
 }
 

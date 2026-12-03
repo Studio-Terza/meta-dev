@@ -21,9 +21,9 @@ use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, TaskId, Uuid};
 
 use super::super::Ground;
+use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::ingest::{Ingest, Tally};
 use super::answers::{Answers, Moment, Search};
-use super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;

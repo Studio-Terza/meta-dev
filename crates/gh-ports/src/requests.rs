@@ -5,9 +5,9 @@ use git_ports::Branch;
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Compared, Described, Found, Head, JobId, Landed, Listed, Merging, Open, Opened, Run, Running,
+    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, Run, Workflowed,
 };
-use crate::names::{CommitSha, PullNumber};
+use crate::names::{CommitSha, PullNumber, RunId};
 
 #[derive(Debug)]
 struct Gh;
@@ -31,30 +31,6 @@ impl Gh {
     answer = json(Head),
 )]
 pub struct PullHead {
-    pub pull: PullNumber,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", pull, "--json", "mergeable,mergeStateStatus"),
-    timeout = Gh::QUICK,
-    answer = json(Merging),
-)]
-pub struct PullMerging {
-    pub pull: PullNumber,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", pull, "--json", "state,headRefName,headRefOid"),
-    timeout = Gh::QUICK,
-    answer = json(Landed),
-)]
-pub struct PullLanded {
     pub pull: PullNumber,
     pub directory: Location,
 }
@@ -109,11 +85,73 @@ pub struct RemoteHead {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
-    words("pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefOid,headRefName"),
+    words(
+        "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
+        "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
+    ),
+    timeout = Gh::QUICK,
+    answer = json(Found),
+)]
+pub struct MainHead {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words(
+        "pr", "list", "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json",
+        "number,headRefOid,headRefName,mergeable,body",
+    ),
     timeout = Gh::QUICK,
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "list", "--state", "closed", "--base", Gh::BASE, "--limit", "100", "--json", "number,headRefName,headRefOid"),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Closed>),
+)]
+pub struct ClosedPulls {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words(
+        "run", "list", "--limit", "200", "--json",
+        "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion",
+    ),
+    timeout = Gh::QUICK,
+    answer = json(Vec<Workflowed>),
+)]
+pub struct RecentRuns {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("run", "cancel", run), timeout = Gh::QUICK, answer = ran)]
+pub struct RunCancel {
+    pub run: RunId,
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = Gh::PROGRAM,
+    words("pr", "merge", pull, "--merge", "--match-head-commit", head),
+    timeout = Gh::QUICK,
+    answer = ran,
+)]
+pub struct PullMerge {
+    pub pull: PullNumber,
+    pub head: CommitSha,
     pub directory: Location,
 }
 
@@ -181,18 +219,6 @@ pub struct ChecksWatch {
 )]
 pub struct RunList {
     pub commit: CommitSha,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("run", "list", "--workflow", Gh::MUTANTS, "--branch", branch, "--json", "headSha"),
-    timeout = Gh::QUICK,
-    answer = json(Vec<Running>),
-)]
-pub struct MutantsRuns {
-    pub branch: Branch,
     pub directory: Location,
 }
 

@@ -10,7 +10,7 @@ use newtype::Wrapping;
 use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
 use transcript_ports::{
-    Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
+    AgentId, Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
 };
 
 ignored! {
@@ -132,11 +132,12 @@ fn values_are_built_only_from_the_texts_they_admit() {
             SessionId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
             Body::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
             text.parse::<Authorship>().ignoring(Ignored::Refused).map(|made| made.to_string()),
+            AgentId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
         ]
     };
-    let all = |text: &str, admitted: [u8; 5]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
-    assert_eq!(built(""), all("", [0, 0, 0, 1, 0]));
-    assert_eq!(built("s1"), all("s1", [1, 1, 1, 1, 0]));
-    assert_eq!(built("said\0plainly"), all("said\0plainly", [1, 1, 1, 0, 0]));
-    assert_eq!([built("owner"), built("lead")], [all("owner", [1; 5]), all("lead", [1; 5])]);
+    let all = |text: &str, admitted: [u8; 6]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
+    assert_eq!(built(""), all("", [0, 0, 0, 1, 0, 0]));
+    assert_eq!(built("s1"), all("s1", [1, 1, 1, 1, 0, 1]));
+    assert_eq!(built("said\0plainly"), all("said\0plainly", [1, 1, 1, 0, 0, 1]));
+    assert_eq!([built("owner"), built("lead")], [all("owner", [1; 6]), all("lead", [1; 6])]);
 }
