@@ -23,6 +23,8 @@ jobs:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
       - run: cargo fmt --check
@@ -38,6 +40,12 @@ jobs:
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - name: clippy starts here, before target/ is restored
         run: date +%s.%N > ../clippy.start
+      - name: the cone, the crates the diff changes and every crate depending on them
+        id: cone
+        run: |
+          git diff --numstat --no-renames HEAD^1 HEAD > ../changed
+          cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
+          "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         with:
           path: target
@@ -45,7 +53,7 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
-      - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked --workspace --all-targets --all-features -- -D warnings'
+      - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked ${{ steps.cone.outputs.packages }} --all-targets --all-features -- -D warnings'
 
   test:
     runs-on: ubuntu-latest
@@ -53,6 +61,8 @@ jobs:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
       - name: the timer, built apart from the stage it times
@@ -67,6 +77,12 @@ jobs:
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - name: test-compile starts here, before target/ is restored
         run: date +%s.%N > ../test-compile.start
+      - name: the cone, the crates the diff changes and every crate depending on them
+        id: cone
+        run: |
+          git diff --numstat --no-renames HEAD^1 HEAD > ../changed
+          cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
+          "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         with:
           path: target
@@ -74,8 +90,10 @@ jobs:
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
-      - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked --workspace --no-run --timings'
-      - run: '"$TIMER" timed ci/limits.toml test-run cargo test --locked --workspace'
+      - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked ${{ steps.cone.outputs.packages }} --no-run --timings'
+      - name: each crate's compile against its own budget, so a trip names the crate
+        run: '"$TIMER" crate-budgets ci/limits.toml ../metadata.json target/cargo-timings/cargo-timing.html'
+      - run: '"$TIMER" timed ci/limits.toml test-run cargo test --locked ${{ steps.cone.outputs.packages }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
