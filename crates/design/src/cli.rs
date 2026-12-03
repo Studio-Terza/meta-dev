@@ -8,7 +8,7 @@ use console_ports::{Argument, ConsoleFiller, Environment, Heard, Variables};
 use design_messages::StreamSchema;
 use dispatch_ports::ShellFiller;
 use file_ports::Disk;
-use machine::{Answered, Crew, Played, Tape};
+use machine::{Answered, Answerer, Crew, Played, Tape};
 use newtype::Wrapping;
 use port_core::{Real, Run};
 use sqlite_ports::SqliteOpener;
@@ -95,7 +95,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn played(&self, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
+    fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let Invoked { request, located, heard, variables } = self;
         let ground = Ground::new(located.clone(), variables);
         request.command().written(heard.as_ref(), &ground, tape)

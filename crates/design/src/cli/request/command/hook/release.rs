@@ -12,7 +12,7 @@ use file_ports::Text;
 use gh_ports::{Landed, PullLanded, PullNumber, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
-use machine::{Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
@@ -80,10 +80,10 @@ struct Misread {
 }
 
 impl Hook for Used {
-    fn answered<'hook>(
+    fn answered<'hook, A: Answerer>(
         &'hook self,
         ground: &'hook Ground<'hook>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let local = Read(ground.kept(Kept::Local).file());
         match self.tool() {

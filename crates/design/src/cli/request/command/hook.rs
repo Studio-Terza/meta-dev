@@ -10,7 +10,7 @@ mod subagent;
 mod unroll;
 
 use console_ports::Heard;
-use machine::{Driven, Ended, Played, Tape};
+use machine::{Answerer, Driven, Ended, Played, Tape};
 
 use super::Ground;
 use crate::HookEvent;
@@ -29,26 +29,26 @@ pub enum Hooked {
 }
 
 impl Hooked {
-    pub fn answered(
+    pub fn answered<A: Answerer>(
         self,
         heard: Option<&Heard>,
         ground: &Ground<'_>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         let input = heard.cloned().ok_or(Failure::Usage);
         match self {
             Hooked::Install => Settings::installed(ground, tape),
-            Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping>(input, ground, tape),
-            Hooked::On(HookEvent::SubagentStop) => Hooked::replied::<Finishing>(input, ground, tape),
-            Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running>(input, ground, tape),
-            Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used>(input, ground, tape),
+            Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
+            Hooked::On(HookEvent::SubagentStop) => Hooked::replied::<Finishing, A>(input, ground, tape),
+            Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, A>(input, ground, tape),
+            Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
         }
     }
 
-    fn replied<H: Hook>(
+    fn replied<H: Hook, A: Answerer>(
         input: Result<Heard, Failure>,
         ground: &Ground<'_>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         match input.and_then(H::heard) {
             Ok(hook) => hook.answered(ground, tape).map(|replied| replied?.uttered()),

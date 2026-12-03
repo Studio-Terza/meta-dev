@@ -14,8 +14,8 @@ use id_ports::{Uid, Unidentified, UserId};
 use invariants::Ignoring;
 use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{
-    Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat, Tail, Tailed,
-    Tape, Write, Written, steps,
+    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
+    Tail, Tailed, Tape, Write, Written, steps,
 };
 use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, SessionId, TaskId, Uuid};
@@ -182,7 +182,7 @@ impl Settings {
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
 
-    pub fn installed(ground: &Ground<'_>, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
+    pub fn installed<A: Answerer>(ground: &Ground<'_>, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         match ground.harness() {
             Some(configured) => Settings::begun(ground, ground.rendered(configured)).driven(tape),
             None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
@@ -327,10 +327,10 @@ impl<'ground> Identified<'ground> {
 }
 
 impl Hook for Stopping {
-    fn answered<'hook>(
+    fn answered<'hook, A: Answerer>(
         &'hook self,
         ground: &'hook Ground<'hook>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         Ingest::begun(ground, Persistence::File, Opening { stopping: self, ground }).driven(tape)
     }

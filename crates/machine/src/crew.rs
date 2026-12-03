@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::iter;
 use std::sync::Mutex;
 
 use console_ports::Console;
@@ -7,13 +6,12 @@ use dispatch_ports::{DispatchFailure, Shell};
 use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
-use pipeline::Measure;
 use store_ports::{Store, Value};
-use timer_ports::{Clock, Elapsed, Wall};
+use timer_ports::{Clock, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
-use crate::state::{Played, Tape};
+use crate::state::{Answerer, Heard, Played, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
@@ -35,12 +33,6 @@ pub trait Stores {
 #[derive(Clone, Copy, Debug)]
 pub struct Unstored;
 
-#[derive(Debug)]
-struct Replay<E> {
-    played: Played<E>,
-    answers: Vec<Answered>,
-}
-
 impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> {
     pub fn new(clock: &'ports C, shell: &'ports G, console: &'ports T, files: &'ports F) -> Crew<'ports, C, G, T, F> {
         Crew { clock, shell, console, files, store: &Unstored, held: Mutex::default() }
@@ -53,24 +45,8 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
 }
 
 impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D> {
-    pub fn played<E>(&self, run: impl Fn(Tape<'_>) -> Played<E>) -> Played<E> {
-        let start = self.clock.now();
-        let first = Replay { played: run(Tape::new(start, &[])), answers: Vec::new() };
-        let rounds = iter::successors(Some(first), |replay| {
-            let pending = replay.played.asked.get(replay.answers.len());
-            pending.map(|asked| {
-                let before = start.after(Elapsed::total(replay.answers.iter().map(Answered::took)));
-                let heard = match asked {
-                    Asked::All(leaves) => {
-                        Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.now())).collect())
-                    }
-                    single => self.heard(single, before),
-                };
-                let answers = [replay.answers.clone(), vec![heard]].concat();
-                Replay { played: run(Tape::new(start, &answers)), answers }
-            })
-        });
-        rounds.last().map_or_else(|| Played { asked: Vec::new(), ended: None }, |replay| replay.played)
+    pub fn played<E>(&self, run: impl FnOnce(Tape<&Self>) -> Played<E>) -> Played<E> {
+        run(Tape::new(self.clock.now(), self))
     }
 
     fn heard(&self, asked: &Asked, before: Wall) -> Answered {
@@ -134,6 +110,16 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
                 Refusal::said(failure)
             }
         }
+    }
+}
+
+impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Answerer for &Crew<'_, C, G, T, F, D> {
+    fn answered(self, asked: &Asked, now: Wall) -> Heard<Self> {
+        let answered = match asked {
+            Asked::All(leaves) => Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.now())).collect()),
+            single => self.heard(single, now),
+        };
+        Heard { answered: Some(answered), rest: self }
     }
 }
 

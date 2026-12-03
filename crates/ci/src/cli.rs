@@ -1,7 +1,7 @@
 use console_ports::{Answer, Argument, ConsoleFiller};
 use dispatch_ports::ShellFiller;
 use file_ports::Files;
-use machine::{Answered, Crew, Driven, Ended, Played, Tape};
+use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
 use port_core::Run;
 use timer_ports::{ClockFiller, Wall};
 
@@ -69,7 +69,7 @@ impl Cli {
         Played { asked, ended: Some(Cli::answered(ended)) }
     }
 
-    fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+    fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         match self {
             Cli::Timed(timed) => timed.played(tape),
             Cli::Plan(plan) => plan.played(tape),

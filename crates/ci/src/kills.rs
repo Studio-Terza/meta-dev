@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, steps};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -54,7 +54,7 @@ impl Kills {
         Kills { report, shards }
     }
 
-    pub(crate) fn played(self, tape: Tape<'_>) -> Played<Result<Answer, Failure>> {
+    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         Gathered { kills: self, outcomes: Vec::new(), ran: Vec::new() }.following().driven(tape)
     }
 }
