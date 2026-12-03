@@ -303,21 +303,11 @@ where
             .filter(|emitted| emitted.carried == Carried::Refused)
             .map(|emitted| emitted.action.clone())
             .collect();
-        let planned: Vec<Emitted> = carried
-            .into_iter()
-            .map(|emitted| match emitted.action {
-                Action::Dispatch { pull, .. } if refused.contains(&Action::Update(pull)) => {
-                    Emitted { carried: Carried::Withheld, ..emitted }
-                }
-                Action::Dispatch { .. }
-                | Action::Cancel(_)
-                | Action::Update(_)
-                | Action::Merge { .. }
-                | Action::Escalate(_)
-                | Action::Install(_)
-                | Action::Remove { .. } => emitted,
-            })
-            .collect();
+        let unupdated = |action: &Action| matches!(action, Action::Dispatch { pull, .. } if refused.contains(&Action::Update(*pull)));
+        let held = |emitted: Emitted| {
+            if unupdated(&emitted.action) { Emitted { carried: Carried::Withheld, ..emitted } } else { emitted }
+        };
+        let planned: Vec<Emitted> = carried.into_iter().map(held).collect();
         let pending = planned.iter().filter(|emitted| emitted.carried == Carried::Planned);
         let directory = self.checkout.inner().clone();
         let batches = pending.fold(Batches::default(), |batches, emitted| batches.with(&emitted.action, &directory));

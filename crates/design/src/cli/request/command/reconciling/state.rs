@@ -109,23 +109,7 @@ impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
             Ok(Installed) => (Carried::Done, None),
             Err(failed) => (Carried::Refused, Some(failed)),
         };
-        let emitted = planned
-            .into_iter()
-            .map(|emitted| match (&emitted.action, emitted.carried) {
-                (Action::Install(_), Carried::Planned) => Emitted { carried, ..emitted },
-                (
-                    Action::Install(_)
-                    | Action::Dispatch { .. }
-                    | Action::Cancel(_)
-                    | Action::Update(_)
-                    | Action::Merge { .. }
-                    | Action::Escalate(_)
-                    | Action::Remove { .. },
-                    Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
-                ) => emitted,
-            })
-            .collect();
-        Reconciles { unmade, ..self }.ended(Ok(emitted))
+        Reconciles { unmade, ..self }.ended(Ok(Emitted::settled(planned, Kind::Install, carried)))
     }
 }
 
@@ -139,18 +123,9 @@ impl Reconciled {
     }
 
     pub fn escalation(&self, pull: PullNumber) -> Option<&Raised> {
-        self.emitted.iter().find_map(|emitted| match (&emitted.action, emitted.carried) {
-            (Action::Escalate(raised), Carried::Done) => Some(raised).filter(|done| done.pull == pull),
-            (
-                Action::Escalate(_)
-                | Action::Dispatch { .. }
-                | Action::Cancel(_)
-                | Action::Update(_)
-                | Action::Merge { .. }
-                | Action::Install(_)
-                | Action::Remove { .. },
-                Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
-            ) => None,
+        self.emitted.iter().find_map(|emitted| {
+            let Action::Escalate(raised) = &emitted.action else { return None };
+            Some(raised).filter(|done| emitted.carried == Carried::Done && done.pull == pull)
         })
     }
 
@@ -161,19 +136,13 @@ impl Reconciled {
     pub fn followed(&self) -> Vec<Followed> {
         self.emitted
             .iter()
-            .filter_map(|emitted| match (&emitted.action, emitted.carried) {
-                (Action::Update(pull), Carried::Done) => Some(Followed::Updated(*pull)),
-                (Action::Update(pull), Carried::Refused) => Some(Followed::Behind(*pull)),
-                (Action::Update(_), Carried::Planned | Carried::Withheld)
-                | (
-                    Action::Dispatch { .. }
-                    | Action::Cancel(_)
-                    | Action::Merge { .. }
-                    | Action::Escalate(_)
-                    | Action::Install(_)
-                    | Action::Remove { .. },
-                    Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
-                ) => None,
+            .filter_map(|emitted| {
+                let Action::Update(pull) = emitted.action else { return None };
+                match emitted.carried {
+                    Carried::Done => Some(Followed::Updated(pull)),
+                    Carried::Refused => Some(Followed::Behind(pull)),
+                    Carried::Planned | Carried::Withheld => None,
+                }
             })
             .collect()
     }
@@ -205,21 +174,14 @@ impl Emitted {
             Ok(()) => Carried::Done,
             Err(_unqueued) => Carried::Refused,
         };
+        Emitted::settled(planned, Kind::Escalate, carried)
+    }
+
+    fn settled(planned: Vec<Emitted>, kind: Kind, carried: Carried) -> Vec<Emitted> {
+        let asked = |emitted: &Emitted| emitted.carried == Carried::Planned && Kind::from(&emitted.action) == kind;
         planned
             .into_iter()
-            .map(|emitted| match (&emitted.action, emitted.carried) {
-                (Action::Escalate(_), Carried::Planned) => Emitted { carried, ..emitted },
-                (
-                    Action::Escalate(_)
-                    | Action::Dispatch { .. }
-                    | Action::Cancel(_)
-                    | Action::Update(_)
-                    | Action::Merge { .. }
-                    | Action::Install(_)
-                    | Action::Remove { .. },
-                    Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
-                ) => emitted,
-            })
+            .map(|emitted| if asked(&emitted) { Emitted { carried, ..emitted } } else { emitted })
             .collect()
     }
 
