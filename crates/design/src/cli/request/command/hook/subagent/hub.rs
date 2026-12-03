@@ -11,11 +11,10 @@ use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Edge, Next, Read, Refusal, steps};
-use reconcile::Action;
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
-    Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles,
+    Attempted, Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles,
 };
 use super::super::cites::Cites;
 use super::super::reply::Reply;
@@ -111,10 +110,7 @@ impl<'ground> Awaiting<'ground> {
         let Awaiting(watched) = self;
         let pull = watched.pushed.pull();
         let done = reconciled.ignoring(Ignored::Unreconciled);
-        let refused = done.as_ref().is_some_and(|read| {
-            read.refused()
-                .any(|action| matches!(action, Action::Dispatch { pull: dispatched, .. } if *dispatched == pull))
-        });
+        let refused = done.as_ref().and_then(|read| read.dispatch(pull)) == Some(Attempted::Refused);
         let escalated = done.as_ref().and_then(|read| read.escalation(pull)).is_some();
         let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.pull() == pull));
         match (refused, escalated, moved) {

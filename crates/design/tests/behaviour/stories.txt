@@ -123,11 +123,11 @@ Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(un
 $ reconcile --dry-run < 
 {"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"planned"}}
 {"cancel":{"run":11,"carried":"planned"}}
-{"dispatch":{"pull":1,"branch":"graph/one","carried":"planned"}}
 {"update":{"pull":2,"carried":"planned"}}
-{"merge":{"pull":4,"head":"4444444444444444444444444444444444444444","carried":"planned"}}
+{"dispatch":{"pull":1,"branch":"graph/one","carried":"planned"}}
 {"escalate":{"pull":5,"cause":{"cancelled":"mutants"},"carried":"planned"}}
 {"escalate":{"pull":6,"cause":{"rerun":"ci"},"carried":"planned"}}
+{"merge":{"pull":4,"head":"4444444444444444444444444444444444444444","carried":"planned"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
@@ -161,10 +161,10 @@ read work/.meta/local.toml
 
 ## a wet reconcile carries out its plan through gh, a mutants dispatch, a run cancel, a branch update and a merge pinned to the judged head, and fails when gh refuses any of them
 $ reconcile < 
-{"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"done"}}
 {"cancel":{"run":20,"carried":"done"}}
 {"update":{"pull":2,"carried":"done"}}
 {"dispatch":{"pull":3,"branch":"graph/three","carried":"done"}}
+{"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main

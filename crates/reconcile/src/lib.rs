@@ -74,16 +74,34 @@ pub enum Cause {
     Conflicting,
 }
 
-#[derive(strum::EnumDiscriminants, Clone, Debug, PartialEq, Eq)]
-#[strum_discriminants(name(Kind), derive(strum::VariantArray))]
-pub enum Action {
-    Dispatch { pull: PullNumber, branch: Branch },
-    Cancel(RunId),
-    Update(PullNumber),
-    Merge { pull: PullNumber, head: CommitSha },
-    Escalate(Raised),
-    Install(CommitSha),
-    Remove { pull: PullNumber, checkout: Location, branch: Branch },
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Plan {
+    pub install: Option<CommitSha>,
+    pub cancels: Vec<RunId>,
+    pub updates: Vec<PullNumber>,
+    pub dispatches: Vec<Dispatch>,
+    pub escalations: Vec<Raised>,
+    pub merges: Vec<Merge>,
+    pub removals: Vec<Removal>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dispatch {
+    pub pull: PullNumber,
+    pub branch: Branch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Merge {
+    pub pull: PullNumber,
+    pub head: CommitSha,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Removal {
+    pub pull: PullNumber,
+    pub checkout: Location,
+    pub branch: Branch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,49 +115,72 @@ enum Gate {
 
 impl Observed {
     #[must_use]
-    pub fn reconciled(&self) -> Vec<Action> {
-        let install = self.main.filter(|main| self.installed != Some(*main)).map(Action::Install);
-        let settled = self.pulls.iter().flat_map(|pull| self.settled(pull));
-        install
-            .into_iter()
-            .chain(settled)
-            .chain(self.checkouts.iter().filter_map(|checkout| self.released(checkout)))
-            .collect()
+    pub fn reconciled(&self) -> Plan {
+        let install = self.main.filter(|main| self.installed != Some(*main));
+        let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
+        let settled = self.pulls.iter().map(|pull| self.settled(pull));
+        settled.fold(Plan { install, removals, ..Plan::default() }, Plan::joined)
     }
 
-    fn released(&self, checkout: &Checkout) -> Option<Action> {
+    fn released(&self, checkout: &Checkout) -> Option<Removal> {
         let open = self.pulls.iter().find(|pull| pull.branch == checkout.branch);
         let landed = self.landed.iter().find(|landed| landed.branch == checkout.branch && landed.head == checkout.head);
         let pull = landed.filter(|_landed| open.is_none())?.number;
-        Some(Action::Remove { pull, checkout: checkout.path.clone(), branch: checkout.branch.clone() })
+        Some(Removal { pull, checkout: checkout.path.clone(), branch: checkout.branch.clone() })
     }
 
-    fn settled(&self, pull: &Pull) -> Vec<Action> {
+    fn settled(&self, pull: &Pull) -> Plan {
         let ours = |run: &&Run| run.branch == pull.branch;
         let gating = |run: &&Run| run.workflow != Workflow::Other;
         let gates = self.runs.iter().filter(ours).filter(gating);
         let stale = gates.filter(|run| run.head != pull.head && run.status == Status::Active);
-        let cancels = stale.map(|run| Action::Cancel(run.id));
+        let cancels = stale.map(|run| run.id).collect();
         let verdicts = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
         let judged = match pull.merge {
-            Mergeable::Behind => vec![Action::Update(pull.number)],
+            Mergeable::Behind => Plan { updates: vec![pull.number], ..Plan::default() },
             Mergeable::Clean | Mergeable::Conflicting => self.judged(pull, verdicts),
         };
-        cancels.chain(judged).collect()
+        Plan { cancels, ..judged }
     }
 
-    fn judged(&self, pull: &Pull, [ci, mutants]: [Gate; 2]) -> Vec<Action> {
+    fn judged(&self, pull: &Pull, [ci, mutants]: [Gate; 2]) -> Plan {
         let conflict = (pull.merge == Mergeable::Conflicting).then_some(Cause::Conflicting);
         let cause = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).next();
         let raised = cause.map(|first| Raised { pull: pull.number, head: pull.head, cause: first });
-        let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).map(Action::Escalate);
+        let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).into_iter().collect();
         let ready = ci == Gate::Green && pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
-        let dispatch = (ready && mutants == Gate::Missing)
-            .then(|| Action::Dispatch { pull: pull.number, branch: pull.branch.clone() });
-        let merge = (ready && mutants == Gate::Green).then_some(Action::Merge { pull: pull.number, head: pull.head });
-        dispatch.into_iter().chain(escalations).chain(merge).collect()
+        let dispatches = (ready && mutants == Gate::Missing)
+            .then(|| Dispatch { pull: pull.number, branch: pull.branch.clone() })
+            .into_iter()
+            .collect();
+        let merges = (ready && mutants == Gate::Green)
+            .then_some(Merge { pull: pull.number, head: pull.head })
+            .into_iter()
+            .collect();
+        Plan { dispatches, escalations, merges, ..Plan::default() }
+    }
+}
+
+impl Plan {
+    #[must_use]
+    pub fn joined(self, more: Plan) -> Plan {
+        Plan {
+            install: self.install.or(more.install),
+            cancels: Plan::chained(self.cancels, more.cancels),
+            updates: Plan::chained(self.updates, more.updates),
+            dispatches: Plan::chained(self.dispatches, more.dispatches),
+            escalations: Plan::chained(self.escalations, more.escalations),
+            merges: Plan::chained(self.merges, more.merges),
+            removals: Plan::chained(self.removals, more.removals),
+        }
     }
 
+    fn chained<T>(held: Vec<T>, added: Vec<T>) -> Vec<T> {
+        held.into_iter().chain(added).collect()
+    }
+}
+
+impl Observed {
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
         let gating = || self.runs.iter().filter(move |run| run.branch == pull.branch && run.workflow == workflow);
         let latest = gating().filter(|run| run.head == pull.head).max_by_key(|run| run.id);

@@ -99,7 +99,7 @@ impl Released {
     fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply<'static>, Failure>> {
         let Released(pull) = self;
         Ended(Ok(match reconciled {
-            Ok(done) if done.refused().next().is_none() && done.installed().is_ok() => match done.said() {
+            Ok(done) if done.completed().is_ok() && done.installed().is_ok() => match done.said() {
                 Some(told) => Reply::Context { told, outcome: Outcome::Released },
                 None => Reply::Pass(Outcome::Released),
             },

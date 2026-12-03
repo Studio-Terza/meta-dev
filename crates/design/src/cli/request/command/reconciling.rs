@@ -8,7 +8,7 @@ use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
-    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, CommitSha, Compare, Compared, Found, MainHead, Mergeability,
+    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Found, MainHead, Mergeability,
     MutantsDispatch, Open, OpenPulls, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Viewed, Workflowed,
 };
 use git_ports::{Branch, BranchDelete, Listing, WorktreeList, WorktreeRemove};
@@ -17,7 +17,7 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
-use reconcile::{Action, Attempt, Checkout, Kind, Landed, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
@@ -28,8 +28,8 @@ use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Barred, Given, InstallStep, Judgment, Kept, Local, Misses, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
-use state::{Carried, Emitted, Heads};
-pub use state::{Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
+pub use state::{Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
+use state::{Carrying, Heads, Heard};
 
 #[derive(Debug)]
 pub struct Reconciling;
@@ -37,18 +37,6 @@ pub struct Reconciling;
 #[derive(Edge, Debug)]
 #[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Uttered, Failure>>, by = Telling::told)]
 struct Telling(Persistence);
-
-#[derive(Debug, Default)]
-struct Batches {
-    cancels: Vec<RunCancel>,
-    updates: Vec<BranchUpdate>,
-    merges: Vec<PullMerge>,
-    dispatches: Vec<MutantsDispatch>,
-    raised: Vec<Raised>,
-    built: Option<CommitSha>,
-    removals: Vec<WorktreeRemove>,
-    branches: Vec<Branch>,
-}
 
 #[derive(Debug)]
 struct Seen {
@@ -99,7 +87,7 @@ where
     K::Next: Driven,
 {
     reconciles: Reconciles<K>,
-    planned: Vec<Emitted>,
+    planned: Carrying,
 }
 
 impl<K: Edge<Result<Reconciled, Failure>>> Queuing<K>
@@ -108,7 +96,7 @@ where
 {
     fn queued(self, applied: Applied) -> Judged<K> {
         let Queuing { reconciles, planned } = self;
-        Reconciles { missed: Vec::new(), ..reconciles }.advanced(Emitted::queued(planned, applied))
+        Reconciles { missed: Vec::new(), ..reconciles }.advanced(planned.queued(applied))
     }
 }
 
@@ -188,39 +176,6 @@ impl Reconciling {
     }
 }
 
-impl Batches {
-    fn added<T>(items: Vec<T>, item: T) -> Vec<T> {
-        items.into_iter().chain([item]).collect()
-    }
-
-    fn with(self, action: &Action, directory: &Location) -> Batches {
-        let at = directory.clone();
-        match action {
-            Action::Cancel(run) => {
-                Batches { cancels: Batches::added(self.cancels, RunCancel { run: *run, directory: at }), ..self }
-            }
-            Action::Update(pull) => {
-                Batches { updates: Batches::added(self.updates, BranchUpdate { pull: *pull, directory: at }), ..self }
-            }
-            Action::Merge { pull, head } => {
-                let merge = PullMerge { pull: *pull, head: *head, directory: at };
-                Batches { merges: Batches::added(self.merges, merge), ..self }
-            }
-            Action::Dispatch { pull, branch } => {
-                let dispatch = MutantsDispatch { branch: branch.clone(), pull: *pull, directory: at };
-                Batches { dispatches: Batches::added(self.dispatches, dispatch), ..self }
-            }
-            Action::Escalate(raised) => Batches { raised: Batches::added(self.raised, raised.clone()), ..self },
-            Action::Install(main) => Batches { built: self.built.or(Some(*main)), ..self },
-            Action::Remove { checkout, branch, .. } => Batches {
-                removals: Batches::added(self.removals, WorktreeRemove::Here { directory: checkout.clone() }),
-                branches: Batches::added(self.branches, branch.clone()),
-                ..self
-            },
-        }
-    }
-}
-
 impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K>
 where
     K::Next: Driven,
@@ -272,26 +227,8 @@ where
         let Heads { main, installed, landed, checkouts } = self.heads.clone();
         let escalated = self.queue.raised();
         let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts };
-        let carried = |action: &Action| match (action, &self.merges, &self.installs, &self.escalations) {
-            (Action::Merge { .. }, Merges::Withheld, _, _)
-            | (Action::Install(_) | Action::Remove { .. }, _, Installs::Withheld, _)
-            | (Action::Escalate(_), _, _, Escalations::Withheld) => Carried::Withheld,
-            (
-                Action::Dispatch { .. }
-                | Action::Cancel(_)
-                | Action::Update(_)
-                | Action::Merge { .. }
-                | Action::Install(_)
-                | Action::Remove { .. }
-                | Action::Escalate(_),
-                _,
-                _,
-                _,
-            ) => Carried::Planned,
-        };
-        let emitted = |action: Action| Emitted { carried: carried(&action), action };
-        let planned: Vec<Emitted> = observed.reconciled().into_iter().map(emitted).collect();
-        let merging = Emitted::merging(&planned);
+        let planned = Carrying::new(observed.reconciled(), &self.merges, &self.installs, &self.escalations);
+        let merging: Vec<PullNumber> = planned.merges().map(|merge| merge.pull).collect();
         match (&self.merges, merging.is_empty()) {
             (Merges::Taken { specs: Some(specs) }, false) => {
                 let at = self.checkout.inner();
@@ -304,7 +241,7 @@ where
         }
     }
 
-    fn judging(self, planned: Vec<Emitted>, barred: &[Barred], specs: &[Spec]) -> Judged<K> {
+    fn judging(self, planned: Carrying, barred: &[Barred], specs: &[Spec]) -> Judged<K> {
         let judged: Vec<(PullNumber, Judgment)> = barred.iter().map(|bars| (bars.pull(), bars.judged(specs))).collect();
         let refusing = judged.iter().filter(|(_pull, judgment)| matches!(judgment, Judgment::Refused(_)));
         let refused: Vec<PullNumber> = refusing.map(|(pull, _judgment)| *pull).collect();
@@ -313,17 +250,44 @@ where
             Judgment::Refused(missed) | Judgment::Signalled(missed) => Some(Misses { pull, missed }),
         });
         let missed = self.missed.iter().cloned().chain(fresh).collect();
-        Reconciles { missed, ..self }.advanced(Emitted::barred(planned, &refused))
+        Reconciles { missed, ..self }.advanced(planned.barred(&refused))
     }
 
-    fn advanced(self, planned: Vec<Emitted>) -> Judged<K> {
+    fn advanced(self, planned: Carrying) -> Judged<K> {
         let carrying = self.persistence == Persistence::File;
-        let pending = planned.iter().filter(|emitted| carrying && emitted.carried == Carried::Planned);
-        let directory = self.checkout.inner().clone();
-        let batches = pending.fold(Batches::default(), |batches, emitted| batches.with(&emitted.action, &directory));
-        let Batches { cancels, updates, merges, dispatches, raised, built, removals, branches } = batches;
+        let at = self.checkout.inner();
+        let cancels: Vec<RunCancel> = planned
+            .cancels()
+            .filter(|_run| carrying)
+            .map(|run| RunCancel { run: *run, directory: at.clone() })
+            .collect();
+        let updates: Vec<BranchUpdate> = planned
+            .updates()
+            .filter(|_pull| carrying)
+            .map(|pull| BranchUpdate { pull: *pull, directory: at.clone() })
+            .collect();
+        let merges: Vec<PullMerge> = planned
+            .merges()
+            .filter(|_merge| carrying)
+            .map(|merge| PullMerge { pull: merge.pull, head: merge.head, directory: at.clone() })
+            .collect();
+        let dispatches: Vec<MutantsDispatch> = planned
+            .dispatches()
+            .filter(|_dispatch| carrying)
+            .map(|dispatch| MutantsDispatch {
+                branch: dispatch.branch.clone(),
+                pull: dispatch.pull,
+                directory: at.clone(),
+            })
+            .collect();
+        let raised: Vec<Raised> = planned.escalations().filter(|_raised| carrying).cloned().collect();
+        let (removals, branches): (Vec<WorktreeRemove>, Vec<Branch>) = planned
+            .removals()
+            .filter(|_removal| carrying)
+            .map(|removal| (WorktreeRemove::Here { directory: removal.checkout.clone() }, removal.branch.clone()))
+            .unzip();
         let install = match &self.installs {
-            Installs::Taken(site) => built.map(|main| (main, site.clone())),
+            Installs::Taken(site) => planned.install().filter(|_main| carrying).map(|main| (main, site.clone())),
             Installs::Withheld => None,
         };
         let raising = match &self.escalations {
@@ -447,7 +411,7 @@ impl Reconciling {
     #[asks(views: Vec<PullFiles>, checks: Vec<ChecksList>)]
     pub fn viewing<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         merging: &[PullNumber],
         folder: &Place,
         viewed: Vec<Result<Viewed, Unanswered<JsonFailure>>>,
@@ -456,23 +420,24 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
+        let added = |items: Vec<_>, item| items.into_iter().chain([item]).collect::<Vec<_>>();
         let answered = merging.iter().zip(viewed.into_iter().zip(listed));
         let (barred, unread) =
             answered.fold((Vec::new(), Vec::new()), |(barred, unread), (pull, answers)| match answers {
-                (Ok(view), Ok(checks)) => (Batches::added(barred, Barred::new(*pull, view, &checks)), unread),
-                (Err(_unviewed), _) => (barred, Batches::added(unread, *pull)),
-                (_, Err(_unlisted)) => (barred, Batches::added(unread, *pull)),
+                (Ok(view), Ok(checks)) => (added(barred, Barred::new(*pull, view, &checks)), unread),
+                (Err(_unviewed), _) => (barred, unread.into_iter().chain([*pull]).collect()),
+                (_, Err(_unlisted)) => (barred, unread.into_iter().chain([*pull]).collect()),
             });
         let files: BTreeSet<Given> = barred.iter().flat_map(Barred::files).collect();
         let specs = files.iter().map(|file| Read(folder.joined(file).file())).collect();
-        let held = Emitted::barred(planned, &unread);
+        let held = planned.barred(&unread);
         Judged::Reading(Boxed::new(Reading { specs, reconciles, planned: held, barred }))
     }
 
     #[asks(specs: Vec<Read>)]
     pub fn reading<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         barred: &[Barred],
         read: Vec<Result<Text, Refusal>>,
     ) -> Judged<K>
@@ -485,7 +450,7 @@ impl Reconciling {
     #[asks(cancels: Vec<RunCancel>, updates: Vec<BranchUpdate>, merges: Vec<PullMerge>)]
     pub fn moving<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         cancelled: Vec<Option<Ran>>,
         updated: Vec<Option<Ran>>,
         merged: Vec<Option<Ran>>,
@@ -493,27 +458,25 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
-        let after_cancels = Emitted::carried(planned, Kind::Cancel, cancelled);
-        let after_updates = Emitted::carried(after_cancels, Kind::Update, updated);
-        reconciles.advanced(Emitted::carried(after_updates, Kind::Merge, merged))
+        reconciles.advanced(planned.heard(Heard::Moved { cancelled, updated, merged }))
     }
 
     #[asks(dispatches: Vec<MutantsDispatch>)]
     pub fn dispatching<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         dispatched: Vec<Option<Ran>>,
     ) -> Judged<K>
     where
         K::Next: Driven,
     {
-        reconciles.advanced(Emitted::carried(planned, Kind::Dispatch, dispatched))
+        reconciles.advanced(planned.heard(Heard::Dispatched(dispatched)))
     }
 
     #[asks(removals: Vec<WorktreeRemove>)]
     pub fn removing<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         branches: Vec<Branch>,
         removed: Vec<Option<Ran>>,
     ) -> Deleting<K>
@@ -530,7 +493,7 @@ impl Reconciling {
     #[asks(deletions: Vec<BranchDelete>)]
     pub fn deleting<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
-        planned: Vec<Emitted>,
+        planned: Carrying,
         removed: Vec<Option<Ran>>,
         deleted: Vec<Option<Ran>>,
     ) -> Judged<K>
@@ -543,7 +506,7 @@ impl Reconciling {
                 Some(ran.filter(|worktree| worktree.succeeded().is_some()).and_then(|_gone| deletions.next().flatten()))
             })
             .collect();
-        reconciles.advanced(Emitted::carried(planned, Kind::Remove, released))
+        reconciles.advanced(planned.heard(Heard::Removed(released)))
     }
 }
 
@@ -551,7 +514,7 @@ impl Telling {
     fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
         let Telling(persistence) = self;
         Ended(reconciled.map(|done| {
-            let refused = done.refused().next().is_some() || done.installed().is_err();
+            let refused = done.completed().is_err() || done.installed().is_err();
             let ended = match (persistence, refused) {
                 (Persistence::File, true) => Err(Failure::Unemitted),
                 (Persistence::File, false) | (Persistence::DryRun, true | false) => Ok(Outcome::Reconciled),
