@@ -23,7 +23,7 @@ pub(crate) use queue::{
     UnreadStep,
 };
 pub use typed::{Typed, Unread};
-pub use words::{Line, ShellLine, Title};
+pub use words::{Line, ShellLine};
 
 #[derive(Debug)]
 pub struct Request {

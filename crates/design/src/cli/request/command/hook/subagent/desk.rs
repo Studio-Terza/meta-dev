@@ -12,10 +12,10 @@ use timer_ports::Wall;
 use super::super::super::super::Ground;
 use super::super::super::emit::{Applied, Applying, Emitted, Patched};
 use super::super::reply::Reply;
-use super::boundary::{At, FailedJob};
+use super::boundary::At;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target, Title};
+use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -39,14 +39,6 @@ impl<S: Driven<Ended = Result<Reply<'static>, Failure>>> Then<S> {
 #[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Concluding::concluded)]
 pub(super) struct Concluding {
     reply: Result<Reply<'static>, Failure>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Ending {
-    Stop,
-    MergeMain { lacking: Vec<Title> },
-    Failing(Vec<FailedJob>),
-    Escalate(Escalation),
 }
 
 #[derive(Debug)]
@@ -81,7 +73,7 @@ impl Desk<'_> {
         Finished::Applying(Emitted::patched(queue, commits, Concluding { reply }))
     }
 
-    fn queue(&self) -> Option<Place> {
+    pub(super) fn queue(&self) -> Option<Place> {
         self.local.queue.as_ref().map(|file| self.ground.resolved(file))
     }
 }

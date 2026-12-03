@@ -4,7 +4,4 @@ use newtype::{Deserialize, Display, Newtype};
 pub struct ShellLine(String);
 
 #[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Title(String);
-
-#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line(String);

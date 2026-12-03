@@ -1,11 +1,10 @@
-use crate::cli::request::{Given, Title};
+use crate::cli::request::Given;
 use json_ports::Switch;
 
 use design_messages::AgentId;
-use gh_ports::{CheckName, CommitMessage, CommitSha, JobId, PullNumber};
+use gh_ports::{CheckName, CommitSha, JobId, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
-use grammar::lines::Lines;
 use grammar::report::{AgentReport, Ended, Target};
 use invariants::Ignoring;
 use transcript_ports::Body;
@@ -62,11 +61,6 @@ pub struct Pushed {
 pub struct Branched {
     branch: Branch,
     head: CommitSha,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct First {
-    title: Title,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -159,19 +153,6 @@ impl Branched {
 
     pub fn head(&self) -> CommitSha {
         self.head
-    }
-}
-
-impl First {
-    pub fn title(self) -> Title {
-        self.title
-    }
-}
-
-impl From<&CommitMessage> for First {
-    fn from(said: &CommitMessage) -> First {
-        let message: &str = said.as_ref();
-        First { title: Title::new(Lines::from(message).into_iter().next().unwrap_or_default()) }
     }
 }
 

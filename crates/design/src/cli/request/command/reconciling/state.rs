@@ -3,7 +3,7 @@ use std::fmt;
 use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber};
 use machine::Edge;
-use reconcile::{Action, Kind};
+use reconcile::{Action, Kind, Raised};
 
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
@@ -127,6 +127,21 @@ impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
 impl Reconciled {
     pub fn refused(&self) -> impl Iterator<Item = &Action> {
         self.emitted.iter().filter(|emitted| emitted.carried == Carried::Refused).map(|emitted| &emitted.action)
+    }
+
+    pub fn escalation(&self, pull: PullNumber) -> Option<&Raised> {
+        self.emitted.iter().find_map(|emitted| match (&emitted.action, emitted.carried) {
+            (Action::Escalate(raised), Carried::Done) => Some(raised).filter(|done| done.pull == pull),
+            (
+                Action::Escalate(_)
+                | Action::Dispatch { .. }
+                | Action::Cancel(_)
+                | Action::Update(_)
+                | Action::Merge { .. }
+                | Action::Install(_),
+                Carried::Planned | Carried::Done | Carried::Refused | Carried::Withheld,
+            ) => None,
+        })
     }
 
     pub fn installed(&self) -> Result<Installed, Unmade> {

@@ -12,10 +12,11 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Answerer, Driven, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, Tape, steps};
 use newtype::Wrapping;
 
 use super::super::Ground;
+use super::super::reconciling::Observing;
 use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
@@ -24,7 +25,7 @@ use crate::cli::request::{BranchName, Cause as Escalation, Kept, Local, Place, T
 pub use boundary::Finishing;
 use boundary::{At, Branched, Pushed, Reminder, Report, Said};
 use desk::{Desk, Finished, Sent, Then, Unsettled};
-use hub::{Checking, Citing};
+use hub::{Awaiting, Citing, Watched};
 
 #[derive(Debug)]
 struct Untyped;
@@ -53,7 +54,7 @@ enum Began<'ground> {
 enum Landing<'ground> {
     Finished(Finished),
     Citing(Citing<'ground>),
-    Checking(Checking<'ground>),
+    Checking(Boxed<Observing<Awaiting<'ground>>>),
 }
 
 #[derive(Next, Debug)]
@@ -119,7 +120,7 @@ impl<'ground> Settling<'ground> {
                 Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone()), Vec::new()))
             }
             Report::Done(At::Pull(pushed)) => {
-                Landing::Checking(Checking::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
+                Landing::Checking(Watched::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
             }
             Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, checkout, branched.clone())),
         }

@@ -3,7 +3,6 @@
 mod boundary;
 mod cursors;
 mod ended;
-mod failed_checks;
 mod overruns;
 mod owner_said;
 mod reporters;
@@ -14,7 +13,6 @@ mod stream_schema;
 pub use boundary::CursorRow;
 pub use cursors::Cursors;
 pub use ended::EndedTasks;
-pub use failed_checks::{FailedBefore, Failing};
 pub use overruns::{Overran, Overruns};
 pub use owner_said::{LastSaid, OwnerHistory, Quote, Said, Unabridged};
 pub use reporters::{AgentId, Reported, Reporter, Unidentified};

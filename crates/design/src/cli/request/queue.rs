@@ -3,7 +3,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{CheckName, Listed, Open, PullNumber, PullState, Workflow};
+use gh_ports::{Listed, Open, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery, Heading, Spec};
 use grammar::spec_line::SpecLine;
@@ -124,8 +124,6 @@ pub(crate) enum Target {
 pub(crate) enum Cause {
     Blocked,
     Blocker(Blocker),
-    RepeatFailure(CheckName),
-    GatedRerun(CheckName),
     Unread(UnreadStep),
     Repeated(Workflow),
     Rerun(Workflow),
@@ -503,8 +501,6 @@ impl fmt::Display for Cause {
             }
             Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {asked}"),
             Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
-            Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
-            Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
             Cause::Unread(step) => write!(formatter, "unread {step}"),
             Cause::Repeated(workflow) => write!(formatter, "{workflow} failed on this head and on the one before"),
             Cause::Rerun(workflow) => write!(formatter, "{workflow} green only on a rerun"),

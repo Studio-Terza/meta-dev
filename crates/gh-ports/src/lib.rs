@@ -5,12 +5,12 @@ mod names;
 mod requests;
 
 pub use answers::{
-    Attempted, Check, CommitMessage, Compared, Described, Found, Head, HeadName, JobId, Landed, Listed, Merge,
-    Mergeability, Merging, Open, Opened, PullBody, PullState, Run, RunStatus, State, Workflow, Workflowed,
+    Attempted, Check, CommitMessage, Compared, Described, Found, Head, HeadName, JobId, Landed, Listed, Mergeability,
+    Open, Opened, PullBody, PullState, Run, RunStatus, State, Workflow, Workflowed,
 };
 pub use names::{CheckName, CommitSha, PullNumber, RunId, Unhexed, Unnamed};
 pub use requests::{
     BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, Compare, JobLog, MainHead,
-    MutantsDispatch, OpenPulls, PullCreate, PullHead, PullLanded, PullList, PullMerge, PullMerging, RecentRuns,
-    RemoteHead, RunAttempt, RunCancel, RunList,
+    MutantsDispatch, OpenPulls, PullCreate, PullHead, PullLanded, PullList, PullMerge, RecentRuns, RemoteHead,
+    RunAttempt, RunCancel, RunList,
 };

@@ -923,7 +923,7 @@ pull = 43
 pull = 99
 
 [[item]]
-escalation = { at = { pull = 42 }, cause = { repeat-failure = "test" }, from = "agent" }
+escalation = { at = { pull = 42 }, cause = { repeated = "ci" }, from = "agent" }
 
 [[item]]
 escalation = { at = { branch = "design/x" }, cause = { unread = "open" }, from = "agent" }
@@ -1525,7 +1525,7 @@ checkout = "work/main"
 ]
 
 [[story]]
-name = 'a done on a sha the pull request does not hold, or on one behind or conflicting with main, is sent back at once to merge main naming the merges it lacks'
+name = 'a done on a sha the pull request does not hold is sent back, one conflicting with main is escalated through the reconciler, and one behind main is updated from main and sent back to pull it, or to merge main when GitHub cannot update it'
 
 [[story.step]]
 words = ['hook', 'subagent-stop']
@@ -1554,8 +1554,11 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"DIRTY","mergeable":"CONFLICTING"}' }] },
-  { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label\n\nMutants on label"}},{"commit":{"message":"Merge pull request #719 from o/ci/logos-chain"}}]}' },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"CONFLICTING"}]' },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = '' }] },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written', 'Written'] },
 ]
 
 [[story.step]]
@@ -1573,8 +1576,30 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"BEHIND","mergeable":"MERGEABLE"}' }] },
-  { Failed = '' },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label"}}]}' }] },
+  { All = [{ Failed = 'X Cannot update PR branch due to conflicts' }] },
+]
+
+[[story.step]]
+words = ['hook', 'subagent-stop']
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '''
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+''' },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label"}}]}' }] },
+  { All = [{ Succeeded = '' }] },
+  { All = [{ Succeeded = '' }] },
 ]
 
 [[story]]
@@ -1742,7 +1767,6 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
@@ -1750,9 +1774,9 @@ branch refs/heads/ci/runs
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/611","name":"mutants-shard (1)"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/612","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":20},{"attempt":1,"databaseId":21}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', { Committed = 0 }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -1772,7 +1796,6 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[{"number":12,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"ci/runs","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '''[
 {"databaseId":30,"headBranch":"ci/runs","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":""},
@@ -1785,9 +1808,9 @@ branch refs/heads/ci/runs
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/720","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/722","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":30},{"attempt":1,"databaseId":32}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', { Committed = 0 }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -1819,7 +1842,6 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"pending","link":"https://github.com/o/r/actions/runs/40/job/800","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/41/job/810","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
@@ -1842,7 +1864,6 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/50/job/900","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/51/job/910","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"5555555555555555555555555555555555555555"}' },
@@ -1866,7 +1887,6 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"UNKNOWN","mergeable":"UNKNOWN"}' }] },
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"UNKNOWN"}]' },
   { All = [{ Succeeded = '[{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}]' }, { Succeeded = '{"commits":[]}' }] },
   { Succeeded = '' },
@@ -1884,7 +1904,7 @@ branch refs/heads/main
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '''
 [[item]]
 escalation = { at = { pull = 12 }, cause = { unread = "checks" }, from = "work/agent" }
@@ -1895,7 +1915,7 @@ escalation = { at = { pull = 13 }, cause = "blocked", from = "work/agent" }
 [[item]]
 pull = 12
 ''' }] },
-  { All = ['Written', 'Written', { Committed = 1 }, { Committed = 0 }] },
+  { All = ['Written', 'Written', { Committed = 1 }] },
 ]
 
 [[story.step]]
@@ -1980,7 +2000,7 @@ escalation = { at = { pull = 764 }, cause = { unread = "overdue" }, from = "work
 
 [[story]]
 name = '''
-a red done is sent back with each failed job's log tail, a repeat failure is escalated, and a green between them clears the repeat'''
+a red done is sent back with each failed job's log tail and a green clears its escalations, while a check that failed on the head before as well is escalated by the reconciler instead'''
 
 [[story.step]]
 words = ['hook', 'subagent-stop']
@@ -1997,10 +2017,10 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[]' },
   { Succeeded = '''
 test step line 1
 test step line 2
@@ -2045,7 +2065,6 @@ test step line 40
 test step line 41
 test step line 42''' },
   'Unrun',
-  { All = [{ Committed = 2 }] },
 ]
 
 [[story.step]]
@@ -2063,13 +2082,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [['build'], ['test']] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', { Committed = 2 }] },
+  { All = ['Written'] },
 ]
 
 [[story.step]]
@@ -2087,10 +2105,10 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[]' },
   { Succeeded = '''
 test step line 1
 test step line 2
@@ -2135,7 +2153,6 @@ test step line 40
 test step line 41
 test step line 42''' },
   'Unrun',
-  { All = [{ Committed = 2 }] },
 ]
 
 [[story.step]]
@@ -2153,213 +2170,22 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [['build'], ['test']] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
+  { All = [{ Succeeded = '''[
+{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written', { Committed = 4 }] },
-]
-
-[[story]]
-name = 'a check failing again on a changed head is sent back with its log, mutants with only their MISSED lines, and failing twice on the same head is escalated'
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = "mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:02:00Z caught   crates/design/src/a.rs:12:5: replace A::c with () in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 missed, 1 caught" },
-  { Succeeded = "mutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1." },
-  { All = [{ Committed = 2 }] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
-  { Succeeded = "mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:02:00Z caught   crates/design/src/a.rs:12:5: replace A::c with () in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 missed, 1 caught" },
-  { Succeeded = "mutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1." },
-  { All = [{ Committed = 4 }] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 fedcba9876543210fedcba9876543210fedcba98","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [['mutants'], ['mutants-shard (1)']] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written', { Committed = 4 }] },
-]
-
-[[story]]
-name = 'a green that came on a rerun after a gate failed on the same head is escalated, a rerun after an infrastructure failure passes, and runs that cannot be read are escalated'
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":3,"databaseId":9},{"attempt":1,"databaseId":10}]' },
-  { Succeeded = '{"jobs":[{"name":"test","conclusion":"cancelled"}]}' },
-  { Succeeded = '{"jobs":[{"name":"lint","conclusion":"success"},{"name":"clippy","conclusion":"failure"}]}' },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written', { Committed = 0 }] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":2,"databaseId":9}]' },
-  { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure"},{"name":"lint","conclusion":"cancelled"},{"name":"mutants","conclusion":"skipped"}]}' },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-gated-rerun = "clippy"
-''' }] },
-  { All = ['Written', 'Written', { Committed = 0 }] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":2,"databaseId":9}]' },
-  { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"timed_out"}]}' },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written', { Committed = 0 }] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
-  { Succeeded = '[]' },
-  { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Failed = '' },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-gated-rerun = "mutants-shard (1)"
-''' }] },
   { All = ['Written', 'Written'] },
 ]
 
+[[story]]
+name = 'a failed mutants check is sent back with only its MISSED lines'
+
 [[story.step]]
 words = ['hook', 'subagent-stop']
 input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
@@ -2375,24 +2201,41 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
+  { Succeeded = '[]' },
+  { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[]' },
+  { Succeeded = "mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:02:00Z caught   crates/design/src/a.rs:12:5: replace A::c with () in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 missed, 1 caught" },
+  { Succeeded = "mutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1." },
+]
+
+[[story]]
+name = 'a green that came from a rerun is escalated by the reconciler and clears nothing'
+
+[[story.step]]
+words = ['hook', 'subagent-stop']
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '''
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+''' },
   { Succeeded = '[]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":2,"databaseId":9}]' },
-  { Succeeded = 'not json' },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "runs"
-''' }] },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
+  { All = [{ Succeeded = '''[
+{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
+{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
 ]
 
@@ -2577,49 +2420,6 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"DIVERGED"}' }] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-unread = "head"
-
-[[item]]
-
-[item.escalation]
-from = "work/agent"
-
-[item.escalation.at]
-pull = 13
-
-[item.escalation.cause.blocker]
-design = ["design", "cli", "Cli", "rooted"]
-''' }] },
-  { All = ['Written', 'Written'] },
-]
-
-[[story.step]]
-words = ['hook', 'subagent-stop']
-input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"},{"number":13,"headRefOid":"1313131313131313131313131313131313131313","headRefName":"design/other","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '[{"databaseId":7,"headBranch":"design/other","headSha":"1313131313131313131313131313131313131313","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""}]' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { Failed = '''
@@ -2665,7 +2465,6 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"fail","link":"https://ci.example/9","name":"status"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { All = ['Written', { Read = '''
@@ -2709,7 +2508,6 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
@@ -2777,18 +2575,17 @@ D20 Later work (owner 1).
 https://github.com/o/r/pull/12
 ''' },
   { Succeeded = '{"number":12}' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }] },
   { Succeeded = '' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '''
 [[item]]
 escalation = { at = { branch = "design/open-pr" }, cause = { unread = "open" }, from = "work/agent" }
 ''' }] },
-  { All = ['Written', 'Written', { Committed = 0 }] },
+  { All = ['Written', 'Written'] },
 ]
 
 [[story]]
@@ -3735,13 +3532,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', { Committed = 1 }, { Committed = 0 }] },
+  { All = ['Written', { Committed = 1 }] },
 ]
 
 [[story.step]]
@@ -3787,13 +3583,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
-  { All = [{ Rows = [] }, { Succeeded = '{"mergeStateStatus":"CLEAN","mergeable":"MERGEABLE"}' }] },
   { Succeeded = '[]' },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '[]' },
   { All = ['Written', { Read = '' }] },
-  { All = ['Written', { Committed = 1 }, { Committed = 0 }] },
+  { All = ['Written', { Committed = 1 }] },
 ]
 
 [[story.step]]

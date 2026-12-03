@@ -16,13 +16,6 @@ pub struct Head {
     head: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct Merging {
-    mergeable: Mergeability,
-    #[serde(rename = "mergeStateStatus")]
-    state: MergeState,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Mergeability {
@@ -30,21 +23,6 @@ pub enum Mergeability {
     Clean,
     Conflicting,
     Unknown,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-enum MergeState {
-    Behind,
-    Dirty,
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Merge {
-    Current,
-    Stale,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -289,17 +267,6 @@ impl Head {
     #[must_use]
     pub fn head(self) -> CommitSha {
         self.head
-    }
-}
-
-impl Merging {
-    #[must_use]
-    pub fn merge(self) -> Merge {
-        match (self.mergeable, self.state) {
-            (Mergeability::Conflicting, MergeState::Behind | MergeState::Dirty | MergeState::Other)
-            | (Mergeability::Clean | Mergeability::Unknown, MergeState::Behind | MergeState::Dirty) => Merge::Stale,
-            (Mergeability::Clean | Mergeability::Unknown, MergeState::Other) => Merge::Current,
-        }
     }
 }
 
