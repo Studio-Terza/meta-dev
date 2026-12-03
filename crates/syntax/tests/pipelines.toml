@@ -1,6 +1,6 @@
 # Gold for graph D8, mined from git and the transcript before any detector run.
-# A family is two or more parts doing one job separately, each member a
-# path:line on the before commit. The detector finds a family when one family
+# A family is two or more parts doing one job separately, each member a path
+# and line on the before commit. The detector finds a family when one family
 # it flags on `before` covers two or more members, and the family is gone when
 # `after` flags no family of the same shape with two or more sites in the
 # members' files. Test pairs have odd pull numbers; the test half is scored once.
@@ -13,24 +13,24 @@ after = "0cb32b792"
 name = "each lint walks the syntax tree with its own syn visitor"
 owner = ["d0667100", "90692d29", "dd11004e"]
 members = [
-    "crates/lint-arbitrary-newtypes/src/ungenerated.rs:22",
-    "crates/lint-bool-methods/src/returns.rs:45",
-    "crates/lint-clones/src/clone_sites.rs:26",
-    "crates/lint-const-shape/src/lib.rs:127",
-    "crates/lint-enum-predicates/src/predicates/declarations.rs:32",
-    "crates/lint-expression-flow/src/lib.rs:123",
-    "crates/lint-fn-shape/src/lib.rs:124",
-    "crates/lint-guard-must-use/src/guards.rs:74",
-    "crates/lint-literal-names/src/lib.rs:70",
-    "crates/lint-manual-iteration/src/lib.rs:94",
-    "crates/lint-named-lifetimes/src/lib.rs:42",
-    "crates/lint-no-early-exits/src/exits.rs:33",
-    "crates/lint-no-free-fns/src/lib.rs:55",
-    "crates/lint-paired-apis/src/paired_methods.rs:52",
-    "crates/lint-private-fns/src/lib.rs:83",
-    "crates/lint-repeated-shapes/src/scan.rs:67",
-    "crates/lint-state-graph/src/declarations.rs:113",
-    "crates/lint-type-shape/src/lib.rs:107",
+    { path = "crates/lint-arbitrary-newtypes/src/ungenerated.rs", line = 22 },
+    { path = "crates/lint-bool-methods/src/returns.rs", line = 45 },
+    { path = "crates/lint-clones/src/clone_sites.rs", line = 26 },
+    { path = "crates/lint-const-shape/src/lib.rs", line = 127 },
+    { path = "crates/lint-enum-predicates/src/predicates/declarations.rs", line = 32 },
+    { path = "crates/lint-expression-flow/src/lib.rs", line = 123 },
+    { path = "crates/lint-fn-shape/src/lib.rs", line = 124 },
+    { path = "crates/lint-guard-must-use/src/guards.rs", line = 74 },
+    { path = "crates/lint-literal-names/src/lib.rs", line = 70 },
+    { path = "crates/lint-manual-iteration/src/lib.rs", line = 94 },
+    { path = "crates/lint-named-lifetimes/src/lib.rs", line = 42 },
+    { path = "crates/lint-no-early-exits/src/exits.rs", line = 33 },
+    { path = "crates/lint-no-free-fns/src/lib.rs", line = 55 },
+    { path = "crates/lint-paired-apis/src/paired_methods.rs", line = 52 },
+    { path = "crates/lint-private-fns/src/lib.rs", line = 83 },
+    { path = "crates/lint-repeated-shapes/src/scan.rs", line = 67 },
+    { path = "crates/lint-state-graph/src/declarations.rs", line = 113 },
+    { path = "crates/lint-type-shape/src/lib.rs", line = 107 },
 ]
 
 [[family]]
@@ -41,13 +41,13 @@ after = "8c4803065"
 name = "use-tree leaves walked by hand in each consumer"
 owner = ["80e5f102"]
 members = [
-    "crates/lint-layout/src/use_edges.rs:20",
-    "crates/lint-layout/src/use_edges.rs:26",
-    "crates/lint-public-surface/src/foreign_references.rs:125",
-    "crates/lint-module-nesting/src/module_tree/reexport_count.rs:30",
-    "crates/lint-no-parameter-bags/src/root_exports.rs:29",
-    "crates/lint-public-surface/src/export.rs:48",
-    "crates/graph-reader/src/namespace/use_path.rs:300",
+    { path = "crates/lint-layout/src/use_edges.rs", line = 20 },
+    { path = "crates/lint-layout/src/use_edges.rs", line = 26 },
+    { path = "crates/lint-public-surface/src/foreign_references.rs", line = 125 },
+    { path = "crates/lint-module-nesting/src/module_tree/reexport_count.rs", line = 30 },
+    { path = "crates/lint-no-parameter-bags/src/root_exports.rs", line = 29 },
+    { path = "crates/lint-public-surface/src/export.rs", line = 48 },
+    { path = "crates/graph-reader/src/namespace/use_path.rs", line = 300 },
 ]
 
 [[family]]
@@ -58,10 +58,10 @@ after = "8c4803065"
 name = "inline module tree walked by hand in each consumer"
 owner = []
 members = [
-    "crates/lint-reader/src/source_files/modules/declaration.rs:50",
-    "crates/lint-reader/src/source_files/modules/declaration.rs:54",
-    "crates/lint-reader/src/source_files/modules/declaration.rs:61",
-    "crates/lint-public-surface/src/foreign_references.rs:117",
+    { path = "crates/lint-reader/src/source_files/modules/declaration.rs", line = 50 },
+    { path = "crates/lint-reader/src/source_files/modules/declaration.rs", line = 54 },
+    { path = "crates/lint-reader/src/source_files/modules/declaration.rs", line = 61 },
+    { path = "crates/lint-public-surface/src/foreign_references.rs", line = 117 },
 ]
 
 [[family]]
@@ -72,18 +72,18 @@ after = "538e317b8"
 name = "each test records or compares its golden by hand"
 owner = []
 members = [
-    "crates/design/tests/behaviour/main.rs:609",
-    "crates/dispatch-ports/tests/behaviour.rs:79",
-    "crates/grammar-bare/tests/behaviour.rs:20",
-    "crates/grammar-detail/tests/behaviour.rs:28",
-    "crates/grammar-letters/tests/behaviour.rs:21",
-    "crates/grammar-lines/tests/behaviour.rs:32",
-    "crates/grammar-notice/tests/behaviour.rs:28",
-    "crates/grammar-shell/tests/behaviour.rs:21",
-    "crates/grammar-test-log/tests/behaviour.rs:21",
-    "crates/lint/tests/behaviour.rs:16",
-    "crates/port-core/tests/laws.rs:224",
-    "crates/transcript-ports/tests/behaviour.rs:29",
+    { path = "crates/design/tests/behaviour/main.rs", line = 609 },
+    { path = "crates/dispatch-ports/tests/behaviour.rs", line = 79 },
+    { path = "crates/grammar-bare/tests/behaviour.rs", line = 20 },
+    { path = "crates/grammar-detail/tests/behaviour.rs", line = 28 },
+    { path = "crates/grammar-letters/tests/behaviour.rs", line = 21 },
+    { path = "crates/grammar-lines/tests/behaviour.rs", line = 32 },
+    { path = "crates/grammar-notice/tests/behaviour.rs", line = 28 },
+    { path = "crates/grammar-shell/tests/behaviour.rs", line = 21 },
+    { path = "crates/grammar-test-log/tests/behaviour.rs", line = 21 },
+    { path = "crates/lint/tests/behaviour.rs", line = 16 },
+    { path = "crates/port-core/tests/laws.rs", line = 224 },
+    { path = "crates/transcript-ports/tests/behaviour.rs", line = 29 },
 ]
 
 [[family]]
@@ -93,7 +93,10 @@ before = "b648de8e9"
 after = "78f27ad8c"
 name = "style lints and graph lints as two lint traits"
 owner = []
-members = ["crates/lint/src/style.rs:19", "crates/lint/src/graph.rs:7"]
+members = [
+    { path = "crates/lint/src/style.rs", line = 19 },
+    { path = "crates/lint/src/graph.rs", line = 7 },
+]
 
 [[family]]
 pull = 729
@@ -103,14 +106,14 @@ after = "78f27ad8c"
 name = "style lints each write the same collect-and-report impl"
 owner = []
 members = [
-    "crates/lint/src/lints/bool_methods.rs:60",
-    "crates/lint/src/lints/expression_flow.rs:250",
-    "crates/lint/src/lints/manual_iteration.rs:178",
-    "crates/lint/src/lints/named_lifetimes.rs:31",
-    "crates/lint/src/lints/no_dyn.rs:49",
-    "crates/lint/src/lints/no_free_fns.rs:43",
-    "crates/lint/src/lints/type_shape.rs:174",
-    "crates/lint/src/lints/vec_out_params.rs:72",
+    { path = "crates/lint/src/lints/bool_methods.rs", line = 60 },
+    { path = "crates/lint/src/lints/expression_flow.rs", line = 250 },
+    { path = "crates/lint/src/lints/manual_iteration.rs", line = 178 },
+    { path = "crates/lint/src/lints/named_lifetimes.rs", line = 31 },
+    { path = "crates/lint/src/lints/no_dyn.rs", line = 49 },
+    { path = "crates/lint/src/lints/no_free_fns.rs", line = 43 },
+    { path = "crates/lint/src/lints/type_shape.rs", line = 174 },
+    { path = "crates/lint/src/lints/vec_out_params.rs", line = 72 },
 ]
 
 [[family]]
@@ -120,7 +123,10 @@ before = "b648de8e9"
 after = "78f27ad8c"
 name = "two lexical path folds"
 owner = []
-members = ["crates/lint/src/lints/public_api_tests.rs:84", "crates/lint/src/workspace/manifest.rs:127"]
+members = [
+    { path = "crates/lint/src/lints/public_api_tests.rs", line = 84 },
+    { path = "crates/lint/src/workspace/manifest.rs", line = 127 },
+]
 
 [[family]]
 pull = 729
@@ -129,7 +135,10 @@ before = "b648de8e9"
 after = "78f27ad8c"
 name = "two #[path] attribute readers"
 owner = []
-members = ["crates/lint/src/lints/public_api_tests.rs:58", "crates/lint/src/reading.rs:176"]
+members = [
+    { path = "crates/lint/src/lints/public_api_tests.rs", line = 58 },
+    { path = "crates/lint/src/reading.rs", line = 176 },
+]
 
 [[family]]
 pull = 731
@@ -139,12 +148,12 @@ after = "e28f00a36"
 name = "three write algebras over the store"
 owner = []
 members = [
-    "crates/store-ports/src/prepared/boundary.rs:9",
-    "crates/store-ports/src/prepared/boundary.rs:17",
-    "crates/store-ports/src/prepared/boundary.rs:51",
-    "crates/store-ports/src/prepared/boundary.rs:60",
-    "crates/store-ports/src/record.rs:5",
-    "crates/store-ports/src/store.rs:15",
+    { path = "crates/store-ports/src/prepared/boundary.rs", line = 9 },
+    { path = "crates/store-ports/src/prepared/boundary.rs", line = 17 },
+    { path = "crates/store-ports/src/prepared/boundary.rs", line = 51 },
+    { path = "crates/store-ports/src/prepared/boundary.rs", line = 60 },
+    { path = "crates/store-ports/src/record.rs", line = 5 },
+    { path = "crates/store-ports/src/store.rs", line = 15 },
 ]
 
 [[family]]
@@ -155,13 +164,13 @@ after = "b648de8e9"
 name = "each derive turns its parse or expansion error into a compile error by hand"
 owner = ["833e87a6"]
 members = [
-    "crates/newtype-derive/src/generated.rs:37",
-    "crates/newtype-derive/src/joined.rs:13",
-    "crates/newtype-derive/src/marked.rs:25",
-    "crates/newtype-derive/src/wrapped/expansion.rs:20",
-    "crates/port-derive/src/declared.rs:31",
-    "crates/port-derive/src/named.rs:43",
-    "crates/store-ports-macros/src/expanded.rs:15",
+    { path = "crates/newtype-derive/src/generated.rs", line = 37 },
+    { path = "crates/newtype-derive/src/joined.rs", line = 13 },
+    { path = "crates/newtype-derive/src/marked.rs", line = 25 },
+    { path = "crates/newtype-derive/src/wrapped/expansion.rs", line = 20 },
+    { path = "crates/port-derive/src/declared.rs", line = 31 },
+    { path = "crates/port-derive/src/named.rs", line = 43 },
+    { path = "crates/store-ports-macros/src/expanded.rs", line = 15 },
 ]
 
 [[family]]
@@ -171,7 +180,10 @@ before = "240f40d18"
 after = "e49606e2a"
 name = "ci's kill matrix and mutants plan each drive read, measure and report by hand"
 owner = ["82e062ab"]
-members = ["crates/ci/src/kills.rs:26", "crates/ci/src/mutants.rs:38"]
+members = [
+    { path = "crates/ci/src/kills.rs", line = 26 },
+    { path = "crates/ci/src/mutants.rs", line = 38 },
+]
 
 [[family]]
 pull = 726
@@ -181,15 +193,15 @@ after = "1056031e3"
 name = "hand-written joins of counts and spans"
 owner = []
 members = [
-    "crates/newtype/src/boundary.rs:7",
-    "crates/store-ports/src/written/boundary.rs:18",
-    "crates/lint/src/budget.rs:62",
-    "crates/lint/src/lints.rs:149",
-    "crates/lint/src/reading.rs:37",
-    "crates/lint/src/spent.rs:27",
-    "crates/timer-ports/src/elapsed.rs:21",
-    "crates/file-ports/src/size.rs:18",
-    "crates/port-core/src/run.rs:30",
+    { path = "crates/newtype/src/boundary.rs", line = 7 },
+    { path = "crates/store-ports/src/written/boundary.rs", line = 18 },
+    { path = "crates/lint/src/budget.rs", line = 62 },
+    { path = "crates/lint/src/lints.rs", line = 149 },
+    { path = "crates/lint/src/reading.rs", line = 37 },
+    { path = "crates/lint/src/spent.rs", line = 27 },
+    { path = "crates/timer-ports/src/elapsed.rs", line = 21 },
+    { path = "crates/file-ports/src/size.rs", line = 18 },
+    { path = "crates/port-core/src/run.rs", line = 30 },
 ]
 
 [[family]]
@@ -200,21 +212,21 @@ after = "b688c2992"
 name = "grammar's per-format readers from text"
 owner = ["46399490"]
 members = [
-    "crates/grammar-detail/src/boundary.rs:51",
-    "crates/grammar-detail/src/boundary.rs:84",
-    "crates/grammar-git/src/boundary.rs:84",
-    "crates/grammar-git/src/boundary.rs:100",
-    "crates/grammar-notice/src/boundary.rs:63",
-    "crates/grammar-notice/src/boundary.rs:78",
-    "crates/grammar-prose/src/boundary.rs:68",
-    "crates/grammar-report/src/boundary.rs:87",
-    "crates/grammar-report/src/boundary.rs:110",
-    "crates/grammar-report/src/boundary.rs:138",
-    "crates/grammar-report/src/boundary.rs:156",
-    "crates/grammar-repository/src/boundary.rs:35",
-    "crates/grammar-repository/src/boundary.rs:56",
-    "crates/grammar-shell/src/boundary/walk.rs:49",
-    "crates/grammar-test-log/src/boundary.rs:62",
+    { path = "crates/grammar-detail/src/boundary.rs", line = 51 },
+    { path = "crates/grammar-detail/src/boundary.rs", line = 84 },
+    { path = "crates/grammar-git/src/boundary.rs", line = 84 },
+    { path = "crates/grammar-git/src/boundary.rs", line = 100 },
+    { path = "crates/grammar-notice/src/boundary.rs", line = 63 },
+    { path = "crates/grammar-notice/src/boundary.rs", line = 78 },
+    { path = "crates/grammar-prose/src/boundary.rs", line = 68 },
+    { path = "crates/grammar-report/src/boundary.rs", line = 87 },
+    { path = "crates/grammar-report/src/boundary.rs", line = 110 },
+    { path = "crates/grammar-report/src/boundary.rs", line = 138 },
+    { path = "crates/grammar-report/src/boundary.rs", line = 156 },
+    { path = "crates/grammar-repository/src/boundary.rs", line = 35 },
+    { path = "crates/grammar-repository/src/boundary.rs", line = 56 },
+    { path = "crates/grammar-shell/src/boundary/walk.rs", line = 49 },
+    { path = "crates/grammar-test-log/src/boundary.rs", line = 62 },
 ]
 
 [[family]]
@@ -225,10 +237,10 @@ after = "0a0a8109f"
 name = "four hook events each read their payload by hand"
 owner = []
 members = [
-    "crates/design/src/cli/request/command/hook/boundary.rs:163",
-    "crates/design/src/cli/request/command/hook/release.rs:52",
-    "crates/design/src/cli/request/command/hook/subagent.rs:82",
-    "crates/design/src/cli/request/command/hook/unroll.rs:82",
+    { path = "crates/design/src/cli/request/command/hook/boundary.rs", line = 163 },
+    { path = "crates/design/src/cli/request/command/hook/release.rs", line = 52 },
+    { path = "crates/design/src/cli/request/command/hook/subagent.rs", line = 82 },
+    { path = "crates/design/src/cli/request/command/hook/unroll.rs", line = 82 },
 ]
 
 [[family]]
@@ -239,14 +251,14 @@ after = "0a0a8109f"
 name = "each hook serialises its own reply envelope"
 owner = []
 members = [
-    "crates/design/src/cli/request/command/hook/boundary.rs:99",
-    "crates/design/src/cli/request/command/hook/boundary.rs:105",
-    "crates/design/src/cli/request/command/hook/brief.rs:34",
-    "crates/design/src/cli/request/command/hook/brief.rs:40",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:28",
-    "crates/design/src/cli/request/command/hook/unroll.rs:60",
-    "crates/design/src/cli/request/command/hook/unroll.rs:66",
-    "crates/design/src/cli/request/command/hook/unroll.rs:76",
+    { path = "crates/design/src/cli/request/command/hook/boundary.rs", line = 99 },
+    { path = "crates/design/src/cli/request/command/hook/boundary.rs", line = 105 },
+    { path = "crates/design/src/cli/request/command/hook/brief.rs", line = 34 },
+    { path = "crates/design/src/cli/request/command/hook/brief.rs", line = 40 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 28 },
+    { path = "crates/design/src/cli/request/command/hook/unroll.rs", line = 60 },
+    { path = "crates/design/src/cli/request/command/hook/unroll.rs", line = 66 },
+    { path = "crates/design/src/cli/request/command/hook/unroll.rs", line = 76 },
 ]
 
 [[family]]
@@ -257,13 +269,13 @@ after = "0a0a8109f"
 name = "the hub's gh reads, each run and parsed by hand"
 owner = []
 members = [
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:200",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:206",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:237",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:249",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:265",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:299",
-    "crates/design/src/cli/request/command/hook/subagent/hub.rs:327",
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 200 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 206 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 237 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 249 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 265 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 299 },
+    { path = "crates/design/src/cli/request/command/hook/subagent/hub.rs", line = 327 },
 ]
 
 [[family]]
@@ -274,9 +286,9 @@ after = "0a0a8109f"
 name = "the tests' scripted shell and clock beside the production driver"
 owner = ["529d3b1a"]
 members = [
-    "crates/design/tests/behaviour/main.rs:47",
-    "crates/design/tests/behaviour/main.rs:73",
-    "crates/design/src/cli/request/command/crew.rs:12",
+    { path = "crates/design/tests/behaviour/main.rs", line = 47 },
+    { path = "crates/design/tests/behaviour/main.rs", line = 73 },
+    { path = "crates/design/src/cli/request/command/crew.rs", line = 12 },
 ]
 
 [[family]]
@@ -287,8 +299,8 @@ after = "fe7164dfa"
 name = "two lexers of a transcript line"
 owner = []
 members = [
-    "crates/design/src/cli/request/command/hook/boundary/harness/boundary.rs:69",
-    "crates/transcript-ports/src/record/boundary.rs:19",
+    { path = "crates/design/src/cli/request/command/hook/boundary/harness/boundary.rs", line = 69 },
+    { path = "crates/transcript-ports/src/record/boundary.rs", line = 19 },
 ]
 
 [[family]]
@@ -299,14 +311,14 @@ after = "240f40d18"
 name = "JSON and TOML decoded through the foreign crate in each consumer"
 owner = []
 members = [
-    "crates/ci/src/kills/outcomes.rs:70",
-    "crates/ci/src/limits.rs:32",
-    "crates/design/src/cli/request/command/crew.rs:102",
-    "crates/design/src/cli/request/local.rs:39",
-    "crates/sqlite-ports/src/sqlite/opened.rs:26",
-    "crates/syntax/src/store/cache/boundary.rs:40",
-    "crates/test-failure/src/lib.rs:45",
-    "crates/transcript-ports/src/record/boundary.rs:28",
+    { path = "crates/ci/src/kills/outcomes.rs", line = 70 },
+    { path = "crates/ci/src/limits.rs", line = 32 },
+    { path = "crates/design/src/cli/request/command/crew.rs", line = 102 },
+    { path = "crates/design/src/cli/request/local.rs", line = 39 },
+    { path = "crates/sqlite-ports/src/sqlite/opened.rs", line = 26 },
+    { path = "crates/syntax/src/store/cache/boundary.rs", line = 40 },
+    { path = "crates/test-failure/src/lib.rs", line = 45 },
+    { path = "crates/transcript-ports/src/record/boundary.rs", line = 28 },
 ]
 
 [[family]]
@@ -316,7 +328,10 @@ before = "ff0f997b8"
 after = "5a305f63c"
 name = "two crates each parse Rust source"
 owner = []
-members = ["crates/lint/src/reading.rs:99", "crates/syntax/src/expanded.rs:12"]
+members = [
+    { path = "crates/lint/src/reading.rs", line = 99 },
+    { path = "crates/syntax/src/expanded.rs", line = 12 },
+]
 
 [[family]]
 pull = 738
@@ -326,11 +341,11 @@ after = "052260388"
 name = "several clocks"
 owner = ["3202c284"]
 members = [
-    "crates/dispatch-ports/src/clock.rs:6",
-    "crates/dispatch-ports/src/system_clock.rs:10",
-    "crates/timer-ports/src/timer.rs:6",
-    "crates/timer-ports/src/moment.rs:7",
-    "crates/timer-ports/src/monotonic.rs:10",
-    "crates/file-ports/src/stamps.rs:9",
-    "crates/ci/src/ports.rs:30",
+    { path = "crates/dispatch-ports/src/clock.rs", line = 6 },
+    { path = "crates/dispatch-ports/src/system_clock.rs", line = 10 },
+    { path = "crates/timer-ports/src/timer.rs", line = 6 },
+    { path = "crates/timer-ports/src/moment.rs", line = 7 },
+    { path = "crates/timer-ports/src/monotonic.rs", line = 10 },
+    { path = "crates/file-ports/src/stamps.rs", line = 9 },
+    { path = "crates/ci/src/ports.rs", line = 30 },
 ]

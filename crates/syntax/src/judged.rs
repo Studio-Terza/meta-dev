@@ -8,7 +8,7 @@ use pipeline::Measure;
 use crate::budget::Budget;
 use crate::failure::Failure;
 use crate::finding::Findings;
-use crate::lints::QueryFacts;
+use crate::lints::{Family, QueryFacts};
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
@@ -24,6 +24,7 @@ pipeline::measured! {
         findings: Findings,
         budget: Budget,
         queries: QueryFacts,
+        families: Vec<Family>,
         smelled: Vec<Smelled>,
         spent: Spent,
     }
@@ -41,6 +42,7 @@ pub enum Shown {
     Gate,
     Timings,
     Smells(Half),
+    Families,
 }
 
 impl Judged {
@@ -75,10 +77,14 @@ impl Judged {
                     Reader::new(&tree).read(workspace.into_roots());
                 let budget = facts.test_budget;
                 let queries = facts.store_queries.asked();
+                let families = match shown {
+                    Shown::Families => facts.disjointed_pipelines.families(&packages),
+                    Shown::Gate | Shown::Timings | Shown::Smells(_) => Vec::new(),
+                };
                 let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
-                    Shown::Gate | Shown::Timings => None,
+                    Shown::Gate | Shown::Timings | Shown::Families => None,
                 };
                 let (smelled, unread) =
                     match asked.map(|half| Smells::read(holding, &tree).map(|smells| (half, smells))) {
@@ -87,7 +93,7 @@ impl Judged {
                         None => (Vec::new(), None),
                     };
                 let failures = unparsed.into_iter().chain(unread).collect();
-                Judged { failures, findings, budget, queries, smelled, spent: spent.joined(reading) }
+                Judged { failures, findings, budget, queries, families, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
@@ -98,8 +104,14 @@ impl Judged {
         self.queries.queries()
     }
 
+    #[must_use]
+    pub fn families(self) -> Vec<Family> {
+        self.families
+    }
+
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
-        let Judged { failures, findings, budget, smelled, spent, .. } = self;
+        let Judged { failures, findings, budget, families, smelled, spent, .. } = self;
+        families.iter().try_for_each(|family| write!(out, "{family}"))?;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
@@ -113,7 +125,7 @@ impl Judged {
         };
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate | Shown::Smells(_) => Ok(decided),
+            Shown::Gate | Shown::Smells(_) | Shown::Families => Ok(decided),
         }
     }
 }
