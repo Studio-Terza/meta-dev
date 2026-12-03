@@ -95,10 +95,10 @@ impl<'ports, C: Clock, G: Shell> Crew<'ports, C, G> {
     pub fn performed(&self, start: Wall, heard: &[Answer], asked: &Asked) -> Answer {
         let before = Tape::elapsed(start, heard);
         let (after, ran) = match asked {
-            Asked::Ran(calls) => (
-                self.clock.now(),
-                self.shell.fanned(calls).into_iter().map(|ran| ran.ignoring(Ignored::Unrun)).collect(),
-            ),
+            Asked::Ran(calls) => {
+                let ran = self.shell.fanned(calls).into_iter().map(|ran| ran.ignoring(Ignored::Unrun)).collect();
+                (self.clock.now(), ran)
+            }
             Asked::Paused(pause) => (self.clock.paused(*pause), Vec::new()),
         };
         Answer { took: after.since(before), ran }

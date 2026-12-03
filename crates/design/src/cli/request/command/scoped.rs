@@ -38,6 +38,7 @@ pub struct Scoped {
 enum Slice {
     TuneStop,
     NewStop,
+    NewShort,
 }
 
 #[derive(Debug)]
@@ -104,11 +105,14 @@ impl Scoped {
         let _unscoped = (&attached, &specs, &pulls);
         let trials = chosen
             .iter()
-            .flat_map(|Chosen { index, stop }| {
+            .map(|Chosen { index, stop }| {
                 let among: Vec<Said> =
                     history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < stop.at()).cloned().collect();
-                [Length::Sentences, Length::Short]
-                    .map(|length| Trial::run(tape, *index, stop, length, &among, &history))
+                let length = match self.slice {
+                    Slice::NewShort => Length::Short,
+                    Slice::TuneStop | Slice::NewStop => Length::Sentences,
+                };
+                Trial::run(tape, *index, stop, length, &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -121,7 +125,7 @@ impl Scoped {
                 let tuned = frozen.len().saturating_mul(Scoped::TUNED) / Scoped::TENTHS;
                 frozen.into_iter().take(tuned).collect()
             }
-            Slice::NewStop => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
+            Slice::NewStop | Slice::NewShort => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
         };
         placed
             .into_iter()
