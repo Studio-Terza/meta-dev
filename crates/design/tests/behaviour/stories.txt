@@ -3181,8 +3181,8 @@ unlock placed/queue.toml
 commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("merges@session")]
 commit  DELETE FROM failed_checks WHERE   pull = ?1 [Integer(20)]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The release of #12 could not be recorded in the queue: cannot write the queue: nothing was recorded"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Updated #20 → merges@session\nUpdated #21"}}
+Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
@@ -3193,9 +3193,19 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh pr update-branch 20 in work/main
++60 gh workflow run mutants.yml --ref process/twenty -f pull=20 in work/main
++60 gh api repos/{owner}/{repo}/compare/2121212121212121212121212121212121212121...main in work/main
++60 gh pr update-branch 21 in work/main
++60 gh workflow run mutants.yml --ref process/twenty-one -f pull=21 in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(21)]
+unlock placed/queue.toml
 
 ## a merge sends a pull request that update-branch cannot update back to its agent as behind, and leaves alone one whose comparison or the open list cannot be read
 $ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
@@ -3215,8 +3225,8 @@ unlock placed/queue.toml
 commit  INSERT   OR REPLACE INTO reporters (pull, agent) VALUES   (?1, ?2) [Integer(20), Text("conflicts@session")]
 commit  DELETE FROM failed_checks WHERE   pull = ?1 [Integer(20)]
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The release of #12 could not be recorded in the queue: cannot write the queue: nothing was recorded"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Behind #20 → conflicts@session"}}
+Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json state,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
@@ -3227,9 +3237,14 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-12 in work/main
 +120 design --workspace . hook --install in work
 +60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh pr update-branch 20 in work/main
++60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(12)]
+fetch  SELECT   agent FROM   reporters WHERE   pull = ?1 [Integer(20)]
+unlock placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Installed) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
