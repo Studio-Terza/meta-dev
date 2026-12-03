@@ -1,21 +1,20 @@
 use std::fmt;
 
 use console_ports::Shown;
-use design_messages::AgentId;
 use gh_ports::CommitSha;
 use git_ports::Changes;
 use invariants::Ignoring;
-use machine::{Boxed, Commit, Driven, Edge, Ended, Next};
+use machine::{Boxed, Driven, Edge, Ended, Next};
 use newtype::Wrapping;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
-use super::super::emit::{Applied, Applying, Emitted, Patched};
+use super::super::super::emit::{Applied, Applying, Emitted, Patched};
 use super::super::reply::Reply;
-use super::boundary::{At, FailedJob};
+use super::boundary::At;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target, Title};
+use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -41,47 +40,38 @@ pub(super) struct Concluding {
     reply: Result<Reply<'static>, Failure>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Ending {
-    Stop,
-    MergeMain { lacking: Vec<Title> },
-    Failing(Vec<FailedJob>),
-    Escalate(Escalation),
-}
-
 #[derive(Debug)]
 pub(super) struct Desk<'ground> {
     pub ground: &'ground Ground<'ground>,
     pub local: Local,
     pub directory: Place,
-    pub agent: Option<&'ground AgentId>,
     pub start: Wall,
 }
 
 impl Desk<'_> {
-    pub(super) fn escalated(&self, at: Option<&At>, escalation: Escalation, commits: Vec<Commit>) -> Finished {
+    pub(super) fn escalated(&self, at: Option<&At>, escalation: Escalation) -> Finished {
         let from = self.ground.rendered(&self.directory);
         let patch = Queue::escalation(at.map(Target::from), escalation, &from);
         match self.queue() {
-            Some(file) => Desk::emitted(Some(Patched { file, patch }), Ok(Reply::Pass(Outcome::Escalated)), commits),
-            None => Desk::finished(Err(Failure::Unplaced), commits),
+            Some(file) => Desk::emitted(Some(Patched { file, patch }), Ok(Reply::Pass(Outcome::Escalated))),
+            None => Desk::finished(Err(Failure::Unplaced)),
         }
     }
 
-    pub(super) fn cleared(&self, passed: &[Target], commits: Vec<Commit>) -> Finished {
+    pub(super) fn cleared(&self, passed: &[Target]) -> Finished {
         let queue = self.queue().map(|file| Patched { file, patch: Queue::clearing(passed) });
-        Desk::emitted(queue, Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop))), commits)
+        Desk::emitted(queue, Ok(Reply::Pass(Outcome::Hooked(HookEvent::SubagentStop))))
     }
 
-    pub(super) fn finished(reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
-        Desk::emitted(None, reply, commits)
+    pub(super) fn finished(reply: Result<Reply<'static>, Failure>) -> Finished {
+        Desk::emitted(None, reply)
     }
 
-    fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>, commits: Vec<Commit>) -> Finished {
-        Finished::Applying(Emitted::patched(queue, commits, Concluding { reply }))
+    fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>) -> Finished {
+        Finished::Applying(Emitted::patched(queue, Vec::new(), Concluding { reply }))
     }
 
-    fn queue(&self) -> Option<Place> {
+    pub(super) fn queue(&self) -> Option<Place> {
         self.local.queue.as_ref().map(|file| self.ground.resolved(file))
     }
 }
@@ -110,7 +100,7 @@ pub(super) struct Sent<'report> {
 
 impl Sent<'_> {
     pub(super) fn ended(at: &At, unsettled: Unsettled) -> Finished {
-        Desk::finished(Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }), Vec::new())
+        Desk::finished(Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }))
     }
 }
 

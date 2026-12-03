@@ -1,3 +1,4 @@
+mod built;
 mod count;
 mod failure;
 pub(crate) mod outcome;
@@ -15,6 +16,7 @@ use sqlite_ports::SqliteOpener;
 use store_ports::Opens;
 use timer_ports::{ClockFiller, Wall};
 
+pub use built::Built;
 pub use count::Count;
 pub use failure::Failure;
 use request::{Ground, Kept, Located, Request};
@@ -30,6 +32,7 @@ pub struct Agents<C, G, T> {
 #[derive(Debug)]
 pub struct Cli<'environment, E: Environment> {
     environment: &'environment E,
+    built: Built,
 }
 
 #[derive(Debug)]
@@ -38,6 +41,7 @@ struct Invoked {
     located: Located,
     heard: Option<Heard>,
     variables: Variables,
+    built: Built,
 }
 
 impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agents<C, G, T> {
@@ -47,8 +51,8 @@ impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real> Agen
 }
 
 impl<'environment, E: Environment> Cli<'environment, E> {
-    pub fn new(environment: &'environment E) -> Cli<'environment, E> {
-        Cli { environment }
+    pub fn new(environment: &'environment E, built: Built) -> Cli<'environment, E> {
+        Cli { environment, built }
     }
 
     pub fn rooted<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real>(
@@ -90,15 +94,15 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let variables = self.environment.variables();
         let located = request.located(&variables)?;
         let heard = request.command().heard(self.environment)?;
-        Ok(Invoked { request, located, heard, variables })
+        Ok(Invoked { request, located, heard, variables, built: self.built })
     }
 }
 
 impl Invoked {
     fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let Invoked { request, located, heard, variables } = self;
+        let Invoked { request, located, heard, variables, built } = self;
         let ground = Ground::new(located.clone(), variables);
-        request.command().written(heard.as_ref(), &ground, tape)
+        request.command().written(heard.as_ref(), &ground, *built, tape)
     }
 
     fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {

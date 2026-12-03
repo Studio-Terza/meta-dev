@@ -1,4 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
+mod agent_id;
 mod authorship;
 mod blank;
 mod body;
@@ -19,6 +20,7 @@ mod turn;
 mod unrecognised;
 mod uuid;
 
+pub use agent_id::AgentId;
 pub use authorship::Authorship;
 pub use blank::Blank;
 pub use body::{Body, Malformed};

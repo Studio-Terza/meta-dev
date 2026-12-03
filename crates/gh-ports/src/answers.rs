@@ -6,7 +6,7 @@ use grammar::lines::Lines;
 use grammar::report::JobLink;
 use newtype::{Display, Newtype};
 
-use crate::names::{CheckName, CommitSha, PullNumber};
+use crate::names::{CheckName, CommitSha, PullNumber, RunId};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Head {
@@ -16,44 +16,13 @@ pub struct Head {
     head: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct Merging {
-    mergeable: Mergeability,
-    #[serde(rename = "mergeStateStatus")]
-    state: MergeState,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
-enum Mergeability {
+pub enum Mergeability {
     #[serde(rename = "MERGEABLE")]
     Clean,
     Conflicting,
     Unknown,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-enum MergeState {
-    Behind,
-    Dirty,
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Merge {
-    Current,
-    Stale,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Landed {
-    state: PullState,
-    #[serde(rename = "headRefName")]
-    branch: Branch,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +48,15 @@ pub struct Listed {
     body: String,
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Closed {
+    number: PullNumber,
+    #[serde(rename = "headRefName")]
+    branch: HeadName,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+}
+
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct Open {
     number: PullNumber,
@@ -86,6 +64,63 @@ pub struct Open {
     head: CommitSha,
     #[serde(rename = "headRefName")]
     branch: Branch,
+    mergeable: Mergeability,
+    #[serde(default)]
+    body: String,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Workflowed {
+    #[serde(rename = "databaseId")]
+    id: RunId,
+    #[serde(rename = "headBranch")]
+    branch: HeadName,
+    #[serde(rename = "headSha")]
+    head: CommitSha,
+    #[serde(rename = "workflowName")]
+    workflow: Workflow,
+    attempt: NonZeroU32,
+    status: Progress,
+    conclusion: Conclusion,
+}
+
+#[derive(
+    serde::Deserialize,
+    serde::Serialize,
+    newtype::Ours,
+    strum::VariantArray,
+    strum::Display,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum Workflow {
+    Ci,
+    Mutants,
+    #[serde(other)]
+    Other,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Progress {
+    Completed,
+    #[serde(other)]
+    Unfinished,
+}
+
+#[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunStatus {
+    Active,
+    Passed,
+    Failed,
+    Cancelled,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -199,12 +234,6 @@ pub struct Run {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Running {
-    #[serde(rename = "headSha")]
-    head: CommitSha,
-}
-
-#[derive(Debug, serde::Deserialize)]
 pub struct Attempted {
     jobs: Vec<Job>,
 }
@@ -237,34 +266,6 @@ impl Head {
 
     #[must_use]
     pub fn head(self) -> CommitSha {
-        self.head
-    }
-}
-
-impl Merging {
-    #[must_use]
-    pub fn merge(self) -> Merge {
-        match (self.mergeable, self.state) {
-            (Mergeability::Conflicting, MergeState::Behind | MergeState::Dirty | MergeState::Other)
-            | (Mergeability::Clean | Mergeability::Unknown, MergeState::Behind | MergeState::Dirty) => Merge::Stale,
-            (Mergeability::Clean | Mergeability::Unknown, MergeState::Other) => Merge::Current,
-        }
-    }
-}
-
-impl Landed {
-    #[must_use]
-    pub fn state(&self) -> PullState {
-        self.state
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
         self.head
     }
 }
@@ -317,6 +318,78 @@ impl Open {
     #[must_use]
     pub fn branch(&self) -> &Branch {
         &self.branch
+    }
+
+    #[must_use]
+    pub fn mergeable(&self) -> Mergeability {
+        self.mergeable
+    }
+
+    #[must_use]
+    pub fn summary(&self) -> Option<String> {
+        Lines::from(self.body.as_str()).into_iter().next()
+    }
+}
+
+impl Closed {
+    #[must_use]
+    pub fn number(&self) -> PullNumber {
+        self.number
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> &HeadName {
+        &self.branch
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+}
+
+impl Workflowed {
+    #[must_use]
+    pub fn id(&self) -> RunId {
+        self.id
+    }
+
+    #[must_use]
+    pub fn branch(&self) -> &HeadName {
+        &self.branch
+    }
+
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+
+    #[must_use]
+    pub fn workflow(&self) -> Workflow {
+        self.workflow
+    }
+
+    #[must_use]
+    pub fn attempt(&self) -> NonZeroU32 {
+        self.attempt
+    }
+
+    #[must_use]
+    pub fn status(&self) -> RunStatus {
+        match (self.status, self.conclusion) {
+            (Progress::Unfinished, _) => RunStatus::Active,
+            (Progress::Completed, Conclusion::Success) => RunStatus::Passed,
+            (Progress::Completed, Conclusion::Cancelled) => RunStatus::Cancelled,
+            (
+                Progress::Completed,
+                Conclusion::Failure
+                | Conclusion::TimedOut
+                | Conclusion::StartupFailure
+                | Conclusion::Skipped
+                | Conclusion::Neutral
+                | Conclusion::Unfinished,
+            ) => RunStatus::Failed,
+        }
     }
 }
 
@@ -374,21 +447,6 @@ impl Check {
     #[must_use]
     pub fn job(&self) -> Option<JobId> {
         self.link.0
-    }
-
-    #[must_use]
-    pub fn started(&self) -> Option<&CheckName> {
-        match self.bucket {
-            Bucket::Pass | Bucket::Fail | Bucket::Pending => Some(&self.name),
-            Bucket::Skipping | Bucket::Cancel => None,
-        }
-    }
-}
-
-impl Running {
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
     }
 }
 

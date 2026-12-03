@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 
 use console_ports::{Answer, Process, Shown};
-use design::{Agents, Cli};
+use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Location};
 use lint::{Lint, Root};
@@ -15,7 +15,8 @@ fn main() -> ExitCode {
             ExitCode::from(lint.verdict(&Disk, &Root::new(Location::default()), out, err))
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Process);
-            let uttered = Cli::new(&Process).rooted(agents, arguments.into_iter());
+            let built = Built::from(option_env!("DESIGN_HEAD").map(str::parse));
+            let uttered = Cli::new(&Process, built).rooted(agents, arguments.into_iter());
             let shown = AsRef::<Shown>::as_ref(&uttered).clone();
             Answer::reported(uttered.ended()).showing(shown).written(out, err)
         }

@@ -12,9 +12,8 @@ invariants::ignored! {
         Unconfigured => "a missing or unreadable workspace local.toml key names nothing, so a step that needs it is escalated",
         Unlisted => "a check list that cannot be read counts as no checks yet, so the hook polls again until its cap",
         Untitled => "a spec file that cannot be read gives no detail heading, so the pull request is unopened and that is escalated",
-        Unremembered =>"a failed-check record that cannot be read or written counts no repeat failure",
+        Unremembered =>"a reporter record that cannot be written is lost; the hook's reply to the agent stands",
         Unanswered =>"a failed transcript lookup or model call never blocks a stop; the stop proceeds as before",
-        Unlacked => "a comparison with main that cannot be read names no lacking merges; the agent is still sent back to merge main",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the hooks are not installed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",
         Unbriefed => "a subagent transcript or record that cannot be read names no worktree, so its commands are not bounded",
@@ -27,5 +26,9 @@ invariants::ignored! {
         Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; its agent's DONE still sends it to merge main",
         Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",
         Unrespelled =>"a push whose pull request or commits cannot be read leaves the body's spec line as it was; the next push respells it",
+        Unreconciled => "a reconcile that cannot read the open pull requests or runs acts on nothing; the next hook call reconciles again",
+        Unversioned => "a build head that is not a full commit sha names no head, so the build reads as unversioned and the next reconcile installs main",
+        Unremoved => "closed pull requests or worktrees that cannot be listed remove no worktree; the next reconcile lists them again",
+        Unbranched =>"a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
     }
 }
