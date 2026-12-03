@@ -11,7 +11,7 @@ use design_messages::AgentId;
 use file_ports::{Kind, Location, Text};
 use gh_ports::PullNumber;
 use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
-use machine::{Driven, Ended, Next, Played, Read, Stat, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
 use transcript_ports::SessionId;
 
 use super::super::Ground;
@@ -103,10 +103,10 @@ enum Scope {
 }
 
 impl Hook for Running {
-    fn answered<'hook>(
+    fn answered<'hook, A: Answerer>(
         &'hook self,
         ground: &'hook Ground<'hook>,
-        tape: Tape<'_>,
+        tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         match &self.tool {
             Tool::Bash(input) => {

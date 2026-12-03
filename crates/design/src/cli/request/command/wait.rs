@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use machine::{Driven, Ended, Next, Played, Say, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Say, Tape, steps};
 use newtype::Wrapping;
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -39,7 +39,7 @@ struct Left(Elapsed);
 struct Waited(Elapsed);
 
 impl Waiting {
-    pub fn waited(self, tape: Tape<'_>) -> Played<Result<Uttered, Failure>> {
+    pub fn waited<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let start = tape.now();
         let deadline = match self {
             Waiting::Until(wall) => Deadline::new(wall),
