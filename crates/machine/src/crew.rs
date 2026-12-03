@@ -7,7 +7,7 @@ use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
 use store_ports::{Store, Value};
-use timer_ports::{Clock, Elapsed, Wall};
+use timer_ports::{Clock, Deadline, Due, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
@@ -64,20 +64,15 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
             Asked::Read(file) => filed(self.files.read(file.inner())),
             Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
             Asked::Tailed(file, length, bound) => {
-                let tailed = |last: u64| {
-                    self.files
-                        .tail(file.inner(), last)
-                        .map_err(Refusal::from)
-                        .map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) })
-                };
-                let fresh = |stamped: &Tailed| stamped.aged.since(Stamp::Touched) < Elapsed::from(*bound);
-                Answered::Tailed(
-                    tailed(0).and_then(
-                        |stamped| {
-                            if fresh(&stamped) { tailed(length.into_inner()) } else { Ok(stamped) }
-                        },
-                    ),
-                )
+                let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
+                let read = tail(0).and_then(|stamped| {
+                    let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
+                    match Deadline::after(touched, *bound).due(self.clock.now()) {
+                        Due::Pending => tail(length.into_inner()),
+                        Due::Passed => Ok(stamped),
+                    }
+                });
+                Answered::Tailed(read.map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }))
             }
             Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
             Asked::Listed(file) => {
