@@ -1457,6 +1457,9 @@ Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 +60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --json headRefOid,body,files in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
+read placed/specs/bars.toml
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the green on the head of the pull request below came on a rerun after the gate below failed on that same head, and a rerun is no way past a gate. Do not merge it: fix what failed in a new head, or escalate.\n{\"rerun\":{\"pull\":12,\"gate\":\"mutants\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1471,8 +1474,52 @@ read work/.meta/local.toml
 +60 gh pr view 12 --json headRefName,headRefOid in work/main
 +60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 +60 gh run view 9 --attempt 1 --json jobs in work/main
++60 gh pr view 12 --json headRefOid,body,files in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
+
+## a merge citing a thesis whose structural bar fails on its head is refused, a missed signal bar merges and is escalated with its numbers, and a ruled signal bar merges quietly
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":12,\"step\":\"runs\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a structural bar of a thesis the pull request cites is not met on its head; each is below. A structural bar is a check that must pass, so fix it in a new head. Missed signal bars, if any, are listed too; those alone would merge and be escalated.\n{\"barred\":{\"pull\":12,\"missed\":[{\"unpassed\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"check\":\"lint\"}},{\"net-lines\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"measured\":10,\"at-most\":0}}]}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --json headRefOid,body,files in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
+read placed/specs/bars.toml
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --json headRefOid,body,files in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
+read placed/specs/bars.toml
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.escalation]
+from = "work/main"
+
+[item.escalation.at]
+pull = 12
+
+[item.escalation.cause]
+missed = [{ net-lines = { detail = { project = "bars", detail = 1 }, measured = 10, at-most = 0 } }, { unjudged = { detail = { project = "bars", detail = 1 } } }]
+
+unlock placed/queue.toml
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --json headRefOid,body,files in work/main
++60 gh pr checks 12 --json name,bucket,link in work/main
+read placed/specs/bars.toml
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed, or whether its spec bars hold, is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":12,\"step\":\"runs\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +60 gh pr view 12 --json headRefName,headRefOid in work/main

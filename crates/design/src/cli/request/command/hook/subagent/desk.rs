@@ -1,16 +1,14 @@
 use console_ports::Shown;
 use gh_ports::CommitSha;
 use git_ports::Changes;
-use invariants::Ignoring;
-use machine::{Boxed, Driven, Edge, Ended, Next};
+use machine::{Boxed, Driven, Next};
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
-use super::super::super::emit::{Applied, Applying, Emitted, Patched};
-use super::super::reply::Reply;
+use super::super::super::emit::{Applying, Emitted, Patched};
+use super::super::reply::{Concluding, Reply};
 use super::boundary::At;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Cause as Escalation, Encoded, Given, Line, Local, Place, Queue, Sha, Target};
 use crate::{HookEvent, Outcome};
 
@@ -29,12 +27,6 @@ impl<S: Driven<Ended = Result<Reply<'static>, Failure>>> Then<S> {
     pub(super) fn finished(finished: Finished) -> Then<S> {
         Then::Finished(Boxed::new(finished))
     }
-}
-
-#[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Concluding::concluded)]
-pub(super) struct Concluding {
-    reply: Result<Reply<'static>, Failure>,
 }
 
 #[derive(Debug)]
@@ -65,19 +57,11 @@ impl Desk<'_> {
     }
 
     fn emitted(queue: Option<Patched>, reply: Result<Reply<'static>, Failure>) -> Finished {
-        Finished::Applying(Emitted::patched(queue, Vec::new(), Concluding { reply }))
+        Finished::Applying(Emitted::patched(queue, Vec::new(), Concluding::new(reply)))
     }
 
     pub(super) fn queue(&self) -> Option<Place> {
         self.local.queue.as_ref().map(|file| self.ground.resolved(file))
-    }
-}
-
-impl Concluding {
-    fn concluded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
-        let Applied { queued, stored } = applied;
-        let _stored = stored.ignoring(Ignored::Unremembered);
-        Ended(queued.and(self.reply))
     }
 }
 

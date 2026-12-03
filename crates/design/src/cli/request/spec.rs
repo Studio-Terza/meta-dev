@@ -1,8 +1,11 @@
 use std::num::NonZeroU32;
 
-use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
+use file_ports::Location;
+use gh_ports::{CheckName, Viewed};
+use newtype::{Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
 
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
+use super::place::Given;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +55,48 @@ pub(crate) struct Thesis {
     flaw: Prose,
     evidence: Vec<Prose>,
     refactor: Prose,
-    bars: Vec<Prose>,
+    bars: Vec<Bar>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Bar {
+    Passes {
+        check: CheckName,
+    },
+    NetLines {
+        under: Vec<Given>,
+        #[serde(rename = "at-most")]
+        at_most: Delta,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ruled: Option<MessageRef>,
+    },
+    Judged {
+        bar: Prose,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ruled: Option<MessageRef>,
+    },
+}
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Delta(i64);
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Missed {
+    Unpassed {
+        detail: Detail,
+        check: CheckName,
+    },
+    NetLines {
+        detail: Detail,
+        measured: Delta,
+        #[serde(rename = "at-most")]
+        at_most: Delta,
+    },
+    Unjudged {
+        detail: Detail,
+    },
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +197,42 @@ impl Entry {
 
     pub fn ready<'spec>(&'spec self, spec: &'spec Spec) -> Option<&'spec Entry> {
         self.open().filter(|open| open.after.iter().all(|before| spec.finished(*before).is_some()))
+    }
+
+    pub fn missed(&self, detail: &Detail, viewed: &Viewed, passed: &[CheckName]) -> Vec<Missed> {
+        let bars = match &self.kind {
+            Kind::Thesis(thesis) => thesis.bars.as_slice(),
+            Kind::Feature(_) => &[],
+        };
+        bars.iter().filter_map(|bar| bar.missed(detail, viewed, passed)).collect()
+    }
+}
+
+impl Bar {
+    fn missed(&self, cited: &Detail, viewed: &Viewed, passed: &[CheckName]) -> Option<Missed> {
+        let detail = cited.clone();
+        match self {
+            Bar::Passes { check } => {
+                (!passed.contains(check)).then(|| Missed::Unpassed { detail, check: check.clone() })
+            }
+            Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
+            Bar::NetLines { under, at_most, ruled: None } => {
+                let within = |path: &str| under.iter().any(|given| Location::from(path).under(given.inner()).is_some());
+                let measured = Delta(viewed.net(within));
+                (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
+            }
+            Bar::Judged { ruled: None, .. } => Some(Missed::Unjudged { detail }),
+        }
+    }
+}
+
+impl Missed {
+    #[must_use]
+    pub fn unpassed(&self) -> Option<&CheckName> {
+        match self {
+            Missed::Unpassed { check, .. } => Some(check),
+            Missed::NetLines { .. } | Missed::Unjudged { .. } => None,
+        }
     }
 }
 

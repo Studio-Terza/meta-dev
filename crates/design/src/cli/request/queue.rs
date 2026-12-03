@@ -14,7 +14,7 @@ use toml_ports::Toml;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
-use super::spec::{Entry, Heading, Lane, Spec};
+use super::spec::{Entry, Heading, Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
 
@@ -126,6 +126,7 @@ pub(crate) enum Cause {
     Rerun(Workflow),
     Cancelled(Workflow),
     Conflicting,
+    Missed(Vec<Missed>),
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]

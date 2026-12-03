@@ -31,5 +31,6 @@ invariants::ignored! {
         Unversioned => "a build head that is not a full commit sha names no head, so the build reads as unversioned and the next reconcile installs main",
         Unremoved => "closed pull requests or worktrees that cannot be listed remove no worktree; the next reconcile lists them again",
         Unbranched =>"a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
+        Unbarred => "a cited spec file that cannot be read as the typed model holds no bars, so its details judge nothing at merge",
     }
 }

@@ -17,6 +17,21 @@ pub struct Head {
     head: CommitSha,
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Viewed {
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    body: PullBody,
+    files: Vec<Changed>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct Changed {
+    path: String,
+    additions: u32,
+    deletions: u32,
+}
+
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Mergeability {
@@ -266,6 +281,24 @@ enum Conclusion {
     StartupFailure,
     #[serde(other)]
     Unfinished,
+}
+
+impl Viewed {
+    #[must_use]
+    pub fn head(&self) -> CommitSha {
+        self.head
+    }
+
+    #[must_use]
+    pub fn body(&self) -> &PullBody {
+        &self.body
+    }
+
+    #[must_use]
+    pub fn net(&self, under: impl Fn(&str) -> bool) -> i64 {
+        let changed = self.files.iter().filter(|file| under(&file.path));
+        changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
+    }
 }
 
 impl Head {

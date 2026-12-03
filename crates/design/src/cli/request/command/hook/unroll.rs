@@ -20,7 +20,7 @@ use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
-use rerun::Gate;
+use rerun::{Barring, Gate};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Running {
@@ -189,9 +189,14 @@ impl<'ground> Judging<'ground> {
     }
 
     #[asks(local: Read)]
-    fn locating(judging: Judging<'ground>, pull: PullNumber, local: Result<Text, machine::Refusal>) -> Gate {
-        let checkout = Local::heard(local).checkout.map(|given| judging.ground.resolved(&given));
-        Gate::begun(pull, checkout.unwrap_or(judging.cwd).inner().clone())
+    fn locating(judging: Judging<'ground>, pull: PullNumber, read: Result<Text, machine::Refusal>) -> Gate {
+        let local = Local::heard(read);
+        let ground = judging.ground;
+        let checkout = local.checkout.map(|given| ground.resolved(&given)).unwrap_or(judging.cwd);
+        let specs = local.specs.map(|given| ground.resolved(&given));
+        let queue = local.queue.map(|given| ground.resolved(&given));
+        let from = ground.rendered(&checkout);
+        Gate::begun(Barring { pull, directory: checkout.inner().clone(), specs, queue, from })
     }
 
     const REPOSITORY: &'static str = ".git";

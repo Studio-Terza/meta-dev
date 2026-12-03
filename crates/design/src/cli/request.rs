@@ -24,7 +24,7 @@ pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
-pub(crate) use spec::Spec;
+pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;
 pub use words::{Encoded, Job, Line, Reason, Sha, ShellLine};
 
