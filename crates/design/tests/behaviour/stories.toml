@@ -1562,7 +1562,7 @@ checkout = "work/main"
 ]
 
 [[story]]
-name = 'a done on a sha the pull request does not hold is sent back, one conflicting with main is escalated through the reconciler, and one behind main is updated from main and sent back to pull it, or to merge main when GitHub cannot update it'
+name = 'a done on a sha the pull request does not hold is sent back, one conflicting with main is escalated through the reconciler while an escalation of another pull leaves it watched, and one behind main is updated from main and sent back to pull it, or to merge main when GitHub cannot update it'
 
 [[story.step]]
 words = ['hook', 'subagent-stop']
@@ -1596,6 +1596,30 @@ branch refs/heads/main
   { All = [{ Succeeded = '' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+]
+
+[[story.step]]
+words = ['hook', 'subagent-stop']
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '''
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+''' },
+  { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"},{"number":13,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"design/other","mergeable":"CONFLICTING"}]' },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = '' }, { Succeeded = '' }] },
+  { All = ['Written', { Read = '' }] },
+  { All = ['Written', 'Written'] },
+  { Failed = 'no checks reported' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
 ]
 
 [[story.step]]

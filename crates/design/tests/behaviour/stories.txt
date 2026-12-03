@@ -1590,7 +1590,7 @@ unread = "ending"
 
 unlock placed/queue.toml
 
-## a done on a sha the pull request does not hold is sent back, one conflicting with main is escalated through the reconciler, and one behind main is updated from main and sent back to pull it, or to merge main when GitHub cannot update it
+## a done on a sha the pull request does not hold is sent back, one conflicting with main is escalated through the reconciler while an escalation of another pull leaves it watched, and one behind main is updated from main and sent back to pull it, or to merge main when GitHub cannot update it
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"Pull request #12 has head fedcba9876543210fedcba9876543210fedcba98 on the remote, not 0123456789abcdef0123456789abcdef01234567. Push, then end with the same line naming the full sha of the pushed head."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1618,6 +1618,33 @@ from = "work/agent"
 pull = 12
 
 unlock placed/queue.toml
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
+{"decision":"block","reason":"Pull request #12 has head fedcba9876543210fedcba9876543210fedcba98 on the remote, not 0123456789abcdef0123456789abcdef01234567. Push, then end with the same line naming the full sha of the pushed head."}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
++60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
++60 gh workflow run mutants.yml --ref design/other -f pull=13 in work/main
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.escalation]
+cause = "conflicting"
+from = "work/agent"
+
+[item.escalation.at]
+pull = 13
+
+unlock placed/queue.toml
++60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Pull request #12 at 0123456789abcdef0123456789abcdef01234567 is behind main and GitHub could not update it. Merge origin/main, resolve any conflicts keeping both sides' behaviour, push, then end with DONE #12 <full sha of the pushed head>."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
