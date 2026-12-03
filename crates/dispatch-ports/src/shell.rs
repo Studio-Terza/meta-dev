@@ -2,7 +2,7 @@ use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype};
 use port_core::port;
 
-use timer_ports::Deadline;
+use timer_ports::Timeout;
 
 use crate::DispatchFailure;
 
@@ -18,7 +18,7 @@ pub struct Call {
     program: String,
     arguments: Vec<String>,
     directory: Location,
-    deadline: Deadline,
+    timeout: Timeout,
     fed: Option<String>,
     output: Output,
 }
@@ -44,8 +44,8 @@ pub enum Ran {
 
 impl Call {
     #[must_use]
-    pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, deadline: Deadline) -> Call {
-        Call { program: program.into(), arguments, directory, deadline, fed: None, output: Output::Captured }
+    pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, timeout: Timeout) -> Call {
+        Call { program: program.into(), arguments, directory, timeout, fed: None, output: Output::Captured }
     }
 
     #[must_use]
@@ -78,8 +78,8 @@ impl Call {
     }
 
     #[must_use]
-    pub fn deadline(&self) -> Deadline {
-        self.deadline
+    pub fn timeout(&self) -> Timeout {
+        self.timeout
     }
 
     #[must_use]

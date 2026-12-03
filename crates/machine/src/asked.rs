@@ -6,7 +6,7 @@ use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
-use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Elapsed, Pause, Timeout, Wall};
 
 use crate::statement::{Cell, Statement};
 
@@ -492,10 +492,9 @@ impl Request for Unlock {
 impl Request for Spawn {
     type Answer = Spawned;
 
-    fn asked(&self, now: Wall) -> Asked {
-        let deadline = Deadline::after(now, Timeout::new(u32::MAX));
+    fn asked(&self, _: Wall) -> Asked {
         let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
-        let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), deadline);
+        let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), Timeout::new(u32::MAX));
         Asked::Ran(vec![call.inherited()])
     }
 

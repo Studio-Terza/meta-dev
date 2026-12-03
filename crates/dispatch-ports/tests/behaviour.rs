@@ -5,7 +5,7 @@ use file_ports::Location;
 use port_core::{Calls, Run};
 use serde::Deserialize;
 use test_failure::Failed;
-use timer_ports::{Deadline, Timeout, Wall};
+use timer_ports::Timeout;
 
 #[derive(Debug, Deserialize)]
 struct Fixture {
@@ -31,13 +31,12 @@ enum Output {
 }
 
 impl Spoken {
-    fn call(&self, now: Wall) -> Call {
-        let deadline = Deadline::after(now, Timeout::new(self.seconds));
+    fn call(&self) -> Call {
         let call = Call::new(
             self.program.clone(),
             self.arguments.clone(),
             Location::from(env!("CARGO_MANIFEST_DIR")),
-            deadline,
+            Timeout::new(self.seconds),
         );
         let shown = match self.output {
             Output::Captured => call,
@@ -57,8 +56,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let run = Run::root();
     let shown = {
         let shell = run.port(SystemShell);
-        let before = Wall::now();
-        let calls: Vec<Call> = cases.call.iter().map(|spoken| spoken.call(before)).collect();
+        let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
         let fanned: Vec<Result<Ran, DispatchFailure>> = shell.fanned(&calls);
         let first = calls.first().ok_or("no calls")?;
         let alone = shell.ran(first)?;
