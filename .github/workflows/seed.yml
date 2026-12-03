@@ -4,13 +4,16 @@ name: seed
 # build, and saves it under their keys. Pull requests only restore, so every PR
 # starts from main's lean state and stale artifacts never accumulate.
 # It times and judges nothing: a failure here is fix-forward, never a gate.
-# The env block must match ci.yml's, because the target key hashes it.
+# The env block must match ci.yml's, because the target key hashes it. The key
+# leaves out CARGO_INCREMENTAL: it changes only workspace crates, which are
+# cleaned before the save, so the cached third-party artifacts are the same.
 
 on:
   push:
     branches: [main]
 
 env:
+  CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -C link-arg=-fuse-ld=mold
 
@@ -31,7 +34,7 @@ jobs:
       - name: the target key, as ci's clippy job computes it
         id: target
         run: |
-          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
+          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
           echo "prefix=clippy-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
@@ -55,7 +58,7 @@ jobs:
       - name: the target key, as ci's test job computes it
         id: target
         run: |
-          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | sort; } | sha256sum | cut -c1-64)
+          build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
           registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
           echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"

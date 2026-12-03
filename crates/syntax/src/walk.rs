@@ -111,16 +111,19 @@ impl<'file> Walker<'file> {
 macro_rules! dispatched {
     (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
         $(
-            if let Hook::Written = <$kind as Hooks>::HOOKED.$hook {
+            if const { matches!(<$kind as Hooks>::HOOKED.$hook, Hook::Written) } {
                 $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));
             }
         )*
     };
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
         $(
-            if let (Hook::Written, _) | (_, Hook::Written) =
-                (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left)
-            {
+            if const {
+                matches!(
+                    (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left),
+                    (Hook::Written, _) | (_, Hook::Written)
+                )
+            } {
                 $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));
             }
         )*
