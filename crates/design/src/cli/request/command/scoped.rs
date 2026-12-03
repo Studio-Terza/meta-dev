@@ -14,8 +14,8 @@ use transcript_ports::{Instant, Uuid};
 
 use super::Ground;
 use super::crew::{Asked, Model, Prompt, Tape};
-use super::hook::answers::{Moment, Question};
-use super::ideals::{Consolidate, Ideals};
+use super::hook::answers::{Length, Moment, Question};
+use super::ideals::Consolidate;
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
@@ -101,16 +101,14 @@ impl Scoped {
         let specs = log.specs(&current);
         let pulls = Pull::read(files.read_text(&ground.resolved(&self.pulls))?.as_ref());
         let chosen = self.chosen(log.stops());
+        let _unscoped = (&attached, &specs, &pulls);
         let trials = chosen
             .iter()
-            .map(|Chosen { index, stop }| {
-                let ideals = Ideals::at(&history, &attached, stop.at());
-                let scope = stop.scope(&specs, &pulls);
-                let among: Vec<Said> = match scope.len() {
-                    0 => history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < stop.at()).cloned().collect(),
-                    _ => specs.candidates(&scope, &history, stop.at()).into_iter().cloned().collect(),
-                };
-                Trial::run(tape, *index, stop, &ideals, &scope, &among, &history)
+            .flat_map(|Chosen { index, stop }| {
+                let among: Vec<Said> =
+                    history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < stop.at()).cloned().collect();
+                [Length::Sentences, Length::Short]
+                    .map(|length| Trial::run(tape, *index, stop, length, &among, &history))
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -139,24 +137,23 @@ impl Trial {
         tape: &Tape<'_>,
         index: usize,
         stop: &Stop,
-        ideals: &Ideals<'_>,
-        scope: &Scope,
+        length: Length,
         among: &[Said],
         history: &[Said],
     ) -> Result<Trial, Asked> {
         let before = tape.now();
-        let question = Question::new(stop.said(), Moment::Stopping);
+        let question = Question::new(stop.said(), Moment::Stopping).quoting(length);
         let reading = question.reading(among);
-        let prompts: Vec<Prompt> = reading.prompts().iter().map(|prompt| prompt.prefixed(ideals)).collect();
+        let prompts: Vec<Prompt> = reading.prompts().to_vec();
         let heard = tape.fanned(Model::Haiku, &prompts, Scoped::TIMEOUT)?;
         let took = tape.now().since(before);
         let quoted: Vec<Quote> = reading.quoted(&heard).into_iter().flatten().collect();
         Ok(Trial {
             index,
             at: stop.at().clone(),
-            scoped: scope.len(),
+            scoped: usize::from(length == Length::Short),
             candidates: among.len(),
-            ideal: ideals.uuids().cloned().collect(),
+            ideal: BTreeSet::new(),
             picked: quoted.iter().map(|quote| AsRef::<Uuid>::as_ref(quote).clone()).collect(),
             gold: stop.gold(history),
             took,

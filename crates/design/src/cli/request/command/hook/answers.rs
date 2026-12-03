@@ -6,7 +6,7 @@ use transcript_ports::Body;
 
 use super::super::crew::{Asked, Model, Prompt, Tape};
 pub use boundary::Asked as Question;
-pub use boundary::{Answers, Moment, Reading, Replied};
+pub use boundary::{Answers, Length, Moment, Reading, Replied};
 
 impl Answers {
     const TIMEOUT: Timeout = Timeout::new(120);

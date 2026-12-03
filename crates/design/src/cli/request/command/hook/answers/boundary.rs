@@ -14,6 +14,13 @@ use invariants::Ignoring;
 pub struct Asked {
     question: Body,
     moment: Moment,
+    length: Length,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Length {
+    Sentences,
+    Short,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,7 +61,11 @@ pub struct Replied<'reply>(&'reply Reply);
 
 impl Asked {
     pub fn new(said: &Body, moment: Moment) -> Asked {
-        Asked { question: said.clone(), moment }
+        Asked { question: said.clone(), moment, length: Length::Sentences }
+    }
+
+    pub fn quoting(self, length: Length) -> Asked {
+        Asked { length, ..self }
     }
 
     fn selecting(&self, shown: &[impl fmt::Display]) -> Selecting<'_> {
@@ -151,11 +162,21 @@ impl fmt::Display for Selecting<'_> {
             "{}\n{}\n\n\
              Below are earlier messages from the owner, each headed by [uuid timestamp].\n\
              List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.\n\
-             Reply with JSON only, no prose and no code fence: a list of {{\"uuid\": the full uuid from the header, \"quote\": an excerpt of that message copied exactly, character for character, one or two sentences}}. Reply [] if none bear on it.\n\n{}",
+             Reply with JSON only, no prose and no code fence: a list of {{\"uuid\": the full uuid from the header, \"quote\": an excerpt of that message copied exactly, character for character, {}}}. Reply [] if none bear on it.\n\n{}",
             self.asked.moment,
             self.asked.question,
+            self.asked.length,
             self.shown.join("\n\n")
         )
+    }
+}
+
+impl fmt::Display for Length {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Length::Sentences => "one or two sentences",
+            Length::Short => "the shortest excerpt that carries the passage's point, at most 20 words",
+        })
     }
 }
 
