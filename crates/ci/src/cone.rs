@@ -48,7 +48,7 @@ struct Outside(Location);
 
 #[derive(Debug, PartialEq, Eq)]
 enum Reached {
-    Every(Outside),
+    Every { outside: Outside, every: BTreeSet<Crate> },
     Crates(BTreeSet<Crate>),
 }
 
@@ -68,6 +68,7 @@ enum Gathered {
 #[steps]
 impl Cone {
     const OUTPUT: &'static str = "packages";
+    const CRATES: &'static str = "crates";
     const PACKAGE: &'static str = "-p";
     const EVERY: &'static str = "--workspace";
 
@@ -128,20 +129,30 @@ impl Cone {
                 });
                 Ok(Reached::Crates(levels.last().map_or_default(|frontier| frontier.seen)))
             }
-            Err(outside) => Ok(Reached::Every(outside)),
+            Err(outside) => {
+                let every = packages.iter().map(|member| member.name.clone()).collect();
+                Ok(Reached::Every { outside, every })
+            }
         }
     }
 
-    fn output(reached: &Reached) -> Result<StepOutput, Failure> {
-        let words: Vec<String> = match reached {
-            Reached::Every(_outside) => vec![String::from(Cone::EVERY)],
+    fn outputs(reached: &Reached) -> Result<Text, Failure> {
+        let (packages, crates): (Vec<String>, &BTreeSet<Crate>) = match reached {
+            Reached::Every { every, .. } => (vec![String::from(Cone::EVERY)], every),
             Reached::Crates(crates) => {
-                crates.iter().flat_map(|name| [String::from(Cone::PACKAGE), name.inner().clone()]).collect()
+                (crates.iter().flat_map(|name| [String::from(Cone::PACKAGE), name.inner().clone()]).collect(), crates)
             }
         };
-        let value = OutputValue::try_new(words.join(" ")).map_err(Failure::Unassigned)?;
-        let name = OutputName::try_new(String::from(Cone::OUTPUT)).map_err(Failure::Unassigned)?;
-        Ok(StepOutput::new(name, value))
+        let named: Vec<String> = crates.iter().map(|name| name.inner().clone()).collect();
+        let shown = [(Cone::OUTPUT, packages), (Cone::CRATES, named)]
+            .into_iter()
+            .map(|(output, words)| {
+                let value = OutputValue::try_new(words.join(" ")).map_err(Failure::Unassigned)?;
+                let name = OutputName::try_new(String::from(output)).map_err(Failure::Unassigned)?;
+                Ok(Shown::said(StepOutput::new(name, value)).read().to_owned())
+            })
+            .collect::<Result<Vec<String>, Failure>>()?;
+        Ok(Text::new(shown.concat()))
     }
 
     #[asks(read: Read)]
@@ -154,7 +165,7 @@ impl Cone {
             }
             (Ok(numstat), Some(described)) => {
                 let planned = Cone::reached(&described, &numstat).and_then(|reached| {
-                    let output = Text::new(Shown::said(Cone::output(&reached)?).read().to_owned());
+                    let output = Cone::outputs(&reached)?;
                     let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation());
                     Ok((output, answer))
                 });
@@ -177,11 +188,15 @@ impl Cone {
 
 impl Metadata {
     pub(crate) fn read(text: &Text) -> Result<Metadata, Failure> {
-        Ok(Json::read(text.read())?)
+        Json::read(text.read()).map_err(Failure::Metadata)
     }
 
     pub(crate) fn members(self) -> BTreeSet<Crate> {
         self.packages.into_iter().map(|member| member.name).collect()
+    }
+
+    pub(crate) fn manifests(self) -> BTreeMap<Location, Crate> {
+        self.packages.into_iter().map(|member| (member.manifest_path, member.name)).collect()
     }
 }
 
@@ -194,7 +209,7 @@ impl Reached {
 impl fmt::Display for Reached {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Reached::Every(outside) => {
+            Reached::Every { outside, .. } => {
                 write!(formatter, "cone: {} lies outside every crate, so every crate is checked", outside.0.display())
             }
             Reached::Crates(crates) => {

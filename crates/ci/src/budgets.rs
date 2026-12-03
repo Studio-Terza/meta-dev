@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -29,6 +30,12 @@ struct Unit {
     duration: Seconds,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Measured {
+    Compile,
+    Test,
+}
+
 #[derive(Next, Debug)]
 enum Gathered {
     Gathering(Gathering),
@@ -39,7 +46,6 @@ enum Gathered {
 impl Budgets {
     const OPENING: &'static str = "const UNIT_DATA = [";
     const CLOSING: &'static str = "];";
-    const COMPILE: &'static str = "compile";
 
     pub(crate) fn new([limits, metadata, timings]: [File; 3]) -> Budgets {
         Budgets { limits, metadata, timings }
@@ -61,15 +67,14 @@ impl Budgets {
             .skip(1)
             .take_while(|line| line != Budgets::CLOSING)
             .collect();
-        Ok(Json::read(&format!("[{}]", data.join("\n")))?)
+        Json::read(&format!("[{}]", data.join("\n"))).map_err(Failure::Timings)
     }
 
     fn judged(texts: Vec<Result<Text, Failure>>) -> Result<Answer, Failure> {
-        let [limits, metadata, timings] =
-            <[Result<Text, Failure>; 3]>::try_from(texts).map_err(|_unread| Failure::Usage)?;
-        let stages = Stage::read_all(&limits?)?;
-        let members = Metadata::read(&metadata?)?.members();
-        let timed = Budgets::units(&timings?)?
+        let [limits, metadata, timings] = Budgets::texts(texts)?;
+        let stages = Stage::read_all(&limits)?;
+        let members = Metadata::read(&metadata)?.members();
+        let timed = Budgets::units(&timings)?
             .into_iter()
             .filter(|unit| members.contains(&unit.name))
             .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
@@ -78,9 +83,18 @@ impl Budgets {
             *spent.entry(name).or_default() += took;
             spent
         });
+        Budgets::answered(&stages, Measured::Compile, spent, Vec::new())
+    }
+
+    pub(crate) fn answered(
+        stages: &BTreeMap<StageName, Stage>,
+        measured: Measured,
+        spent: BTreeMap<Crate, Duration>,
+        unfinished: Vec<Annotation>,
+    ) -> Result<Answer, Failure> {
         let named: Vec<(StageName, Took)> = spent
             .into_iter()
-            .map(|(name, took)| (StageName::new(format!("{} {name}", Budgets::COMPILE)), Took::from(took)))
+            .map(|(name, took)| (StageName::new(format!("{measured} {name}")), Took::from(took)))
             .collect();
         let judged = named.iter().map(|(stage, took)| match stages.get(stage) {
             Some(limit) => {
@@ -97,8 +111,14 @@ impl Budgets {
         });
         let annotated = judged.collect::<Result<Vec<(Verdict, Annotation)>, Failure>>()?;
         let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
-        let code = if over { ExitCode::FAILURE } else { ExitCode::SUCCESS };
-        Ok(annotated.into_iter().fold(Answer::new(code), |answer, (_verdict, annotation)| answer.showing(annotation)))
+        let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
+        let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
+        Ok(shown.fold(Answer::new(code), Answer::showing))
+    }
+
+    pub(crate) fn texts(texts: Vec<Result<Text, Failure>>) -> Result<[Text; 3], Failure> {
+        let [first, second, third] = <[Result<Text, Failure>; 3]>::try_from(texts).map_err(|_unread| Failure::Usage)?;
+        Ok([first?, second?, third?])
     }
 
     #[asks(read: Read)]
@@ -116,6 +136,15 @@ impl Budgets {
                 Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, budgets, read_so_far: texts })
             }
             None => Gathered::Ended(Ended(Budgets::judged(texts))),
+        }
+    }
+}
+
+impl fmt::Display for Measured {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Measured::Compile => formatter.write_str("compile"),
+            Measured::Test => formatter.write_str("test"),
         }
     }
 }

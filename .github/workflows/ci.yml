@@ -47,12 +47,22 @@ jobs:
           cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
           "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
+        id: restore
         with:
           path: target
           key: ${{ steps.target.outputs.key }}
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
+      - name: sources stamped older than the restored build, except those changed since the sha it was built from
+        if: steps.restore.outputs.cache-matched-key != ''
+        env:
+          MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        run: |
+          built=${MATCHED##*-}
+          git fetch --no-tags --depth=1 origin "$built"
+          git ls-files -z | xargs -0 touch -d @946684800
+          git diff -z --name-only --no-renames --diff-filter=d "$built" HEAD | xargs -0 -r touch
       - run: '"$TIMER" timed ci/limits.toml clippy --since ../clippy.start cargo clippy --locked ${{ steps.cone.outputs.packages }} --all-targets --all-features -- -D warnings'
 
   test:
@@ -84,16 +94,29 @@ jobs:
           cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
           "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
+        id: restore
         with:
           path: target
           key: ${{ steps.target.outputs.key }}
           restore-keys: |
             ${{ steps.target.outputs.near }}
             ${{ steps.target.outputs.prefix }}
+      - name: sources stamped older than the restored build, except those changed since the sha it was built from
+        if: steps.restore.outputs.cache-matched-key != ''
+        env:
+          MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        run: |
+          built=${MATCHED##*-}
+          git fetch --no-tags --depth=1 origin "$built"
+          git ls-files -z | xargs -0 touch -d @946684800
+          git diff -z --name-only --no-renames --diff-filter=d "$built" HEAD | xargs -0 -r touch
       - run: '"$TIMER" timed ci/limits.toml test-compile --since ../test-compile.start cargo test --locked ${{ steps.cone.outputs.packages }} --no-run --timings'
       - name: each crate's compile against its own budget, so a trip names the crate
         run: '"$TIMER" crate-budgets ci/limits.toml ../metadata.json target/cargo-timings/cargo-timing.html'
-      - run: '"$TIMER" timed ci/limits.toml test-run cargo test --locked ${{ steps.cone.outputs.packages }}'
+      - name: the cone's test binaries, listed from the build without rebuilding
+        run: 'cargo test --locked ${{ steps.cone.outputs.packages }} --no-run --message-format=json > ../artifacts.json'
+      - name: each crate's tests against its own budget, so a trip names the crate
+        run: '"$TIMER" timed ci/limits.toml test-run "$TIMER" crate-tests ci/limits.toml ../metadata.json ../artifacts.json'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

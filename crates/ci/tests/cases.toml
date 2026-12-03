@@ -564,7 +564,7 @@ heard = [
 ]
 code = 0
 out = "::notice::cone: 3 crates reached: a, b, c\n"
-appended = { "output" = "packages=-p a -p b -p c\n" }
+appended = { "output" = "packages=-p a -p b -p c\ncrates=a b c\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
@@ -575,18 +575,18 @@ heard = [
 ]
 code = 0
 out = "::notice::cone: 2 crates reached: e, f\n"
-appended = { "output" = "packages=-p e -p f\n" }
+appended = { "output" = "packages=-p e -p f\ncrates=e f\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
 heard = [
-  { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]}]}' },
+  { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
   { Read = "2\t0\ta/src/x.rs\n1\t0\tCargo.lock\n" },
   "Written",
 ]
 code = 0
 out = "::notice::cone: /w/Cargo.lock lies outside every crate, so every crate is checked\n"
-appended = { "output" = "packages=--workspace\n" }
+appended = { "output" = "packages=--workspace\ncrates=a b\n" }
 
 [[case]]
 arguments = ["cone", "metadata.json", "changed", "output"]
@@ -623,3 +623,46 @@ out = """
 ::error::compile b: above block 2 s, took 2.5 s
 ::error::compile c: the limits hold no budget for it, took 0.2 s
 """
+
+# Only test builds with an executable run, each from its crate's directory; a failed suite fails the step
+# and every crate is still judged against its own budget.
+[[case]]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+heard = [
+  { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n\n[\"test b\"]\nwarn = 1\nblock = 2\n" },
+  { Read = '{"workspace_root":"/w","packages":[{"name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+  { Read = """
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":null,"profile":{"test":false}}
+{"reason":"build-script-executed","package_id":"a"}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b","profile":{"test":false}}
+{"reason":"compiler-artifact","manifest_path":"/elsewhere/Cargo.toml","executable":"/w/target/x-1","profile":{"test":true}}
+{"reason":"build-finished","success":true}
+""" },
+  { Failed = "" },
+  { Succeeded = "" },
+]
+code = 1
+out = "::error::test b failed\n::notice::test a: within warn 1 s and block 2 s, took 0.0 s\n::notice::test b: within warn 1 s and block 2 s, took 0.0 s\n"
+
+[[case]]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+heard = [
+  { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n" },
+  { Read = '{"workspace_root":"/w","packages":[{"name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+  { Read = '{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}' },
+  { Succeeded = "" },
+]
+code = 1
+out = "::error::test b: the limits hold no budget for it, took 0.0 s\n"
+
+[[case]]
+arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
+heard = [
+  { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n" },
+  { Read = '{"workspace_root":"/w","packages":[]}' },
+  { Read = "Compiling a v0.1.0\n" },
+]
+code = 1
+err = "cannot read the cargo artifacts: "

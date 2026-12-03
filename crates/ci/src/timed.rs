@@ -32,7 +32,7 @@ pub(crate) struct Judged<'timed> {
 }
 
 #[derive(Debug)]
-struct Unfinished<'timed>(&'timed StageName);
+pub(crate) struct Unfinished<'timed>(&'timed StageName);
 
 #[derive(Next, Debug)]
 enum Finished {
@@ -136,7 +136,11 @@ impl Timed {
 }
 
 impl Unfinished<'_> {
-    fn annotation(&self) -> Annotation {
+    pub(crate) fn new(stage: &StageName) -> Unfinished<'_> {
+        Unfinished(stage)
+    }
+
+    pub(crate) fn annotation(&self) -> Annotation {
         Annotation::new(Level::Error, Message::new(format!("{} failed", self.0)))
     }
 }

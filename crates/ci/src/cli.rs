@@ -11,6 +11,7 @@ use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
 use crate::named::File;
+use crate::suites::Suites;
 use crate::timed::Timed;
 
 #[derive(Clone, Debug)]
@@ -20,6 +21,7 @@ pub enum Cli {
     Kills(Kills),
     Cone(Cone),
     Budgets(Budgets),
+    Suites(Suites),
     Usage,
 }
 
@@ -29,6 +31,7 @@ impl Cli {
     const KILLS: &'static str = "kill-matrix";
     const CONE: &'static str = "cone";
     const BUDGETS: &'static str = "crate-budgets";
+    const SUITES: &'static str = "crate-tests";
     const SINCE: &'static str = "--since";
 
     #[must_use]
@@ -51,6 +54,9 @@ impl Cli {
             }
             [name, limits, metadata, timings] if name == Cli::BUDGETS => {
                 Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
+            }
+            [name, limits, metadata, artifacts] if name == Cli::SUITES => {
+                Cli::Suites(Suites::new([limits, metadata, artifacts].map(Cli::file)))
             }
             _ => Cli::Usage,
         }
@@ -88,6 +94,7 @@ impl Cli {
             Cli::Kills(kills) => kills.played(tape),
             Cli::Cone(cone) => cone.played(tape),
             Cli::Budgets(budgets) => budgets.played(tape),
+            Cli::Suites(suites) => suites.played(tape),
             Cli::Usage => Ended(Err(Failure::Usage)).driven(tape),
         }
     }
