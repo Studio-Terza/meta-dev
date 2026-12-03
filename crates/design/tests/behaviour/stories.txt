@@ -3521,7 +3521,13 @@ Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | l
 $ ledger --day 2026-12-03 < 
 {"turn":{"session":"h","opening":"h1","trigger":"spawned","activity":"reason","value":"overhead","models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
 {"turn":{"session":"s","opening":"o1","trigger":"owner","activity":"wait","value":{"core":{"project":"ledger","detail":2}},"models":["claude-opus-5-5"],"calls":2,"usage":{"fresh":4,"written":200,"read":2200,"output":950},"wall":9000,"place":"/h/wt-ledger"}}
-{"totals":{"models":[{"model":"claude-haiku-5-5","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}},{"model":"claude-opus-5-5","calls":2,"usage":{"fresh":4,"written":200,"read":2200,"output":950}}],"triggers":[{"trigger":"owner","turns":1,"usage":{"fresh":4,"written":200,"read":2200,"output":950}},{"trigger":"spawned","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"activities":[{"activity":"wait","turns":1,"usage":{"fresh":4,"written":200,"read":2200,"output":950}},{"activity":"reason","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"headline":[{"value":{"core":{"project":"ledger","detail":2}},"turns":1,"usage":{"fresh":4,"written":200,"read":2200,"output":950},"wall":9000}],"values":[{"value":{"core":{"project":"ledger","detail":2}},"turns":1,"usage":{"fresh":4,"written":200,"read":2200,"output":950},"wall":9000},{"value":"overhead","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"waste":{"fresh":14,"written":200,"read":2200,"output":955},"forced":{"fresh":0,"written":0,"read":0,"output":0}}}
+{"turn":{"session":"s","opening":"o2","trigger":"notification","activity":"reason","value":{"core":{"project":"ledger","detail":2}},"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000,"place":"/h/wt-ledger"}}
+{"turn":{"session":"x","opening":"x1","trigger":"owner","activity":"verify","value":"discussion","models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x2","trigger":"owner","activity":"coordinate","value":"discussion","models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x3","trigger":"owner","activity":"read","value":"discussion","models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x4","trigger":"owner","activity":"read","value":"discussion","models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x5","trigger":"owner","activity":"coordinate","value":"discussion","models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"totals":{"models":[{"model":"claude-haiku-5-5","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}},{"model":"claude-opus-5-5","calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":970}},{"model":"claude-sonnet-5-5","calls":5,"usage":{"fresh":5,"written":0,"read":0,"output":50}}],"triggers":[{"trigger":"owner","turns":6,"usage":{"fresh":9,"written":200,"read":2200,"output":1000}},{"trigger":"notification","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}},{"trigger":"spawned","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"activities":[{"activity":"read","turns":2,"usage":{"fresh":2,"written":0,"read":0,"output":20}},{"activity":"coordinate","turns":2,"usage":{"fresh":2,"written":0,"read":0,"output":20}},{"activity":"verify","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}},{"activity":"wait","turns":1,"usage":{"fresh":4,"written":200,"read":2200,"output":950}},{"activity":"reason","turns":2,"usage":{"fresh":11,"written":0,"read":0,"output":25}}],"headline":[{"value":{"core":{"project":"ledger","detail":2}},"turns":2,"usage":{"fresh":5,"written":200,"read":2200,"output":970},"wall":10000}],"values":[{"value":{"core":{"project":"ledger","detail":2}},"turns":2,"usage":{"fresh":5,"written":200,"read":2200,"output":970},"wall":10000},{"value":"discussion","turns":5,"usage":{"fresh":5,"written":0,"read":0,"output":50},"wall":5000},{"value":"overhead","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"waste":{"fresh":14,"written":200,"read":2200,"output":955},"forced":{"fresh":0,"written":0,"read":0,"output":0}}}
 Ok(Ledgered) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 list .claude/projects
@@ -3541,4 +3547,86 @@ fetch Statement { sql: Sql("\nSELECT\n  c.message,\n  c.session,\n  c.model,\n  
 fetch Statement { sql: Sql("\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\n"), arguments: [Text("2026-12-03")] }
 fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND t.target LIKE '%Spec: %'\n"), arguments: [] }
 read specs/ledger.toml
+
+## the ledger without a day reads every recorded day, and ingests a project of more transcripts than one chunk holds
+$ ledger < 
+{"turn":{"session":"late","opening":"o9","trigger":"owner","activity":"reason","value":"discussion","models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2},"wall":1000,"place":"/h/work"}}
+{"totals":{"models":[{"model":"claude-opus-5-5","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"triggers":[{"trigger":"owner","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"activities":[{"activity":"reason","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"headline":[],"values":[{"value":"discussion","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":2},"wall":1000}],"waste":{"fresh":0,"written":0,"read":0,"output":0},"forced":{"fresh":0,"written":0,"read":0,"output":0}}}
+Ok(Ledgered) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+list .claude/projects
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/01.jsonl from 0
+read .claude/projects/-h-work/02.jsonl from 0
+read .claude/projects/-h-work/03.jsonl from 0
+read .claude/projects/-h-work/04.jsonl from 0
+read .claude/projects/-h-work/05.jsonl from 0
+read .claude/projects/-h-work/06.jsonl from 0
+read .claude/projects/-h-work/07.jsonl from 0
+read .claude/projects/-h-work/08.jsonl from 0
+read .claude/projects/-h-work/09.jsonl from 0
+read .claude/projects/-h-work/10.jsonl from 0
+read .claude/projects/-h-work/11.jsonl from 0
+read .claude/projects/-h-work/12.jsonl from 0
+read .claude/projects/-h-work/13.jsonl from 0
+read .claude/projects/-h-work/14.jsonl from 0
+read .claude/projects/-h-work/15.jsonl from 0
+read .claude/projects/-h-work/16.jsonl from 0
+read .claude/projects/-h-work/17.jsonl from 0
+read .claude/projects/-h-work/18.jsonl from 0
+read .claude/projects/-h-work/19.jsonl from 0
+read .claude/projects/-h-work/20.jsonl from 0
+read .claude/projects/-h-work/21.jsonl from 0
+read .claude/projects/-h-work/22.jsonl from 0
+read .claude/projects/-h-work/23.jsonl from 0
+read .claude/projects/-h-work/24.jsonl from 0
+read .claude/projects/-h-work/25.jsonl from 0
+read .claude/projects/-h-work/26.jsonl from 0
+read .claude/projects/-h-work/27.jsonl from 0
+read .claude/projects/-h-work/28.jsonl from 0
+read .claude/projects/-h-work/29.jsonl from 0
+read .claude/projects/-h-work/30.jsonl from 0
+read .claude/projects/-h-work/31.jsonl from 0
+read .claude/projects/-h-work/32.jsonl from 0
+read .claude/projects/-h-work/33.jsonl from 0
+read .claude/projects/-h-work/34.jsonl from 0
+read .claude/projects/-h-work/35.jsonl from 0
+read .claude/projects/-h-work/36.jsonl from 0
+read .claude/projects/-h-work/37.jsonl from 0
+read .claude/projects/-h-work/38.jsonl from 0
+read .claude/projects/-h-work/39.jsonl from 0
+read .claude/projects/-h-work/40.jsonl from 0
+read .claude/projects/-h-work/41.jsonl from 0
+read .claude/projects/-h-work/42.jsonl from 0
+read .claude/projects/-h-work/43.jsonl from 0
+read .claude/projects/-h-work/44.jsonl from 0
+read .claude/projects/-h-work/45.jsonl from 0
+read .claude/projects/-h-work/46.jsonl from 0
+read .claude/projects/-h-work/47.jsonl from 0
+read .claude/projects/-h-work/48.jsonl from 0
+read .claude/projects/-h-work/49.jsonl from 0
+read .claude/projects/-h-work/50.jsonl from 0
+read .claude/projects/-h-work/51.jsonl from 0
+read .claude/projects/-h-work/52.jsonl from 0
+read .claude/projects/-h-work/53.jsonl from 0
+read .claude/projects/-h-work/54.jsonl from 0
+read .claude/projects/-h-work/55.jsonl from 0
+read .claude/projects/-h-work/56.jsonl from 0
+read .claude/projects/-h-work/57.jsonl from 0
+read .claude/projects/-h-work/58.jsonl from 0
+read .claude/projects/-h-work/59.jsonl from 0
+read .claude/projects/-h-work/60.jsonl from 0
+read .claude/projects/-h-work/61.jsonl from 0
+read .claude/projects/-h-work/62.jsonl from 0
+read .claude/projects/-h-work/63.jsonl from 0
+read .claude/projects/-h-work/64.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("early"), Text("2026-11-29T09:00:00.000Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("01"), Integer(150)] }
+read .claude/projects/-h-work/65.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o9"), Text("late"), Text("2026-11-30T09:00:00.000Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("65"), Integer(149)] }
+fetch Statement { sql: Sql("\nSELECT\n  c.message,\n  c.session,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n"), arguments: [Null] }
+fetch Statement { sql: Sql("\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\n"), arguments: [Null] }
+fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND t.target LIKE '%Spec: %'\n"), arguments: [] }
 

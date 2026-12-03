@@ -4558,11 +4558,27 @@ heard = [
       ['m2', 'h', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
       ['m1', 's', 'claude-opus-5-5', 3, 200, 1000, 50, '/h/wt-ledger', 'o1', 'owner', 4000],
       ['m3', 's', 'claude-opus-5-5', 1, 0, 1200, 900, '/h/wt-ledger', 'o1', 'owner', 9000],
+      ['m7', 's', 'claude-opus-5-5', 1, 0, 0, 20, '/h/wt-ledger', 'o2', 'notification', 1000],
+      ['m8', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x1', 'owner', 1000],
+      ['m9', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x2', 'owner', 1000],
+      ['m10', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x3', 'owner', 1000],
+      ['m11', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x4', 'owner', 1000],
+      ['m12', 'x', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x5', 'owner', 1000],
     ] },
-    { Rows = [['m1', 'Bash', 'cargo test --workspace'], ['m3', 'Bash', 'gh run watch 7 --interval 300']] },
+    { Rows = [
+      ['m1', 'Bash', 'cargo test --workspace'],
+      ['m3', 'Bash', 'gh run watch 7 --interval 300'],
+      ['m8', 'Bash', 'design lint .'],
+      ['m9', 'Bash', 'design reconcile'],
+      ['m10', 'Bash', 'gh api repos/o/r/pulls'],
+      ['m11', 'Bash', 'git status --short'],
+      ['m12', 'Bash', 'git push -u origin ledger'],
+    ] },
     { Rows = [['/h/wt-ledger', '''git commit -m "Store calls
 
-Spec: ledger#D2 (part)"'''], ['/h/wt-ledger', '''git commit -m "Read calls
+Spec: ledger#D2 (part)"'''], ['/h/wt-ledger', '''git commit -m "Count calls
+
+Spec: ledger#D3 (part)"'''], ['/h/wt-ledger', '''git commit -m "Read calls
 
 Spec: ledger#D2 (part)"'''], ['/h/wt-other', '''git commit -m "x
 
@@ -4578,5 +4594,51 @@ title = "Turn ledger"
 status = "done"
 feature = { tier = "core", text = "Count turns." }
 ''' }] },
+]
+
+[[story]]
+name = 'the ledger without a day reads every recorded day, and ingests a project of more transcripts than one chunk holds'
+
+[[story.step]]
+words = ['ledger']
+heard = [
+  { All = [{ Read = '' }, { Listed = ['/h/.claude/projects/-h-work'] }] },
+  { All = [{ Rows = [] }, { Listed = [
+    '/h/.claude/projects/-h-work/01.jsonl', '/h/.claude/projects/-h-work/02.jsonl', '/h/.claude/projects/-h-work/03.jsonl', '/h/.claude/projects/-h-work/04.jsonl', '/h/.claude/projects/-h-work/05.jsonl',
+    '/h/.claude/projects/-h-work/06.jsonl', '/h/.claude/projects/-h-work/07.jsonl', '/h/.claude/projects/-h-work/08.jsonl', '/h/.claude/projects/-h-work/09.jsonl', '/h/.claude/projects/-h-work/10.jsonl',
+    '/h/.claude/projects/-h-work/11.jsonl', '/h/.claude/projects/-h-work/12.jsonl', '/h/.claude/projects/-h-work/13.jsonl', '/h/.claude/projects/-h-work/14.jsonl', '/h/.claude/projects/-h-work/15.jsonl',
+    '/h/.claude/projects/-h-work/16.jsonl', '/h/.claude/projects/-h-work/17.jsonl', '/h/.claude/projects/-h-work/18.jsonl', '/h/.claude/projects/-h-work/19.jsonl', '/h/.claude/projects/-h-work/20.jsonl',
+    '/h/.claude/projects/-h-work/21.jsonl', '/h/.claude/projects/-h-work/22.jsonl', '/h/.claude/projects/-h-work/23.jsonl', '/h/.claude/projects/-h-work/24.jsonl', '/h/.claude/projects/-h-work/25.jsonl',
+    '/h/.claude/projects/-h-work/26.jsonl', '/h/.claude/projects/-h-work/27.jsonl', '/h/.claude/projects/-h-work/28.jsonl', '/h/.claude/projects/-h-work/29.jsonl', '/h/.claude/projects/-h-work/30.jsonl',
+    '/h/.claude/projects/-h-work/31.jsonl', '/h/.claude/projects/-h-work/32.jsonl', '/h/.claude/projects/-h-work/33.jsonl', '/h/.claude/projects/-h-work/34.jsonl', '/h/.claude/projects/-h-work/35.jsonl',
+    '/h/.claude/projects/-h-work/36.jsonl', '/h/.claude/projects/-h-work/37.jsonl', '/h/.claude/projects/-h-work/38.jsonl', '/h/.claude/projects/-h-work/39.jsonl', '/h/.claude/projects/-h-work/40.jsonl',
+    '/h/.claude/projects/-h-work/41.jsonl', '/h/.claude/projects/-h-work/42.jsonl', '/h/.claude/projects/-h-work/43.jsonl', '/h/.claude/projects/-h-work/44.jsonl', '/h/.claude/projects/-h-work/45.jsonl',
+    '/h/.claude/projects/-h-work/46.jsonl', '/h/.claude/projects/-h-work/47.jsonl', '/h/.claude/projects/-h-work/48.jsonl', '/h/.claude/projects/-h-work/49.jsonl', '/h/.claude/projects/-h-work/50.jsonl',
+    '/h/.claude/projects/-h-work/51.jsonl', '/h/.claude/projects/-h-work/52.jsonl', '/h/.claude/projects/-h-work/53.jsonl', '/h/.claude/projects/-h-work/54.jsonl', '/h/.claude/projects/-h-work/55.jsonl',
+    '/h/.claude/projects/-h-work/56.jsonl', '/h/.claude/projects/-h-work/57.jsonl', '/h/.claude/projects/-h-work/58.jsonl', '/h/.claude/projects/-h-work/59.jsonl', '/h/.claude/projects/-h-work/60.jsonl',
+    '/h/.claude/projects/-h-work/61.jsonl', '/h/.claude/projects/-h-work/62.jsonl', '/h/.claude/projects/-h-work/63.jsonl', '/h/.claude/projects/-h-work/64.jsonl', '/h/.claude/projects/-h-work/65.jsonl',
+  ] }] },
+  { All = [
+    { Read = '''
+{"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"early","timestamp":"2026-11-29T09:00:00.000Z","message":{"role":"user","content":"Start."}}
+''' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+  ] },
+  { All = [{ Committed = 1 }] },
+  { All = [{ Read = '''
+{"type":"user","uuid":"o9","parentUuid":"p0","sessionId":"late","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"Go on."}}
+''' }] },
+  { All = [{ Committed = 1 }] },
+  { All = [
+    { Rows = [['m1', 'late', 'claude-opus-5-5', 1, 0, 0, 2, '/h/work', 'o9', 'owner', 1000]] },
+    { Rows = [] },
+    { Rows = [] },
+  ] },
 ]
 
