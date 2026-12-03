@@ -1,0 +1,25 @@
+[package]
+name = "process-ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port.owns]
+programs = ["pgrep", "kill"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
+grammar = { path = "../grammar" }
+machine = { path = "../machine" }
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true

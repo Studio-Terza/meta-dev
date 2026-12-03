@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use dispatch_ports::{Call, Complained, Printed, Ran};
+use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
@@ -500,7 +500,7 @@ impl Request for Spawn {
     fn asked(&self, _: Wall) -> Asked {
         let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
         let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), Timeout::new(u32::MAX));
-        Asked::Ran(vec![call.inherited()])
+        Asked::Ran(vec![call.printing(Output::Inherited)])
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Spawned {

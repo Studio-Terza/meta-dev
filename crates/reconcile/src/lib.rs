@@ -1,9 +1,12 @@
+mod work;
+
 use std::num::NonZeroU32;
 
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Wrapping};
+pub use work::{Session, Tending};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {

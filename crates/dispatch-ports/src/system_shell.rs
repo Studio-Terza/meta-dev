@@ -24,6 +24,12 @@ struct Running {
     complaining: Option<JoinHandle<io::Result<String>>>,
 }
 
+#[derive(Debug)]
+enum Launched {
+    Running(Running),
+    Detached(Ran),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Waited {
     Exited(ExitStatus),
@@ -59,17 +65,39 @@ impl SystemShell {
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const CURRENT: &'static str = "PWD";
 
-    fn started(call: &Call) -> Result<Running, DispatchFailure> {
-        let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
-        let [stdout, stderr] = match call.output() {
-            Output::Captured => [Stdio::piped(), Stdio::piped()],
-            Output::Inherited => [Stdio::inherit(), Stdio::inherit()],
-        };
-        let mut child = Command::new(call.program())
+    fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
+        match call.output() {
+            Output::Captured => SystemShell::started(call, [Stdio::piped(), Stdio::piped()]).map(Launched::Running),
+            Output::Inherited => {
+                SystemShell::started(call, [Stdio::inherit(), Stdio::inherit()]).map(Launched::Running)
+            }
+            Output::Detached => SystemShell::detached(call).map(Launched::Detached),
+        }
+    }
+
+    fn command(call: &Call) -> Command {
+        let mut command = Command::new(call.program());
+        command
             .args(call.arguments())
             .current_dir(call.directory())
             .env(SystemShell::CURRENT, call.directory().as_os_str())
-            .process_group(0)
+            .process_group(0);
+        command
+    }
+
+    fn detached(call: &Call) -> Result<Ran, DispatchFailure> {
+        let child = SystemShell::command(call)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(DispatchFailure::Spawn)?;
+        Ok(Ran::Succeeded(Printed::new(child.id().to_string())))
+    }
+
+    fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
+        let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
+        let mut child = SystemShell::command(call)
             .stdin(input)
             .stdout(stdout)
             .stderr(stderr)
@@ -95,11 +123,18 @@ impl SystemShell {
         })
     }
 
-    fn awaited(running: Vec<Result<Running, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
-        running.into_iter().map(|started| started.and_then(SystemShell::finished)).collect()
+    fn awaited(launched: Vec<Result<Launched, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
+        launched.into_iter().map(|started| started.and_then(SystemShell::finished)).collect()
     }
 
-    fn finished(mut running: Running) -> Result<Ran, DispatchFailure> {
+    fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
+        match launched {
+            Launched::Running(running) => SystemShell::exited(running),
+            Launched::Detached(ran) => Ok(ran),
+        }
+    }
+
+    fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
         match SystemShell::waited(&mut running.child, running.deadline)? {
             Waited::Exited(status) => {
                 let printed = Printed::new(SystemShell::collected(running.reading)?);
@@ -137,10 +172,10 @@ impl SystemShell {
 
 impl ShellFiller for SystemShell {
     fn ran(&self, _pass: Pass<'_, shell_ops::Ran>, call: &Call) -> Result<Ran, DispatchFailure> {
-        SystemShell::started(call).and_then(SystemShell::finished)
+        SystemShell::launched(call).and_then(SystemShell::finished)
     }
 
     fn fanned(&self, _pass: Pass<'_, shell_ops::Fanned>, calls: &[Call]) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(calls.iter().map(SystemShell::started).collect())
+        SystemShell::awaited(calls.iter().map(SystemShell::launched).collect())
     }
 }

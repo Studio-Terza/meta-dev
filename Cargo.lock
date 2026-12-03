@@ -129,6 +129,7 @@ dependencies = [
  "serde",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
@@ -239,6 +240,7 @@ dependencies = [
  "newtype",
  "pipeline",
  "port-core",
+ "process-ports",
  "proptest",
  "reconcile",
  "serde",
@@ -304,6 +306,7 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
+ "json-ports",
  "newtype",
  "pipeline",
  "port-core",
@@ -830,6 +833,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "process-ports"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "file-ports",
+ "grammar",
+ "machine",
+ "thiserror",
+ "timer-ports",
+]
+
+[[package]]
 name = "proptest"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -920,6 +935,7 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "dispatch-ports",
  "file-ports",
  "gh-ports",
  "git-ports",
@@ -927,6 +943,7 @@ dependencies = [
  "proptest",
  "strum",
  "test-failure",
+ "timer-ports",
 ]
 
 [[package]]

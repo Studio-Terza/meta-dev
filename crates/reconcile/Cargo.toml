@@ -11,11 +11,13 @@ doctest = false
 bench = false
 
 [dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 gh-ports = { path = "../gh-ports" }
 git-ports = { path = "../git-ports" }
 newtype = { path = "../newtype" }
 strum.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 proptest.workspace = true

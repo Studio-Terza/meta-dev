@@ -1,15 +1,18 @@
 use std::num::{NonZeroU32, NonZeroU64};
 use std::process::ExitCode;
+use std::time::Duration;
 
+use dispatch_ports::Pid;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::test_runner::{Config, RngSeed};
-use reconcile::{Action, Attempt, Cause, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Action, Attempt, Cause, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run, Session, Tending};
 use strum::VariantArray;
 use test_failure::{Failed, Passed};
+use timer_ports::Elapsed;
 
 #[derive(VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Lane {
@@ -427,5 +430,29 @@ fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_an
     Passed::equal(
         &[observed.reconciled(), stale.reconciled(), unversioned.reconciled(), unseen.reconciled()],
         &[Vec::new(), vec![Action::Install(fixtures.main)], vec![Action::Install(fixtures.main)], Vec::new()],
+    )
+}
+
+#[test]
+fn a_work_session_quiet_for_twenty_minutes_is_resumed_or_if_its_process_lives_with_no_check_running_replaced()
+-> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let pid = Pid::new(NonZeroU32::MIN);
+    let minutes = |count: u64| Elapsed::from(Duration::from_mins(count));
+    let runs = |status| fixtures.observed(&[], &[Ran::first(Head::New, Workflow::Ci, status)]).runs;
+    let [checking, settled] = [Status::Active, Status::Passed].map(runs);
+    let tended = [Vec::new(), vec![pid]].map(|running| {
+        [minutes(19), minutes(20)].map(|quiet| {
+            let session = Session { running: running.clone(), quiet };
+            [&checking, &settled].map(|seen| session.tended(seen.iter().map(|run| run.status)))
+        })
+    });
+    let working = || [Tending::Working, Tending::Working];
+    Passed::equal(
+        &tended,
+        &[
+            [working(), [Tending::Resume, Tending::Resume]],
+            [working(), [Tending::Working, Tending::Replace(vec![pid])]],
+        ],
     )
 }

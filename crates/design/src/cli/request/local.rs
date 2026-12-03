@@ -11,6 +11,13 @@ pub struct Local {
     pub checkout: Option<Given>,
     pub queue: Option<Given>,
     pub specs: Option<Given>,
+    pub work: Option<Session>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Session {
+    pub transcript: Given,
+    pub brief: Given,
 }
 
 impl Local {

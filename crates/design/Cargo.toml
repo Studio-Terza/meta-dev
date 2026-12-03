@@ -31,6 +31,7 @@ newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 proptest.workspace = true
+process-ports = { path = "../process-ports" }
 reconcile = { path = "../reconcile" }
 serde.workspace = true
 store-ports = { path = "../store-ports" }

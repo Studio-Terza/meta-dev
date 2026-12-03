@@ -1,5 +1,6 @@
 mod installing;
 mod state;
+mod tending;
 
 use std::convert::Infallible;
 

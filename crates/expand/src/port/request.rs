@@ -14,15 +14,24 @@ struct Requested {
     program: Option<Expr>,
     words: Vec<Expr>,
     fed: Option<Expr>,
+    lifetime: Lifetime,
     timeout: Option<Expr>,
     answer: Option<Answering>,
     reading: Reading,
+}
+
+#[derive(Clone, Copy, Default)]
+enum Lifetime {
+    #[default]
+    Awaited,
+    Detached,
 }
 
 struct Spoken<'input> {
     program: &'input Expr,
     words: &'input [Expr],
     fed: Option<&'input Expr>,
+    lifetime: Lifetime,
     timeout: Option<&'input Expr>,
 }
 
@@ -51,6 +60,7 @@ impl Request {
     const PROGRAM: &'static str = "program";
     const WORDS: &'static str = "words";
     const FED: &'static str = "fed";
+    const DETACHED: &'static str = "detached";
     const TIMEOUT: &'static str = "timeout";
     const ANSWER: &'static str = "answer";
     const FAILED: &'static str = "failed";
@@ -61,11 +71,12 @@ impl Request {
     const UNPROGRAMMED: &'static str = "a request names its program: #[request(program = ...)]";
     const UNANSWERED: &'static str = "a request names its answer: #[request(answer = ran | json(Type) | heard(Type))]";
     const UNWORDED: &'static str = "a request spells its words: #[request(words(...))], on the type or on each variant";
-    const UNTIMED: &'static str =
-        "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on each variant";
+    const UNTIMED: &'static str = "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on \
+                                   each variant, unless it is detached";
+    const OVERFED: &'static str = "a detached request starts with nothing on standard input: drop fed or detached";
     const UNPLACED: &'static str = "a request runs in its `directory` field";
     const UNNAMED: &'static str = "a request's fields are named";
-    const UNKNOWN: &'static str = "a request setting is program, words, fed, timeout, answer or failed";
+    const UNKNOWN: &'static str = "a request setting is program, words, fed, detached, timeout, answer or failed";
 
     fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
         attributes
@@ -85,15 +96,24 @@ impl Request {
     }
 
     fn spoken(spoken: &Spoken<'_>, fields: &Fields, shape: &TokenStream) -> syn::Result<TokenStream> {
-        let Spoken { program, words, fed, timeout: timed } = spoken;
+        let Spoken { program, words, fed, lifetime, timeout: timed } = spoken;
         words.first().ok_or_else(|| Error::new_spanned(program, Request::UNWORDED))?;
-        let timeout = timed.ok_or_else(|| Error::new_spanned(program, Request::UNTIMED))?;
+        let timeout = match (timed, lifetime) {
+            (Some(seconds), _) => quote!(#seconds),
+            (None, Lifetime::Detached) => quote!(0),
+            (None, Lifetime::Awaited) => return Err(Error::new_spanned(program, Request::UNTIMED)),
+        };
         let named = Request::named(fields)?;
         named
             .iter()
             .find(|name| **name == Request::DIRECTORY)
             .ok_or_else(|| Error::new_spanned(fields, Request::UNPLACED))?;
-        let feeding = fed.map(|said| quote!(.fed(::std::string::ToString::to_string(&(#said)))));
+        let feeding = match (fed, lifetime) {
+            (Some(said), Lifetime::Awaited) => quote!(.fed(::std::string::ToString::to_string(&(#said)))),
+            (None, Lifetime::Detached) => quote!(.printing(::dispatch_ports::Output::Detached)),
+            (None, Lifetime::Awaited) => TokenStream::new(),
+            (Some(said), Lifetime::Detached) => return Err(Error::new_spanned(said, Request::OVERFED)),
+        };
         Ok(quote! {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
@@ -145,12 +165,22 @@ impl Answering {
     }
 }
 
+impl Lifetime {
+    fn joined(self, other: Lifetime) -> Lifetime {
+        match (self, other) {
+            (Lifetime::Detached, _) | (_, Lifetime::Detached) => Lifetime::Detached,
+            (Lifetime::Awaited, Lifetime::Awaited) => Lifetime::Awaited,
+        }
+    }
+}
+
 impl Requested {
     fn joined(self, later: Requested) -> Requested {
         Requested {
             program: later.program.or(self.program),
             words: if later.words.is_empty() { self.words } else { later.words },
             fed: later.fed.or(self.fed),
+            lifetime: later.lifetime.joined(self.lifetime),
             timeout: later.timeout.or(self.timeout),
             answer: later.answer.or(self.answer),
             reading: match (self.reading, later.reading) {
@@ -178,6 +208,8 @@ impl Parse for Asking {
         } else if spelled == Request::FED {
             input.parse::<Token![=]>()?;
             Ok(Requested { fed: Some(input.parse()?), ..Requested::default() })
+        } else if spelled == Request::DETACHED {
+            Ok(Requested { lifetime: Lifetime::Detached, ..Requested::default() })
         } else if spelled == Request::TIMEOUT {
             input.parse::<Token![=]>()?;
             Ok(Requested { timeout: Some(input.parse()?), ..Requested::default() })
@@ -233,6 +265,7 @@ impl Expansion for Input<Request> {
                     program,
                     words: &requested.words,
                     fed: requested.fed.as_ref(),
+                    lifetime: requested.lifetime,
                     timeout: requested.timeout.as_ref(),
                 };
                 vec![Request::spoken(&spoken, &shape.fields, &quote!(Self))?]
@@ -246,6 +279,7 @@ impl Expansion for Input<Request> {
                         program,
                         words: &own.words,
                         fed: own.fed.as_ref().or(requested.fed.as_ref()),
+                        lifetime: own.lifetime.joined(requested.lifetime),
                         timeout: own.timeout.as_ref().or(requested.timeout.as_ref()),
                     };
                     let ident = &variant.ident;
