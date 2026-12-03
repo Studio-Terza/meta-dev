@@ -26,6 +26,7 @@ pub enum Asked {
     Read(File),
     ReadFrom(File, Size),
     Tailed(File, Size),
+    Aged(File),
     Statted(File),
     Listed(File),
     Made(File),
@@ -45,6 +46,7 @@ pub enum Answered {
     Waited(Elapsed),
     Filed(Result<Bytes, Refusal>),
     Tailed(Result<Tailed, Refusal>),
+    Aged(Result<Aged, Refusal>),
     Kind(Kind),
     Listed(Result<Vec<File>, Refusal>),
     Rows(Result<Vec<Vec<Value>>, Refusal>),
@@ -111,6 +113,7 @@ enum Recorded {
     Unwritable(Recording),
     Missing,
     Tailed { text: Recording, born: Minutes, touched: Minutes },
+    Aged { born: Minutes, touched: Minutes },
     Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
@@ -144,6 +147,9 @@ pub struct ReadFrom(pub File, pub Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tail(pub File, pub Size);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Age(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stat(pub File);
@@ -196,6 +202,7 @@ impl Answered {
             Answered::All(each) => Elapsed::total(each.iter().map(Answered::took)),
             Answered::Filed(_)
             | Answered::Tailed(_)
+            | Answered::Aged(_)
             | Answered::Kind(_)
             | Answered::Listed(_)
             | Answered::Rows(_)
@@ -241,6 +248,11 @@ impl Aged {
         Aged { born, touched }
     }
 
+    fn recorded(born: Minutes, touched: Minutes) -> Aged {
+        let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
+        Aged::new(aged(born), aged(touched))
+    }
+
     #[must_use]
     pub fn since(self, stamp: Stamp) -> Elapsed {
         match stamp {
@@ -277,6 +289,7 @@ impl Asked {
             | Asked::Read(_)
             | Asked::ReadFrom(..)
             | Asked::Tailed(..)
+            | Asked::Aged(_)
             | Asked::Statted(_)
             | Asked::Listed(_)
             | Asked::Made(_)
@@ -403,6 +416,19 @@ impl Request for Tail {
     }
 }
 
+impl Request for Age {
+    type Answer = Result<Aged, Refusal>;
+
+    fn asked(&self, _: Wall) -> Asked {
+        Asked::Aged(self.0.clone())
+    }
+
+    fn heard(&self, answered: &Answered, _: Wall) -> Result<Aged, Refusal> {
+        let Answered::Aged(aged) = answered else { return Err(answered.refused()) };
+        aged.clone()
+    }
+}
+
 impl Request for Stat {
     type Answer = Kind;
 
@@ -523,10 +549,10 @@ impl From<Recorded> for Answered {
             Recorded::Written => Answered::Filed(Ok(Bytes::default())),
             Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
             Recorded::Tailed { text, born, touched } => {
-                let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
                 let bytes = Bytes::new(text.0.into_bytes());
-                Answered::Tailed(Ok(Tailed { bytes, aged: Aged::new(aged(born), aged(touched)) }))
+                Answered::Tailed(Ok(Tailed { bytes, aged: Aged::recorded(born, touched) }))
             }
+            Recorded::Aged { born, touched } => Answered::Aged(Ok(Aged::recorded(born, touched))),
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
             Recorded::Listed(paths) => {
                 Answered::Listed(Ok(paths.into_iter().map(|path| File(Location::from(path.0))).collect()))

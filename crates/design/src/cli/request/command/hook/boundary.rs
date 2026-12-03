@@ -13,8 +13,8 @@ use id_ports::{Uid, Unidentified, UserId};
 use invariants::Ignoring;
 use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{
-    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
-    Tail, Tailed, Tape, Write, Written, steps,
+    Age, Aged, Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read,
+    Refusal, Stat, Tail, Tailed, Tape, Write, Written, steps,
 };
 use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
 use toml_ports::Toml;
@@ -101,7 +101,7 @@ enum Ingested<'ground> {
 
 #[derive(Next, Debug)]
 enum Gathered<'ground> {
-    Tailing(Boxed<Tailing<'ground>>),
+    Aging(Boxed<Aging<'ground>>),
     Ended(Ended<Result<Reply<'static>, Failure>>),
 }
 
@@ -412,16 +412,35 @@ impl<'ground> Measuring<'ground> {
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.clone().or(last);
                 let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
-                Gathered::Tailing(Boxed::new(Tailing {
-                    tails: outputs.iter().flatten().map(Output::tail).collect(),
-                    overruns: Fetch(Overruns),
-                    scratch: Make(ground.kept(Kept::Agents).file()),
+                Gathered::Aging(Boxed::new(Aging {
+                    ages: outputs.iter().flatten().map(Output::age).collect(),
                     outputs,
                     stopped: Stopped::from(ended),
                     stop,
                 }))
             }
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
+        }
+    }
+
+    #[asks(ages: Vec<Age>)]
+    fn aging(
+        outputs: Option<Vec<Output>>,
+        stopped: Stopped,
+        stop: Stop<'ground>,
+        aged: Vec<Result<Aged, Refusal>>,
+    ) -> Tailing<'ground> {
+        let fresh = outputs.map(|listed| {
+            let kept = listed.into_iter().zip(aged).filter_map(|(output, age)| Task::fresh(age).map(|_fresh| output));
+            kept.collect::<Vec<_>>()
+        });
+        Tailing {
+            tails: fresh.iter().flatten().map(Output::tail).collect(),
+            overruns: Fetch(Overruns),
+            scratch: Make(stop.ground.kept(Kept::Agents).file()),
+            outputs: fresh,
+            stopped,
+            stop,
         }
     }
 

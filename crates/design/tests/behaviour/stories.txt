@@ -215,6 +215,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age tmp/-h-work/s/tasks/b1.output
 tail tmp/-h-work/s/tasks/b1.output last 256
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -244,6 +245,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age tmp/-h-work/s/tasks/b2.output
 tail tmp/-h-work/s/tasks/b2.output last 256
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -273,6 +275,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age tmp/-h-work/s/tasks/b8klq98et.output
 tail tmp/-h-work/s/tasks/b8klq98et.output last 256
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -303,6 +306,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age tmp/-h-work/s/tasks/bsilent.output
 tail tmp/-h-work/s/tasks/bsilent.output last 256
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -333,6 +337,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age .claude/projects/-h-work/s/subagents/agent-busy.jsonl
 tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last 1048576
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -362,6 +367,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl
 tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl last 1048576
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -392,6 +398,9 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age tmp/-h-work/s/tasks/b1.output
+age tmp/-h-work/s/tasks/b3.output
+age .claude/projects/-h-work/s/subagents/agent-done.jsonl
 tail tmp/-h-work/s/tasks/b1.output last 256
 tail tmp/-h-work/s/tasks/b3.output last 256
 tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last 1048576
@@ -429,6 +438,9 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl
+age .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl
+age .claude/projects/-h-work/s/subagents/agent-hung.jsonl
 tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576
@@ -457,6 +469,9 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl
+age .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl
+age .claude/projects/-h-work/s/subagents/agent-hung.jsonl
 tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576
@@ -492,10 +507,15 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
+age .claude/projects/-h-work/s/subagents/agent-blocked.jsonl
+age .claude/projects/-h-work/s/subagents/agent-checked.jsonl
+age .claude/projects/-h-work/s/subagents/agent-erred.jsonl
+age .claude/projects/-h-work/s/subagents/agent-gone.jsonl
+age .claude/projects/-h-work/s/subagents/agent-let.jsonl
+age .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl
 tail .claude/projects/-h-work/s/subagents/agent-blocked.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-checked.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-erred.jsonl last 1048576
-tail .claude/projects/-h-work/s/subagents/agent-gone.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-let.jsonl last 1048576
 tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last 1048576
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
