@@ -1,12 +1,13 @@
 name: seed
 
-# Builds on main, from a clean target/, exactly what ci's clippy and test jobs
-# build, and saves it under their keys. Pull requests only restore, so every PR
-# starts from main's lean state and stale artifacts never accumulate.
+# Builds on main, from a clean target/, the whole workspace that ci's clippy and
+# test jobs build for a pull request's cone, runs every test, and saves the
+# target, workspace crates included, under their keys, ending in main's sha.
+# Pull requests only restore, then stamp every source older than this build
+# except the files changed since that sha, so cargo rebuilds only what a pull
+# request changed and stale artifacts never accumulate.
 # It times and judges nothing: a failure here is fix-forward, never a gate.
-# The env block must match ci.yml's, because the target key hashes it. The key
-# leaves out CARGO_INCREMENTAL: it changes only workspace crates, which are
-# cleaned before the save, so the cached third-party artifacts are the same.
+# The env block must match ci.yml's, because the target key hashes it.
 
 on:
   push:
@@ -40,9 +41,6 @@ jobs:
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: keep third-party artifacts only, since a fresh checkout rebuilds every workspace crate
-        if: always()
-        run: cargo clean --locked --workspace
       - uses: actions/cache/save@v4
         if: always()
         with:
@@ -63,10 +61,8 @@ jobs:
           echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
-      - run: cargo test --locked --workspace --no-run
-      - name: keep third-party artifacts only, since a fresh checkout rebuilds every workspace crate
-        if: always()
-        run: cargo clean --locked --workspace
+      - name: main still runs everything, every crate's tests whatever a pull request's cone held
+        run: cargo test --locked --workspace
       - uses: actions/cache/save@v4
         if: always()
         with:
