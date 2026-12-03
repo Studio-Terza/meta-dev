@@ -26,11 +26,44 @@ thiserror = "2.0.18"
 toml = "1.1.8"
 
 [profile.dev]
-debug = false
-strip = "none"
-
-[profile.dev.package."*"]
 debug = "line-tables-only"
+
+[profile.dev.package]
+cargo-ports.debug = false
+ci.debug = false
+claude-ports.debug = false
+console-ports.debug = false
+derive.debug = false
+design.debug = false
+design-messages.debug = false
+design-ports.debug = false
+digest-ports.debug = false
+dispatch-ports.debug = false
+expand.debug = false
+file-ports.debug = false
+fuzz.debug = false
+gh-ports.debug = false
+git-ports.debug = false
+github-ports.debug = false
+golden-recorder.debug = false
+grammar.debug = false
+id-ports.debug = false
+invariants.debug = false
+json-ports.debug = false
+lint.debug = false
+machine.debug = false
+newtype.debug = false
+pipeline.debug = false
+port-core.debug = false
+reconcile.debug = false
+sqlite-ports.debug = false
+store-ports.debug = false
+syntax.debug = false
+test-failure.debug = false
+timer-ports.debug = false
+toml-ports.debug = false
+transcript-ports.debug = false
+variant-ports.debug = false
 
 [profile.release]
 lto = "thin"
