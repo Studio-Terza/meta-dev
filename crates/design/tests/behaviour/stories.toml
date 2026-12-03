@@ -657,6 +657,109 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'the scheduler takes the lane after the last merged pull, not the last open one'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 2 }] },
+  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = { project = "lanes", detail = 2, landed = [] }
+
+[[item]]
+spec = { project = "lanes", detail = 3, landed = [] }
+''' }] },
+  { Succeeded = '[{"number":50,"state":"MERGED","title":"Core work","headRefName":"lanes/core","body":"spec: lanes#D1"},{"number":51,"state":"OPEN","title":"Thesis work","headRefName":"lanes/thesis","body":"spec: lanes#D3 (part)"}]' },
+  { All = [{ Read = '''
+project = "lanes"
+about = "Lanes"
+
+[[detail]]
+id = 1
+title = "Landed core"
+status = "done"
+feature = { tier = "core", text = "Landed." }
+
+[[detail]]
+id = 2
+title = "Open core"
+status = "open"
+feature = { tier = "core", text = "Next core." }
+
+[[detail]]
+id = 3
+title = "Open thesis"
+status = "open"
+thesis = { flaw = "Unshaped.", evidence = [], refactor = "Shape it.", bars = ["Shaped."] }
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
+name = 'the scheduler holds a detail until each detail it comes after is finished'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 2 }] },
+  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { All = ['Written', { Read = '''
+[[item]]
+spec = { project = "lanes", detail = 3, landed = [] }
+
+[[item]]
+spec = { project = "lanes", detail = 5, landed = [] }
+''' }] },
+  { Succeeded = '[{"number":50,"state":"MERGED","title":"Thesis work","headRefName":"lanes/thesis","body":"spec: lanes#D3 (part)"}]' },
+  { All = [{ Read = '''
+project = "lanes"
+about = "Lanes"
+
+[[detail]]
+id = 1
+title = "Landed core"
+status = "done"
+feature = { tier = "core", text = "Landed." }
+
+[[detail]]
+id = 3
+title = "Open thesis"
+status = "open"
+thesis = { flaw = "Unshaped.", evidence = [], refactor = "Shape it.", bars = ["Shaped."] }
+
+[[detail]]
+id = 5
+title = "Core after the thesis"
+status = "open"
+after = [3]
+feature = { tier = "core", text = "Waits on the thesis." }
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story]]
 name = 'a stalled stop drains the queue in code and shows only what stays open'
 
 [[story.step]]

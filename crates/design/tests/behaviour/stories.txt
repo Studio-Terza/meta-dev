@@ -853,6 +853,52 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
+## the scheduler takes the lane after the last merged pull, not the last open one
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lanes\",\"detail\":2,\"landed\":[]},\"title\":\"Open core\"}\n{\"spec\":{\"project\":\"lanes\",\"detail\":3,\"landed\":[]},\"title\":\"Open thesis\"}\n{\"next\":{\"project\":\"lanes\",\"detail\":3},\"title\":\"Open thesis\"}\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+lock placed/queue.toml
+read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/lanes.toml
+unlock placed/queue.toml
+
+## the scheduler holds a detail until each detail it comes after is finished
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lanes\",\"detail\":3,\"landed\":[]},\"title\":\"Open thesis\"}\n{\"spec\":{\"project\":\"lanes\",\"detail\":5,\"landed\":[]},\"title\":\"Core after the thesis\"}\n{\"next\":{\"project\":\"lanes\",\"detail\":3},\"title\":\"Open thesis\"}\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+lock placed/queue.toml
+read placed/queue.toml
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
+read placed/specs/lanes.toml
+unlock placed/queue.toml
+
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":3,\"landed\":[]},\"title\":\"Hook rules only when missed\"}\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":4,\"landed\":[]},\"title\":\"Rules are triggers\"}\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":5,\"landed\":[]},\"title\":\"One reader per file\"}\n{\"pull\":43,\"title\":\"Lint additions\"}\n{\"pull\":99,\"title\":null}\n{\"escalation\":{\"at\":{\"pull\":43},\"cause\":{\"blocker\":{\"question\":{\"project\":\"tools-retirement\",\"detail\":3}}},\"from\":\"agent\"},\"title\":\"Lint additions\"}\n{\"escalation\":{\"at\":{\"branch\":\"design/queue\"},\"cause\":\"blocked\",\"from\":\"agent\"},\"title\":null}\n{\"worktree\":{\"path\":\"placed\",\"held\":\"unpushed\",\"merged\":41},\"title\":\"D3 The queue drains itself\"}\n{\"ruling\":{\"asked\":\"4c371128\"},\"said\":\"what clears the queue?\"}\n{\"next\":{\"project\":\"tools-retirement\",\"detail\":3},\"title\":\"Hook rules only when missed\"}\n"}
