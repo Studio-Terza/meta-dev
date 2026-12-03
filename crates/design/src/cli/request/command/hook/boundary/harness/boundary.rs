@@ -3,7 +3,7 @@ use file_ports::{Bytes, Naming, Size, Stamp};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
-use machine::{Age, Aged, Refusal, Tail};
+use machine::{Aged, Tail};
 use newtype::Wrapping;
 use pipeline::Measure;
 use std::collections::BTreeSet;
@@ -146,11 +146,7 @@ impl Output {
     }
 
     pub fn tail(&self) -> Tail {
-        Tail(self.path.file(), self.runner.tail())
-    }
-
-    pub fn age(&self) -> Age {
-        Age(self.path.file())
+        Tail(self.path.file(), self.runner.tail(), Task::GONE)
     }
 }
 
@@ -169,10 +165,6 @@ impl Task {
     const GONE: Timeout = Timeout::new(60 * 60);
     const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
-
-    pub fn fresh(aged: Result<Aged, Refusal>) -> Option<Aged> {
-        aged.ignoring(Ignored::Untasked).filter(|age| age.since(Stamp::Touched) < Elapsed::from(Task::GONE))
-    }
 
     pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
         let whole: Vec<u8> =

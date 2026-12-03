@@ -99,8 +99,9 @@ impl Home {
             Asked::Said(line) => format!("say {line}\n"),
             Asked::Read(file) => format!("read {}\n", rooted(file)),
             Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.into_inner()),
-            Asked::Tailed(file, length) => format!("tail {} last {}\n", rooted(file), length.into_inner()),
-            Asked::Aged(file) => format!("age {}\n", rooted(file)),
+            Asked::Tailed(file, length, bound) => {
+                format!("tail {} last {} within {}\n", rooted(file), length.into_inner(), bound.into_inner())
+            }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
             Asked::Listed(file) => format!("list {}\n", rooted(file)),
             Asked::Made(file) => format!("make {}\n", rooted(file)),
