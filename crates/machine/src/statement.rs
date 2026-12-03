@@ -1,5 +1,3 @@
-use std::fmt;
-
 use newtype::{Deserialize, Newtype};
 use port_core::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
@@ -111,12 +109,5 @@ impl From<Cell> for Value {
             Cell::Integer(integer) => Value::Integer(integer.0),
             Cell::Text(text) => Value::Text(text.0),
         }
-    }
-}
-
-impl fmt::Display for Statement {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let spoken: String = self.sql.0.chars().map(|letter| if letter == '\n' { ' ' } else { letter }).collect();
-        write!(formatter, "{spoken}{:?}", self.arguments)
     }
 }

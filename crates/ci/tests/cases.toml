@@ -7,14 +7,14 @@
 arguments = ["timed", "limits.toml", "lint", "true"]
 heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
 code = 0
-out = "::notice::lint: within warn 1 s and block 1 s, took 0."
+out = "::notice::lint: within warn 1 s and block 1 s, took 0 s"
 
 # A program whose own arguments fill the place of --since and its mark still runs as given.
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "sh", "-c", "true"]
 heard = [{ Read = "[pr]\nwarn = 1\nblock = 1\n[lint]\nwithin = \"pr\"\nwarn = 1\nblock = 1\n" }, { Succeeded = "" }]
 code = 0
-out = "::notice::lint: within warn 1 s and block 1 s, took 0."
+out = "::notice::lint: within warn 1 s and block 1 s, took 0 s"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
@@ -141,7 +141,7 @@ heard = [
 ]
 code = 0
 out = """
-::notice::mutants: tests changed in [], reaching the mutants of []
+::notice::{"tested":[],"reaching":[]}
 ::notice::mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
@@ -159,7 +159,7 @@ heard = [
 ]
 code = 0
 out = """
-::notice::mutants: tests changed in [k], reaching the mutants of []
+::notice::{"tested":["k"],"reaching":[]}
 ::notice::mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
@@ -177,7 +177,7 @@ heard = [
 ]
 code = 0
 out = """
-::notice::mutants: tests changed in [k], reaching the mutants of [k/t]
+::notice::{"tested":["k"],"reaching":[{"package":"k","binary":"t"}]}
 ::notice::mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n" }
@@ -195,7 +195,7 @@ heard = [
 ]
 code = 0
 out = """
-::notice::mutants: tests changed in [j], reaching the mutants of [j/other]
+::notice::{"tested":["j"],"reaching":[{"package":"j","binary":"other"}]}
 ::notice::mutants: 1 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\n" }
@@ -232,7 +232,7 @@ arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.js
 heard = [{ Read = "" }, { Read = "" }, { Read = "" }, { Read = "" }, "Written", "Written"]
 code = 0
 out = """
-::notice::mutants: tests changed in [], reaching the mutants of []
+::notice::{"tested":[],"reaching":[]}
 ::notice::mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "" }
@@ -286,6 +286,39 @@ out = """
 """
 appended = { "output" = "shards=[0,1,2]\n" }
 
+# A golden difference belongs to the binary that reports it: a test that failed in the binary before
+# is not golden because a later binary's golden test differed.
+[[case]]
+arguments = ["kill-matrix", "report.json", "."]
+heard = [
+  { Read = '''
+{
+  "outcomes": [
+    { "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log", "diff_path": null },
+    { "scenario": { "Mutant": { "name": "a.rs:1:1: m1", "package": "ci" } }, "summary": "CaughtMutant", "log_path": "m1.log" }
+  ],
+  "total_mutants": 1
+}
+''' },
+  { Read = '''
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+test every_case_as_recorded ... ok
+     Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+test a_lint_pins ... ok
+''' },
+  { Read = '''
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+test every_case_as_recorded ... FAILED
+---- every_case_as_recorded stdout ----
+     Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+Error: golden-differs
+test a_lint_pins ... FAILED
+''' },
+  "Written",
+]
+code = 0
+out = '{"caught":1,"unattributed":0,"missed":0,"unviable":0,"tests":2,"golden":0,'
+
 # The kill matrix reads each shard's outcomes, then each outcome's log, then writes its report: m1 is
 # caught by the golden test and two twins, so all three are redundant; m2 by a test no golden test
 # notices; m3 times out with no named test failing, m4 is missed and m5 is unviable. A test that fails
@@ -312,7 +345,7 @@ test orphan ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 
 running 1 test
-test every_case_as_its_golden_says ... ok
+test every_case_as_recorded ... ok
 
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 
@@ -324,7 +357,14 @@ test never_kills ... ignored
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_as_recorded ... FAILED
+
+failures:
+
+---- every_case_as_recorded stdout ----
+Error: golden-differs
+tests/cases.txt differs from what was shown
+
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -334,7 +374,10 @@ test never_kills ... ok
 ''' },
   { Read = '''
 test orphan ... FAILED
+     Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
+---- other_case stdout ----
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
+Error: golden-differs
 test a_lint_pins ... FAILED
 test twin_one ... ok
 ''' },
@@ -357,7 +400,14 @@ test never_kills ... ok
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_as_recorded ... FAILED
+
+failures:
+
+---- every_case_as_recorded stdout ----
+Error: golden-differs
+tests/cases.txt differs from what was shown
+
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -368,7 +418,7 @@ test never_kills ... ok
   "Written",
 ]
 code = 0
-out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 5 tests, 1 golden: 1 tautological, 3 in 1 redundant groups, 1 pinning\n"
+out = '{"caught":3,"unattributed":1,"missed":1,"unviable":1,"tests":5,"golden":1,"tautological":1,"redundant":3,"groups":1,"pinning":1}'
 [case.written]
 "report.json" = '''
 {
@@ -384,7 +434,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
     {
       "package": "ci",
       "binary": "behaviour",
-      "name": "every_case_as_its_golden_says"
+      "name": "every_case_as_recorded"
     }
   ],
   "tautological": [
@@ -399,7 +449,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
       {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_as_recorded"
       },
       {
         "package": "lint",
@@ -425,7 +475,7 @@ out = "kill matrix: 3 mutants caught, 1 by no named test, 1 missed, 1 unviable; 
       "test": {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_as_recorded"
       },
       "killed": [
         "a.rs:1:1: m1"
@@ -528,13 +578,13 @@ test only_past_an_unviable_mutant ... ok
   "Written",
 ]
 code = 0
-out = "kill matrix: 0 mutants caught, 0 by no named test, 1 missed, 1 unviable; 3 tests, 0 golden: 3 tautological, 0 in 0 redundant groups, 0 pinning\n"
+out = '{"caught":0,"unattributed":0,"missed":1,"unviable":1,"tests":3,"golden":0,"tautological":3,"redundant":0,"groups":0,"pinning":0}'
 
 [[case]]
 arguments = ["kill-matrix", "report.json", "."]
 heard = [{ Read = '{ "outcomes": [] }' }, "Written"]
 code = 0
-out = "kill matrix: 0 mutants caught, 0 by no named test, 0 missed, 0 unviable; 0 tests, 0 golden: 0 tautological, 0 in 0 redundant groups, 0 pinning\n"
+out = '{"caught":0,"unattributed":0,"missed":0,"unviable":0,"tests":0,"golden":0,"tautological":0,"redundant":0,"groups":0,"pinning":0}'
 written = { "report.json" = '''
 {
   "caught": 0,
@@ -608,7 +658,7 @@ code = 0
 out = """
 ::notice::compile a: within warn 1 s and block 2 s, took 0.8 s
 ::warning::compile b: above warn 1 s, within block 2 s, took 1.5 s
-::warning::compile c: above warn 1 s, within block none, so it reports only, took 3.0 s
+::warning::compile c: above warn 1 s, within block none, so it reports only, took 3 s
 """
 
 [[case]]
@@ -644,7 +694,7 @@ heard = [
   { Succeeded = "" },
 ]
 code = 1
-out = "::error::test b failed\n::notice::test a: within warn 1 s and block 2 s, took 0.0 s\n::notice::test b: within warn 1 s and block 2 s, took 0.0 s\n"
+out = "::error::test b failed\n::notice::test a: within warn 1 s and block 2 s, took 0 s\n::notice::test b: within warn 1 s and block 2 s, took 0 s\n"
 
 [[case]]
 arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json"]
@@ -655,7 +705,7 @@ heard = [
   { Succeeded = "" },
 ]
 code = 1
-out = "::error::test b: the limits hold no budget for it, took 0.0 s\n"
+out = "::error::test b: the limits hold no budget for it, took 0 s\n"
 
 # A crate's suites add up against its one budget.
 [[case]]
@@ -671,7 +721,7 @@ heard = [
   { SucceededAfter = 2 },
 ]
 code = 0
-out = "::warning::test a: above warn 2 s, within block 4 s, took 3.0 s\n"
+out = "::warning::test a: above warn 2 s, within block 4 s, took 3 s\n"
 
 # Another command with crate-tests' shape is not crate-tests.
 [[case]]

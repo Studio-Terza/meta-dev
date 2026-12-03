@@ -119,8 +119,10 @@ impl BareOutcomes<'_> {
     fn shaped(&self, signature: Signature<'_>) -> Option<OutcomeFact> {
         let name = signature.name();
         match Shape::of(signature.output()) {
-            Shape::Flag => Some(self.bare(name.line(), format_args!("fn {name} -> bool"), BareOutcomes::FIX)),
-            Shape::Unit => Some(self.bare(name.line(), format_args!("fn {name} -> Result<(), _>"), BareOutcomes::FIX)),
+            Shape::Flag => Some(self.bare(name.line(), format_args!("fn {} -> bool", name.text()), BareOutcomes::FIX)),
+            Shape::Unit => {
+                Some(self.bare(name.line(), format_args!("fn {} -> Result<(), _>", name.text()), BareOutcomes::FIX))
+            }
             Shape::Optional(failure) => Some(OutcomeFact::Optional {
                 failure: self.named(failure),
                 function: name.text(),
@@ -223,10 +225,10 @@ impl Hooks for BareOutcomes<'_> {
             _ => None,
         };
         let forged = tested.and(forging).map(|ident| {
-            self.bare(ident.line(), format_args!("ExitCode::{ident} written in a test"), BareOutcomes::FORGED)
+            self.bare(ident.line(), format_args!("ExitCode::{} written in a test", ident.text()), BareOutcomes::FORGED)
         });
         let made = making.map(|ident| {
-            self.bare(ident.line(), format_args!("{ident}(()) builds an Option<()>"), BareOutcomes::WITNESS)
+            self.bare(ident.line(), format_args!("{}(()) builds an Option<()>", ident.text()), BareOutcomes::WITNESS)
         });
         self.facts.extend(forged.into_iter().chain(made));
         Descent::Into

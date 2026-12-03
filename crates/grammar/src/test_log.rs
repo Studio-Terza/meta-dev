@@ -31,6 +31,8 @@ enum Running<'text> {
 pub enum TestLine<'text> {
     Running { package: &'text str, binary: &'text str },
     Ran { name: &'text str, verdict: Verdict },
+    Failing { name: &'text str },
+    Differed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,11 +62,22 @@ impl<'text> Running<'text> {
 impl<'text> Grammar<'text> for TestLine<'text> {
     fn read(line: &'text str) -> Option<TestLine<'text>> {
         let ran = match Whole::tokens(line).unwrap_or_default().as_slice() {
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => Some((*name, Verdict::Passed)),
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => Some((*name, Verdict::Failed)),
+            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => Some(TestLine::ran(name, Verdict::Passed)),
+            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => Some(TestLine::ran(name, Verdict::Failed)),
             [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ignored" | "ignored,"), ..] => {
-                Some((*name, Verdict::Ignored))
+                Some(TestLine::ran(name, Verdict::Ignored))
             }
+            [
+                Ran::Word(TestLine::RULE),
+                Ran::Space,
+                Ran::Word(name),
+                Ran::Space,
+                Ran::Word(TestLine::STDOUT),
+                Ran::Space,
+                Ran::Word(TestLine::RULE),
+            ] => Some(TestLine::Failing { name }),
+            [Ran::Word(TestLine::DIFFERED)]
+            | [Ran::Word(TestLine::ERROR), Ran::Space, Ran::Word(TestLine::DIFFERED)] => Some(TestLine::Differed),
             _ => None,
         };
         let running = || {
@@ -79,6 +92,17 @@ impl<'text> Grammar<'text> for TestLine<'text> {
                 _ => None,
             }
         };
-        ran.map(|(name, verdict)| TestLine::Ran { name, verdict }).or_else(running)
+        ran.or_else(running)
+    }
+}
+
+impl<'text> TestLine<'text> {
+    pub const DIFFERED: &'static str = "golden-differs";
+    const RULE: &'static str = "----";
+    const STDOUT: &'static str = "stdout";
+    const ERROR: &'static str = "Error:";
+
+    fn ran(name: &'text str, verdict: Verdict) -> TestLine<'text> {
+        TestLine::Ran { name, verdict }
     }
 }

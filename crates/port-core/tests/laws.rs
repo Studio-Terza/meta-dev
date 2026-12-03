@@ -198,7 +198,8 @@ impl Scenario {
         }),
         Scenario(Title("a two-word trait"), Seeded(&[]), |port| Said(format!("{:?}", SessionCache::clear(port)))),
         Scenario(Title("names"), Seeded(&[]), |_| {
-            Said(format!("{} {} {}", SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME))
+            let names = [SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME].map(|name| *name.inner());
+            Said(names.join(" "))
         }),
     ];
 
@@ -221,7 +222,7 @@ impl Scenario {
         let snapshot: Snapshot = run.finish();
         let counted: Vec<String> = snapshot
             .iter()
-            .map(|counted: Counted| format!("{} {}", counted.name(), counted.calls().into_inner()))
+            .map(|counted: Counted| format!("{} {}", counted.name().inner(), counted.calls().into_inner()))
             .collect();
         let sessions: Calls = snapshot.calls::<transcripts_ops::Sessions>();
         Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.into_inner(), counted.join(", ")))

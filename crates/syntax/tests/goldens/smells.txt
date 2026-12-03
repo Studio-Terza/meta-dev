@@ -1,26 +1,25 @@
 Violations
 --- out
-test budget: 0 of 61 lines are tests, at most 18% may be
-smell tune src/held.rs Held (owner 5434952e-0000-4000-8000-000000000000, "dyn hides the type"): flagged by no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object
-smell tune src/held.rs  (owner 5434952e-0000-4000-8000-000000000002, "this file is a mess"): flagged by no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object
-smell tune src/plain.rs Missing (owner 5434952e-0000-4000-8000-000000000004, "the missing thing smells"): no item of that name in the file
-smell tune src/gone.rs Gone (owner 5434952e-0000-4000-8000-000000000005, "this module should go"): no longer in the workspace
-smell tune src/kinds.rs LIMIT (owner a434952e-0000-4000-8000-000000000010, "a limit as a number is sus"): no lint flags it
-smell tune src/kinds.rs Choice (owner a434952e-0000-4000-8000-000000000011, "one choice is no choice"): no lint flags it
-smell tune src/kinds.rs chosen (owner a434952e-0000-4000-8000-000000000012, "free fns are banned"): flagged by free functions are not allowed; make them associated functions or methods
-smell tune src/kinds.rs made (owner a434952e-0000-4000-8000-000000000013, "macros hide code"): no lint flags it
-smell tune src/kinds.rs inner (owner a434952e-0000-4000-8000-000000000014, "inline modules sprawl"): no lint flags it
-smell tune src/kinds.rs COUNT (owner a434952e-0000-4000-8000-000000000015, "statics are globals"): no lint flags it
-smell tune src/kinds.rs Alias (owner a434952e-0000-4000-8000-000000000016, "aliases rename types"): flagged by no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data; types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
-smell tune src/kinds.rs Both (owner a434952e-0000-4000-8000-000000000017, "unions are unsafe"): no lint flags it
-smell tune src/kinds.rs SIDES (owner a434952e-0000-4000-8000-000000000018, "trait constants are numbers"): no lint flags it
-smell tune src/kinds.rs Unit (owner a434952e-0000-4000-8000-000000000019, "associated types hide the type"): no lint flags it
-smell tune src/kinds.rs sides (owner a434952e-0000-4000-8000-000000000020, "counting sides is sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
-smell tune src/impls.rs Plainer (owner a434952e-0000-4000-8000-000000000021, "impls on references are sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
-smell tune src/impls.rs Shaped (owner a434952e-0000-4000-8000-000000000022, "the shaped impl is sus"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
-smell tune src/impls.rs SIDES (owner a434952e-0000-4000-8000-000000000023, "four is a magic number"): no lint flags it
-smell tune src/impls.rs Unit (owner a434952e-0000-4000-8000-000000000024, "the unit is a primitive"): flagged by types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors
-smell tune src/lib.rs whole (owner 5434952e-0000-4000-8000-000000000006, "tests duping prod flow"): fixed by #752
+{"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000000","words":"dyn hides the type","path":"src/held.rs","item":"Held","fixed":null},"shown":"src/held.rs","standing":{"flagged":["no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"]}}
+{"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000002","words":"this file is a mess","path":"src/held.rs","item":null,"fixed":null},"shown":"src/held.rs","standing":{"flagged":["no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"]}}
+{"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000004","words":"the missing thing smells","path":"src/plain.rs","item":"Missing","fixed":null},"shown":"src/plain.rs","standing":"unplaced"}
+{"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000005","words":"this module should go","path":"src/gone.rs","item":"Gone","fixed":null},"shown":"src/gone.rs","standing":"gone"}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000010","words":"a limit as a number is sus","path":"src/kinds.rs","item":"LIMIT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000011","words":"one choice is no choice","path":"src/kinds.rs","item":"Choice","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000012","words":"free fns are banned","path":"src/kinds.rs","item":"chosen","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["free functions are not allowed; make them associated functions or methods"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000013","words":"macros hide code","path":"src/kinds.rs","item":"made","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data","types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000019","words":"associated types hide the type","path":"src/kinds.rs","item":"Unit","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000023","words":"four is a magic number","path":"src/impls.rs","item":"SIDES","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000006","words":"tests duping prod flow","path":"src/lib.rs","item":"whole","fixed":752},"shown":"src/lib.rs","standing":{"fixed":752}}
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/kinds.rs:7: fn chosen; make it an associated function or a method

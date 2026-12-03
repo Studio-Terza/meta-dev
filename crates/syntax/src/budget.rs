@@ -1,4 +1,3 @@
-use std::fmt;
 use std::sync::Arc;
 
 use pipeline::{Limit, Verdict};
@@ -41,7 +40,10 @@ impl Fact for Budget {
     fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let placed = packages.first().zip(self.exceeded());
         let found = placed.map(|(package, exceeded)| {
-            Found::at(Budget::LINE, exceeded, Budget::FIX).in_file(TestBudget::HEADLINE, package.manifest())
+            let Budget { lines, test_lines } = exceeded;
+            let said =
+                format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
+            Found::at(Budget::LINE, said, Budget::FIX).in_file(TestBudget::HEADLINE, package.manifest())
         });
         found.into_iter().collect()
     }
@@ -82,17 +84,5 @@ impl<'file> Lint<'file> for TestBudget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
         let shipped = source.gate().only(Gate::Entered).filter(|_entered| source.place() == Place::Shipped);
         Budget { lines, test_lines: shipped.map_or(lines, |_entered| self.test_lines) }
-    }
-}
-
-impl fmt::Display for Budget {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "test budget: {} of {} lines are tests, at most {}% may be",
-            self.test_lines,
-            self.lines,
-            Budget::PERCENT_OF_LINES
-        )
     }
 }

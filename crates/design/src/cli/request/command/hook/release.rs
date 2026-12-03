@@ -1,20 +1,17 @@
 mod boundary;
 mod follow;
 
-use std::fmt;
-
 use console_ports::Shown;
 use file_ports::Text;
 use gh_ports::PullNumber;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
-use newtype::Wrapping;
 
 use super::super::Ground;
 use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Given, Kept, Local, Place, Typed, Unread};
+use crate::cli::request::{Encoded, Given, Kept, Local, Place, Reason, Typed};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
@@ -44,17 +41,17 @@ enum Started {
 #[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply<'static>, Failure>>, by = Released::told)]
 struct Released(PullNumber);
 
-#[derive(Debug)]
+#[derive(newtype::Ours, serde::Serialize, Debug)]
 struct Unsettled {
-    pull: PullNumber,
-    reconciled: Result<Reconciled, Failure>,
+    merged: PullNumber,
+    failed: Option<Reason>,
 }
 
-#[derive(Debug)]
+#[derive(newtype::Ours, serde::Serialize, Debug)]
 struct Misread {
-    typed: Typed,
     path: Given,
-    read: Unread,
+    typed: Typed,
+    read: Reason,
 }
 
 impl Hook for Used {
@@ -82,18 +79,6 @@ impl Hook for Used {
     }
 }
 
-impl fmt::Display for Misread {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Misread { typed, path, read } = self;
-        write!(
-            formatter,
-            "{} does not read as {typed}, so the hooks that read it will fail: {read}\nFix {} until it reads.",
-            path.inner().display(),
-            path.inner().display()
-        )
-    }
-}
-
 impl<'ground> Merging<'ground> {
     fn pushes(self) -> Pushing<Merging<'ground>> {
         let pushed = self.pushed.clone();
@@ -113,26 +98,25 @@ impl<'ground> Merging<'ground> {
 impl Released {
     fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply<'static>, Failure>> {
         let Released(pull) = self;
-        let settled = match &reconciled {
-            Ok(done) if done.refused().next().is_none() && done.installed().is_ok() => Some(done.said()),
-            Ok(_) | Err(_) => None,
-        };
-        Ended(Ok(match settled {
-            Some(Some(told)) => Reply::Context { told, outcome: Outcome::Released },
-            Some(None) => Reply::Pass(Outcome::Released),
-            None => Reply::Block { reason: Shown::said(Unsettled { pull, reconciled }) },
+        Ended(Ok(match reconciled {
+            Ok(done) if done.completed().is_ok() && done.installed().is_ok() => match done.said() {
+                Some(told) => Reply::Context { told, outcome: Outcome::Released },
+                None => Reply::Pass(Outcome::Released),
+            },
+            Ok(done) => Unsettled { merged: pull, failed: None }.blocked(&done.shown()),
+            Err(failure) => Unsettled { merged: pull, failed: Some(Reason::of(&failure)) }.blocked(&Shown::said("")),
         }))
     }
 }
 
-impl fmt::Display for Unsettled {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Unsettled { pull, reconciled } = self;
-        match reconciled {
-            Ok(done) => write!(formatter, "The reconcile after merging #{pull} did not carry out its plan:\n{done}"),
-            Err(failure) => write!(formatter, "The reconcile after merging #{pull} failed: {failure}"),
-        }
+impl Unsettled {
+    fn blocked(&self, steps: &Shown) -> Reply<'static> {
+        let told = Encoded::told(&Shown::said(Unsettled::TOLD), [self]);
+        Reply::Block { reason: Shown::said(format!("{}\n{}", told.read(), steps.read())) }
     }
+
+    const TOLD: &'static str = "The reconcile after merging the pull request below did not carry out its plan: \
+         failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.";
 }
 
 #[steps]
@@ -147,8 +131,8 @@ impl<'ground> Merging<'ground> {
         let reread = edited.unwrap_or_else(|| local.clone());
         Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
-                let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
-                Reply::Block { reason: Shown::said(misread) }
+                let misread = Misread { path: ground.rendered(&ground.resolved(path)), typed, read: Reason::of(&read) };
+                Reply::Block { reason: Encoded::lines([&misread]) }
             }
             Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
         }))

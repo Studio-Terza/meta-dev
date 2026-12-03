@@ -1,5 +1,4 @@
 use std::ffi::OsString;
-use std::fmt;
 use std::process::ExitCode;
 
 use console_ports::Argument;
@@ -29,7 +28,9 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let holding = Holding::from(fixtures.files().clone());
     Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
-        goldens.golden(&Location::from(format!("{GOLDENS}/{name}.txt"))).checked(Linted::of(&holding, fixture, SMELLS)?)
+        goldens
+            .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
+            .checked(Linted::of(&holding, fixture, SMELLS)?.shown())
     }))
 }
 
@@ -39,7 +40,7 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
     let goldens = tree!("goldens");
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
 }
 
 #[test]
@@ -48,7 +49,7 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let goldens = tree!("goldens");
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted)
+    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
 }
 
 impl Linted {
@@ -61,8 +62,8 @@ impl Linted {
     }
 }
 
-impl fmt::Display for Linted {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{:?}\n--- out\n{}--- err\n{}", self.verdict, self.out, self.err)
+impl Linted {
+    fn shown(&self) -> String {
+        format!("{:?}\n--- out\n{}--- err\n{}", self.verdict, self.out, self.err)
     }
 }

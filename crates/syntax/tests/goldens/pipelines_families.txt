@@ -1,57 +1,17 @@
 Violations
 --- out
-family stage Observed(&Path|,)->Result<Ledger,Text>| (3 sites)
-  alpha/src/lib.rs:15-17
-  alpha/src/lib.rs:33-35
-  alpha/src/nested.rs:14-16
-family stage Observed(&Text|,)-> (3 sites)
-  alpha/src/lib.rs:52-54
-  alpha/src/nested.rs:29-31
-  beta/src/lib.rs:26-28
-family stage Observed(&Text|,)->Text| (4 sites)
-  alpha/src/lib.rs:45-50
-  alpha/src/nested.rs:22-27
-  beta/src/lib.rs:18-24
-  beta/src/lib.rs:30-32
-family interface Observed(&Text|,)->Text| (2 sites)
-  alpha/src/lib.rs:91-93
-  alpha/src/nested.rs:3-5
-family interface Observed(T|,)->T| (2 sites)
-  alpha/src/lib.rs:97-99
-  alpha/src/nested.rs:7-9
-family foreign Sub (2 sites)
-  alpha/src/lib.rs:57-63
-  beta/src/lib.rs:35-41
-family foreign serde::Serialize (2 sites)
-  alpha/src/lib.rs:85-89
-  beta/src/lib.rs:43-47
-family foreign std::ops::Add (2 sites)
-  alpha/src/lib.rs:65-71
-  beta/src/lib.rs:55-61
-family call serde_json (2 sites)
-  alpha/src/lib.rs:86-88
-  beta/src/lib.rs:30-32
-family call std::env (5 sites)
-  alpha/src/lib.rs:45-50
-  alpha/src/lib.rs:101-105
-  alpha/src/lib.rs:108-111
-  alpha/src/nested.rs:22-27
-  beta/src/lib.rs:18-24
-family call std::fs (9 sites)
-  alpha/src/lib.rs:15-17
-  alpha/src/lib.rs:33-35
-  alpha/src/lib.rs:45-50
-  alpha/src/lib.rs:52-54
-  alpha/src/lib.rs:101-105
-  alpha/src/lib.rs:108-111
-  alpha/src/nested.rs:22-27
-  beta/src/lib.rs:18-24
-  beta/src/lib.rs:26-28
-family chain crate::Self::save + std::env::var + std::fs::read_to_string (3 sites)
-  alpha/src/lib.rs:45-50
-  alpha/src/nested.rs:22-27
-  beta/src/lib.rs:18-24
-test budget: 0 of 210 lines are tests, at most 18% may be
+{"kind":"stage","shape":"Observed(&Path|,)->Result<Ledger,Text>|","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":33,"end":35},{"path":"alpha/src/nested.rs","start":14,"end":16}]}
+{"kind":"stage","shape":"Observed(&Text|,)->","sites":[{"path":"alpha/src/lib.rs","start":52,"end":54},{"path":"alpha/src/nested.rs","start":29,"end":31},{"path":"beta/src/lib.rs","start":26,"end":28}]}
+{"kind":"stage","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24},{"path":"beta/src/lib.rs","start":30,"end":32}]}
+{"kind":"interface","shape":"Observed(&Text|,)->Text|","sites":[{"path":"alpha/src/lib.rs","start":91,"end":93},{"path":"alpha/src/nested.rs","start":3,"end":5}]}
+{"kind":"interface","shape":"Observed(T|,)->T|","sites":[{"path":"alpha/src/lib.rs","start":97,"end":99},{"path":"alpha/src/nested.rs","start":7,"end":9}]}
+{"kind":"foreign","shape":"Sub","sites":[{"path":"alpha/src/lib.rs","start":57,"end":63},{"path":"beta/src/lib.rs","start":35,"end":41}]}
+{"kind":"foreign","shape":"serde::Serialize","sites":[{"path":"alpha/src/lib.rs","start":85,"end":89},{"path":"beta/src/lib.rs","start":43,"end":47}]}
+{"kind":"foreign","shape":"std::ops::Add","sites":[{"path":"alpha/src/lib.rs","start":65,"end":71},{"path":"beta/src/lib.rs","start":55,"end":61}]}
+{"kind":"call","shape":"serde_json","sites":[{"path":"alpha/src/lib.rs","start":86,"end":88},{"path":"beta/src/lib.rs","start":30,"end":32}]}
+{"kind":"call","shape":"std::env","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/lib.rs","start":101,"end":105},{"path":"alpha/src/lib.rs","start":108,"end":111},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24}]}
+{"kind":"call","shape":"std::fs","sites":[{"path":"alpha/src/lib.rs","start":15,"end":17},{"path":"alpha/src/lib.rs","start":33,"end":35},{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/lib.rs","start":52,"end":54},{"path":"alpha/src/lib.rs","start":101,"end":105},{"path":"alpha/src/lib.rs","start":108,"end":111},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24},{"path":"beta/src/lib.rs","start":26,"end":28}]}
+{"kind":"chain","shape":"crate::Self::save + std::env::var + std::fs::read_to_string","sites":[{"path":"alpha/src/lib.rs","start":45,"end":50},{"path":"alpha/src/nested.rs","start":22,"end":27},{"path":"beta/src/lib.rs","start":18,"end":24}]}
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype

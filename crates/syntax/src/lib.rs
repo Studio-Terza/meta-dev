@@ -22,7 +22,7 @@ mod walk;
 mod workspace;
 
 pub use judged::{Judged, Shown, Verdict};
-pub use lints::Family;
+pub use lints::Families;
 pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;
 pub use tree::Holding;

@@ -4,13 +4,14 @@ mod root;
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::Write;
+use std::io::{self, Write};
 
 use console_ports::Argument;
 use file_ports::{Filed, Files, Location};
 use invariants::Ignoring;
+use json_ports::Json;
 use newtype::Wrapping;
-use syntax::{Family, Gold, Half, Judged, Scored, Shown};
+use syntax::{Families, Gold, Half, Judged, Scored, Shown};
 
 use cache::{Cache, Compared, Drift, Recording};
 use ignored::Ignored;
@@ -113,7 +114,7 @@ impl Lint {
         match read {
             Ok(mined) => {
                 let commits = mined.commits(half);
-                let flagged: BTreeMap<&str, Vec<Family>> = commits
+                let flagged: BTreeMap<&str, Families> = commits
                     .into_iter()
                     .map(|commit| {
                         let working = checkouts.inner().join(commit);
@@ -123,10 +124,12 @@ impl Lint {
                     })
                     .collect();
                 let scored = mined.scored(half, &flagged);
+                let tally = Scored::tally(&scored);
                 let written = scored
                     .iter()
-                    .try_for_each(|each| writeln!(out, "{each}"))
-                    .and_then(|()| writeln!(out, "{}", Scored::tally(&scored)));
+                    .map(|each| Json::Compact.written(each))
+                    .chain([Json::Compact.written(&tally)])
+                    .try_for_each(|line| writeln!(out, "{}", line.map_err(io::Error::other)?));
                 match written {
                     Ok(()) => Verdict::Clean,
                     Err(failure) => Lint::refused(failure, err),

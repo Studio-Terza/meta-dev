@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use file_ports::Location;
+use newtype::{Newtype, Ours, Serialize};
 
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Lint, Reads};
@@ -11,16 +11,26 @@ use crate::model::{Call, Expr, ExprKind, Function, Held, Impl, Name, Path, Signa
 use crate::source::Source;
 use crate::workspace::Package;
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Site {
-    path: Arc<Location>,
-    start: usize,
-    end: usize,
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Shown(Location);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Line(usize);
+
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Shape(String);
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+pub(crate) struct Site {
+    path: Shown,
+    start: Line,
+    end: Line,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display, serde::Serialize, Ours)]
 #[strum(serialize_all = "lowercase")]
-pub enum Kind {
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Kind {
     Stage,
     Interface,
     Foreign,
@@ -73,11 +83,16 @@ pipeline::measured! {
     pub(crate) struct PipelineFacts(Vec<Stage>);
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Family {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+pub(crate) struct Family {
     kind: Kind,
-    shape: String,
+    shape: Shape,
     sites: Vec<Site>,
+}
+
+pipeline::measured! {
+    #[derive(Debug)]
+    pub struct Families(Vec<Family>);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +170,7 @@ impl DisjointedPipelines<'_> {
     const LEVEL: &'static str = "|";
 
     fn site(&self, lines: RangeInclusive<usize>) -> Site {
-        Site { path: Arc::clone(self.source.shown()), start: *lines.start(), end: *lines.end() }
+        Site { path: Shown(Location::clone(self.source.shown())), start: Line(*lines.start()), end: Line(*lines.end()) }
     }
 
     fn unit(&self, owner: Option<&String>) -> String {
@@ -175,7 +190,7 @@ impl DisjointedPipelines<'_> {
                 }
                 (Token::Mark(DisjointedPipelines::COLON), Joint::Colon, _) => (pieces, Joint::Joined),
                 (Token::Word(word), Joint::Joined, Some(Piece::Named(segments))) => {
-                    segments.push(word.to_string());
+                    segments.push(word.text());
                     (pieces, Joint::Plain)
                 }
                 (Token::Mark(DisjointedPipelines::CLOSE), _, Some(Piece::Mark(open)))
@@ -185,7 +200,7 @@ impl DisjointedPipelines<'_> {
                     (pieces, Joint::Plain)
                 }
                 (Token::Word(word), _, _) => {
-                    pieces.push(Piece::Named(vec![word.to_string()]));
+                    pieces.push(Piece::Named(vec![word.text()]));
                     (pieces, Joint::Plain)
                 }
                 (Token::Mark(mark), _, _) => {
@@ -397,7 +412,7 @@ impl Hooks for DisjointedPipelines<'_> {
         let calls: Vec<Written> = called.collect();
         let chained = closed.map(|body| Written {
             kind: Kind::Chain,
-            unit: format!("{}:{}", body.site.path.display(), body.site.start),
+            unit: format!("{}:{}", body.site.path.0.display(), body.site.start.0),
             owner: None,
             generics: Vec::new(),
             signatures: body.calls.into_iter().map(|call| vec![Piece::Named(call)]).collect(),
@@ -450,7 +465,7 @@ impl<'file> Lint<'file> for DisjointedPipelines<'file> {
 impl PipelineFacts {
     const LEAST: usize = 2;
 
-    pub(crate) fn families(&self, packages: &[Arc<Package>]) -> Vec<Family> {
+    pub(crate) fn families(&self, packages: &[Arc<Package>]) -> Families {
         let workspace: BTreeSet<String> = packages.iter().map(|package| package.crate_name()).collect();
         let roles = Roles { workspace: &workspace };
         let keyed: BTreeMap<(Kind, String), Vec<&Stage>> = self
@@ -461,22 +476,30 @@ impl PipelineFacts {
                 grouped.entry(key).or_default().push(stage);
                 grouped
             });
-        keyed
-            .into_iter()
-            .filter(|((kind, _shape), stages)| {
-                stages.iter().map(|stage| &stage.unit).collect::<BTreeSet<&String>>().len() >= kind.least()
-            })
-            .map(|((kind, shape), stages)| Family {
-                kind,
-                shape,
-                sites: stages
-                    .into_iter()
-                    .map(|stage| stage.site.clone())
-                    .collect::<BTreeSet<Site>>()
-                    .into_iter()
-                    .collect(),
-            })
-            .collect()
+        Families(
+            keyed
+                .into_iter()
+                .filter(|((kind, _shape), stages)| {
+                    stages.iter().map(|stage| &stage.unit).collect::<BTreeSet<&String>>().len() >= kind.least()
+                })
+                .map(|((kind, shape), stages)| Family {
+                    kind,
+                    shape: Shape(shape),
+                    sites: stages
+                        .into_iter()
+                        .map(|stage| stage.site.clone())
+                        .collect::<BTreeSet<Site>>()
+                        .into_iter()
+                        .collect(),
+                })
+                .collect(),
+        )
+    }
+}
+
+impl Families {
+    pub(crate) fn listed(&self) -> &[Family] {
+        &self.0
     }
 }
 
@@ -678,21 +701,12 @@ impl Family {
     }
 
     pub(crate) fn key(&self) -> String {
-        format!("{} {}", self.kind, self.shape)
+        format!("{} {}", self.kind, self.shape.0)
     }
 }
 
 impl Site {
     pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<usize>> {
-        (self.path.as_ref() == &Location::from(file)).then_some(self.start..=self.end)
-    }
-}
-
-impl fmt::Display for Family {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "family {} {} ({} sites)", self.kind, self.shape, self.sites.len())?;
-        self.sites
-            .iter()
-            .try_for_each(|site| writeln!(formatter, "  {}:{}-{}", site.path.display(), site.start, site.end))
+        (self.path.0 == Location::from(file)).then_some(self.start.0..=self.end.0)
     }
 }

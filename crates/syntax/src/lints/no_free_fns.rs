@@ -26,8 +26,8 @@ impl NoFreeFns {
 #[derive::hooked]
 impl Hooks for NoFreeFns {
     fn function(&mut self, function: Function<'_>) -> Descent {
-        let found =
-            NoFreeFns::stray(function).map(|stray| Found::at(stray.line(), format_args!("fn {stray}"), NoFreeFns::FIX));
+        let found = NoFreeFns::stray(function)
+            .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
         self.found.extend(found);
         Descent::Into
     }

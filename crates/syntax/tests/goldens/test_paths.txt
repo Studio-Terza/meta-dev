@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 56 of 58 lines are tests, at most 18% may be
 --- err
 free functions are not allowed; make them associated functions or methods:
 corpus/tests/reads.rs:18: fn texted; make it an associated function or a method
@@ -22,4 +21,4 @@ corpus/tests/reads.rs:28: test path "/etc/hosts" leaves its crate; a test reads 
 corpus/tests/reads.rs:30: test path "../notes.txt" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 corpus/tests/reads.rs:31: test path "../shown.txt" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 test budget:
-corpus/Cargo.toml:1: test budget: 56 of 58 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+corpus/Cargo.toml:1: 56 of 58 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

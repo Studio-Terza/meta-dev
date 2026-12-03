@@ -2,14 +2,14 @@ use std::fmt;
 
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
-use newtype::{Deserialize, Newtype};
+use newtype::{Deserialize, Newtype, Serialize};
 
 use super::ignored::Ignored;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place(Location);
 
-#[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Given(Location);
 
 impl Place {
@@ -57,7 +57,7 @@ impl Place {
 }
 
 impl Given {
-    const SPEC: &'static str = "md";
+    const SPEC: &'static str = "toml";
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {

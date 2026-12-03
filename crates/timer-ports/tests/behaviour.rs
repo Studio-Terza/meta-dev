@@ -7,21 +7,24 @@ use timer_ports::{Clock, Deadline, Due, Elapsed, Pause, SystemClock, Timeout, Wa
 const SECOND: i64 = 1_000_000_000;
 
 #[test]
-fn walls_measure_never_negative_spans_that_add_and_show_whole_milliseconds() {
+fn walls_measure_never_negative_spans_that_add() {
     let [early, late] = [2, 5].map(|seconds| Wall::new(seconds * SECOND));
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
-    assert_eq!(spans.map(|span| span.to_string()), ["3000", "0", "3040"]);
-    assert_eq!(format!("{:>6}|{}", Elapsed::from(Duration::from_secs(5)), Elapsed::default()), "  5000|0");
+    assert_eq!(spans.map(Duration::from), [3000, 0, 3040].map(Duration::from_millis));
     assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
 }
 
+test_failure::round_trips! {
+    parsed Wall => proptest::prelude::any::<Wall>();
+}
+
 #[test]
-fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc_seconds() {
+fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
     let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(Wall::read);
     assert_eq!(
         read.map(|wall| wall.map(|at| at.to_string())),
-        [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00Z".to_owned()), None, None]
+        [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00.500Z".to_owned()), None, None]
     );
     assert_eq!(
         read[1].map(|half| half.since(Wall::new(0))),

@@ -133,7 +133,7 @@ impl PublicSurface<'_> {
         });
         let derived = head.and_then(|exported| exported.attributes.derives(PublicSurface::DERIVE).into_iter().next());
         let named = derived
-            .map(|word| export(word.to_string(), word.line()))
+            .map(|word| export(word.text(), word.line()))
             .or_else(|| head.and_then(|exported| exported.name).map(|name| export(name.text(), name.line())));
         imported.unwrap_or_else(|| named.into_iter().collect())
     }
