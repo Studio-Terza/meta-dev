@@ -1,0 +1,67 @@
+use std::fs as files;
+
+pub struct Ledger(String);
+
+pub struct Total(u64);
+
+pub trait Ledgered {
+    fn ledger(&self) -> Ledger;
+}
+
+impl From<String> for Ledger {
+    fn from(text: String) -> Ledger {
+        Ledger(text)
+    }
+}
+
+impl Ledger {
+    fn sweep(&self, at: &str) -> String {
+        let read = files::read_to_string(at).unwrap_or_default();
+        let home = std::env::var("HOME").unwrap_or_default();
+        self.save(&home);
+        std::mem::drop(home.clone());
+        read
+    }
+
+    fn save(&self, at: &str) {
+        files::write(at, "").ok();
+    }
+
+    fn shown(&self, at: &str) -> String {
+        serde_json::to_string(at).unwrap_or_default()
+    }
+}
+
+impl Sub for Total {
+    type Output = Total;
+
+    fn sub(self, other: Total) -> Total {
+        Total(self.0 - other.0)
+    }
+}
+
+impl serde::Serialize for Total {
+    fn serialize(&self, at: &str) -> String {
+        crate::helper(at)
+    }
+}
+
+impl Clone for Total {
+    fn clone(&self) -> Total {
+        Total(self.0)
+    }
+}
+
+impl std::ops::Add for Total {
+    type Output = Total;
+
+    fn add(self, other: Total) -> Total {
+        Total(self.0 + other.0)
+    }
+}
+
+impl beta::Ledgered for Total {
+    fn ledger(&self) -> Ledger {
+        Ledger(String::new())
+    }
+}

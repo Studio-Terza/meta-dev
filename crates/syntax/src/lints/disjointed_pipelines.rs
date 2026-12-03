@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use file_ports::Location;
 
-use crate::finding::Finding;
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Lint, Reads};
 use crate::model::{Call, Expr, ExprKind, Function, Held, Impl, Name, Path, Signature, Token, Trait, Type, Use};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -445,12 +444,6 @@ impl<'file> Lint<'file> for DisjointedPipelines<'file> {
     fn fact(self, _: &'file Source) -> PipelineFacts {
         let written = self.written.clone();
         PipelineFacts(written.into_iter().map(|each| self.stage(each)).collect())
-    }
-}
-
-impl Fact for PipelineFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        Vec::new()
     }
 }
 

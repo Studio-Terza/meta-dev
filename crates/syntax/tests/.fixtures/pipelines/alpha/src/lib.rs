@@ -1,0 +1,111 @@
+use std::fs;
+use std::path::PathBuf;
+
+use beta::{Ledger, Ledgered};
+
+mod nested;
+
+pub struct Reader;
+
+pub struct Writer;
+
+pub struct Amount(u32);
+
+impl Reader {
+    pub fn load(&self, path: &PathBuf) -> Result<Ledger, String> {
+        fs::read_to_string(path).map(Ledger::from).map_err(|error| error.to_string())
+    }
+
+    pub fn wrap<T>(&self, item: T) -> Option<T> {
+        Some(item)
+    }
+
+    pub fn count(&self, many: u32) -> Reader {
+        Reader
+    }
+
+    pub fn fresh() -> Reader {
+        Reader
+    }
+}
+
+impl Writer {
+    pub fn load(&self, path: &PathBuf) -> Result<Ledger, String> {
+        std::fs::read_to_string(path).map(Ledger::from).map_err(|error| error.to_string())
+    }
+
+    pub fn wrap<U>(&self, item: U) -> Option<U> {
+        Some(item)
+    }
+
+    pub fn count(&self, many: u64) -> Writer {
+        Writer
+    }
+
+    fn sweep(&self, at: &str) -> String {
+        let read = std::fs::read_to_string(at).unwrap_or_default();
+        let home = std::env::var("HOME").unwrap_or_default();
+        self.save(&home);
+        read
+    }
+
+    fn save(&self, at: &str) {
+        std::fs::write(at, "").ok();
+    }
+}
+
+impl Sub for Amount {
+    type Output = Amount;
+
+    fn sub(self, other: Amount) -> Amount {
+        Amount(self.0 - other.0)
+    }
+}
+
+impl std::ops::Add for Amount {
+    type Output = Amount;
+
+    fn add(self, other: Amount) -> Amount {
+        Amount(self.0 + other.0)
+    }
+}
+
+impl Clone for Amount {
+    fn clone(&self) -> Amount {
+        Amount(self.0)
+    }
+}
+
+impl beta::Ledgered for Amount {
+    fn ledger(&self) -> Ledger {
+        Ledger::from(String::new())
+    }
+}
+
+impl serde::Serialize for Amount {
+    fn serialize(&self, at: &str) -> String {
+        serde_json::to_string(at).unwrap_or_default()
+    }
+}
+
+pub trait Source {
+    fn read(&self, at: &str) -> String;
+}
+
+pub trait Marker {}
+
+pub trait Hold<V> {
+    fn hold(&self, value: V) -> V;
+}
+
+fn main() {
+    let home = std::env::var("HOME").unwrap_or_default();
+    std::fs::write(&home, "").ok();
+    std::mem::drop(home);
+}
+
+#[test]
+fn reads(at: &str) -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    std::fs::read_to_string(home).unwrap_or_default()
+}
