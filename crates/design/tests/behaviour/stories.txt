@@ -848,7 +848,7 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 D3 Hook rules only when missed (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue:\n- tools-retirement#D3 Hook rules only when missed (closes when its pull request merges)\n- tools-retirement#D4 Rules are triggers (closes when its pull request merges)\n- tools-retirement#D5 One reader per file (closes when its pull request merges)\n- #43 Lint additions (closes when it merges or closes)\n- #99 (closes when it merges or closes)\n- agent outcome: blocked on a question on tools-retirement#D3 on #43 Lint additions, from agent (closes when a DONE on #43 passes, or it merges or closes)\n- agent outcome: blocked on design/queue, from agent (closes when a DONE on design/queue passes, or it merges or closes)\n- worktree placed kept (unpushed) after #41 D3 The queue drains itself merged (closes when it is removed)\n- owner ruling asked in 4c371128: \"what clears the queue?\" (closes when ruling.ruled names the answer)\nNext by the scheduler, alternating core features and theses: tools-retirement#D5 One reader per file\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch  SELECT   session,   read_to FROM   cursors []
 list .claude/projects/-h-work
@@ -882,7 +882,7 @@ Some things need a ruling.
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 stat placed/gone
-read placed/specs/tools-retirement.md
+read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -962,7 +962,7 @@ Some things need a ruling.
 
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
-read placed/specs/tools-retirement.md
+read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
 
@@ -983,10 +983,10 @@ read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-read placed/specs/graph.md
-read placed/specs/install.md
-read placed/specs/lints-now.md
-read placed/specs/process-rebuild.md
+read placed/specs/graph.toml
+read placed/specs/install.toml
+read placed/specs/lints-now.toml
+read placed/specs/process-rebuild.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1023,7 +1023,7 @@ read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-read placed/specs/transcript-design.md
+read placed/specs/transcript-design.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1051,7 +1051,7 @@ read placed/queue.toml
 fetch  SELECT   task FROM   overruns []
 make work/.meta/agents
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
-read placed/specs/transcript-design.md
+read placed/specs/transcript-design.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2145,8 +2145,8 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/tools-retirement.md
-+60 gh pr create --head design/open-pr --base main --title D2 Typed agent outcomes --body spec: tools-retirement#D2, other#D9
+read placed/specs/tools-retirement.toml
++60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D2, other#D9
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 +60 gh pr view design/open-pr --json number in work/main
@@ -2254,7 +2254,7 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/other.md
+read placed/specs/other.toml
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2267,7 +2267,7 @@ from = "work/agent"
 branch = "design/open-pr"
 
 [item.escalation.cause]
-unread = "detail"
+unread = "spec"
 
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
@@ -2276,7 +2276,7 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/tools-retirement.md
+read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -2286,9 +2286,43 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/other.md
+read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+branch = "design/open-pr"
+
+[item.escalation.cause]
+unread = "unscheduled"
+
+unlock placed/queue.toml
+$ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
+Ok(Escalated) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 git worktree list --porcelain in work/main
++60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
+read placed/specs/other.toml
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+branch = "design/open-pr"
+
+[item.escalation.cause]
+unread = "spec"
+
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
@@ -2317,8 +2351,8 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/tools-retirement.md
-+60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3
+read placed/specs/tools-retirement.toml
++60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 lock placed/queue.toml
@@ -2342,8 +2376,8 @@ read work/.meta/local.toml
 +60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 +60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
-read placed/specs/tools-retirement.md
-+60 gh pr create --head design/open-pr --base main --title D3 Typed agent outcomes --body spec: tools-retirement#D3 (part)
+read placed/specs/tools-retirement.toml
++60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 +60 gh pr view design/open-pr --json number in work/main
@@ -3411,11 +3445,11 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}
-{"decision":"block","reason":"placed/specs/tools-retirement.md does not read as the spec, so the hooks that read it will fail: line 4: `D13b` opens a spec detail, but the line is not D<number>, a space and the detail's title\nFix placed/specs/tools-retirement.md until it reads."}
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.toml","new_string":"thesis","old_string":"feature"},"tool_name":"Edit","tool_response":{}}
+{"decision":"block","reason":"placed/specs/tools-retirement.toml does not read as the spec, so the hooks that read it will fail: TOML parse error at line 4, column 1\n  |\n4 | [[detail]]\n  | ^^^^^^^^^^\nunknown field `text`, expected one of `flaw`, `evidence`, `refactor`, `bars`\n\nFix placed/specs/tools-retirement.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/specs/tools-retirement.md
+read placed/specs/tools-retirement.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"D13b","file_path":"placed/specs/notes.txt"},"tool_name":"Write","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -3433,15 +3467,15 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.toml","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/specs/tools-retirement.md
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
-{"decision":"block","reason":"placed/specs/unwritten.md does not read as the spec, so the hooks that read it will fail: it cannot be read back: it does not exist\nFix placed/specs/unwritten.md until it reads."}
+read placed/specs/tools-retirement.toml
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.toml","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}
+{"decision":"block","reason":"placed/specs/unwritten.toml does not read as the spec, so the hooks that read it will fail: it cannot be read back: it does not exist\nFix placed/specs/unwritten.toml until it reads."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-read placed/specs/unwritten.md
+read placed/specs/unwritten.toml
 
 ## local settings whose checkout is not a path are blocked when written
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"","file_path":"work/.meta/local.toml"},"tool_name":"Write","tool_response":{}}

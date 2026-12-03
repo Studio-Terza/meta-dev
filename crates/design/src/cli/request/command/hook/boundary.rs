@@ -18,6 +18,7 @@ use machine::{
     Tailed, Tape, Write, Written, steps,
 };
 use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
+use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, TaskId, Uuid};
 
 use super::super::Ground;
@@ -28,7 +29,7 @@ use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Place, Queue};
+use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use harness::{Halt, Harness, Output, Stopped, Task, Tasks};
@@ -142,12 +143,12 @@ struct Queued<'shown> {
     queue: &'shown Queue,
     landed: &'shown [Listed],
     naming: &'shown Naming<'shown>,
+    next: Option<Detail>,
 }
 
 #[derive(Debug)]
 struct Naming<'shown> {
-    folder: Option<&'shown Given>,
-    texts: BTreeMap<Given, Text>,
+    specs: Vec<Spec>,
     owners: &'shown [Said],
 }
 
@@ -509,10 +510,11 @@ impl<'ground> Measuring<'ground> {
     ) -> Applying<Finishing> {
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
         let drained = queue.clone().drained(landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
-        let read = stop.specs(queue).into_iter().zip(specs);
-        let texts = read.filter_map(|(spec, text)| Some((spec, text.ignoring(Ignored::Untitled)?))).collect();
-        let naming = Naming { folder: stop.local.specs.as_ref(), texts, owners: &stop.owners };
-        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming }));
+        let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
+        let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
+        let naming = Naming { specs: typed.collect(), owners: &stop.owners };
+        let next = drained.next(&naming.specs, landed);
+        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming, next }));
         let patch = Queue::between(queue, &drained);
         let place = stop.ground.resolved(file);
         stop.finished(shown, Some(Patched { file: place, patch }))
@@ -530,8 +532,7 @@ impl Finishing {
 
 impl Named for Naming<'_> {
     fn spec(&self, cited: &Detail) -> Option<Line> {
-        let text = self.texts.get(&self.folder?.spec(cited.project()))?;
-        cited.titled(text).map(|heading| Line::new(heading.to_string()))
+        cited.heading(&self.specs).map(|heading| Line::new(heading.to_string()))
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
@@ -547,12 +548,17 @@ impl Named for Naming<'_> {
 
 impl Queued<'_> {
     const HEADER: &'static str = "Open items in the queue:";
+    const NEXT: &'static str = "Next by the scheduler, alternating core features and theses:";
 }
 
 impl fmt::Display for Queued<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(formatter, "{}", Self::HEADER)?;
-        write!(formatter, "{}", self.queue.shown(self.landed, self.naming))
+        write!(formatter, "{}", self.queue.shown(self.landed, self.naming))?;
+        self.next.iter().try_for_each(|next| {
+            let titled = self.naming.spec(next).map_or_default(|title| format!(" {title}"));
+            writeln!(formatter, "{} {next}{titled}", Self::NEXT)
+        })
     }
 }
 

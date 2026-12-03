@@ -1,3 +1,4 @@
+mod cited;
 mod command;
 mod ground;
 mod ignored;
@@ -6,6 +7,7 @@ mod persistence;
 mod place;
 mod projects;
 mod queue;
+mod spec;
 mod typed;
 mod words;
 
@@ -22,6 +24,7 @@ pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, Held, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
+pub(crate) use spec::Spec;
 pub use typed::{Typed, Unread};
 pub use words::{Line, ShellLine, Title};
 

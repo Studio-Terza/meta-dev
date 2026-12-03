@@ -1,0 +1,79 @@
+use std::fmt;
+use std::num::NonZeroU32;
+
+use grammar::detail::Cited;
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Detail {
+    project: Project,
+    detail: DetailNumber,
+}
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct DetailNumber(NonZeroU32);
+
+#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[newtype(checked)]
+pub(crate) struct Project(String);
+
+#[derive(Debug, thiserror::Error)]
+#[error("a project is named in lowercase letters, digits and hyphens")]
+pub(crate) struct Unprojected;
+
+#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[newtype(checked)]
+pub(crate) struct MessageRef(String);
+
+#[derive(Debug, thiserror::Error)]
+#[error("a message id is eight or more hexadecimal digits")]
+pub(crate) struct Unreferenced;
+
+impl Detail {
+    pub fn new(project: Project, detail: DetailNumber) -> Detail {
+        Detail { project, detail }
+    }
+
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
+    pub fn number(&self) -> DetailNumber {
+        self.detail
+    }
+}
+
+impl From<Cited<'_>> for Detail {
+    fn from(cited: Cited<'_>) -> Detail {
+        Detail { project: Project(cited.project().to_owned()), detail: DetailNumber(cited.detail()) }
+    }
+}
+
+impl fmt::Display for Detail {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#D{}", self.project.0, self.detail.0)
+    }
+}
+
+impl MessageRef {
+    const SHORTEST: usize = 8;
+}
+
+impl Checked for MessageRef {
+    type Error = Unreferenced;
+
+    fn checked(text: &String) -> Result<&String, Unreferenced> {
+        let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
+        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
+    }
+}
+
+impl Checked for Project {
+    type Error = Unprojected;
+
+    fn checked(text: &String) -> Result<&String, Unprojected> {
+        let spelled =
+            text.chars().all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-');
+        (spelled && !text.is_empty()).then_some(text).ok_or(Unprojected)
+    }
+}

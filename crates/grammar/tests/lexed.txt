@@ -5,11 +5,6 @@ bare "a b": None
 bare "-a": None
 bare "": None
 bare "abc\n": None
-spec "# p\n\nD1 Keep (owner a): b\nD2 x\nsaid D3 here\nD2 experiments\nDone, and Dx too\n": Spec { headings: [Heading { detail: 1, text: "Keep" }, Heading { detail: 2, text: "x" }, Heading { detail: 2, text: "experiments" }] }
-spec "D1 a\n\nD13b Levels backtest (labels)": Err(line 3: `D13b` opens a spec detail, but the line is not D<number>, a space and the detail's title)
-spec "D7\nD8 b": Err(line 1: `D7` opens a spec detail, but the line is not D<number>, a space and the detail's title)
-spec "D9\tTabbed": Err(line 1: `D9` opens a spec detail, but the line is not D<number>, a space and the detail's title)
-spec "": Spec { headings: [] }
 cited "process-rebuild#D1": ["process-rebuild 1 Complete"]
 cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild 1 Complete", "process-rebuild 2 Complete"]
 cited "a#D1,b#D2 c": ["a 1 Complete", "b 2 Complete"]

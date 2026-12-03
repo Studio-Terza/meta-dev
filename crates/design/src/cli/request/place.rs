@@ -57,7 +57,7 @@ impl Place {
 }
 
 impl Given {
-    const SPEC: &'static str = "md";
+    const SPEC: &'static str = "toml";
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {

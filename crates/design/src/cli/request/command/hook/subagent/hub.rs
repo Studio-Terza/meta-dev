@@ -265,8 +265,9 @@ impl<'ground> Opening<'ground> {
         detail: &Detail,
         read: Result<Text, Refusal>,
     ) -> Then<Creating<'ground>> {
-        match read.ignoring(Ignored::Untitled).and_then(|spec| detail.titled(&spec)) {
-            Some(title) => {
+        let titled = read.ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec).and_then(|spec| detail.titled(&spec));
+        match titled {
+            Ok(title) => {
                 let create = PullCreate {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
@@ -275,7 +276,7 @@ impl<'ground> Opening<'ground> {
                 };
                 Then::Next(Creating { create, opening })
             }
-            None => Then::finished(opening.unread(UnreadStep::Detail)),
+            Err(step) => Then::finished(opening.unread(step)),
         }
     }
 

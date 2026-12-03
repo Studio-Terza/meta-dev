@@ -698,14 +698,50 @@ ruling = { asked = "4c371128" }
 
 [[item]]
 ruling = { asked = "4c371128", ruled = "f6484f7e" }
+
+[[item]]
+spec = { project = "tools-retirement", detail = 4, landed = [] }
+
+[[item]]
+spec = { project = "tools-retirement", detail = 5, landed = [] }
 ''' }, { Rows = [] }, 'Written'] },
   'Unrun',
-  { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: none"}]' },
+  { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: tools-retirement#D1 (part)"}]' },
   { All = [{ Kind = 'directory' }, { Kind = 'missing' }, { Read = '''
-# Tools retirement
+project = "tools-retirement"
+about = "Tools retirement"
 
-D1 Dropped until missed (D2 later): waits.
-D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
+[[detail]]
+id = 1
+title = "Dropped until missed"
+status = "done"
+feature = { tier = "core", text = "Waits." }
+
+[[detail]]
+id = 3
+title = "Hook rules only when missed"
+status = "open"
+after = [1]
+feature = { tier = "core", text = "Landing is deleted." }
+
+[[detail]]
+id = 4
+title = "Rules are triggers"
+status = "open"
+after = [6]
+thesis = { flaw = "Rules fire on every call.", evidence = ["#41"], refactor = "Hook rules only when missed.", bars = ["Landing is deleted."] }
+
+[[detail]]
+id = 5
+title = "One reader per file"
+status = "open"
+thesis = { flaw = "Each hook reads its own way.", evidence = [], refactor = "One typed reader.", bars = ["No second reader."] }
+
+[[detail]]
+id = 6
+title = "Later work"
+status = "open"
+feature = { tier = "secondary", text = "Later." }
 ''' }] },
   { All = ['Written', { Read = '''
 [[item]]
@@ -818,10 +854,33 @@ asked = "4c371128"
   'Unrun',
   { Succeeded = '[{"number":40,"state":"MERGED","title":"D1 Keep only what works","headRefName":"design/process-rebuild","body":"spec: tools-retirement#D1, tools-retirement#D2\n\nGenerated"},{"number":41,"state":"OPEN","title":"D3 The queue drains itself","headRefName":"design/queue","body":"spec: tools-retirement#D3"},{"number":42,"state":"CLOSED","title":"Target cache fallback","headRefName":"ci/fallback","body":"no spec line"},{"number":43,"state":"OPEN","title":"Lint additions","headRefName":"lint/additions","body":""},{"number":44,"state":"MERGED","title":"Elsewhere","headRefName":"design/x","body":"spec: none"}]' },
   { All = [{ Kind = 'directory' }, { Read = '''
-# Tools retirement
+project = "tools-retirement"
+about = "Tools retirement"
 
-D1 Dropped until missed (D2 later): waits.
-D3 Hook rules only when missed (owner 2026-11-26): landing is deleted.
+[[detail]]
+id = 1
+title = "Dropped until missed"
+status = "done"
+feature = { tier = "core", text = "Waits." }
+
+[[detail]]
+id = 2
+title = "Keep only what works"
+status = "open"
+feature = { tier = "core", text = "Keeps it." }
+
+[[detail]]
+id = 3
+title = "Hook rules only when missed"
+status = "open"
+after = [1]
+feature = { tier = "core", text = "Landing is deleted." }
+
+[[detail]]
+id = 4
+title = "Rules are triggers"
+status = "open"
+thesis = { flaw = "Rules fire on every call.", evidence = ["#41"], refactor = "Hook rules only when missed.", bars = ["Landing is deleted."] }
 ''' }] },
 ]
 
@@ -2663,12 +2722,28 @@ branch refs/heads/main
 ''' },
   { Succeeded = '{"commits":[{"commit":{"message":"Open it\n\nSpec: none here\n\nWhy.\n\nSpec: tools-retirement#D2\nCo-Authored-By: A"}},{"commit":{"message":"Spec: other#D9"}}]}' },
   { Read = '''
-# Tools retirement
+project = "tools-retirement"
+about = "Tools retirement"
 
-D1 Dropped until missed (D2 later): waits.
+[[detail]]
+id = 1
+title = "Dropped until missed"
+status = "dropped"
+after = [2]
+feature = { tier = "core", text = "Waits." }
 
-D2 Typed agent outcomes (owner de7a042f): the hook refuses (with D3) other endings.
-D20 Later work (owner 1).
+[[detail]]
+id = 2
+title = "Typed agent outcomes"
+status = "open"
+said = [{ by = "owner", at = "de7a042f", words = "typed outcomes" }]
+feature = { tier = "core", text = "The hook refuses, with D3, other endings." }
+
+[[detail]]
+id = 20
+title = "Later work"
+status = "open"
+feature = { tier = "secondary", text = "Later." }
 ''' },
   { Succeeded = '''
 https://github.com/o/r/pull/12
@@ -2874,10 +2949,29 @@ branch refs/heads/main
 ''' },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D2\nCo-Authored-By: A"}}]}' },
   { Read = '''
-D1 Dropped (D2 later).
-D20 Later work (owner 1).
- D2 Indented (owner 2).
-D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
+project = "tools-retirement"
+about = "Tools retirement"
+
+[[detail]]
+id = 1
+title = "Dropped"
+status = "dropped"
+after = [2]
+feature = { tier = "core", text = "Dropped." }
+
+[[detail]]
+id = 20
+title = "Later work"
+status = "open"
+said = [{ by = "owner", at = "11111111", words = "later" }]
+feature = { tier = "secondary", text = "Later." }
+
+[[detail]]
+id = 3
+title = "Typed agent outcomes"
+status = "open"
+said = [{ by = "owner", at = "de7a042f", words = "typed outcomes" }]
+feature = { tier = "core", text = "The hook refuses other endings." }
 ''' },
   { All = ['Written', { Read = '''
 [[item]]
@@ -2909,6 +3003,47 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D1\nCo-Authored-By: A"}}]}' },
+  { Read = '''
+project = "tools-retirement"
+about = "Tools retirement"
+
+[[detail]]
+id = 1
+title = "Dropped"
+status = "dropped"
+feature = { tier = "core", text = "Dropped." }
+''' },
+  { All = ['Written', { Read = '''
+[[item]]
+
+[item.escalation]
+from = "work/agent"
+
+[item.escalation.at]
+branch = "design/open-pr"
+
+[item.escalation.cause]
+unread = "detail"
+''' }] },
+  { All = ['Written', 'Written'] },
+]
+
+[[story.step]]
+words = ['hook', 'subagent-stop']
+input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' },
+  { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
+  { Succeeded = '''
+worktree work/main
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/main
+''' },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: other#D3\nCo-Authored-By: A"}}]}' },
   'Missing',
   { All = ['Written', { Read = '''
@@ -2923,7 +3058,7 @@ branch = "design/open-pr"
 [item.escalation.cause]
 unread = "detail"
 ''' }] },
-  { All = ['Written'] },
+  { All = ['Written', 'Written'] },
 ]
 
 [[story.step]]
@@ -2974,10 +3109,29 @@ branch refs/heads/main
 ''' },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D3\nCo-Authored-By: A"}}]}' },
   { Read = '''
-D1 Dropped (D2 later).
-D20 Later work (owner 1).
- D2 Indented (owner 2).
-D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
+project = "tools-retirement"
+about = "Tools retirement"
+
+[[detail]]
+id = 1
+title = "Dropped"
+status = "dropped"
+after = [2]
+feature = { tier = "core", text = "Dropped." }
+
+[[detail]]
+id = 20
+title = "Later work"
+status = "open"
+said = [{ by = "owner", at = "11111111", words = "later" }]
+feature = { tier = "secondary", text = "Later." }
+
+[[detail]]
+id = 3
+title = "Typed agent outcomes"
+status = "open"
+said = [{ by = "owner", at = "de7a042f", words = "typed outcomes" }]
+feature = { tier = "core", text = "The hook refuses other endings." }
 ''' },
   'Unrun',
   { All = ['Written', { Read = '''
@@ -3012,10 +3166,29 @@ branch refs/heads/main
 ''' },
   { Succeeded = '{"commits":[{"commit":{"message":"Spec: tools-retirement#D3 (part)\nCo-Authored-By: A"}}]}' },
   { Read = '''
-D1 Dropped (D2 later).
-D20 Later work (owner 1).
- D2 Indented (owner 2).
-D3 Typed agent outcomes (owner de7a042f): the hook refuses other endings.
+project = "tools-retirement"
+about = "Tools retirement"
+
+[[detail]]
+id = 1
+title = "Dropped"
+status = "dropped"
+after = [2]
+feature = { tier = "core", text = "Dropped." }
+
+[[detail]]
+id = 20
+title = "Later work"
+status = "open"
+said = [{ by = "owner", at = "11111111", words = "later" }]
+feature = { tier = "secondary", text = "Later." }
+
+[[detail]]
+id = 3
+title = "Typed agent outcomes"
+status = "open"
+said = [{ by = "owner", at = "de7a042f", words = "typed outcomes" }]
+feature = { tier = "core", text = "The hook refuses other endings." }
 ''' },
   { Succeeded = '' },
   { Succeeded = '{}' },
@@ -4230,17 +4403,21 @@ spec = "unify#D13b"
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"D13b","old_string":"D2"},"tool_name":"Edit","tool_response":{}}'
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.toml","new_string":"thesis","old_string":"feature"},"tool_name":"Edit","tool_response":{}}'
 heard = [
   { All = [{ Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Read = '''
-# tools-retirement
+project = "tools-retirement"
+about = "Tools retirement"
 
-D1 Keep only what works
-D13b Levels backtest
+[[detail]]
+id = 1
+title = "Keep only what works"
+status = "open"
+thesis = { tier = "core", text = "A thesis without its flaw." }
 ''' }] },
 ]
 
@@ -4296,24 +4473,35 @@ spec = { project = "unify", detail = 13 }
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.toml","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
 heard = [
   { All = [{ Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 ''' }, { Read = '''
-# tools-retirement
+project = "tools-retirement"
+about = "Tools retirement"
 
-D1 Keep only what works
-D2 experiments
-Done with D13b, said in prose
+[[detail]]
+id = 1
+title = "Keep only what works"
+status = "done"
+feature = { tier = "core", text = "Keep it." }
+record = ["Done with D13b, said in prose."]
+
+[[detail]]
+id = 2
+title = "Experiments"
+status = "open"
+thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = ["A bar."] }
+question = { from = "work", asked = "Which?", options = ["One.", "Two."], recommends = 2 }
 ''' }] },
 ]
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.md","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/unwritten.toml","new_string":"","old_string":""},"tool_name":"Edit","tool_response":{}}'
 heard = [
   { All = [{ Read = '''
 queue = "placed/queue.toml"

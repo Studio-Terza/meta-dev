@@ -1,10 +1,10 @@
 use file_ports::Text;
-use grammar::detail::{Spec, Unheaded};
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
 use super::local::Local;
 use super::queue::Queue;
+use super::spec::Spec;
 
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Typed {
@@ -22,8 +22,6 @@ pub enum Unread {
     Unreadable(#[source] Refusal),
     #[error(transparent)]
     Toml(TomlFailure),
-    #[error(transparent)]
-    Spec(Unheaded),
 }
 
 impl Typed {
@@ -32,7 +30,7 @@ impl Typed {
         match self {
             Typed::Local => Local::read(&text).map(|_local| self).map_err(Unread::Toml),
             Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| self).map_err(Unread::Toml),
-            Typed::Spec => Spec::read(text.read()).map(|_spec| self).map_err(Unread::Spec),
+            Typed::Spec => Toml::read::<Spec>(text.read()).map(|_spec| self).map_err(Unread::Toml),
         }
     }
 }
