@@ -7,6 +7,7 @@ use console_ports::Shown;
 pub use derive::tree;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
+use grammar::test_log::TestLine;
 use json_ports::Decode;
 use newtype::Newtype;
 use proptest::prelude::{Strategy, prop_assert_eq};
@@ -21,6 +22,7 @@ pub struct Failed(Vec<Fault>);
 enum Fault {
     Said(Reason),
     Recorded(Record),
+    Differed(Reason),
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
@@ -112,6 +114,7 @@ impl fmt::Debug for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.iter().try_for_each(|fault| match fault {
             Fault::Said(Reason(shown)) => writeln!(formatter, "{}", shown.read()),
+            Fault::Differed(Reason(shown)) => writeln!(formatter, "{}\n{}", TestLine::DIFFERED, shown.read()),
             Fault::Recorded(record) => {
                 let line = record.marked().map_err(|_unwritten| fmt::Error)?;
                 writeln!(formatter, "{}", line.read())
@@ -189,10 +192,10 @@ impl Golden {
         match (self.held.read() == text, Machine::RECORDING) {
             (true, _) => Ok(ExitCode::SUCCESS),
             (false, Some(_recording)) => Err(Failed(vec![Fault::Recorded(Record::new(&self.path, &rendered))])),
-            (false, None) => Err(Failed::said(format_args!(
+            (false, None) => Err(Failed(vec![Fault::Differed(Reason(Shown::said(format_args!(
                 "{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{}",
                 rendered.read()
-            ))),
+            ))))])),
         }
     }
 }

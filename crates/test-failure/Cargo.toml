@@ -15,6 +15,7 @@ console-ports = { path = "../console-ports" }
 derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 golden-recorder = { path = "../golden-recorder" }
+grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 proptest.workspace = true

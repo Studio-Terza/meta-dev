@@ -259,6 +259,13 @@ line "test a has been running for over 60 seconds": None
 line "test  a ... ok": None
 line "running 1 test": None
 line "": None
+line "---- tests::nested::name stdout ----": Some(Failing { name: "tests::nested::name" })
+line "---- name stderr ----": None
+line "---- two words stdout ----": None
+line "golden-differs": Some(Differed)
+line "Error: golden-differs": Some(Differed)
+line "Error: golden-differs tests/cases.txt": None
+line "Error: \"golden-differs\"": None
 trailers "Title\n\nBody.\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: C <c@x>": ["a#D1", "b#D2 (part)"] Some("b#D2 (part)")
 trailers "Title\n\nSpec: a#D1, b#D2": ["a#D1, b#D2"] Some("a#D1, b#D2")
 trailers "Spec:a#D1\nthe Spec: b#D2": [] None

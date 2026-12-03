@@ -1190,6 +1190,7 @@ dependencies = [
  "derive",
  "file-ports",
  "golden-recorder",
+ "grammar",
  "json-ports",
  "newtype",
  "proptest",

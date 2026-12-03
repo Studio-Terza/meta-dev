@@ -5,7 +5,7 @@ use grammar::test_log::Verdict;
 use newtype::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
-use crate::kills::log::{Kind, Test};
+use crate::kills::log::Test;
 use crate::kills::outcomes::{Fate, Mutant, Ran};
 
 pipeline::measured! {
@@ -15,6 +15,7 @@ pipeline::measured! {
         caught: BTreeSet<Mutant>,
         missed: BTreeSet<Mutant>,
         unviable: BTreeSet<Mutant>,
+        golden: BTreeSet<Test>,
     }
 }
 
@@ -69,7 +70,8 @@ impl Matrix {
             Fate::Caught(mutant) => {
                 let failed = ran.log().runs.iter().filter(|run| run.verdict == Verdict::Failed);
                 let killed = failed.map(|run| Edges::edge(run.test.clone(), mutant.clone()));
-                Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), ..Matrix::default() }
+                let golden = ran.log().differed.clone();
+                Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), golden, ..Matrix::default() }
             }
             Fate::Missed(mutant) => Matrix { kills: seen, missed: fated(mutant), ..Matrix::default() },
             Fate::Unviable(mutant) => Matrix { kills: seen, unviable: fated(mutant), ..Matrix::default() },
@@ -81,7 +83,7 @@ impl From<Matrix> for Report {
     fn from(matrix: Matrix) -> Report {
         let kills = &matrix.kills;
         let attributed = kills.reached();
-        let golden: Vec<&Test> = kills.nodes().filter(|test| test.kind() == Kind::Golden).collect();
+        let golden: Vec<&Test> = kills.nodes().filter(|test| matrix.golden.contains(*test)).collect();
         let noticed: BTreeSet<Mutant> =
             golden.iter().filter_map(|test| kills.targets(test)).flatten().cloned().collect();
         let killed = |test: &Test| kills.targets(test).cloned().unwrap_or_default();
@@ -101,7 +103,7 @@ impl From<Matrix> for Report {
                 .collect(),
             pinning: kills
                 .nodes()
-                .filter(|test| test.kind() == Kind::Other)
+                .filter(|test| !matrix.golden.contains(*test))
                 .filter(|test| killed(test).first().is_some() && killed(test).is_disjoint(&noticed))
                 .cloned()
                 .collect(),

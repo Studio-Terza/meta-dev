@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use derive::Ours;
 use file_ports::Text;
 use grammar::Grammar;
@@ -27,15 +29,10 @@ pub(crate) struct Binary {
     binary: BinaryName,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kind {
-    Golden,
-    Other,
-}
-
 #[derive(Debug, Default)]
 pub(crate) struct Log {
     pub runs: Vec<Run>,
+    pub differed: BTreeSet<Test>,
 }
 
 #[derive(Debug)]
@@ -47,16 +44,12 @@ pub(crate) struct Run {
 #[derive(Debug, Default)]
 struct Reading {
     binary: Option<Binary>,
+    failing: Option<Test>,
     runs: Vec<Run>,
+    differed: BTreeSet<Test>,
 }
 
 impl Test {
-    const GOLDEN: &'static str = "golden";
-
-    pub(crate) fn kind(&self) -> Kind {
-        if self.name.0.contains(Test::GOLDEN) { Kind::Golden } else { Kind::Other }
-    }
-
     pub(crate) fn binary(&self) -> Binary {
         Binary { package: self.package.clone(), binary: self.binary.clone() }
     }
@@ -66,7 +59,7 @@ impl Log {
     pub(crate) fn read(text: &Text) -> Log {
         let lines = Lines::from(text.read()).into_iter();
         let reading = lines.fold(Reading::default(), |reading, line| reading.line(TestLine::read(&line)));
-        Log { runs: reading.runs }
+        Log { runs: reading.runs, differed: reading.differed }
     }
 }
 
@@ -76,12 +69,20 @@ impl Reading {
             Some(TestLine::Running { package, binary }) => {
                 let found =
                     Binary { package: Package(String::from(package)), binary: BinaryName(String::from(binary)) };
-                Reading { binary: Some(found), ..self }
+                Reading { binary: Some(found), failing: None, ..self }
             }
             Some(TestLine::Ran { name, verdict }) => {
                 let run =
                     self.binary.as_ref().map(|binary| Run { test: binary.test(TestName(String::from(name))), verdict });
                 self.runs.extend(run);
+                self
+            }
+            Some(TestLine::Failing { name }) => {
+                let failing = self.binary.as_ref().map(|binary| binary.test(TestName(String::from(name))));
+                Reading { failing, ..self }
+            }
+            Some(TestLine::Differed) => {
+                self.differed.extend(self.failing.clone());
                 self
             }
             None => self,

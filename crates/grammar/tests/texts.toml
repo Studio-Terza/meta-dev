@@ -81,6 +81,13 @@ logs = [
     "test  a ... ok",
     "running 1 test",
     "",
+    "---- tests::nested::name stdout ----",
+    "---- name stderr ----",
+    "---- two words stdout ----",
+    "golden-differs",
+    "Error: golden-differs",
+    "Error: golden-differs tests/cases.txt",
+    "Error: \"golden-differs\"",
 ]
 shell = [
     'for d in a b; do rm -rf "$d"; done',

@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
+use grammar::Grammar;
+use grammar::lines::Lines;
+use grammar::test_log::TestLine;
 use test_failure::{Cases, Failed, Golden, Location, Passed};
 
 const HOME: Option<&str> = option_env!("HOME");
@@ -12,15 +15,21 @@ fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Fail
 }
 
 #[test]
-fn a_differing_golden_says_which_file_differs_and_what_was_shown() -> Result<ExitCode, Failed> {
+fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and_what_was_shown()
+-> Result<ExitCode, Failed> {
     let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {
         Ok(_held) => String::new(),
         Err(failure) => format!("{failure:?}"),
     };
-    Passed::equal(
-        said.as_str(),
-        "golden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
-    )
+    let first = Lines::from(said.as_str()).into_iter().next().unwrap_or_default();
+    let marked = TestLine::read(&first);
+    Passed::all([
+        Passed::equal(&marked, &Some(TestLine::Differed)),
+        Passed::equal(
+            said.as_str(),
+            "golden-differs\ngolden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
+        ),
+    ])
 }
 
 #[test]

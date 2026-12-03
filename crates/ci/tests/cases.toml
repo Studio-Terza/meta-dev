@@ -306,7 +306,7 @@ test orphan ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 
 running 1 test
-test every_case_as_its_golden_says ... ok
+test every_case_as_recorded ... ok
 
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 
@@ -318,7 +318,14 @@ test never_kills ... ignored
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_as_recorded ... FAILED
+
+failures:
+
+---- every_case_as_recorded stdout ----
+Error: golden-differs
+tests/cases.txt differs from what was shown
+
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -351,7 +358,14 @@ test never_kills ... ok
 ''' },
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
-test every_case_as_its_golden_says ... FAILED
+test every_case_as_recorded ... FAILED
+
+failures:
+
+---- every_case_as_recorded stdout ----
+Error: golden-differs
+tests/cases.txt differs from what was shown
+
 error: test failed, to rerun pass `-p ci --test behaviour`
      Running `/t/target/debug/build/lint/fedcba9876543210/out/behaviour-fedcba9876543210`
 test a_lint_pins ... ok
@@ -378,7 +392,7 @@ out = '{"caught":3,"unattributed":1,"missed":1,"unviable":1,"tests":5,"golden":1
     {
       "package": "ci",
       "binary": "behaviour",
-      "name": "every_case_as_its_golden_says"
+      "name": "every_case_as_recorded"
     }
   ],
   "tautological": [
@@ -393,7 +407,7 @@ out = '{"caught":3,"unattributed":1,"missed":1,"unviable":1,"tests":5,"golden":1
       {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_as_recorded"
       },
       {
         "package": "lint",
@@ -419,7 +433,7 @@ out = '{"caught":3,"unattributed":1,"missed":1,"unviable":1,"tests":5,"golden":1
       "test": {
         "package": "ci",
         "binary": "behaviour",
-        "name": "every_case_as_its_golden_says"
+        "name": "every_case_as_recorded"
       },
       "killed": [
         "a.rs:1:1: m1"
