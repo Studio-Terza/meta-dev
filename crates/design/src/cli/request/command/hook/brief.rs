@@ -80,7 +80,7 @@ impl<'brief> Rewriting<'brief> {
 
     fn rewritten(self, answers: Option<Answers>) -> Ended<Result<Reply<'brief>, Failure>> {
         Ended(Ok(answers.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |found| {
-            let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{found}", self.body)));
+            let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{}", self.body, found.shown().read())));
             Reply::Rewrite { input: Told::new(said, &self.brief.rest) }
         })))
     }

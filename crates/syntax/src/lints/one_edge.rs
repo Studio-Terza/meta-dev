@@ -52,7 +52,7 @@ impl Hooks for OneEdge<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().map(crate::model::Path::written);
         let node = item.ty().bare().tokens();
-        self.impls.push(Within { shown: node.to_string(), node, colour });
+        self.impls.push(Within { shown: node.text(), node, colour });
         Descent::Into
     }
 
@@ -68,7 +68,7 @@ impl Hooks for OneEdge<'_> {
                 root: Arc::clone(self.source.module().crate_root()),
                 node: within.shown.clone(),
                 receiver: signature.receiver(),
-                written: signature.shape().replaced(OneEdge::SELF, &within.node).to_string(),
+                written: signature.shape().replaced(OneEdge::SELF, &within.node).text(),
             };
             let name = signature.name();
             let place = Method {

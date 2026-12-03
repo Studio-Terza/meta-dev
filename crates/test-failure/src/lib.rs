@@ -149,9 +149,10 @@ impl Golden {
         let golden = Disk.read_text(&self.0.0)?;
         (golden.read() == text).then_some(ExitCode::SUCCESS).ok_or_else(|| {
             Failed::said(format_args!(
-                "{} differs from what was shown; rerun with {}=1 to record it:\n{rendered}",
+                "{} differs from what was shown; rerun with {}=1 to record it:\n{}",
                 self.0.0.display(),
-                Machine::RECORD
+                Machine::RECORD,
+                rendered.read()
             ))
         })
     }

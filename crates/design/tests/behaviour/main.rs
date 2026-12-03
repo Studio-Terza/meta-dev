@@ -95,7 +95,7 @@ impl Home {
         };
         Text(match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
-            Asked::Said(line) => format!("say {line}\n"),
+            Asked::Said(line) => format!("say {}\n", line.read()),
             Asked::Read(file) => format!("read {}\n", rooted(file)),
             Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.into_inner()),
             Asked::Tailed(file, length) => format!("tail {} last {}\n", rooted(file), length.into_inner()),
@@ -105,9 +105,9 @@ impl Home {
             Asked::Locked(file) => format!("lock {}\n", rooted(file)),
             Asked::Unlocked(file) => format!("unlock {}\n", rooted(file)),
             Asked::Wrote(file, text) | Asked::Appended(file, text) => format!("file {}:\n{text}\n", rooted(file)),
-            Asked::Fetched(statement) => format!("fetch {statement}\n"),
+            Asked::Fetched(statement) => format!("fetch {statement:?}\n"),
             Asked::Committed(statements) => {
-                statements.iter().map(|statement| format!("commit {statement}\n")).collect::<Vec<String>>().concat()
+                statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
             }
             Asked::All(_flattened) => String::new(),
             Asked::Ran(calls) => calls

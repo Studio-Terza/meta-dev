@@ -4,21 +4,19 @@ mod install;
 mod landing;
 
 use std::convert::Infallible;
-use std::fmt;
 
-use console_ports::Shown;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Text;
 use gh_ports::{Landed, PullLanded, PullNumber, PullState};
 use git_ports::{BranchDelete, Changes, Listing, StatusShort, WorktreeList, WorktreeRemove};
 use json_ports::JsonFailure;
 use machine::{Answerer, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
-use newtype::Wrapping;
+use newtype::{Ours, Wrapping};
 
 use super::super::Ground;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Given, Held, Kept, Local, Place, Queue, Typed, Unread};
+use crate::cli::request::{Encoded, Given, Held, Kept, Local, Place, Queue, Reason, Typed};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
@@ -73,11 +71,11 @@ enum Removed<'ground> {
     Installing(Begun<'ground>),
 }
 
-#[derive(Debug)]
+#[derive(Ours, Debug, serde::Serialize)]
 struct Misread {
-    typed: Typed,
     path: Given,
-    read: Unread,
+    typed: Typed,
+    read: Reason,
 }
 
 impl Hook for Used {
@@ -102,18 +100,6 @@ impl Hook for Used {
                 Rereading { local, edited: other.map(|file| Read(file.file())), ground, path }.driven(tape)
             }
         }
-    }
-}
-
-impl fmt::Display for Misread {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Misread { typed, path, read } = self;
-        write!(
-            formatter,
-            "{} does not read as {typed}, so the hooks that read it will fail: {read}\nFix {} until it reads.",
-            path.inner().display(),
-            path.inner().display()
-        )
     }
 }
 
@@ -166,8 +152,8 @@ impl<'ground> Merging<'ground> {
         let reread = edited.unwrap_or_else(|| local.clone());
         Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
-                let misread = Misread { typed, path: ground.rendered(&ground.resolved(path)), read };
-                Reply::Block { reason: Shown::said(misread) }
+                let misread = Misread { path: ground.rendered(&ground.resolved(path)), typed, read: Reason::of(&read) };
+                Reply::Block { reason: Encoded::lines([&misread]) }
             }
             Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
         }))

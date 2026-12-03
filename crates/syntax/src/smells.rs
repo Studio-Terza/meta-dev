@@ -1,11 +1,9 @@
-use std::collections::BTreeSet;
-use std::fmt;
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
-use std::sync::Arc;
 
 use file_ports::{Files, Location};
 use invariants::Ignoring;
+use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -25,36 +23,50 @@ pub(crate) struct Smells {
     smell: Vec<Smell>,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(deny_unknown_fields)]
 struct Smell {
-    owner: String,
-    words: String,
-    path: Location,
-    item: Option<String>,
-    fixed: Option<NonZeroU32>,
+    owner: Said,
+    words: Said,
+    path: Placed,
+    item: Option<Said>,
+    fixed: Option<Pull>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+struct Said(String);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+struct Placed(Location);
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Pull(NonZeroU32);
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Headline(&'static str);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display, serde::Serialize, Ours)]
 #[strum(serialize_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum Half {
     Tune,
     Test,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, Ours)]
+#[serde(rename_all = "kebab-case")]
 enum Standing {
-    Fixed(NonZeroU32),
+    Fixed(Pull),
     Gone,
     Unplaced,
-    Flagged(BTreeSet<&'static str>),
+    Flagged(Vec<Headline>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, Ours)]
 pub(crate) struct Smelled {
     half: Half,
     smell: Smell,
-    shown: Arc<Location>,
+    shown: Placed,
     standing: Standing,
 }
 
@@ -78,9 +90,10 @@ impl Smells {
 
     pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
-            let real = tree.root().join(&smell.path);
+            let real = tree.root().join(smell.path.inner());
             let shown = tree.shown(&real);
-            let placed = smell.item.as_deref().map(|name| {
+            let placed = smell.item.as_ref().map(|said| {
+                let name = said.inner().as_str();
                 let mut named = Named { name, spans: Vec::new() };
                 let parsed = tree.text(&real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
                 parsed.map_or_default(|file| named.visit_file(&file));
@@ -90,11 +103,14 @@ impl Smells {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, None, _) => Standing::Gone,
                 (None, Some(_present), Some(items)) if items.is_empty() => Standing::Unplaced,
-                (None, Some(_present), items) => Standing::Flagged(findings.flagging(&shown, items.as_deref())),
+                (None, Some(_present), items) => {
+                    let flagging = findings.flagging(&shown, items.as_deref());
+                    Standing::Flagged(flagging.into_iter().map(Headline).collect())
+                }
             };
-            Smelled { half, smell, shown, standing }
+            Smelled { half, smell, shown: Placed(Location::clone(&shown)), standing }
         };
-        self.smell.into_iter().filter(|smell| Half::of(&smell.owner) == half).map(judged).collect()
+        self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
     }
 }
 
@@ -170,24 +186,5 @@ impl<'ast> Visit<'ast> for Named<'_> {
         };
         self.spanned(ident, member);
         visit::visit_trait_item(self, member);
-    }
-}
-
-impl fmt::Display for Smelled {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Smelled { half, smell, shown, standing } = self;
-        let item = smell.item.as_deref().unwrap_or_default();
-        write!(formatter, "smell {half} {} {item} (owner {}, {:?}): ", shown.display(), smell.owner, smell.words)?;
-        match standing {
-            Standing::Fixed(pull) => write!(formatter, "fixed by #{pull}"),
-            Standing::Gone => formatter.write_str("no longer in the workspace"),
-            Standing::Unplaced => formatter.write_str("no item of that name in the file"),
-            Standing::Flagged(headlines) => match headlines.first() {
-                Some(_) => {
-                    write!(formatter, "flagged by {}", headlines.iter().copied().collect::<Vec<&str>>().join("; "))
-                }
-                None => formatter.write_str("no lint flags it"),
-            },
-        }
     }
 }

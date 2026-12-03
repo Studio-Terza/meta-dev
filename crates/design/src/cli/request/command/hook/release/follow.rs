@@ -1,5 +1,3 @@
-use std::fmt;
-
 use design_messages::AgentId;
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{
@@ -14,15 +12,17 @@ use super::super::cites::Cites;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Followed {
     Updated(PullNumber),
     Behind(PullNumber),
 }
 
-#[derive(Debug)]
+#[derive(newtype::Ours, serde::Serialize, Debug)]
 pub struct Owned {
     followed: Followed,
+    #[serde(skip_serializing_if = "Option::is_none")]
     agent: Option<AgentId>,
 }
 
@@ -229,15 +229,5 @@ impl Followed {
 
     pub fn owned(self, agent: Option<AgentId>) -> Owned {
         Owned { followed: self, agent }
-    }
-}
-
-impl fmt::Display for Owned {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.followed {
-            Followed::Updated(pull) => write!(formatter, "Updated #{pull}"),
-            Followed::Behind(pull) => write!(formatter, "Behind #{pull}"),
-        }?;
-        self.agent.as_ref().map_or(Ok(()), |agent| write!(formatter, " → {agent}"))
     }
 }

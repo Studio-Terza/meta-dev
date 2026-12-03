@@ -1118,7 +1118,9 @@ dependencies = [
  "derive",
  "file-ports",
  "invariants",
+ "json-ports",
  "lint",
+ "newtype",
  "pipeline",
  "proc-macro2",
  "quote",
@@ -1190,6 +1192,7 @@ dependencies = [
  "port-core",
  "proptest",
  "serde",
+ "thiserror",
 ]
 
 [[package]]

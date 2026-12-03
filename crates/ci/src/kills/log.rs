@@ -21,7 +21,7 @@ pub(crate) struct BinaryName(String);
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct TestName(String);
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub(crate) struct Binary {
     package: Package,
     binary: BinaryName,
@@ -96,10 +96,6 @@ impl Binary {
 
     pub(crate) fn package(&self) -> &Package {
         &self.package
-    }
-
-    pub(crate) fn name(&self) -> &BinaryName {
-        &self.binary
     }
 
     fn test(&self, name: TestName) -> Test {

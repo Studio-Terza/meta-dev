@@ -1,7 +1,5 @@
 mod connected;
 
-use std::fmt;
-
 use digest_ports::Digested;
 use file_ports::Location;
 use rusqlite::Connection;
@@ -27,11 +25,9 @@ impl Stamped {
         let [first, second, third, fourth, ..] = Digested::of(S::SQL.as_bytes()).bytes();
         Stamped { sql: S::SQL, stamp: i32::from_be_bytes([first, second, third, fourth]) }
     }
-}
 
-impl fmt::Display for Stamped {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{:08x}", self.stamp)
+    pub(super) fn shelved(&self, directory: &Location) -> Location {
+        directory.join(format!("{:08x}", self.stamp))
     }
 }
 

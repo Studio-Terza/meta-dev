@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 use gh_ports::{CommitMessage, PullBody};
 use grammar::Grammar;
@@ -12,6 +13,10 @@ use crate::cli::request::Detail;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cites(Vec<Citation>);
+
+#[derive(Debug, thiserror::Error)]
+#[error("a spec line reads spec: followed by project#Dn citations, each optionally marked (part)")]
+pub struct Unspelled;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Citation {
@@ -64,6 +69,15 @@ impl Citation {
 impl From<Cited<'_>> for Citation {
     fn from(cited: Cited<'_>) -> Citation {
         Citation { detail: Detail::from(cited), delivery: cited.delivery() }
+    }
+}
+
+impl FromStr for Cites {
+    type Err = Unspelled;
+
+    fn from_str(line: &str) -> Result<Cites, Unspelled> {
+        let read = SpecLine::read(line).ok_or(Unspelled)?;
+        Ok(Cites(read.cited().iter().copied().map(Citation::from).fold(Vec::new(), Citation::joined)))
     }
 }
 

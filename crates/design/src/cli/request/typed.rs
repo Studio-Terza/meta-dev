@@ -6,7 +6,8 @@ use super::local::Local;
 use super::queue::Queue;
 use super::spec::Spec;
 
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Typed {
     #[strum(serialize = "the workspace local.toml")]
     Local,

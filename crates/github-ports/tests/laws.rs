@@ -11,8 +11,8 @@ proptest! {
         annotation in any::<Annotation>(),
         output in any::<StepOutput>(),
     ) {
-        prop_assert_eq!(Annotation::read(&annotation.to_string()), Some(annotation));
-        prop_assert_eq!(StepOutput::read(&output.to_string()).map_err(|unread| unread.to_string()), Ok(output));
+        prop_assert_eq!(annotation.to_string().parse::<Annotation>().map_err(|unread| unread.to_string()), Ok(annotation));
+        prop_assert_eq!(output.to_string().parse::<StepOutput>().map_err(|unread| unread.to_string()), Ok(output));
     }
 
     #[test]

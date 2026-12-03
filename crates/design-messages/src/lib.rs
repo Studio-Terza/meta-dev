@@ -16,7 +16,7 @@ pub use cursors::Cursors;
 pub use ended::EndedTasks;
 pub use failed_checks::{FailedBefore, Failing};
 pub use overruns::{Overran, Overruns};
-pub use owner_said::{LastSaid, OwnerHistory, Quote, Said, Unabridged};
+pub use owner_said::{LastSaid, OwnerHistory, Quote, Said};
 pub use reporters::{AgentId, Reported, Reporter, Unidentified};
 pub use session_cursors::SessionCursors;
 pub use session_records::SessionRecords;

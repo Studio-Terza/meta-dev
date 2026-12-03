@@ -25,8 +25,8 @@ pub(crate) use queue::{
     UnreadStep,
 };
 pub(crate) use spec::Spec;
-pub use typed::{Typed, Unread};
-pub use words::{Line, ShellLine, Title};
+pub use typed::Typed;
+pub use words::{Encoded, Job, Line, Reason, Sha, ShellLine, Title};
 
 #[derive(Debug)]
 pub struct Request {

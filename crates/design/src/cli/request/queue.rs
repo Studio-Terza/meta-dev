@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{CheckName, Listed, PullNumber, PullState};
@@ -201,11 +200,15 @@ pub(crate) trait Named {
     fn owner(&self, message: &MessageRef) -> Option<Line>;
 }
 
-#[derive(Debug)]
-pub(crate) struct Shown<'shown, N: Named> {
-    queue: &'shown Queue,
-    landed: &'shown [Listed],
-    named: &'shown N,
+#[derive(Ours, Debug, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum Open {
+    Spec { spec: Awaited, title: Option<Line> },
+    Pull { pull: PullNumber, title: Option<Line> },
+    Escalation { escalation: Escalated, title: Option<Line> },
+    Worktree { worktree: Kept, title: Option<Line> },
+    Ruling { ruling: Ruling, said: Option<Line> },
+    Uninstalled { uninstalled: Uninstalled, title: Option<Line> },
 }
 
 impl Queue {
@@ -310,8 +313,30 @@ impl Queue {
         ready.into_iter().find(|(_detail, lane)| *lane == turn).map(|(detail, _lane)| detail.clone())
     }
 
-    pub fn shown<'shown, N: Named>(&'shown self, landed: &'shown [Listed], named: &'shown N) -> Shown<'shown, N> {
-        Shown { queue: self, landed, named }
+    pub fn listed(&self, landed: &[Listed], named: &impl Named) -> Vec<Open> {
+        let titled = |pull: &PullNumber| {
+            landed.iter().find(|listed| listed.number() == *pull).map(|listed| Line::new(listed.title().to_owned()))
+        };
+        let pulled = |escalated: &Escalated| match &escalated.at {
+            Some(Target::Pull(pull)) => titled(pull),
+            Some(Target::Branch(_)) | None => None,
+        };
+        let specs =
+            self.specs.iter().map(|(detail, spec)| Open::Spec { spec: spec.clone(), title: named.spec(detail) });
+        let pulls = self.pulls.keys().map(|pull| Open::Pull { pull: *pull, title: titled(pull) });
+        let escalations =
+            self.escalations.values().map(|held| Open::Escalation { escalation: held.clone(), title: pulled(held) });
+        let worktrees =
+            self.worktrees.values().map(|kept| Open::Worktree { worktree: kept.clone(), title: titled(&kept.merged) });
+        let rulings = self
+            .rulings
+            .values()
+            .map(|ruling| Open::Ruling { ruling: ruling.clone(), said: named.owner(&ruling.asked) });
+        let uninstalled = self
+            .uninstalled
+            .values()
+            .map(|failed| Open::Uninstalled { uninstalled: failed.clone(), title: titled(&failed.merged) });
+        specs.chain(pulls).chain(escalations).chain(worktrees).chain(rulings).chain(uninstalled).collect()
     }
 
     fn opened<S, K>(mut self, key: K, state: S) -> Queue
@@ -439,34 +464,6 @@ impl Scope {
     }
 }
 
-impl<N: Named> Shown<'_, N> {
-    fn titled(landed: &[Listed], pull: PullNumber) -> Line {
-        let title = landed.iter().find(|listed| listed.number() == pull).map(|listed| format!(" {}", listed.title()));
-        Line::new(format!("#{pull}{}", title.unwrap_or_default()))
-    }
-}
-
-impl fmt::Display for Cause {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Cause::Blocked => formatter.write_str("blocked"),
-            Cause::Blocker(Blocker::Design(function)) => {
-                let segments: Vec<&str> = function.0.iter().map(|segment| segment.0.as_str()).collect();
-                write!(formatter, "blocked on a design call on {}", segments.join(Function::JOINER))
-            }
-            Cause::Blocker(Blocker::Question(asked)) => write!(formatter, "blocked on a question on {asked}"),
-            Cause::Blocker(Blocker::Infrastructure) => formatter.write_str("blocked on CI infrastructure"),
-            Cause::RepeatFailure(check) => write!(formatter, "repeat failure of {check}"),
-            Cause::GatedRerun(check) => write!(formatter, "green only on a rerun after {check} failed a gate"),
-            Cause::Unread(step) => write!(formatter, "unread {step}"),
-        }
-    }
-}
-
-impl Function {
-    const JOINER: &'static str = "::";
-}
-
 impl Detail {
     pub fn titled(&self, spec: &Text) -> Result<Heading, UnreadStep> {
         let read = Toml::read::<Spec>(spec.read()).ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec)?;
@@ -492,65 +489,5 @@ impl From<grammar::report::Cause<'_>> for Blocker {
             grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
             grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
-    }
-}
-
-impl fmt::Display for Target {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Target::Pull(pull) => write!(formatter, "#{pull}"),
-            Target::Branch(branch) => formatter.write_str(&branch.0),
-        }
-    }
-}
-
-impl<N: Named> fmt::Display for Shown<'_, N> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Shown { queue, landed, named } = self;
-        queue.specs.keys().try_for_each(|cited| {
-            let line = named.spec(cited).unwrap_or_else(|| Line::new(cited.to_string()));
-            writeln!(formatter, "- {cited} {line} (closes when its pull request merges)")
-        })?;
-        queue.pulls.keys().try_for_each(|pull| {
-            writeln!(formatter, "- {} (closes when it merges or closes)", Self::titled(landed, *pull))
-        })?;
-        queue.escalations.values().try_for_each(|Escalated { at, cause, from }| {
-            write!(formatter, "- agent outcome: {cause}")?;
-            match at {
-                Some(Target::Pull(pull)) => write!(formatter, " on {}", Self::titled(landed, *pull)),
-                Some(Target::Branch(branch)) => write!(formatter, " on {}", branch.0),
-                None => Ok(()),
-            }?;
-            let closes = at.as_ref().map_or_else(
-                || format!("{} is removed", from.0.display()),
-                |target| format!("a DONE on {target} passes, or it merges or closes"),
-            );
-            writeln!(formatter, ", from {} (closes when {closes})", from.0.display())
-        })?;
-        queue.worktrees.values().try_for_each(|Kept { path, held, merged }| {
-            writeln!(
-                formatter,
-                "- worktree {} kept ({held}) after {} merged (closes when it is removed)",
-                path.0.display(),
-                Self::titled(landed, *merged)
-            )
-        })?;
-        queue.rulings.keys().try_for_each(|Asked { asked, .. }| {
-            let said = named.owner(asked).map_or_else(String::new, |text| format!(": \"{text}\""));
-            writeln!(
-                formatter,
-                "- owner ruling asked in {}{said} (closes when ruling.ruled names the answer)",
-                asked.inner()
-            )
-        })?;
-        queue.uninstalled.values().try_for_each(|Uninstalled { merged, step, said }| {
-            let told = said.as_ref().map_or_default(|text| format!(", saying {:?}", text.0));
-            writeln!(
-                formatter,
-                "- design not installed after {} merged: the {step} step failed{told} (closes when a later install \
-                 succeeds, on a merge or by hand with `design hook --install`)",
-                Self::titled(landed, *merged)
-            )
-        })
     }
 }

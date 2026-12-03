@@ -1,16 +1,15 @@
 mod rerun;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use newtype::{Newtype, Wrapping};
+use newtype::{Newtype, Serialize, Wrapping};
 
 use design_messages::AgentId;
 use file_ports::{Kind, Location, Text};
 use gh_ports::PullNumber;
-use grammar::shell::{Deletion, Directory, Edit, Edited, Editor, Interpreter, Plain, Target, Unreadable};
+use grammar::shell::{Directory, Edit, Edited, Plain, Target};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
 use transcript_ports::SessionId;
 
@@ -20,7 +19,7 @@ use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Given, Kept, Local, Place, ShellLine};
+use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
 use rerun::Gate;
 
@@ -50,25 +49,57 @@ struct Input {
     command: Option<ShellLine>,
 }
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(newtype::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 enum Denial {
-    Unreadable(Unreadable),
-    Unruled(Deletion),
-    Interpreted(Interpreter),
-    InPlace(Editor),
+    #[strum(serialize = "Refused: this is not a plain command, so the harness cannot read it and would stall waiting \
+                         for permission; below is where it stopped. Run plain commands only: words, literal \
+                         arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding \
+                         only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. \
+                         Unroll the work into separate plain calls.")]
+    Unreadable(Line),
+    #[strum(serialize = "Refused: the deletion below is run through another command or on arguments that are not \
+                         literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets \
+                         first, then run each deletion as its own plain top-level command with literal paths.")]
+    Unruled(Line),
+    #[strum(serialize = "Refused: the program below is an interpreter, and agents' commands run none. Change files \
+                         only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, \
+                         ls and git.")]
+    Interpreted(Line),
+    #[strum(serialize = "Refused: the program below edits a file in place. Edit files only with the Edit or Write \
+                         tools.")]
+    InPlace(Line),
+    #[strum(serialize = "Refused: a shell write into the path below, under its repository. Write files there only \
+                         with the Edit or Write tools.")]
     Wrote(Placed),
+    #[strum(serialize = "Refused: `mv` takes the path below out of its repository, and a move out of a repository \
+                         is a delete. Use `git mv` to move it within the repository, or `git rm` to delete it.")]
     Moved(Placed),
+    #[strum(serialize = "Refused: a shell write or move onto the path below, which cannot be worked out (a variable \
+                         that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute \
+                         paths, or edit files with the Edit or Write tools.")]
     Unresolved { written: Written },
+    #[strum(serialize = "Refused: the path below is outside your worktree, your scratchpad, your background task \
+                         outputs and the shared paths your brief names. Work only inside them.")]
     Outside { path: Given, worktree: Given },
+    #[strum(serialize = "Refused: the path below cannot be worked out (a variable that is not set, a ~ or command \
+                         output), so it may reach outside your worktree. Write the path out absolutely.")]
     Unbounded { written: Written, worktree: Given },
+    #[strum(serialize = "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in \
+                         this transcript, so where your commands may reach is unknown. End your turn with BLOCKED \
+                         and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only \
+                         shared path.")]
     Unbriefed,
+    #[strum(serialize = "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one \
+                         directory its commands may work in, and a `Shared: /absolute/path` line for each read-only \
+                         shared path it may read. Add them and spawn it again.")]
     Unscoped,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Placed {
     path: Given,
     repository: Given,
@@ -120,7 +151,7 @@ impl Hook for Running {
             }
             Tool::Agent(brief) => match brief.bounded() {
                 Some(_briefed) => brief.told(ground, tape),
-                None => Ended(Ok(Reply::Deny { reason: Shown::said(Denial::Unscoped) })).driven(tape),
+                None => Ended(Ok(Reply::Deny { reason: Denial::Unscoped.shown() })).driven(tape),
             },
             Tool::SendMessage(brief) => brief.told(ground, tape),
         }
@@ -149,7 +180,7 @@ impl<'ground> Judging<'ground> {
         let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
         let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
         match judged.judged(input) {
-            Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: Shown::said(denial) }))),
+            Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: denial.shown() }))),
             Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
             Verdict::Merging(pull) => {
                 let local = Read(judged.ground.kept(Kept::Local).file());
@@ -189,13 +220,13 @@ impl<'ground> Judging<'ground> {
         let command = line.inner().as_str();
         let plain = match Plain::read(command) {
             Ok(plain) => plain,
-            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(unreadable)),
+            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
         };
         let refused = plain
             .unruled()
             .first()
-            .map(|deletion| Denial::Unruled(*deletion))
-            .or_else(|| plain.interpreted().first().map(|interpreter| Denial::Interpreted(*interpreter)))
+            .map(|deletion| Denial::Unruled(Line::new(deletion.to_string())))
+            .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(program.to_string()))))
             .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
             .or_else(|| match &self.scope {
                 Scope::Lead => None,
@@ -215,15 +246,15 @@ impl<'ground> Judging<'ground> {
                     .outside(&absolute)
                     .map(|outside| Denial::Outside { path: self.ground.rendered(outside), worktree: worktree() })
             }
-            None => Some(Denial::Unbounded { written: Written(written.to_string()), worktree: worktree() }),
+            None => Some(Denial::Unbounded { written: Written(written.text().to_owned()), worktree: worktree() }),
         })
     }
 
     fn refusal(&self, edited: &Edited) -> Option<Denial> {
         let directory = edited.directory();
-        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.to_string()) };
+        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
         match edited.edit() {
-            Edit::InPlace(editor) => Some(Denial::InPlace(*editor)),
+            Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
             Edit::Wrote(written) => match self.resolved(written, directory) {
                 Some(path) => self.repository(&path).map(|repository| Denial::Wrote(self.placed(&path, &repository))),
                 None => Some(unresolved(written)),
@@ -267,79 +298,8 @@ impl<'ground> Judging<'ground> {
     }
 }
 
-impl fmt::Display for Denial {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Denial::Unreadable(unreadable) => write!(
-                formatter,
-                "Refused: this is not a plain command, so the harness cannot read it and would stall waiting for \
-                 permission (it stopped at `{}`). Run plain commands only: words, literal arguments, quotes, \
-                 $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no \
-                 loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate \
-                 plain calls.",
-                unreadable.span()
-            ),
-            Denial::Unruled(deletion) => write!(
-                formatter,
-                "Refused: `{deletion}` here is run through another command or on arguments that are not literal, so \
-                 the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run \
-                 each `{deletion}` as its own plain top-level command with literal paths."
-            ),
-            Denial::Interpreted(interpreter) => write!(
-                formatter,
-                "Refused: `{interpreter}` is an interpreter, and agents' commands run none. Change files \
-                 only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and \
-                 git."
-            ),
-            Denial::InPlace(editor) => write!(
-                formatter,
-                "Refused: `{editor}` edits a file in place. Edit files only with the Edit or Write tools."
-            ),
-            Denial::Wrote(Placed { path, repository }) => write!(
-                formatter,
-                "Refused: a shell write into {}, under the repository at {}. Write files there only with the Edit \
-                 or Write tools.",
-                path.inner().display(),
-                repository.inner().display()
-            ),
-            Denial::Moved(Placed { path, repository }) => write!(
-                formatter,
-                "Refused: `mv` takes {} out of the repository at {}, and a move out of a repository is a delete. \
-                 Use `git mv` to move it within the repository, or `git rm` to delete it.",
-                path.inner().display(),
-                repository.inner().display()
-            ),
-            Denial::Unresolved { written } => write!(
-                formatter,
-                "Refused: a shell write or move onto {}, whose path cannot be worked out (a variable that is \
-                 not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit \
-                 files with the Edit or Write tools.",
-                written.inner()
-            ),
-            Denial::Outside { path, worktree } => write!(
-                formatter,
-                "Refused: {} is outside your worktree {}, your scratchpad, your background task outputs and the \
-                 shared paths your brief names. Work only inside them.",
-                path.inner().display(),
-                worktree.inner().display()
-            ),
-            Denial::Unbounded { written, worktree } => write!(
-                formatter,
-                "Refused: {} cannot be worked out (a variable that is not set, a ~ or command output), so it \
-                 may reach outside your worktree {}. Write the path out absolutely.",
-                written.inner(),
-                worktree.inner().display()
-            ),
-            Denial::Unbriefed => formatter.write_str(
-                "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in this \
-                 transcript, so where your commands may reach is unknown. End your turn with BLOCKED and ask the lead \
-                 to send that line, with a `Shared: /absolute/path` line for each read-only shared path.",
-            ),
-            Denial::Unscoped => formatter.write_str(
-                "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory \
-                 its commands may work in, and a `Shared: /absolute/path` line for each read-only shared path it \
-                 may read. Add them and spawn it again.",
-            ),
-        }
+impl Denial {
+    fn shown(&self) -> Shown {
+        Encoded::told(&Shown::said(<&'static str>::from(self)), [self])
     }
 }

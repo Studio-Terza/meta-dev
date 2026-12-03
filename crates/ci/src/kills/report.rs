@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
-use std::fmt;
 
 use derive::Ours;
 use grammar::test_log::Verdict;
-use newtype::{Display, Newtype, Serialize};
+use newtype::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::{Kind, Test};
@@ -32,7 +31,21 @@ pub(crate) struct Report {
     kills: Vec<Row>,
 }
 
-#[derive(Newtype, Display, Serialize, Clone, Copy, Debug)]
+#[derive(Ours, Debug, serde::Serialize)]
+pub(crate) struct Summary {
+    caught: Count,
+    unattributed: Count,
+    missed: Count,
+    unviable: Count,
+    tests: Count,
+    golden: Count,
+    tautological: Count,
+    redundant: Count,
+    groups: Count,
+    pinning: Count,
+}
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Count(usize);
 
 #[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
@@ -116,21 +129,19 @@ impl Row {
     }
 }
 
-impl fmt::Display for Report {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "kill matrix: {} mutants caught, {} by no named test, {} missed, {} unviable; {} tests, {} golden: {} tautological, {} in {} redundant groups, {} pinning",
-            self.caught,
-            self.unattributed.len(),
-            self.missed.len(),
-            self.unviable,
-            self.kills.len(),
-            self.golden.len(),
-            self.tautological.len(),
-            self.redundant.iter().map(Vec::len).sum::<usize>(),
-            self.redundant.len(),
-            self.pinning.len(),
-        )
+impl Report {
+    pub(crate) fn summary(&self) -> Summary {
+        Summary {
+            caught: self.caught,
+            unattributed: Count(self.unattributed.len()),
+            missed: Count(self.missed.len()),
+            unviable: self.unviable,
+            tests: Count(self.kills.len()),
+            golden: Count(self.golden.len()),
+            tautological: Count(self.tautological.len()),
+            redundant: Count(self.redundant.iter().map(Vec::len).sum()),
+            groups: Count(self.redundant.len()),
+            pinning: Count(self.pinning.len()),
+        }
     }
 }

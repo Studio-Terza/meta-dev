@@ -1,6 +1,5 @@
 Violations
 --- out
-test budget: 0 of 12 lines are tests, at most 18% may be
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 derived/src/lib.rs:3: primitive leaf in field; wrap it in a newtype

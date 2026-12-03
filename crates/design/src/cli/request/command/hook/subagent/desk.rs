@@ -1,12 +1,9 @@
-use std::fmt;
-
 use console_ports::Shown;
 use design_messages::AgentId;
 use gh_ports::CommitSha;
 use git_ports::Changes;
 use invariants::Ignoring;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Next};
-use newtype::Wrapping;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
@@ -15,7 +12,7 @@ use super::super::reply::Reply;
 use super::boundary::{At, FailedJob};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause as Escalation, Given, Local, Place, Queue, Target, Title};
+use crate::cli::request::{Cause as Escalation, Encoded, Given, Line, Local, Place, Queue, Sha, Target, Title};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -102,53 +99,39 @@ pub(super) enum Unsettled {
     Unpushed(Given, Option<CommitSha>),
 }
 
-#[derive(Debug)]
-pub(super) struct Sent<'report> {
-    at: &'report At,
-    unsettled: Unsettled,
+#[derive(newtype::Ours, serde::Serialize, Debug)]
+pub(super) struct Sent {
+    at: Target,
+    reported: Sha,
+    unsettled: Unsettling,
 }
 
-impl Sent<'_> {
+#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[serde(rename_all = "kebab-case")]
+enum Unsettling {
+    Unheld { held: Option<Sha> },
+    Merging { worktree: Given },
+    Dirty { worktree: Given, changes: Vec<Line> },
+    Unpushed { worktree: Given, held: Option<Sha> },
+}
+
+impl Sent {
+    const TOLD: &'static str = "The reported head below is not settled: unheld when the remote holds another head \
+         or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has \
+         uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, \
+         then end with the same line naming the full sha of the pushed head.";
+
     pub(super) fn ended(at: &At, unsettled: Unsettled) -> Finished {
-        Desk::finished(Ok(Reply::Block { reason: Shown::said(Sent { at, unsettled }) }), Vec::new())
-    }
-}
-
-impl fmt::Display for Sent<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Sent { at, unsettled } = self;
-        let named = match at {
-            At::Pull(pushed) => format!("Pull request #{}", pushed.pull()),
-            At::Branch(branched) => format!("Branch {}", branched.branch()),
+        let sha = |head: &CommitSha| Sha::new(head.to_string());
+        let unsettling = match unsettled {
+            Unsettled::Unheld(held) => Unsettling::Unheld { held: held.as_ref().map(sha) },
+            Unsettled::Merging(worktree) => Unsettling::Merging { worktree },
+            Unsettled::Dirty(worktree, changed) => {
+                Unsettling::Dirty { worktree, changes: changed.lines().iter().cloned().map(Line::new).collect() }
+            }
+            Unsettled::Unpushed(worktree, held) => Unsettling::Unpushed { worktree, held: held.as_ref().map(sha) },
         };
-        let reported = at.head();
-        match unsettled {
-            Unsettled::Unheld(Some(held)) => {
-                write!(formatter, "{named} has head {held} on the remote, not {reported}.")
-            }
-            Unsettled::Unheld(None) => write!(formatter, "{named} is not on the remote."),
-            Unsettled::Merging(worktree) => {
-                let shown = worktree.inner().display();
-                write!(formatter, "Worktree {shown} is in an unfinished merge; finish it and commit.")
-            }
-            Unsettled::Dirty(worktree, _changed) => write!(
-                formatter,
-                "Worktree {} has uncommitted changes; commit them, or delete what should not be kept.",
-                worktree.inner().display()
-            ),
-            Unsettled::Unpushed(worktree, Some(held)) => {
-                write!(formatter, "Worktree {} is at {held}, not {reported}.", worktree.inner().display())
-            }
-            Unsettled::Unpushed(worktree, None) => {
-                write!(formatter, "Worktree {} holds no commit, not {reported}.", worktree.inner().display())
-            }
-        }?;
-        write!(formatter, " Push, then end with the same line naming the full sha of the pushed head.")?;
-        match unsettled {
-            Unsettled::Dirty(_worktree, changed) => {
-                changed.lines().iter().try_for_each(|line| write!(formatter, "\n{line}"))
-            }
-            Unsettled::Unheld(_) | Unsettled::Merging(_) | Unsettled::Unpushed(..) => Ok(()),
-        }
+        let sent = Sent { at: Target::from(at), reported: sha(&at.head()), unsettled: unsettling };
+        Desk::finished(Ok(Reply::Block { reason: Encoded::told(&Shown::said(Sent::TOLD), [&sent]) }), Vec::new())
     }
 }

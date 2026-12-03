@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Process);
             let uttered = Cli::new(&Process).rooted(agents, arguments.into_iter());
-            let shown = AsRef::<Shown>::as_ref(&uttered).clone();
+            let shown = AsRef::<Shown>::as_ref(&uttered).read().to_owned();
             Answer::reported(uttered.ended()).showing(shown).written(out, err)
         }
     })

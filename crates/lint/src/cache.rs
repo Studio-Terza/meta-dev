@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 
 use digest_ports::{Digested, Hex};
 use file_ports::{Bytes, FileFailure, Files, Kind, Location};
@@ -32,23 +31,18 @@ pub struct Cached(Location);
 #[derive(Debug, thiserror::Error)]
 pub enum Drift {
     #[error(
-        "{0}: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries"
+        "{}: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries",
+        .0.0.display()
     )]
     Stale(Cached),
-    #[error("{0}: the query cache holds a query no code asks for; remove it")]
+    #[error("{}: the query cache holds a query no code asks for; remove it", .0.0.display())]
     Orphan(Cached),
     #[error("cannot describe the store's queries: {0}")]
     Undescribed(#[from] StoreFailure),
     #[error("cannot render a cached query: {0}")]
     Unrendered(#[from] JsonFailure),
-    #[error("cannot read or write {path}: {source}")]
+    #[error("cannot read or write {}: {source}", .path.0.display())]
     Unfiled { path: Cached, source: FileFailure },
-}
-
-impl fmt::Display for Cached {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.0.display())
-    }
 }
 
 impl<'run, F: Files> Cache<'run, F> {

@@ -1,5 +1,3 @@
-use std::fmt;
-
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Location;
@@ -9,6 +7,7 @@ use machine::{Ended, Next, steps};
 
 use super::super::reply::Reply;
 use crate::cli::failure::Failure;
+use crate::cli::request::Encoded;
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -19,19 +18,23 @@ pub(super) enum Gate {
     Ended(Ended<Result<Reply<'static>, Failure>>),
 }
 
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 enum Unread {
-    #[strum(serialize = "the head of")]
     Head,
-    #[strum(serialize = "the runs on the head of")]
     Runs,
-    #[strum(serialize = "an earlier attempt of a run on the head of")]
     Attempt,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(newtype::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 enum MergeDenial {
+    #[strum(serialize = "Refused: the green on the head of the pull request below came on a rerun after the gate \
+                         below failed on that same head, and a rerun is no way past a gate. Do not merge it: fix \
+                         what failed in a new head, or escalate.")]
     Rerun { pull: PullNumber, gate: CheckName },
+    #[strum(serialize = "Refused: the step below of the pull request could not be read from gh, so whether its \
+                         green came on a rerun after a gate failed is unknown. Run the merge again once gh answers.")]
     Unread { pull: PullNumber, step: Unread },
 }
 
@@ -48,7 +51,7 @@ impl Gate {
                 let runs = RunList { commit: head.head(), directory: directory.clone() };
                 Gate::Listing(Listing { runs, pull, directory })
             }
-            Err(_unread) => Gate::denied(MergeDenial::Unread { pull, step: Unread::Head }),
+            Err(_unread) => Gate::denied(&MergeDenial::Unread { pull, step: Unread::Head }),
         }
     }
 
@@ -63,7 +66,7 @@ impl Gate {
                 let attempts: Vec<RunAttempt> = runs.iter().flat_map(|run| run.earlier(directory)).collect();
                 Gate::attempts(&attempts, pull)
             }
-            Err(_unread) => Gate::denied(MergeDenial::Unread { pull, step: Unread::Runs }),
+            Err(_unread) => Gate::denied(&MergeDenial::Unread { pull, step: Unread::Runs }),
         }
     }
 
@@ -74,9 +77,9 @@ impl Gate {
         attempted: Result<Attempted, Unanswered<JsonFailure>>,
     ) -> Gate {
         match attempted.map(Attempted::gated) {
-            Ok(Some(gate)) => Gate::denied(MergeDenial::Rerun { pull, gate }),
+            Ok(Some(gate)) => Gate::denied(&MergeDenial::Rerun { pull, gate }),
             Ok(None) => Gate::attempts(rest, pull),
-            Err(_unread) => Gate::denied(MergeDenial::Unread { pull, step: Unread::Attempt }),
+            Err(_unread) => Gate::denied(&MergeDenial::Unread { pull, step: Unread::Attempt }),
         }
     }
 
@@ -93,24 +96,8 @@ impl Gate {
         }
     }
 
-    fn denied(denial: MergeDenial) -> Gate {
-        Gate::Ended(Ended(Ok(Reply::Deny { reason: Shown::said(denial) })))
-    }
-}
-
-impl fmt::Display for MergeDenial {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            MergeDenial::Rerun { pull, gate } => write!(
-                formatter,
-                "Refused: the green on #{pull}'s head came on a rerun after `{gate}` failed on that same head, and a \
-                 rerun is no way past a gate. Do not merge it: fix what failed in a new head, or escalate."
-            ),
-            MergeDenial::Unread { pull, step } => write!(
-                formatter,
-                "Refused: {step} #{pull} could not be read from gh, so whether its green came on a rerun after a \
-                 gate failed is unknown. Run the merge again once gh answers."
-            ),
-        }
+    fn denied(denial: &MergeDenial) -> Gate {
+        let told = Shown::said(<&'static str>::from(denial));
+        Gate::Ended(Ended(Ok(Reply::Deny { reason: Encoded::told(&told, [denial]) })))
     }
 }

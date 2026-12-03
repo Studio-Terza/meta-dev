@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fmt;
 
 use console_ports::Shown;
 use design_messages::{AgentId, Reporter};
@@ -18,7 +17,7 @@ use super::super::reply::Reply;
 use super::follow::{Followed, Listing, Opens, Owned};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Complaint, Given, Held, InstallStep, Local, Place, Queue};
+use crate::cli::request::{Complaint, Encoded, Given, Held, InstallStep, Local, Place, Queue, Reason};
 use crate::{HookEvent, Outcome};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,9 +95,15 @@ struct Unrecorded {
     failure: Failure,
 }
 
-#[derive(Debug)]
+#[derive(newtype::Ours, serde::Serialize, Debug)]
+struct Unqueued {
+    unrecorded: PullNumber,
+    failure: Reason,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Debug)]
 struct Woken {
-    pull: PullNumber,
+    merged: PullNumber,
     agent: AgentId,
 }
 
@@ -164,7 +169,7 @@ impl<'ground> Settled<'ground> {
             reporters.into_iter().map(|read| read.ignoring(Ignored::Unreported).flatten()).collect();
         let told = match (landing, reported.split_first()) {
             (Landing::Merged { followed, .. }, Some((merged, rest))) => Told {
-                woken: merged.clone().map(|agent| Woken { pull, agent }),
+                woken: merged.clone().map(|agent| Woken { merged: pull, agent }),
                 followed: followed.iter().zip(rest).map(|(follow, agent)| follow.owned(agent.clone())).collect(),
             },
             (Landing::Merged { .. }, None) | (Landing::Unmerged | Landing::Unviewed(_), _) => {
@@ -195,7 +200,7 @@ impl Recording {
     fn recorded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
         let Recording { pull, unqueued, unplaced, told, outcome } = self;
         Ended(Ok(match (unplaced.and(applied.queued), told.said()) {
-            (Err(failure), _told) => Reply::Block { reason: Shown::said(Unrecorded { pull, unqueued, failure }) },
+            (Err(failure), _told) => Reply::Block { reason: Unrecorded { pull, unqueued, failure }.shown() },
             (Ok(()), Some(said)) => Reply::Context { told: said, outcome },
             (Ok(()), None) => Reply::Pass(outcome),
         }))
@@ -204,15 +209,10 @@ impl Recording {
 
 impl Told {
     fn said(&self) -> Option<Shown> {
-        (self.woken.is_some() || !self.followed.is_empty()).then(|| Shown::said(self))
-    }
-}
-
-impl fmt::Display for Told {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let woken = self.woken.iter().map(ToString::to_string);
-        let lines: Vec<String> = woken.chain(self.followed.iter().map(ToString::to_string)).collect();
-        formatter.write_str(&lines.join("\n"))
+        let woken = Encoded::lines(&self.woken);
+        let followed = Encoded::lines(&self.followed);
+        let lines: Vec<&str> = [woken.read(), followed.read()].into_iter().filter(|said| !said.is_empty()).collect();
+        (!lines.is_empty()).then(|| Shown::said(lines.join("\n")))
     }
 }
 
@@ -282,21 +282,14 @@ impl From<InstallStep> for Unmade {
     }
 }
 
-impl fmt::Display for Unrecorded {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Unrecorded { pull, unqueued, failure } = self;
-        write!(formatter, "The release of #{pull} could not be recorded in the queue: {failure}")?;
-        match Toml::written(unqueued) {
-            Ok(items) if unqueued.open().is_some() => {
-                write!(formatter, "\nFix the queue, then add what the release would have queued:\n{items}")
-            }
-            Ok(_) | Err(_) => Ok(()),
-        }
-    }
-}
+impl Unrecorded {
+    const UNQUEUED: &'static str = "Fix the queue, then add these items the release would have queued:";
 
-impl fmt::Display for Woken {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Merged #{} → {}", self.pull, self.agent)
+    fn shown(&self) -> Shown {
+        let Unrecorded { pull, unqueued, failure } = self;
+        let said = Encoded::lines([&Unqueued { unrecorded: *pull, failure: Reason::of(failure) }]);
+        let items = unqueued.open().and_then(|open| Toml::written(open).ignoring(Ignored::Unencoded));
+        let added = items.map_or_default(|toml| format!("\n{}\n{toml}", Unrecorded::UNQUEUED));
+        Shown::said(format!("{}{added}", said.read()))
     }
 }

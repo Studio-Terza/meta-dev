@@ -3,7 +3,6 @@ mod desk;
 mod hub;
 
 use std::convert::Infallible;
-use std::fmt;
 
 use console_ports::Shown;
 use dispatch_ports::{Ran, Unanswered};
@@ -143,7 +142,7 @@ impl<'ground> Settling<'ground> {
                 escalated(&desk, Some(at), Escalation::Unread(UnreadStep::NoCheckout))
             }
             (Said::Untyped, Reminder::First, _checkout) => {
-                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped) }), Vec::new()))
+                Began::Finished(Desk::finished(Ok(Reply::Block { reason: Shown::said(Untyped::TOLD) }), Vec::new()))
             }
             (Said::Untyped, Reminder::Repeated, _checkout) => {
                 escalated(&desk, None, Escalation::Unread(UnreadStep::Ending))
@@ -265,15 +264,11 @@ impl From<&At> for Target {
     }
 }
 
-impl fmt::Display for Untyped {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(
-            "End your turn with exactly one line and nothing else: DONE <branch> <full sha> once that commit is the \
-             pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull request's head is \
-             that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one of: design \
-             <path::to::function> when that function cannot change without a design call, question <project#Dn> \
-             when the transcript, once searched, holds no ruling that detail needs, or ci when CI infrastructure \
-             fails. Anything else is not a block: go on with the work.",
-        )
-    }
+impl Untyped {
+    const TOLD: &'static str = "End your turn with exactly one line and nothing else: DONE <branch> <full sha> once \
+         that commit is the pushed head of a branch with no pull request yet, DONE #<pr> <full sha> once the pull \
+         request's head is that commit, or BLOCKED #<pr> <full sha> <cause> when you cannot go on. The cause is one \
+         of: design <path::to::function> when that function cannot change without a design call, question \
+         <project#Dn> when the transcript, once searched, holds no ruling that detail needs, or ci when CI \
+         infrastructure fails. Anything else is not a block: go on with the work.";
 }

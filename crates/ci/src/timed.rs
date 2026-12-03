@@ -144,18 +144,18 @@ impl Unfinished<'_> {
 impl Judged<'_> {
     fn annotation(&self) -> Annotation {
         let Judged { stage, limit, verdict, spent } = self;
-        let (warn, block) = (limit.warn, limit.block);
+        let (warn, block, took) = (limit.warn, limit.block, spent.seconds());
         match verdict {
             Verdict::Within => Annotation::new(
                 Level::Notice,
-                Message::new(format!("{stage}: within warn {warn} s and block {block} s, took {spent}")),
+                Message::new(format!("{stage}: within warn {warn} s and block {block} s, took {took} s")),
             ),
             Verdict::Warned => Annotation::new(
                 Level::Warning,
-                Message::new(format!("{stage}: above warn {warn} s, within block {block} s, took {spent}")),
+                Message::new(format!("{stage}: above warn {warn} s, within block {block} s, took {took} s")),
             ),
             Verdict::Over => {
-                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block} s, took {spent}")))
+                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block} s, took {took} s")))
             }
         }
     }

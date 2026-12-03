@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::iter;
 use std::sync::Arc;
 
@@ -205,11 +204,12 @@ impl Edges {
     fn cycle(&self, cycle: &BTreeSet<Vec<String>>) -> Option<Finding> {
         let inside: Vec<(&Edge, &Spot)> =
             self.0.iter().filter(|(edge, _)| cycle.contains(&edge.from) && cycle.contains(&edge.to)).collect();
-        let modules: Vec<String> = cycle.iter().map(|module| Shown(module).to_string()).collect();
+        let modules: Vec<String> = cycle.iter().map(|module| Shown(module).path()).collect();
         let uses: Vec<String> = inside
             .iter()
             .map(|(edge, spot)| {
-                format!("{} names {} at {}:{}", Shown(&edge.from), Shown(&edge.to), spot.path.display(), spot.line)
+                let [from, to] = [&edge.from, &edge.to].map(|module| Shown(module).path());
+                format!("{from} names {to} at {}:{}", spot.path.display(), spot.line)
             })
             .collect();
         inside.first().map(|(_, spot)| {
@@ -219,10 +219,9 @@ impl Edges {
     }
 }
 
-impl fmt::Display for Shown<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(ModuleCycles::CRATE)?;
-        self.0.iter().try_for_each(|name| write!(formatter, "::{name}"))
+impl Shown<'_> {
+    fn path(&self) -> String {
+        [ModuleCycles::CRATE].into_iter().chain(self.0.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
     }
 }
 

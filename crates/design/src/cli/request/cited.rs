@@ -1,6 +1,8 @@
 use std::fmt;
 use std::num::NonZeroU32;
+use std::str::FromStr;
 
+use grammar::Grammar;
 use grammar::detail::Cited;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
 
@@ -20,6 +22,10 @@ pub(crate) struct Project(String);
 #[derive(Debug, thiserror::Error)]
 #[error("a project is named in lowercase letters, digits and hyphens")]
 pub(crate) struct Unprojected;
+
+#[derive(Debug, thiserror::Error)]
+#[error("a detail is cited as project#Dn")]
+pub(crate) struct Uncited;
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
@@ -46,6 +52,14 @@ impl Detail {
 impl From<Cited<'_>> for Detail {
     fn from(cited: Cited<'_>) -> Detail {
         Detail { project: Project(cited.project().to_owned()), detail: DetailNumber(cited.detail()) }
+    }
+}
+
+impl FromStr for Detail {
+    type Err = Uncited;
+
+    fn from_str(text: &str) -> Result<Detail, Uncited> {
+        Cited::read(text).map(Detail::from).ok_or(Uncited)
     }
 }
 

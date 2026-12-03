@@ -22,6 +22,7 @@ pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 proptest.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

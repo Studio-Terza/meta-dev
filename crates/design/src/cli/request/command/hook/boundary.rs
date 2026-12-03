@@ -1,7 +1,6 @@
 mod harness;
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::ops::Not;
 
 use console_ports::Shown;
@@ -136,6 +135,12 @@ enum Measured<'ground> {
 #[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Finishing::finished)]
 struct Finishing {
     lines: Vec<Shown>,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Scheduled {
+    next: Detail,
+    title: Option<Line>,
 }
 
 #[derive(Debug)]
@@ -452,7 +457,7 @@ impl<'ground> Measuring<'ground> {
 
     fn measured(self, answers: Option<Answers>) -> Measured<'ground> {
         let Measuring { stop: Stop { ground, local, owners, said, queue: read, fresh, .. }, halt } = self;
-        let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.map(Shown::said)).collect();
+        let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.map(Answers::shown)).collect();
         let checkout = local.checkout.as_ref().map(|checkout| ground.resolved(checkout));
         let queued = local.queue.clone().zip(read).filter(|_queued| halt == Halt::Stalled);
         let stop = Stop { ground, local, owners, said, queue: None, fresh, lines };
@@ -514,7 +519,7 @@ impl<'ground> Measuring<'ground> {
         let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
         let naming = Naming { specs: typed.collect(), owners: &stop.owners };
         let next = drained.next(&naming.specs, landed);
-        let shown = drained.open().map(|open| Shown::said(Queued { queue: open, landed, naming: &naming, next }));
+        let shown = drained.open().map(|open| Queued { queue: open, landed, naming: &naming, next }.shown());
         let patch = Queue::between(queue, &drained);
         let place = stop.ground.resolved(file);
         stop.finished(shown, Some(Patched { file: place, patch }))
@@ -547,18 +552,15 @@ impl Named for Naming<'_> {
 }
 
 impl Queued<'_> {
-    const HEADER: &'static str = "Open items in the queue:";
-    const NEXT: &'static str = "Next by the scheduler, alternating core features and theses:";
-}
+    const HEADER: &'static str = "Open items in the queue, then the scheduler's next detail, as JSON lines:";
 
-impl fmt::Display for Queued<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "{}", Self::HEADER)?;
-        write!(formatter, "{}", self.queue.shown(self.landed, self.naming))?;
-        self.next.iter().try_for_each(|next| {
-            let titled = self.naming.spec(next).map_or_default(|title| format!(" {title}"));
-            writeln!(formatter, "{} {next}{titled}", Self::NEXT)
-        })
+    fn shown(&self) -> Shown {
+        let open = self.queue.listed(self.landed, self.naming);
+        let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
+        let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
+        let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
+        let lines = items.chain(next).fold(format!("{}\n", Queued::HEADER), |shown, line| format!("{shown}{line}\n"));
+        Shown::said(lines)
     }
 }
 

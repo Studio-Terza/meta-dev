@@ -71,8 +71,9 @@ fn every_lint_run_reads_the_disk_as_its_arguments_say_and_ends_in_its_verdict() 
     let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
-    let clean = fixtures.0.0.join("clean");
-    let unwritten = Lint::from_args(&[]).verdict(&Disk, &Root::new(Location::from(clean)), &mut Unwritable, &mut err);
+    let clean = Root::new(Location::from(fixtures.0.0.join("clean")));
+    let timings = [Argument::new(OsString::from("--timings"))];
+    let unwritten = Lint::from_args(&timings).verdict(&Disk, &clean, &mut Unwritable, &mut err);
     Passed::all([
         golden,
         Passed::equal(

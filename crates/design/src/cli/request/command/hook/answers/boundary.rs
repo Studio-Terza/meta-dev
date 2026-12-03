@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::ops::Not;
 
-use design_messages::{Quote, Said, Unabridged};
-use json_ports::{Decode, Json};
-use newtype::Wrapping;
+use design_messages::{Quote, Said};
+use json_ports::{Decode, Encode, Json};
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Prompt, Reply};
@@ -20,9 +19,11 @@ pub struct Asked {
     moment: Moment,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Moment {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+pub(crate) enum Moment {
+    #[strum(serialize = "An AI agent just ended its turn with this message to its owner:")]
     Stopping,
+    #[strum(serialize = "An AI agent is about to send this brief or message to another agent, who will act on it:")]
     Briefing,
 }
 
@@ -32,11 +33,37 @@ pub struct Reading {
     prompts: Vec<Prompt>,
 }
 
-#[derive(Debug)]
-pub struct Trimming<'asked> {
-    asked: &'asked Asked,
-    quotes: Vec<Shown>,
+#[derive(Clone, Copy, Debug, strum::IntoStaticStr)]
+enum Task {
+    #[strum(
+        serialize = "Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its \
+                     body and, when it replied to the lead, the lead's message it answered.\nList every passage that \
+                     bears on the message: an earlier answer to anything it asks, a decision, rule, preference or \
+                     instruction it should follow, or the next step the owner set. A missed passage costs far more \
+                     than an extra one, so when unsure, include it.\nReply with JSON only, no prose and no code \
+                     fence: a list of {\"uuid\": the full uuid of the message, \"quote\": an excerpt of its body \
+                     copied exactly, character for character, one or two sentences}. Reply [] if none bear on it."
+    )]
+    Selecting,
+    #[strum(
+        serialize = "Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, \
+                     its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
+                     Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, \
+                     rule, preference or next step that bears directly on what it says it will do. Keep at most \
+                     eight.\nReply with JSON only, no prose and no code fence: a list of passage numbers, such as \
+                     [3, 1]. Reply [] if none bear on it."
+    )]
+    Trimming,
 }
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Passage {
+    number: Number,
+    quote: Quote,
+}
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug)]
+struct Number(usize);
 
 #[derive(Debug, serde::Deserialize)]
 struct Picked {
@@ -47,12 +74,6 @@ struct Picked {
 #[derive(Debug, PartialEq)]
 pub struct Answers(Vec<Quote>);
 
-#[derive(Debug)]
-pub struct Selecting<'asked> {
-    asked: &'asked Asked,
-    shown: Vec<Shown>,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Replied<'reply>(&'reply Reply);
 
@@ -61,31 +82,23 @@ impl Asked {
         Asked { question: said.clone(), moment }
     }
 
-    fn selecting(&self, shown: &[impl fmt::Display]) -> Selecting<'_> {
-        Selecting { asked: self, shown: shown.iter().map(Shown::said).collect() }
-    }
-
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
         let chunks: Vec<Vec<Said>> = history.chunks(Reading::CHUNK).map(<[Said]>::to_vec).collect();
-        let prompts = chunks
-            .iter()
-            .map(|chunk| {
-                let whole: Vec<Unabridged<'_>> = chunk.iter().map(Unabridged::from).collect();
-                Prompt::new(&self.selecting(&whole), scratch.inner())
-            })
-            .collect();
+        let prompts = chunks.iter().map(|chunk| self.prompt(Task::Selecting, chunk, scratch)).collect();
         Reading { chunks, prompts }
     }
 
-    pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
-        Trimming {
-            asked: self,
-            quotes: quotes
-                .iter()
-                .zip(1..)
-                .map(|(quote, number)| Shown::said(format_args!("{number}. {quote}")))
-                .collect(),
-        }
+    pub fn trimming(&self, quotes: &[Quote], scratch: &Place) -> Prompt {
+        let numbered =
+            quotes.iter().zip(1..).map(|(quote, number)| Passage { number: Number(number), quote: quote.clone() });
+        self.prompt(Task::Trimming, &numbered.collect::<Vec<Passage>>(), scratch)
+    }
+
+    fn prompt(&self, task: Task, listed: &impl Encode, scratch: &Place) -> Prompt {
+        let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
+        let (moment, asked): (&'static str, &'static str) = (self.moment.into(), task.into());
+        let said = format!("{moment}\n{}\n\n{asked}\n\n{json}", self.question);
+        Prompt::new(&said, scratch.inner())
     }
 }
 
@@ -145,51 +158,11 @@ impl Answers {
     }
 }
 
-impl fmt::Display for Selecting<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}\n{}\n\n\
-             Below are earlier messages from the owner, each headed by [uuid timestamp].\n\
-             List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.\n\
-             Reply with JSON only, no prose and no code fence: a list of {{\"uuid\": the full uuid from the header, \"quote\": an excerpt of that message copied exactly, character for character, one or two sentences}}. Reply [] if none bear on it.\n\n{}",
-            self.asked.moment,
-            self.asked.question,
-            self.shown.iter().map(Shown::read).collect::<Vec<&str>>().join("\n\n")
-        )
-    }
-}
+impl Answers {
+    const HEADING: &'static str = "Earlier owner words bearing on this, as JSON lines:";
 
-impl fmt::Display for Trimming<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}\n{}\n\n\
-             Below, numbered, are passages the owner wrote earlier, each with its message uuid and timestamp.\n\
-             Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most {}.\n\
-             Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.\n\n{}",
-            self.asked.moment,
-            self.asked.question,
-            Answers::KEPT,
-            self.quotes.iter().map(Shown::read).collect::<Vec<&str>>().join("\n")
-        )
-    }
-}
-
-impl fmt::Display for Moment {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Moment::Stopping => "An AI agent just ended its turn with this message to its owner:",
-            Moment::Briefing => {
-                "An AI agent is about to send this brief or message to another agent, who will act on it:"
-            }
-        })
-    }
-}
-
-impl fmt::Display for Answers {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "Earlier owner words bearing on this:")?;
-        self.0.iter().try_for_each(|quote| writeln!(formatter, "{quote}"))
+    pub fn shown(self) -> Shown {
+        let lines = self.0.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
+        Shown::said(lines.fold(format!("{}\n", Answers::HEADING), |shown, line| format!("{shown}{line}\n")))
     }
 }
