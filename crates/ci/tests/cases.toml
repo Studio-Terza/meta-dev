@@ -736,7 +736,7 @@ heard = [
   { SucceededAfter = 1 },
 ]
 code = 0
-out = "::notice::test b: within warn 1 s and block 2 s, took 1.0 s\n"
+out = "::notice::test b: within warn 1 s and block 2 s, took 1 s\n"
 
 # Another command with crate-tests' shape is not crate-tests.
 [[case]]
