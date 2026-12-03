@@ -369,7 +369,6 @@ impl Activity {
         let ran: Option<BTreeSet<Activity>> = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect());
         match ran {
             None => vec![Activity::Unclassified(Unknown::Unread)],
-            Some(kinds) if kinds.is_empty() => vec![Activity::Read],
             Some(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Some(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }

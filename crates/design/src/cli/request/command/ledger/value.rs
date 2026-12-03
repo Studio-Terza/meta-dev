@@ -139,8 +139,8 @@ impl Worktrees {
         let deepest: Vec<&Sighting> =
             within.into_iter().filter(|seen| seen.root.components().count() == depth).collect();
         let before = deepest.iter().filter(|seen| seen.at <= *at).max_by_key(|seen| &seen.at);
-        let after = || deepest.iter().filter(|seen| seen.at > *at).min_by_key(|seen| &seen.at);
-        before.or_else(after).map(|seen| &seen.branch)
+        let first = || deepest.iter().min_by_key(|seen| &seen.at);
+        before.or_else(first).map(|seen| &seen.branch)
     }
 }
 

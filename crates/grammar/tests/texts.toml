@@ -195,6 +195,7 @@ shell = [
     "cargo -q clean -p x",
     "git clean -fdx",
     "git -C /w clean -fdx",
+    "bash -c 'cd /w/wt && git switch -c area/scripted'",
     "git -c user.name=C -c user.email=a+b@c.d commit -q -F - <<'EOF'\nsaid\nEOF",
     "c=$(git log -1 --format=%h) && git show $c",
     "git log -1 origin/$(git branch --show-current)",

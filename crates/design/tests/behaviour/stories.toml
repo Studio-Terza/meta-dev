@@ -4559,9 +4559,10 @@ checkout = "/h/repo"
   { Succeeded = '''[
 {"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
 {"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
-{"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"}
+{"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"},
+{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"}
 ]''' },
-  { All = [{ Committed = 6 }] },
+  { All = [{ Committed = 8 }] },
   { All = [
     { Rows = [
       ['m2', 'h', '2026-12-03T10:01:02.000Z', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
@@ -4581,6 +4582,7 @@ checkout = "/h/repo"
       ['m16', 'x', '2026-12-03T11:06:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x7', 'owner', 1000],
       ['m17', 'x', '2026-12-03T11:07:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x8', 'owner', 1000],
       ['m18', 'x', '2026-12-03T11:08:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x9', 'owner', 1000],
+      ['m20', 'z', '2026-12-03T09:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-late', 'z1', 'owner', 1000],
     ] },
     { Rows = [
       ['m1', 'Bash', 'cargo test --workspace | tail -3'],
@@ -4601,9 +4603,10 @@ checkout = "/h/repo"
       ['/h/work', '2026-12-03T09:00:00.000Z', 'git worktree add ../wt-ledger -b ledger/two'],
       ['/h/work', '2026-12-03T09:10:00.000Z', 'git worktree add -q /h/wt-old -b ledger/old origin/main'],
       ['/h/work', '2026-12-03T09:20:00.000Z', 'cd /h/wt-new && git switch -c ledger/new'],
+      ['/h/work', '2026-12-03T09:30:00.000Z', 'git worktree add /h/wt-late -b ledger/late'],
     ] },
-    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged']] },
-    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3]] },
+    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open']] },
+    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9]] },
   ] },
   { All = [{ Read = '''
 project = "ledger"
