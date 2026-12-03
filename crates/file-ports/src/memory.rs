@@ -52,6 +52,18 @@ impl Held {
         self.files.insert(normalized, bytes);
     }
 
+    fn placed(&mut self, path: &Location, bytes: Bytes) -> Result<Location, FileFailure> {
+        let normalized = path.normalized();
+        match normalized.parent().map(|parent| self.kind(&parent)) {
+            Some(Kind::Directory) => {
+                let _replaced = self.files.insert(normalized.clone(), bytes);
+                Ok(normalized)
+            }
+            Some(Kind::File | Kind::Link) => Err(Memory::failed(io::ErrorKind::NotADirectory)),
+            Some(Kind::Missing) | None => Err(Memory::missing()),
+        }
+    }
+
     fn kind(&self, path: &Location) -> Kind {
         match (self.files.contains_key(path), self.directories.contains(path)) {
             (true, _) => Kind::File,
@@ -63,7 +75,13 @@ impl Held {
 
 impl Files for Memory {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure> {
-        self.held.lock().unpoisoned().files.get(&path.normalized()).cloned().ok_or_else(Memory::missing)
+        let held = self.held.lock().unpoisoned();
+        let normalized = path.normalized();
+        match (held.files.get(&normalized), held.kind(&normalized)) {
+            (Some(bytes), _) => Ok(bytes.clone()),
+            (None, Kind::Directory) => Err(Memory::failed(io::ErrorKind::IsADirectory)),
+            (None, Kind::File | Kind::Link | Kind::Missing) => Err(Memory::missing()),
+        }
     }
 
     fn read_text(&self, path: &Location) -> Result<Text, FileFailure> {
@@ -86,7 +104,7 @@ impl Files for Memory {
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {
         let filed = Filed::holding(path, &bytes);
-        self.held.lock().unpoisoned().put(path, bytes);
+        self.held.lock().unpoisoned().placed(path, bytes)?;
         Ok(filed)
     }
 
@@ -94,14 +112,19 @@ impl Files for Memory {
         let mut held = self.held.lock().unpoisoned();
         let mut whole = held.files.get(&path.normalized()).map_or_default(|before| before.read().to_vec());
         whole.extend_from_slice(bytes.read());
-        held.put(path, Bytes::new(whole));
+        held.placed(path, Bytes::new(whole))?;
         Ok(Filed::holding(path, bytes))
     }
 
     fn create_directories(&self, path: &Location) -> Result<Directory, FileFailure> {
         let normalized = path.normalized();
-        self.held.lock().unpoisoned().directories.extend(normalized.ancestors());
-        Ok(Directory::at(path))
+        let mut held = self.held.lock().unpoisoned();
+        if let Some(_file) = normalized.ancestors().find(|ancestor| held.files.contains_key(ancestor)) {
+            Err(Memory::failed(io::ErrorKind::NotADirectory))
+        } else {
+            held.directories.extend(normalized.ancestors());
+            Ok(Directory::at(path))
+        }
     }
 
     fn copy(&self, from: &Location, to: &Location) -> Result<Filed, FileFailure> {
@@ -148,7 +171,7 @@ impl Files for Memory {
     fn remove(&self, path: &Location) -> Result<Removed, FileFailure> {
         let normalized = path.normalized();
         let mut held = self.held.lock().unpoisoned();
-        let removed = held.files.remove(&normalized).is_some() | held.directories.remove(&normalized);
+        let removed = held.files.remove(&normalized).is_some() || held.directories.remove(&normalized);
         held.files.retain(|kept, _| kept.under(&normalized).is_none());
         held.directories.retain(|kept| kept.under(&normalized).is_none());
         removed.then(|| Removed::at(path)).ok_or_else(Memory::missing)

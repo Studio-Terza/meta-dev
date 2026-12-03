@@ -12,6 +12,18 @@ fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Fail
 }
 
 #[test]
+fn a_differing_golden_says_which_file_differs_and_what_was_shown() -> Result<ExitCode, Failed> {
+    let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {
+        Ok(_held) => String::new(),
+        Err(failure) => format!("{failure:?}"),
+    };
+    Passed::equal(
+        said.as_str(),
+        "golden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
+    )
+}
+
+#[test]
 fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<ExitCode, Failed> {
     let home = HOME.ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
