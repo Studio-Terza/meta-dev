@@ -98,6 +98,7 @@ pub enum Refusal {
 #[derive(Debug, serde::Deserialize)]
 enum Recorded {
     Succeeded(Recording),
+    SucceededAfter(Seconds),
     Failed(Recording),
     Refused(Recording),
     Overdue,
@@ -514,6 +515,10 @@ impl From<Recorded> for Answered {
         let ran = |ran: Result<Ran, Refusal>| Answered::Ran(Elapsed::default(), vec![ran]);
         match recorded {
             Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
+            Recorded::SucceededAfter(seconds) => Answered::Ran(
+                Elapsed::from(Duration::from_secs(seconds.0)),
+                vec![Ok(Ran::Succeeded(Printed::default()))],
+            ),
             Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
             Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
