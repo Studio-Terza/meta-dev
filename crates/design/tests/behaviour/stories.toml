@@ -4888,7 +4888,7 @@ heard = [
 ]
 
 [[story]]
-name = 'recall runs the production search on every twentieth held-out stop from the second, and records the gold its shards kept and the passages it injected, against the brute-force injection'
+name = 'recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection'
 
 [[story.step]]
 words = ['recall']
@@ -4896,12 +4896,14 @@ heard = [
   { All = [{ Read = '''
 {"type":"assistant","message":{"content":[{"type":"text","text":"Before the cutoff."}]}}
 {"type":"user","message":{"content":"Earlier owner words bearing on this:\no1 Merge only when CI is green.\n"},"timestamp":"2026-11-28T08:00:00Z"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"At the cutoff, so not held out."}]}}
+{"type":"user","message":{"content":"Earlier owner words bearing on this:\no1 Merge only when CI is green.\n"},"timestamp":"2026-11-28T08:27:00Z"}
 {"type":"assistant","message":{"content":[{"type":"text","text":"First held-out stop."}]}}
 {"type":"user","message":{"content":"Earlier owner words bearing on this:\no1 Merge only when CI is green.\n"},"timestamp":"2026-11-29T00:00:00Z"}
 {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"},{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","message":{"content":"Earlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"},"timestamp":"2026-11-29T00:01:00Z"}
 {"type":"user","message":{"content":"A plain owner message."},"timestamp":"2026-11-29T00:02:00Z"}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o4', '2026-11-29T00:01:00Z', 'owner', 'Said at the stop, so not before it.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[2]"}' },
 ]
 

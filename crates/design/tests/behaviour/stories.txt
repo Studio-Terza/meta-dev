@@ -3799,7 +3799,7 @@ fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.tar
 fetch Statement { sql: Sql("\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n"), arguments: [] }
 
-## recall runs the production search on every twentieth held-out stop from the second, and records the gold its shards kept and the passages it injected, against the brute-force injection
+## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
 search = "31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841"
 cases = 1
