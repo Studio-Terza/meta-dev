@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
-use std::ops::Not;
 
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Encode, Json};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
-use transcript_ports::Body;
+use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Prompt, Reply};
 use console_ports::Shown;
@@ -46,21 +45,6 @@ enum Task {
                      Reply [] if none bear on it."
     )]
     Selecting,
-    #[strum(
-        serialize = "Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, \
-                     its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
-                     Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, \
-                     rule, preference or next step that bears directly on what it says it will do. Keep at most \
-                     sixteen, and list them most bearing first.\nReply with JSON only, no prose and no code fence: a \
-                     list of passage numbers, such as [3, 1]. Reply [] if none bear on it."
-    )]
-    Trimming,
-}
-
-#[derive(Ours, Debug, serde::Serialize)]
-struct Passage {
-    number: Number,
-    quote: Quote,
 }
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
@@ -77,6 +61,12 @@ struct Entry {
 pub struct Answers {
     quotes: Vec<Quote>,
     unread: Unread,
+}
+
+#[derive(Debug)]
+pub struct Parts {
+    pub kept: BTreeSet<Uuid>,
+    pub unread: Unread,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,12 +95,6 @@ impl Asked {
         Reading { chunks, prompts }
     }
 
-    pub fn trimming(&self, quotes: &[Quote], scratch: &Place) -> Prompt {
-        let numbered =
-            quotes.iter().zip(1..).map(|(quote, number)| Passage { number: Number(number), quote: quote.clone() });
-        self.prompt(Task::Trimming, &numbered.collect::<Vec<Passage>>(), scratch)
-    }
-
     fn prompt(&self, task: Task, listed: &impl Encode, scratch: &Place) -> Prompt {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
         let (moment, asked): (&'static str, &'static str) = (self.moment.into(), task.into());
@@ -136,13 +120,6 @@ impl Unread {
         let failed = read.iter().filter(|each| each.is_none()).count();
         Unread { failed: Count::new(failed), asked: Count::new(read.len()) }
     }
-
-    #[must_use]
-    pub fn and<T>(self, also: &[Option<T>]) -> Unread {
-        let more = Unread::of(also);
-        let add = |left: Count, right: Count| Count::new(left.into_inner() + right.into_inner());
-        Unread { failed: add(self.failed, more.failed), asked: add(self.asked, more.asked) }
-    }
 }
 
 impl Replied<'_> {
@@ -162,34 +139,28 @@ impl Replied<'_> {
 }
 
 impl Answers {
-    const KEPT: usize = 16;
-
-    pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Vec<Quote>> {
-        let mut named: BTreeSet<usize> = BTreeSet::new();
-        let listed = Replied(reply).listed::<usize>()?;
-        let kept = listed
-            .into_iter()
-            .filter(|number| named.insert(*number))
-            .filter_map(|number| quotes.get(number.checked_sub(1)?).cloned())
-            .take(Answers::KEPT);
-        Some(kept.collect())
-    }
-
     pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
         let picked: BTreeSet<usize> = Replied(reply).listed::<usize>()?.into_iter().collect();
         Some(picked.iter().filter_map(|n| candidates.get(n.checked_sub(1)?)).filter_map(Said::opening).collect())
     }
 
-    pub fn found(quotes: Vec<Quote>, unread: Unread) -> Option<Answers> {
-        let failed = unread.failed.into_inner() > 0;
-        (quotes.is_empty().not() || failed).then_some(Answers { quotes, unread })
+    pub fn found(quotes: Vec<Quote>, unread: Unread) -> Answers {
+        Answers { quotes, unread }
+    }
+
+    pub fn none() -> Answers {
+        Answers::found(Vec::new(), Unread::of::<Quote>(&[]))
+    }
+
+    pub fn parts(self) -> Parts {
+        Parts { kept: self.quotes.iter().map(AsRef::<Uuid>::as_ref).cloned().collect(), unread: self.unread }
     }
 }
 
 impl Answers {
     const HEADING: &'static str = "Earlier owner words bearing on this, as JSON lines:";
 
-    pub fn shown(self) -> Shown {
+    pub fn shown(self) -> Option<Shown> {
         let Unread { failed, asked } = self.unread;
         let missing = (failed.into_inner() > 0).then(|| {
             format!(
@@ -197,9 +168,15 @@ impl Answers {
                  bearing on this may be missing.\n"
             )
         });
-        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING));
-        let opened = format!("{}{}", missing.unwrap_or_default(), heading.unwrap_or_default());
-        Shown::said(lines.fold(opened, |shown, line| format!("{shown}{line}\n")))
+        let opened = missing.iter().chain(&heading).cloned().reduce(|left, right| format!("{left}{right}"))?;
+        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
+        Some(Shown::said(lines.fold(opened, |shown, line| format!("{shown}{line}\n"))))
+    }
+}
+
+impl Unread {
+    pub fn failed(self) -> Count {
+        self.failed
     }
 }

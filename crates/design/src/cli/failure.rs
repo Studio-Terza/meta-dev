@@ -5,12 +5,12 @@ use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
-use super::count::{Axis, Permille};
+use super::count::{Axis, Count, Permille, Sought};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
@@ -55,4 +55,18 @@ pub enum Failure {
     Unversioned,
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
+    #[error("cannot read the recall record crates/design/recall.toml: {0}")]
+    Unfiled(#[source] Refusal),
+    #[error("the recall record does not read as its typed TOML: {0}")]
+    Unrecorded(#[source] TomlFailure),
+    #[error(
+        "the recall record measured search {recorded}, but the search now digests to {current}; run design recall on the held-out slice and commit its record"
+    )]
+    Stale { recorded: Sought, current: Sought },
+    #[error(
+        "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
+    )]
+    Unread(Count),
+    #[error("kept recall is {kept} per mille, under the floor of {floor}")]
+    Under { kept: Permille, floor: Permille },
 }
