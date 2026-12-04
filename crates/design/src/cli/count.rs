@@ -1,11 +1,11 @@
 use newtype::{Arbitrary, Display, Newtype, Serialize, Wrapping};
 
 pipeline::measured! {
-    #[derive(Newtype, Arbitrary, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+    #[derive(Newtype, Arbitrary, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
     pub struct Count(usize);
 }
 
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Permille(usize);
 
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
