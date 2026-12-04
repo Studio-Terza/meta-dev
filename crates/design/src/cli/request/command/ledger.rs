@@ -8,7 +8,7 @@ use design_messages::{
 };
 use dispatch_ports::Unanswered;
 use file_ports::Text;
-use gh_ports::{Listed, PullList, PullState};
+use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
 use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
@@ -41,6 +41,7 @@ pub struct Spent {
     calls: Vec<CallSpent>,
     tools: Vec<ToolSpent>,
     worktrees: Worktrees,
+    runs: Vec<Workflowed>,
 }
 
 #[derive(Next, Debug)]
@@ -110,7 +111,8 @@ impl Spending {
         let Spending { day, specs, checkout } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: checkout.map(|directory| PullList { directory: directory.into_inner() }),
+                listed: checkout.clone().map(|directory| PullList { directory: directory.into_inner() }),
+                runs: checkout.map(|directory| RecentRuns { directory: directory.into_inner() }),
                 day,
                 specs,
             }),
@@ -118,22 +120,29 @@ impl Spending {
         }
     }
 
-    #[asks(listed: Option<PullList>)]
+    #[asks(listed: Option<PullList>, runs: Option<RecentRuns>)]
     pub fn pulling(
         day: Option<Day>,
         specs: Option<Place>,
         listed: Option<Result<Vec<Listed>, Unanswered<JsonFailure>>>,
+        runs: Option<Result<Vec<Workflowed>, Unanswered<JsonFailure>>>,
     ) -> Recording {
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
+        let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let rows = pulls.iter().map(Spending::row).collect();
         let details = pulls.iter().flat_map(Spending::cited).collect();
         let worked: Vec<Commit> =
             (!pulls.is_empty()).then(|| Commit::of(Worked::new(rows, details))).into_iter().collect();
-        Recording { commits: worked, day, specs }
+        Recording { commits: worked, day, specs, ran }
     }
 
     #[asks(commits: Vec<Commit>)]
-    pub fn recording(day: Option<Day>, specs: Option<Place>, committed: Vec<Result<Written, Refusal>>) -> Recorded {
+    pub fn recording(
+        day: Option<Day>,
+        specs: Option<Place>,
+        ran: Vec<Workflowed>,
+        committed: Vec<Result<Written, Refusal>>,
+    ) -> Recorded {
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
                 calls: Fetch(DayCalls::from(day.clone())),
@@ -142,6 +151,7 @@ impl Spending {
                 pulls: Fetch(Pulls),
                 details: Fetch(PullDetails),
                 specs,
+                ran,
             }),
             Err(refused) => Recorded::Ended(Ended(Err(Failure::Refused(refused)))),
         }
@@ -156,6 +166,7 @@ impl Spending {
     )]
     pub fn querying(
         specs: Option<Place>,
+        ran: Vec<Workflowed>,
         calls: Result<Vec<CallSpent>, Refusal>,
         tools: Result<Vec<ToolSpent>, Refusal>,
         branchings: Result<Vec<Branching>, Refusal>,
@@ -164,7 +175,7 @@ impl Spending {
     ) -> Queried {
         let fetched = calls.and_then(|called| {
             let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
-            Ok(Spent { calls: called, tools: tools?, worktrees })
+            Ok(Spent { calls: called, tools: tools?, worktrees, runs: ran })
         });
         match fetched {
             Ok(spent) => {
@@ -179,8 +190,8 @@ impl Spending {
 
     #[asks(files: Vec<Read>)]
     pub fn valuing(spent: Spent, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
-        let Spent { calls, tools, worktrees } = spent;
-        let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read));
+        let Spent { calls, tools, worktrees, runs } = spent;
+        let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
         Ended(Ok(Uttered::new(shown, ledger.ended())))
     }

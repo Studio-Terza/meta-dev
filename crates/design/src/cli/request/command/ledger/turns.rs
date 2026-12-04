@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::Shown;
-use design_messages::{CallSpent, Millis, ToolSpent};
+use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
@@ -11,8 +11,10 @@ use super::value::{Value, Worktrees};
 use crate::cli::failure::Failure;
 use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::Spec;
 use crate::cli::{Axis, Count, Permille};
+use invariants::Ignoring;
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Sum(i64);
@@ -114,11 +116,41 @@ struct Totals {
     unclassified: Unclassified,
 }
 
+#[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Signal {
+    Met,
+    Missed,
+}
+
+#[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
+struct Bound<Measure> {
+    measured: Measure,
+    at_most: Measure,
+    signal: Signal,
+}
+
+#[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
+struct PullCost {
+    pull: PullId,
+    turns: Bound<Count>,
+    ci_runs: Bound<Count>,
+}
+
+#[derive(Ours, serde::Serialize, Debug)]
+struct Targets {
+    pulls: Vec<PullCost>,
+    opus: Bound<Permille>,
+    primary: Bound<Permille>,
+    context_per_agent_turn: Sum,
+}
+
 #[derive(Ours, serde::Serialize, Debug)]
 #[serde(rename_all = "snake_case")]
 enum Row {
     Turn(Turn),
     Totals(Totals),
+    Targets(Targets),
 }
 
 #[derive(Debug)]
@@ -143,7 +175,13 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    pub fn of(calls: &[CallSpent], tools: &[ToolSpent], worktrees: &Worktrees, specs: &[Spec]) -> Ledger {
+    pub fn of(
+        calls: &[CallSpent],
+        tools: &[ToolSpent],
+        worktrees: &Worktrees,
+        specs: &[Spec],
+        ran: &BTreeMap<PullId, Count>,
+    ) -> Ledger {
         let used: BTreeMap<&MessageId, Vec<&ToolSpent>> = tools.iter().fold(BTreeMap::new(), |mut used, tool| {
             used.entry(tool.message()).or_default().push(tool);
             used
@@ -167,7 +205,9 @@ impl Ledger {
         let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
         let totals = Totals::of(calls, &turns, &every, specs);
         let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(calls.len()));
-        Ledger { rows: turns.into_iter().map(Row::Turn).chain([Row::Totals(totals)]).collect(), judged }
+        let targets = Targets::of(&turns, &billed, ran);
+        let closing = [Row::Totals(totals), Row::Targets(targets)];
+        Ledger { rows: turns.into_iter().map(Row::Turn).chain(closing).collect(), judged }
     }
 
     pub fn ended(self) -> Result<Outcome, Failure> {
@@ -254,7 +294,88 @@ impl Turn {
     }
 }
 
+impl<Measure: Ord + Copy> Bound<Measure> {
+    fn of(measured: Measure, at_most: Measure) -> Bound<Measure> {
+        let signal = if measured <= at_most { Signal::Met } else { Signal::Missed };
+        Bound { measured, at_most, signal }
+    }
+}
+
+impl Bound<Permille> {
+    fn share(part: Sum, whole: Sum, at_most: Permille) -> Bound<Permille> {
+        let count = |sum: Sum| Count::new(usize::try_from(sum.0).ignoring(Ignored::Unsized).unwrap_or_default());
+        Bound::of(Permille::of(count(part), count(whole)), at_most)
+    }
+}
+
+impl Targets {
+    const TURNS_PER_PULL: Count = Count::new(100);
+    const CI_RUNS_PER_PULL: Count = Count::new(3);
+    const OPUS: Permille = Permille::new(500);
+    const PRIMARY: Permille = Permille::new(100);
+    const OPUS_NAMED: &'static str = "opus";
+
+    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>) -> Targets {
+        let primary: BTreeSet<&SessionId> =
+            turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
+        let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
+        let whole = Usage::tokens(every.iter().copied());
+        let opus =
+            Usage::tokens(every.iter().copied().filter(|call| call.model().inner().contains(Targets::OPUS_NAMED)));
+        let led = Usage::tokens(every.iter().copied().filter(|call| primary.contains(call.session())));
+        let agent: Vec<Sum> = billed
+            .iter()
+            .filter(|turn| {
+                turn.first().is_some_and(|first| {
+                    !primary.contains(first.call.session()) && first.call.trigger() != Some(Trigger::Spawned)
+                })
+            })
+            .filter_map(|turn| {
+                turn.iter().map(|each| Usage { output: Sum(0), ..Usage::default().added(each.call) }.total()).max()
+            })
+            .collect();
+        let count = i64::try_from(agent.len()).ignoring(Ignored::Unsized).unwrap_or_default();
+        let per_turn = Sum(agent
+            .iter()
+            .fold(0_i64, |sum, each| sum.saturating_add(each.0))
+            .checked_div(count)
+            .unwrap_or_default());
+        let turned: BTreeMap<PullId, usize> = turns
+            .iter()
+            .flat_map(|turn| turn.values.iter().filter_map(|share| share.value.pull()).collect::<BTreeSet<PullId>>())
+            .fold(BTreeMap::new(), |mut turned, pull| {
+                *turned.entry(pull).or_default() += 1;
+                turned
+            });
+        let pulls = turned
+            .into_iter()
+            .map(|(pull, taken)| {
+                let ci_runs = ran.get(&pull).copied().unwrap_or(Count::new(0));
+                PullCost {
+                    pull,
+                    turns: Bound::of(Count::new(taken), Targets::TURNS_PER_PULL),
+                    ci_runs: Bound::of(ci_runs, Targets::CI_RUNS_PER_PULL),
+                }
+            })
+            .collect();
+        Targets {
+            pulls,
+            opus: Bound::share(opus, whole, Targets::OPUS),
+            primary: Bound::share(led, whole, Targets::PRIMARY),
+            context_per_agent_turn: per_turn,
+        }
+    }
+}
+
 impl Usage {
+    fn total(self) -> Sum {
+        Sum([self.fresh, self.written, self.read, self.output].iter().map(|each| each.0).fold(0, i64::saturating_add))
+    }
+
+    fn tokens<'call>(chosen: impl Iterator<Item = &'call CallSpent>) -> Sum {
+        chosen.fold(Usage::default(), Usage::added).total()
+    }
+
     fn added(self, call: &CallSpent) -> Usage {
         let plus = |sum: Sum, spend: Spend| Sum(sum.0.saturating_add(call.spent(spend).into_inner()));
         Usage {

@@ -3,11 +3,13 @@ use std::num::NonZeroU32;
 
 use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
 use file_ports::Location;
+use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use newtype::{Ours, Wrapping};
 use transcript_ports::{Instant, Trigger};
 
+use crate::cli::Count;
 use crate::cli::request::Given;
 use crate::cli::request::cited::{Detail, DetailNumber, Project};
 use crate::cli::request::ignored::Ignored;
@@ -94,6 +96,21 @@ impl Worktrees {
             (row.branch().clone(), Pull { number: row.number(), state: row.state(), details: named })
         });
         Worktrees { sightings, pulls: pulled.collect() }
+    }
+
+    pub fn ran(&self, runs: &[Workflowed]) -> BTreeMap<PullId, Count> {
+        runs.iter()
+            .filter(|run| run.workflow() == Workflow::Ci)
+            .filter_map(|run| {
+                let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
+                let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
+                Some((pull.number, attempts))
+            })
+            .fold(BTreeMap::new(), |mut ran, (pull, attempts)| {
+                let counted: &mut Count = ran.entry(pull).or_insert(Count::new(0));
+                *counted = Count::new(counted.into_inner().saturating_add(attempts));
+                ran
+            })
     }
 
     pub fn projects(&self) -> Vec<Given> {
@@ -186,6 +203,18 @@ impl Value {
             specs.iter().find_map(|spec| spec.entry(&laned.detail)).map(Entry::status) == Some(Status::Done)
         };
         (!core.is_empty() && core.iter().all(done)).then_some(featured)
+    }
+
+    pub fn pull(&self) -> Option<PullId> {
+        match self {
+            Value::Feature(featured) => Some(featured.pull),
+            Value::OwnGoal(Goal::ClosedPull(pull)) => Some(*pull),
+            Value::Unpulled(_)
+            | Value::Discussion
+            | Value::Overhead
+            | Value::OwnGoal(Goal::Restart)
+            | Value::Unclassified(_) => None,
+        }
     }
 
     pub fn wasted(&self) -> Option<&Value> {
