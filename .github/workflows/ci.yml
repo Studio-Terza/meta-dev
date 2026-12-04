@@ -125,3 +125,4 @@ jobs:
       - uses: rui314/setup-mold@v1
       - run: cargo build --locked -q --bin ci --bin design
       - run: $TIMED lint target/debug/design lint --timings .
+      - run: target/debug/design recall --check

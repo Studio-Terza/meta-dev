@@ -1,12 +1,15 @@
-use newtype::{Arbitrary, Display, Newtype, Serialize, Wrapping};
+use newtype::{Arbitrary, Deserialize, Display, Newtype, Serialize, Wrapping};
 
 pipeline::measured! {
-    #[derive(Newtype, Arbitrary, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    #[derive(Newtype, Arbitrary, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
     pub struct Count(usize);
 }
 
-#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Permille(usize);
+
+#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq)]
+pub struct Sought(String);
 
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
