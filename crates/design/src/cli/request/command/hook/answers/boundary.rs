@@ -17,6 +17,7 @@ pub struct Asked {
     length: Length,
     format: Format,
     chunk: usize,
+    cut: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +57,7 @@ pub struct Reading<'history> {
     chunks: Vec<&'history [Said]>,
     prompts: Vec<Prompt>,
     format: Format,
+    cut: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -90,11 +92,16 @@ impl Asked {
             length: Length::Sentences,
             format: Format::Headed,
             chunk: Reading::CHUNK,
+            cut: None,
         }
     }
 
     pub fn chunked(self, chunk: usize) -> Asked {
         Asked { chunk, ..self }
+    }
+
+    pub fn cut(self, cut: Option<usize>) -> Asked {
+        Asked { cut, ..self }
     }
 
     pub fn quoting(self, length: Length) -> Asked {
@@ -120,7 +127,7 @@ impl Asked {
     pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
         let chunks: Vec<&[Said]> = history.chunks(self.chunk.max(1)).collect();
         let prompts = chunks.iter().map(|chunk| Prompt::from(&self.selecting(chunk))).collect();
-        Reading { chunks, prompts, format: self.format }
+        Reading { chunks, prompts, format: self.format, cut: self.cut }
     }
 
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
@@ -149,7 +156,7 @@ impl Reading<'_> {
             .zip(heard)
             .map(|(chunk, read)| {
                 read.as_ref().map_or_default(|reply| match self.format {
-                    Format::Numbered => Answers::numbered(reply, chunk),
+                    Format::Numbered => Answers::numbered(reply, chunk, self.cut),
                     Format::Headed | Format::Json => Answers::quoted(reply, chunk),
                 })
             })
@@ -207,12 +214,19 @@ impl Answers {
             .collect()
     }
 
-    pub fn numbered(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
+    pub fn numbered(reply: &Reply, candidates: &[Said], cut: Option<usize>) -> Vec<Quote> {
         let picked: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
         picked
             .iter()
             .filter_map(|n| candidates.get(n.checked_sub(1)?))
-            .filter_map(|said| said.quoted(said.as_ref(), said.as_ref()))
+            .filter_map(|said| {
+                let body: &Body = said.as_ref();
+                let shown = match cut {
+                    Some(letters) => Body::try_new(body.as_ref().chars().take(letters).collect::<String>()).ok()?,
+                    None => body.clone(),
+                };
+                said.quoted(said.as_ref(), &shown)
+            })
             .collect()
     }
 }

@@ -46,6 +46,7 @@ enum Slice {
     NewNum300,
     NewNum750,
     NewNum1500,
+    NewNum750Cut,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -131,7 +132,8 @@ impl Scoped {
                     | Slice::NewJson100
                     | Slice::NewNum300
                     | Slice::NewNum750
-                    | Slice::NewNum1500 => None,
+                    | Slice::NewNum1500
+                    | Slice::NewNum750Cut => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -139,12 +141,12 @@ impl Scoped {
                 let chunk = match self.slice {
                     Slice::NewJson150 => 150,
                     Slice::NewJson100 => 100,
-                    Slice::NewNum750 => 750,
+                    Slice::NewNum750 | Slice::NewNum750Cut => 750,
                     Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
                 let (length, model, format) = match self.slice {
-                    Slice::NewNum300 | Slice::NewNum750 | Slice::NewNum1500 => {
+                    Slice::NewNum300 | Slice::NewNum750 | Slice::NewNum1500 | Slice::NewNum750Cut => {
                         (Length::Sentences, Model::Haiku, Format::Numbered)
                     }
                     Slice::NewJson150 | Slice::NewJson100 => (Length::Sentences, Model::Haiku, Format::Json),
@@ -156,7 +158,8 @@ impl Scoped {
                     Slice::NewJson => (Length::Sentences, Model::Haiku, Format::Json),
                     Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku, Format::Headed),
                 };
-                Trial::run(tape, *index, stop, (length, model, format, chunk), &among, &history)
+                let cut = (self.slice == Slice::NewNum750Cut).then_some(240);
+                Trial::run(tape, *index, stop, (length, model, format, chunk, cut), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -178,6 +181,7 @@ impl Scoped {
             | Slice::NewNum300
             | Slice::NewNum750
             | Slice::NewNum1500
+            | Slice::NewNum750Cut
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
@@ -196,12 +200,13 @@ impl Trial {
         tape: &Tape<'_>,
         index: usize,
         stop: &Stop,
-        (length, model, format, chunk): (Length, Model, Format, usize),
+        (length, model, format, chunk, cut): (Length, Model, Format, usize, Option<usize>),
         among: &[Said],
         history: &[Said],
     ) -> Result<Trial, Asked> {
         let before = tape.now();
-        let question = Question::new(stop.said(), Moment::Stopping).quoting(length).formatted(format).chunked(chunk);
+        let question =
+            Question::new(stop.said(), Moment::Stopping).quoting(length).formatted(format).chunked(chunk).cut(cut);
         let reading = question.reading(among);
         let prompts: Vec<Prompt> = reading.prompts().to_vec();
         let heard = tape.fanned(model, &prompts, Scoped::TIMEOUT)?;
