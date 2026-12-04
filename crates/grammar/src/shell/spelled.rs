@@ -297,25 +297,29 @@ impl Argued {
     }
 }
 
-impl Merging {
-    pub(super) fn of(text: &str) -> Option<Merging> {
+pub(super) trait Flagged: FromStr {
+    const FLAG: Self;
+
+    fn of(text: &str) -> Option<Self> {
         let spelled = Written::spelled(text);
-        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Merging::Flag))
+        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Self::FLAG))
     }
 }
 
-impl Gitting {
-    pub(super) fn of(text: &str) -> Option<Gitting> {
-        let spelled = Written::spelled(text);
-        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Gitting::Flag))
-    }
+impl Flagged for Merging {
+    const FLAG: Merging = Merging::Flag;
 }
 
-impl Branching {
-    pub(super) fn of(text: &str) -> Option<Branching> {
-        let spelled = Written::spelled(text);
-        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Branching::Flag))
-    }
+impl Flagged for Gitting {
+    const FLAG: Gitting = Gitting::Flag;
+}
+
+impl Flagged for Branching {
+    const FLAG: Branching = Branching::Flag;
+}
+
+impl Flagged for Speaking {
+    const FLAG: Speaking = Speaking::Flag;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -350,8 +354,7 @@ impl Skipping for Argued {
 
 impl Skipping for Speaking {
     fn skip(text: &str) -> Option<Skip> {
-        let spelled = Written::spelled(text);
-        match spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Speaking::Flag))? {
+        match Speaking::of(text)? {
             Speaking::Valued => Some(Skip::Valued),
             Speaking::Flag => Some(Skip::Flag),
         }
