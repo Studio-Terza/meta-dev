@@ -4,9 +4,9 @@ use invariants::Ignoring;
 use json_ports::{JsonFailure, Object};
 
 use super::classified::Classified;
-use super::said::{Block, Said, Spoken};
+use super::said::{Block, Recognised, Said, Spoken};
 use super::stamp::Stamp;
-use super::voice::{Listener, Origin};
+use super::voice::{Listener, Source};
 use crate::step::{Step, Trigger};
 use crate::{Body, Ignored, Line};
 
@@ -57,7 +57,7 @@ enum TurnOrigin {
 #[derive(Debug)]
 pub(crate) struct User {
     stamp: Stamp,
-    origin: Option<Origin>,
+    origin: Option<Block<Source>>,
     turn: Option<TurnOrigin>,
     meta: Meta,
     compacted: Compacted,
@@ -73,7 +73,7 @@ impl User {
     const CONTENT: &'static str = "content";
 
     pub fn read(entry: Object<'_>) -> Result<User, JsonFailure> {
-        let origin = entry.present(Self::ORIGIN).map(Origin::read).transpose()?;
+        let origin = entry.present(Self::ORIGIN).map(Block::read).transpose()?;
         let turn = entry.field(Self::TURN).ignoring(Ignored::NotKnown);
         let meta = entry.present(Self::META).map_or_else(|| Ok(Meta::default()), Object::whole)?;
         let compacted = entry.present(Self::COMPACTED).map_or_else(|| Ok(Compacted::default()), Object::whole)?;
@@ -150,8 +150,8 @@ impl Heard {
     const TEXT: &'static str = "text";
 }
 
-impl Spoken for Heard {
-    fn read(block: Object<'_>) -> Option<Heard> {
+impl Recognised for Heard {
+    fn recognised(block: Object<'_>) -> Option<Heard> {
         let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
         match tag {
             Tag::Text => block.field(Self::TEXT).ignoring(Ignored::NotKnown).map(|text| Heard::Text { text }),
@@ -159,7 +159,9 @@ impl Spoken for Heard {
             Tag::Image => Some(Heard::Image),
         }
     }
+}
 
+impl Spoken for Heard {
     fn said(self) -> Said {
         match self {
             Heard::Text { text } => Said::Text(text),

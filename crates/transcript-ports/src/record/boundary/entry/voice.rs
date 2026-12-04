@@ -1,9 +1,9 @@
 use grammar::Grammar;
 use grammar::notice::TaskNotice;
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
+use json_ports::Object;
 
-use super::said::Hears;
+use super::said::{Block, Hears, Recognised};
 use super::stamp::Stamp;
 use crate::step::Trigger;
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
@@ -20,18 +20,14 @@ pub enum Source {
 }
 
 #[derive(Debug)]
-pub enum Origin {
-    Known(Source),
-    Unknown(Unrecognised),
-}
-
-#[derive(Debug)]
 pub struct Listener {
     stamp: Stamp,
-    origin: Option<Origin>,
+    origin: Option<Block<Source>>,
 }
 
 impl Source {
+    const KIND: &'static str = "kind";
+
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
@@ -57,38 +53,37 @@ impl Source {
     }
 }
 
-impl Origin {
-    const KIND: &'static str = "kind";
+impl Recognised for Source {
+    fn recognised(origin: Object<'_>) -> Option<Source> {
+        origin.tag(Source::KIND).and_then(|kind| kind.parse::<Source>().ignoring(Ignored::NotKnown))
+    }
+}
 
+impl Block<Source> {
     pub fn trigger(&self) -> Trigger {
         match self {
-            Origin::Known(source) => source.trigger(),
-            Origin::Unknown(_) => Trigger::Unclassified,
+            Block::Known(source) => source.trigger(),
+            Block::Unknown(_) => Trigger::Unclassified,
         }
-    }
-
-    pub fn read(origin: Object<'_>) -> Result<Origin, JsonFailure> {
-        let source = origin.tag(Self::KIND).and_then(|kind| kind.parse::<Source>().ignoring(Ignored::NotKnown));
-        source.map_or_else(|| origin.whole().map(Origin::Unknown), |known| Ok(Origin::Known(known)))
     }
 
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
-            Origin::Known(source) => source.spoke(stamp, text),
-            Origin::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
+            Block::Known(source) => source.spoke(stamp, text),
+            Block::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
         }
     }
 
     fn silent(self, stamp: Stamp) -> Line {
         match self {
-            Origin::Known(_) => Line::Skipped(Skipped::from(stamp)),
-            Origin::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
+            Block::Known(_) => Line::Skipped(Skipped::from(stamp)),
+            Block::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
         }
     }
 }
 
 impl Listener {
-    pub fn new(stamp: Stamp, origin: Option<Origin>) -> Listener {
+    pub fn new(stamp: Stamp, origin: Option<Block<Source>>) -> Listener {
         Listener { stamp, origin }
     }
 }
