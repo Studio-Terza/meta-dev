@@ -2,6 +2,7 @@ mod budgets;
 mod cli;
 mod cone;
 mod failure;
+mod gathering;
 mod kills;
 mod limits;
 mod mutants;
