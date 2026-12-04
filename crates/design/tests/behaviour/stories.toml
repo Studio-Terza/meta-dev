@@ -915,13 +915,12 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
 
 [[story]]
-name = 'a trim keeps every passage it names, with no cap, in its own order and each once'
+name = 'every passage the shards pick is injected, with no trim call and no cap'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -955,31 +954,6 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
-  { Succeeded = '{"subtype":"success","result":"[17, 3, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]"}' },
-  { All = ['Written', 'Missing'] },
-  { All = ['Written'] },
-]
-
-[[story]]
-name = 'a trim reply that does not parse keeps nothing and blocks naming one unread reply of two'
-
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '''
-{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
-''' }] },
-  { All = [{ Committed = 2 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.']] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"none of them"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1057,7 +1031,6 @@ heard = [
   { All = [{ Committed = 3 }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
 [[story.step]]
@@ -1067,7 +1040,6 @@ heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
@@ -1120,7 +1092,6 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1154,7 +1125,6 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
@@ -4918,7 +4888,7 @@ heard = [
 ]
 
 [[story]]
-name = 'recall runs the production search on every twentieth held-out stop from the second, and records gold found by the shards and gold the trim kept, against the brute-force injection'
+name = 'recall runs the production search on every twentieth held-out stop from the second, and records the gold its shards kept and the passages it injected, against the brute-force injection'
 
 [[story.step]]
 words = ['recall']
@@ -4932,7 +4902,6 @@ heard = [
 {"type":"user","message":{"content":"Earlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"},"timestamp":"2026-11-29T00:01:00Z"}
 {"type":"user","message":{"content":"A plain owner message."},"timestamp":"2026-11-29T00:02:00Z"}
 ''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1, 2]"}' },
   { Succeeded = '{"subtype":"success","result":"[2]"}' },
 ]
 
@@ -4953,7 +4922,7 @@ heard = [{ Read = '''
 search = "00"
 cases = 1
 gold = 2
-shortlisted = 2
+injected = 2
 kept = 2
 unread = 0
 ''' }]
@@ -4961,10 +4930,10 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0"
+search = "31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841"
 cases = 1
 gold = 2
-shortlisted = 2
+injected = 2
 kept = 2
 unread = 1
 ''' }]
@@ -4972,10 +4941,10 @@ unread = 1
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0"
+search = "31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841"
 cases = 31
 gold = 247
-shortlisted = 153
+injected = 153
 kept = 80
 unread = 0
 ''' }]
@@ -4983,10 +4952,10 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0"
+search = "31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841"
 cases = 1
 gold = 2
-shortlisted = 2
+injected = 2
 kept = 1
 unread = 0
 ''' }]
@@ -4994,10 +4963,10 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0"
+search = "31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841"
 cases = 1
 gold = 2
-shortlisted = 2
+injected = 2
 kept = 2
 unread = 0
 ''' }]

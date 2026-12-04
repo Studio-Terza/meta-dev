@@ -61,8 +61,8 @@ pub struct Log {
 #[derive(Debug, Clone, Copy)]
 pub struct Scored {
     gold: Count,
-    shortlisted: Count,
     kept: Count,
+    injected: Count,
     unread: Count,
 }
 
@@ -71,8 +71,8 @@ pub struct Record {
     search: Sought,
     cases: Count,
     gold: Count,
-    shortlisted: Count,
     kept: Count,
+    injected: Count,
     unread: Count,
 }
 
@@ -154,13 +154,12 @@ impl Stop {
 
 impl Scored {
     pub fn of(stop: &Stop, history: &[Said], answers: Answers) -> Scored {
-        let Parts { kept, shortlisted, unread } = answers.parts();
+        let Parts { kept, unread } = answers.parts();
         let gold = stop.gold(history);
-        let within = |found: &BTreeSet<Uuid>| Count::new(gold.iter().filter(|uuid| found.contains(**uuid)).count());
         Scored {
             gold: Count::new(gold.len()),
-            shortlisted: within(&shortlisted),
-            kept: within(&kept),
+            kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
+            injected: Count::new(kept.len()),
             unread: unread.failed(),
         }
     }
@@ -183,8 +182,8 @@ impl Record {
             search: Record::digest(),
             cases: Count::new(scored.len()),
             gold: sum(|each| each.gold),
-            shortlisted: sum(|each| each.shortlisted),
             kept: sum(|each| each.kept),
+            injected: sum(|each| each.injected),
             unread: sum(|each| each.unread),
         }
     }
