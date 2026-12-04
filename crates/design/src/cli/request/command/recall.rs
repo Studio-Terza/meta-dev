@@ -1,4 +1,5 @@
 mod boundary;
+mod slice;
 
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
@@ -13,7 +14,8 @@ use crate::Outcome;
 use crate::cli::Permille;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use boundary::{Log, Record, Scored, Stop, Verdict};
+use boundary::{Record, Scored, Verdict};
+use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recall {

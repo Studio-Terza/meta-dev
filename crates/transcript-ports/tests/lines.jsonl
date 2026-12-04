@@ -127,3 +127,8 @@
 {"type":"assistant","uuid":"9","parentUuid":"8","sessionId":"s1","timestamp":"2026-01-01T00:00:09Z","message":{"model":"claude","content":[{"type":"text","text":"stopping it"},{"type":"tool_use","id":"toolu_2","name":"TaskStop","input":{"task_id":"unroll"}}]}}
 {"type":"assistant","uuid":"9","parentUuid":"8","sessionId":"s1","timestamp":"2026-01-01T00:00:09Z","message":{"model":"claude","content":[{"type":"tool_use","id":"toolu_3","name":"TaskStop","input":{}}]}}
 {"type":"assistant","uuid":"9","parentUuid":"8","sessionId":"s1","timestamp":"2026-01-01T00:00:09Z","message":{"model":"claude","content":[{"type":"tool_use","id":"toolu_4","name":"TaskStop","input":{"task_id":""}}]}}
+{"type":"user","uuid":"f1","parentUuid":"9","sessionId":"s1","timestamp":"2026-01-01T00:00:10Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this"}}
+{"type":"user","uuid":"f2","parentUuid":"f1","sessionId":"s1","timestamp":"2026-01-01T00:00:11Z","message":{"role":"user","content":[{"type":"text","text":"Stop hook feedback:\nblocked"},{"type":"image","source":{}}]}}
+{"type":"user","uuid":"f3","parentUuid":"f2","sessionId":"s1","timestamp":"2026-01-01T00:00:12Z","isSidechain":true,"message":{"role":"user","content":"Stop hook feedback:\na side chain's block is not the main session's"}}
+{"type":"user","uuid":"f4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-01-01T00:00:13Z","message":{"role":"user","content":"Another Claude session sent a message"}}
+{"type":"user","uuid":"f5","parentUuid":"f4","sessionId":"s1","timestamp":"2026-01-01T00:00:14Z","message":{"role":"user","content":"no origin and no harness opening"}}

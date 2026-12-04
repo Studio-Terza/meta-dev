@@ -59,7 +59,7 @@ impl From<&Line> for Lifted {
             Line::Said(record) => Lifted { messages: vec![MessageRow::from(record)], ..Lifted::default() },
             Line::Ended(task) => Lifted { ended: vec![EndedRow::new(task.clone())], ..Lifted::default() },
             Line::Unrecognised(unread) => Lifted { unrecognised: vec![unread.kind().clone()], ..Lifted::default() },
-            Line::Skipped(_) => Lifted::default(),
+            Line::Fed(_) | Line::Skipped(_) => Lifted::default(),
         }
     }
 }
