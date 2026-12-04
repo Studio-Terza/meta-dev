@@ -70,7 +70,7 @@ where
     K::Next: Driven,
 {
     pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
-        let Site { scratch, workspace } = site;
+        let Site { scratch, workspace, .. } = site;
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
         let fetch = Fetch { directory: reconciles.checkout.inner().clone() };
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }

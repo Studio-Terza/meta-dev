@@ -272,6 +272,144 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately or waiting on a check, fails when the old process cannot be ended, and restarts nothing when its processes cannot be read'
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 20 } }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''worktree work/main
+HEAD a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+branch refs/heads/main
+
+worktree work/wt-one
+HEAD 1111111111111111111111111111111111111111
+branch refs/heads/graph/one
+''' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":9,"headBranch":"graph/one","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"failure"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = ''' M crates/one.rs
+''' }] },
+  { Succeeded = '4242' },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 25 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '' }] },
+  { Succeeded = '4242' },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 19 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":""}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Failed = 'kill: 4141: Operation not permitted' }] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Refused = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [] },
+  { Failed = 'claude: command not found' },
+]
+
+[[story]]
 name = 'a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked'
 
 [[story.step]]

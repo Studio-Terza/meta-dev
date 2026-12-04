@@ -1,9 +1,11 @@
 mod installing;
 mod state;
+mod tending;
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 
+use claude_ports::running::Matching;
 use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
@@ -15,7 +17,7 @@ use git_ports::{Branch, BranchDelete, Listing, WorktreeList, WorktreeRemove};
 use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tail, Tailed, Tape, steps};
 use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 
@@ -30,6 +32,7 @@ use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
 pub use state::{Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
 use state::{Carrying, Heads, Heard};
+use tending::{State, Surveying, Tended, Tends, Work};
 
 #[derive(Debug)]
 pub struct Reconciling;
@@ -51,8 +54,8 @@ where
     K::Next: Driven,
 {
     Ended(K::Next),
-    Queueing(Queueing<K>),
-    Observing(Boxed<Observing<K>>),
+    Queueing(Boxed<Queueing<K>>),
+    Watching(Boxed<Watching<K>>),
 }
 
 #[derive(Next, Debug)]
@@ -61,7 +64,7 @@ where
     K::Next: Driven,
 {
     Ended(K::Next),
-    Observing(Boxed<Observing<K>>),
+    Watching(Boxed<Watching<K>>),
 }
 
 #[derive(Next, Debug)]
@@ -78,6 +81,27 @@ where
     Queuing(Boxed<Applying<Queuing<K>>>),
     Removing(Removing<K>),
     Installing(Boxed<Installing<K>>),
+    Restarting(Boxed<Surveying<Restarted<K>>>),
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Tended, to = Judged<K>, by = Restarted::restarted)]
+pub struct Restarted<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    reconciles: Reconciles<K>,
+    planned: Carrying,
+}
+
+impl<K: Edge<Result<Reconciled, Failure>>> Restarted<K>
+where
+    K::Next: Driven,
+{
+    fn restarted(self, tended: Tended) -> Judged<K> {
+        let Restarted { reconciles, planned } = self;
+        reconciles.advanced(planned.restarted(tended))
+    }
 }
 
 #[derive(Edge, Debug)]
@@ -155,24 +179,29 @@ impl Reconciling {
         K::Next: Driven,
     {
         let queued = local.queue.map(|file| ground.resolved(&file));
-        let installs = Reconciling::taken(ground);
+        let work = local.work.map(|worker| Work {
+            session: worker.session,
+            transcript: ground.resolved(&worker.transcript),
+            brief: ground.resolved(&worker.brief),
+        });
+        let installs = Reconciling::taken(ground, work);
         match (local.checkout.map(|checkout| ground.resolved(&checkout)), queued) {
             (Some(checkout), Some(file)) => {
                 let queue = Read(file.file());
                 let ledger = Ledger { file, from: ground.rendered(&checkout) };
-                Located::Queueing(Queueing { queue, checkout, persistence, merges, installs, ledger, then })
+                Located::Queueing(Boxed::new(Queueing { queue, checkout, persistence, merges, installs, ledger, then }))
             }
             (Some(checkout), None) => {
                 let (queue, withheld) = (Queue::default(), Escalations::Withheld);
                 let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, withheld, then);
-                Located::Observing(Boxed::new(begun))
+                Located::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
         }
     }
 
-    pub fn taken(ground: &Ground<'_>) -> Installs {
-        Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone() })
+    pub fn taken(ground: &Ground<'_>, work: Option<Work>) -> Installs {
+        Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone(), work })
     }
 }
 
@@ -206,9 +235,19 @@ where
         Observing { pulls: OpenPulls { directory }, main, installed, closed: landed, worktrees, reconciles }
     }
 
+    fn watched(observing: Observing<K>) -> Watching<K> {
+        let work = match &observing.reconciles.installs {
+            Installs::Taken(Site { work: Some(work), workspace, .. }) => Some((work.matching(workspace), work.tail())),
+            Installs::Taken(Site { work: None, .. }) | Installs::Withheld => None,
+        };
+        let (matching, transcript) = work.into_iter().unzip();
+        Watching { matching, transcript, observing }
+    }
+
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
         let unread = main.iter().any(Result::is_err).then(|| Unmade::from(InstallStep::Observe));
         let Seen { installed, closed: read_closed, worktrees: read_worktrees } = seen;
+        let work = self.heads.work.clone();
         let closed = read_closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
         let worktrees = read_worktrees.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved));
         let heads = Heads {
@@ -219,15 +258,17 @@ where
             installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
             landed: closed.filter_map(|landed| Reconciling::landed(&landed)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
+            work,
         };
         Reconciles { heads, unmade: unread, ..self }
     }
 
     fn judged(self, pulls: Vec<Pull>, runs: Vec<Run>, held: Vec<PullNumber>) -> Judged<K> {
-        let Heads { main, installed, landed, checkouts } = self.heads.clone();
+        let Heads { main, installed, landed, checkouts, work } = self.heads.clone();
         let escalated = self.queue.raised();
-        let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts };
-        let planned = Carrying::new(observed.reconciled(), &self.merges, &self.installs, &self.escalations);
+        let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work };
+        let state = State::observed(&observed);
+        let planned = Carrying::new(observed.reconciled(), state, &self.merges, &self.installs, &self.escalations);
         let merging: Vec<PullNumber> = planned.merges().map(|merge| merge.pull).collect();
         match (&self.merges, merging.is_empty()) {
             (Merges::Taken { specs: Some(specs) }, false) => {
@@ -290,6 +331,13 @@ where
             Installs::Taken(site) => planned.install().filter(|_main| carrying).map(|main| (main, site.clone())),
             Installs::Withheld => None,
         };
+        let restart = match &self.installs {
+            Installs::Taken(Site { work: Some(work), workspace, .. }) => planned
+                .restart()
+                .filter(|_restart| carrying)
+                .map(|restarting| (work.clone(), workspace.clone(), restarting.clone())),
+            Installs::Taken(Site { work: None, .. }) | Installs::Withheld => None,
+        };
         let raising = match &self.escalations {
             Escalations::Taken(ledger) => (carrying && !(raised.is_empty() && self.missed.is_empty())).then(|| {
                 Patched { file: ledger.file.clone(), patch: Queue::raising(&raised, &self.missed, &ledger.from) }
@@ -305,6 +353,9 @@ where
             Judged::Queuing(Boxed::new(Emission::patched(Some(patched), Vec::new(), queuing)))
         } else if !removals.is_empty() {
             Judged::Removing(Removing { removals, reconciles: self, planned, branches })
+        } else if let Some((work, workspace, restarting)) = restart {
+            let then = Restarted { reconciles: self, planned };
+            Judged::Restarting(Boxed::new(Tends::begun(work, &workspace, restarting, then)))
         } else if let Some((main, site)) = install {
             Judged::Installing(Boxed::new(Installing::started(self, planned, main, site)))
         } else {
@@ -346,10 +397,23 @@ impl Reconciling {
             Ok(queue) => {
                 let escalations = Escalations::Taken(ledger);
                 let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, escalations, then);
-                Queued::Observing(Boxed::new(begun))
+                Queued::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             Err(failure) => Queued::Ended(then.take(Err(failure))),
         }
+    }
+
+    #[asks(matching: Vec<Matching>, transcript: Vec<Tail>)]
+    pub fn watching<K: Edge<Result<Reconciled, Failure>>>(
+        observing: Observing<K>,
+        matched: Vec<Option<Ran>>,
+        tailed: Vec<Result<Tailed, Refusal>>,
+    ) -> Observing<K>
+    where
+        K::Next: Driven,
+    {
+        let heads = Heads { work: Work::seen(matched, tailed), ..Heads::default() };
+        Observing { reconciles: Reconciles { heads, ..observing.reconciles }, ..observing }
     }
 
     #[asks(

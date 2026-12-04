@@ -1,0 +1,225 @@
+use std::convert::Infallible;
+use std::num::ParseIntError;
+
+use claude_ports::Resume;
+use claude_ports::running::{Matching, Running, Terminate};
+use dispatch_ports::{Pid, Ran, Started, Unanswered};
+use file_ports::{Location, Size, Stamp};
+use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
+use git_ports::{Changes, StatusShort};
+use invariants::Ignoring;
+use machine::{Boxed, Driven, Edge, Next, Refusal, Tail, Tailed, steps};
+use newtype::Wrapping;
+use reconcile::{Attempt, Observed, Restart, Session};
+use timer_ports::Timeout;
+use transcript_ports::SessionId;
+
+use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{BranchName, Encoded, Given, Line, Place, Sha};
+
+#[derive(Debug)]
+pub struct Tender;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Work {
+    pub session: SessionId,
+    pub transcript: Place,
+    pub brief: Place,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tended {
+    Resumed,
+    Refused,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Restarting {
+    pub restart: Restart,
+    pub state: State,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub struct State {
+    pulls: Vec<Opened>,
+    checkouts: Vec<Held>,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+struct Opened {
+    pull: PullNumber,
+    branch: BranchName,
+    head: Sha,
+    runs: Vec<Checked>,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+struct Checked {
+    workflow: Workflow,
+    attempt: Attempt,
+    status: RunStatus,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+struct Held {
+    checkout: Given,
+    branch: BranchName,
+    head: Sha,
+    changes: Option<Vec<Line>>,
+}
+
+#[derive(Debug)]
+pub struct Tends<K> {
+    work: Work,
+    workspace: Location,
+    restarting: Restarting,
+    then: K,
+}
+
+#[derive(Next, Debug)]
+pub enum Surveyed<K: Edge<Tended>>
+where
+    K::Next: Driven,
+{
+    Terminating(Boxed<Terminating<K>>),
+    Resuming(Boxed<Resuming<K>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Terminated<K: Edge<Tended>>
+where
+    K::Next: Driven,
+{
+    Done(K::Next),
+    Resuming(Boxed<Resuming<K>>),
+}
+
+impl State {
+    pub fn observed(observed: &Observed) -> State {
+        let sha = |head: &CommitSha| Sha::new(head.to_string());
+        let pulls = observed.pulls.iter().map(|pull| Opened {
+            pull: pull.number,
+            branch: BranchName::new(pull.branch.to_string()),
+            head: sha(&pull.head),
+            runs: observed
+                .runs
+                .iter()
+                .filter(|run| run.branch == pull.branch && run.head == pull.head)
+                .map(|run| Checked { workflow: run.workflow, attempt: run.attempt, status: run.status })
+                .collect(),
+        });
+        let checkouts = observed.checkouts.iter().map(|checkout| Held {
+            checkout: Given::new(checkout.path.clone()),
+            branch: BranchName::new(checkout.branch.to_string()),
+            head: sha(&checkout.head),
+            changes: None,
+        });
+        State { pulls: pulls.collect(), checkouts: checkouts.collect() }
+    }
+
+    fn surveyed(self, changed: Vec<Result<Changes, Unanswered<Infallible>>>) -> State {
+        let read = changed.into_iter().map(|answer| answer.ignoring(Ignored::Untended));
+        let checkouts = self.checkouts.into_iter().zip(read);
+        let lines = |seen: Changes| seen.lines().iter().cloned().map(Line::new).collect();
+        let held = checkouts.map(|(held, changes)| Held { changes: changes.map(lines), ..held });
+        State { checkouts: held.collect(), ..self }
+    }
+}
+
+impl Work {
+    const TAILED: u64 = 0;
+    const SECONDS: u32 = 10;
+
+    pub fn matching(&self, workspace: &Place) -> Matching {
+        Matching { pattern: format!("--resume {}", self.session), directory: workspace.inner().clone() }
+    }
+
+    pub fn tail(&self) -> Tail {
+        Tail(self.transcript.file(), Size::new(Work::TAILED), Timeout::new(Work::SECONDS))
+    }
+
+    pub fn seen(matched: Vec<Option<Ran>>, tailed: Vec<Result<Tailed, Refusal>>) -> Option<Session> {
+        let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).ignoring(Ignored::Untended))?;
+        let transcript = tailed.into_iter().next()?.ignoring(Ignored::Untended)?;
+        Some(Session { running: running.pids().to_vec(), quiet: transcript.aged.since(Stamp::Touched) })
+    }
+}
+
+impl<K: Edge<Tended>> Tends<K>
+where
+    K::Next: Driven,
+{
+    pub fn begun(work: Work, workspace: &Place, restarting: Restarting, then: K) -> Surveying<K> {
+        let at = |held: &Held| StatusShort { directory: held.checkout.inner().clone() };
+        let changes = restarting.state.checkouts.iter().map(at).collect();
+        Surveying { changes, tends: Tends { work, workspace: workspace.inner().clone(), restarting, then } }
+    }
+
+    fn resumed(self) -> Resuming<K> {
+        let said = Encoded::lines([&self.restarting.state]).read().to_owned();
+        let Work { session, brief, .. } = self.work.clone();
+        let resume = Resume { said, session, brief: brief.inner().clone(), directory: self.workspace.clone() };
+        Resuming { resume, tends: self }
+    }
+}
+
+#[steps]
+impl Tender {
+    #[asks(changes: Vec<StatusShort>)]
+    pub fn surveying<K: Edge<Tended>>(
+        tends: Tends<K>,
+        changed: Vec<Result<Changes, Unanswered<Infallible>>>,
+    ) -> Surveyed<K>
+    where
+        K::Next: Driven,
+    {
+        let Restarting { restart, state } = tends.restarting;
+        let restarting = Restarting { restart: restart.clone(), state: state.surveyed(changed) };
+        let surveyed = Tends { restarting, ..tends };
+        match restart {
+            Restart::Resume => Surveyed::Resuming(Boxed::new(surveyed.resumed())),
+            Restart::Replace(pids) => {
+                let directory = surveyed.workspace.clone();
+                let terminate = pids.into_iter().map(|pid| Terminate { pid, directory: directory.clone() });
+                Surveyed::Terminating(Boxed::new(Terminating { terminate: terminate.collect(), tends: surveyed }))
+            }
+        }
+    }
+
+    #[asks(terminate: Vec<Terminate>)]
+    pub fn terminating<K: Edge<Tended>>(tends: Tends<K>, terminated: Vec<Option<Ran>>) -> Terminated<K>
+    where
+        K::Next: Driven,
+    {
+        let refused = terminated.into_iter().find(|ran| ran.as_ref().and_then(Ran::succeeded).is_none());
+        match refused {
+            Some(_alive) => Terminated::Done(tends.then.take(Tended::Refused)),
+            None => Terminated::Resuming(Boxed::new(tends.resumed())),
+        }
+    }
+
+    #[asks(resume: Resume)]
+    pub fn resuming<K: Edge<Tended>>(tends: Tends<K>, started: Result<Started, Unanswered<ParseIntError>>) -> K::Next
+    where
+        K::Next: Driven,
+    {
+        let tended = match started {
+            Ok(_begun) => Tended::Resumed,
+            Err(_unstarted) => Tended::Refused,
+        };
+        tends.then.take(tended)
+    }
+}
+
+impl Restarting {
+    pub fn pids(&self) -> Vec<Pid> {
+        match &self.restart {
+            Restart::Resume => Vec::new(),
+            Restart::Replace(pids) => pids.clone(),
+        }
+    }
+}

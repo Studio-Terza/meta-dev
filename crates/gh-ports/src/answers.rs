@@ -131,7 +131,8 @@ enum Progress {
     Unfinished,
 }
 
-#[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, newtype::Ours, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum RunStatus {
     Active,
     Passed,

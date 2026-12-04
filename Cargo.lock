@@ -125,11 +125,13 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
+ "grammar",
  "json-ports",
  "machine",
  "serde",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
@@ -306,6 +308,7 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
+ "json-ports",
  "newtype",
  "pipeline",
  "port-core",
@@ -925,13 +928,17 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "dispatch-ports",
  "file-ports",
  "gh-ports",
  "git-ports",
+ "json-ports",
  "newtype",
  "proptest",
+ "serde",
  "strum",
  "test-failure",
+ "timer-ports",
 ]
 
 [[package]]
