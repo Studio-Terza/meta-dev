@@ -50,6 +50,7 @@ enum Slice {
     NewNum750CutLow,
     NewNum750CutCached,
     NewNum750CutK16,
+    NewNum750LinesK16,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -65,6 +66,7 @@ struct Trial {
     picked: BTreeSet<Uuid>,
     gold: BTreeSet<Uuid>,
     took: Elapsed,
+    injected: usize,
 }
 
 #[derive(Debug)]
@@ -139,7 +141,8 @@ impl Scoped {
                     | Slice::NewNum750Cut
                     | Slice::NewNum750CutLow
                     | Slice::NewNum750CutCached
-                    | Slice::NewNum750CutK16 => None,
+                    | Slice::NewNum750CutK16
+                    | Slice::NewNum750LinesK16 => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -151,13 +154,15 @@ impl Scoped {
                     | Slice::NewNum750Cut
                     | Slice::NewNum750CutLow
                     | Slice::NewNum750CutCached
-                    | Slice::NewNum750CutK16 => 750,
+                    | Slice::NewNum750CutK16
+                    | Slice::NewNum750LinesK16 => 750,
                     Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
                 let (length, model, format) = match self.slice {
                     Slice::NewNum750CutLow => (Length::Sentences, Model::HaikuLow, Format::Numbered),
                     Slice::NewNum750CutCached => (Length::Sentences, Model::Haiku, Format::NumberedCached),
+                    Slice::NewNum750LinesK16 => (Length::Sentences, Model::Haiku, Format::NumberedLines),
                     Slice::NewNum300
                     | Slice::NewNum750
                     | Slice::NewNum1500
@@ -177,7 +182,7 @@ impl Scoped {
                     Slice::NewNum750Cut | Slice::NewNum750CutLow | Slice::NewNum750CutCached | Slice::NewNum750CutK16
                 )
                 .then_some(240);
-                let kept = if self.slice == Slice::NewNum750CutK16 { 16 } else { 8 };
+                let kept = if matches!(self.slice, Slice::NewNum750CutK16 | Slice::NewNum750LinesK16) { 16 } else { 8 };
                 Trial::run(tape, *index, stop, (length, model, format, chunk, cut, kept), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
@@ -204,6 +209,7 @@ impl Scoped {
             | Slice::NewNum750CutLow
             | Slice::NewNum750CutCached
             | Slice::NewNum750CutK16
+            | Slice::NewNum750LinesK16
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
@@ -259,6 +265,7 @@ impl Trial {
             picked: kept.iter().map(|quote| AsRef::<Uuid>::as_ref(quote).clone()).collect(),
             gold: stop.gold(history),
             took,
+            injected: kept.iter().map(|quote| quote.to_string().chars().count()).sum(),
         })
     }
 
@@ -317,6 +324,7 @@ impl Trial {
             picked: scored.into_iter().take(kept).map(|(_, uuid)| uuid.clone()).collect(),
             gold: stop.gold(history),
             took: Elapsed::default(),
+            injected: 0,
         }
     }
 
@@ -369,13 +377,14 @@ impl fmt::Display for Report {
         let narrowed = self.trials.iter().filter(|trial| trial.scoped > 0).count();
         let retrieved = Report::median(self.trials.iter().map(|trial| trial.retrieved().len()).collect());
         let took = Report::median(self.trials.iter().map(|trial| trial.took).collect());
+        let injected = Report::median(self.trials.iter().map(|trial| trial.injected).collect());
         writeln!(
             formatter,
-            "summary\tslice\tcases\tscored\tscoped\trecall-permille\tfull\tmedian-retrieved\tmedian-took"
+            "summary\tslice\tcases\tscored\tscoped\trecall-permille\tfull\tmedian-retrieved\tmedian-took\tmedian-injected"
         )?;
         writeln!(
             formatter,
-            "summary\t{}\t{}\t{}\t{narrowed}\t{mean}\t{full}\t{retrieved}\t{took}",
+            "summary\t{}\t{}\t{}\t{narrowed}\t{mean}\t{full}\t{retrieved}\t{took}\t{injected}",
             self.slice,
             self.trials.len(),
             scored.len()

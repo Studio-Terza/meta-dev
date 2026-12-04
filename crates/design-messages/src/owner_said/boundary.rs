@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use grammar::prose::Prose;
@@ -53,6 +53,16 @@ struct Asked(Body);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Unabridged<'said>(&'said Said);
+
+#[derive(Debug, serde::Serialize)]
+pub struct Lined<'said> {
+    n: usize,
+    uuid: &'said Uuid,
+    at: &'said Instant,
+    lines: BTreeMap<usize, &'said str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    asked: Option<&'said Asked>,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Numbered<'said> {
@@ -231,6 +241,40 @@ impl<'said> Numbered<'said> {
     #[must_use]
     pub fn new(number: usize, said: &'said Said) -> Numbered<'said> {
         Numbered { number, said }
+    }
+}
+
+impl<'said> Lined<'said> {
+    #[must_use]
+    pub fn new(n: usize, said: &'said Said) -> Lined<'said> {
+        let body: &str = said.body.as_ref();
+        let lines = body
+            .lines()
+            .zip(1..)
+            .filter(|(line, _number)| !line.trim().is_empty())
+            .map(|(line, number)| (number, line))
+            .collect();
+        Lined { n, uuid: &said.uuid, at: &said.at, lines, asked: said.asked.as_ref() }
+    }
+}
+
+impl Said {
+    #[must_use]
+    pub fn lined(&self, picked: &BTreeSet<usize>) -> Option<Quote> {
+        let body: &str = self.body.as_ref();
+        let excerpt = match picked.is_empty() {
+            true => self.body.clone(),
+            false => {
+                let lines: Vec<&str> = body
+                    .lines()
+                    .zip(1..)
+                    .filter(|(line, number)| picked.contains(number) && !line.trim().is_empty())
+                    .map(|(line, _number)| line)
+                    .collect();
+                Body::try_new(lines.join("\n")).ignoring(Ignored::Unlined)?
+            }
+        };
+        Some(Quote { uuid: self.uuid.clone(), at: self.at.clone(), excerpt, asked: self.asked.clone() })
     }
 }
 

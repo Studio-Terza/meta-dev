@@ -1,8 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Not;
 
-use design_messages::{Quote, Said, Unabridged};
+use design_messages::{Lined, Quote, Said, Unabridged};
 use json_ports::{Decode, Json};
 use transcript_ports::{Body, Uuid};
 
@@ -27,6 +27,7 @@ pub enum Format {
     Json,
     Numbered,
     NumberedCached,
+    NumberedLines,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -139,6 +140,10 @@ impl Asked {
                 let entries: Vec<Entry<'_>> = chunk.iter().zip(1..).map(|(said, n)| Entry { n, said }).collect();
                 vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
             }
+            Format::NumberedLines => {
+                let entries: Vec<Lined<'_>> = chunk.iter().zip(1..).map(|(said, n)| Lined::new(n, said)).collect();
+                vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
+            }
         };
         Selecting { asked: self, shown }
     }
@@ -152,7 +157,7 @@ impl Asked {
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
         let quotes = match self.format {
             Format::Headed => quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
-            Format::Json | Format::Numbered | Format::NumberedCached => {
+            Format::Json | Format::Numbered | Format::NumberedCached | Format::NumberedLines => {
                 let numbered: Vec<Passage<'_>> =
                     quotes.iter().zip(1..).map(|(quote, number)| Passage { number, quote }).collect();
                 vec![Json::written(&numbered).ignoring(Ignored::Unpicked).unwrap_or_default()]
@@ -176,6 +181,7 @@ impl Reading<'_> {
             .map(|(chunk, read)| {
                 read.as_ref().map_or_default(|reply| match self.format {
                     Format::Numbered | Format::NumberedCached => Answers::numbered(reply, chunk, self.cut),
+                    Format::NumberedLines => Answers::lined(reply, chunk),
                     Format::Headed | Format::Json => Answers::quoted(reply, chunk),
                 })
             })
@@ -233,6 +239,15 @@ impl Answers {
             .collect()
     }
 
+    pub fn lined(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
+        let entries: Vec<Vec<usize>> = Replied(reply).listed();
+        let mut picked: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        entries.iter().filter_map(|entry| entry.split_first()).for_each(|(n, lines)| {
+            picked.entry(*n).or_default().extend(lines.iter().copied());
+        });
+        picked.iter().filter_map(|(n, lines)| candidates.get(n.checked_sub(1)?)?.lined(lines)).collect()
+    }
+
     pub fn numbered(reply: &Reply, candidates: &[Said], cut: Option<usize>) -> Vec<Quote> {
         let picked: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
         picked
@@ -261,6 +276,18 @@ impl fmt::Display for Selecting<'_> {
                 self.shown.join(""),
                 self.asked.moment,
                 self.asked.question
+            );
+        }
+        if self.asked.format == Format::NumberedLines {
+            return write!(
+                formatter,
+                "{}\n{}\n\n\
+                 Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body as lines keyed by line number and, when it replied to the lead, the lead's message it answered.\n\
+                 List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it. For each, give the lines that bear on it.\n\
+                 Reply with JSON only, no prose and no code fence: a list with one entry per message, its number n followed by the numbers of its lines that bear on it, such as [[12, 1, 3], [3, 2]]. Reply [] if none bear on it.\n\n{}",
+                self.asked.moment,
+                self.asked.question,
+                self.shown.join("")
             );
         }
         if self.asked.format == Format::Numbered {
