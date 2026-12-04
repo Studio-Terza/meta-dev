@@ -21,7 +21,7 @@ use follow::{Pushes, Pushing, Respelled};
 #[edge(on = Respelled, to = Started, by = Merging::merged)]
 struct Merging<'ground> {
     pushed: Vec<Place>,
-    ground: &'ground Ground<'ground>,
+    ground: &'ground Ground,
     merged: Option<Merged>,
 }
 
@@ -57,7 +57,7 @@ struct Misread {
 impl Hook for Used {
     fn answered<'hook, A: Answerer>(
         &'hook self,
-        ground: &'hook Ground<'hook>,
+        ground: &'hook Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let local = Read(ground.kept(Kept::Local).file());
@@ -123,7 +123,7 @@ impl Unsettled {
 impl<'ground> Merging<'ground> {
     #[asks(local: Read, edited: Option<Read>)]
     fn rereading(
-        ground: &'ground Ground<'ground>,
+        ground: &'ground Ground,
         path: &Given,
         local: Result<Text, Refusal>,
         edited: Option<Result<Text, Refusal>>,

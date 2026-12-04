@@ -106,7 +106,7 @@ struct Placed {
 
 #[derive(Debug)]
 struct Judging<'ground> {
-    ground: &'ground Ground<'ground>,
+    ground: &'ground Ground,
     cwd: Place,
     scope: Scope,
     markers: BTreeMap<Place, Kind>,
@@ -135,7 +135,7 @@ enum Scope {
 impl Hook for Running {
     fn answered<'hook, A: Answerer>(
         &'hook self,
-        ground: &'hook Ground<'hook>,
+        ground: &'hook Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         match &self.tool {

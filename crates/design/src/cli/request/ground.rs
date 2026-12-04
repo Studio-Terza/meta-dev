@@ -2,28 +2,84 @@ use std::ffi::OsStr;
 use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
-use file_ports::Location;
+use file_ports::{Location, Naming};
 use gh_ports::PullNumber;
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
-use transcript_ports::{AgentId, SessionId};
+use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
 use super::place::{Given, Place};
-use super::projects::{Kept, Located, Transcripts};
 use super::typed::Typed;
+use crate::cli::failure::Failure;
 
 #[derive(Debug)]
-pub struct Ground<'run> {
-    located: Located,
-    variables: &'run Variables,
+pub struct Ground {
+    home: Place,
+    transcripts: Place,
+    workspace: Place,
+    harness: Option<Place>,
+    variables: Variables,
 }
 
-impl<'run> Ground<'run> {
-    pub fn new(located: Located, variables: &'run Variables) -> Ground<'run> {
-        Ground { located, variables }
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "UPPERCASE")]
+enum Variable {
+    Home,
+    Pwd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transcripts {
+    Workspace,
+    Every,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    Store,
+    Agents,
+    Local,
+    Settings,
+}
+
+impl Ground {
+    const META: &'static str = ".meta";
+    const STORE: &'static str = "design.sqlite";
+    const AGENTS: &'static str = "agents";
+    const LOCAL: &'static str = "local.toml";
+    const CLAUDE: &'static str = ".claude";
+    const PROJECTS: &'static str = "projects";
+    const SETTINGS: &'static str = "settings.local.json";
+    const TRANSCRIPT: &'static str = "jsonl";
+    const AGENT: &'static str = "agent-";
+    const SUBAGENTS: &'static str = "subagents";
+    const SCRATCHPAD: &'static str = "scratchpad";
+    const TASKS: &'static str = "tasks";
+
+    pub fn new(variables: Variables, workspace: Option<&Given>, harness: Option<&Given>) -> Result<Ground, Failure> {
+        let named = |variable: Variable| {
+            let spelled: &'static str = variable.into();
+            variables.variable(OsStr::new(spelled)).map(|value| Place::new(Location::from(value)))
+        };
+        let home = named(Variable::Home).ok_or(Failure::Homeless)?;
+        let chosen = match (workspace, named(Variable::Pwd)) {
+            (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(Location::default())).joined(given)),
+            (None, Some(here)) => Ok(here),
+            (None, None) => Err(Failure::Unwhere),
+        }?;
+        let root = chosen.normalised();
+        let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
+        let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
+        Ok(Ground {
+            transcripts: home.joined(&Given::new(projects)),
+            workspace: root,
+            harness: harness.map(|given| home.joined(given)),
+            home,
+            variables,
+        })
     }
 
     pub fn typed(&self, given: &Given, local: &Local) -> Option<Typed> {
@@ -40,40 +96,58 @@ impl<'run> Ground<'run> {
         }
     }
 
-    pub fn workspace(&self) -> &Place {
-        self.located.workspace()
-    }
-
-    pub fn kept(&self, kept: Kept) -> Place {
-        self.located.kept(kept)
-    }
-
-    pub fn harness(&self) -> Option<&Place> {
-        self.located.harness()
-    }
-
     pub fn listing(&self, transcripts: Transcripts) -> machine::List {
-        self.located.listing(transcripts)
+        match transcripts {
+            Transcripts::Workspace => machine::List(self.transcripts.file()),
+            Transcripts::Every => {
+                let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
+                machine::List(self.home.joined(&Given::new(projects)).file())
+            }
+        }
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
-        self.located.transcript(session)
+        self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
     }
 
     pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {
-        self.located.subagent(session, agent)
+        let named = format!("{}{agent}.{}", Ground::AGENT, Ground::TRANSCRIPT);
+        let within = [session.to_string().as_str(), Ground::SUBAGENTS, named.as_str()].iter().collect::<Location>();
+        self.transcripts.joined(&Given::new(within))
     }
 
     pub fn own(&self, session: &SessionId) -> Vec<Place> {
-        self.located.own(session)
+        let base = self.harness.as_ref().zip(self.transcripts.inner().name(Naming::Whole));
+        base.map_or_default(|(harness, slug)| {
+            let named = session.to_string();
+            [Ground::SCRATCHPAD, Ground::TASKS]
+                .into_iter()
+                .map(|own| {
+                    let within = [slug, OsStr::new(&named), OsStr::new(own)].iter().collect::<Location>();
+                    harness.joined(&Given::new(within))
+                })
+                .collect()
+        })
+    }
+
+    pub fn kept(&self, kept: Kept) -> Place {
+        self.workspace.joined(&kept.within())
+    }
+
+    pub fn workspace(&self) -> &Place {
+        &self.workspace
+    }
+
+    pub fn harness(&self) -> Option<&Place> {
+        self.harness.as_ref()
     }
 
     pub fn resolved(&self, given: &Given) -> Place {
-        self.located.resolved(given)
+        self.home.joined(given)
     }
 
     pub fn rendered(&self, place: &Place) -> Given {
-        self.located.rendered(place)
+        place.rendered(&self.home)
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
@@ -96,5 +170,17 @@ impl<'run> Ground<'run> {
             }
             shell::Directory::Unknown => None,
         }
+    }
+}
+
+impl Kept {
+    pub fn within(self) -> Given {
+        let (folder, name) = match self {
+            Kept::Store => (Ground::META, Ground::STORE),
+            Kept::Agents => (Ground::META, Ground::AGENTS),
+            Kept::Local => (Ground::META, Ground::LOCAL),
+            Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
+        };
+        Given::new([folder, name].iter().collect())
     }
 }

@@ -16,15 +16,17 @@ pub enum Block<Kind> {
     Unknown(Unrecognised),
 }
 
-pub trait Spoken: Sized {
-    fn read(block: Object<'_>) -> Option<Self>;
+pub trait Recognised: Sized {
+    fn recognised(object: Object<'_>) -> Option<Self>;
+}
 
+pub trait Spoken: Recognised {
     fn said(self) -> Said;
 }
 
-impl<Kind: Spoken> Block<Kind> {
-    pub(crate) fn read(block: Object<'_>) -> Result<Block<Kind>, JsonFailure> {
-        Kind::read(block).map_or_else(|| block.whole().map(Block::Unknown), |known| Ok(Block::Known(known)))
+impl<Kind: Recognised> Block<Kind> {
+    pub(crate) fn read(object: Object<'_>) -> Result<Block<Kind>, JsonFailure> {
+        Kind::recognised(object).map_or_else(|| object.whole().map(Block::Unknown), |known| Ok(Block::Known(known)))
     }
 }
 

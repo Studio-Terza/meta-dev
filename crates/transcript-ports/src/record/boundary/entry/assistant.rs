@@ -3,7 +3,7 @@ use json_ports::{JsonFailure, Object};
 
 use super::classified::Classified;
 use super::closing::Closing;
-use super::said::{Block, Hears, Said, Spoken};
+use super::said::{Block, Hears, Recognised, Said, Spoken};
 use super::stamp::Stamp;
 use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
@@ -164,8 +164,10 @@ impl Spoken for Written {
             Written::Thinking | Written::ToolUse { .. } => Said::Silent,
         }
     }
+}
 
-    fn read(block: Object<'_>) -> Option<Written> {
+impl Recognised for Written {
+    fn recognised(block: Object<'_>) -> Option<Written> {
         let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
         match tag {
             Tag::Text => block.field(Self::TEXT).ignoring(Ignored::NotKnown).map(|text| Written::Text { text }),

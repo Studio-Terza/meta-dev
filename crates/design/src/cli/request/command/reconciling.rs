@@ -125,8 +125,8 @@ where
 }
 
 impl Reconciling {
-    pub fn planned<'ground, A: Answerer>(
-        ground: &'ground Ground<'ground>,
+    pub fn planned<A: Answerer>(
+        ground: &Ground,
         persistence: Persistence,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
@@ -169,7 +169,7 @@ impl Reconciling {
     }
 
     pub fn located<K: Edge<Result<Reconciled, Failure>>>(
-        ground: &Ground<'_>,
+        ground: &Ground,
         local: Local,
         persistence: Persistence,
         merges: Merges,
@@ -200,7 +200,7 @@ impl Reconciling {
         }
     }
 
-    pub fn taken(ground: &Ground<'_>, work: Option<Work>) -> Installs {
+    pub fn taken(ground: &Ground, work: Option<Work>) -> Installs {
         Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone(), work })
     }
 }
@@ -367,11 +367,7 @@ where
 #[steps]
 impl<'ground> Reconciling {
     #[asks(local: Read)]
-    fn locating(
-        ground: &'ground Ground<'ground>,
-        persistence: Persistence,
-        read: Result<Text, Refusal>,
-    ) -> Located<Telling> {
+    fn locating(ground: &'ground Ground, persistence: Persistence, read: Result<Text, Refusal>) -> Located<Telling> {
         let local = Local::heard(read);
         let merges = Merges::Taken { specs: local.specs.as_ref().map(|folder| ground.resolved(folder)) };
         Reconciling::located(ground, local, persistence, merges, Telling(persistence))

@@ -3,11 +3,11 @@ use json_ports::{JsonFailure, Object};
 
 use super::classified::Classified;
 use super::closing::Closing;
-use super::said::Said;
+use super::said::{Block, Recognised, Said};
 use super::stamp::Stamp;
 use super::user::Wording;
-use super::voice::{Listener, Origin};
-use crate::{Ignored, Line, Skipped, Unrecognised};
+use super::voice::{Listener, Source};
+use crate::{Ignored, Line, Skipped};
 
 #[derive(strum::EnumString, Debug)]
 #[strum(serialize_all = "snake_case")]
@@ -15,7 +15,7 @@ enum Carried {
     #[strum(disabled)]
     QueuedCommand {
         prompt: Wording,
-        origin: Option<Origin>,
+        origin: Option<Block<Source>>,
     },
     AgentListingDelta,
     AutoMode,
@@ -55,12 +55,6 @@ enum Carried {
     UltrathinkEffort,
 }
 
-#[derive(Debug)]
-enum Annex {
-    Known(Carried),
-    Unknown(Unrecognised),
-}
-
 #[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
 enum Event {
     SubagentStop,
@@ -71,7 +65,7 @@ enum Event {
 #[derive(Debug)]
 pub(crate) struct Attached {
     stamp: Stamp,
-    attachment: Annex,
+    attachment: Block<Carried>,
     event: Option<Event>,
 }
 
@@ -82,24 +76,26 @@ impl Attached {
     pub fn read(entry: Object<'_>) -> Result<Attached, JsonFailure> {
         let attachment = entry.required(Self::ATTACHMENT)?;
         let event = attachment.field(Self::EVENT).ignoring(Ignored::NotKnown).flatten();
-        Ok(Attached { stamp: entry.whole()?, attachment: Annex::read(attachment)?, event })
+        Ok(Attached { stamp: entry.whole()?, attachment: Block::read(attachment)?, event })
     }
 
     pub fn closing(&self) -> Closing {
         match (&self.attachment, self.event) {
-            (Annex::Known(Carried::PromptSnapshot), _)
-            | (Annex::Known(Carried::HookSuccess | Carried::HookNonBlockingError), Some(Event::SubagentStop)) => {
+            (Block::Known(Carried::PromptSnapshot), _)
+            | (Block::Known(Carried::HookSuccess | Carried::HookNonBlockingError), Some(Event::SubagentStop)) => {
                 Closing::Trails
             }
-            (Annex::Known(_) | Annex::Unknown(_), _) => Closing::Leaves,
+            (Block::Known(_) | Block::Unknown(_), _) => Closing::Leaves,
         }
     }
 }
 
-impl Annex {
-    fn read(attachment: Object<'_>) -> Result<Annex, JsonFailure> {
-        Carried::read(attachment)
-            .map_or_else(|| attachment.whole().map(Annex::Unknown), |carried| Ok(Annex::Known(carried)))
+impl Recognised for Carried {
+    fn recognised(attachment: Object<'_>) -> Option<Carried> {
+        match attachment.tag(Object::TYPE)? {
+            Carried::QUEUED => Carried::queued(attachment).ignoring(Ignored::NotKnown),
+            other => other.parse().ignoring(Ignored::NotKnown),
+        }
     }
 }
 
@@ -108,15 +104,8 @@ impl Carried {
     const PROMPT: &'static str = "prompt";
     const ORIGIN: &'static str = "origin";
 
-    fn read(attachment: Object<'_>) -> Option<Carried> {
-        match attachment.tag(Object::TYPE)? {
-            Carried::QUEUED => Carried::queued(attachment).ignoring(Ignored::NotKnown),
-            other => other.parse().ignoring(Ignored::NotKnown),
-        }
-    }
-
     fn queued(attachment: Object<'_>) -> Result<Carried, JsonFailure> {
-        let origin = attachment.present(Self::ORIGIN).map(Origin::read).transpose()?;
+        let origin = attachment.present(Self::ORIGIN).map(Block::read).transpose()?;
         Ok(Carried::QueuedCommand { prompt: Wording::read(attachment.required(Self::PROMPT)?)?, origin })
     }
 
@@ -166,8 +155,8 @@ impl Carried {
 impl Classified for Attached {
     fn line(self) -> Line {
         match self.attachment {
-            Annex::Known(carried) => carried.line(self.stamp),
-            Annex::Unknown(unrecognised) => self.stamp.unrecognised(unrecognised),
+            Block::Known(carried) => carried.line(self.stamp),
+            Block::Unknown(unrecognised) => self.stamp.unrecognised(unrecognised),
         }
     }
 }

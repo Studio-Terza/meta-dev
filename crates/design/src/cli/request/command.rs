@@ -107,7 +107,7 @@ impl Command {
     pub fn written<A: Answerer>(
         self,
         heard: Option<&Heard>,
-        ground: &Ground<'_>,
+        ground: &Ground,
         built: Built,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {

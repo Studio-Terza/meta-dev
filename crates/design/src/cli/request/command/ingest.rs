@@ -94,7 +94,7 @@ pub struct Told(pub Outcome);
 
 #[steps]
 impl Ingest {
-    pub fn begun<K: Edge<Result<Tally, Failure>>>(ground: &Ground<'_>, persistence: Persistence, then: K) -> Listing<K>
+    pub fn begun<K: Edge<Result<Tally, Failure>>>(ground: &Ground, persistence: Persistence, then: K) -> Listing<K>
     where
         K::Next: Driven,
     {
