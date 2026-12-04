@@ -56,6 +56,13 @@ impl From<&Step> for Ledger {
 }
 
 impl Ledger {
+    pub(crate) fn filed(self, session: &SessionId) -> Ledger {
+        let calls = self.calls.into_iter().map(|call| CallRow { session: session.clone(), ..call }).collect();
+        let openings =
+            self.openings.into_iter().map(|opening| OpeningRow { session: session.clone(), ..opening }).collect();
+        Ledger { calls, openings, ..self }
+    }
+
     pub(crate) fn inserted(&self) -> impl Iterator<Item = Prepared<()>> + '_ {
         let calls = self.calls.iter().map(CallRow::upserted);
         let tools = self.tools.iter().map(ToolRow::inserted);

@@ -98,7 +98,9 @@ enum Program {
         serialize = "docker",
         serialize = "lldb",
         serialize = "swift",
-        serialize = "xcodebuild"
+        serialize = "xcodebuild",
+        serialize = "rustc",
+        serialize = "tsc"
     )]
     Builds,
     #[strum(
@@ -214,6 +216,7 @@ enum Program {
         serialize = "chmod",
         serialize = "tee",
         serialize = "rustfmt",
+        serialize = "prettier",
         serialize = "tar"
     )]
     Writes,
@@ -374,6 +377,7 @@ enum GhVerb {
 #[derive(strum::EnumString, Clone, Copy, Debug)]
 #[strum(serialize_all = "lowercase")]
 enum DesignVerb {
+    #[strum(serialize = "lint", serialize = "scoped")]
     Lint,
     Wait,
     #[strum(serialize = "ledger", serialize = "version")]

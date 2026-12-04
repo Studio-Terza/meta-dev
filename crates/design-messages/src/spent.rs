@@ -85,8 +85,8 @@ SELECT
   c.read,
   c.output,
   c.place,
-  o.uuid AS opening,
-  o.trigger,
+  o.uuid AS "opening?",
+  o.trigger AS "trigger?",
   CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: i64"
 FROM
   calls c
