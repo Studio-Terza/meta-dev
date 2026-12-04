@@ -28,6 +28,7 @@ pub enum Format {
     Numbered,
     NumberedCached,
     NumberedLines,
+    NumberedTwoLines,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -140,7 +141,7 @@ impl Asked {
                 let entries: Vec<Entry<'_>> = chunk.iter().zip(1..).map(|(said, n)| Entry { n, said }).collect();
                 vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
             }
-            Format::NumberedLines => {
+            Format::NumberedLines | Format::NumberedTwoLines => {
                 let entries: Vec<Lined<'_>> = chunk.iter().zip(1..).map(|(said, n)| Lined::new(n, said)).collect();
                 vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
             }
@@ -157,7 +158,11 @@ impl Asked {
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
         let quotes = match self.format {
             Format::Headed => quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
-            Format::Json | Format::Numbered | Format::NumberedCached | Format::NumberedLines => {
+            Format::Json
+            | Format::Numbered
+            | Format::NumberedCached
+            | Format::NumberedLines
+            | Format::NumberedTwoLines => {
                 let numbered: Vec<Passage<'_>> =
                     quotes.iter().zip(1..).map(|(quote, number)| Passage { number, quote }).collect();
                 vec![Json::written(&numbered).ignoring(Ignored::Unpicked).unwrap_or_default()]
@@ -181,7 +186,8 @@ impl Reading<'_> {
             .map(|(chunk, read)| {
                 read.as_ref().map_or_default(|reply| match self.format {
                     Format::Numbered | Format::NumberedCached => Answers::numbered(reply, chunk, self.cut),
-                    Format::NumberedLines => Answers::lined(reply, chunk),
+                    Format::NumberedLines => Answers::lined(reply, chunk, usize::MAX),
+                    Format::NumberedTwoLines => Answers::lined(reply, chunk, 2),
                     Format::Headed | Format::Json => Answers::quoted(reply, chunk),
                 })
             })
@@ -239,11 +245,11 @@ impl Answers {
             .collect()
     }
 
-    pub fn lined(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
+    pub fn lined(reply: &Reply, candidates: &[Said], most: usize) -> Vec<Quote> {
         let entries: Vec<Vec<usize>> = Replied(reply).listed();
         let mut picked: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
         entries.iter().filter_map(|entry| entry.split_first()).for_each(|(n, lines)| {
-            picked.entry(*n).or_default().extend(lines.iter().copied());
+            picked.entry(*n).or_default().extend(lines.iter().copied().take(most));
         });
         picked.iter().filter_map(|(n, lines)| candidates.get(n.checked_sub(1)?)?.lined(lines)).collect()
     }
@@ -285,6 +291,18 @@ impl fmt::Display for Selecting<'_> {
                  Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body as lines keyed by line number and, when it replied to the lead, the lead's message it answered.\n\
                  List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it. For each, give the lines that bear on it.\n\
                  Reply with JSON only, no prose and no code fence: a list with one entry per message, its number n followed by the numbers of its lines that bear on it, such as [[12, 1, 3], [3, 2]]. Reply [] if none bear on it.\n\n{}",
+                self.asked.moment,
+                self.asked.question,
+                self.shown.join("")
+            );
+        }
+        if self.asked.format == Format::NumberedTwoLines {
+            return write!(
+                formatter,
+                "{}\n{}\n\n\
+                 Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body as lines keyed by line number and, when it replied to the lead, the lead's message it answered.\n\
+                 List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it. For each, give at most the two lines that bear most on it.\n\
+                 Reply with JSON only, no prose and no code fence: a list with one entry per message, its number n followed by the numbers of at most two of its lines, such as [[12, 1, 3], [3, 2]]. Reply [] if none bear on it.\n\n{}",
                 self.asked.moment,
                 self.asked.question,
                 self.shown.join("")

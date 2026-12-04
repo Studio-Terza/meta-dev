@@ -51,6 +51,7 @@ enum Slice {
     NewNum750CutCached,
     NewNum750CutK16,
     NewNum750LinesK16,
+    NewNum750Lines2K16,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -142,7 +143,8 @@ impl Scoped {
                     | Slice::NewNum750CutLow
                     | Slice::NewNum750CutCached
                     | Slice::NewNum750CutK16
-                    | Slice::NewNum750LinesK16 => None,
+                    | Slice::NewNum750LinesK16
+                    | Slice::NewNum750Lines2K16 => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -155,7 +157,8 @@ impl Scoped {
                     | Slice::NewNum750CutLow
                     | Slice::NewNum750CutCached
                     | Slice::NewNum750CutK16
-                    | Slice::NewNum750LinesK16 => 750,
+                    | Slice::NewNum750LinesK16
+                    | Slice::NewNum750Lines2K16 => 750,
                     Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
@@ -163,6 +166,7 @@ impl Scoped {
                     Slice::NewNum750CutLow => (Length::Sentences, Model::HaikuLow, Format::Numbered),
                     Slice::NewNum750CutCached => (Length::Sentences, Model::Haiku, Format::NumberedCached),
                     Slice::NewNum750LinesK16 => (Length::Sentences, Model::Haiku, Format::NumberedLines),
+                    Slice::NewNum750Lines2K16 => (Length::Sentences, Model::Haiku, Format::NumberedTwoLines),
                     Slice::NewNum300
                     | Slice::NewNum750
                     | Slice::NewNum1500
@@ -182,7 +186,14 @@ impl Scoped {
                     Slice::NewNum750Cut | Slice::NewNum750CutLow | Slice::NewNum750CutCached | Slice::NewNum750CutK16
                 )
                 .then_some(240);
-                let kept = if matches!(self.slice, Slice::NewNum750CutK16 | Slice::NewNum750LinesK16) { 16 } else { 8 };
+                let kept = if matches!(
+                    self.slice,
+                    Slice::NewNum750CutK16 | Slice::NewNum750LinesK16 | Slice::NewNum750Lines2K16
+                ) {
+                    16
+                } else {
+                    8
+                };
                 Trial::run(tape, *index, stop, (length, model, format, chunk, cut, kept), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
@@ -210,6 +221,7 @@ impl Scoped {
             | Slice::NewNum750CutCached
             | Slice::NewNum750CutK16
             | Slice::NewNum750LinesK16
+            | Slice::NewNum750Lines2K16
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
