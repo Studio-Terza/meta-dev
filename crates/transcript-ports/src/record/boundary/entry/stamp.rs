@@ -1,5 +1,5 @@
 use crate::step::{Call, MessageId, ModelName, Opening, Tool, Trigger, Usage, WorkingDirectory};
-use crate::{Authorship, Body, Instant, Line, Record, SessionId, Skipped, Unrecognised, Uuid};
+use crate::{Authorship, Body, Fed, Instant, Line, Record, SessionId, Skipped, Unrecognised, Uuid};
 
 #[derive(Clone, Copy, Debug)]
 struct Side;
@@ -46,6 +46,16 @@ impl Stamp {
     pub fn said(self, author: Authorship, text: Body) -> Line {
         match self.chain.0 {
             None => Line::Said(Main(self).voiced(author, text)),
+            Some(Side) => Line::Skipped(Skipped::from(self)),
+        }
+    }
+
+    pub fn fed(self, text: Body) -> Line {
+        match self.chain.0 {
+            None => {
+                let at = self.timestamp.clone();
+                Line::Fed(Fed::new(Skipped::from(self), at, text))
+            }
             Some(Side) => Line::Skipped(Skipped::from(self)),
         }
     }

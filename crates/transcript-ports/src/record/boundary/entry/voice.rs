@@ -1,5 +1,6 @@
 use grammar::Grammar;
 use grammar::notice::TaskNotice;
+use grammar::opening::Harnessed;
 use invariants::Ignoring;
 use json_ports::Object;
 
@@ -90,9 +91,12 @@ impl Listener {
 
 impl Hears for Listener {
     fn text(self, text: Body) -> Line {
-        match self.origin {
-            Some(origin) => origin.spoke(self.stamp, text),
-            None => Line::Skipped(Skipped::from(self.stamp)),
+        match (self.origin, Harnessed::read(text.read())) {
+            (Some(origin), _) => origin.spoke(self.stamp, text),
+            (None, Some(Harnessed::HookFeedback)) => self.stamp.fed(text),
+            (None, Some(Harnessed::PeerMessage | Harnessed::Continuation) | None) => {
+                Line::Skipped(Skipped::from(self.stamp))
+            }
         }
     }
 
