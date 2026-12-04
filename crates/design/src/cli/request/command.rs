@@ -2,6 +2,7 @@ mod emit;
 mod hook;
 mod ingest;
 mod ledger;
+mod recall;
 mod reconciling;
 mod wait;
 
@@ -24,6 +25,7 @@ pub use ingest::Ingest;
 use ingest::Told;
 use invariants::Ignoring;
 use ledger::Spending;
+use recall::Recall;
 
 use super::ignored::Ignored;
 use reconciling::Reconciling;
@@ -33,6 +35,7 @@ use wait::Waiting;
 pub enum Command {
     Ingest(Persistence),
     Ledger(Option<Day>),
+    Recall(Recall),
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
@@ -47,6 +50,10 @@ enum Word {
     Ledger,
     #[strum(serialize = "--day")]
     Day,
+    #[strum(serialize = "recall")]
+    Recall,
+    #[strum(serialize = "--check")]
+    Check,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -76,6 +83,8 @@ impl Command {
                 let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
                 dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
+            ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
+            ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
@@ -97,6 +106,7 @@ impl Command {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
             Command::Ingest(_)
             | Command::Ledger(_)
+            | Command::Recall(_)
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
             | Command::Reconcile(_)
@@ -114,6 +124,10 @@ impl Command {
         match self {
             Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
             Command::Ledger(day) => Spending::begun(ground, day).driven(tape),
+            Command::Recall(recall) => match recall.begun(ground) {
+                Ok(recalling) => recalling.driven(tape),
+                Err(failure) => Ended(Err(failure)).driven(tape),
+            },
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),

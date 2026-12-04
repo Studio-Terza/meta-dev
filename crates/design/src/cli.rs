@@ -16,7 +16,7 @@ use store_ports::Opens;
 use timer_ports::{ClockFiller, Wall};
 
 pub use built::Built;
-pub use count::{Axis, Count, Permille};
+pub use count::{Axis, Count, Permille, Sought};
 pub use failure::Failure;
 use request::{Ground, Kept, Request};
 use uttered::{Settled, Uttered};

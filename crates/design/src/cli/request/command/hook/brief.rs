@@ -32,7 +32,7 @@ enum Said {
 
 #[derive(Edge, Debug)]
 #[edge(on = Result<Tally, Failure>, to = Ingested<'brief>, by = Rewriting::ingested)]
-#[edge(on = Option<Answers>, to = Ended<Result<Reply<'brief>, Failure>>, by = Rewriting::rewritten)]
+#[edge(on = Answers, to = Ended<Result<Reply<'brief>, Failure>>, by = Rewriting::rewritten)]
 struct Rewriting<'brief> {
     brief: &'brief Brief,
     body: &'brief Body,
@@ -78,9 +78,9 @@ impl<'brief> Rewriting<'brief> {
         }
     }
 
-    fn rewritten(self, answers: Option<Answers>) -> Ended<Result<Reply<'brief>, Failure>> {
-        Ended(Ok(answers.map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |found| {
-            let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{}", self.body, found.shown().read())));
+    fn rewritten(self, answers: Answers) -> Ended<Result<Reply<'brief>, Failure>> {
+        Ended(Ok(answers.shown().map_or(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)), |found| {
+            let said = self.brief.said.telling(Briefing::new(format!("{}\n\n{}", self.body, found.read())));
             Reply::Rewrite { input: Told::new(said, &self.brief.rest) }
         })))
     }

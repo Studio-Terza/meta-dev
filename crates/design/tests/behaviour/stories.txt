@@ -32,15 +32,15 @@ commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -446,17 +446,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 {"waited":0}
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -864,7 +864,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -905,7 +905,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of thi"}}]
@@ -914,9 +914,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a trim that names seventeen passages keeps the first sixteen it named, in its own order and each once
+## a trim keeps every passage it names, with no cap, in its own order and each once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o17\",\"at\":\"2026-01-01T00:00:17Z\",\"excerpt\":\"Rule seventeen.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o17\",\"at\":\"2026-01-01T00:00:17Z\",\"excerpt\":\"Rule seventeen.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n{\"uuid\":\"o16\",\"at\":\"2026-01-01T00:00:16Z\",\"excerpt\":\"Rule sixteen.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -978,7 +978,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:01Z","excerpt":"Rule one."}},{"number":2,"quote":{"uuid":"o2","at":"2026-01-01T00:00:02Z","excerpt":"Rule two."}},{"number":3,"quote":{"uuid":"o3","at":"2026-01-01T00:00:03Z","excerpt":"Rule three."}},{"number":4,"quote":{"uuid":"o4","at":"2026-01-01T00:00:04Z","excerpt":"Rule four."}},{"number":5,"quote":{"uuid":"o5","at":"2026-01-01T00:00:05Z","excerpt":"Rule five."}},{"number":6,"quote":{"uuid":"o6","at":"2026-01-01T00:00:06Z","excerpt":"Rule six."}},{"number":7,"quote":{"uuid":"o7","at":"2026-01-01T00:00:07Z","excerpt":"Rule seven."}},{"number":8,"quote":{"uuid":"o8","at":"2026-01-01T00:00:08Z","excerpt":"Rule eight."}},{"number":9,"quote":{"uuid":"o9","at":"2026-01-01T00:00:09Z","excerpt":"Rule nine."}},{"number":10,"quote":{"uuid":"o10","at":"2026-01-01T00:00:10Z","excerpt":"Rule ten."}},{"number":11,"quote":{"uuid":"o11","at":"2026-01-01T00:00:11Z","excerpt":"Rule eleven."}},{"number":12,"quote":{"uuid":"o12","at":"2026-01-01T00:00:12Z","excerpt":"Rule twelve."}},{"number":13,"quote":{"uuid":"o13","at":"2026-01-01T00:00:13Z","excerpt":"Rule thirteen."}},{"number":14,"quote":{"uuid":"o14","at":"2026-01-01T00:00:14Z","excerpt":"Rule fourteen."}},{"number":15,"quote":{"uuid":"o15","at":"2026-01-01T00:00:15Z","excerpt":"Rule fifteen."}},{"number":16,"quote":{"uuid":"o16","at":"2026-01-01T00:00:16Z","excerpt":"Rule sixteen."}},{"number":17,"quote":{"uuid":"o17","at":"2026-01-01T00:00:17Z","excerpt":"Rule seventeen."}}]
@@ -1019,7 +1019,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1142,7 +1142,7 @@ Land #12 once its checks finish.
 Worktree: /w/wt
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1170,7 +1170,7 @@ An AI agent is about to send this brief or message to another agent, who will ac
 Merge #12 now.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1253,7 +1253,7 @@ An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1307,7 +1307,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"a10","at":"2026-01-01T00:00:00Z","excerpt":"yes, merge it and then port the hook"}},{"number":2,"quote":{"uuid":"a2","at":"2026-01-01T00:00:00Z","excerpt":"yes","asked":"Shall I merge #12 now?"}},{"number":3,"quote":{"uuid":"a4","at":"2026-01-01T00:00:00Z","excerpt":"Next, port the hook and keep every quote it reads exactly as it is today."}},{"number":4,"quote":{"uuid":"a6","at":"2026-01-01T00:00:00Z","excerpt":"sure","asked":"Ship it?"}},{"number":5,"quote":{"uuid":"a8","at":"2026-01-01T00:00:00Z","excerpt":"no","asked":"Anything else"}}]
@@ -3759,7 +3759,7 @@ read .claude/projects/-h-work/s/subagents/agent-aquoting-1.jsonl
 
 ## the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals
 $ ledger --day 2026-13-01 < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ledger --day 2026-12-03 < 
 {"turn":{"session":"h","opening":"h1","trigger":"spawned","values":[{"value":"overhead","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
 {"turn":{"session":"s","opening":"o1","trigger":"owner","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50},"wall":4000},{"value":{"own_goal":{"closed_pull":2}},"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":1200,"output":900}},{"activity":"verify","calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50}},{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":30}}],"models":["claude-opus-5-5"],"calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":980},"wall":9000,"place":"/h/work"}}
@@ -3911,4 +3911,61 @@ fetch Statement { sql: Sql("\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\
 fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND (\n    t.target LIKE '%worktree add%'\n    OR t.target LIKE '%switch -%'\n    OR t.target LIKE '%checkout -%'\n  )\nORDER BY\n  c.at\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n"), arguments: [] }
+
+## recall runs the production search on every twentieth held-out stop from the second, and records gold found by the shards and gold the trim kept, against the brute-force injection
+$ recall < 
+search = "15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0"
+cases = 1
+gold = 2
+shortlisted = 2
+kept = 1
+unread = 0
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"n":2,"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. List them most bearing first.
+Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
+
+[{"number":1,"quote":{"uuid":"o1","at":"2026-11-28T09:00:00Z","excerpt":"Merge only when CI is green."}},{"number":2,"quote":{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}}]
+
+
+## recall --check refuses a record it cannot read, one that does not parse, one measured on another search, one with unread replies and one under the floor, and passes one at or over it
+$ recall --check < 
+Err("cannot read the recall record crates/design/recall.toml: it does not exist") ExitCode(unix_exit_status(1)) "cannot read the recall record crates/design/recall.toml: it does not exist\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+Err("the recall record measured search 00, but the search now digests to 15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 15a422e0d80c270678bdc1be8596bba2f980814811636769b2ca8064a0a310e0; run design recall on the held-out slice and commit its record\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+Err("kept recall is 324 per mille, under the floor of 510") ExitCode(unix_exit_status(1)) "kept recall is 324 per mille, under the floor of 510\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+Err("kept recall is 500 per mille, under the floor of 510") ExitCode(unix_exit_status(1)) "kept recall is 500 per mille, under the floor of 510\n"
+read work/crates/design/recall.toml
+$ recall --check < 
+kept recall 1000 per mille, at or over the floor of 510
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+read work/crates/design/recall.toml
 

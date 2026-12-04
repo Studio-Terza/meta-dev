@@ -116,7 +116,7 @@ struct Stop<'ground> {
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Option<Answers>, to = Measured<'ground>, by = Measuring::measured)]
+#[edge(on = Answers, to = Measured<'ground>, by = Measuring::measured)]
 struct Measuring<'ground> {
     stop: Stop<'ground>,
     halt: Halt,
@@ -449,13 +449,13 @@ impl<'ground> Measuring<'ground> {
         match (made, said) {
             (Err(refused), _said) => Search::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
             (Ok(_made), Some(last)) => Answers::searched(&scratch, &last, Moment::Stopping, &history, measuring),
-            (Ok(_made), None) => Search::Found(measuring.take(None)),
+            (Ok(_made), None) => Search::Found(measuring.take(Answers::none())),
         }
     }
 
-    fn measured(self, answers: Option<Answers>) -> Measured<'ground> {
+    fn measured(self, answers: Answers) -> Measured<'ground> {
         let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
-        let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.map(Answers::shown)).collect();
+        let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
         let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
         let stop = Stop { ground, local, owners, said, fresh, lines };
         match queued {

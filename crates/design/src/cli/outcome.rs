@@ -14,4 +14,5 @@ pub enum Outcome {
     Waited,
     Reconciled,
     Versioned,
+    Recalled,
 }
