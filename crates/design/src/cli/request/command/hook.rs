@@ -31,7 +31,7 @@ impl Hooked {
     pub fn answered<A: Answerer>(
         self,
         heard: Option<&Heard>,
-        ground: &Ground<'_>,
+        ground: &Ground,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         let input = heard.cloned().ok_or(Failure::Usage);
@@ -46,7 +46,7 @@ impl Hooked {
 
     fn replied<H: Hook, A: Answerer>(
         input: Result<Heard, Failure>,
-        ground: &Ground<'_>,
+        ground: &Ground,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         match input.and_then(H::heard) {

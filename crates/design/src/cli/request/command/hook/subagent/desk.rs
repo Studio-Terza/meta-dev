@@ -31,7 +31,7 @@ impl<S: Driven<Ended = Result<Reply<'static>, Failure>>> Then<S> {
 
 #[derive(Debug)]
 pub(super) struct Desk<'ground> {
-    pub ground: &'ground Ground<'ground>,
+    pub ground: &'ground Ground,
     pub local: Local,
     pub directory: Place,
     pub start: Wall,

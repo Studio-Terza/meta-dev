@@ -70,7 +70,7 @@ pub enum Queried {
 
 #[steps]
 impl Spending {
-    pub fn begun(ground: &Ground<'_>, day: Option<Day>) -> Surveying {
+    pub fn begun(ground: &Ground, day: Option<Day>) -> Surveying {
         Surveying {
             local: Read(ground.kept(Kept::Local).file()),
             projects: ground.listing(Transcripts::Every),

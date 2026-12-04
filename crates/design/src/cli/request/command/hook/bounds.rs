@@ -59,7 +59,7 @@ pub struct Briefed {
 impl Bounds {
     const DEVICE: &'static str = "/dev/null";
 
-    pub fn briefed(text: &Text, ground: &Ground<'_>, session: &SessionId) -> Option<Bounds> {
+    pub fn briefed(text: &Text, ground: &Ground, session: &SessionId) -> Option<Bounds> {
         let records: Vec<String> = Lines::from(text.read()).into_iter().collect();
         let briefed = records.iter().rev().find_map(|line| {
             let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;

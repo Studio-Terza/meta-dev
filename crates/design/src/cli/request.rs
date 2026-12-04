@@ -6,7 +6,6 @@ pub(crate) mod ignored;
 mod local;
 mod persistence;
 mod place;
-mod projects;
 mod queue;
 mod spec;
 mod typed;
@@ -17,11 +16,9 @@ use console_ports::{Argument, Variables};
 use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment, Misses};
 use command::Command;
-pub use ground::Ground;
+pub use ground::{Ground, Kept, Transcripts};
 pub use local::Local;
 pub use place::{Given, Place};
-use projects::Projects;
-pub use projects::{Kept, Located, Transcripts};
 pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
@@ -58,8 +55,8 @@ impl Request {
         Ok(Request { command, workspace: workspace.flagged, harness: harness.flagged })
     }
 
-    pub fn located(&self, variables: &Variables) -> Result<Located, Failure> {
-        Projects::located(variables, self.workspace.as_ref(), self.harness.as_ref())
+    pub fn ground(&self, variables: Variables) -> Result<Ground, Failure> {
+        Ground::new(variables, self.workspace.as_ref(), self.harness.as_ref())
     }
 
     pub fn command(&self) -> Command {

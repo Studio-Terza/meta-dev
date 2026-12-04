@@ -72,7 +72,7 @@ enum Surveyed<'ground> {
 impl Hook for Finishing {
     fn answered<'hook, A: Answerer>(
         &'hook self,
-        ground: &'hook Ground<'hook>,
+        ground: &'hook Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());

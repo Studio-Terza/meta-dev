@@ -48,7 +48,7 @@ enum Ingested<'brief> {
 impl Brief {
     pub fn told<'brief, A: Answerer>(
         &'brief self,
-        ground: &Ground<'_>,
+        ground: &Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'brief>, Failure>> {
         match self.said.body() {

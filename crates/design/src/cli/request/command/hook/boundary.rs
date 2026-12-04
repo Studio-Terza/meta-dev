@@ -90,7 +90,7 @@ pub struct Stopping {
 #[edge(on = Result<Tally, Failure>, to = Ingested<'ground>, by = Opening::opened)]
 struct Opening<'ground> {
     stopping: &'ground Stopping,
-    ground: &'ground Ground<'ground>,
+    ground: &'ground Ground,
 }
 
 #[derive(Next, Debug)]
@@ -107,7 +107,7 @@ enum Gathered<'ground> {
 
 #[derive(Debug)]
 struct Stop<'ground> {
-    ground: &'ground Ground<'ground>,
+    ground: &'ground Ground,
     local: Local,
     owners: Vec<Said>,
     said: Option<Body>,
@@ -188,7 +188,7 @@ impl Settings {
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
 
-    pub fn installed<A: Answerer>(ground: &Ground<'_>, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
+    pub fn installed<A: Answerer>(ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         match ground.harness() {
             Some(configured) => Settings::begun(ground, ground.rendered(configured)).driven(tape),
             None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
@@ -248,7 +248,7 @@ impl Settings {
         })
     }
 
-    fn begun<'ground>(ground: &'ground Ground<'ground>, harness: Given) -> Locating<'ground> {
+    fn begun(ground: &Ground, harness: Given) -> Locating<'_> {
         Locating { local: Read(ground.kept(Kept::Local).file()), ground, harness }
     }
 
@@ -277,7 +277,7 @@ impl Clearing {
 #[steps]
 impl<'ground> Identified<'ground> {
     #[asks(local: Read)]
-    fn locating(ground: &'ground Ground<'ground>, harness: Given, read: Result<Text, Refusal>) -> Reading<'ground> {
+    fn locating(ground: &'ground Ground, harness: Given, read: Result<Text, Refusal>) -> Reading<'ground> {
         let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
         let (lock, queue) =
             (queued.as_ref().map(|file| Lock(file.file())), queued.as_ref().map(|file| Read(file.file())));
@@ -286,7 +286,7 @@ impl<'ground> Identified<'ground> {
 
     #[asks(lock: Option<Lock>, queue: Option<Read>, read: Read)]
     fn reading(
-        ground: &'ground Ground<'ground>,
+        ground: &'ground Ground,
         harness: &Given,
         queued: Option<Place>,
         locked: Option<Result<Written, Refusal>>,
@@ -318,10 +318,7 @@ impl<'ground> Identified<'ground> {
     }
 
     #[asks(user: UserId)]
-    fn identifying(
-        ground: &'ground Ground<'ground>,
-        answered: Result<Uid, Unanswered<Unidentified>>,
-    ) -> Identified<'ground> {
+    fn identifying(ground: &'ground Ground, answered: Result<Uid, Unanswered<Unidentified>>) -> Identified<'ground> {
         let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
         let harness = user
             .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
@@ -335,7 +332,7 @@ impl<'ground> Identified<'ground> {
 impl Hook for Stopping {
     fn answered<'hook, A: Answerer>(
         &'hook self,
-        ground: &'hook Ground<'hook>,
+        ground: &'hook Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         Ingest::begun(ground, Persistence::File, Opening { stopping: self, ground }).driven(tape)
@@ -397,7 +394,7 @@ impl<'ground> Measuring<'ground> {
     #[asks(ended: Fetch<EndedTasks>, last: Option<Fetch<LastSaid>>, owners: Fetch<OwnerHistory>, local: Read, folders: Vec<List>)]
     fn gathering(
         stopping: &'ground Stopping,
-        ground: &'ground Ground<'ground>,
+        ground: &'ground Ground,
         finished: Result<Vec<TaskId>, Refusal>,
         stored: Option<Result<Option<Body>, Refusal>>,
         history: Result<Vec<Said>, Refusal>,
