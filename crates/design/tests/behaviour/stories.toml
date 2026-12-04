@@ -297,7 +297,8 @@ HEAD 1111111111111111111111111111111111111111
 branch refs/heads/graph/one
 ''' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":9,"headBranch":"graph/one","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"failure"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Succeeded = ''' M crates/one.rs
 ''' }] },
@@ -387,7 +388,7 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
-  { All = [{ Failed = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Refused = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
 ]
 
