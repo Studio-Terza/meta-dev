@@ -14,7 +14,7 @@ use transcript_ports::{Instant, Uuid};
 
 use super::Ground;
 use super::crew::{Asked, Model, Prompt, Tape};
-use super::hook::answers::{Format, Length, Moment, Question};
+use super::hook::answers::{Answers, Format, Length, Moment, Question};
 use super::ideals::Consolidate;
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -205,15 +205,27 @@ impl Trial {
         let reading = question.reading(among);
         let prompts: Vec<Prompt> = reading.prompts().to_vec();
         let heard = tape.fanned(model, &prompts, Scoped::TIMEOUT)?;
-        let took = tape.now().since(before);
         let quoted: Vec<Quote> = reading.quoted(&heard).into_iter().flatten().collect();
+        let trimmed = match quoted.first() {
+            Some(_first) => tape
+                .fanned(model, &[Prompt::from(&question.trimming(&quoted))], Scoped::TIMEOUT)?
+                .into_iter()
+                .next()
+                .flatten(),
+            None => None,
+        };
+        let kept: Vec<Quote> = trimmed
+            .and_then(|reply| Answers::kept(&reply, &quoted))
+            .map(|answers| answers.quotes().to_vec())
+            .unwrap_or_default();
+        let took = tape.now().since(before);
         Ok(Trial {
             index,
             at: stop.at().clone(),
-            scoped: usize::from(length == Length::Short),
+            scoped: quoted.len(),
             candidates: among.len(),
             ideal: BTreeSet::new(),
-            picked: quoted.iter().map(|quote| AsRef::<Uuid>::as_ref(quote).clone()).collect(),
+            picked: kept.iter().map(|quote| AsRef::<Uuid>::as_ref(quote).clone()).collect(),
             gold: stop.gold(history),
             took,
         })

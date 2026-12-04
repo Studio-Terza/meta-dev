@@ -183,6 +183,10 @@ impl Replied<'_> {
 impl Answers {
     const KEPT: usize = 8;
 
+    pub fn quotes(&self) -> &[Quote] {
+        &self.0
+    }
+
     pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Answers> {
         let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
         let kept: Vec<Quote> = quotes
