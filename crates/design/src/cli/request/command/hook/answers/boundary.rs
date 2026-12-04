@@ -19,6 +19,7 @@ pub struct Asked {
     chunk: usize,
     cut: Option<usize>,
     kept: usize,
+    ranked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +99,16 @@ impl Asked {
             chunk: Reading::CHUNK,
             cut: None,
             kept: Answers::KEPT,
+            ranked: false,
         }
+    }
+
+    pub fn ranking(self, ranked: bool) -> Asked {
+        Asked { ranked, ..self }
+    }
+
+    pub fn ranked(&self) -> bool {
+        self.ranked
     }
 
     pub fn chunked(self, chunk: usize) -> Asked {
@@ -225,7 +235,18 @@ impl Answers {
         &self.0
     }
 
-    pub fn kept(reply: &Reply, quotes: &[Quote], cap: usize) -> Option<Answers> {
+    pub fn kept(reply: &Reply, quotes: &[Quote], cap: usize, ranked: bool) -> Option<Answers> {
+        if ranked {
+            let mut seen: BTreeSet<usize> = BTreeSet::new();
+            let kept: Vec<Quote> = Replied(reply)
+                .listed::<usize>()
+                .into_iter()
+                .filter(|number| seen.insert(*number))
+                .filter_map(|number| quotes.get(number.checked_sub(1)?).cloned())
+                .take(cap)
+                .collect();
+            return kept.is_empty().not().then_some(Answers(kept));
+        }
         let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
         let kept: Vec<Quote> = quotes
             .iter()
@@ -362,11 +383,12 @@ impl fmt::Display for Trimming<'_> {
                 formatter,
                 "{}\n{}\n\n\
                  Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
-                 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most {}.\n\
+                 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most {}.{}\n\
                  Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.\n\n{}",
                 self.asked.moment,
                 self.asked.question,
                 self.asked.spelled(),
+                if self.asked.ranked { " List them most bearing first." } else { "" },
                 self.quotes.join("")
             );
         }

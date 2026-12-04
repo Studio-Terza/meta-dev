@@ -52,6 +52,7 @@ enum Slice {
     NewNum750CutK16,
     NewNum750LinesK16,
     NewNum750Lines2K16,
+    NewNum750CutRanked,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -144,7 +145,8 @@ impl Scoped {
                     | Slice::NewNum750CutCached
                     | Slice::NewNum750CutK16
                     | Slice::NewNum750LinesK16
-                    | Slice::NewNum750Lines2K16 => None,
+                    | Slice::NewNum750Lines2K16
+                    | Slice::NewNum750CutRanked => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -158,7 +160,8 @@ impl Scoped {
                     | Slice::NewNum750CutCached
                     | Slice::NewNum750CutK16
                     | Slice::NewNum750LinesK16
-                    | Slice::NewNum750Lines2K16 => 750,
+                    | Slice::NewNum750Lines2K16
+                    | Slice::NewNum750CutRanked => 750,
                     Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
@@ -171,7 +174,8 @@ impl Scoped {
                     | Slice::NewNum750
                     | Slice::NewNum1500
                     | Slice::NewNum750Cut
-                    | Slice::NewNum750CutK16 => (Length::Sentences, Model::Haiku, Format::Numbered),
+                    | Slice::NewNum750CutK16
+                    | Slice::NewNum750CutRanked => (Length::Sentences, Model::Haiku, Format::Numbered),
                     Slice::NewJson150 | Slice::NewJson100 => (Length::Sentences, Model::Haiku, Format::Json),
                     Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => {
                         (Length::Sentences, Model::Haiku, Format::Headed)
@@ -183,18 +187,26 @@ impl Scoped {
                 };
                 let cut = matches!(
                     self.slice,
-                    Slice::NewNum750Cut | Slice::NewNum750CutLow | Slice::NewNum750CutCached | Slice::NewNum750CutK16
+                    Slice::NewNum750Cut
+                        | Slice::NewNum750CutLow
+                        | Slice::NewNum750CutCached
+                        | Slice::NewNum750CutK16
+                        | Slice::NewNum750CutRanked
                 )
                 .then_some(240);
                 let kept = if matches!(
                     self.slice,
-                    Slice::NewNum750CutK16 | Slice::NewNum750LinesK16 | Slice::NewNum750Lines2K16
+                    Slice::NewNum750CutK16
+                        | Slice::NewNum750LinesK16
+                        | Slice::NewNum750Lines2K16
+                        | Slice::NewNum750CutRanked
                 ) {
                     16
                 } else {
                     8
                 };
-                Trial::run(tape, *index, stop, (length, model, format, chunk, cut, kept), &among, &history)
+                let ranked = self.slice == Slice::NewNum750CutRanked;
+                Trial::run(tape, *index, stop, (length, model, format, chunk, cut, kept, ranked), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
         Ok(Uttered::new(Shown::said(Report { slice: self.slice, trials }), Ok(Outcome::Backtested)))
@@ -222,6 +234,7 @@ impl Scoped {
             | Slice::NewNum750CutK16
             | Slice::NewNum750LinesK16
             | Slice::NewNum750Lines2K16
+            | Slice::NewNum750CutRanked
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
@@ -240,7 +253,7 @@ impl Trial {
         tape: &Tape<'_>,
         index: usize,
         stop: &Stop,
-        (length, model, format, chunk, cut, kept): (Length, Model, Format, usize, Option<usize>, usize),
+        (length, model, format, chunk, cut, kept, ranked): (Length, Model, Format, usize, Option<usize>, usize, bool),
         among: &[Said],
         history: &[Said],
     ) -> Result<Trial, Asked> {
@@ -250,7 +263,8 @@ impl Trial {
             .formatted(format)
             .chunked(chunk)
             .cut(cut)
-            .keeping(kept);
+            .keeping(kept)
+            .ranking(ranked);
         let reading = question.reading(among);
         let prompts: Vec<Prompt> = reading.prompts().to_vec();
         let heard = tape.fanned(model, &prompts, Scoped::TIMEOUT)?;
@@ -264,7 +278,7 @@ impl Trial {
             None => None,
         };
         let kept: Vec<Quote> = trimmed
-            .and_then(|reply| Answers::kept(&reply, &quoted, question.kept()))
+            .and_then(|reply| Answers::kept(&reply, &quoted, question.kept(), question.ranked()))
             .map(|answers| answers.quotes().to_vec())
             .unwrap_or_default();
         let took = tape.now().since(before);
