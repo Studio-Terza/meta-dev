@@ -3,7 +3,7 @@ use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber};
 use git_ports::Branch;
 use grammar::git::Worktree;
-use grammar::shell::Plain;
+use grammar::shell::{Plain, Reach};
 use invariants::Ignoring;
 
 use super::super::super::Ground;
@@ -66,7 +66,7 @@ impl Input {
     }
 
     fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner()).ignoring(Ignored::Unplain)
+        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
     }
 }
 

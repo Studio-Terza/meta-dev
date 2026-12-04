@@ -8,7 +8,7 @@ use newtype::{Newtype, Serialize, Wrapping};
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::PullNumber;
-use grammar::shell::{Directory, Edit, Edited, Plain, Target};
+use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
 use transcript_ports::{AgentId, SessionId};
 
@@ -202,7 +202,7 @@ impl<'ground> Judging<'ground> {
     const REPOSITORY: &'static str = ".git";
 
     fn plain(input: &Input) -> Option<Plain> {
-        Plain::read(input.command.as_ref()?.inner()).ignoring(Ignored::Unprobed)
+        Plain::read(input.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unprobed)
     }
 
     fn markers(&self, plain: &Plain) -> Vec<Place> {
@@ -222,7 +222,7 @@ impl<'ground> Judging<'ground> {
     fn judged(&self, input: &Input) -> Verdict {
         let line = input.command.clone().unwrap_or_default();
         let command = line.inner().as_str();
-        let plain = match Plain::read(command) {
+        let plain = match Plain::read(command, Reach::Plain) {
             Ok(plain) => plain,
             Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
         };

@@ -130,6 +130,13 @@ struct Word {
     parts: Vec<Part>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reach {
+    #[default]
+    Plain,
+    Compound,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 enum Quoting {
     #[default]

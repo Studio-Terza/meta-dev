@@ -4720,6 +4720,8 @@ checkout = "/h/repo"
       ['m16', 'x', '2026-12-03T11:06:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x7', 'owner', 1000],
       ['m17', 'x', '2026-12-03T11:07:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x8', 'owner', 1000],
       ['m18', 'x', '2026-12-03T11:08:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x9', 'owner', 1000],
+      ['m22', 'x', '2026-12-03T11:09:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x10', 'owner', 1000],
+      ['m23', 'x', '2026-12-03T11:10:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x11', 'owner', 1000],
       ['m20', 'z', '2026-12-03T09:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-late', 'z1', 'owner', 1000],
       ['m21', 'z', '2026-12-03T10:40:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-ledger', 'z2', 'owner', 1000],
     ] },
@@ -4737,6 +4739,8 @@ checkout = "/h/repo"
       ['m16', 'Bash', 'frob x'],
       ['m17', 'mcp__far__get', 'x'],
       ['m18', 'Bash', 'gh run watch 7 --interval 300'],
+      ['m22', 'Bash', 'case x in a) ls;; esac'],
+      ['m23', 'mcp__far__frob', 'x'],
     ] },
     { Rows = [
       ['/h/work', '2026-12-03T09:00:00.000Z', 'git worktree add ../wt-ledger -b ledger/two'],

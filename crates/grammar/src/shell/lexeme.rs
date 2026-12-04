@@ -49,13 +49,18 @@ pub(super) enum Lexeme<'text> {
     #[token(")")]
     Close,
     #[token("(")]
-    #[token("$((")]
-    #[token("${")]
-    #[regex(r"[0-9]*<<<")]
+    Group,
     #[token("<(")]
     #[token(">(")]
+    Process,
     #[token("&")]
     #[token("|&")]
+    Background,
+    #[token("$((")]
+    Arithmetic,
+    #[regex(r"[0-9]*<<<")]
+    HereString,
+    #[token("${")]
     #[token(";;")]
     Unplain,
 }
@@ -79,6 +84,7 @@ pub(super) enum Inside<'text> {
     #[token("`")]
     Backtick,
     #[token("$((")]
+    Arithmetic,
     #[token("${")]
     Unplain,
 }
@@ -100,6 +106,15 @@ pub(super) enum Here {
     #[token("$((")]
     #[token("${")]
     Unplain,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Counted {
+    #[regex(r"[^)]+")]
+    #[token(")")]
+    Counting,
+    #[token("))")]
+    Closed,
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]

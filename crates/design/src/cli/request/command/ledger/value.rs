@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 
 use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
 use file_ports::Location;
-use grammar::shell::{Directory, Plain};
+use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use newtype::{Ours, Wrapping};
 use transcript_ports::{Instant, Trigger};
@@ -147,7 +147,7 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         let cwd = Location::from(row.place().inner().as_str());
-        let plain = Plain::read(row.target().read()).ignoring(Ignored::Unclassed);
+        let plain = Plain::read(row.target().read(), Reach::Compound).ignoring(Ignored::Unclassed);
         plain.map_or_default(|read| {
             read.branched()
                 .iter()

@@ -3,7 +3,9 @@ use std::str::FromStr;
 
 use design_messages::ToolSpent;
 use file_ports::Location;
-use grammar::shell::{Directory, Plain, Ran};
+use grammar::Grammar;
+use grammar::served::Served;
+use grammar::shell::{Directory, Plain, Ran, Reach};
 use invariants::Ignoring;
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, ToolName};
@@ -29,7 +31,7 @@ pub enum Activity {
 pub enum Unknown {
     Tool(ToolName),
     Program(Spoken),
-    Unread,
+    Unread(Spoken),
 }
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -49,7 +51,13 @@ enum Tool {
         serialize = "TaskGet"
     )]
     Looked,
-    #[strum(serialize = "Edit", serialize = "Write", serialize = "MultiEdit", serialize = "NotebookEdit")]
+    #[strum(
+        serialize = "Edit",
+        serialize = "Write",
+        serialize = "MultiEdit",
+        serialize = "NotebookEdit",
+        serialize = "Artifact"
+    )]
     Wrote,
     #[strum(serialize = "TaskOutput", serialize = "ScheduleWakeup", serialize = "Monitor")]
     Waited,
@@ -112,7 +120,16 @@ enum Program {
         serialize = "timeout",
         serialize = "xargs",
         serialize = "set",
-        serialize = "exit"
+        serialize = "exit",
+        serialize = "break",
+        serialize = "continue",
+        serialize = "read",
+        serialize = "shift",
+        serialize = "return",
+        serialize = "local",
+        serialize = "eval",
+        serialize = "source",
+        serialize = "."
     )]
     Neutral,
     #[strum(
@@ -180,7 +197,10 @@ enum Program {
         serialize = "uname",
         serialize = "tac",
         serialize = "less",
-        serialize = "nl"
+        serialize = "nl",
+        serialize = "strings",
+        serialize = "dig",
+        serialize = "cmp"
     )]
     Reads,
     #[strum(
@@ -193,9 +213,46 @@ enum Program {
         serialize = "ln",
         serialize = "chmod",
         serialize = "tee",
-        serialize = "rustfmt"
+        serialize = "rustfmt",
+        serialize = "tar"
     )]
     Writes,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
+enum ServedVerb {
+    #[strum(
+        serialize = "get",
+        serialize = "list",
+        serialize = "search",
+        serialize = "query",
+        serialize = "read",
+        serialize = "find",
+        serialize = "fetch",
+        serialize = "traceql",
+        serialize = "extract",
+        serialize = "export",
+        serialize = "whoami"
+    )]
+    Looks,
+    #[strum(
+        serialize = "save",
+        serialize = "create",
+        serialize = "update",
+        serialize = "delete",
+        serialize = "send",
+        serialize = "merge",
+        serialize = "mark",
+        serialize = "post",
+        serialize = "share",
+        serialize = "unshare",
+        serialize = "upload",
+        serialize = "publish",
+        serialize = "submit",
+        serialize = "resolve"
+    )]
+    Changes,
 }
 
 #[derive(strum::EnumString, Clone, Copy, Debug)]
@@ -345,7 +402,17 @@ impl Activity {
             Some(Tool::Waited) => vec![Activity::Wait],
             Some(Tool::Directed) => vec![Activity::Coordinate],
             Some(Tool::Shell) => Activity::shell(tool.target()),
-            None => vec![Activity::Unclassified(Unknown::Tool(name.clone()))],
+            None => vec![Activity::served(name)],
+        }
+    }
+
+    fn served(name: &ToolName) -> Activity {
+        let served = Served::read(name.inner());
+        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).ignoring(Ignored::Unclassed));
+        match verb {
+            Some(ServedVerb::Looks) => Activity::Read,
+            Some(ServedVerb::Changes) => Activity::Coordinate,
+            None => Activity::Unclassified(Unknown::Tool(name.clone())),
         }
     }
 
@@ -354,7 +421,7 @@ impl Activity {
         match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Plain::read(target).ignoring(Ignored::Unclassed)?.ended().clone();
+                let ended = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?.ended().clone();
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -365,12 +432,13 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let plain = command.and_then(|said| Plain::read(said.read()).ignoring(Ignored::Unclassed));
-        let ran: Option<BTreeSet<Activity>> = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect());
+        let said = command.map_or("", Body::read);
+        let plain = Plain::read(said, Reach::Compound);
+        let ran = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect::<BTreeSet<_>>());
         match ran {
-            None => vec![Activity::Unclassified(Unknown::Unread)],
-            Some(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
-            Some(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
+            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.span().to_owned())))],
+            Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
+            Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }
     }
 
