@@ -132,3 +132,10 @@ ended noskip
 Lead stopping it [9 in s1 after Some("8") at 2026-01-01T00:00:09Z]
 9 after 8
 9 after 8
+fed at 2026-01-01T00:00:10Z [f1 after 9]: Stop hook feedback:
+Earlier owner words bearing on this
+fed at 2026-01-01T00:00:11Z [f2 after f1]: Stop hook feedback:
+blocked
+f3 after f2
+f4 after f3
+f5 after f4

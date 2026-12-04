@@ -30,6 +30,10 @@ impl Transcript {
         let edge = |skipped: &Skipped| skipped.parent().map(|above| format!("{} after {above}", skipped.uuid()));
         match line {
             Line::Said(record) => vec![Transcript::said(&record)],
+            Line::Fed(fed) => {
+                let placed = edge(fed.placed()).map_or_else(String::new, |after| format!(" [{after}]"));
+                vec![format!("fed at {}{placed}: {}", fed.at(), fed.text())]
+            }
             Line::Ended(task) => vec![format!("ended {task}")],
             Line::Skipped(skipped) => edge(&skipped).into_iter().collect(),
             Line::Unrecognised(unrecognised) => {
@@ -56,7 +60,7 @@ impl Transcript {
         read.into_iter()
             .filter_map(|line| match line {
                 Line::Said(record) => Some(record.uuid().to_string()),
-                Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
+                Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
             })
             .collect()
     }

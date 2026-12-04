@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44"
+search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
 cases = 1
 gold = 2
 kept = 1
@@ -3948,18 +3948,19 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record\n"
+Err("kept recall is 324 per mille, under the floor of 510") ExitCode(unix_exit_status(1)) "kept recall is 324 per mille, under the floor of 510\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record\n"
+Err("kept recall is 500 per mille, under the floor of 510") ExitCode(unix_exit_status(1)) "kept recall is 500 per mille, under the floor of 510\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 31a8ca1c21bf2cc76dec3a988c5ff789b23d9a204b6427c48a6d35330cad0841, but the search now digests to 170342ab7aca2985236bf0cd2b37d60cc39e9bae06c005a01c1771d4659d7a44; run design recall on the held-out slice and commit its record\n"
+kept recall 1000 per mille, at or over the floor of 510
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
