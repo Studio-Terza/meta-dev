@@ -7,7 +7,7 @@ use super::reading::Reading;
 use super::spelled::{Argued, Branching, Flag, Gitting, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling};
 use super::{
     Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
-    Ran, Simple, Target, Unreadable, Word,
+    Ran, Reach, Simple, Target, Unreadable, Word,
 };
 use crate::{Prefixed, Whole};
 
@@ -67,6 +67,7 @@ impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
 struct Scope<'walk> {
     depth: Depth,
     assigned: &'walk [Assigned],
+    reach: Reach,
 }
 
 #[derive(Debug, Default)]
@@ -103,18 +104,17 @@ struct Exec<'words> {
 }
 
 impl Plain {
-    pub fn read(command: &str) -> Result<Plain, Unreadable> {
-        let scope = Scope { depth: Depth::Top, assigned: &[] };
-        Plain::scanned(command, scope)
+    pub fn read(command: &str, reach: Reach) -> Result<Plain, Unreadable> {
+        Plain::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach })
     }
 
     fn scanned(command: &str, scope: Scope<'_>) -> Result<Plain, Unreadable> {
-        Plain::walked(&Reading::simples(command)?, scope)
+        Plain::walked(&Reading::simples(command, scope.reach)?, scope)
     }
 
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
-        let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope.depth))?;
+        let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope))?;
         Ok(Plain {
             unruled: walked.unruled,
             interpreted: walked.interpreted,
@@ -130,11 +130,12 @@ impl Plain {
 }
 
 impl Ran {
-    fn of(words: &[&Word]) -> Option<Ran> {
+    fn of(words: &[&Word], assigned: &[Assigned]) -> Option<Ran> {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
         let (head, rest) = run.split_first()?;
-        let program = Pathed::base(&head.text).unwrap_or(&head.text).to_owned();
+        let named = Target::of(head, assigned).resolved(|_unassigned| None).unwrap_or_else(|| head.text.clone());
+        let program = Pathed::base(&named).unwrap_or(&named).to_owned();
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
         let spoken = Found::unflagged::<Speaking>(&arguments)
             .iter()
@@ -167,11 +168,11 @@ impl Part {
 }
 
 impl Walk {
-    fn stepped(self, simple: &Simple, depth: Depth) -> Result<Walk, Unreadable> {
+    fn stepped(self, simple: &Simple, outer: Scope<'_>) -> Result<Walk, Unreadable> {
         let words: Vec<&Word> = simple.words.iter().collect();
-        let scope = Scope { depth, assigned: &self.assigned };
+        let scope = Scope { assigned: &self.assigned, ..outer };
         let found = Found::command(&words, scope)?;
-        let nested = Scope { depth: Depth::Nested, assigned: &self.assigned };
+        let nested = Scope { depth: Depth::Nested, ..scope };
         let scripts =
             simple.scripts.iter().map(|script| Plain::walked(script, nested)).collect::<Result<Vec<_>, _>>()?;
         let here = &self.directory;
@@ -192,7 +193,7 @@ impl Walk {
         let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
-        let ran = Ran::of(&Found::unassigned(&words));
+        let ran = Ran::of(&Found::unassigned(&words), &self.assigned);
         let inner_ran = scripts.iter().flat_map(|plain| plain.ran.iter().cloned());
         Ok(Walk {
             directory: next,

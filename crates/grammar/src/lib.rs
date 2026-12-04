@@ -12,6 +12,7 @@ pub mod opening;
 pub mod prose;
 pub mod report;
 pub mod repository;
+pub mod served;
 pub mod shell;
 pub mod span;
 pub mod spec_line;

@@ -62,6 +62,12 @@ pub(super) enum Spelling {
     Cd,
 }
 
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Listing {
+    #[strum(serialize = "for", serialize = "select", serialize = "case")]
+    Listed,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SedFlag {
     InPlace,
@@ -145,7 +151,9 @@ pub(super) enum Speaking {
         serialize = "--git-dir",
         serialize = "--work-tree",
         serialize = "-R",
-        serialize = "--repo"
+        serialize = "--repo",
+        serialize = "--workspace",
+        serialize = "--harness"
     )]
     Valued,
     #[strum(disabled)]
@@ -252,6 +260,12 @@ impl Spelling {
             | Spelling::Gh => Some(self),
             Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Cd => None,
         }
+    }
+}
+
+impl Listing {
+    pub(super) fn of(text: &str) -> Option<Listing> {
+        Written::spelled(text)
     }
 }
 
