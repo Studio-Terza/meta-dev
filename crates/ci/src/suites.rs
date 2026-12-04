@@ -60,7 +60,6 @@ struct Running {
 
 #[derive(Next, Debug)]
 enum Gathered {
-    Gathering(Gathering),
     Spawning(Spawning),
     Ended(Ended<Result<Answer, Failure>>),
 }
@@ -72,16 +71,14 @@ impl Suites {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let read = Read(self.limits.asked());
-        Gathering { read, file: self.limits.clone(), suites: self, read_so_far: Vec::new() }.driven(tape)
+        Reading { reads: File::reads(&self.inputs()), suites: self }.driven(tape)
     }
 
-    fn inputs(&self) -> [&File; 3] {
-        [&self.limits, &self.metadata, &self.artifacts]
+    fn inputs(&self) -> [File; 3] {
+        [self.limits.clone(), self.metadata.clone(), self.artifacts.clone()]
     }
 
-    fn running(&self, texts: Vec<Result<Text, Failure>>) -> Result<Running, Failure> {
-        let [limits, metadata, artifacts] = Budgets::texts(texts)?;
+    fn running(&self, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
         let stages = Stage::read_all(&limits)?;
         let manifests = Metadata::read(&metadata)?.manifests();
         let messages = Lines::from(artifacts.read())
@@ -104,24 +101,11 @@ impl Suites {
         Ok(Running { stages, suites, spent: BTreeMap::new(), failed: Vec::new() })
     }
 
-    #[asks(read: Read)]
-    fn gathering(
-        file: File,
-        suites: Suites,
-        read_so_far: Vec<Result<Text, Failure>>,
-        answered: Result<Text, Refusal>,
-    ) -> Gathered {
-        let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
-        let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
-        let following = suites.inputs().get(texts.len()).map(|next| (*next).clone());
-        match following {
-            Some(next) => {
-                Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, suites, read_so_far: texts })
-            }
-            None => match suites.running(texts) {
-                Ok(running) => running.following(),
-                Err(failure) => Gathered::Ended(Ended(Err(failure))),
-            },
+    #[asks(reads: Vec<Read>)]
+    fn reading(suites: &Suites, read: Vec<Result<Text, Refusal>>) -> Gathered {
+        match File::texts(suites.inputs(), read).and_then(|texts| suites.running(texts)) {
+            Ok(running) => running.following(),
+            Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }
     }
 

@@ -7,7 +7,7 @@ use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Next, Played, Read, Refusal, Tape, Written, steps};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Written, steps};
 use newtype::{Deserialize, Display, Newtype, Wrapping};
 
 use crate::failure::Failure;
@@ -57,13 +57,6 @@ struct Frontier {
     next: BTreeSet<Crate>,
 }
 
-#[derive(Next, Debug)]
-enum Gathered {
-    Gathering(Gathering),
-    Appending(Appending),
-    Ended(Ended<Result<Answer, Failure>>),
-}
-
 #[steps]
 impl Cone {
     const CRATES: &'static str = "crates";
@@ -73,8 +66,11 @@ impl Cone {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let read = Read(self.metadata.asked());
-        Gathering { read, file: self.metadata.clone(), cone: self, metadata: None }.driven(tape)
+        Reading { reads: File::reads(&self.inputs()), cone: self }.driven(tape)
+    }
+
+    fn inputs(&self) -> [File; 2] {
+        [self.metadata.clone(), self.changed.clone()]
     }
 
     fn reached(metadata: &Text, numstat: &Text) -> Result<Reached, Failure> {
@@ -143,28 +139,20 @@ impl Cone {
         Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
     }
 
-    #[asks(read: Read)]
-    fn gathering(file: File, cone: Cone, metadata: Option<Text>, answered: Result<Text, Refusal>) -> Gathered {
-        match (answered, metadata) {
-            (Err(said), _) => Gathered::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
-            (Ok(text), None) => {
-                let read = Read(cone.changed.asked());
-                Gathered::Gathering(Gathering { read, file: cone.changed.clone(), cone, metadata: Some(text) })
+    #[asks(reads: Vec<Read>)]
+    fn reading(cone: Cone, read: Vec<Result<Text, Refusal>>) -> Step<Appending, Result<Answer, Failure>> {
+        let planned = File::texts(cone.inputs(), read).and_then(|[described, numstat]: [Text; 2]| {
+            let reached = Cone::reached(&described, &numstat)?;
+            let output = Cone::outputs(&reached)?;
+            let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation());
+            Ok((output, answer))
+        });
+        match planned {
+            Ok((output, answer)) => {
+                let append = Append(cone.output.asked(), output);
+                Step::Next(Appending { append, cone, answer })
             }
-            (Ok(numstat), Some(described)) => {
-                let planned = Cone::reached(&described, &numstat).and_then(|reached| {
-                    let output = Cone::outputs(&reached)?;
-                    let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation());
-                    Ok((output, answer))
-                });
-                match planned {
-                    Ok((output, answer)) => {
-                        let append = Append(cone.output.asked(), output);
-                        Gathered::Appending(Appending { append, cone, answer })
-                    }
-                    Err(failure) => Gathered::Ended(Ended(Err(failure))),
-                }
-            }
+            Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
 

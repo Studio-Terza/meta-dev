@@ -11,7 +11,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Next, Played, Read, Refusal, Step, Tape, Write, Written, steps};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written, steps};
 use newtype::{Newtype, Serialize, Wrapping};
 use pipeline::Measure;
 
@@ -24,13 +24,6 @@ struct Selection {
     names: Text,
     output: Text,
     answer: Answer,
-}
-
-#[derive(Next, Debug)]
-enum Gathered {
-    Gathering(Gathering),
-    Writing(Writing),
-    Ended(Ended<Result<Answer, Failure>>),
 }
 
 #[derive(Clone, Debug)]
@@ -122,22 +115,18 @@ impl Plan {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let read = Read(self.workspace.asked());
-        Gathering { read, file: self.workspace.clone(), plan: self, read_so_far: Vec::new() }.driven(tape)
+        Reading { reads: File::reads(&self.inputs()), plan: self }.driven(tape)
     }
 
-    fn inputs(&self) -> [&File; 4] {
-        [&self.workspace, &self.diff, &self.changed, &self.reach]
+    fn inputs(&self) -> [File; 4] {
+        [self.workspace.clone(), self.diff.clone(), self.changed.clone(), self.reach.clone()]
     }
 
-    fn selection(texts: Vec<Result<Text, Failure>>) -> Result<Selection, Failure> {
-        let [listed, diff, numstat, reach] =
-            <[Result<Text, Failure>; 4]>::try_from(texts).map_err(|_unread| Failure::Usage)?;
-        let workspace = Listed::all(&listed?)?;
-        let in_diff: BTreeSet<Mutant> = Listed::all(&diff?)?.into_iter().map(|mutant| mutant.name).collect();
-        let reached = reach?;
+    fn selection([listed, diff, numstat, reached]: [Text; 4]) -> Result<Selection, Failure> {
+        let workspace = Listed::all(&listed)?;
+        let in_diff: BTreeSet<Mutant> = Listed::all(&diff)?.into_iter().map(|mutant| mutant.name).collect();
         let killers = Killers::from(&Json::first::<Reach>(reached.read()).unwrap_or_else(|| Ok(Reach::default()))?);
-        let changed = Changed::read(&numstat?, &killers)?;
+        let changed = Changed::read(&numstat, &killers)?;
         let count = Tally(workspace.len());
         let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
         let Partition { selected, unselected } =
@@ -151,28 +140,15 @@ impl Plan {
         Ok(Selection { names, output, answer })
     }
 
-    #[asks(read: Read)]
-    fn gathering(
-        file: File,
-        plan: Plan,
-        read_so_far: Vec<Result<Text, Failure>>,
-        answered: Result<Text, Refusal>,
-    ) -> Gathered {
-        let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
-        let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
-        let following = plan.inputs().get(texts.len()).map(|next| (*next).clone());
-        match following {
-            Some(next) => {
-                Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, plan, read_so_far: texts })
+    #[asks(reads: Vec<Read>)]
+    fn reading(plan: Plan, read: Vec<Result<Text, Refusal>>) -> Step<Writing, Result<Answer, Failure>> {
+        match File::texts(plan.inputs(), read).and_then(Plan::selection) {
+            Ok(Selection { names, output, answer }) => {
+                let write = Write(plan.unselected.asked(), names);
+                let append = Append(plan.output.asked(), output);
+                Step::Next(Writing { write, append, plan, answer })
             }
-            None => match Plan::selection(texts) {
-                Ok(Selection { names, output, answer }) => {
-                    let write = Write(plan.unselected.asked(), names);
-                    let append = Append(plan.output.asked(), output);
-                    Gathered::Writing(Writing { write, append, plan, answer })
-                }
-                Err(failure) => Gathered::Ended(Ended(Err(failure))),
-            },
+            Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
 

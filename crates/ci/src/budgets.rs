@@ -7,7 +7,7 @@ use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, steps};
 use pipeline::Verdict;
 
 use crate::cone::{Crate, Metadata};
@@ -36,12 +36,6 @@ pub(crate) enum Measured {
     Test,
 }
 
-#[derive(Next, Debug)]
-enum Gathered {
-    Gathering(Gathering),
-    Ended(Ended<Result<Answer, Failure>>),
-}
-
 #[steps]
 impl Budgets {
     const OPENING: &'static str = "const UNIT_DATA = [";
@@ -52,12 +46,11 @@ impl Budgets {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let read = Read(self.limits.asked());
-        Gathering { read, file: self.limits.clone(), budgets: self, read_so_far: Vec::new() }.driven(tape)
+        Reading { reads: File::reads(&self.inputs()), budgets: self }.driven(tape)
     }
 
-    fn inputs(&self) -> [&File; 3] {
-        [&self.limits, &self.metadata, &self.timings]
+    fn inputs(&self) -> [File; 3] {
+        [self.limits.clone(), self.metadata.clone(), self.timings.clone()]
     }
 
     fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
@@ -70,8 +63,7 @@ impl Budgets {
         Json::read(&format!("[{}]", data.join("\n"))).map_err(Failure::Timings)
     }
 
-    fn judged(texts: Vec<Result<Text, Failure>>) -> Result<Answer, Failure> {
-        let [limits, metadata, timings] = Budgets::texts(texts)?;
+    fn judged([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
         let stages = Stage::read_all(&limits)?;
         let members = Metadata::read(&metadata)?.members();
         let timed = Budgets::units(&timings)?
@@ -114,27 +106,9 @@ impl Budgets {
         Ok(shown.fold(Answer::new(code), Answer::showing))
     }
 
-    pub(crate) fn texts(texts: Vec<Result<Text, Failure>>) -> Result<[Text; 3], Failure> {
-        let [first, second, third] = <[Result<Text, Failure>; 3]>::try_from(texts).map_err(|_unread| Failure::Usage)?;
-        Ok([first?, second?, third?])
-    }
-
-    #[asks(read: Read)]
-    fn gathering(
-        file: File,
-        budgets: Budgets,
-        read_so_far: Vec<Result<Text, Failure>>,
-        answered: Result<Text, Refusal>,
-    ) -> Gathered {
-        let text = answered.map_err(|said| Failure::Unreadable { path: file, said });
-        let texts: Vec<Result<Text, Failure>> = read_so_far.into_iter().chain([text]).collect();
-        let following = budgets.inputs().get(texts.len()).map(|next| (*next).clone());
-        match following {
-            Some(next) => {
-                Gathered::Gathering(Gathering { read: Read(next.asked()), file: next, budgets, read_so_far: texts })
-            }
-            None => Gathered::Ended(Ended(Budgets::judged(texts))),
-        }
+    #[asks(reads: Vec<Read>)]
+    fn reading(budgets: &Budgets, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {
+        Ended(File::texts(budgets.inputs(), read).and_then(Budgets::judged))
     }
 }
 
