@@ -4583,6 +4583,7 @@ checkout = "/h/repo"
       ['m17', 'x', '2026-12-03T11:07:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x8', 'owner', 1000],
       ['m18', 'x', '2026-12-03T11:08:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x9', 'owner', 1000],
       ['m20', 'z', '2026-12-03T09:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-late', 'z1', 'owner', 1000],
+      ['m21', 'z', '2026-12-03T10:40:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-ledger', 'z2', 'owner', 1000],
     ] },
     { Rows = [
       ['m1', 'Bash', 'cargo test --workspace | tail -3'],
@@ -4604,6 +4605,7 @@ checkout = "/h/repo"
       ['/h/work', '2026-12-03T09:10:00.000Z', 'git worktree add -q /h/wt-old -b ledger/old origin/main'],
       ['/h/work', '2026-12-03T09:20:00.000Z', 'cd /h/wt-new && git switch -c ledger/new'],
       ['/h/work', '2026-12-03T09:30:00.000Z', 'git worktree add /h/wt-late -b ledger/late'],
+      ['/h/work', '2026-12-03T10:30:00.000Z', 'git -C /h/wt-ledger switch -c ledger/after'],
     ] },
     { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open']] },
     { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9]] },
