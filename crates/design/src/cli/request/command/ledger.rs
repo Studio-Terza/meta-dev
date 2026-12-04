@@ -1,0 +1,213 @@
+mod activity;
+mod turns;
+mod value;
+
+use design_messages::{
+    Branching, Branchings, CallSpent, Day, DayCalls, DayTools, DetailId, Headed, ProjectName, PullDetail, PullDetails,
+    PullId, PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
+};
+use dispatch_ports::Unanswered;
+use file_ports::Text;
+use gh_ports::{Listed, PullList, PullState};
+use grammar::Grammar;
+use grammar::spec_line::SpecLine;
+use json_ports::JsonFailure;
+use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, steps};
+use newtype::Wrapping;
+use store_ports::Written;
+
+use super::super::persistence::Persistence;
+use super::super::{Ground, Kept, Local, Place, Transcripts};
+use super::ingest::{Ingest, Listing, Survey, Tally};
+use crate::Outcome;
+use crate::cli::failure::Failure;
+use crate::cli::request::bars::Barred;
+use crate::cli::request::cited::Detail;
+use crate::cli::request::ignored::Ignored;
+use crate::cli::uttered::Uttered;
+use invariants::Ignoring;
+use turns::Ledger;
+use value::Worktrees;
+
+#[derive(Debug, Edge)]
+#[edge(on = Result<Tally, Failure>, to = Tallied, by = Spending::tallied)]
+pub struct Spending {
+    day: Option<Day>,
+    specs: Option<Place>,
+    checkout: Option<Place>,
+}
+
+#[derive(Debug)]
+pub struct Spent {
+    calls: Vec<CallSpent>,
+    tools: Vec<ToolSpent>,
+    worktrees: Worktrees,
+}
+
+#[derive(Next, Debug)]
+pub enum Surveyed {
+    Listing(Listing<Spending>),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Tallied {
+    Pulling(Pulling),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Recorded {
+    Querying(Querying),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Queried {
+    Valuing(Valuing),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[steps]
+impl Spending {
+    pub fn begun(ground: &Ground<'_>, day: Option<Day>) -> Surveying {
+        Surveying {
+            local: Read(ground.kept(Kept::Local).file()),
+            projects: ground.listing(Transcripts::Every),
+            workspace: ground.listing(Transcripts::Workspace),
+            home: ground.resolved(&super::super::Given::default()),
+            day,
+        }
+    }
+
+    #[asks(local: Read, projects: List)]
+    pub fn surveying(
+        workspace: List,
+        home: &Place,
+        day: Option<Day>,
+        local: Result<Text, Refusal>,
+        listed: Result<Vec<File>, Refusal>,
+    ) -> Surveyed {
+        let List(own) = workspace;
+        let Local { specs, checkout, .. } = Local::heard(local);
+        let at = |given: Option<super::super::Given>| given.map(|folder| home.joined(&folder));
+        let spending = Spending { day, specs: at(specs), checkout: at(checkout) };
+        match listed {
+            Ok(projects) => {
+                let surveys = projects
+                    .into_iter()
+                    .map(|project| {
+                        let reach = if project == own { Reach::Workspace } else { Reach::Foreign };
+                        Survey::new(List(project), reach)
+                    })
+                    .collect();
+                Surveyed::Listing(Ingest::over(surveys, Persistence::File, spending))
+            }
+            Err(refused) => Surveyed::Ended(Ended(Err(Failure::Refused(refused)))),
+        }
+    }
+
+    fn tallied(self, tally: Result<Tally, Failure>) -> Tallied {
+        let Spending { day, specs, checkout } = self;
+        match tally {
+            Ok(_tally) => Tallied::Pulling(Pulling {
+                listed: checkout.map(|directory| PullList { directory: directory.into_inner() }),
+                day,
+                specs,
+            }),
+            Err(failure) => Tallied::Ended(Ended(Err(failure))),
+        }
+    }
+
+    #[asks(listed: Option<PullList>)]
+    pub fn pulling(
+        day: Option<Day>,
+        specs: Option<Place>,
+        listed: Option<Result<Vec<Listed>, Unanswered<JsonFailure>>>,
+    ) -> Recording {
+        let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
+        let rows = pulls.iter().map(Spending::row).collect();
+        let details = pulls.iter().flat_map(Spending::cited).collect();
+        let worked: Vec<Commit> =
+            (!pulls.is_empty()).then(|| Commit::of(Worked::new(rows, details))).into_iter().collect();
+        Recording { commits: worked, day, specs }
+    }
+
+    #[asks(commits: Vec<Commit>)]
+    pub fn recording(day: Option<Day>, specs: Option<Place>, committed: Vec<Result<Written, Refusal>>) -> Recorded {
+        match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
+            Ok(_written) => Recorded::Querying(Querying {
+                calls: Fetch(DayCalls::from(day.clone())),
+                tools: Fetch(DayTools::from(day)),
+                branchings: Fetch(Branchings),
+                pulls: Fetch(Pulls),
+                details: Fetch(PullDetails),
+                specs,
+            }),
+            Err(refused) => Recorded::Ended(Ended(Err(Failure::Refused(refused)))),
+        }
+    }
+
+    #[asks(
+        calls: Fetch<DayCalls>,
+        tools: Fetch<DayTools>,
+        branchings: Fetch<Branchings>,
+        pulls: Fetch<Pulls>,
+        details: Fetch<PullDetails>
+    )]
+    pub fn querying(
+        specs: Option<Place>,
+        calls: Result<Vec<CallSpent>, Refusal>,
+        tools: Result<Vec<ToolSpent>, Refusal>,
+        branchings: Result<Vec<Branching>, Refusal>,
+        pulls: Result<Vec<PullRow>, Refusal>,
+        details: Result<Vec<PullDetail>, Refusal>,
+    ) -> Queried {
+        let fetched = calls.and_then(|called| {
+            let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
+            Ok(Spent { calls: called, tools: tools?, worktrees })
+        });
+        match fetched {
+            Ok(spent) => {
+                let files = specs.map_or_default(|at| {
+                    spent.worktrees.projects().iter().map(|file| Read(at.joined(file).file())).collect()
+                });
+                Queried::Valuing(Valuing { files, spent })
+            }
+            Err(refused) => Queried::Ended(Ended(Err(Failure::Refused(refused)))),
+        }
+    }
+
+    #[asks(files: Vec<Read>)]
+    pub fn valuing(spent: Spent, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
+        let Spent { calls, tools, worktrees } = spent;
+        let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read));
+        Ended(Ok(Uttered::new(ledger.shown(), Ok(Outcome::Ledgered))))
+    }
+
+    fn row(listed: &Listed) -> PullRow {
+        let standing = match listed.state() {
+            PullState::Open => Standing::Open,
+            PullState::Merged => Standing::Merged,
+            PullState::Closed => Standing::Closed,
+        };
+        PullRow::new(Spending::numbered(listed), Headed::new(listed.headed().as_ref().to_owned()), standing)
+    }
+
+    fn cited(listed: &Listed) -> Vec<PullDetail> {
+        let summary = listed.summary();
+        let line = summary.as_deref().and_then(SpecLine::read);
+        let details: Vec<Detail> = line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect());
+        details
+            .iter()
+            .map(|detail| {
+                let number = DetailId::new(i64::from(detail.number().into_inner().get()));
+                PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)
+            })
+            .collect()
+    }
+
+    fn numbered(listed: &Listed) -> PullId {
+        PullId::new(i64::from(listed.number().into_inner().get()))
+    }
+}

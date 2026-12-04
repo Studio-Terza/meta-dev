@@ -137,6 +137,37 @@ pub(super) enum Gitting {
     Flag,
 }
 
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Speaking {
+    #[strum(
+        serialize = "-C",
+        serialize = "-c",
+        serialize = "--git-dir",
+        serialize = "--work-tree",
+        serialize = "-R",
+        serialize = "--repo"
+    )]
+    Valued,
+    #[strum(disabled)]
+    Flag,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Branching {
+    #[strum(serialize = "worktree")]
+    Worktree,
+    #[strum(serialize = "add")]
+    Add,
+    #[strum(serialize = "switch", serialize = "checkout")]
+    Switch,
+    #[strum(serialize = "-b", serialize = "-B", serialize = "-c", serialize = "-C")]
+    Named,
+    #[strum(serialize = "--reason")]
+    Valued,
+    #[strum(disabled)]
+    Flag,
+}
+
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Assigned {
     #[regex(r"[A-Za-z_][A-Za-z0-9_]*\+?=[^\x00]*", allow_greedy = true)]
@@ -144,7 +175,7 @@ enum Assigned {
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Pathed<'text> {
+pub(super) enum Pathed<'text> {
     #[regex(r"[^/\x00]*/")]
     Directory,
     #[regex(r"[^/\x00]+", |lexer| lexer.slice())]
@@ -189,7 +220,7 @@ impl Written {
 }
 
 impl<'text> Pathed<'text> {
-    fn base(text: &'text str) -> Option<&'text str> {
+    pub(super) fn base(text: &'text str) -> Option<&'text str> {
         let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
         match pieces.as_slice() {
             [Pathed::Directory, .., Pathed::Base(base)] => Some(base),
@@ -263,5 +294,62 @@ impl Gitting {
     pub(super) fn of(text: &str) -> Option<Gitting> {
         let spelled = Written::spelled(text);
         spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Gitting::Flag))
+    }
+}
+
+impl Branching {
+    pub(super) fn of(text: &str) -> Option<Branching> {
+        let spelled = Written::spelled(text);
+        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Branching::Flag))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Skip {
+    Valued,
+    Flag,
+}
+
+pub(super) trait Skipping {
+    fn skip(text: &str) -> Option<Skip>;
+}
+
+impl Skipping for Merging {
+    fn skip(text: &str) -> Option<Skip> {
+        match Merging::of(text) {
+            Some(Merging::Valued) => Some(Skip::Valued),
+            Some(Merging::Flag) => Some(Skip::Flag),
+            Some(Merging::Pr | Merging::Merge) | None => None,
+        }
+    }
+}
+
+impl Skipping for Argued {
+    fn skip(text: &str) -> Option<Skip> {
+        match Argued::of(text)? {
+            Argued::Valued => Some(Skip::Valued),
+            Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete => Some(Skip::Flag),
+            Argued::Terminator | Argued::Clean => None,
+        }
+    }
+}
+
+impl Skipping for Speaking {
+    fn skip(text: &str) -> Option<Skip> {
+        let spelled = Written::spelled(text);
+        match spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Speaking::Flag))? {
+            Speaking::Valued => Some(Skip::Valued),
+            Speaking::Flag => Some(Skip::Flag),
+        }
+    }
+}
+
+impl Skipping for Branching {
+    fn skip(text: &str) -> Option<Skip> {
+        match Branching::of(text) {
+            Some(Branching::Named | Branching::Valued) => Some(Skip::Valued),
+            Some(Branching::Flag) => Some(Skip::Flag),
+            Some(Branching::Worktree | Branching::Add | Branching::Switch) | None => None,
+        }
     }
 }

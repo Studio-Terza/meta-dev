@@ -1,0 +1,27 @@
+{
+  "query": "\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "pull",
+        "type_info": "Integer"
+      },
+      {
+        "name": "project",
+        "type_info": "Text"
+      },
+      {
+        "name": "detail",
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  }
+}

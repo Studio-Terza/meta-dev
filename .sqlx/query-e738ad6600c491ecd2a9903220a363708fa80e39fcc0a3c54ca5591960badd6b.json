@@ -1,0 +1,27 @@
+{
+  "query": "\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "number",
+        "type_info": "Integer"
+      },
+      {
+        "name": "branch",
+        "type_info": "Text"
+      },
+      {
+        "name": "state",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  }
+}

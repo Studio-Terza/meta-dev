@@ -4534,3 +4534,139 @@ heard = [
 ''' }] },
 ]
 
+[[story]]
+name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals'
+
+[[story.step]]
+words = ['ledger', '--day', '2026-13-01']
+
+[[story.step]]
+words = ['ledger', '--day', '2026-12-03']
+heard = [
+  { All = [{ Read = '''
+specs = "/h/specs"
+checkout = "/h/repo"
+''' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl'] }] },
+  { All = [{ Read = '''
+{"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"Merge it."}}
+{"type":"assistant","uuid":"a1","parentUuid":"o1","sessionId":"s","timestamp":"2026-12-03T10:00:04.000Z","cwd":"/h/wt-ledger","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":3,"cache_creation_input_tokens":200,"cache_read_input_tokens":1000,"output_tokens":50},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cargo test --workspace"}}]}}
+''' }, { Read = '''
+{"type":"user","uuid":"h1","parentUuid":null,"sessionId":"h","timestamp":"2026-12-03T10:01:00.000Z","message":{"role":"user","content":"Pick the quotes."}}
+{"type":"assistant","uuid":"h2","parentUuid":"h1","sessionId":"h","timestamp":"2026-12-03T10:01:02.000Z","message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":10,"output_tokens":5},"content":[{"type":"text","text":"[]"}]}}
+''' }] },
+  { All = [{ Committed = 6 }, { Committed = 4 }] },
+  { Succeeded = '''[
+{"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
+{"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
+{"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"},
+{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"}
+]''' },
+  { All = [{ Committed = 8 }] },
+  { All = [
+    { Rows = [
+      ['m2', 'h', '2026-12-03T10:01:02.000Z', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
+      ['m1', 's', '2026-12-03T10:00:04.000Z', 'claude-opus-5-5', 3, 200, 1000, 50, '/h/wt-ledger', 'o1', 'owner', 4000],
+      ['m4', 's', '2026-12-03T10:00:06.000Z', 'claude-opus-5-5', 1, 0, 0, 30, '/h/work', 'o1', 'owner', 6000],
+      ['m3', 's', '2026-12-03T10:00:09.000Z', 'claude-opus-5-5', 1, 0, 1200, 900, '/h/work', 'o1', 'owner', 9000],
+      ['m7', 's', '2026-12-03T10:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/wt-ledger', 'o2', 'notification', 1000],
+      ['m13', 's', '2026-12-03T10:06:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o3', 'notification', 1000],
+      ['m14', 's', '2026-12-03T10:07:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o4', 'restarted', 1000],
+      ['m19', 's', '2026-12-03T10:08:00.000Z', 'claude-opus-5-5', 1, 0, 0, 20, '/h/work', 'o5', 'peer', 1000],
+      ['m8', 'x', '2026-12-03T11:00:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x1', 'owner', 1000],
+      ['m9', 'x', '2026-12-03T11:01:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x2', 'owner', 1000],
+      ['m10', 'x', '2026-12-03T11:02:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x3', 'owner', 1000],
+      ['m11', 'x', '2026-12-03T11:03:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x4', 'owner', 1000],
+      ['m12', 'x', '2026-12-03T11:04:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x5', 'owner', 1000],
+      ['m15', 'x', '2026-12-03T11:05:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x6', 'owner', 1000],
+      ['m16', 'x', '2026-12-03T11:06:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x7', 'owner', 1000],
+      ['m17', 'x', '2026-12-03T11:07:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x8', 'owner', 1000],
+      ['m18', 'x', '2026-12-03T11:08:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x9', 'owner', 1000],
+      ['m20', 'z', '2026-12-03T09:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-late', 'z1', 'owner', 1000],
+      ['m21', 'z', '2026-12-03T10:40:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-ledger', 'z2', 'owner', 1000],
+    ] },
+    { Rows = [
+      ['m1', 'Bash', 'cargo test --workspace | tail -3'],
+      ['m3', 'Read', '/h/wt-old/src/a.rs'],
+      ['m7', 'Edit', '/h/wt-ledger/src/b.rs'],
+      ['m13', 'Bash', 'cd /h/wt-new && git status --short'],
+      ['m8', 'Bash', 'design lint .'],
+      ['m9', 'Bash', 'design reconcile'],
+      ['m10', 'Bash', 'gh api repos/o/r/pulls'],
+      ['m11', 'Bash', 'git -C /h/work ls-tree HEAD | head'],
+      ['m12', 'Bash', 'git push -u origin ledger'],
+      ['m15', 'Bash', 'for f in a; do cat $f; done'],
+      ['m16', 'Bash', 'frob x'],
+      ['m17', 'mcp__far__get', 'x'],
+      ['m18', 'Bash', 'gh run watch 7 --interval 300'],
+    ] },
+    { Rows = [
+      ['/h/work', '2026-12-03T09:00:00.000Z', 'git worktree add ../wt-ledger -b ledger/two'],
+      ['/h/work', '2026-12-03T09:10:00.000Z', 'git worktree add -q /h/wt-old -b ledger/old origin/main'],
+      ['/h/work', '2026-12-03T09:20:00.000Z', 'cd /h/wt-new && git switch -c ledger/new'],
+      ['/h/work', '2026-12-03T09:30:00.000Z', 'git worktree add /h/wt-late -b ledger/late'],
+      ['/h/work', '2026-12-03T10:30:00.000Z', 'git -C /h/wt-ledger switch -c ledger/after'],
+    ] },
+    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open']] },
+    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9]] },
+  ] },
+  { All = [{ Read = '''
+project = "ledger"
+about = "Ledger"
+
+[[detail]]
+id = 2
+title = "Turn ledger"
+status = "done"
+feature = { tier = "core", text = "Count turns." }
+''' }] },
+]
+
+[[story]]
+name = 'the ledger without a day reads every recorded day, and ingests a project of more transcripts than one chunk holds'
+
+[[story.step]]
+words = ['ledger']
+heard = [
+  { All = [{ Read = '' }, { Listed = ['/h/.claude/projects/-h-work'] }] },
+  { All = [{ Rows = [] }, { Listed = [
+    '/h/.claude/projects/-h-work/01.jsonl', '/h/.claude/projects/-h-work/02.jsonl', '/h/.claude/projects/-h-work/03.jsonl', '/h/.claude/projects/-h-work/04.jsonl', '/h/.claude/projects/-h-work/05.jsonl',
+    '/h/.claude/projects/-h-work/06.jsonl', '/h/.claude/projects/-h-work/07.jsonl', '/h/.claude/projects/-h-work/08.jsonl', '/h/.claude/projects/-h-work/09.jsonl', '/h/.claude/projects/-h-work/10.jsonl',
+    '/h/.claude/projects/-h-work/11.jsonl', '/h/.claude/projects/-h-work/12.jsonl', '/h/.claude/projects/-h-work/13.jsonl', '/h/.claude/projects/-h-work/14.jsonl', '/h/.claude/projects/-h-work/15.jsonl',
+    '/h/.claude/projects/-h-work/16.jsonl', '/h/.claude/projects/-h-work/17.jsonl', '/h/.claude/projects/-h-work/18.jsonl', '/h/.claude/projects/-h-work/19.jsonl', '/h/.claude/projects/-h-work/20.jsonl',
+    '/h/.claude/projects/-h-work/21.jsonl', '/h/.claude/projects/-h-work/22.jsonl', '/h/.claude/projects/-h-work/23.jsonl', '/h/.claude/projects/-h-work/24.jsonl', '/h/.claude/projects/-h-work/25.jsonl',
+    '/h/.claude/projects/-h-work/26.jsonl', '/h/.claude/projects/-h-work/27.jsonl', '/h/.claude/projects/-h-work/28.jsonl', '/h/.claude/projects/-h-work/29.jsonl', '/h/.claude/projects/-h-work/30.jsonl',
+    '/h/.claude/projects/-h-work/31.jsonl', '/h/.claude/projects/-h-work/32.jsonl', '/h/.claude/projects/-h-work/33.jsonl', '/h/.claude/projects/-h-work/34.jsonl', '/h/.claude/projects/-h-work/35.jsonl',
+    '/h/.claude/projects/-h-work/36.jsonl', '/h/.claude/projects/-h-work/37.jsonl', '/h/.claude/projects/-h-work/38.jsonl', '/h/.claude/projects/-h-work/39.jsonl', '/h/.claude/projects/-h-work/40.jsonl',
+    '/h/.claude/projects/-h-work/41.jsonl', '/h/.claude/projects/-h-work/42.jsonl', '/h/.claude/projects/-h-work/43.jsonl', '/h/.claude/projects/-h-work/44.jsonl', '/h/.claude/projects/-h-work/45.jsonl',
+    '/h/.claude/projects/-h-work/46.jsonl', '/h/.claude/projects/-h-work/47.jsonl', '/h/.claude/projects/-h-work/48.jsonl', '/h/.claude/projects/-h-work/49.jsonl', '/h/.claude/projects/-h-work/50.jsonl',
+    '/h/.claude/projects/-h-work/51.jsonl', '/h/.claude/projects/-h-work/52.jsonl', '/h/.claude/projects/-h-work/53.jsonl', '/h/.claude/projects/-h-work/54.jsonl', '/h/.claude/projects/-h-work/55.jsonl',
+    '/h/.claude/projects/-h-work/56.jsonl', '/h/.claude/projects/-h-work/57.jsonl', '/h/.claude/projects/-h-work/58.jsonl', '/h/.claude/projects/-h-work/59.jsonl', '/h/.claude/projects/-h-work/60.jsonl',
+    '/h/.claude/projects/-h-work/61.jsonl', '/h/.claude/projects/-h-work/62.jsonl', '/h/.claude/projects/-h-work/63.jsonl', '/h/.claude/projects/-h-work/64.jsonl', '/h/.claude/projects/-h-work/65.jsonl',
+  ] }] },
+  { All = [
+    { Read = '''
+{"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"early","timestamp":"2026-11-29T09:00:00.000Z","message":{"role":"user","content":"Start."}}
+''' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+    { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' }, { Read = '' },
+  ] },
+  { All = [{ Committed = 1 }] },
+  { All = [{ Read = '''
+{"type":"user","uuid":"o9","parentUuid":"p0","sessionId":"late","timestamp":"2026-11-30T09:00:00.000Z","message":{"role":"user","content":"Go on."}}
+''' }] },
+  { All = [{ Committed = 1 }] },
+  { All = [
+    { Rows = [['m1', 'late', '2026-11-30T09:00:01.000Z', 'claude-opus-5-5', 1, 0, 0, 2, '/h/work', 'o9', 'owner', 1000]] },
+    { Rows = [] },
+    { Rows = [] },
+    { Rows = [] },
+    { Rows = [] },
+  ] },
+]
+

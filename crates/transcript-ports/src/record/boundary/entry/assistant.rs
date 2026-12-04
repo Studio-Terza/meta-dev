@@ -5,6 +5,7 @@ use super::classified::Classified;
 use super::closing::Closing;
 use super::said::{Block, Hears, Said, Spoken};
 use super::stamp::Stamp;
+use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(Clone, Copy, Debug)]
@@ -17,15 +18,24 @@ struct Synthetic;
 #[serde(from = "bool")]
 struct Delivery(Option<Failed>);
 
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Deserialize)]
 #[serde(from = "String")]
-struct Model(Option<Synthetic>);
+struct Model {
+    name: ModelName,
+    synthetic: Option<Synthetic>,
+}
 
 #[derive(Debug)]
 enum Written {
     Text { text: Body },
     Thinking,
-    ToolUse { stopped: Option<TaskId> },
+    ToolUse { stopped: Option<TaskId>, tool: Option<Tool> },
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Targeted {
+    #[serde(alias = "file_path", alias = "path", alias = "pattern", alias = "url", alias = "query")]
+    command: Option<Body>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -62,7 +72,9 @@ enum Reason {
 
 #[derive(Debug)]
 struct Message {
+    id: Option<MessageId>,
     model: Model,
+    usage: Option<Usage>,
     content: Vec<Block<Written>>,
     reason: Option<Reason>,
 }
@@ -71,6 +83,7 @@ struct Message {
 pub(crate) struct Assistant {
     stamp: Stamp,
     delivery: Delivery,
+    place: Option<WorkingDirectory>,
     message: Message,
 }
 
@@ -85,10 +98,23 @@ struct Answer {
 impl Assistant {
     const DELIVERY: &'static str = "isApiErrorMessage";
     const MESSAGE: &'static str = "message";
+    const PLACE: &'static str = "cwd";
 
     pub fn read(entry: Object<'_>) -> Result<Assistant, JsonFailure> {
         let delivery = entry.present(Self::DELIVERY).map_or_else(|| Ok(Delivery::default()), Object::whole)?;
-        Ok(Assistant { stamp: entry.whole()?, delivery, message: Message::read(entry.required(Self::MESSAGE)?)? })
+        let place = entry.field(Self::PLACE).ignoring(Ignored::Unplaced);
+        let message = Message::read(entry.required(Self::MESSAGE)?)?;
+        Ok(Assistant { stamp: entry.whole()?, delivery, place, message })
+    }
+
+    pub fn step(&self) -> Option<Step> {
+        let Message { id, model, usage, content, .. } = &self.message;
+        let real = model.synthetic.is_none() && self.delivery.0.is_none();
+        let tools = content.iter().filter_map(Block::tool).collect();
+        let called = |(message, spent): (&MessageId, &Usage)| {
+            self.stamp.called(message.clone(), model.name.clone(), *spent, tools, self.place.clone())
+        };
+        id.as_ref().zip(usage.as_ref()).filter(|_spent| real).map(called).map(Step::Called)
     }
 
     pub fn closing(&self) -> Closing {
@@ -100,7 +126,9 @@ impl Assistant {
 }
 
 impl Message {
+    const ID: &'static str = "id";
     const MODEL: &'static str = "model";
+    const USAGE: &'static str = "usage";
     const CONTENT: &'static str = "content";
     const REASON: &'static str = "stop_reason";
 
@@ -108,12 +136,25 @@ impl Message {
         let content: Vec<Block<Written>> =
             message.required(Self::CONTENT)?.each()?.into_iter().map(Block::read).collect::<Result<_, _>>()?;
         let reason = message.field(Self::REASON).ignoring(Ignored::NotKnown).flatten();
-        Ok(Message { model: message.field(Self::MODEL)?, content, reason })
+        let id = message.field(Self::ID).ignoring(Ignored::Unspent);
+        let usage = message.field(Self::USAGE).ignoring(Ignored::Unspent);
+        Ok(Message { id, model: message.field(Self::MODEL)?, usage, content, reason })
     }
 }
 
 impl Written {
     const TEXT: &'static str = "text";
+    const ID: &'static str = "id";
+    const NAME: &'static str = "name";
+    const INPUT: &'static str = "input";
+
+    fn tool(block: Object<'_>) -> Option<Tool> {
+        let id: ToolUseId = block.field(Self::ID).ignoring(Ignored::NotKnown)?;
+        let name: ToolName = block.field(Self::NAME).ignoring(Ignored::NotKnown)?;
+        let target =
+            block.present(Self::INPUT).and_then(|input| input.whole::<Targeted>().ignoring(Ignored::Untargeted));
+        Some(Tool::new(id, name, target.and_then(|targeted| targeted.command)))
+    }
 }
 
 impl Spoken for Written {
@@ -129,9 +170,10 @@ impl Spoken for Written {
         match tag {
             Tag::Text => block.field(Self::TEXT).ignoring(Ignored::NotKnown).map(|text| Written::Text { text }),
             Tag::Thinking => Some(Written::Thinking),
-            Tag::ToolUse => {
-                Some(Written::ToolUse { stopped: block.whole().ignoring(Ignored::Unstopped).and_then(Used::stopped) })
-            }
+            Tag::ToolUse => Some(Written::ToolUse {
+                stopped: block.whole().ignoring(Ignored::Unstopped).and_then(Used::stopped),
+                tool: Written::tool(block),
+            }),
         }
     }
 }
@@ -148,7 +190,14 @@ impl Used {
 impl Block<Written> {
     fn stopped(&self) -> Option<TaskId> {
         match self {
-            Block::Known(Written::ToolUse { stopped }) => stopped.clone(),
+            Block::Known(Written::ToolUse { stopped, .. }) => stopped.clone(),
+            Block::Known(Written::Text { .. } | Written::Thinking) | Block::Unknown(_) => None,
+        }
+    }
+
+    fn tool(&self) -> Option<Tool> {
+        match self {
+            Block::Known(Written::ToolUse { tool, .. }) => tool.clone(),
             Block::Known(Written::Text { .. } | Written::Thinking) | Block::Unknown(_) => None,
         }
     }
@@ -162,7 +211,8 @@ impl From<bool> for Delivery {
 
 impl From<String> for Model {
     fn from(name: String) -> Model {
-        Model((name == Model::SYNTHETIC).then_some(Synthetic))
+        let synthetic = (name == Model::SYNTHETIC).then_some(Synthetic);
+        Model { name: ModelName::new(name), synthetic }
     }
 }
 
@@ -170,7 +220,7 @@ impl Model {
     const SYNTHETIC: &str = "<synthetic>";
 
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
-        match self.0 {
+        match self.synthetic {
             None => stamp.said(Authorship::Lead, text),
             Some(Synthetic) => Line::Skipped(Skipped::from(stamp)),
         }

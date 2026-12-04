@@ -1,3 +1,5 @@
 /target/
 /target.noindex
 .DS_Store
+/.meta/design/
+/.meta/local.toml

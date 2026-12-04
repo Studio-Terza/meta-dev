@@ -32,5 +32,7 @@ invariants::ignored! {
         Unremoved => "closed pull requests or worktrees that cannot be listed remove no worktree; the next reconcile lists them again",
         Unbranched =>"a run on a ref that is not an area/topic branch belongs to no pull request, so reconcile leaves it out",
         Unbarred => "a cited spec file that cannot be read as the typed model holds no bars, so its details judge nothing at merge",
+        Undated => "a --day that is not YYYY-MM-DD is a usage failure, so the ledger prints nothing",
+        Unclassed => "a tool, program or verb the ledger does not name falls to its default activity: an unnamed tool coordinates, an unnamed program reads",
     }
 }

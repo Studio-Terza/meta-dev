@@ -264,6 +264,7 @@ dependencies = [
  "port-core",
  "serde",
  "store-ports",
+ "strum",
  "thiserror",
  "transcript-ports",
 ]

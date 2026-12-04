@@ -19,6 +19,12 @@ enum Variable {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transcripts {
+    Workspace,
+    Every,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kept {
     Store,
     Agents,
@@ -48,8 +54,14 @@ impl Located {
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
 
-    pub fn listing(&self) -> machine::List {
-        machine::List(self.transcripts.file())
+    pub fn listing(&self, transcripts: Transcripts) -> machine::List {
+        match transcripts {
+            Transcripts::Workspace => machine::List(self.transcripts.file()),
+            Transcripts::Every => {
+                let projects = Location::from(Self::CLAUDE).join(Self::PROJECTS);
+                machine::List(self.home.joined(&Given::new(projects)).file())
+            }
+        }
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

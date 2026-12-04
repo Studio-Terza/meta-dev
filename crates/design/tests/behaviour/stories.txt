@@ -1,6 +1,6 @@
 ## ingest reads each session once, a dry run writes nothing, and a grown transcript resumes
 $ ingest --dry-run < 
-{"ends":[{"session":"s","read_to":"494"}],"authorship":[{"counted":"owner","count":1},{"counted":"lead","count":1}],"unrecognised":[{"counted":"brand-new-kind","count":1}],"written":3}
+{"ends":[{"session":"s","read_to":"494"}],"authorship":[{"counted":"owner","count":1},{"counted":"lead","count":1}],"unrecognised":[{"counted":"brand-new-kind","count":1}],"written":4}
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
@@ -12,6 +12,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(494)] }
 $ ingest < 
 {"ends":[],"authorship":[],"unrecognised":[],"written":0}
@@ -26,19 +27,20 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 494
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o2"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Ship it.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o2"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(667)] }
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -358,17 +360,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 {"waited":0}
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -386,6 +388,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -427,6 +430,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -456,6 +460,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -485,6 +490,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -515,6 +521,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -545,6 +552,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -574,6 +582,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -604,6 +613,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -641,6 +651,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO ended (task)\nVALUES\n  (?1)\n"), arguments: [Text("noskip")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO ended (task)\nVALUES\n  (?1)\n"), arguments: [Text("a26ca09f4c3ef4cfd")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("t2"), Text("s"), Text("2026-01-01T00:00:02Z"), Text("notification")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(876)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -704,6 +716,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -741,6 +754,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -782,6 +796,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -865,6 +880,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -970,6 +986,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -1020,6 +1037,11 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a8"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("no")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a9"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("What next?")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a10"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("yes, merge it and then port the hook")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a2"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a4"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a6"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a8"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a10"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(1979)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -1108,6 +1130,8 @@ read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("4c371128-0000-4000-8000-000000000000"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("what clears the queue?\nSome things need a ruling.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("f6484f7e-0000-4000-8000-000000000000"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Defer the merge queue.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("4c371128-0000-4000-8000-000000000000"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("f6484f7e-0000-4000-8000-000000000000"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(664)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -1370,6 +1394,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -1402,6 +1427,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -1434,6 +1460,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -3326,6 +3353,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
@@ -3486,4 +3514,141 @@ $ hook pre-tool-use < {"agent_id":"aquoting-1","cwd":"work/main","hook_event_nam
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the path below is outside your worktree, your scratchpad, your background task outputs and the shared paths your brief names. Work only inside them.\n{\"outside\":{\"path\":\"/w/said\",\"worktree\":\"/w/wt\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/s/subagents/agent-aquoting-1.jsonl
+
+## the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals
+$ ledger --day 2026-13-01 < 
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+$ ledger --day 2026-12-03 < 
+{"turn":{"session":"h","opening":"h1","trigger":"spawned","values":[{"value":"overhead","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
+{"turn":{"session":"s","opening":"o1","trigger":"owner","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50},"wall":4000},{"value":{"own_goal":{"closed_pull":2}},"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":1200,"output":900}},{"activity":"verify","calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50}},{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":30}}],"models":["claude-opus-5-5"],"calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":980},"wall":9000,"place":"/h/work"}}
+{"turn":{"session":"s","opening":"o2","trigger":"notification","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000}],"activities":[{"activity":"write","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000,"place":"/h/wt-ledger"}}
+{"turn":{"session":"s","opening":"o3","trigger":"notification","values":[{"value":{"unpulled":"ledger/new"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"s","opening":"o4","trigger":"restarted","values":[{"value":{"own_goal":"restart"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"s","opening":"o5","trigger":"peer","values":[{"value":{"unclassified":"unbranched"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x1","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"verify","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x2","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"coordinate","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x3","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x4","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x5","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"coordinate","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x6","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":{"unclassified":"unread"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x7","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":{"unclassified":{"program":"frob"}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x8","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":{"unclassified":{"tool":"mcp__far__get"}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"x","opening":"x9","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000}],"activities":[{"activity":"wait","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"models":["claude-sonnet-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10},"wall":1000,"place":"/h/work"}}
+{"turn":{"session":"z","opening":"z1","trigger":"owner","values":[{"value":{"feature":{"pull":4,"details":[{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000,"place":"/h/wt-late"}}
+{"turn":{"session":"z","opening":"z2","trigger":"owner","values":[{"value":{"unpulled":"ledger/after"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000,"place":"/h/wt-ledger"}}
+{"totals":{"models":[{"model":"claude-haiku-5-5","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}},{"model":"claude-opus-5-5","calls":9,"usage":{"fresh":11,"written":200,"read":2200,"output":1140}},{"model":"claude-sonnet-5-5","calls":9,"usage":{"fresh":9,"written":0,"read":0,"output":90}}],"triggers":[{"trigger":"owner","turns":12,"usage":{"fresh":16,"written":200,"read":2200,"output":1150}},{"trigger":"notification","turns":2,"usage":{"fresh":2,"written":0,"read":0,"output":40}},{"trigger":"peer","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}},{"trigger":"spawned","turns":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}},{"trigger":"restarted","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}}],"activities":[{"activity":"read","calls":4,"usage":{"fresh":4,"written":0,"read":1200,"output":940}},{"activity":"write","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20}},{"activity":"verify","calls":2,"usage":{"fresh":4,"written":200,"read":1000,"output":60}},{"activity":"wait","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}},{"activity":"coordinate","calls":2,"usage":{"fresh":2,"written":0,"read":0,"output":20}},{"activity":"reason","calls":6,"usage":{"fresh":15,"written":0,"read":0,"output":155}},{"activity":{"unclassified":{"tool":"mcp__far__get"}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}},{"activity":{"unclassified":{"program":"frob"}},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}},{"activity":{"unclassified":"unread"},"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":10}}],"headline":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"turns":2,"calls":2,"usage":{"fresh":4,"written":200,"read":1000,"output":70},"wall":5000}],"values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"turns":2,"calls":2,"usage":{"fresh":4,"written":200,"read":1000,"output":70},"wall":5000},{"value":{"feature":{"pull":4,"details":[{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000},{"value":{"unpulled":"ledger/after"},"turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":40},"wall":1000},{"value":{"unpulled":"ledger/new"},"turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000},{"value":"discussion","turns":9,"calls":9,"usage":{"fresh":9,"written":0,"read":0,"output":90},"wall":9000},{"value":"overhead","turns":1,"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000},{"value":{"own_goal":{"closed_pull":2}},"turns":1,"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000},{"value":{"own_goal":"restart"},"turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000},{"value":{"unclassified":"unbranched"},"turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":20},"wall":1000}],"waste":{"fresh":14,"written":0,"read":1200,"output":965},"forced":{"fresh":0,"written":0,"read":0,"output":0},"unclassified":{"calls_by_activity":3,"calls_by_value":1,"turns_by_trigger":0}}}
+Ok(Ledgered) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+list .claude/projects
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+list .claude/projects/-h-meta
+read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-meta/h.jsonl from 0
+commit Statement { sql: Sql("\nINSERT INTO\n  calls (message, session, at, model, fresh, written, read, output, place)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)\nON CONFLICT (message) DO UPDATE\nSET\n  at = max(at, excluded.at),\n  output = max(output, excluded.output)\nWHERE\n  excluded.at > at\n  OR excluded.output > output\n"), arguments: [Text("m1"), Text("s"), Text("2026-12-03T10:00:04.000Z"), Text("claude-opus-5-5"), Integer(3), Integer(200), Integer(1000), Integer(50), Text("/h/wt-ledger")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO tool_uses (id, message, name, target)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("t1"), Text("m1"), Text("Bash"), Text("cargo test --workspace")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-12-03T10:00:00.000Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(536)] }
+commit Statement { sql: Sql("\nINSERT INTO\n  calls (message, session, at, model, fresh, written, read, output, place)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)\nON CONFLICT (message) DO UPDATE\nSET\n  at = max(at, excluded.at),\n  output = max(output, excluded.output)\nWHERE\n  excluded.at > at\n  OR excluded.output > output\n"), arguments: [Text("m2"), Text("h"), Text("2026-12-03T10:01:02.000Z"), Text("claude-haiku-5-5"), Integer(10), Integer(0), Integer(0), Integer(5), Null] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("h1"), Text("h"), Text("2026-12-03T10:01:00.000Z"), Text("spawned")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("h"), Integer(397)] }
++60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in repo
+commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(1), Text("ledger/two"), Text("open")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(2), Text("ledger/old"), Text("closed")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(3), Text("ledger/free"), Text("merged")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(4), Text("ledger/late"), Text("open")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO pull_details (pull, project, detail)\nVALUES\n  (?1, ?2, ?3)\n"), arguments: [Integer(1), Text("ledger"), Integer(2)] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO pull_details (pull, project, detail)\nVALUES\n  (?1, ?2, ?3)\n"), arguments: [Integer(1), Text("ledger"), Integer(9)] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO pull_details (pull, project, detail)\nVALUES\n  (?1, ?2, ?3)\n"), arguments: [Integer(2), Text("ledger"), Integer(3)] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO pull_details (pull, project, detail)\nVALUES\n  (?1, ?2, ?3)\n"), arguments: [Integer(4), Text("ledger"), Integer(9)] }
+fetch Statement { sql: Sql("\nSELECT\n  c.message,\n  c.session,\n  c.at,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n"), arguments: [Text("2026-12-03")] }
+fetch Statement { sql: Sql("\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\n"), arguments: [Text("2026-12-03")] }
+fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND (\n    t.target LIKE '%worktree add%'\n    OR t.target LIKE '%switch -%'\n    OR t.target LIKE '%checkout -%'\n  )\nORDER BY\n  c.at\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n"), arguments: [] }
+read specs/ledger.toml
+
+## the ledger without a day reads every recorded day, and ingests a project of more transcripts than one chunk holds
+$ ledger < 
+{"turn":{"session":"late","opening":"o9","trigger":"owner","values":[{"value":"discussion","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2},"wall":1000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"models":["claude-opus-5-5"],"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2},"wall":1000,"place":"/h/work"}}
+{"totals":{"models":[{"model":"claude-opus-5-5","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"triggers":[{"trigger":"owner","turns":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2}}],"headline":[],"values":[{"value":"discussion","turns":1,"calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":2},"wall":1000}],"waste":{"fresh":0,"written":0,"read":0,"output":0},"forced":{"fresh":0,"written":0,"read":0,"output":0},"unclassified":{"calls_by_activity":0,"calls_by_value":0,"turns_by_trigger":0}}}
+Ok(Ledgered) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+list .claude/projects
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/01.jsonl from 0
+read .claude/projects/-h-work/02.jsonl from 0
+read .claude/projects/-h-work/03.jsonl from 0
+read .claude/projects/-h-work/04.jsonl from 0
+read .claude/projects/-h-work/05.jsonl from 0
+read .claude/projects/-h-work/06.jsonl from 0
+read .claude/projects/-h-work/07.jsonl from 0
+read .claude/projects/-h-work/08.jsonl from 0
+read .claude/projects/-h-work/09.jsonl from 0
+read .claude/projects/-h-work/10.jsonl from 0
+read .claude/projects/-h-work/11.jsonl from 0
+read .claude/projects/-h-work/12.jsonl from 0
+read .claude/projects/-h-work/13.jsonl from 0
+read .claude/projects/-h-work/14.jsonl from 0
+read .claude/projects/-h-work/15.jsonl from 0
+read .claude/projects/-h-work/16.jsonl from 0
+read .claude/projects/-h-work/17.jsonl from 0
+read .claude/projects/-h-work/18.jsonl from 0
+read .claude/projects/-h-work/19.jsonl from 0
+read .claude/projects/-h-work/20.jsonl from 0
+read .claude/projects/-h-work/21.jsonl from 0
+read .claude/projects/-h-work/22.jsonl from 0
+read .claude/projects/-h-work/23.jsonl from 0
+read .claude/projects/-h-work/24.jsonl from 0
+read .claude/projects/-h-work/25.jsonl from 0
+read .claude/projects/-h-work/26.jsonl from 0
+read .claude/projects/-h-work/27.jsonl from 0
+read .claude/projects/-h-work/28.jsonl from 0
+read .claude/projects/-h-work/29.jsonl from 0
+read .claude/projects/-h-work/30.jsonl from 0
+read .claude/projects/-h-work/31.jsonl from 0
+read .claude/projects/-h-work/32.jsonl from 0
+read .claude/projects/-h-work/33.jsonl from 0
+read .claude/projects/-h-work/34.jsonl from 0
+read .claude/projects/-h-work/35.jsonl from 0
+read .claude/projects/-h-work/36.jsonl from 0
+read .claude/projects/-h-work/37.jsonl from 0
+read .claude/projects/-h-work/38.jsonl from 0
+read .claude/projects/-h-work/39.jsonl from 0
+read .claude/projects/-h-work/40.jsonl from 0
+read .claude/projects/-h-work/41.jsonl from 0
+read .claude/projects/-h-work/42.jsonl from 0
+read .claude/projects/-h-work/43.jsonl from 0
+read .claude/projects/-h-work/44.jsonl from 0
+read .claude/projects/-h-work/45.jsonl from 0
+read .claude/projects/-h-work/46.jsonl from 0
+read .claude/projects/-h-work/47.jsonl from 0
+read .claude/projects/-h-work/48.jsonl from 0
+read .claude/projects/-h-work/49.jsonl from 0
+read .claude/projects/-h-work/50.jsonl from 0
+read .claude/projects/-h-work/51.jsonl from 0
+read .claude/projects/-h-work/52.jsonl from 0
+read .claude/projects/-h-work/53.jsonl from 0
+read .claude/projects/-h-work/54.jsonl from 0
+read .claude/projects/-h-work/55.jsonl from 0
+read .claude/projects/-h-work/56.jsonl from 0
+read .claude/projects/-h-work/57.jsonl from 0
+read .claude/projects/-h-work/58.jsonl from 0
+read .claude/projects/-h-work/59.jsonl from 0
+read .claude/projects/-h-work/60.jsonl from 0
+read .claude/projects/-h-work/61.jsonl from 0
+read .claude/projects/-h-work/62.jsonl from 0
+read .claude/projects/-h-work/63.jsonl from 0
+read .claude/projects/-h-work/64.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("early"), Text("2026-11-29T09:00:00.000Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("01"), Integer(150)] }
+read .claude/projects/-h-work/65.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o9"), Text("late"), Text("2026-11-30T09:00:00.000Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("65"), Integer(149)] }
+fetch Statement { sql: Sql("\nSELECT\n  c.message,\n  c.session,\n  c.at,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS opening,\n  o.trigger,\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n"), arguments: [Null] }
+fetch Statement { sql: Sql("\nSELECT\n  t.message,\n  t.name,\n  t.target\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\n"), arguments: [Null] }
+fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND (\n    t.target LIKE '%worktree add%'\n    OR t.target LIKE '%switch -%'\n    OR t.target LIKE '%checkout -%'\n  )\nORDER BY\n  c.at\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n"), arguments: [] }
 

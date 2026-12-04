@@ -1,0 +1,27 @@
+{
+  "query": "\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.target AS \"target!\"\nFROM\n  tool_uses t\n  JOIN calls c ON c.message = t.message\nWHERE\n  t.name = 'Bash'\n  AND c.place IS NOT NULL\n  AND (\n    t.target LIKE '%worktree add%'\n    OR t.target LIKE '%switch -%'\n    OR t.target LIKE '%checkout -%'\n  )\nORDER BY\n  c.at\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "place!",
+        "type_info": "Text"
+      },
+      {
+        "name": "at",
+        "type_info": "Text"
+      },
+      {
+        "name": "target!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      true
+    ]
+  }
+}
