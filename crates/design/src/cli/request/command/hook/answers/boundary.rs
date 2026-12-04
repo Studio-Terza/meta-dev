@@ -4,7 +4,7 @@ use std::ops::Not;
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Encode, Json};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
-use transcript_ports::{Body, Uuid};
+use transcript_ports::Body;
 
 use claude_ports::{Prompt, Reply};
 use console_ports::Shown;
@@ -36,13 +36,13 @@ pub struct Reading {
 #[derive(Clone, Copy, Debug, strum::IntoStaticStr)]
 enum Task {
     #[strum(
-        serialize = "Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its \
-                     body and, when it replied to the lead, the lead's message it answered.\nList every passage that \
-                     bears on the message: an earlier answer to anything it asks, a decision, rule, preference or \
-                     instruction it should follow, or the next step the owner set. A missed passage costs far more \
-                     than an extra one, so when unsure, include it.\nReply with JSON only, no prose and no code \
-                     fence: a list of {\"uuid\": the full uuid of the message, \"quote\": an excerpt of its body \
-                     copied exactly, character for character, one or two sentences}. Reply [] if none bear on it."
+        serialize = "Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its \
+                     timestamp, its body and, when it replied to the lead, the lead's message it answered.\nList \
+                     every message that bears on the message above: an earlier answer to anything it asks, a \
+                     decision, rule, preference or instruction it should follow, or the next step the owner set. A \
+                     missed message costs far more than an extra one, so when unsure, include it.\nReply with JSON \
+                     only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. \
+                     Reply [] if none bear on it."
     )]
     Selecting,
     #[strum(
@@ -65,10 +65,11 @@ struct Passage {
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Number(usize);
 
-#[derive(Debug, serde::Deserialize)]
-struct Picked {
-    uuid: Uuid,
-    quote: Body,
+#[derive(Ours, Debug, serde::Serialize)]
+struct Entry {
+    n: Number,
+    #[serde(flatten)]
+    said: Said,
 }
 
 #[derive(Debug, PartialEq)]
@@ -84,7 +85,13 @@ impl Asked {
 
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
         let chunks: Vec<Vec<Said>> = history.chunks(Reading::CHUNK).map(<[Said]>::to_vec).collect();
-        let prompts = chunks.iter().map(|chunk| self.prompt(Task::Selecting, chunk, scratch)).collect();
+        let prompts = chunks
+            .iter()
+            .map(|chunk| {
+                let entries = chunk.iter().zip(1..).map(|(said, n)| Entry { n: Number(n), said: said.clone() });
+                self.prompt(Task::Selecting, &entries.collect::<Vec<Entry>>(), scratch)
+            })
+            .collect();
         Reading { chunks, prompts }
     }
 
@@ -150,11 +157,8 @@ impl Answers {
     }
 
     pub fn quoted(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
-        let picked: Vec<Picked> = Replied(reply).listed();
-        picked
-            .iter()
-            .filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)))
-            .collect()
+        let picked: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
+        picked.iter().filter_map(|n| candidates.get(n.checked_sub(1)?)).map(Said::whole).collect()
     }
 }
 

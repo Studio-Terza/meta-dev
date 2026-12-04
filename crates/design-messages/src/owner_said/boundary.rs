@@ -145,19 +145,8 @@ impl Query for LastSaid {
 
 impl Said {
     #[must_use]
-    pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.read();
-        let excerpt: &str = quote.read();
-        (self.uuid == *uuid)
-            .then_some(excerpt)
-            .and_then(|text| text.chars().next())
-            .filter(|_| body.contains(excerpt))
-            .map(|_| Quote {
-                uuid: self.uuid.clone(),
-                at: self.at.clone(),
-                excerpt: quote.clone(),
-                asked: self.asked.clone(),
-            })
+    pub fn whole(&self) -> Quote {
+        Quote { uuid: self.uuid.clone(), at: self.at.clone(), excerpt: self.body.clone(), asked: self.asked.clone() }
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {
