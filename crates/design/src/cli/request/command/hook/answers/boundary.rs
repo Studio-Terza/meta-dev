@@ -25,6 +25,7 @@ pub enum Format {
     Headed,
     Json,
     Numbered,
+    NumberedCached,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -116,7 +117,7 @@ impl Asked {
         let shown = match self.format {
             Format::Headed => chunk.iter().map(|said| Unabridged::from(said).to_string()).collect(),
             Format::Json => vec![Json::written(chunk).ignoring(Ignored::Unpicked).unwrap_or_default()],
-            Format::Numbered => {
+            Format::Numbered | Format::NumberedCached => {
                 let entries: Vec<Entry<'_>> = chunk.iter().zip(1..).map(|(said, n)| Entry { n, said }).collect();
                 vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
             }
@@ -133,7 +134,7 @@ impl Asked {
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
         let quotes = match self.format {
             Format::Headed => quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
-            Format::Json | Format::Numbered => {
+            Format::Json | Format::Numbered | Format::NumberedCached => {
                 let numbered: Vec<Passage<'_>> =
                     quotes.iter().zip(1..).map(|(quote, number)| Passage { number, quote }).collect();
                 vec![Json::written(&numbered).ignoring(Ignored::Unpicked).unwrap_or_default()]
@@ -156,7 +157,7 @@ impl Reading<'_> {
             .zip(heard)
             .map(|(chunk, read)| {
                 read.as_ref().map_or_default(|reply| match self.format {
-                    Format::Numbered => Answers::numbered(reply, chunk, self.cut),
+                    Format::Numbered | Format::NumberedCached => Answers::numbered(reply, chunk, self.cut),
                     Format::Headed | Format::Json => Answers::quoted(reply, chunk),
                 })
             })
@@ -233,6 +234,17 @@ impl Answers {
 
 impl fmt::Display for Selecting<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.format == Format::NumberedCached {
+            return write!(
+                formatter,
+                "Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.\n\n{}\n\n\
+                 After the list comes a message from an AI agent. List every message above that bears on it: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.\n\
+                 Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.\n\n{}\n{}",
+                self.shown.join(""),
+                self.asked.moment,
+                self.asked.question
+            );
+        }
         if self.asked.format == Format::Numbered {
             return write!(
                 formatter,

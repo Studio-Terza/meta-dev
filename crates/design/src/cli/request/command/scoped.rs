@@ -48,6 +48,7 @@ enum Slice {
     NewNum1500,
     NewNum750Cut,
     NewNum750CutLow,
+    NewNum750CutCached,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -135,7 +136,8 @@ impl Scoped {
                     | Slice::NewNum750
                     | Slice::NewNum1500
                     | Slice::NewNum750Cut
-                    | Slice::NewNum750CutLow => None,
+                    | Slice::NewNum750CutLow
+                    | Slice::NewNum750CutCached => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -143,12 +145,13 @@ impl Scoped {
                 let chunk = match self.slice {
                     Slice::NewJson150 => 150,
                     Slice::NewJson100 => 100,
-                    Slice::NewNum750 | Slice::NewNum750Cut | Slice::NewNum750CutLow => 750,
+                    Slice::NewNum750 | Slice::NewNum750Cut | Slice::NewNum750CutLow | Slice::NewNum750CutCached => 750,
                     Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
                 let (length, model, format) = match self.slice {
                     Slice::NewNum750CutLow => (Length::Sentences, Model::HaikuLow, Format::Numbered),
+                    Slice::NewNum750CutCached => (Length::Sentences, Model::Haiku, Format::NumberedCached),
                     Slice::NewNum300 | Slice::NewNum750 | Slice::NewNum1500 | Slice::NewNum750Cut => {
                         (Length::Sentences, Model::Haiku, Format::Numbered)
                     }
@@ -161,7 +164,9 @@ impl Scoped {
                     Slice::NewJson => (Length::Sentences, Model::Haiku, Format::Json),
                     Slice::TuneStop | Slice::NewStop => (Length::Sentences, Model::Haiku, Format::Headed),
                 };
-                let cut = matches!(self.slice, Slice::NewNum750Cut | Slice::NewNum750CutLow).then_some(240);
+                let cut =
+                    matches!(self.slice, Slice::NewNum750Cut | Slice::NewNum750CutLow | Slice::NewNum750CutCached)
+                        .then_some(240);
                 Trial::run(tape, *index, stop, (length, model, format, chunk, cut), &among, &history)
             })
             .collect::<Result<Vec<Trial>, Asked>>()?;
@@ -186,6 +191,7 @@ impl Scoped {
             | Slice::NewNum1500
             | Slice::NewNum750Cut
             | Slice::NewNum750CutLow
+            | Slice::NewNum750CutCached
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),
