@@ -50,7 +50,7 @@ enum Task {
                      its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
                      Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, \
                      rule, preference or next step that bears directly on what it says it will do. Keep at most \
-                     eight.\nReply with JSON only, no prose and no code fence: a list of passage numbers, such as \
+                     sixteen.\nReply with JSON only, no prose and no code fence: a list of passage numbers, such as \
                      [3, 1]. Reply [] if none bear on it."
     )]
     Trimming,
@@ -142,7 +142,7 @@ impl Replied<'_> {
 }
 
 impl Answers {
-    const KEPT: usize = 8;
+    const KEPT: usize = 16;
 
     pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Answers> {
         let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();

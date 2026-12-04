@@ -921,6 +921,46 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'a trim that names seventeen passages keeps the first sixteen'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Rule one.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:01Z","type":"user","uuid":"o1"}
+{"message":{"content":"Rule two.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:02Z","type":"user","uuid":"o2"}
+{"message":{"content":"Rule three.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:03Z","type":"user","uuid":"o3"}
+{"message":{"content":"Rule four.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:04Z","type":"user","uuid":"o4"}
+{"message":{"content":"Rule five.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:05Z","type":"user","uuid":"o5"}
+{"message":{"content":"Rule six.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:06Z","type":"user","uuid":"o6"}
+{"message":{"content":"Rule seven.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:07Z","type":"user","uuid":"o7"}
+{"message":{"content":"Rule eight.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:08Z","type":"user","uuid":"o8"}
+{"message":{"content":"Rule nine.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:09Z","type":"user","uuid":"o9"}
+{"message":{"content":"Rule ten.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:10Z","type":"user","uuid":"o10"}
+{"message":{"content":"Rule eleven.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:11Z","type":"user","uuid":"o11"}
+{"message":{"content":"Rule twelve.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:12Z","type":"user","uuid":"o12"}
+{"message":{"content":"Rule thirteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:13Z","type":"user","uuid":"o13"}
+{"message":{"content":"Rule fourteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:14Z","type":"user","uuid":"o14"}
+{"message":{"content":"Rule fifteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:15Z","type":"user","uuid":"o15"}
+{"message":{"content":"Rule sixteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:16Z","type":"user","uuid":"o16"}
+{"message":{"content":"Rule seventeen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:17Z","type":"user","uuid":"o17"}
+''' }] },
+  { All = [{ Committed = 18 }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:01Z', 'owner', 'Rule one.'], ['o2', '2026-01-01T00:00:02Z', 'owner', 'Rule two.'], ['o3', '2026-01-01T00:00:03Z', 'owner', 'Rule three.'], ['o4', '2026-01-01T00:00:04Z', 'owner', 'Rule four.'], ['o5', '2026-01-01T00:00:05Z', 'owner', 'Rule five.'], ['o6', '2026-01-01T00:00:06Z', 'owner', 'Rule six.'], ['o7', '2026-01-01T00:00:07Z', 'owner', 'Rule seven.'], ['o8', '2026-01-01T00:00:08Z', 'owner', 'Rule eight.'], ['o9', '2026-01-01T00:00:09Z', 'owner', 'Rule nine.'], ['o10', '2026-01-01T00:00:10Z', 'owner', 'Rule ten.'], ['o11', '2026-01-01T00:00:11Z', 'owner', 'Rule eleven.'], ['o12', '2026-01-01T00:00:12Z', 'owner', 'Rule twelve.'], ['o13', '2026-01-01T00:00:13Z', 'owner', 'Rule thirteen.'], ['o14', '2026-01-01T00:00:14Z', 'owner', 'Rule fourteen.'], ['o15', '2026-01-01T00:00:15Z', 'owner', 'Rule fifteen.'], ['o16', '2026-01-01T00:00:16Z', 'owner', 'Rule sixteen.'], ['o17', '2026-01-01T00:00:17Z', 'owner', 'Rule seventeen.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
 name = 'a number past the shard, a refused reading and an unparsed reply quote nothing'
 
 [[story.step]]
