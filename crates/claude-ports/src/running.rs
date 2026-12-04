@@ -1,5 +1,3 @@
-#![deny(clippy::wildcard_enum_match_arm)]
-
 use std::num::ParseIntError;
 
 use dispatch_ports::{Pid, Ran};

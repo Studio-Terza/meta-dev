@@ -1,5 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+pub mod running;
+
 use std::fmt;
 
 use dispatch_ports::{Heard, Printed, Started};
