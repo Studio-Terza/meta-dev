@@ -5,6 +5,8 @@ use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
+use super::count::{Axis, Permille};
+
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
@@ -51,4 +53,6 @@ pub enum Failure {
     Unemitted,
     #[error("this design was not built by an install, so it names no head")]
     Unversioned,
+    #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
+    Unclassified { axis: Axis, measured: Permille, at_most: Permille },
 }

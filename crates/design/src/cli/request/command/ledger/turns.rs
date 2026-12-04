@@ -8,9 +8,11 @@ use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, Wo
 
 use super::activity::Activity;
 use super::value::{Value, Worktrees};
-use crate::cli::Count;
+use crate::cli::failure::Failure;
+use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
 use crate::cli::request::spec::Spec;
+use crate::cli::{Axis, Count, Permille};
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Sum(i64);
@@ -82,6 +84,24 @@ struct Unclassified {
     turns_by_trigger: Count,
 }
 
+impl Unclassified {
+    const BY_TRIGGER: Permille = Permille::new(0);
+    const BY_VALUE: Permille = Permille::new(12);
+    const BY_ACTIVITY: Permille = Permille::new(7);
+
+    fn judged(self, turns: Count, calls: Count) -> Result<Outcome, Failure> {
+        let shares = [
+            (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), Unclassified::BY_TRIGGER),
+            (Axis::Value, Permille::of(self.calls_by_value, calls), Unclassified::BY_VALUE),
+            (Axis::Activity, Permille::of(self.calls_by_activity, calls), Unclassified::BY_ACTIVITY),
+        ];
+        let over = shares.into_iter().find(|(_axis, measured, at_most)| measured > at_most);
+        over.map_or(Ok(Outcome::Ledgered), |(axis, measured, at_most)| {
+            Err(Failure::Unclassified { axis, measured, at_most })
+        })
+    }
+}
+
 #[derive(Ours, serde::Serialize, Debug)]
 struct Totals {
     models: Vec<ModelTotal>,
@@ -119,6 +139,7 @@ struct Billed<'call> {
 #[derive(Debug)]
 pub struct Ledger {
     rows: Vec<Row>,
+    judged: Result<Outcome, Failure>,
 }
 
 impl Ledger {
@@ -145,7 +166,12 @@ impl Ledger {
         let turns: Vec<Turn> = billed.iter().filter_map(|turn| Turn::of(turn)).collect();
         let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
         let totals = Totals::of(calls, &turns, &every, specs);
-        Ledger { rows: turns.into_iter().map(Row::Turn).chain([Row::Totals(totals)]).collect() }
+        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(calls.len()));
+        Ledger { rows: turns.into_iter().map(Row::Turn).chain([Row::Totals(totals)]).collect(), judged }
+    }
+
+    pub fn ended(self) -> Result<Outcome, Failure> {
+        self.judged
     }
 
     pub fn shown(&self) -> Shown {
