@@ -4766,12 +4766,18 @@ checkout = "/h/repo"
 {"type":"assistant","uuid":"f3","parentUuid":"f2","isSidechain":true,"agentId":"f1","sessionId":"s","timestamp":"2026-12-03T10:03:09.000Z","cwd":"/h/wt-ledger","message":{"id":"m32","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":950,"output_tokens":20},"content":[{"type":"text","text":"Done."}]}}
 ''' }] },
   { All = [{ Committed = 6 }, { Committed = 4 }, { Committed = 4 }, { Committed = 4 }] },
-  { Succeeded = '''[
+  { All = [{ Succeeded = '''[
 {"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
 {"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
 {"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"},
 {"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"}
-]''' },
+]''' }, { Succeeded = '''[
+{"databaseId":11,"headBranch":"ledger/two","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
+{"databaseId":12,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
+{"databaseId":13,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
+{"databaseId":14,"headBranch":"ledger/late","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
+{"databaseId":15,"headBranch":"main","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}
+]''' }] },
   { All = [{ Committed = 8 }] },
   { All = [
     { Rows = [
@@ -4796,6 +4802,9 @@ checkout = "/h/repo"
       ['m23', 'x', '2026-12-03T11:10:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/work', 'x11', 'owner', 1000],
       ['m20', 'z', '2026-12-03T09:05:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-late', 'z1', 'owner', 1000],
       ['m21', 'z', '2026-12-03T10:40:00.000Z', 'claude-opus-5-5', 1, 0, 0, 40, '/h/wt-ledger', 'z2', 'owner', 1000],
+      ['m24', 'w', '2026-12-03T11:20:00.000Z', 'claude-sonnet-5-5', 1, 100, 1000, 10, '/h/wt-ledger', 'w1', 'notification', 1000],
+      ['m25', 'w', '2026-12-03T11:21:00.000Z', 'claude-sonnet-5-5', 1, 0, 0, 10, '/h/wt-ledger', 'w1', 'notification', 2000],
+      ['m26', 'agent-t1', '2026-12-03T11:30:00.000Z', 'claude-sonnet-5-5', 1, 0, 2000, 10, '/h/wt-ledger', 't1', 'delegated', 1000],
     ] },
     { Rows = [
       ['m1', 'Bash', 'cargo test --workspace | tail -3'],

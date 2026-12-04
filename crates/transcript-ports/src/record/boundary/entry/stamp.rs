@@ -66,7 +66,11 @@ impl Stamp {
     }
 
     pub fn opened(&self, trigger: Trigger) -> Opening {
-        Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), trigger)
+        let delegated = match (self.chain.0, trigger) {
+            (Some(Side), Trigger::Spawned) => Trigger::Delegated,
+            (Some(Side) | None, other) => other,
+        };
+        Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
     }
 
     pub fn parent(&self) -> Option<&Uuid> {
