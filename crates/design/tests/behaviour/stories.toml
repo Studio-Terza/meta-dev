@@ -890,14 +890,38 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"Keep: [1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
 
 [[story]]
-name = 'a quote the owner never wrote, a refused reading and an unparsed reply quote nothing'
+name = 'a long owner message is quoted by its opening only'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of this sentence runs past the opening.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+''' }] },
+  { All = [{ Committed = 2 }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of this sentence runs past the opening.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
+name = 'a number past the shard, a refused reading and an unparsed reply quote nothing'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -915,7 +939,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Never said this.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[2, 0]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -968,7 +992,7 @@ heard = [
 ''' }] },
   { All = [{ Committed = 3 }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
@@ -979,7 +1003,7 @@ heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
@@ -1031,7 +1055,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
@@ -1066,7 +1090,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"a2\", \"quote\": \"yes\"}, {\"uuid\": \"a4\", \"quote\": \"Next, port the hook\"}, {\"uuid\": \"a6\", \"quote\": \"sure\"}, {\"uuid\": \"a8\", \"quote\": \"no\"}, {\"uuid\": \"a10\", \"quote\": \"merge it\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
