@@ -864,7 +864,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -905,7 +905,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of thi"}}]
@@ -914,9 +914,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a trim that names seventeen passages keeps the first sixteen
+## a trim that names seventeen passages keeps the first sixteen it named, in its own order and each once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n{\"uuid\":\"o16\",\"at\":\"2026-01-01T00:00:16Z\",\"excerpt\":\"Rule sixteen.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o17\",\"at\":\"2026-01-01T00:00:17Z\",\"excerpt\":\"Rule seventeen.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -978,7 +978,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:01Z","excerpt":"Rule one."}},{"number":2,"quote":{"uuid":"o2","at":"2026-01-01T00:00:02Z","excerpt":"Rule two."}},{"number":3,"quote":{"uuid":"o3","at":"2026-01-01T00:00:03Z","excerpt":"Rule three."}},{"number":4,"quote":{"uuid":"o4","at":"2026-01-01T00:00:04Z","excerpt":"Rule four."}},{"number":5,"quote":{"uuid":"o5","at":"2026-01-01T00:00:05Z","excerpt":"Rule five."}},{"number":6,"quote":{"uuid":"o6","at":"2026-01-01T00:00:06Z","excerpt":"Rule six."}},{"number":7,"quote":{"uuid":"o7","at":"2026-01-01T00:00:07Z","excerpt":"Rule seven."}},{"number":8,"quote":{"uuid":"o8","at":"2026-01-01T00:00:08Z","excerpt":"Rule eight."}},{"number":9,"quote":{"uuid":"o9","at":"2026-01-01T00:00:09Z","excerpt":"Rule nine."}},{"number":10,"quote":{"uuid":"o10","at":"2026-01-01T00:00:10Z","excerpt":"Rule ten."}},{"number":11,"quote":{"uuid":"o11","at":"2026-01-01T00:00:11Z","excerpt":"Rule eleven."}},{"number":12,"quote":{"uuid":"o12","at":"2026-01-01T00:00:12Z","excerpt":"Rule twelve."}},{"number":13,"quote":{"uuid":"o13","at":"2026-01-01T00:00:13Z","excerpt":"Rule thirteen."}},{"number":14,"quote":{"uuid":"o14","at":"2026-01-01T00:00:14Z","excerpt":"Rule fourteen."}},{"number":15,"quote":{"uuid":"o15","at":"2026-01-01T00:00:15Z","excerpt":"Rule fifteen."}},{"number":16,"quote":{"uuid":"o16","at":"2026-01-01T00:00:16Z","excerpt":"Rule sixteen."}},{"number":17,"quote":{"uuid":"o17","at":"2026-01-01T00:00:17Z","excerpt":"Rule seventeen."}}]
@@ -987,7 +987,48 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a number past the shard, a refused reading and an unparsed reply quote nothing
+## a trim reply that does not parse keeps nothing and blocks naming one unread reply of two
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nThe search for earlier owner words could not read 1 of its 2 model replies, so words bearing on this may be missing.\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(193)] }
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
+Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
+
+[{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
+
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
+
+## a number past the shard quotes nothing, while a refused reading and an unparsed reply each block naming one unread reply
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1019,7 +1060,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nThe search for earlier owner words could not read 1 of its 1 model replies, so words bearing on this may be missing.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1045,7 +1086,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nThe search for earlier owner words could not read 1 of its 1 model replies, so words bearing on this may be missing.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1071,7 +1112,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged
+## owner words bearing on a brief or a plain message are appended to it with their ids, a structured message and a brief nothing bears on pass unchanged, and a failed reading appends its unread count
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","description":"d","subagent_type":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
@@ -1101,7 +1142,7 @@ Land #12 once its checks finish.
 Worktree: /w/wt
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1129,7 +1170,7 @@ An AI agent is about to send this brief or message to another agent, who will ac
 Merge #12 now.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1156,7 +1197,8 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nThe search for earlier owner words could not read 1 of its 1 model replies, so words bearing on this may be missing.\n","description":"d","subagent_type":"worker"}}}
+Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
@@ -1211,7 +1253,7 @@ An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1265,7 +1307,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen.
+Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most sixteen, and list them most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"a10","at":"2026-01-01T00:00:00Z","excerpt":"yes, merge it and then port the hook"}},{"number":2,"quote":{"uuid":"a2","at":"2026-01-01T00:00:00Z","excerpt":"yes","asked":"Shall I merge #12 now?"}},{"number":3,"quote":{"uuid":"a4","at":"2026-01-01T00:00:00Z","excerpt":"Next, port the hook and keep every quote it reads exactly as it is today."}},{"number":4,"quote":{"uuid":"a6","at":"2026-01-01T00:00:00Z","excerpt":"sure","asked":"Ship it?"}},{"number":5,"quote":{"uuid":"a8","at":"2026-01-01T00:00:00Z","excerpt":"no","asked":"Anything else"}}]

@@ -1,8 +1,8 @@
 invariants::ignored! {
     pub(crate) enum Ignored {
         Untasked => "a task folder, task file or task time that cannot be read holds no running task",
-        Unpicked => "a selection reply that does not parse as the asked JSON quotes nothing, so the stop proceeds",
-        Unreplied => "model output that does not parse as claude's JSON result is no reply, so it quotes nothing",
+        Unpicked => "a selection reply that does not parse as the asked JSON is counted unread, and the stop blocks naming the count",
+        Unreplied => "model output that does not parse as claude's JSON result is counted unread, and the stop blocks naming the count",
         Unqueued => "a missing or unreadable queue file is an empty queue",
         Undrained => "pull requests that cannot be listed close no queue item, so every item stays",
         Unrewritten => "a drained queue that cannot be written back stays as it was, and the next stop drains it again",

@@ -9,6 +9,7 @@ use transcript_ports::Body;
 use claude_ports::{Prompt, Reply};
 use console_ports::Shown;
 
+use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
@@ -50,8 +51,8 @@ enum Task {
                      its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
                      Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, \
                      rule, preference or next step that bears directly on what it says it will do. Keep at most \
-                     sixteen.\nReply with JSON only, no prose and no code fence: a list of passage numbers, such as \
-                     [3, 1]. Reply [] if none bear on it."
+                     sixteen, and list them most bearing first.\nReply with JSON only, no prose and no code fence: a \
+                     list of passage numbers, such as [3, 1]. Reply [] if none bear on it."
     )]
     Trimming,
 }
@@ -73,7 +74,16 @@ struct Entry {
 }
 
 #[derive(Debug, PartialEq)]
-pub struct Answers(Vec<Quote>);
+pub struct Answers {
+    quotes: Vec<Quote>,
+    unread: Unread,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unread {
+    failed: Count,
+    asked: Count,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Replied<'reply>(&'reply Reply);
@@ -116,12 +126,22 @@ impl Reading {
         &self.prompts
     }
 
-    pub fn quoted(&self, heard: &[Option<Reply>]) -> Vec<Vec<Quote>> {
-        self.chunks
-            .iter()
-            .zip(heard)
-            .map(|(chunk, read)| read.as_ref().map_or_default(|reply| Answers::quoted(reply, chunk)))
-            .collect()
+    pub fn quoted(&self, heard: &[Option<Reply>]) -> Vec<Option<Vec<Quote>>> {
+        self.chunks.iter().zip(heard).map(|(chunk, read)| Answers::quoted(read.as_ref()?, chunk)).collect()
+    }
+}
+
+impl Unread {
+    pub fn of<T>(read: &[Option<T>]) -> Unread {
+        let failed = read.iter().filter(|each| each.is_none()).count();
+        Unread { failed: Count::new(failed), asked: Count::new(read.len()) }
+    }
+
+    #[must_use]
+    pub fn and<T>(self, also: &[Option<T>]) -> Unread {
+        let more = Unread::of(also);
+        let add = |left: Count, right: Count| Count::new(left.into_inner() + right.into_inner());
+        Unread { failed: add(self.failed, more.failed), asked: add(self.asked, more.asked) }
     }
 }
 
@@ -129,8 +149,8 @@ impl Replied<'_> {
     const OPEN: char = '[';
     const CLOSE: char = ']';
 
-    pub fn listed<T: Decode>(self) -> Vec<T> {
-        Json::read(self.braced().read()).ignoring(Ignored::Unpicked).unwrap_or_default()
+    pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
+        Json::read(self.braced().read()).ignoring(Ignored::Unpicked)
     }
 
     fn braced(self) -> Shown {
@@ -144,21 +164,25 @@ impl Replied<'_> {
 impl Answers {
     const KEPT: usize = 16;
 
-    pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Answers> {
-        let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
-        let kept: Vec<Quote> = quotes
-            .iter()
-            .zip(1..)
-            .filter(|(_quote, number)| named.contains(number))
-            .map(|(quote, _number)| quote.clone())
-            .take(Answers::KEPT)
-            .collect();
-        kept.is_empty().not().then_some(Answers(kept))
+    pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Vec<Quote>> {
+        let mut named: BTreeSet<usize> = BTreeSet::new();
+        let listed = Replied(reply).listed::<usize>()?;
+        let kept = listed
+            .into_iter()
+            .filter(|number| named.insert(*number))
+            .filter_map(|number| quotes.get(number.checked_sub(1)?).cloned())
+            .take(Answers::KEPT);
+        Some(kept.collect())
     }
 
-    pub fn quoted(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
-        let picked: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
-        picked.iter().filter_map(|n| candidates.get(n.checked_sub(1)?)).filter_map(Said::opening).collect()
+    pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
+        let picked: BTreeSet<usize> = Replied(reply).listed::<usize>()?.into_iter().collect();
+        Some(picked.iter().filter_map(|n| candidates.get(n.checked_sub(1)?)).filter_map(Said::opening).collect())
+    }
+
+    pub fn found(quotes: Vec<Quote>, unread: Unread) -> Option<Answers> {
+        let failed = unread.failed.into_inner() > 0;
+        (quotes.is_empty().not() || failed).then_some(Answers { quotes, unread })
     }
 }
 
@@ -166,7 +190,16 @@ impl Answers {
     const HEADING: &'static str = "Earlier owner words bearing on this, as JSON lines:";
 
     pub fn shown(self) -> Shown {
-        let lines = self.0.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        Shown::said(lines.fold(format!("{}\n", Answers::HEADING), |shown, line| format!("{shown}{line}\n")))
+        let Unread { failed, asked } = self.unread;
+        let missing = (failed.into_inner() > 0).then(|| {
+            format!(
+                "The search for earlier owner words could not read {failed} of its {asked} model replies, so words \
+                 bearing on this may be missing.\n"
+            )
+        });
+        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
+        let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING));
+        let opened = format!("{}{}", missing.unwrap_or_default(), heading.unwrap_or_default());
+        Shown::said(lines.fold(opened, |shown, line| format!("{shown}{line}\n")))
     }
 }

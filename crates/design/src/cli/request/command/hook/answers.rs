@@ -11,7 +11,7 @@ use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 pub use boundary::Answers;
 pub(crate) use boundary::Moment;
-use boundary::{Asked as Question, Reading};
+use boundary::{Asked as Question, Reading, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Option<Answers>>>
@@ -61,25 +61,31 @@ impl Answers {
         K::Next: Driven,
     {
         let replies: Vec<Option<Reply>> = fanned.into_iter().map(|reply| reply.ignoring(Ignored::Unreplied)).collect();
-        let quoted: Vec<Quote> = reading.quoted(&replies).into_iter().flatten().collect();
+        let read = reading.quoted(&replies);
+        let unread = Unread::of(&read);
+        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
         match quoted.first() {
             Some(_first) => {
                 let trimming = asked.trimming(&quoted, scratch);
-                Picked::Narrowing(Narrowing { trimming, quoted, then })
+                Picked::Narrowing(Narrowing { trimming, quoted, unread, then })
             }
-            None => Picked::Found(then.take(None)),
+            None => Picked::Found(then.take(Answers::found(Vec::new(), unread))),
         }
     }
 
     #[asks(trimming: Prompt)]
     pub fn narrowing<K: Edge<Option<Answers>>>(
         quoted: &[Quote],
+        unread: Unread,
         then: K,
         trimmed: Result<Reply, Unanswered<Unreplied>>,
     ) -> K::Next
     where
         K::Next: Driven,
     {
-        then.take(trimmed.ignoring(Ignored::Unreplied).and_then(|reply| Answers::kept(&reply, quoted)))
+        let kept = [trimmed.ignoring(Ignored::Unreplied).and_then(|reply| Answers::kept(&reply, quoted))];
+        let counted = unread.and(&kept);
+        let [held] = kept;
+        then.take(Answers::found(held.unwrap_or_default(), counted))
     }
 }
