@@ -16,6 +16,7 @@ pub struct Asked {
     moment: Moment,
     length: Length,
     format: Format,
+    chunk: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +75,17 @@ pub struct Replied<'reply>(&'reply Reply);
 
 impl Asked {
     pub fn new(said: &Body, moment: Moment) -> Asked {
-        Asked { question: said.clone(), moment, length: Length::Sentences, format: Format::Headed }
+        Asked {
+            question: said.clone(),
+            moment,
+            length: Length::Sentences,
+            format: Format::Headed,
+            chunk: Reading::CHUNK,
+        }
+    }
+
+    pub fn chunked(self, chunk: usize) -> Asked {
+        Asked { chunk, ..self }
     }
 
     pub fn quoting(self, length: Length) -> Asked {
@@ -94,7 +105,7 @@ impl Asked {
     }
 
     pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
-        let chunks: Vec<&[Said]> = history.chunks(Reading::CHUNK).collect();
+        let chunks: Vec<&[Said]> = history.chunks(self.chunk.max(1)).collect();
         let prompts = chunks.iter().map(|chunk| Prompt::from(&self.selecting(chunk))).collect();
         Reading { chunks, prompts }
     }
