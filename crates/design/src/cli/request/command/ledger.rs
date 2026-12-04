@@ -19,7 +19,6 @@ use store_ports::Written;
 use super::super::persistence::Persistence;
 use super::super::{Ground, Kept, Local, Place, Transcripts};
 use super::ingest::{Ingest, Listing, Survey, Tally};
-use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
 use crate::cli::request::cited::Detail;
@@ -182,7 +181,8 @@ impl Spending {
     pub fn valuing(spent: Spent, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
         let Spent { calls, tools, worktrees } = spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read));
-        Ended(Ok(Uttered::new(ledger.shown(), Ok(Outcome::Ledgered))))
+        let shown = ledger.shown();
+        Ended(Ok(Uttered::new(shown, ledger.ended())))
     }
 
     fn row(listed: &Listed) -> PullRow {
