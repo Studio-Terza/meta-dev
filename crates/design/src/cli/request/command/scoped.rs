@@ -43,6 +43,9 @@ enum Slice {
     NewJson,
     NewJson150,
     NewJson100,
+    NewNum300,
+    NewNum750,
+    NewNum1500,
     NewLex20,
     NewLex40,
     NewLex80,
@@ -125,7 +128,10 @@ impl Scoped {
                     | Slice::NewLow
                     | Slice::NewJson
                     | Slice::NewJson150
-                    | Slice::NewJson100 => None,
+                    | Slice::NewJson100
+                    | Slice::NewNum300
+                    | Slice::NewNum750
+                    | Slice::NewNum1500 => None,
                 };
                 if let Some(kept) = ranked {
                     return Ok(Trial::ranked(*index, stop, kept, &among, &history));
@@ -133,9 +139,14 @@ impl Scoped {
                 let chunk = match self.slice {
                     Slice::NewJson150 => 150,
                     Slice::NewJson100 => 100,
+                    Slice::NewNum750 => 750,
+                    Slice::NewNum1500 => 1500,
                     _ => 300,
                 };
                 let (length, model, format) = match self.slice {
+                    Slice::NewNum300 | Slice::NewNum750 | Slice::NewNum1500 => {
+                        (Length::Sentences, Model::Haiku, Format::Numbered)
+                    }
                     Slice::NewJson150 | Slice::NewJson100 => (Length::Sentences, Model::Haiku, Format::Json),
                     Slice::NewLex20 | Slice::NewLex40 | Slice::NewLex80 => {
                         (Length::Sentences, Model::Haiku, Format::Headed)
@@ -164,6 +175,9 @@ impl Scoped {
             | Slice::NewJson
             | Slice::NewJson150
             | Slice::NewJson100
+            | Slice::NewNum300
+            | Slice::NewNum750
+            | Slice::NewNum1500
             | Slice::NewLex20
             | Slice::NewLex40
             | Slice::NewLex80 => stops.iter().filter(|stop| *stop.at() > self.cutoff).collect(),

@@ -23,6 +23,14 @@ pub struct Asked {
 pub enum Format {
     Headed,
     Json,
+    Numbered,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct Entry<'said> {
+    n: usize,
+    #[serde(flatten)]
+    said: &'said Said,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -47,6 +55,7 @@ pub enum Moment {
 pub struct Reading<'history> {
     chunks: Vec<&'history [Said]>,
     prompts: Vec<Prompt>,
+    format: Format,
 }
 
 #[derive(Debug)]
@@ -100,6 +109,10 @@ impl Asked {
         let shown = match self.format {
             Format::Headed => chunk.iter().map(|said| Unabridged::from(said).to_string()).collect(),
             Format::Json => vec![Json::written(chunk).ignoring(Ignored::Unpicked).unwrap_or_default()],
+            Format::Numbered => {
+                let entries: Vec<Entry<'_>> = chunk.iter().zip(1..).map(|(said, n)| Entry { n, said }).collect();
+                vec![Json::written(&entries).ignoring(Ignored::Unpicked).unwrap_or_default()]
+            }
         };
         Selecting { asked: self, shown }
     }
@@ -107,13 +120,13 @@ impl Asked {
     pub fn reading<'history>(&self, history: &'history [Said]) -> Reading<'history> {
         let chunks: Vec<&[Said]> = history.chunks(self.chunk.max(1)).collect();
         let prompts = chunks.iter().map(|chunk| Prompt::from(&self.selecting(chunk))).collect();
-        Reading { chunks, prompts }
+        Reading { chunks, prompts, format: self.format }
     }
 
     pub fn trimming(&self, quotes: &[Quote]) -> Trimming<'_> {
         let quotes = match self.format {
             Format::Headed => quotes.iter().zip(1..).map(|(quote, number)| format!("{number}. {quote}")).collect(),
-            Format::Json => {
+            Format::Json | Format::Numbered => {
                 let numbered: Vec<Passage<'_>> =
                     quotes.iter().zip(1..).map(|(quote, number)| Passage { number, quote }).collect();
                 vec![Json::written(&numbered).ignoring(Ignored::Unpicked).unwrap_or_default()]
@@ -134,7 +147,12 @@ impl Reading<'_> {
         self.chunks
             .iter()
             .zip(heard)
-            .map(|(chunk, read)| read.as_ref().map_or_default(|reply| Answers::quoted(reply, chunk)))
+            .map(|(chunk, read)| {
+                read.as_ref().map_or_default(|reply| match self.format {
+                    Format::Numbered => Answers::numbered(reply, chunk),
+                    Format::Headed | Format::Json => Answers::quoted(reply, chunk),
+                })
+            })
             .collect()
     }
 }
@@ -184,10 +202,31 @@ impl Answers {
             .filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)))
             .collect()
     }
+
+    pub fn numbered(reply: &Reply, candidates: &[Said]) -> Vec<Quote> {
+        let picked: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
+        picked
+            .iter()
+            .filter_map(|n| candidates.get(n.checked_sub(1)?))
+            .filter_map(|said| said.quoted(said.as_ref(), said.as_ref()))
+            .collect()
+    }
 }
 
 impl fmt::Display for Selecting<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.asked.format == Format::Numbered {
+            return write!(
+                formatter,
+                "{}\n{}\n\n\
+                 Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.\n\
+                 List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.\n\
+                 Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.\n\n{}",
+                self.asked.moment,
+                self.asked.question,
+                self.shown.join("")
+            );
+        }
         if self.asked.format == Format::Json {
             return write!(
                 formatter,
@@ -225,7 +264,7 @@ impl fmt::Display for Length {
 
 impl fmt::Display for Trimming<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.asked.format == Format::Json {
+        if self.asked.format != Format::Headed {
             return write!(
                 formatter,
                 "{}\n{}\n\n\
