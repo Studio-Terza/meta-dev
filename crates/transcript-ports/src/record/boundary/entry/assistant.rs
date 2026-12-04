@@ -5,7 +5,7 @@ use super::classified::Classified;
 use super::closing::Closing;
 use super::said::{Block, Hears, Recognised, Said, Spoken};
 use super::stamp::Stamp;
-use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Usage, WorkingDirectory};
+use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(Clone, Copy, Debug)]
@@ -107,14 +107,16 @@ impl Assistant {
         Ok(Assistant { stamp: entry.whole()?, delivery, place, message })
     }
 
-    pub fn step(&self) -> Option<Step> {
+    pub fn steps(&self) -> Vec<Step> {
         let Message { id, model, usage, content, .. } = &self.message;
         let real = model.synthetic.is_none() && self.delivery.0.is_none();
         let tools = content.iter().filter_map(Block::tool).collect();
         let called = |(message, spent): (&MessageId, &Usage)| {
             self.stamp.called(message.clone(), model.name.clone(), *spent, tools, self.place.clone())
         };
-        id.as_ref().zip(usage.as_ref()).filter(|_spent| real).map(called).map(Step::Called)
+        let call = id.as_ref().zip(usage.as_ref()).filter(|_spent| real).map(called).map(Step::Called);
+        let forked = self.stamp.parent().is_none().then(|| Step::Opened(self.stamp.opened(Trigger::Forked)));
+        call.map_or_default(|made| forked.into_iter().chain([made]).collect())
     }
 
     pub fn closing(&self) -> Closing {

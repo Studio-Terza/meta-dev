@@ -64,11 +64,11 @@ pub(crate) enum Entry {
 }
 
 impl Entry {
-    pub fn step(&self) -> Option<Step> {
+    pub fn steps(&self) -> Vec<Step> {
         match self {
-            Entry::Known(Known::User(user)) => user.step(),
-            Entry::Known(Known::Assistant(assistant)) => assistant.step(),
-            Entry::Known(Known::Attachment(_) | Known::Passing(_)) | Entry::Unknown(_) => None,
+            Entry::Known(Known::User(user)) => user.step().into_iter().collect(),
+            Entry::Known(Known::Assistant(assistant)) => assistant.steps(),
+            Entry::Known(Known::Attachment(_) | Known::Passing(_)) | Entry::Unknown(_) => Vec::new(),
         }
     }
 

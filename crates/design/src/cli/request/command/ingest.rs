@@ -15,7 +15,9 @@ use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::Encoded;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
+use invariants::Ignoring;
 
 #[derive(Debug)]
 struct Lifted {
@@ -64,6 +66,19 @@ pub struct Resumed {
 pub struct Survey {
     list: List,
     reach: Reach,
+    nesting: Nesting,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Scope {
+    reach: Reach,
+    nesting: Nesting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nesting {
+    Flat,
+    Subagents,
 }
 
 pipeline::measured! {
@@ -99,7 +114,7 @@ impl Ingest {
         K::Next: Driven,
     {
         let list = ground.listing(Transcripts::Workspace);
-        Ingest::over(vec![Survey { list, reach: Reach::Workspace }], persistence, then)
+        Ingest::over(vec![Survey { list, reach: Reach::Workspace, nesting: Nesting::Flat }], persistence, then)
     }
 
     pub fn over<K: Edge<Result<Tally, Failure>>>(surveys: Vec<Survey>, persistence: Persistence, then: K) -> Listing<K>
@@ -107,31 +122,70 @@ impl Ingest {
         K::Next: Driven,
     {
         let cursors = (persistence == Persistence::File).then_some(Fetch(SessionCursors));
-        let reaches = surveys.iter().map(|survey| survey.reach).collect();
+        let reaches = surveys.iter().map(|survey| Scope { reach: survey.reach, nesting: survey.nesting }).collect();
         let transcripts = surveys.into_iter().map(|survey| survey.list).collect();
         Listing { cursors, transcripts, reaches, persistence, then }
     }
 
     #[asks(cursors: Option<Fetch<SessionCursors>>, transcripts: Vec<List>)]
     pub fn listing<K: Edge<Result<Tally, Failure>>>(
-        reaches: Vec<Reach>,
+        reaches: Vec<Scope>,
         persistence: Persistence,
         then: K,
         cursors: Option<Result<Cursors, Refusal>>,
+        listed: Vec<Result<Vec<File>, Refusal>>,
+    ) -> Descending<K>
+    where
+        K::Next: Driven,
+    {
+        let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
+        let found: Result<(Cursors, Vec<Resumed>, Vec<List>), Failure> = resumed.and_then(|known| {
+            let each = reaches.into_iter().zip(listed).map(|(Scope { reach, nesting }, files)| {
+                let entries = files.map_err(Failure::Refused)?;
+                let nested: Vec<List> = match nesting {
+                    Nesting::Flat => Vec::new(),
+                    Nesting::Subagents => entries.iter().filter_map(Ground::subagents).collect(),
+                };
+                let sessions: Vec<Resumed> =
+                    entries.into_iter().filter_map(|file| Resumed::of(&known, file, reach)).collect();
+                Ok((sessions, nested))
+            });
+            let surveyed = each.collect::<Result<Vec<(Vec<Resumed>, Vec<List>)>, Failure>>()?;
+            let (sessions, nested): (Vec<Vec<Resumed>>, Vec<Vec<List>>) = surveyed.into_iter().unzip();
+            Ok((known, sessions.into_iter().flatten().collect(), nested.into_iter().flatten().collect()))
+        });
+        match found {
+            Ok((known, sessions, subagents)) => {
+                Descending { subagents, known, sessions: Ok(sessions), persistence, then }
+            }
+            Err(failure) => Descending {
+                subagents: Vec::new(),
+                known: Cursors::default(),
+                sessions: Err(failure),
+                persistence,
+                then,
+            },
+        }
+    }
+
+    #[asks(subagents: Vec<List>)]
+    pub fn descending<K: Edge<Result<Tally, Failure>>>(
+        known: Cursors,
+        sessions: Result<Vec<Resumed>, Failure>,
+        persistence: Persistence,
+        then: K,
         listed: Vec<Result<Vec<File>, Refusal>>,
     ) -> Reading<K>
     where
         K::Next: Driven,
     {
-        let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
-        let sessions: Result<Vec<Resumed>, Failure> = resumed.and_then(|known| {
-            let each = reaches.into_iter().zip(listed).map(|(reach, files)| {
-                let found = files.map_err(Failure::Refused)?;
-                Ok(found.into_iter().filter_map(|file| Resumed::of(&known, file, reach)).collect::<Vec<Resumed>>())
-            });
-            Ok(each.collect::<Result<Vec<Vec<Resumed>>, Failure>>()?.into_iter().flatten().collect())
-        });
-        Ingest::chunked(sessions, Tally::default(), persistence, then)
+        let nested = listed
+            .into_iter()
+            .filter_map(|files| files.ignoring(Ignored::Unnested))
+            .flatten()
+            .filter_map(move |file| Resumed::of(&known, file, Reach::Foreign));
+        let every = sessions.map(|top| top.into_iter().chain(nested).collect());
+        Ingest::chunked(every, Tally::default(), persistence, then)
     }
 
     fn chunked<K: Edge<Result<Tally, Failure>>>(
@@ -225,8 +279,8 @@ impl Ingest {
 }
 
 impl Survey {
-    pub fn new(list: List, reach: Reach) -> Survey {
-        Survey { list, reach }
+    pub fn new(list: List, reach: Reach, nesting: Nesting) -> Survey {
+        Survey { list, reach, nesting }
     }
 }
 

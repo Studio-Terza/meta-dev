@@ -4749,15 +4749,23 @@ heard = [
 specs = "/h/specs"
 checkout = "/h/repo"
 ''' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl'] }] },
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl', '/h/.claude/projects/-h-work/s'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl', '/h/.claude/projects/-h-meta/h0'] }] },
+  { All = [{ Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-w1.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-w1.meta.json', '/h/.claude/projects/-h-work/s/subagents/agent-f1.jsonl'] }, 'Missing'] },
   { All = [{ Read = '''
 {"type":"user","uuid":"o1","parentUuid":"p0","sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","message":{"role":"user","content":"Merge it."}}
 {"type":"assistant","uuid":"a1","parentUuid":"o1","sessionId":"s","timestamp":"2026-12-03T10:00:04.000Z","cwd":"/h/wt-ledger","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":3,"cache_creation_input_tokens":200,"cache_read_input_tokens":1000,"output_tokens":50},"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cargo test --workspace"}}]}}
 ''' }, { Read = '''
 {"type":"user","uuid":"h1","parentUuid":null,"sessionId":"h","timestamp":"2026-12-03T10:01:00.000Z","message":{"role":"user","content":"Pick the quotes."}}
 {"type":"assistant","uuid":"h2","parentUuid":"h1","sessionId":"h","timestamp":"2026-12-03T10:01:02.000Z","message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":10,"output_tokens":5},"content":[{"type":"text","text":"[]"}]}}
+''' }, { Read = '''
+{"type":"user","uuid":"w1","parentUuid":null,"isSidechain":true,"agentId":"w1","sessionId":"s","timestamp":"2026-12-03T10:02:00.000Z","message":{"role":"user","content":"Build the ledger."}}
+{"type":"assistant","uuid":"w2","parentUuid":"w1","isSidechain":true,"agentId":"w1","sessionId":"s","timestamp":"2026-12-03T10:02:05.000Z","cwd":"/h/wt-ledger","message":{"id":"m30","model":"claude-sonnet-5-5","usage":{"input_tokens":4,"cache_creation_input_tokens":300,"cache_read_input_tokens":2000,"output_tokens":70},"content":[{"type":"text","text":"Built."}]}}
+''' }, { Read = '''
+{"type":"fork-context-ref","agentId":"f1","parentSessionId":"s","parentLastUuid":"a1","contextLength":3}
+{"type":"assistant","uuid":"f2","parentUuid":null,"isSidechain":true,"agentId":"f1","sessionId":"s","timestamp":"2026-12-03T10:03:00.000Z","cwd":"/h/wt-ledger","message":{"id":"m31","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":900,"output_tokens":40},"content":[{"type":"text","text":"Forked."}]}}
+{"type":"assistant","uuid":"f3","parentUuid":"f2","isSidechain":true,"agentId":"f1","sessionId":"s","timestamp":"2026-12-03T10:03:09.000Z","cwd":"/h/wt-ledger","message":{"id":"m32","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":950,"output_tokens":20},"content":[{"type":"text","text":"Done."}]}}
 ''' }] },
-  { All = [{ Committed = 6 }, { Committed = 4 }] },
+  { All = [{ Committed = 6 }, { Committed = 4 }, { Committed = 4 }, { Committed = 4 }] },
   { Succeeded = '''[
 {"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
 {"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},

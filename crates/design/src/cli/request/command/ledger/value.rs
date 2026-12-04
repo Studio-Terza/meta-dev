@@ -111,9 +111,11 @@ impl Worktrees {
             (_, _, Some(open)) => Value::Feature(Featured { pull: open.number, details: Laned::each(open, specs) }),
             (_, Some(named), None) => Value::Unpulled(named.clone()),
             (Some(Trigger::Owner), None, _) => Value::Discussion,
-            (Some(Trigger::HookBlock | Trigger::Tick | Trigger::Spawned | Trigger::Compacted), None, _) => {
-                Value::Overhead
-            }
+            (
+                Some(Trigger::HookBlock | Trigger::Tick | Trigger::Spawned | Trigger::Forked | Trigger::Compacted),
+                None,
+                _,
+            ) => Value::Overhead,
             (
                 Some(Trigger::Notification | Trigger::Peer | Trigger::Continued | Trigger::Unclassified) | None,
                 None,

@@ -21,15 +21,15 @@ impl Parsed {
 
 struct Entered {
     line: Option<Line>,
-    step: Option<Step>,
+    steps: Vec<Step>,
 }
 
 impl FromIterator<Entered> for Parsed {
     fn from_iter<Each: IntoIterator<Item = Entered>>(entered: Each) -> Parsed {
         let empty = Parsed { lines: Vec::new(), steps: Vec::new() };
-        entered.into_iter().fold(empty, |mut parsed, Entered { line, step }| {
+        entered.into_iter().fold(empty, |mut parsed, Entered { line, steps }| {
             parsed.lines.extend(line);
-            parsed.steps.extend(step);
+            parsed.steps.extend(steps);
             parsed
         })
     }
@@ -46,10 +46,10 @@ impl Line {
 
     fn read(line: &str) -> Entered {
         Entry::lexed(line).ignoring(Ignored::Unparsed).map_or_else(
-            || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), step: None },
+            || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), steps: Vec::new() },
             |entry| {
-                let step = entry.step();
-                Entered { line: Option::<Line>::from(entry), step }
+                let steps = entry.steps();
+                Entered { line: Option::<Line>::from(entry), steps }
             },
         )
     }

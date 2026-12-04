@@ -87,6 +87,7 @@ pub enum Trigger {
     Tick,
     Peer,
     Spawned,
+    Forked,
     Continued,
     Compacted,
     Restarted,

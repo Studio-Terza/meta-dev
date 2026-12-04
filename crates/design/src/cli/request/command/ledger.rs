@@ -18,7 +18,7 @@ use store_ports::Written;
 
 use super::super::persistence::Persistence;
 use super::super::{Ground, Kept, Local, Place, Transcripts};
-use super::ingest::{Ingest, Listing, Survey, Tally};
+use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
 use crate::cli::request::cited::Detail;
@@ -97,7 +97,7 @@ impl Spending {
                     .into_iter()
                     .map(|project| {
                         let reach = if project == own { Reach::Workspace } else { Reach::Foreign };
-                        Survey::new(List(project), reach)
+                        Survey::new(List(project), reach, Nesting::Subagents)
                     })
                     .collect();
                 Surveyed::Listing(Ingest::over(surveys, Persistence::File, spending))

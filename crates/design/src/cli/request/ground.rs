@@ -106,6 +106,14 @@ impl Ground {
         }
     }
 
+    pub fn subagents(entry: &machine::File) -> Option<machine::List> {
+        let session = entry.inner();
+        session
+            .name(Naming::Extension)
+            .is_none()
+            .then(|| machine::List(machine::File::new(session.join(Ground::SUBAGENTS))))
+    }
+
     pub fn transcript(&self, session: &SessionId) -> Place {
         self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
     }

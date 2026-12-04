@@ -38,7 +38,7 @@ impl SessionRecords {
         };
         SessionRecords {
             lifted,
-            ledger: Ledger::total(read.steps().iter().map(Ledger::from)),
+            ledger: Ledger::total(read.steps().iter().map(Ledger::from)).filed(session),
             cursor: CursorRow::reached(session, read.cursor()),
         }
     }
