@@ -1,0 +1,20 @@
+$ design lint --pipelines=tune tests/.lint/pipelines/gold.toml tests/.lint/pipelines/checkouts
+Some(0)
+--- out
+{"golden":{"pull":2,"half":"tune","before":"split","after":"joined","name":"two loaders unified into one","owner":["first"],"members":[{"path":"src/lib.rs","line":11},{"path":"src/lib.rs","line":17}]},"covered":2,"standing":{"gone":"stage Observed(&Path|,)->Ledger|"}}
+{"golden":{"pull":4,"half":"tune","before":"split","after":"split","name":"two loaders left apart","owner":["second","third"],"members":[{"path":"src/lib.rs","line":10},{"path":"src/lib.rs","line":18}]},"covered":2,"standing":{"kept":"stage Observed(&Path|,)->Ledger|"}}
+{"golden":{"pull":6,"half":"tune","before":"split","after":"joined","name":"a loader and a type the detector cannot pair","owner":["fourth"],"members":[{"path":"src/lib.rs","line":3},{"path":"src/lib.rs","line":16}]},"covered":1,"standing":"missed"}
+{"golden":{"pull":8,"half":"tune","before":"split","after":"moved","name":"two loaders moved to a module of their own","owner":["sixth"],"members":[{"path":"src/lib.rs","line":11},{"path":"src/lib.rs","line":17}]},"covered":2,"standing":{"gone":"stage Observed(&Path|,)->Ledger|"}}
+{"families":4,"found":3,"gone":2}
+--- err
+$ design lint --pipelines=test tests/.lint/pipelines/gold.toml tests/.lint/pipelines/checkouts
+Some(0)
+--- out
+{"golden":{"pull":7,"half":"test","before":"moved","after":"joined","name":"two loaders in a module unified into one","owner":["fifth"],"members":[{"path":"src/other.rs","line":6},{"path":"src/other.rs","line":12}]},"covered":2,"standing":{"gone":"stage Observed(&Path|,)->Ledger|"}}
+{"families":1,"found":1,"gone":1}
+--- err
+$ design lint --pipelines=test tests/.lint/pipelines/gold.toml
+Some(1)
+--- out
+--- err
+usage: lint --pipelines=<tune|test> <gold.toml> <checkouts directory>

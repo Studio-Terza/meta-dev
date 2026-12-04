@@ -6,6 +6,7 @@ use test_failure::{Failed, Passed};
 
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
+use json_ports::Json;
 use newtype::Wrapping;
 use proptest::prelude::{any, prop_assert_eq};
 use proptest::test_runner::{Config, RngSeed, TestRunner};
@@ -20,6 +21,7 @@ ignored! {
 }
 
 const FIXTURE: &str = include_str!("lines.jsonl");
+const STEPS: &str = include_str!("steps.jsonl");
 
 struct Transcript;
 
@@ -86,6 +88,13 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     test_failure::golden!("tests/lines.txt").checked(shown)
+}
+
+#[test]
+fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<ExitCode, Failed> {
+    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
+    let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
+    test_failure::golden!("tests/steps.txt").checked(shown.collect::<Result<String, Failed>>()?)
 }
 
 #[test]

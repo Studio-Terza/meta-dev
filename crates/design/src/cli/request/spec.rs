@@ -191,6 +191,10 @@ impl Entry {
         }
     }
 
+    pub fn status(&self) -> Status {
+        self.status
+    }
+
     pub fn open(&self) -> Option<&Entry> {
         Some(self).filter(|entry| entry.status == Status::Open)
     }

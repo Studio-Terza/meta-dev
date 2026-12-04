@@ -1,0 +1,10 @@
+{
+  "query": "\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  }
+}

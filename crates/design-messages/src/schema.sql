@@ -28,3 +28,48 @@ CREATE TABLE failed_checks (
     name TEXT NOT NULL CHECK (name <> ''),
     PRIMARY KEY (pull, name)
 ) STRICT;
+
+CREATE TABLE calls (
+    message TEXT PRIMARY KEY NOT NULL CHECK (message <> ''),
+    session TEXT NOT NULL,
+    at TEXT NOT NULL,
+    model TEXT NOT NULL CHECK (model <> ''),
+    fresh INTEGER NOT NULL CHECK (fresh >= 0),
+    written INTEGER NOT NULL CHECK (written >= 0),
+    read INTEGER NOT NULL CHECK (read >= 0),
+    output INTEGER NOT NULL CHECK (output >= 0),
+    place TEXT
+) STRICT;
+
+CREATE INDEX calls_by_session ON calls (session, at);
+
+CREATE TABLE tool_uses (
+    id TEXT PRIMARY KEY NOT NULL CHECK (id <> ''),
+    message TEXT NOT NULL REFERENCES calls (message),
+    name TEXT NOT NULL CHECK (name <> ''),
+    target TEXT
+) STRICT;
+
+CREATE INDEX tool_uses_by_message ON tool_uses (message);
+
+CREATE TABLE openings (
+    uuid TEXT PRIMARY KEY NOT NULL,
+    session TEXT NOT NULL,
+    at TEXT NOT NULL,
+    trigger TEXT NOT NULL CHECK (trigger <> '')
+) STRICT;
+
+CREATE INDEX openings_by_session ON openings (session, at);
+
+CREATE TABLE pulls (
+    number INTEGER PRIMARY KEY NOT NULL CHECK (number > 0),
+    branch TEXT NOT NULL CHECK (branch <> ''),
+    state TEXT NOT NULL CHECK (state IN ('open', 'merged', 'closed'))
+) STRICT;
+
+CREATE TABLE pull_details (
+    pull INTEGER NOT NULL REFERENCES pulls (number),
+    project TEXT NOT NULL CHECK (project <> ''),
+    detail INTEGER NOT NULL CHECK (detail > 0),
+    PRIMARY KEY (pull, project, detail)
+) STRICT;

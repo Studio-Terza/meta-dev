@@ -9,6 +9,7 @@ mod judged;
 mod lint;
 mod lints;
 mod model;
+mod pipelines;
 mod pool;
 mod reading;
 mod smells;
@@ -21,5 +22,7 @@ mod walk;
 mod workspace;
 
 pub use judged::{Judged, Shown, Verdict};
+pub use lints::Families;
+pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;
 pub use tree::Holding;

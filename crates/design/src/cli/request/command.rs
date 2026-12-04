@@ -1,6 +1,7 @@
 mod emit;
 mod hook;
 mod ingest;
+mod ledger;
 mod reconciling;
 mod wait;
 
@@ -17,15 +18,21 @@ use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
+use design_messages::Day;
 use hook::Hooked;
 pub use ingest::Ingest;
 use ingest::Told;
+use invariants::Ignoring;
+use ledger::Spending;
+
+use super::ignored::Ignored;
 use reconciling::Reconciling;
 use wait::Waiting;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     Ingest(Persistence),
+    Ledger(Option<Day>),
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
@@ -36,6 +43,10 @@ pub enum Command {
 enum Word {
     #[strum(serialize = "ingest")]
     Ingest,
+    #[strum(serialize = "ledger")]
+    Ledger,
+    #[strum(serialize = "--day")]
+    Day,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -60,6 +71,11 @@ impl Command {
         match (heard.as_slice(), words) {
             ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
+            ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
+            ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
+                let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
+                dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
+            }
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
@@ -80,6 +96,7 @@ impl Command {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
             Command::Ingest(_)
+            | Command::Ledger(_)
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
             | Command::Reconcile(_)
@@ -96,6 +113,7 @@ impl Command {
     ) -> Played<Result<Uttered, Failure>> {
         match self {
             Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
+            Command::Ledger(day) => Spending::begun(ground, day).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),

@@ -1,17 +1,32 @@
 mod boundary;
 
-use crate::{Cursor, Line};
+use crate::{Cursor, Line, Step};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     lines: Vec<Line>,
+    steps: Vec<Step>,
     cursor: Cursor,
 }
 
 impl Read {
+    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Cursor) -> Read {
+        Read { lines, steps, cursor }
+    }
+
     #[must_use]
     pub fn cursor(&self) -> Cursor {
         self.cursor
+    }
+
+    #[must_use]
+    pub fn lines(&self) -> &[Line] {
+        &self.lines
+    }
+
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
     }
 }
 

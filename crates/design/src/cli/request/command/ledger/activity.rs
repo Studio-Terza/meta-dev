@@ -1,0 +1,416 @@
+use std::collections::BTreeSet;
+use std::str::FromStr;
+
+use design_messages::ToolSpent;
+use file_ports::Location;
+use grammar::shell::{Directory, Plain, Ran};
+use invariants::Ignoring;
+use newtype::{Newtype, Ours, Serialize, Wrapping};
+use transcript_ports::{Body, ToolName};
+
+use super::value::Worktrees;
+use crate::cli::request::ignored::Ignored;
+
+#[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Activity {
+    Read,
+    Write,
+    Verify,
+    Wait,
+    Coordinate,
+    Reason,
+    Mixed,
+    Unclassified(Unknown),
+}
+
+#[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Unknown {
+    Tool(ToolName),
+    Program(Spoken),
+    Unread,
+}
+
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Spoken(String);
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+enum Tool {
+    #[strum(
+        serialize = "Read",
+        serialize = "Grep",
+        serialize = "Glob",
+        serialize = "WebFetch",
+        serialize = "WebSearch",
+        serialize = "ToolSearch",
+        serialize = "ListAgents",
+        serialize = "TaskList",
+        serialize = "TaskGet"
+    )]
+    Looked,
+    #[strum(serialize = "Edit", serialize = "Write", serialize = "MultiEdit", serialize = "NotebookEdit")]
+    Wrote,
+    #[strum(serialize = "TaskOutput", serialize = "ScheduleWakeup", serialize = "Monitor")]
+    Waited,
+    #[strum(
+        serialize = "Agent",
+        serialize = "Task",
+        serialize = "SendMessage",
+        serialize = "CrossSessionMessage",
+        serialize = "TaskCreate",
+        serialize = "TaskUpdate",
+        serialize = "TaskStop",
+        serialize = "TodoWrite",
+        serialize = "Skill",
+        serialize = "EnterWorktree",
+        serialize = "ExitWorktree",
+        serialize = "CronCreate",
+        serialize = "CronDelete"
+    )]
+    Directed,
+    #[strum(serialize = "Bash")]
+    Shell,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
+enum Program {
+    Design,
+    Gh,
+    Git,
+    #[strum(serialize = "sleep", serialize = "until", serialize = "wait")]
+    Sleeps,
+    #[strum(
+        serialize = "cargo",
+        serialize = "make",
+        serialize = "yarn",
+        serialize = "npm",
+        serialize = "npx",
+        serialize = "docker",
+        serialize = "lldb",
+        serialize = "swift",
+        serialize = "xcodebuild"
+    )]
+    Builds,
+    #[strum(
+        serialize = "cd",
+        serialize = "echo",
+        serialize = "printf",
+        serialize = "pwd",
+        serialize = "true",
+        serialize = "false",
+        serialize = "export",
+        serialize = "test",
+        serialize = "[",
+        serialize = ":",
+        serialize = "bash",
+        serialize = "sh",
+        serialize = "zsh",
+        serialize = "env",
+        serialize = "time",
+        serialize = "timeout",
+        serialize = "xargs",
+        serialize = "set",
+        serialize = "exit"
+    )]
+    Neutral,
+    #[strum(
+        serialize = "pkill",
+        serialize = "kill",
+        serialize = "crontab",
+        serialize = "rustup",
+        serialize = "claude",
+        serialize = "open"
+    )]
+    Directs,
+    #[strum(
+        serialize = "ls",
+        serialize = "cat",
+        serialize = "head",
+        serialize = "tail",
+        serialize = "grep",
+        serialize = "rg",
+        serialize = "find",
+        serialize = "wc",
+        serialize = "sed",
+        serialize = "awk",
+        serialize = "sort",
+        serialize = "uniq",
+        serialize = "cut",
+        serialize = "tr",
+        serialize = "jq",
+        serialize = "sqlite3",
+        serialize = "diff",
+        serialize = "xxd",
+        serialize = "date",
+        serialize = "which",
+        serialize = "du",
+        serialize = "stat",
+        serialize = "file",
+        serialize = "tree",
+        serialize = "readlink",
+        serialize = "realpath",
+        serialize = "basename",
+        serialize = "dirname",
+        serialize = "od",
+        serialize = "paste",
+        serialize = "rev",
+        serialize = "fold",
+        serialize = "comm",
+        serialize = "df",
+        serialize = "nproc",
+        serialize = "ps",
+        serialize = "pgrep",
+        serialize = "lsof",
+        serialize = "sysctl",
+        serialize = "python3",
+        serialize = "perl",
+        serialize = "node",
+        serialize = "aws",
+        serialize = "hex",
+        serialize = "hq",
+        serialize = "curl",
+        serialize = "shasum",
+        serialize = "md5",
+        serialize = "column",
+        serialize = "seq",
+        serialize = "printenv",
+        serialize = "whoami",
+        serialize = "uname",
+        serialize = "tac",
+        serialize = "less",
+        serialize = "nl"
+    )]
+    Reads,
+    #[strum(
+        serialize = "mkdir",
+        serialize = "rm",
+        serialize = "rmdir",
+        serialize = "cp",
+        serialize = "mv",
+        serialize = "touch",
+        serialize = "ln",
+        serialize = "chmod",
+        serialize = "tee",
+        serialize = "rustfmt"
+    )]
+    Writes,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "kebab-case")]
+enum GitVerb {
+    #[strum(
+        serialize = "log",
+        serialize = "show",
+        serialize = "diff",
+        serialize = "status",
+        serialize = "blame",
+        serialize = "rev-parse",
+        serialize = "ls-files",
+        serialize = "ls-remote",
+        serialize = "grep",
+        serialize = "branch",
+        serialize = "merge-base",
+        serialize = "cat-file",
+        serialize = "ls-tree",
+        serialize = "rev-list",
+        serialize = "reflog",
+        serialize = "merge-tree",
+        serialize = "check-ignore",
+        serialize = "archive",
+        serialize = "config",
+        serialize = "remote",
+        serialize = "describe",
+        serialize = "for-each-ref",
+        serialize = "shortlog",
+        serialize = "show-ref",
+        serialize = "symbolic-ref",
+        serialize = "name-rev",
+        serialize = "count-objects",
+        serialize = "range-diff",
+        serialize = "whatchanged",
+        serialize = "var"
+    )]
+    Looks,
+    #[strum(
+        serialize = "add",
+        serialize = "commit",
+        serialize = "push",
+        serialize = "fetch",
+        serialize = "pull",
+        serialize = "merge",
+        serialize = "worktree",
+        serialize = "checkout",
+        serialize = "switch",
+        serialize = "rebase",
+        serialize = "reset",
+        serialize = "stash",
+        serialize = "rm",
+        serialize = "mv",
+        serialize = "tag",
+        serialize = "cherry-pick",
+        serialize = "revert",
+        serialize = "restore",
+        serialize = "apply",
+        serialize = "am",
+        serialize = "clean",
+        serialize = "init",
+        serialize = "clone",
+        serialize = "gc",
+        serialize = "prune",
+        serialize = "update-ref",
+        serialize = "update-index",
+        serialize = "notes",
+        serialize = "bisect"
+    )]
+    Changes,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+enum GhVerb {
+    #[strum(serialize = "run watch")]
+    Watches,
+    #[strum(
+        serialize = "api",
+        serialize = "pr view",
+        serialize = "pr list",
+        serialize = "pr diff",
+        serialize = "pr checks",
+        serialize = "run view",
+        serialize = "run list",
+        serialize = "issue view",
+        serialize = "issue list",
+        serialize = "workflow list",
+        serialize = "workflow view",
+        serialize = "run download",
+        serialize = "repo view",
+        serialize = "release view",
+        serialize = "release list",
+        serialize = "search",
+        serialize = "auth status",
+        serialize = "pr status"
+    )]
+    Looks,
+    #[strum(
+        serialize = "pr create",
+        serialize = "pr merge",
+        serialize = "pr edit",
+        serialize = "pr close",
+        serialize = "pr comment",
+        serialize = "pr update-branch",
+        serialize = "run rerun",
+        serialize = "run cancel",
+        serialize = "workflow run",
+        serialize = "pr ready",
+        serialize = "pr reopen",
+        serialize = "pr review",
+        serialize = "issue create",
+        serialize = "issue comment",
+        serialize = "issue close",
+        serialize = "label"
+    )]
+    Changes,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
+enum DesignVerb {
+    Lint,
+    Wait,
+    #[strum(serialize = "ledger", serialize = "version")]
+    Ledger,
+    #[strum(serialize = "ingest", serialize = "reconcile", serialize = "hook")]
+    Drives,
+}
+
+impl Activity {
+    pub fn of(tools: &[&ToolSpent]) -> Activity {
+        let kinds: BTreeSet<Activity> = tools.iter().flat_map(|tool| Activity::used(tool)).collect();
+        let unclassified = kinds.iter().find(|kind| matches!(kind, Activity::Unclassified(_)));
+        match (unclassified, kinds.first(), kinds.len()) {
+            (Some(unknown), _, _) => unknown.clone(),
+            (None, None, _) => Activity::Reason,
+            (None, Some(one), 1) => one.clone(),
+            (None, Some(_), _) => Activity::Mixed,
+        }
+    }
+
+    fn used(tool: &ToolSpent) -> Vec<Activity> {
+        let name = tool.name();
+        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
+            Some(Tool::Looked) => vec![Activity::Read],
+            Some(Tool::Wrote) => vec![Activity::Write],
+            Some(Tool::Waited) => vec![Activity::Wait],
+            Some(Tool::Directed) => vec![Activity::Coordinate],
+            Some(Tool::Shell) => Activity::shell(tool.target()),
+            None => vec![Activity::Unclassified(Unknown::Tool(name.clone()))],
+        }
+    }
+
+    pub fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
+        let target = tool.target()?.read();
+        match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
+            Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
+            Tool::Shell => {
+                let ended = Plain::read(target).ignoring(Ignored::Unclassed)?.ended().clone();
+                match ended {
+                    Directory::Started => None,
+                    Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
+                }
+            }
+            Tool::Waited | Tool::Directed => None,
+        }
+    }
+
+    fn shell(command: Option<&Body>) -> Vec<Activity> {
+        let plain = command.and_then(|said| Plain::read(said.read()).ignoring(Ignored::Unclassed));
+        let ran: Option<BTreeSet<Activity>> = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect());
+        match ran {
+            None => vec![Activity::Unclassified(Unknown::Unread)],
+            Some(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
+            Some(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
+        }
+    }
+
+    fn ran(ran: &Ran) -> Option<Activity> {
+        let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
+        let said =
+            ran.spoken().first().map_or_else(|| ran.program().to_owned(), |verb| format!("{} {verb}", ran.program()));
+        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
+        match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
+            Some(Program::Builds) => Some(Activity::Verify),
+            Some(Program::Sleeps) => Some(Activity::Wait),
+            Some(Program::Neutral) => None,
+            Some(Program::Directs) => Some(Activity::Coordinate),
+            Some(Program::Reads) => Some(Activity::Read),
+            Some(Program::Writes) => Some(Activity::Write),
+            Some(Program::Git) => Some(match Activity::spoken::<GitVerb>(ran) {
+                Some(GitVerb::Looks) => Activity::Read,
+                Some(GitVerb::Changes) => Activity::Coordinate,
+                None => unknown(),
+            }),
+            Some(Program::Gh) => Some(match Activity::spoken::<GhVerb>(ran) {
+                Some(GhVerb::Watches) => Activity::Wait,
+                Some(GhVerb::Looks) => Activity::Read,
+                Some(GhVerb::Changes) => Activity::Coordinate,
+                None => unknown(),
+            }),
+            Some(Program::Design) => Some(match Activity::spoken::<DesignVerb>(ran) {
+                Some(DesignVerb::Lint) => Activity::Verify,
+                Some(DesignVerb::Wait) => Activity::Wait,
+                Some(DesignVerb::Ledger) => Activity::Read,
+                Some(DesignVerb::Drives) => Activity::Coordinate,
+                None => unknown(),
+            }),
+            None => Some(program()),
+        }
+    }
+
+    fn spoken<Verb: FromStr>(ran: &Ran) -> Option<Verb> {
+        let spoken = ran.spoken();
+        let both = Verb::from_str(&spoken.join(" ")).ignoring(Ignored::Unclassed);
+        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Ignored::Unclassed)))
+    }
+}

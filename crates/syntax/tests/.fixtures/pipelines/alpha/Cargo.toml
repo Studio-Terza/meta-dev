@@ -1,0 +1,7 @@
+[package]
+name = "alpha"
+
+[lib]
+test = false
+doctest = false
+bench = false

@@ -1,3 +1,4 @@
+use crate::step::{Call, MessageId, ModelName, Opening, Tool, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Instant, Line, Record, SessionId, Skipped, Unrecognised, Uuid};
 
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +52,25 @@ impl Stamp {
 
     pub fn unrecognised(self, unrecognised: Unrecognised) -> Line {
         Line::Unrecognised(unrecognised.within(self.uuid, self.parent))
+    }
+
+    pub fn called(
+        &self,
+        message: MessageId,
+        model: ModelName,
+        usage: Usage,
+        tools: Vec<Tool>,
+        place: Option<WorkingDirectory>,
+    ) -> Call {
+        Call::new(message, self.session.clone(), self.timestamp.clone(), model, usage, tools, place)
+    }
+
+    pub fn opened(&self, trigger: Trigger) -> Opening {
+        Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), trigger)
+    }
+
+    pub fn parent(&self) -> Option<&Uuid> {
+        self.parent.as_ref()
     }
 }
 

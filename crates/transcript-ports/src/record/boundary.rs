@@ -5,22 +5,53 @@ use grammar::lines::Lines;
 use invariants::Ignoring;
 use json_ports::{Document, JsonFailure};
 
-use crate::{Ignored, Line, Turn, Unrecognised};
+use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
 
+pub(crate) struct Parsed {
+    lines: Vec<Line>,
+    steps: Vec<Step>,
+}
+
+impl Parsed {
+    pub(crate) fn read(self, cursor: Cursor) -> Read {
+        Read::new(self.lines, self.steps, cursor)
+    }
+}
+
+struct Entered {
+    line: Option<Line>,
+    step: Option<Step>,
+}
+
+impl FromIterator<Entered> for Parsed {
+    fn from_iter<Each: IntoIterator<Item = Entered>>(entered: Each) -> Parsed {
+        let empty = Parsed { lines: Vec::new(), steps: Vec::new() };
+        entered.into_iter().fold(empty, |mut parsed, Entered { line, step }| {
+            parsed.lines.extend(line);
+            parsed.steps.extend(step);
+            parsed
+        })
+    }
+}
+
 impl Line {
-    pub(crate) fn parsed(complete: &[u8]) -> Vec<Line> {
+    pub(crate) fn parsed(complete: &[u8]) -> Parsed {
         Lines::from(LossyText::from(complete).as_ref())
             .into_iter()
             .filter(|line| line.chars().next().is_some())
-            .filter_map(|line| Line::read(&line))
+            .map(|line| Line::read(&line))
             .collect()
     }
 
-    fn read(line: &str) -> Option<Line> {
-        Entry::lexed(line)
-            .ignoring(Ignored::Unparsed)
-            .map_or_else(|| Some(Line::Unrecognised(Unrecognised::unreadable())), Option::<Line>::from)
+    fn read(line: &str) -> Entered {
+        Entry::lexed(line).ignoring(Ignored::Unparsed).map_or_else(
+            || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), step: None },
+            |entry| {
+                let step = entry.step();
+                Entered { line: Option::<Line>::from(entry), step }
+            },
+        )
     }
 }
 

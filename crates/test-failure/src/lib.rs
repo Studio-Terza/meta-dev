@@ -10,7 +10,8 @@ use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
 use newtype::Newtype;
-use proptest::prelude::{Strategy, prop_assert_eq};
+use proptest::prelude::Strategy;
+use proptest::strategy::ValueTree;
 use proptest::string::string_regex;
 use proptest::test_runner::{Config, RngSeed, TestRunner};
 use toml_ports::Toml;
@@ -228,12 +229,10 @@ impl Passed {
         Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug,
         Spelled::Err: fmt::Display,
     {
-        Passed::lawful().run(&values, |value| {
+        Passed::all(Passed::drawn(&values)?.into_iter().map(|value| {
             let read = value.to_string().parse::<Spelled>().map_err(|unread| unread.to_string());
-            prop_assert_eq!(read, Ok(value));
-            Ok(())
-        })?;
-        Ok(ExitCode::SUCCESS)
+            Passed::equal(&read, &Ok(value))
+        }))
     }
 
     pub fn spelled<Spelled>(texts: Pattern) -> Result<ExitCode, Failed>
@@ -241,27 +240,26 @@ impl Passed {
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
     {
-        let canonical = string_regex(texts.0)?.prop_map(Text::new);
-        Passed::lawful().run(&canonical, |text| {
+        Passed::all(Passed::samples(texts)?.into_iter().map(|text| {
             let parsed = text.read().parse::<Spelled>();
             let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
-            prop_assert_eq!(reread, Ok(text));
-            Ok(())
-        })?;
-        Ok(ExitCode::SUCCESS)
+            Passed::equal(&reread, &Ok(text))
+        }))
     }
 
     pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
-        let canonical = string_regex(texts.0)?.prop_map(Text::new);
-        Passed::lawful().run(&canonical, |text| {
-            prop_assert_eq!(reread(&text), Some(text));
-            Ok(())
-        })?;
-        Ok(ExitCode::SUCCESS)
+        Passed::all(Passed::samples(texts)?.into_iter().map(|text| Passed::equal(&reread(&text), &Some(text))))
     }
 
-    fn lawful() -> TestRunner {
-        TestRunner::new(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })
+    pub fn samples(texts: Pattern) -> Result<Vec<Text>, Failed> {
+        Passed::drawn(&string_regex(texts.0)?.prop_map(Text::new))
+    }
+
+    fn drawn<Values: Strategy>(values: &Values) -> Result<Vec<Values::Value>, Failed> {
+        let mut seeded = TestRunner::new(Config { rng_seed: RngSeed::Fixed(0), ..Config::default() });
+        let cases = seeded.config().cases;
+        let draw = |_case| values.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
+        (0..cases).map(draw).collect()
     }
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {

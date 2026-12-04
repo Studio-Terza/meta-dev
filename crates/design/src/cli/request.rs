@@ -21,7 +21,7 @@ pub use ground::Ground;
 pub use local::Local;
 pub use place::{Given, Place};
 use projects::Projects;
-pub use projects::{Kept, Located};
+pub use projects::{Kept, Located, Transcripts};
 pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
@@ -63,7 +63,7 @@ impl Request {
     }
 
     pub fn command(&self) -> Command {
-        self.command
+        self.command.clone()
     }
 }
 

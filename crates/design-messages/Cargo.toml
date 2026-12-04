@@ -19,6 +19,7 @@ pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
+strum.workspace = true
 thiserror.workspace = true
 transcript-ports = { path = "../transcript-ports" }
 

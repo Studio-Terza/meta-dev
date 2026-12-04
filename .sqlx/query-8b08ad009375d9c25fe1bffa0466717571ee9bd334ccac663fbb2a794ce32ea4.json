@@ -1,0 +1,10 @@
+{
+  "query": "\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  }
+}

@@ -5,6 +5,7 @@ use json_ports::{JsonFailure, Object};
 
 use super::said::Hears;
 use super::stamp::Stamp;
+use crate::step::Trigger;
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(strum::EnumString, Clone, Copy, Debug)]
@@ -44,8 +45,27 @@ impl Source {
     }
 }
 
+impl Source {
+    fn trigger(self) -> Trigger {
+        match self {
+            Source::Human => Trigger::Owner,
+            Source::TaskNotification => Trigger::Notification,
+            Source::Coordinator | Source::Peer => Trigger::Peer,
+            Source::AutoContinuation => Trigger::Continued,
+            Source::Unclassified => Trigger::Unclassified,
+        }
+    }
+}
+
 impl Origin {
     const KIND: &'static str = "kind";
+
+    pub fn trigger(&self) -> Trigger {
+        match self {
+            Origin::Known(source) => source.trigger(),
+            Origin::Unknown(_) => Trigger::Unclassified,
+        }
+    }
 
     pub fn read(origin: Object<'_>) -> Result<Origin, JsonFailure> {
         let source = origin.tag(Self::KIND).and_then(|kind| kind.parse::<Source>().ignoring(Ignored::NotKnown));

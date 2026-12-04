@@ -12,7 +12,7 @@ use transcript_ports::{AgentId, SessionId};
 use super::ignored::Ignored;
 use super::local::Local;
 use super::place::{Given, Place};
-use super::projects::{Kept, Located};
+use super::projects::{Kept, Located, Transcripts};
 use super::typed::Typed;
 
 #[derive(Debug)]
@@ -52,8 +52,8 @@ impl<'run> Ground<'run> {
         self.located.harness()
     }
 
-    pub fn listing(&self) -> machine::List {
-        self.located.listing()
+    pub fn listing(&self, transcripts: Transcripts) -> machine::List {
+        self.located.listing(transcripts)
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
