@@ -122,6 +122,7 @@ shell = [
     "for f in $(ls); do cat $f; done",
     "B=/w/target/design; $B lint .",
     "design --workspace /w ledger --day 2026-12-03",
+    "echo a\nfor f in b; do cat $f; done",
     "bash -c 'rm x'",
     'sh -c "rm -rf /t/x"',
     "zsh -ec 'cd a && rm b'",
