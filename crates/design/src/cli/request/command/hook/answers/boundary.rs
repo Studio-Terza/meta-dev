@@ -50,8 +50,8 @@ enum Task {
                      its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
                      Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, \
                      rule, preference or next step that bears directly on what it says it will do. Keep at most \
-                     sixteen.\nReply with JSON only, no prose and no code fence: a list of passage numbers, such as \
-                     [3, 1]. Reply [] if none bear on it."
+                     sixteen, and list them most bearing first.\nReply with JSON only, no prose and no code fence: a \
+                     list of passage numbers, such as [3, 1]. Reply [] if none bear on it."
     )]
     Trimming,
 }
@@ -145,12 +145,12 @@ impl Answers {
     const KEPT: usize = 16;
 
     pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Answers> {
-        let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
-        let kept: Vec<Quote> = quotes
-            .iter()
-            .zip(1..)
-            .filter(|(_quote, number)| named.contains(number))
-            .map(|(quote, _number)| quote.clone())
+        let mut named: BTreeSet<usize> = BTreeSet::new();
+        let kept: Vec<Quote> = Replied(reply)
+            .listed::<usize>()
+            .into_iter()
+            .filter(|number| named.insert(*number))
+            .filter_map(|number| quotes.get(number.checked_sub(1)?).cloned())
             .take(Answers::KEPT)
             .collect();
         kept.is_empty().not().then_some(Answers(kept))

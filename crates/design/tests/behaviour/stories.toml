@@ -921,7 +921,7 @@ checkout = "work/main"
 ]
 
 [[story]]
-name = 'a trim that names seventeen passages keeps the first sixteen'
+name = 'a trim that names seventeen passages keeps the first sixteen it named, in its own order and each once'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -955,7 +955,7 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
+  { Succeeded = '{"subtype":"success","result":"[17, 3, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
