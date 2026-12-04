@@ -24,9 +24,10 @@ pub struct Call {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Output {
+pub enum Output {
     Captured,
     Inherited,
+    Detached,
 }
 
 #[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -54,8 +55,8 @@ impl Call {
     }
 
     #[must_use]
-    pub fn inherited(self) -> Call {
-        Call { output: Output::Inherited, ..self }
+    pub fn printing(self, output: Output) -> Call {
+        Call { output, ..self }
     }
 
     #[must_use]
@@ -107,6 +108,13 @@ impl Ran {
 }
 
 impl Printed {
+    #[must_use]
+    pub fn read(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Complained {
     #[must_use]
     pub fn read(&self) -> &str {
         &self.0

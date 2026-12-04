@@ -1,11 +1,14 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+pub mod running;
+
 use std::fmt;
 
-use dispatch_ports::{Heard, Printed};
+use dispatch_ports::{Heard, Printed, Started};
 use file_ports::Location;
 use json_ports::{Json, JsonFailure};
 use machine::Request;
+use transcript_ports::SessionId;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
@@ -21,6 +24,24 @@ use machine::Request;
 pub struct Prompt {
     said: String,
     directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = "claude",
+    words(
+        "-p", said, "--resume", session, "--model", "opus", "--permission-mode", "bypassPermissions",
+        "--disallowed-tools", "SendMessage", "Agent", "Workflow", "--append-system-prompt-file", brief.display(),
+        "--output-format", "stream-json", "--verbose",
+    ),
+    detached,
+    answer = heard(Started),
+)]
+pub struct Resume {
+    pub said: String,
+    pub session: SessionId,
+    pub brief: Location,
+    pub directory: Location,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

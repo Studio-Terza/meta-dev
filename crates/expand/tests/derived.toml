@@ -63,6 +63,8 @@ request = [
     "#[request(program = \"gh\", words(\"pr\", \"view\", pull), timeout = 60, answer = json(Head))] struct PullHead { pull: u8, directory: PathBuf }",
     "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply))] struct Prompt { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Unplaced { pull: u8 }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Placeless;",

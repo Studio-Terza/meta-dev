@@ -1,10 +1,10 @@
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Ran, Shell, SystemShell, shell_ops};
+use dispatch_ports::{Call, DispatchFailure, Heard, Output, Ran, Shell, Started, SystemShell, shell_ops};
 use file_ports::Location;
 use port_core::{Calls, Run};
 use serde::Deserialize;
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
 #[derive(Debug, Deserialize)]
@@ -19,12 +19,12 @@ struct Spoken {
     fed: Option<String>,
     seconds: u32,
     #[serde(default)]
-    output: Output,
+    output: Shown,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Output {
+enum Shown {
     #[default]
     Captured,
     Inherited,
@@ -39,8 +39,8 @@ impl Spoken {
             Timeout::new(self.seconds),
         );
         let shown = match self.output {
-            Output::Captured => call,
-            Output::Inherited => call.inherited(),
+            Shown::Captured => call,
+            Shown::Inherited => call.printing(Output::Inherited),
         };
         match self.fed.clone() {
             Some(fed) => shown.fed(fed),
@@ -73,4 +73,22 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
     assert_eq!(counted, [Calls::new(1); 2]);
     test_failure::golden!("tests/ran.txt").checked(shown)
+}
+
+#[test]
+fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_its_deadline() -> Result<ExitCode, Failed>
+{
+    let run = Run::root();
+    let shell = run.port(SystemShell);
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
+    let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
+    let started = shell.ran(&sleeping)?;
+    let printed = started.succeeded().ok_or("a detached call answers that it started")?;
+    let pid = Started::heard(printed)?.pid().to_string();
+    let checked =
+        |program: &str, said: &[&str]| shell.ran(&Call::new(program, words(said), here.clone(), Timeout::new(3)));
+    let alive = checked("kill", &["-0", &pid])?;
+    let stopped = checked("kill", &[&pid])?;
+    Passed::equal(&[alive, stopped].map(|ran| ran.succeeded().is_some()), &[true; 2])
 }

@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 file-ports = { path = "../file-ports" }
+json-ports = { path = "../json-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }

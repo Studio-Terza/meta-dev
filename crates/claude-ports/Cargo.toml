@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-programs = ["claude"]
+programs = ["claude", "pgrep", "kill"]
 
 [lib]
 test = false
@@ -16,11 +16,13 @@ bench = false
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
+grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
+transcript-ports = { path = "../transcript-ports" }
 
 [lints]
 workspace = true
