@@ -915,12 +915,13 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
 
 [[story]]
-name = 'every passage the shards pick is injected, with no trim call and no cap'
+name = 'the trim keeps every passage it names once, in its own order with the newest first if it says so, drops the ones it leaves out, and has no cap'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -954,12 +955,13 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
+  { Succeeded = '{"subtype":"success","result":"[17, 3, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
 
 [[story]]
-name = 'a number past the shard quotes nothing, while a refused reading and an unparsed reply each block naming one unread reply'
+name = 'a number past the shard quotes nothing and asks no trim, while a refused reading and an unparsed reply each block naming one unread reply, and an unparsed trim reply blocks naming one of two'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -1016,6 +1018,24 @@ checkout = "work/main"
   { All = ['Written'] },
 ]
 
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '' }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"keep the first"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
 [[story]]
 name = 'owner words bearing on a brief or a plain message are appended to it with their ids, a structured message and a brief nothing bears on pass unchanged, and a failed reading appends its unread count'
 
@@ -1031,6 +1051,7 @@ heard = [
   { All = [{ Committed = 3 }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
 [[story.step]]
@@ -1040,6 +1061,7 @@ heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
@@ -1092,6 +1114,7 @@ checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1125,6 +1148,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
@@ -4905,6 +4929,7 @@ heard = [
 {"type":"user","message":{"content":"A plain owner message."},"timestamp":"2026-11-29T00:02:00Z"}
 ''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o4', '2026-11-29T00:01:00Z', 'owner', 'Said at the stop, so not before it.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[2]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
 ]
 
 [[story]]
