@@ -570,7 +570,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -610,7 +610,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 0, text = '''
 building
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
 [[story]]
@@ -634,7 +634,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
 [[story]]
@@ -658,7 +658,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
 ''', touched = 1 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
 [[story]]
@@ -682,7 +682,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 45, text = '''
 building
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = [{ Committed = 1 }] },
 ]
 
@@ -707,7 +707,7 @@ checkout = "work/main"
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
 [[story]]
@@ -732,7 +732,7 @@ checkout = "work/main"
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
 [[story]]
@@ -763,7 +763,7 @@ building
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -798,7 +798,7 @@ checkout = "work/main"
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = [{ Committed = 1 }] },
 ]
 
@@ -823,7 +823,7 @@ checkout = "work/main"
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [['agent-hung']] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -867,7 +867,7 @@ checkout = "work/main"
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"stop_sequence"}}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = [{ Committed = 2 }] },
 ]
 
@@ -961,7 +961,31 @@ checkout = "work/main"
 ]
 
 [[story]]
-name = 'a number past the shard, a refused reading and an unparsed reply quote nothing'
+name = 'a trim reply that does not parse keeps nothing and blocks naming one unread reply of two'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+''' }] },
+  { All = [{ Committed = 2 }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"none of them"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
+name = 'a number past the shard quotes nothing, while a refused reading and an unparsed reply each block naming one unread reply'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -1019,7 +1043,7 @@ checkout = "work/main"
 ]
 
 [[story]]
-name = 'owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged'
+name = 'owner words bearing on a brief or a plain message are appended to it with their ids, a structured message and a brief nothing bears on pass unchanged, and a failed reading appends its unread count'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
@@ -1261,7 +1285,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "tools-retirement", detail = 1, landed = [] }
@@ -1368,7 +1392,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -1553,7 +1577,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 said = "free text is not an item"
@@ -1581,7 +1605,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "Tools Retirement", detail = 1 }
@@ -1608,7 +1632,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 pull = 43
@@ -4342,7 +4366,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  'Unrun',
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
   { All = ['Written', { Read = '''
 [[item]]
 ruling = { asked = "4c37" }
