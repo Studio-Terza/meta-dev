@@ -4,7 +4,9 @@ use pipeline::{Frontier, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
-use super::spelled::{Argued, Branching, Flag, Gitting, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling};
+use super::spelled::{
+    Argued, Branching, Flag, Flagged, Gitting, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
+};
 use super::{
     Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
     Ran, Reach, Simple, Target, Unreadable, Word,
