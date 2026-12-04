@@ -18,6 +18,7 @@ pub struct Asked {
     format: Format,
     chunk: usize,
     cut: Option<usize>,
+    kept: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +95,7 @@ impl Asked {
             format: Format::Headed,
             chunk: Reading::CHUNK,
             cut: None,
+            kept: Answers::KEPT,
         }
     }
 
@@ -103,6 +105,22 @@ impl Asked {
 
     pub fn cut(self, cut: Option<usize>) -> Asked {
         Asked { cut, ..self }
+    }
+
+    pub fn keeping(self, kept: usize) -> Asked {
+        Asked { kept, ..self }
+    }
+
+    pub fn kept(&self) -> usize {
+        self.kept
+    }
+
+    fn spelled(&self) -> String {
+        match self.kept {
+            8 => "eight".to_owned(),
+            16 => "sixteen".to_owned(),
+            other => other.to_string(),
+        }
     }
 
     pub fn quoting(self, length: Length) -> Asked {
@@ -195,14 +213,14 @@ impl Answers {
         &self.0
     }
 
-    pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Answers> {
+    pub fn kept(reply: &Reply, quotes: &[Quote], cap: usize) -> Option<Answers> {
         let named: BTreeSet<usize> = Replied(reply).listed::<usize>().into_iter().collect();
         let kept: Vec<Quote> = quotes
             .iter()
             .zip(1..)
             .filter(|(_quote, number)| named.contains(number))
             .map(|(quote, _number)| quote.clone())
-            .take(Answers::KEPT)
+            .take(cap)
             .collect();
         kept.is_empty().not().then_some(Answers(kept))
     }
@@ -299,10 +317,11 @@ impl fmt::Display for Trimming<'_> {
                 formatter,
                 "{}\n{}\n\n\
                  Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
-                 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most eight.\n\
+                 Keep only the passages the agent needs now: an earlier answer to what it asks, or a decision, rule, preference or next step that bears directly on what it says it will do. Keep at most {}.\n\
                  Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.\n\n{}",
                 self.asked.moment,
                 self.asked.question,
+                self.asked.spelled(),
                 self.quotes.join("")
             );
         }
@@ -314,7 +333,7 @@ impl fmt::Display for Trimming<'_> {
              Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.\n\n{}",
             self.asked.moment,
             self.asked.question,
-            Answers::KEPT,
+            self.asked.kept,
             self.quotes.join("\n")
         )
     }

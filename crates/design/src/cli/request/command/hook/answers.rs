@@ -20,6 +20,6 @@ impl Answers {
             Some(_first) => tape.replied(Model::Haiku, &Prompt::from(&asked.trimming(&quoted)), Self::TIMEOUT)?,
             None => None,
         };
-        Ok(trimmed.and_then(|reply| Answers::kept(&reply, &quoted)))
+        Ok(trimmed.and_then(|reply| Answers::kept(&reply, &quoted, asked.kept())))
     }
 }
