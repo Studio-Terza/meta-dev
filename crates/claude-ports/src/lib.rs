@@ -49,6 +49,7 @@ pub struct Long {
 pub enum Model {
     Haiku,
     Sonnet,
+    Opus,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]

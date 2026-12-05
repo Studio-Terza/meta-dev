@@ -1,13 +1,18 @@
 mod boundary;
 mod slice;
 
+use std::collections::BTreeSet;
+
+use claude_ports::{Prompt, Reply, Unreplied};
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
+use dispatch_ports::Unanswered;
 use file_ports::{Location, Text};
+use invariants::Ignoring;
 use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, Written, steps};
 use newtype::Wrapping;
 use toml_ports::Toml;
-use transcript_ports::{Instant, SessionId};
+use transcript_ports::{Instant, SessionId, Uuid};
 
 use super::super::{Given, Ground, Kept, Place};
 use super::hook::answers::{Answers, Moment, Unread};
@@ -16,8 +21,9 @@ use super::hook::tree::{Building, Grove, Growing, Planted, Sought, Tree};
 use crate::Outcome;
 use crate::cli::Permille;
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use boundary::{Arm, Comparison, Opened, Pass, Passed, Record, Scored, Verdict};
+use boundary::{Arm, Comparison, Opened, Pass, Passed, Record, Scored, Showing, Verdict};
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +39,7 @@ pub enum Scoring {
     Searching(Boxed<Search<Pending>>),
     Growing(Boxed<Growing<Grafting>>),
     Seeking(Boxed<Sought<Pending>>),
+    Judging(Boxed<Judging>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
@@ -45,6 +52,7 @@ pub struct Run {
     history: Vec<Said>,
     scored: Vec<Scored>,
     passed: Vec<Passed>,
+    showings: Vec<Showing>,
     rooted: Tree,
     grown: Tree,
     cutoff: Instant,
@@ -118,9 +126,9 @@ impl Recall {
         }
     }
 
-    fn written(self, passed: Vec<Passed>, rooted: &Tree) -> Scoring {
+    fn written(self, passed: Vec<Passed>, rooted: &Tree, showings: Vec<Showing>) -> Scoring {
         let written = match self {
-            Recall::Compared => Toml::written(&Comparison::of(passed, rooted)),
+            Recall::Compared => Toml::written(&Comparison::of(passed, rooted, showings)),
             Recall::Measured | Recall::Checked => {
                 let record = passed.into_iter().next().map(Passed::record);
                 Toml::written(&record.unwrap_or_else(|| Record::of(&[])))
@@ -159,6 +167,7 @@ impl Recall {
                     history,
                     scored: Vec::new(),
                     passed: Vec::new(),
+                    showings: Vec::new(),
                     rooted: Tree::default(),
                     grown: Tree::default(),
                     through: cutoff.clone(),
@@ -201,7 +210,7 @@ impl Run {
             self.passed.extend(self.open.take().map(|open| Passed::new(open, &scored)));
             match self.passes.pop() {
                 Some(pass) => self.opened(pass),
-                None => self.recall.written(self.passed, &self.rooted),
+                None => self.recall.written(self.passed, &self.rooted, self.showings),
             }
         }
     }
@@ -269,8 +278,27 @@ impl Grafting {
 
 impl Pending {
     fn scored(self, answers: Answers) -> Scoring {
-        let Pending { stop, unread, run } = self;
-        let scored = Scored::of(&stop, &run.history, answers).and(unread);
+        match answers.judge(self.stop.said(), &self.run.scratch) {
+            Some(judge) => Scoring::Judging(Boxed::new(Judging { judge, answers, pending: self })),
+            None => self.judged(answers, &BTreeSet::new(), Unread::of::<Tree>(&[])),
+        }
+    }
+
+    fn judged(self, answers: Answers, bearing: &BTreeSet<Uuid>, judging: Unread) -> Scoring {
+        let Pending { stop, unread, mut run } = self;
+        let arm = run.open.map_or(Recall::SEARCH, |open| open.arm);
+        run.showings.push(Showing::new(arm, &stop, answers.quotes(), bearing));
+        let scored = Scored::of(&stop, &run.history, answers).and(unread).and(judging).judged(bearing);
         run.scored(scored).turned()
+    }
+}
+
+#[steps]
+impl Pending {
+    #[asks(judge: Prompt)]
+    pub fn judging(answers: Answers, pending: Pending, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
+        let bearing = judge.ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(&reply));
+        let unread = Unread::of(&[bearing.as_ref()]);
+        pending.judged(answers, &bearing.unwrap_or_default(), unread)
     }
 }

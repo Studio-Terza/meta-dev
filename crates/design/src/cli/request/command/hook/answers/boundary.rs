@@ -5,12 +5,13 @@ use design_messages::Quote;
 use grammar::rulings::{self, Quoted, Ruled, Rulings};
 use json_ports::{Decode, Json};
 use newtype::{Checked, CheckedDeserialize, Newtype, Ours, Serialize, Wrapping};
-use transcript_ports::Uuid;
+use transcript_ports::{Body, Uuid};
 
-use claude_ports::Reply;
+use claude_ports::{Model, Prompt, Reply};
 use console_ports::Shown;
 
 use crate::cli::Count;
+use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
@@ -175,6 +176,12 @@ impl<'reply> Replied<'reply> {
 
 impl Answers {
     const FLAT: &'static str = "picked by the flat search over every owner message";
+    const JUDGING: &'static str = "Below, as JSON lines, are excerpts of the owner's earlier messages that a search \
+                                   showed the agent beside its message.\nJudge each excerpt on its own: does it \
+                                   bear on the message, as an earlier answer to anything it asks, a decision, rule, \
+                                   preference or instruction it should follow, or the next step the owner set?\nReply \
+                                   with JSON only, no prose and no code fence: the list of the uuids of the excerpts \
+                                   that bear on it, such as [\"uuid\"]. Reply [] if none do.";
 
     pub fn flat(quotes: Vec<Quote>, unread: Unread) -> Answers {
         let label = Label(Answers::FLAT.to_owned());
@@ -188,6 +195,27 @@ impl Answers {
 
     pub fn none() -> Answers {
         Answers::flat(Vec::new(), Unread::of::<Quote>(&[]))
+    }
+
+    pub fn quotes(&self) -> Vec<Quote> {
+        let mut seen: BTreeSet<&Uuid> = BTreeSet::new();
+        let quoted = self.rulings.iter().flat_map(|ruling| ruling.quotes.iter());
+        quoted.filter(|quote| seen.insert(AsRef::<Uuid>::as_ref(*quote))).cloned().collect()
+    }
+
+    pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
+        let quotes = self.quotes();
+        let lines = quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
+        let excerpts = lines.fold(String::new(), |shown, line| format!("{shown}{line}\n"));
+        let moment: &'static str = Moment::Stopping.into();
+        let asked = format!("{moment}\n{said}\n\n{}\n\n{excerpts}", Answers::JUDGING);
+        quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
+    }
+
+    pub fn bearing(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
+        let named: Vec<Uuid> = Replied::new(reply).listed()?;
+        let shown: BTreeSet<Uuid> = self.quotes().iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
+        Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
 
     pub fn parts(self) -> Parts {

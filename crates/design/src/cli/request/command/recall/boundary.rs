@@ -1,6 +1,9 @@
-use design_messages::Said;
+use std::collections::{BTreeMap, BTreeSet};
+
+use design_messages::{Quote, Said};
 use digest_ports::{Digested, Hex};
 use newtype::{Ours, Wrapping};
+use transcript_ports::{Body, Instant, Uuid};
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::super::hook::tree::Tree;
@@ -12,6 +15,7 @@ pub struct Scored {
     gold: Count,
     kept: Count,
     injected: Count,
+    bearing: Count,
     unread: Count,
 }
 
@@ -22,7 +26,30 @@ pub struct Record {
     gold: Count,
     kept: Count,
     injected: Count,
+    bearing: Count,
     unread: Count,
+}
+
+#[derive(Debug)]
+pub struct Showing {
+    arm: Arm,
+    at: Instant,
+    said: Body,
+    judged: Judged,
+}
+
+#[derive(Ours, Debug, Default, serde::Serialize)]
+struct Judged {
+    bearing: Vec<Quote>,
+    beside: Vec<Quote>,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+pub struct Stopped {
+    at: Instant,
+    said: Body,
+    brute: Judged,
+    tree: Judged,
 }
 
 #[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -61,10 +88,13 @@ pub struct Comparison {
     ideals: Count,
     nodes: Count,
     passes: Vec<Passed>,
+    stops: Vec<Stopped>,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
 struct Summed {
+    precision: Permille,
+    bearing: Count,
     kept: Permille,
     shown: Count,
     share: Permille,
@@ -87,6 +117,7 @@ impl Scored {
             gold: Count::new(gold.len()),
             kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
             injected: Count::new(kept.len()),
+            bearing: Count::new(0),
             unread: unread.failed(),
         }
     }
@@ -96,6 +127,38 @@ impl Scored {
     #[must_use]
     pub fn and(self, unread: Unread) -> Scored {
         Scored { unread: Count::new(self.unread.into_inner() + unread.failed().into_inner()), ..self }
+    }
+
+    #[must_use]
+    pub fn judged(self, bearing: &BTreeSet<Uuid>) -> Scored {
+        Scored { bearing: Count::new(bearing.len()), ..self }
+    }
+}
+
+impl Showing {
+    pub fn new(arm: Arm, stop: &Stop, quotes: Vec<Quote>, named: &BTreeSet<Uuid>) -> Showing {
+        let (bearing, beside) = quotes.into_iter().partition(|quote| named.contains(AsRef::<Uuid>::as_ref(quote)));
+        Showing { arm, at: stop.at().clone(), said: stop.said().clone(), judged: Judged { bearing, beside } }
+    }
+}
+
+impl Stopped {
+    fn side_by_side(showings: Vec<Showing>) -> Vec<Stopped> {
+        let (brute, tree): (Vec<Showing>, Vec<Showing>) =
+            showings.into_iter().partition(|showing| showing.arm == Arm::Brute);
+        let mut trees: BTreeMap<Instant, Judged> =
+            tree.into_iter().map(|showing| (showing.at, showing.judged)).collect();
+        let mut stops: Vec<Stopped> = brute
+            .into_iter()
+            .map(|showing| Stopped {
+                tree: trees.remove(&showing.at).unwrap_or_default(),
+                at: showing.at,
+                said: showing.said,
+                brute: showing.judged,
+            })
+            .collect();
+        stops.sort_by(|left, right| left.at.cmp(&right.at));
+        stops
     }
 }
 
@@ -138,7 +201,7 @@ impl Passed {
 }
 
 impl Comparison {
-    pub fn of(passes: Vec<Passed>, tree: &Tree) -> Comparison {
+    pub fn of(passes: Vec<Passed>, tree: &Tree, showings: Vec<Showing>) -> Comparison {
         let armed = |arm: Arm| passes.iter().filter(move |passed| passed.arm == arm).map(|passed| &passed.record);
         let brute = Summed::of(armed(Arm::Brute));
         let kept: Vec<Permille> = armed(Arm::Brute).map(|record| Permille::of(record.kept, record.gold)).collect();
@@ -151,6 +214,7 @@ impl Comparison {
             ideals: census.ideals,
             nodes: census.nodes,
             passes,
+            stops: Stopped::side_by_side(showings),
         }
     }
 
@@ -164,17 +228,20 @@ impl Comparison {
 
 impl Summed {
     fn of<'record>(records: impl Iterator<Item = &'record Record>) -> Summed {
-        let totals = records.fold([0_usize; 5], |[cases, gold, kept, injected, unread], record| {
+        let totals = records.fold([0_usize; 6], |[cases, gold, kept, injected, bearing, unread], record| {
             [
                 cases + record.cases.into_inner(),
                 gold + record.gold.into_inner(),
                 kept + record.kept.into_inner(),
                 injected + record.injected.into_inner(),
+                bearing + record.bearing.into_inner(),
                 unread + record.unread.into_inner(),
             ]
         });
-        let [cases, gold, kept, injected, unread] = totals.map(Count::new);
+        let [cases, gold, kept, injected, bearing, unread] = totals.map(Count::new);
         Summed {
+            precision: Permille::of(bearing, injected),
+            bearing,
             kept: Permille::of(kept, gold),
             shown: Count::new(injected.into_inner().checked_div(cases.into_inner()).unwrap_or_default()),
             share: Permille::of(kept, injected),
@@ -209,6 +276,7 @@ impl Record {
             gold: sum(|each| each.gold),
             kept: sum(|each| each.kept),
             injected: sum(|each| each.injected),
+            bearing: sum(|each| each.bearing),
             unread: sum(|each| each.unread),
         }
     }
