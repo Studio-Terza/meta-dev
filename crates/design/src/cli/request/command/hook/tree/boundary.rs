@@ -11,6 +11,7 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
+use pipeline::{Limit, Weighed};
 
 use super::super::answers::{Moment, Replied, Unread};
 use crate::cli::Count;
@@ -163,8 +164,24 @@ impl Entry {
 }
 
 impl Tree {
+    const SLICE: Limit<usize> = Limit::at(560_000);
+
+    pub fn sliced(history: &[Said]) -> Vec<Vec<Said>> {
+        let entries = Entry::numbered(history).into_iter().zip(history);
+        let sized = entries.map(|(entry, said)| {
+            let measure = Json::Compact.written(&entry).ignoring(Ignored::Unencoded).map_or(0, |json| json.len());
+            Weighed { item: said.clone(), measure }
+        });
+        Tree::SLICE.sliced(sized)
+    }
+
     pub fn building(history: &[Said], scratch: &Place) -> Long {
         Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
+    }
+
+    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
+        let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
+        Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
     }
 
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
@@ -258,9 +275,19 @@ impl Tree {
 
 impl Planted {
     pub fn of(tree: Tree, heard: Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
+        Planted { tree, unread: Unread::none() }.filed(heard, messages)
+    }
+
+    #[must_use]
+    pub fn filed(self, heard: Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
+        let Planted { tree, unread: earlier } = self;
         let grown = heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.clone().grown(reply, messages));
-        let unread = Unread::none().counted(heard, grown.as_ref());
+        let unread = earlier.counted(heard, grown.as_ref());
         Planted { tree: grown.unwrap_or(tree), unread }
+    }
+
+    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
+        self.tree.slicing(slice, scratch)
     }
 
     pub fn tree(self) -> Tree {

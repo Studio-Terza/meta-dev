@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use pipeline::{Limit, Measure, Verdict};
+use pipeline::{Limit, Measure, Verdict, Weighed};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 
@@ -35,5 +35,27 @@ proptest! {
         let limit = Limit::warned(warn, warn + gap);
         let judged = [warn, warn + 1, warn + gap, warn + gap + 1].map(|measured| limit.judged(&measured));
         prop_assert_eq!(judged, [Verdict::Within, Verdict::Warned, Verdict::Warned, Verdict::Over]);
+    }
+
+    #[test]
+    fn slicing_keeps_order_and_each_slice_within_its_limit_and_starts_a_slice_only_when_the_last_would_pass_it(
+        sizes in prop::collection::vec(1..40_usize, 0..30),
+        most in 1..60_usize,
+    ) {
+        let limit = Limit::at(most);
+        let sliced = limit.sliced(sizes.iter().copied().enumerate().map(|(at, size)| Weighed { item: (at, size), measure: size }));
+        let kept: Vec<(usize, usize)> = sliced.iter().flatten().copied().collect();
+        let held: Vec<usize> = sliced.iter().map(|slice| slice.iter().map(|(_at, size)| size).sum()).collect();
+        let lone = sliced.iter().zip(&held).filter(|(slice, total)| **total > most && slice.len() > 1).count();
+        let opening = sliced.iter().skip(1).map(|slice| slice.first().map_or(0, |(_at, size)| *size));
+        let early = opening.zip(&held).filter(|(size, total)| size + **total <= most).count();
+        prop_assert_eq!(kept, sizes.into_iter().enumerate().collect::<Vec<_>>());
+        prop_assert_eq!([lone, early, sliced.iter().filter(|slice| slice.is_empty()).count()], [0, 0, 0]);
+    }
+
+    #[test]
+    fn a_history_within_its_limit_stays_one_slice(sizes in prop::collection::vec(0..10_usize, 1..30)) {
+        let limit = Limit::at(sizes.iter().sum::<usize>());
+        prop_assert_eq!(limit.sliced(sizes.iter().map(|size| Weighed { item: *size, measure: *size })), vec![sizes]);
     }
 }

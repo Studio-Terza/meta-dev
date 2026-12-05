@@ -33,8 +33,37 @@ where
     Found(K::Next),
 }
 
+#[derive(Next, Debug)]
+pub enum Grown<K: Edge<Planted>>
+where
+    K::Next: Driven,
+{
+    Planted(K::Next),
+    Slicing(Boxed<Slicing<K>>),
+}
+
 #[derive(Debug)]
 pub struct Grove;
+
+impl Grove {
+    fn grown<K>(planted: Planted, rest: &[Vec<Said>], scratch: &Place, then: K) -> Grown<K>
+    where
+        K: Edge<Planted>,
+        K::Next: Driven,
+    {
+        match rest.split_first() {
+            Some((slice, later)) => Grown::Slicing(Boxed::new(Slicing {
+                slicing: planted.slicing(slice, scratch),
+                planted,
+                slice: slice.clone(),
+                rest: later.to_vec(),
+                scratch: scratch.clone(),
+                then,
+            })),
+            None => Grown::Planted(then.take(planted)),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct Seen {
@@ -62,15 +91,44 @@ impl Grove {
         K: Edge<Planted>,
         K::Next: Driven,
     {
-        Building { building: Tree::building(history, scratch), history: history.to_vec(), then }
+        let slices = Tree::sliced(history);
+        let (first, rest) = slices.split_first().map_or((&[][..], &[][..]), |(first, rest)| (&first[..], rest));
+        Building {
+            building: Tree::building(first, scratch),
+            history: first.to_vec(),
+            rest: rest.to_vec(),
+            scratch: scratch.clone(),
+            then,
+        }
     }
 
     #[asks(building: Long)]
-    pub fn building<K: Edge<Planted>>(history: &[Said], then: K, built: Result<Reply, Unanswered<Unreplied>>) -> K::Next
+    pub fn building<K: Edge<Planted>>(
+        history: &[Said],
+        rest: &[Vec<Said>],
+        scratch: &Place,
+        then: K,
+        built: Result<Reply, Unanswered<Unreplied>>,
+    ) -> Grown<K>
     where
         K::Next: Driven,
     {
-        then.take(Planted::of(Tree::default(), built, history))
+        Grove::grown(Planted::of(Tree::default(), built, history), rest, scratch, then)
+    }
+
+    #[asks(slicing: Long)]
+    pub fn slicing<K: Edge<Planted>>(
+        planted: Planted,
+        slice: &[Said],
+        rest: &[Vec<Said>],
+        scratch: &Place,
+        then: K,
+        sliced: Result<Reply, Unanswered<Unreplied>>,
+    ) -> Grown<K>
+    where
+        K::Next: Driven,
+    {
+        Grove::grown(planted.filed(sliced, slice), rest, scratch, then)
     }
 
     pub fn looked<K>(asked: Looking<'_>, tree: Option<Tree>, then: K) -> Looked<K>
