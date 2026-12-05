@@ -14,6 +14,8 @@ invariants::ignored! {
         Untitled => "a spec file that cannot be read gives no detail heading, so the pull request is unopened and that is escalated",
         Unremembered =>"a reporter record that cannot be written is lost; the hook's reply to the agent stands",
         Unanswered =>"a failed transcript lookup never blocks a stop; the stop proceeds as before",
+        Unplanted => "a missing or unreadable ruling tree leaves the search to the flat search over every owner message",
+        Ungrafted => "a grown ruling tree that cannot be written keeps the tree as it was, and the next stop attaches the same messages again",
         Unlogged => "a lead log that does not read as a transcript holds no stop, so recall scores no stops and its record shows zero cases",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the hooks are not installed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",

@@ -3,14 +3,17 @@ mod boundary;
 use claude_ports::{Long, Prompt, Reply, Unreplied};
 use design_messages::Said;
 use dispatch_ports::Unanswered;
+use file_ports::Text;
 use invariants::Ignoring;
-use machine::{Driven, Edge, Next, steps};
+use json_ports::Json;
+use machine::{Driven, Edge, Next, Refusal, Write, Written, steps};
 use transcript_ports::Body;
 
 use super::answers::{Answers, Moment, Unread};
+use super::brute::{Brute, Picking, Search};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-pub use boundary::{Planted, Tree};
+pub use boundary::{Census, Planted, Tree};
 
 #[derive(Next, Debug)]
 pub enum Sought<K: Edge<Answers>>
@@ -30,8 +33,36 @@ where
     Grown(K::Next),
 }
 
+#[derive(Next, Debug)]
+pub enum Looked<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    Seeking(Seeking<K>),
+    Picking(Picking<K>),
+    Found(K::Next),
+}
+
+#[derive(Next, Debug)]
+pub enum Filed<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    Filing(Filing<K>),
+    Found(K::Next),
+}
+
 #[derive(Debug)]
 pub struct Grove;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Looking<'asked> {
+    pub scratch: &'asked Place,
+    pub said: &'asked Body,
+    pub moment: Moment,
+    pub history: &'asked [Said],
+    pub file: &'asked Place,
+}
 
 #[steps]
 impl Grove {
@@ -78,6 +109,74 @@ impl Grove {
     {
         let reply = attached.ignoring(Ignored::Unreplied);
         then.take(Planted::attached(tree, reply.as_ref(), messages))
+    }
+
+    pub fn looked<K>(asked: Looking<'_>, tree: Option<Tree>, then: K) -> Looked<K>
+    where
+        K: Edge<Answers>,
+        K::Next: Driven,
+    {
+        let Looking { scratch, said, moment, history, file } = asked;
+        match tree.filter(|planted| planted.planted().is_some()) {
+            Some(planted) => {
+                let fresh = planted.since(history);
+                let attaching = fresh.first().map(|_first| planted.attaching(&fresh, scratch));
+                let searching = planted.searching(said, moment, scratch);
+                let owned = history.to_vec();
+                let kept = file.clone();
+                Looked::Seeking(Seeking {
+                    searching,
+                    attaching,
+                    tree: planted,
+                    history: owned,
+                    fresh,
+                    file: kept,
+                    then,
+                })
+            }
+            None => match Brute::searched(scratch, said, moment, history, then) {
+                Search::Picking(picking) => Looked::Picking(picking),
+                Search::Found(next) => Looked::Found(next),
+            },
+        }
+    }
+
+    #[asks(searching: Prompt, attaching: Option<Prompt>)]
+    pub fn seeking<K: Edge<Answers>>(
+        tree: &Tree,
+        history: &[Said],
+        fresh: &[Said],
+        file: &Place,
+        then: K,
+        searched: Result<Reply, Unanswered<Unreplied>>,
+        attached: Option<Result<Reply, Unanswered<Unreplied>>>,
+    ) -> Filed<K>
+    where
+        K::Next: Driven,
+    {
+        let read = [searched.ignoring(Ignored::Unreplied).and_then(|reply| tree.ruled(&reply, history))];
+        let grown: Vec<Option<Tree>> = attached
+            .into_iter()
+            .map(|reply| reply.ignoring(Ignored::Unreplied).and_then(|heard| tree.clone().grown(&heard, fresh)))
+            .collect();
+        let unread = Unread::of(&read).and(&grown);
+        let [rulings] = read;
+        let answers = Answers::ruled(rulings.unwrap_or_default(), unread);
+        let written =
+            grown.into_iter().flatten().find_map(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
+        match written {
+            Some(json) => Filed::Filing(Filing { write: Write(file.file(), Text::new(json)), answers, then }),
+            None => Filed::Found(then.take(answers)),
+        }
+    }
+
+    #[asks(write: Write)]
+    pub fn filing<K: Edge<Answers>>(answers: Answers, then: K, written: Result<Written, Refusal>) -> K::Next
+    where
+        K::Next: Driven,
+    {
+        let _kept: Option<Written> = written.ignoring(Ignored::Ungrafted);
+        then.take(answers)
     }
 
     pub fn searched<K>(

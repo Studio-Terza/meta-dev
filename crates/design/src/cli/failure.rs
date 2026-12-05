@@ -39,6 +39,8 @@ pub enum Failure {
     Unidentified,
     #[error("cannot render the hook settings: {0}")]
     Render(#[source] JsonFailure),
+    #[error("cannot render the ruling tree: {0}")]
+    Unplanted(#[source] JsonFailure),
     #[error("the workspace settings do not read as JSON, so they are left as they are: {0}")]
     Unsettled(#[source] JsonFailure),
     #[error("cannot read or write the workspace settings: {0}")]

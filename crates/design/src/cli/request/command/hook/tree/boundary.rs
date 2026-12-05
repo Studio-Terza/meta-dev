@@ -4,10 +4,12 @@ use std::ops::Not;
 use design_messages::{Quote, Said};
 use json_ports::{Encode, Json};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
-use transcript_ports::{Body, Uuid};
+use transcript_ports::{Body, Instant, Uuid};
 
 use claude_ports::{Long, Model, Prompt, Reply};
 use console_ports::Shown;
+use file_ports::Text;
+use machine::Refusal;
 
 use super::super::answers::{Label, Level, Moment, Replied, Ruling, Unread};
 use crate::cli::Count;
@@ -29,6 +31,7 @@ pub struct Node {
 
 #[derive(Ours, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tree {
+    through: Option<Instant>,
     nodes: Vec<Node>,
 }
 
@@ -161,7 +164,21 @@ impl Tree {
     #[must_use]
     pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
         let grown = Replied::new(reply).nested().listed::<Grown>()?;
-        Some(grown.into_iter().fold(self, |tree, each| tree.grafted(each, messages)))
+        let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
+        let through = self.through.clone().max(last);
+        let tree = grown.into_iter().fold(self, |tree, each| tree.grafted(each, messages));
+        Some(Tree { through, ..tree })
+    }
+
+    pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
+        let text = planted.ignoring(Ignored::Unplanted)?;
+        Json::read::<Tree>(text.read()).ignoring(Ignored::Unplanted)
+    }
+
+    pub fn since(&self, history: &[Said]) -> Vec<Said> {
+        let fresh =
+            |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
+        history.iter().filter(fresh).cloned().collect()
     }
 
     pub fn ruled(&self, reply: &Reply, history: &[Said]) -> Option<Vec<Ruling>> {
@@ -201,7 +218,7 @@ impl Tree {
             let node = Node { id: grown.id, level: grown.level, under, label: grown.label, quotes };
             self.nodes.into_iter().chain([node]).collect()
         };
-        Tree { nodes }
+        Tree { nodes, ..self }
     }
 }
 

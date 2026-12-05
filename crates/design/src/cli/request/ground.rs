@@ -43,6 +43,7 @@ pub enum Kept {
     Agents,
     Local,
     Settings,
+    Tree,
 }
 
 impl Ground {
@@ -50,6 +51,7 @@ impl Ground {
     const STORE: &'static str = "design.sqlite";
     const AGENTS: &'static str = "agents";
     const LOCAL: &'static str = "local.toml";
+    const TREE: &'static str = "rulings.json";
     const CLAUDE: &'static str = ".claude";
     const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
@@ -188,6 +190,7 @@ impl Kept {
             Kept::Agents => (Ground::META, Ground::AGENTS),
             Kept::Local => (Ground::META, Ground::LOCAL),
             Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
+            Kept::Tree => (Ground::META, Ground::TREE),
         };
         Given::new([folder, name].iter().collect())
     }
