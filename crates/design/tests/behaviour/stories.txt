@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44"
+search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
 cases = 1
 gold = 2
 kept = 1
@@ -3948,7 +3948,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

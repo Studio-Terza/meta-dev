@@ -5,39 +5,72 @@ use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
 use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, Written, steps};
+use newtype::Wrapping;
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
 use super::super::{Given, Ground, Kept, Place};
-use super::hook::answers::{Answers, Moment};
+use super::hook::answers::{Answers, Moment, Unread};
 use super::hook::brute::{Brute, Search};
+use super::hook::tree::{Building, Grove, Growing, Planted, Sought, Tree};
 use crate::Outcome;
 use crate::cli::Permille;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use boundary::{Record, Scored, Verdict};
+use boundary::{Arm, Comparison, Opened, Pass, Passed, Record, Scored, Verdict};
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recall {
     Measured,
+    Compared,
     Checked,
 }
 
 #[derive(Next, Debug)]
 pub enum Scoring {
+    Planting(Boxed<Building<Rooting>>),
     Searching(Boxed<Search<Pending>>),
+    Growing(Boxed<Growing<Grafting>>),
+    Seeking(Boxed<Sought<Pending>>),
     Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Debug)]
+pub struct Run {
+    recall: Recall,
+    open: Option<Opened>,
+    rest: Vec<Stop>,
+    passes: Vec<Pass>,
+    history: Vec<Said>,
+    scored: Vec<Scored>,
+    passed: Vec<Passed>,
+    rooted: Tree,
+    grown: Tree,
+    cutoff: Instant,
+    through: Instant,
+    scratch: Place,
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Planted, to = Scoring, by = Rooting::rooted)]
+pub struct Rooting {
+    run: Run,
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Planted, to = Scoring, by = Grafting::grafted)]
+pub struct Grafting {
+    stop: Stop,
+    run: Run,
 }
 
 #[derive(Edge, Debug)]
 #[edge(on = Answers, to = Scoring, by = Pending::scored)]
 pub struct Pending {
     stop: Stop,
-    rest: Vec<Stop>,
-    history: Vec<Said>,
-    scored: Vec<Scored>,
-    scratch: Place,
+    unread: Unread,
+    run: Run,
 }
 
 impl Recall {
@@ -45,10 +78,11 @@ impl Recall {
     const AFTER: &'static str = "2026-11-28T08:27:00Z";
     const FLOOR: Permille = Permille::new(510);
     const RECORD: &'static str = "crates/design/recall.toml";
+    const SEARCH: Arm = Arm::Brute;
 
     pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
         match self {
-            Recall::Measured => {
+            Recall::Measured | Recall::Compared => {
                 let session = SessionId::try_new(Recall::SESSION.to_owned()).map_err(|_bad| Failure::Usage)?;
                 let place = ground.kept(Kept::Agents);
                 Ok(Recalling::Gathering(Gathering {
@@ -56,6 +90,7 @@ impl Recall {
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
                     place,
+                    recall: self,
                 }))
             }
             Recall::Checked => {
@@ -63,6 +98,36 @@ impl Recall {
                 Ok(Recalling::Checking(Checking { record: Read(record.file()) }))
             }
         }
+    }
+
+    fn passes(self, stops: &[Stop]) -> Vec<Pass> {
+        match self {
+            Recall::Compared => Pass::compared(stops),
+            Recall::Measured | Recall::Checked => Pass::whole(Recall::SEARCH, stops),
+        }
+    }
+
+    fn planted(run: Run) -> Scoring {
+        if let Some(_tree) = run.passes.iter().find(|pass| pass.opened.arm == Arm::Tree) {
+            let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &run.cutoff;
+            let rooted: Vec<Said> = run.history.iter().filter(before).cloned().collect();
+            let scratch = run.scratch.clone();
+            Scoring::Planting(Boxed::new(Grove::planted(&rooted, &scratch, Rooting { run })))
+        } else {
+            run.turned()
+        }
+    }
+
+    fn written(self, passed: Vec<Passed>, rooted: &Tree) -> Scoring {
+        let written = match self {
+            Recall::Compared => Toml::written(&Comparison::of(passed, rooted)),
+            Recall::Measured | Recall::Checked => {
+                let record = passed.into_iter().next().map(Passed::record);
+                Toml::written(&record.unwrap_or_else(|| Record::of(&[])))
+            }
+        };
+        let uttered = written.map_err(Failure::Unwritten);
+        Scoring::Ended(Ended(uttered.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
     }
 }
 
@@ -77,6 +142,7 @@ impl Recall {
     #[asks(log: Read, owners: Fetch<OwnerHistory>, scratch: Make)]
     pub fn gathering(
         place: &Place,
+        recall: Recall,
         log: Result<Text, Refusal>,
         owners: Result<Vec<Said>, Refusal>,
         made: Result<Written, Refusal>,
@@ -84,9 +150,22 @@ impl Recall {
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => {
-                let mut stops = Log::read(&text).held_out(&cutoff);
-                stops.reverse();
-                Pending::next(stops, history, Vec::new(), place.clone())
+                let stops = Log::read(&text).held_out(&cutoff);
+                let run = Run {
+                    recall,
+                    open: None,
+                    rest: Vec::new(),
+                    passes: recall.passes(&stops),
+                    history,
+                    scored: Vec::new(),
+                    passed: Vec::new(),
+                    rooted: Tree::default(),
+                    grown: Tree::default(),
+                    through: cutoff.clone(),
+                    cutoff,
+                    scratch: place.clone(),
+                };
+                Recall::planted(run)
             }
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))
@@ -113,25 +192,85 @@ impl Recall {
     }
 }
 
-#[steps]
-impl Pending {
-    fn next(mut rest: Vec<Stop>, history: Vec<Said>, scored: Vec<Scored>, scratch: Place) -> Scoring {
-        if let Some(stop) = rest.pop() {
-            let among = stop.before(&history);
-            let said = stop.said().clone();
-            let place = scratch.clone();
-            let pending = Pending { stop, rest, history, scored, scratch };
-            Scoring::Searching(Boxed::new(Brute::searched(&place, &said, Moment::Stopping, &among, pending)))
+impl Run {
+    fn turned(mut self) -> Scoring {
+        if let Some(stop) = self.rest.pop() {
+            self.searched(stop)
         } else {
-            let record = Record::of(&scored);
-            let written = Toml::written(&record).map_err(Failure::Unwritten);
-            Scoring::Ended(Ended(written.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
+            let scored = std::mem::take(&mut self.scored);
+            self.passed.extend(self.open.take().map(|open| Passed::new(open, &scored)));
+            match self.passes.pop() {
+                Some(pass) => self.opened(pass),
+                None => self.recall.written(self.passed, &self.rooted),
+            }
         }
     }
 
+    fn opened(self, pass: Pass) -> Scoring {
+        let Pass { opened, first, rest } = pass;
+        let (grown, through) = (self.rooted.clone(), self.cutoff.clone());
+        Run { open: Some(opened), rest, grown, through, ..self }.searched(first)
+    }
+
+    fn rooted(self, rooted: Tree) -> Run {
+        Run { rooted, ..self }
+    }
+
+    fn grafted(self, grown: Tree, through: Instant) -> Run {
+        Run { grown, through, ..self }
+    }
+
+    fn scored(mut self, scored: Scored) -> Run {
+        self.scored.push(scored);
+        self
+    }
+
+    fn searched(self, stop: Stop) -> Scoring {
+        let scratch = self.scratch.clone();
+        match self.open.map_or(Recall::SEARCH, |open| open.arm) {
+            Arm::Brute => {
+                let among = stop.before(&self.history);
+                let said = stop.said().clone();
+                let pending = Pending { stop, unread: Unread::of::<Tree>(&[]), run: self };
+                Scoring::Searching(Boxed::new(Brute::searched(&scratch, &said, Moment::Stopping, &among, pending)))
+            }
+            Arm::Tree => {
+                let fresh = stop.since(&self.through, &self.history);
+                let grown = self.grown.clone();
+                Scoring::Growing(Boxed::new(Grove::attached(grown, &fresh, &scratch, Grafting { stop, run: self })))
+            }
+        }
+    }
+}
+
+impl Rooting {
+    fn rooted(self, planted: Planted) -> Scoring {
+        let failed = planted.unread().failed();
+        match failed.into_inner() {
+            0 => self.run.rooted(planted.tree()).turned(),
+            _failed => Scoring::Ended(Ended(Err(Failure::Unread(failed)))),
+        }
+    }
+}
+
+impl Grafting {
+    fn grafted(self, planted: Planted) -> Scoring {
+        let Grafting { stop, run: before } = self;
+        let unread = planted.unread();
+        let grown = planted.tree();
+        let among = stop.before(&before.history);
+        let said = stop.said().clone();
+        let scratch = before.scratch.clone();
+        let run = before.grafted(grown.clone(), stop.at().clone());
+        let pending = Pending { stop, unread, run };
+        Scoring::Seeking(Boxed::new(Grove::searched(&scratch, &said, Moment::Stopping, &grown, &among, pending)))
+    }
+}
+
+impl Pending {
     fn scored(self, answers: Answers) -> Scoring {
-        let Pending { stop, rest, history, mut scored, scratch } = self;
-        scored.push(Scored::of(&stop, &history, answers));
-        Pending::next(rest, history, scored, scratch)
+        let Pending { stop, unread, run } = self;
+        let scored = Scored::of(&stop, &run.history, answers).and(unread);
+        run.scored(scored).turned()
     }
 }

@@ -7,7 +7,7 @@ use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, Uuid}
 
 use crate::cli::request::ignored::Ignored;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Stop {
     said: Body,
     at: Instant,
@@ -64,8 +64,17 @@ impl Stop {
         &self.said
     }
 
+    pub fn at(&self) -> &Instant {
+        &self.at
+    }
+
     pub fn before(&self, history: &[Said]) -> Vec<Said> {
         history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < &self.at).cloned().collect()
+    }
+
+    pub fn since(&self, through: &Instant, history: &[Said]) -> Vec<Said> {
+        let fresh = |said: &&Said| (through..&self.at).contains(&AsRef::<Instant>::as_ref(*said));
+        history.iter().filter(fresh).cloned().collect()
     }
 
     pub fn gold<'history>(&self, history: &'history [Said]) -> BTreeSet<&'history Uuid> {

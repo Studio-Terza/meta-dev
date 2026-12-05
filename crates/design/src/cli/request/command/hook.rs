@@ -7,6 +7,7 @@ mod cites;
 mod release;
 mod reply;
 mod subagent;
+pub(super) mod tree;
 mod unroll;
 
 use console_ports::Heard;

@@ -4,7 +4,7 @@ use std::ops::Not;
 use design_messages::Quote;
 use grammar::rulings::{self, Quoted, Ruled, Rulings};
 use json_ports::{Decode, Json};
-use newtype::{Checked, CheckedDeserialize, Newtype, Serialize, Wrapping};
+use newtype::{Checked, CheckedDeserialize, Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::Uuid;
 
 use claude_ports::Reply;
@@ -23,6 +23,7 @@ pub(crate) enum Moment {
 }
 
 #[derive(
+    Ours,
     Clone,
     Copy,
     Debug,
@@ -37,7 +38,7 @@ pub(crate) enum Moment {
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
-enum Level {
+pub(crate) enum Level {
     Ideal,
     High,
     Feature,
@@ -46,14 +47,14 @@ enum Level {
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-struct Label(String);
+pub(crate) struct Label(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a ruling's label is one line of words")]
-struct Unlabelled;
+pub(crate) struct Unlabelled;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Ruling {
+pub(crate) struct Ruling {
     level: Level,
     label: Label,
     quotes: Vec<Quote>,
@@ -89,8 +90,12 @@ impl Checked for Label {
 }
 
 impl Ruling {
-    fn new(level: Level, label: Label, quotes: Vec<Quote>) -> Ruling {
+    pub(crate) fn new(level: Level, label: Label, quotes: Vec<Quote>) -> Ruling {
         Ruling { level, label, quotes }
+    }
+
+    pub(crate) fn level(&self) -> Level {
+        self.level
     }
 
     fn ruled(&self) -> Option<Ruled<'_>> {
@@ -156,6 +161,10 @@ impl Answers {
         let label = Label(Answers::FLAT.to_owned());
         let rulings = quotes.is_empty().not().then(|| Ruling::new(Level::Impl, label, quotes));
         Answers { rulings: rulings.into_iter().collect(), unread }
+    }
+
+    pub(crate) fn ruled(rulings: Vec<Ruling>, unread: Unread) -> Answers {
+        Answers { rulings, unread }
     }
 
     pub fn none() -> Answers {
