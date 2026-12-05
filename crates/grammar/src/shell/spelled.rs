@@ -118,17 +118,23 @@ pub(super) enum Merging {
         serialize = "-b",
         serialize = "-F",
         serialize = "-t",
-        serialize = "-R",
         serialize = "--author-email",
         serialize = "--body",
         serialize = "--body-file",
         serialize = "--subject",
-        serialize = "--repo",
         serialize = "--match-head-commit"
     )]
     Valued,
+    #[strum(serialize = "-R", serialize = "--repo")]
+    Repository,
     #[strum(disabled)]
     Flag,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Joined {
+    #[token("--repo=")]
+    Repository,
 }
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
@@ -335,7 +341,7 @@ pub(super) trait Skipping {
 impl Skipping for Merging {
     fn skip(text: &str) -> Option<Skip> {
         match Merging::of(text) {
-            Some(Merging::Valued) => Some(Skip::Valued),
+            Some(Merging::Valued | Merging::Repository) => Some(Skip::Valued),
             Some(Merging::Flag) => Some(Skip::Flag),
             Some(Merging::Pr | Merging::Merge) | None => None,
         }

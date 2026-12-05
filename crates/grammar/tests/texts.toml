@@ -318,3 +318,27 @@ trailers = [
     "Spec:a#D1\nthe Spec: b#D2",
     "",
 ]
+slugs = [
+    "Studio-Terza/basho",
+    "o/r",
+    "owner/name.github.io",
+    "owner/.git",
+    "Studio-Terza",
+    "o/r/extra",
+    "o.x/r",
+    "/r",
+    "o/",
+    "o/r\n",
+    "",
+]
+remotes = [
+    "https://github.com/Studio-Terza/basho.git\n",
+    "https://github.com/Studio-Terza/basho",
+    "git@github.com:Studio-Terza/meta-dev.git",
+    "git@github.com:owner/name.github.io.git\n",
+    "https://gitlab.com/Studio-Terza/basho.git",
+    "Studio-Terza/basho",
+    "https://github.com/Studio-Terza/basho.git/extra",
+    "https://github.com/Studio-Terza\n",
+    "",
+]

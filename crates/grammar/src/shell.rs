@@ -32,7 +32,8 @@ pub struct Ran {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
-    pull: Option<Target>,
+    pub pull: Option<Target>,
+    pub repository: Option<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,13 +208,6 @@ impl Ran {
     #[must_use]
     pub fn spoken(&self) -> &[String] {
         &self.spoken
-    }
-}
-
-impl Merged {
-    #[must_use]
-    pub fn pull(&self) -> Option<&Target> {
-        self.pull.as_ref()
     }
 }
 

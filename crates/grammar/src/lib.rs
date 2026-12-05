@@ -5,6 +5,7 @@ pub mod bound;
 pub mod day;
 pub mod detail;
 pub mod git;
+pub mod github;
 pub mod lines;
 pub mod mutant;
 pub mod notice;

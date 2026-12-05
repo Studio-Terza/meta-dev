@@ -80,6 +80,7 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '''
 [[item]]
@@ -123,6 +124,7 @@ words = ['reconcile', '--dry-run']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Failed = 'gh: not logged in' },
 ]
@@ -132,6 +134,7 @@ words = ['reconcile', '--dry-run']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 queue = "placed/queue.toml"
 ''' },
   { Read = 'not = [a queue' },
@@ -153,6 +156,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
@@ -174,6 +178,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
@@ -198,6 +203,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '[]' }, { Failed = 'HTTP 502' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
 ]
@@ -207,6 +213,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
 ]
@@ -216,6 +223,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
   { All = ['Written', { Succeeded = '' }] },
@@ -230,6 +238,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
 {"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777"},
@@ -261,6 +270,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '''[
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
@@ -279,6 +289,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -310,6 +321,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -328,6 +340,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -344,6 +357,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -365,6 +379,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -382,6 +397,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -397,6 +413,7 @@ words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"
@@ -418,6 +435,7 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '''
 [[item]]
@@ -471,6 +489,7 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '''[
@@ -568,6 +587,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -585,6 +605,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }] },
   { All = [{ Rows = [] }, 'Written'] },
 ]
@@ -606,6 +627,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 0, text = '''
 building
@@ -630,6 +652,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b2.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -654,6 +677,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b8klq98et.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
@@ -678,6 +702,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 45, text = '''
 building
@@ -703,6 +728,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-busy.jsonl'] }] },
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
@@ -727,6 +753,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl'] }] },
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
@@ -752,6 +779,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output', '/h/tmp/-h-work/s/tasks/b2.log', '/h/tmp/-h-work/s/tasks/b3.output'] }, { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-done.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-done.meta.json'] }] },
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -787,6 +815,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"user"}
@@ -812,6 +841,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"user"}
@@ -845,6 +875,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-blocked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-checked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-erred.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-gone.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-let.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-sequenced.jsonl'] }] },
   { All = [{ Tailed = { born = 20, text = '''
 {"type":"api-request"}
@@ -888,6 +919,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"Keep: [{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
@@ -912,6 +944,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written', { Read = '{"through":"2026-01-01T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }] },
   { All = [{ Succeeded = '{"subtype":"success","result":"[1]"}' }, { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [1]}]"}' }] },
@@ -937,6 +970,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"at\": \"2026-01-01T00:00:00Z\", \"body\": \"Merge only when CI is green.\", \"asked\": \"Shall I merge?\"}]"}' },
@@ -961,6 +995,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Never said this.\"}]"}' },
@@ -978,6 +1013,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Failed = '{"subtype":"error_during_execution","is_error":true,"result":"refused"}' },
@@ -995,6 +1031,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = 'not json' },
@@ -1075,6 +1112,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
@@ -1109,6 +1147,7 @@ Shall I merge #12 now? Nothing else is waiting on this answer.'''], ['a2', '2026
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"a2\", \"quote\": \"yes\"}, {\"uuid\": \"a4\", \"quote\": \"Next, port the hook\"}, {\"uuid\": \"a6\", \"quote\": \"sure\"}, {\"uuid\": \"a8\", \"quote\": \"no\"}, {\"uuid\": \"a10\", \"quote\": \"merge it\"}]"}' },
@@ -1132,6 +1171,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -1183,6 +1223,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -1239,6 +1280,7 @@ Some things need a ruling.'''], ['f6484f7e-0000-4000-8000-000000000000', '2026-0
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -1346,6 +1388,7 @@ Some things need a ruling.'''], ['f6484f7e-0000-4000-8000-000000000000', '2026-0
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -1440,6 +1483,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -1482,6 +1526,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -1503,6 +1548,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -1531,6 +1577,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -1559,6 +1606,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -1586,6 +1634,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -1620,6 +1669,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '''[
@@ -1660,6 +1710,42 @@ thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ 
 ]
 
 [[story]]
+name = 'the merge gate reads the pull request, its runs and its checks in the repository the merge names, never in that of the workspace checkout, and a merge naming no readable repository is refused before anything is read'
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R Studio-Terza/basho --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Succeeded = '{"headRefName":"maps/fill-the-sea","headRefOid":"d1efaf1013cf9307c58c240e4c2e0f9931935a09"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":21}]' },
+  { Succeeded = '{"headRefOid":"d1efaf1013cf9307c58c240e4c2e0f9931935a09","body":"spec: basho-maps#D1 (part)\n","files":[]}' },
+  { Succeeded = '[{"name":"changed","bucket":"pass","link":"https://github.com/Studio-Terza/basho/actions/runs/21/job/22"}]' },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"R=Studio-Terza/basho; gh pr merge --repo=$R 58 --merge"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Failed = 'GraphQL: Could not resolve to a PullRequest with the number of 58.' },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}'
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R basho --merge"},"tool_name":"Bash"}'
+
+[[story]]
 name = 'a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused'
 
 [[story.step]]
@@ -1670,6 +1756,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":1,"databaseId":10}]' },
@@ -1695,6 +1782,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":3,"databaseId":10}]' },
@@ -1710,6 +1798,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":2,"databaseId":9}]' },
@@ -1730,6 +1819,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
@@ -1761,6 +1851,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
@@ -1788,6 +1879,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9}]' },
@@ -1897,6 +1989,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1908,6 +2001,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1919,6 +2013,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1930,6 +2025,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1941,6 +2037,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1952,6 +2049,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1963,6 +2061,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1974,6 +2073,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1985,6 +2085,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -1996,6 +2097,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2007,6 +2109,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2018,6 +2121,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2029,6 +2133,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2040,6 +2145,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2051,6 +2157,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
 ]
 
@@ -2062,6 +2169,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
@@ -2078,6 +2186,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
 ]
@@ -2090,6 +2199,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2111,6 +2221,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2134,6 +2245,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2154,6 +2266,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2178,6 +2291,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"graph/smells","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2204,6 +2318,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/queue-hooks","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2224,6 +2339,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/dyn","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
 ]
@@ -2236,6 +2352,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2255,6 +2372,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":null}}}' },
 ]
@@ -2267,6 +2385,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Failed = 'fatal: not a git repository' },
@@ -2282,6 +2401,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/dyn","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2318,6 +2438,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
   { Succeeded = '''
@@ -2351,6 +2472,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
   { Succeeded = '''
@@ -2385,6 +2507,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"3333333333333333333333333333333333333333"}' },
 ]
@@ -2397,6 +2520,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"3333333333333333333333333333333333333333"}' },
   { Succeeded = '''
@@ -2419,6 +2543,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
   { Succeeded = '''
@@ -2444,6 +2569,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2493,6 +2619,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2558,6 +2685,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2581,6 +2709,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2646,6 +2775,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2677,6 +2807,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2703,6 +2834,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2733,6 +2865,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2752,6 +2885,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2788,6 +2922,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   'Unrun',
   { All = ['Written', { Read = '''
@@ -2824,6 +2959,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Failed = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { All = ['Written', { Read = '''
@@ -2860,6 +2996,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{}' },
   { All = ['Written', { Read = '''
@@ -2896,6 +3033,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2941,6 +3079,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -2984,6 +3123,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -3038,6 +3178,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3097,6 +3238,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"fedcba9876543210fedcba9876543210fedcba98"}}}}}' },
 ]
@@ -3109,6 +3251,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":null}}}' },
 ]
@@ -3124,6 +3267,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3143,6 +3287,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{}}}}' },
   { All = ['Written', { Read = '''
@@ -3169,6 +3314,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3200,6 +3346,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3231,6 +3378,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3263,6 +3411,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3319,6 +3468,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3360,6 +3510,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3392,6 +3543,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3423,6 +3575,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3480,6 +3633,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3540,6 +3694,7 @@ heard = [
   { Read = '''
 queue = "placed/queue.toml"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"0123456789abcdef0123456789abcdef01234567"}}}}}' },
   { Succeeded = '''
@@ -3561,6 +3716,7 @@ input = '{"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_me
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '''
@@ -3620,6 +3776,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
@@ -3651,6 +3808,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
@@ -3668,6 +3826,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
@@ -3686,6 +3845,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}]' }, { Succeeded = '''
@@ -3703,6 +3863,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
@@ -3724,6 +3885,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = ['Written', { Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
   { All = ['Written', 'Written'] },
@@ -3738,6 +3900,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
@@ -3756,6 +3919,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
@@ -3772,6 +3936,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
@@ -3787,6 +3952,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
@@ -3804,6 +3970,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
@@ -3824,6 +3991,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { All = ['Written', { Read = '''
@@ -3845,6 +4013,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = ['Written', { Read = '''
 [[item]]
@@ -3906,6 +4075,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
   { Succeeded = '''
@@ -3929,6 +4099,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":21,"headRefOid":"2121212121212121212121212121212121212121","headRefName":"process/twenty-one","mergeable":"MERGEABLE"},{"number":22,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"process/twenty-two","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
@@ -3956,6 +4127,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
   { Succeeded = '''
@@ -3979,6 +4151,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":23,"headRefOid":"2323232323232323232323232323232323232323","headRefName":"process/twenty-three","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
@@ -4002,6 +4175,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Failed = '' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
@@ -4018,6 +4192,7 @@ name = 'a push whose commits cite one detail whole and then as a part respells t
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "graph/one\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
   { Succeeded = '{"number":34,"headRefOid":"3434343434343434343434343434343434343434","body":"spec: graph#D6\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: graph#D6\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: graph#D6 (part)\nCo-Authored-By: A"}}]}' },
   { Succeeded = '' },
@@ -4031,6 +4206,7 @@ a push regenerates the pull request body, its spec line from the union of every 
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "design/thirty\n" }, { Succeeded = "https://github.com/Studio-Terza/basho.git\n" }] },
   { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
   { Succeeded = '' },
@@ -4040,6 +4216,7 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "design/thirty\n" }, { Succeeded = "https://github.com/Studio-Terza/basho\n" }] },
   { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3 (part)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
 ]
@@ -4048,6 +4225,7 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "design/thirty-one\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
   { Succeeded = '{"number":31,"headRefOid":"3131313131313131313131313131313131313131","body":"Written by hand."}' },
   { Succeeded = '{"commits":[{"commit":{"message":"Only\n\nSpec: a#D1\nCo-Authored-By: A"}}]}' },
   { Succeeded = '' },
@@ -4057,6 +4235,7 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "design/thirty-two\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
   { Succeeded = '{"number":32,"headRefOid":"3232323232323232323232323232323232323232","body":"spec: a#D1"}' },
   { Succeeded = '{"commits":[{"commit":{"message":"Untrailed\n\nCo-Authored-By: A"}}]}' },
 ]
@@ -4065,6 +4244,7 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "design/thirty-three\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
   { Succeeded = '{"number":33,"headRefOid":"3333333333333333333333333333333333333333","body":"spec: a#D1"}' },
   { Failed = '' },
 ]
@@ -4073,12 +4253,37 @@ heard = [
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push; git -C $(pwd) push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
 heard = [
+  { All = [{ Succeeded = "process/none\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
   { Refused = 'no pull requests found for branch "process/none"' },
 ]
 
 [[story]]
+name = 'a push from a checkout on no branch, or whose origin is not a GitHub repository, or whose origin cannot be read, respells nothing and runs no gh'
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { All = [{ Succeeded = "\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
+]
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { All = [{ Succeeded = "design/elsewhere\n" }, { Succeeded = "https://gitlab.com/Studio-Terza/meta-dev.git\n" }] },
+]
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { All = [{ Succeeded = "design/elsewhere\n" }, { Failed = "error: No such remote 'origin'" }] },
+]
+
+[[story]]
 name = '''
-local settings naming no checkout fail a merge's reconcile, which blocks without running gh or git in the caller's directory'''
+local settings naming no checkout, or a checkout but not the repository it pushes to, fail a merge's reconcile, which blocks without running gh or git in the caller's directory'''
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
@@ -4086,6 +4291,27 @@ input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","t
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
+''' },
+]
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+checkout = "work/main"
+''' },
+]
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+checkout = "work/main"
+repository = "Studio-Terza"
 ''' },
 ]
 
@@ -4100,6 +4326,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '''
 [[item]]
@@ -4116,6 +4343,7 @@ input = '{"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/ma
 heard = [
   { Read = '''
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
@@ -4320,6 +4548,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
@@ -4345,6 +4574,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
@@ -4362,6 +4592,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
@@ -4387,6 +4618,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '''
 [[item]]
 spec = "unify#D13b"
@@ -4401,6 +4633,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '''
 project = "tools-retirement"
 about = "Tools retirement"
@@ -4421,6 +4654,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
 ]
 
@@ -4432,6 +4666,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
 ]
 
@@ -4443,6 +4678,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }] },
 ]
 
@@ -4457,6 +4693,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '''
 [[item]]
 spec = { project = "unify", detail = 13 }
@@ -4471,6 +4708,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '''
 project = "tools-retirement"
 about = "Tools retirement"
@@ -4499,6 +4737,7 @@ heard = [
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
 ]
 
@@ -4728,6 +4967,7 @@ heard = [
   { All = [{ Read = '''
 specs = "/h/specs"
 checkout = "/h/repo"
+repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/.claude/projects/-h-work', '/h/.claude/projects/-h-meta'] }] },
   { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl', '/h/.claude/projects/-h-work/s'] }, { Listed = ['/h/.claude/projects/-h-meta/h.jsonl', '/h/.claude/projects/-h-meta/h0'] }] },
   { All = [{ Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-w1.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-w1.meta.json', '/h/.claude/projects/-h-work/s/subagents/agent-f1.jsonl'] }, 'Missing'] },

@@ -17,7 +17,7 @@ use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment, Misses};
 use command::Command;
 pub use ground::{Ground, Kept, Transcripts};
-pub use local::Local;
+pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
     Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,

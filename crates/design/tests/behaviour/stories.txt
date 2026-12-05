@@ -133,32 +133,32 @@ $ reconcile --dry-run <
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/4444444444444444444444444444444444444444...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/5555555555555555555555555555555555555555...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/7777777777777777777777777777777777777777...main in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3333333333333333333333333333333333333333...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/4444444444444444444444444444444444444444...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/5555555555555555555555555555555555555555...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/7777777777777777777777777777777777777777...main in work/main
 $ reconcile --dry-run < 
 Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile --dry-run < 
 Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 1, column 15\n  |\n1 | not = [a queue\n  |               ^\nunclosed array, expected `]`\n\n"
 read work/.meta/local.toml
 read placed/queue.toml
 $ reconcile --dry-run < 
-Err("cannot reconcile: the workspace local.toml names no checkout") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout\n"
+Err("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\n"
 read work/.meta/local.toml
 
 ## a wet reconcile carries out its plan through gh, a mutants dispatch, a run cancel, a branch update and a merge pinned to the judged head, and fails when gh refuses any of them
@@ -169,35 +169,35 @@ $ reconcile <
 {"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
-+60 gh run cancel 20 in work/main
-+60 gh pr update-branch 2 in work/main
-+60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
-+60 gh workflow run mutants.yml --ref graph/three -f pull=3 in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3333333333333333333333333333333333333333...main in work/main
++60 gh run cancel 20 --repo Studio-Terza/meta-dev in work/main
++60 gh pr update-branch 2 --repo Studio-Terza/meta-dev in work/main
++60 gh pr merge 1 --repo Studio-Terza/meta-dev --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
++60 gh workflow run mutants.yml --repo Studio-Terza/meta-dev --ref graph/three -f pull=3 in work/main
 $ reconcile < 
 {"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"done"}}
 {"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"refused"}}
 {"merge":{"pull":2,"head":"2222222222222222222222222222222222222222","carried":"done"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh pr merge 1 --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
-+60 gh pr merge 2 --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr merge 1 --repo Studio-Terza/meta-dev --merge --match-head-commit 1111111111111111111111111111111111111111 in work/main
++60 gh pr merge 2 --repo Studio-Terza/meta-dev --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -208,28 +208,28 @@ $ reconcile <
 {"unmade":{"step":"observe","said":null}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 {"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
 {"unmade":{"step":"hooks","said":null}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -242,10 +242,10 @@ $ reconcile <
 {"remove":{"pull":8,"checkout":"work/wt-eight","carried":"refused"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-seven
 +60 git worktree remove . in work/wt-eight
@@ -254,14 +254,14 @@ $ reconcile <
 {"cancel":{"run":20,"carried":"refused"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh run cancel 20 in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh run cancel 20 --repo Studio-Terza/meta-dev in work/main
 
 ## a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately or waiting on a check, fails when the old process cannot be ended, and restarts nothing when its processes cannot be read
 $ reconcile < 
@@ -270,13 +270,13 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 git status --short in work/wt-one
 +0 claude -p {"pulls":[{"pull":1,"branch":"graph/one","head":"1111111111111111111111111111111111111111","runs":[{"workflow":"ci","attempt":1,"status":"failed"}]}],"checkouts":[{"checkout":"work/wt-one","branch":"graph/one","head":"1111111111111111111111111111111111111111","changes":[" M crates/one.rs"]}]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 $ reconcile < 
@@ -285,10 +285,10 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +30 kill -TERM -- 4141 in work
 +0 claude -p {"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
@@ -297,33 +297,33 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 $ reconcile < 
 {"restart":{"replaced":[4141],"carried":"refused"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +30 kill -TERM -- 4141 in work
 $ reconcile < 
@@ -331,10 +331,10 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ reconcile < 
 {"restart":{"replaced":[],"carried":"refused"}}
@@ -342,10 +342,10 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +0 claude -p {"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 
@@ -356,16 +356,16 @@ $ reconcile <
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/3333333333333333333333333333333333333333...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/4444444444444444444444444444444444444444...main in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3333333333333333333333333333333333333333...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/4444444444444444444444444444444444444444...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -407,13 +407,13 @@ $ reconcile <
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 
@@ -1236,7 +1236,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/lanes.toml
 unlock placed/queue.toml
 
@@ -1260,7 +1260,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/lanes.toml
 unlock placed/queue.toml
 
@@ -1298,7 +1298,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 stat placed/gone
 read placed/specs/tools-retirement.toml
@@ -1390,7 +1390,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed
 read placed/specs/tools-retirement.toml
 file placed/queue.toml:
@@ -1460,7 +1460,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/graph.toml
 read placed/specs/install.toml
 read placed/specs/lints-now.toml
@@ -1500,7 +1500,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/transcript-design.toml
 file placed/queue.toml:
 [[item]]
@@ -1528,7 +1528,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 read placed/specs/transcript-design.toml
 file placed/queue.toml:
 
@@ -1634,7 +1634,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 stat placed/gone
 file placed/queue.toml:
 [[item]]
@@ -1667,20 +1667,20 @@ $ reconcile <
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/1111111111111111111111111111111111111111...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh pr view 1 --json headRefOid,body,files in work/main
-+60 gh pr view 2 --json headRefOid,body,files in work/main
-+60 gh pr checks 1 --json name,bucket,link in work/main
-+60 gh pr checks 2 --json name,bucket,link in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr view 1 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr view 2 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 1 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr checks 2 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
 read placed/specs/bars.toml
-+60 gh pr merge 2 --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
++60 gh pr merge 2 --repo Studio-Terza/meta-dev --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1708,49 +1708,69 @@ missed = [{ net-lines = { detail = { project = "bars", detail = 2 }, measured = 
 
 unlock placed/queue.toml
 
+## the merge gate reads the pull request, its runs and its checks in the repository the merge names, never in that of the workspace checkout, and a merge naming no readable repository is refused before anything is read
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R Studio-Terza/basho --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 58 --repo Studio-Terza/basho --json headRefName,headRefOid in work/main
++60 gh run list --repo Studio-Terza/basho --commit d1efaf1013cf9307c58c240e4c2e0f9931935a09 --json databaseId,attempt in work/main
++60 gh pr view 58 --repo Studio-Terza/basho --json headRefOid,body,files in work/main
++60 gh pr checks 58 --repo Studio-Terza/basho --json name,bucket,link in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"R=Studio-Terza/basho; gh pr merge --repo=$R 58 --merge"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed, or whether its spec bars hold, is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":58,\"step\":\"head\"}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 58 --repo Studio-Terza/basho --json headRefName,headRefOid in work/main
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the merge of the pull request below names no repository it can read, so the gate cannot tell whose pull request it would check. Name it: gh pr merge <number> -R <owner>/<name>.\n{\"unowned\":{\"pull\":58}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R basho --merge"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the merge of the pull request below names no repository it can read, so the gate cannot tell whose pull request it would check. Name it: gh pr merge <number> -R <owner>/<name>.\n{\"unowned\":{\"pull\":58}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+
 ## a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
 read placed/specs/bars.toml
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the green on the head of the pull request below came on a rerun after the gate below failed on that same head, and a rerun is no way past a gate. Do not merge it: fix what failed in a new head, or escalate.\n{\"rerun\":{\"pull\":12,\"gate\":\"mutants\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh run view 10 --attempt 1 --json jobs in work/main
-+60 gh run view 10 --attempt 2 --json jobs in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 10 --repo o/r --attempt 1 --json jobs in work/main
++60 gh run view 10 --repo o/r --attempt 2 --json jobs in work/main
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh run view 9 --attempt 1 --json jobs in work/main
-+60 gh pr view 12 --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh run view 9 --repo o/r --attempt 1 --json jobs in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
 
 ## a merge citing a thesis whose structural bar fails on its head is refused, a missed signal bar merges and is escalated with its numbers, and a ruled signal bar merges quietly
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a structural bar of a thesis the pull request cites is not met on its head; each is below. A structural bar is a check that must pass, so fix it in a new head. Missed signal bars, if any, are listed too; those alone would merge and be escalated.\n{\"barred\":{\"pull\":12,\"missed\":[{\"unpassed\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"check\":\"lint\"}},{\"net-lines\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"measured\":10,\"at-most\":0}}]}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
 read placed/specs/bars.toml
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
 read placed/specs/bars.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -1770,17 +1790,17 @@ unlock placed/queue.toml
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
 read placed/specs/bars.toml
 $ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed, or whether its spec bars hold, is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":12,\"step\":\"runs\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh run list --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
 
 ## shell that is not plain is refused, as is a deletion run through another command or on arguments that are not literal; a plain one passes to the harness
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for d in a b; do rm -rf \"$d\"; done"},"tool_name":"Bash"}
@@ -1908,15 +1928,15 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":\"fedcba9876543210fedcba9876543210fedcba98\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1934,12 +1954,12 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":\"fedcba9876543210fedcba9876543210fedcba98\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -1953,35 +1973,35 @@ from = "work/agent"
 pull = 13
 
 unlock placed/queue.toml
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The pull request named in followed was behind main at head. When followed is updated, GitHub updated it from main on the remote: pull its branch, then end with DONE #<pr> <full sha of the updated head>. When followed is behind, GitHub could not update it: merge origin/main, resolve any conflicts keeping both sides' behaviour, push, then end with DONE #<pr> <full sha of the pushed head>.\n{\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"followed\":{\"behind\":12}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh pr update-branch 12 in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr update-branch 12 --repo Studio-Terza/meta-dev in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The pull request named in followed was behind main at head. When followed is updated, GitHub updated it from main on the remote: pull its branch, then end with DONE #<pr> <full sha of the updated head>. When followed is behind, GitHub could not update it: merge origin/main, resolve any conflicts keeping both sides' behaviour, push, then end with DONE #<pr> <full sha of the pushed head>.\n{\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"followed\":{\"updated\":12}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh pr update-branch 12 in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr update-branch 12 --repo Studio-Terza/meta-dev in work/main
 
 ## a done or a block is sent back naming its worktree's uncommitted changes or unfinished merge, a superseded head, a commit its worktree has not pushed or a branch not on the remote, and worktrees that cannot be listed or statused are queued
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"dirty\":{\"worktree\":\"work/wt-smells\",\"changes\":[\" M crates/syntax/src/smells.rs\",\"?? crates/syntax/tests/.fixtures/smells/kinds.rs\"]}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-smells
 +60 git status --short in work/wt-smells
@@ -1989,19 +2009,19 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"merging\":{\"worktree\":\"work/wt-queue\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-queue
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":\"fedcba9876543210fedcba9876543210fedcba98\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unpushed\":{\"worktree\":\"work/wt-dyn\",\"held\":\"fedcba9876543210fedcba9876543210fedcba98\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-dyn
 +60 git status --short in work/wt-dyn
@@ -2009,11 +2029,11 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"branch\":\"design/open-pr\"},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":null}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 lock placed/queue.toml
 read placed/queue.toml
@@ -2033,7 +2053,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-dyn
 +60 git status --short in work/wt-dyn
@@ -2057,38 +2077,38 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 1111111111111111111111111111111111111111","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-runs
 +60 git status --short in work/wt-runs
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 2222222222222222222222222222222222222222","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-runs
 +60 git status --short in work/wt-runs
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -2096,54 +2116,54 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"2222222222222222222222222222222222222222\",\"unsettled\":{\"unheld\":{\"held\":\"3333333333333333333333333333333333333333\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 3333333333333333333333333333333333333333","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"3333333333333333333333333333333333333333\",\"unsettled\":{\"unheld\":{\"held\":\"4444444444444444444444444444444444444444\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-runs
 +60 git status --short in work/wt-runs
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 4444444444444444444444444444444444444444","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"pull\":12},\"reported\":\"4444444444444444444444444444444444444444\",\"unsettled\":{\"unheld\":{\"held\":\"5555555555555555555555555555555555555555\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-runs
 +60 git status --short in work/wt-runs
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 
 ## a done right after opening, whose head has no green ci yet, dispatches no mutants, waits for checks to appear, watches them, stops on green clearing its escalations
 $ hook subagent-stop < {"agent_id":"golden@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"\nDONE #12 0123456789ABCDEF0123456789ABCDEF01234567\n","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2166,23 +2186,23 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"CI failed on the pull request below. Fix these jobs, whose log lines follow each, push, then end with DONE #<pr> <full sha>.\n{\"failed\":12,\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"jobs\":[{\"check\":\"test\",\"job\":\"456\",\"lines\":[\"test step line 3\",\"test step line 4\",\"test step line 5\",\"test step line 6\",\"test step line 7\",\"test step line 8\",\"test step line 9\",\"test step line 10\",\"test step line 11\",\"test step line 12\",\"test step line 13\",\"test step line 14\",\"test step line 15\",\"test step line 16\",\"test step line 17\",\"test step line 18\",\"test step line 19\",\"test step line 20\",\"test step line 21\",\"test step line 22\",\"test step line 23\",\"test step line 24\",\"test step line 25\",\"test step line 26\",\"test step line 27\",\"test step line 28\",\"test step line 29\",\"test step line 30\",\"test step line 31\",\"test step line 32\",\"test step line 33\",\"test step line 34\",\"test step line 35\",\"test step line 36\",\"test step line 37\",\"test step line 38\",\"test step line 39\",\"test step line 40\",\"test step line 41\",\"test step line 42\"]},{\"check\":\"build\",\"job\":\"458\",\"lines\":[\"(the log could not be read)\"]}]}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run view --job 456 --log-failed in work/main
-+60 gh run view --job 458 --log-failed in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run view --job 456 --repo Studio-Terza/meta-dev --log-failed in work/main
++60 gh run view --job 458 --repo Studio-Terza/meta-dev --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -2190,25 +2210,25 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"CI failed on the pull request below. Fix these jobs, whose log lines follow each, push, then end with DONE #<pr> <full sha>.\n{\"failed\":12,\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"jobs\":[{\"check\":\"test\",\"job\":\"456\",\"lines\":[\"test step line 3\",\"test step line 4\",\"test step line 5\",\"test step line 6\",\"test step line 7\",\"test step line 8\",\"test step line 9\",\"test step line 10\",\"test step line 11\",\"test step line 12\",\"test step line 13\",\"test step line 14\",\"test step line 15\",\"test step line 16\",\"test step line 17\",\"test step line 18\",\"test step line 19\",\"test step line 20\",\"test step line 21\",\"test step line 22\",\"test step line 23\",\"test step line 24\",\"test step line 25\",\"test step line 26\",\"test step line 27\",\"test step line 28\",\"test step line 29\",\"test step line 30\",\"test step line 31\",\"test step line 32\",\"test step line 33\",\"test step line 34\",\"test step line 35\",\"test step line 36\",\"test step line 37\",\"test step line 38\",\"test step line 39\",\"test step line 40\",\"test step line 41\",\"test step line 42\"]},{\"check\":\"build\",\"job\":\"458\",\"lines\":[\"(the log could not be read)\"]}]}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run view --job 456 --log-failed in work/main
-+60 gh run view --job 458 --log-failed in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run view --job 456 --repo Studio-Terza/meta-dev --log-failed in work/main
++60 gh run view --job 458 --repo Studio-Terza/meta-dev --log-failed in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2230,27 +2250,27 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"CI failed on the pull request below. Fix these jobs, whose log lines follow each, push, then end with DONE #<pr> <full sha>.\n{\"failed\":12,\"head\":\"0123456789abcdef0123456789abcdef01234567\",\"jobs\":[{\"check\":\"mutants-shard (1)\",\"job\":\"470\",\"lines\":[\"mutants-shard (1)\\tRun mutants\\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\",\"mutants-shard (1)\\tRun mutants\\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\"]},{\"check\":\"mutants\",\"job\":\"471\",\"lines\":[\"mutants\\tevery shard succeeded\\t2026-11-28T03:05:00Z Process completed with exit code 1.\"]}]}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run view --job 470 --log-failed in work/main
-+60 gh run view --job 471 --log-failed in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run view --job 470 --repo Studio-Terza/meta-dev --log-failed in work/main
++60 gh run view --job 471 --repo Studio-Terza/meta-dev --log-failed in work/main
 
 ## a green that came from a rerun is escalated by the reconciler and clears nothing
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2271,7 +2291,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #13 0123456789abcdef0123456789abcdef01234567 design design::cli::Cli::rooted","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 13 --json headRefName,headRefOid in work/main
++60 gh pr view 13 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 lock placed/queue.toml
 read placed/queue.toml
@@ -2291,7 +2311,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git rev-parse --verify --quiet MERGE_HEAD in work/wt-open-pr
 +60 git status --short in work/wt-open-pr
@@ -2324,7 +2344,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2354,27 +2374,27 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/1313131313131313131313131313131313131313...main in work/main
-+60 gh workflow run mutants.yml --ref design/open-pr -f pull=12 in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1313131313131313131313131313131313131313...main in work/main
++60 gh workflow run mutants.yml --repo Studio-Terza/meta-dev --ref design/open-pr -f pull=12 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2404,10 +2424,10 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2437,16 +2457,16 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #12 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+1200 gh pr checks 12 --watch --fail-fast in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++1200 gh pr checks 12 --repo Studio-Terza/meta-dev --watch --fail-fast in work/main
 pause 10
 lock placed/queue.toml
 read placed/queue.toml
@@ -2479,20 +2499,20 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/tools-retirement.toml
-+60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D2, other#D9
++60 gh pr create --repo Studio-Terza/meta-dev --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D2, other#D9
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
-+60 gh pr view design/open-pr --json number in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
-+60 gh pr checks 12 --json name,bucket,link in work/main
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr view design/open-pr --repo Studio-Terza/meta-dev --json number in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/0123456789abcdef0123456789abcdef01234567...main in work/main
++60 gh pr checks 12 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2504,18 +2524,18 @@ $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","las
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"branch\":\"design/open-pr\"},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":\"fedcba9876543210fedcba9876543210fedcba98\"}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":true}
 {"decision":"block","reason":"The reported head below is not settled: unheld when the remote holds another head or none, merging when the worktree is in an unfinished merge to finish and commit, dirty when it has uncommitted changes to commit or delete, unpushed when the worktree is at another commit or none. Push, then end with the same line naming the full sha of the pushed head.\n{\"at\":{\"branch\":\"design/open-pr\"},\"reported\":\"0123456789abcdef0123456789abcdef01234567\",\"unsettled\":{\"unheld\":{\"held\":null}}}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 
 ## a branch that cannot be read, cited or opened is queued on the branch
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED design/open-pr 0123456789abcdef0123456789abcdef01234567 question tools-retirement#D2","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
 lock placed/queue.toml
 read placed/queue.toml
@@ -2536,7 +2556,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2555,9 +2575,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2576,18 +2596,18 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/other.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -2607,9 +2627,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -2617,9 +2637,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/tools-retirement.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -2639,9 +2659,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/other.toml
 lock placed/queue.toml
 read placed/queue.toml
@@ -2661,9 +2681,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2682,11 +2702,11 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/tools-retirement.toml
-+60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3
++60 gh pr create --repo Studio-Terza/meta-dev --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
 lock placed/queue.toml
@@ -2707,14 +2727,14 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 read placed/specs/tools-retirement.toml
-+60 gh pr create --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3 (part)
++60 gh pr create --repo Studio-Terza/meta-dev --head design/open-pr --base main --title Typed agent outcomes --body spec: tools-retirement#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code) in work/main
-+60 gh pr view design/open-pr --json number in work/main
++60 gh pr view design/open-pr --repo Studio-Terza/meta-dev --json number in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -2723,9 +2743,9 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE design/open-pr 0123456789abcdef0123456789abcdef01234567","session_id":"s","stop_hook_active":false}
 Ok(Escalated) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/design/open-pr -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh api repos/{owner}/{repo}/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/main...0123456789abcdef0123456789abcdef01234567 in work/main
 lock placed/queue.toml
 read placed/queue.toml
 file placed/queue.toml:
@@ -2746,7 +2766,7 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"BLOCKED #12 0123456789abcdef0123456789abcdef01234567 ci","session_id":"s","stop_hook_active":false}
 Err("cannot write the queue: the workspace local.toml names no queue path") ExitCode(unix_exit_status(1)) "cannot write the queue: the workspace local.toml names no queue path\n"
 read work/.meta/local.toml
-+60 gh pr view 12 --json headRefName,headRefOid in work/main
++60 gh pr view 12 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 
 ## local settings with no checkout escalate a done without gh
@@ -2804,10 +2824,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
@@ -2817,40 +2837,40 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
@@ -2949,10 +2969,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2965,10 +2985,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2977,10 +2997,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -2990,10 +3010,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -3005,10 +3025,10 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 make work/.meta/agents
 +120 git fetch origin main in work/main
@@ -3033,7 +3053,7 @@ make work/.meta/agents
 read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
 unlock placed/queue.toml
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
@@ -3219,12 +3239,12 @@ unlock placed/queue.toml
 $ hook subagent-stop < {"agent_id":"merges@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 gh pr view 20 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 20 --json name,bucket,link in work/main
-+60 gh pr view 20 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 20 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 20 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -3233,28 +3253,28 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2121212121212121212121212121212121212121...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh pr update-branch 20 in work/main
-+60 gh pr update-branch 21 in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2121212121212121212121212121212121212121...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr update-branch 20 --repo Studio-Terza/meta-dev in work/main
++60 gh pr update-branch 21 --repo Studio-Terza/meta-dev in work/main
 
 ## a merge runs the reconcile, which blocks naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read; an open list that cannot be read fails the reconcile and blocks
 $ hook subagent-stop < {"agent_id":"conflicts@session","cwd":"work/agent","hook_event_name":"SubagentStop","last_assistant_message":"DONE #20 2020202020202020202020202020202020202020","session_id":"s","stop_hook_active":false}
 Ok(Hooked(SubagentStop)) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr view 20 --json headRefName,headRefOid in work/main
++60 gh pr view 20 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh pr checks 20 --json name,bucket,link in work/main
-+60 gh pr view 20 --json headRefName,headRefOid in work/main
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh pr checks 20 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr view 20 --repo Studio-Terza/meta-dev --json headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -3263,69 +3283,105 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
-+60 gh api repos/{owner}/{repo}/compare/2020202020202020202020202020202020202020...main in work/main
-+60 gh api repos/{owner}/{repo}/compare/2323232323232323232323232323232323232323...main in work/main
-+60 gh pr update-branch 20 in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2020202020202020202020202020202020202020...main in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2323232323232323232323232323232323232323...main in work/main
++60 gh pr update-branch 20 --repo Studio-Terza/meta-dev in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":13,\"failed\":\"cannot reconcile: the open pull requests or the recent runs cannot be read\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 
 ## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
-+60 gh api repos/{owner}/{repo}/compare/main...3434343434343434343434343434343434343434
-+60 gh pr edit 34 --body spec: graph#D6 (part)
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view graph/one --repo Studio-Terza/meta-dev --json number,headRefOid,body
++60 gh api repos/Studio-Terza/meta-dev/compare/main...3434343434343434343434343434343434343434
++60 gh pr edit 34 --repo Studio-Terza/meta-dev --body spec: graph#D6 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 ## a push regenerates the pull request body, its spec line from the union of every commit's Spec trailers and nothing else kept from what the body said, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
-+60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030
-+60 gh pr edit 30 --body spec: a#D1, b#D2 (part), c#D3 (part)
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view design/thirty --repo Studio-Terza/basho --json number,headRefOid,body
++60 gh api repos/Studio-Terza/basho/compare/main...3030303030303030303030303030303030303030
++60 gh pr edit 30 --repo Studio-Terza/basho --body spec: a#D1, b#D2 (part), c#D3 (part)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body in work/wt
-+60 gh api repos/{owner}/{repo}/compare/main...3030303030303030303030303030303030303030 in work/wt
++60 git branch --show-current in work/wt
++60 git remote get-url origin in work/wt
++60 gh pr view design/thirty --repo Studio-Terza/basho --json number,headRefOid,body in work/wt
++60 gh api repos/Studio-Terza/basho/compare/main...3030303030303030303030303030303030303030 in work/wt
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Respelled) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
-+60 gh api repos/{owner}/{repo}/compare/main...3131313131313131313131313131313131313131
-+60 gh pr edit 31 --body spec: a#D1
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view design/thirty-one --repo Studio-Terza/meta-dev --json number,headRefOid,body
++60 gh api repos/Studio-Terza/meta-dev/compare/main...3131313131313131313131313131313131313131
++60 gh pr edit 31 --repo Studio-Terza/meta-dev --body spec: a#D1
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
-+60 gh api repos/{owner}/{repo}/compare/main...3232323232323232323232323232323232323232
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view design/thirty-two --repo Studio-Terza/meta-dev --json number,headRefOid,body
++60 gh api repos/Studio-Terza/meta-dev/compare/main...3232323232323232323232323232323232323232
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
-+60 gh api repos/{owner}/{repo}/compare/main...3333333333333333333333333333333333333333
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view design/thirty-three --repo Studio-Terza/meta-dev --json number,headRefOid,body
++60 gh api repos/Studio-Terza/meta-dev/compare/main...3333333333333333333333333333333333333333
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push; git -C $(pwd) push"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-+60 gh pr view --json number,headRefOid,body
++60 git branch --show-current
++60 git remote get-url origin
++60 gh pr view process/none --repo Studio-Terza/meta-dev --json number,headRefOid,body
 
-## local settings naming no checkout fail a merge's reconcile, which blocks without running gh or git in the caller's directory
+## a push from a checkout on no branch, or whose origin is not a GitHub repository, or whose origin cannot be read, respells nothing and runs no gh
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 git branch --show-current
++60 git remote get-url origin
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 git branch --show-current
++60 git remote get-url origin
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
+Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
++60 git branch --show-current
++60 git remote get-url origin
+
+## local settings naming no checkout, or a checkout but not the repository it pushes to, fail a merge's reconcile, which blocks without running gh or git in the caller's directory
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout\"}\n"}
+{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
+{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 
@@ -3340,10 +3396,10 @@ read placed/queue.toml
 $ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 
 ## workspace settings that do not parse are left as they are and the hook install fails
@@ -3536,19 +3592,19 @@ $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","sessi
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
-+60 gh pr list --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
-+60 gh pr list --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
@@ -3722,8 +3778,8 @@ commit Statement { sql: Sql("\nINSERT INTO\n  calls (message, session, at, model
 commit Statement { sql: Sql("\nINSERT INTO\n  calls (message, session, at, model, fresh, written, read, output, place)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)\nON CONFLICT (message) DO UPDATE\nSET\n  at = max(at, excluded.at),\n  output = max(output, excluded.output)\nWHERE\n  excluded.at > at\n  OR excluded.output > output\n"), arguments: [Text("m32"), Text("agent-f1"), Text("2026-12-03T10:03:09.000Z"), Text("claude-opus-5-5"), Integer(2), Integer(0), Integer(950), Integer(20), Text("/h/wt-ledger")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("f2"), Text("agent-f1"), Text("2026-12-03T10:03:00.000Z"), Text("forked")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("agent-f1"), Integer(829)] }
-+60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in repo
-+60 gh run list --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in repo
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in repo
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in repo
 commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(1), Text("ledger/two"), Text("open")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(2), Text("ledger/old"), Text("closed")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  pulls (number, branch, state)\nVALUES\n  (?1, ?2, ?3)\nON CONFLICT (number) DO UPDATE\nSET\n  state = excluded.state\nWHERE\n  state != excluded.state\n"), arguments: [Integer(3), Text("ledger/free"), Text("merged")] }

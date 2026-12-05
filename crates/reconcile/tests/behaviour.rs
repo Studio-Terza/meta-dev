@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use dispatch_ports::Pid;
 use file_ports::Location;
-use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
+use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -275,6 +275,7 @@ impl Opening {
 
 test_failure::round_trips! {
     spelled CommitSha => "[0-9a-f]{40}";
+    spelled Repository => "[A-Za-z0-9_-]{1,8}/[A-Za-z0-9_-]{1,8}(\\.[A-Za-z0-9_-]{1,4}){0,2}";
     spelled Branch => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
 }
 

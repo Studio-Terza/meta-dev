@@ -8,7 +8,9 @@ use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
 use super::tending::{Restarting, State, Tended, Work};
 use crate::cli::failure::Failure;
-use crate::cli::request::{BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Place, Queue, Sha};
+use crate::cli::request::{
+    BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Merges {
@@ -52,7 +54,7 @@ pub struct Heads {
 
 #[derive(Debug)]
 pub struct Reconciles<K> {
-    pub checkout: Place,
+    pub origin: Origin,
     pub queue: Queue,
     pub persistence: Persistence,
     pub merges: Merges,

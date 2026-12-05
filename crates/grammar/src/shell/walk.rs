@@ -5,7 +5,7 @@ use pipeline::{Frontier, Walked};
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{
-    Argued, Branching, Flag, Flagged, Gitting, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
+    Argued, Branching, Flag, Flagged, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
 };
 use super::{
     Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
@@ -153,6 +153,17 @@ impl Target {
     fn of(word: &Word, assigned: &[Assigned]) -> Target {
         let parts = word.parts.iter().flat_map(|part| Part::substituted(part, assigned)).collect();
         Target { text: word.text.clone(), parts }
+    }
+
+    fn joined(self) -> Option<Target> {
+        let Prefixed { token: Joined::Repository, rest: text } = Whole::prefixed(&self.text)?;
+        let (first, later) = self.parts.split_first()?;
+        let kept = match first {
+            Part::Text(written) => Whole::prefixed(written).map(|Prefixed { token: Joined::Repository, rest }| rest),
+            Part::Variable(_) | Part::Opaque => None,
+        }?;
+        let parts = iter::once(Part::Text(kept.to_owned())).chain(later.iter().cloned()).collect();
+        Some(Target { text: text.to_owned(), parts })
     }
 }
 
@@ -321,7 +332,8 @@ impl Found {
                             && Merging::of(&merge.text) == Some(Merging::Merge) =>
                     {
                         let pull = Found::positional::<Merging>(rest).map(|word| Target::of(word, scope.assigned));
-                        Found { merges: vec![Merged { pull }], ..Found::default() }
+                        let repository = Found::repository(rest, scope.assigned);
+                        Found { merges: vec![Merged { pull, repository }], ..Found::default() }
                     }
                     [] | [_] | [_, _, ..] => Found::default(),
                 }),
@@ -381,6 +393,13 @@ impl Found {
             named: plain.named,
             ..Found::default()
         })
+    }
+
+    fn repository(arguments: &[&Word], assigned: &[Assigned]) -> Option<Target> {
+        let spaced = arguments.iter().zip(arguments.iter().skip(1)).find_map(|(flag, value)| {
+            (Merging::of(&flag.text) == Some(Merging::Repository)).then(|| Target::of(value, assigned))
+        });
+        spaced.or_else(|| arguments.iter().find_map(|word| Target::of(word, assigned).joined()))
     }
 
     fn positional<'word, Spelled: Skipping>(arguments: &[&'word Word]) -> Option<&'word Word> {

@@ -72,7 +72,7 @@ where
     pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
         let Site { scratch, workspace, .. } = site;
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
-        let fetch = Fetch { directory: reconciles.checkout.inner().clone() };
+        let fetch = Fetch { directory: reconciles.origin.checkout.inner().clone() };
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }
     }
 }
@@ -86,7 +86,7 @@ where
     }
 
     fn repository(&self) -> Location {
-        self.reconciles.checkout.inner().clone()
+        self.reconciles.origin.checkout.inner().clone()
     }
 }
 

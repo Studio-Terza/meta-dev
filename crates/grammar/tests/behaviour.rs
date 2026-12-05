@@ -6,6 +6,7 @@ use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::bound::{Bound, Envelope};
 use grammar::detail::Cited;
+use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::repository::SpecTrailer;
@@ -32,6 +33,8 @@ struct Texts {
     shell: Vec<String>,
     logs: Vec<String>,
     trailers: Vec<String>,
+    slugs: Vec<String>,
+    remotes: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -83,6 +86,15 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             let each: Vec<&str> = SpecTrailer::each(text).iter().map(SpecTrailer::value).collect();
             format!("{each:?} {:?}", SpecTrailer::read(text).map(|last| last.value()))
         }))
+        .chain(
+            Lexed("slug", &texts.slugs)
+                .shown(|text| format!("{:?}", Slug::read(text).map(|slug| (slug.owner, slug.name)))),
+        )
+        .chain(
+            Lexed("remote", &texts.remotes).shown(|text| {
+                format!("{:?}", Remote::read(text).map(|remote| (remote.slug().owner, remote.slug().name)))
+            }),
+        )
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

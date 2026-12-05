@@ -7,7 +7,7 @@ use invariants::Ignoring;
 use newtype::{Newtype, Serialize, Wrapping};
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::PullNumber;
+use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
 use transcript_ports::{AgentId, SessionId};
@@ -96,6 +96,10 @@ enum Denial {
                          directory its commands may work in, and a `Shared: /absolute/path` line for each read-only \
                          shared path it may read. Add them and spawn it again.")]
     Unscoped,
+    #[strum(serialize = "Refused: the merge of the pull request below names no repository it can read, so the gate \
+                         cannot tell whose pull request it would check. Name it: gh pr merge <number> -R \
+                         <owner>/<name>.")]
+    Unowned { pull: PullNumber },
 }
 
 #[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -116,7 +120,7 @@ struct Judging<'ground> {
 enum Verdict {
     Denied(Denial),
     Passed,
-    Merging(PullNumber),
+    Merging(PullNumber, Repository),
 }
 
 #[derive(Next, Debug)]
@@ -181,22 +185,27 @@ impl<'ground> Judging<'ground> {
         match judged.judged(input) {
             Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: denial.shown() }))),
             Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
-            Verdict::Merging(pull) => {
+            Verdict::Merging(pull, repository) => {
                 let local = Read(judged.ground.kept(Kept::Local).file());
-                Probed::Locating(Locating { local, judging: judged, pull })
+                Probed::Locating(Locating { local, judging: judged, pull, repository })
             }
         }
     }
 
     #[asks(local: Read)]
-    fn locating(judging: Judging<'ground>, pull: PullNumber, read: Result<Text, machine::Refusal>) -> Gate {
+    fn locating(
+        judging: Judging<'ground>,
+        pull: PullNumber,
+        repository: Repository,
+        read: Result<Text, machine::Refusal>,
+    ) -> Gate {
         let local = Local::heard(read);
         let ground = judging.ground;
         let checkout = local.checkout.map(|given| ground.resolved(&given)).unwrap_or(judging.cwd);
         let specs = local.specs.map(|given| ground.resolved(&given));
         let queue = local.queue.map(|given| ground.resolved(&given));
         let from = ground.rendered(&checkout);
-        Gate::begun(Merging { pull, directory: checkout.inner().clone(), specs, queue, from })
+        Gate::begun(Merging { pull, repository, directory: checkout.inner().clone(), specs, queue, from })
     }
 
     const REPOSITORY: &'static str = ".git";
@@ -237,8 +246,15 @@ impl<'ground> Judging<'ground> {
                 Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
                 Scope::Unbriefed => Some(Denial::Unbriefed),
             });
-        let merging = || plain.merges().iter().find_map(|merged| self.ground.merged(merged));
-        refused.map_or_else(|| merging().map_or(Verdict::Passed, Verdict::Merging), Verdict::Denied)
+        let merging = || {
+            let (pull, merged) =
+                plain.merges().iter().find_map(|merged| Some((self.ground.merged(merged)?, merged)))?;
+            Some(match self.ground.owned(merged) {
+                Some(repository) => Verdict::Merging(pull, repository),
+                None => Verdict::Denied(Denial::Unowned { pull }),
+            })
+        };
+        refused.map_or_else(|| merging().unwrap_or(Verdict::Passed), Verdict::Denied)
     }
 
     fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Denial> {

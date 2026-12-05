@@ -17,7 +17,7 @@ use newtype::Wrapping;
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
-use super::super::{Ground, Kept, Local, Place, Transcripts};
+use super::super::{Ground, Kept, Local, Origin, Place, Transcripts};
 use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
@@ -33,7 +33,7 @@ use value::Worktrees;
 pub struct Spending {
     day: Option<Day>,
     specs: Option<Place>,
-    checkout: Option<Place>,
+    origin: Option<Origin>,
 }
 
 #[derive(Debug)]
@@ -89,9 +89,9 @@ impl Spending {
         listed: Result<Vec<File>, Refusal>,
     ) -> Surveyed {
         let List(own) = workspace;
-        let Local { specs, checkout, .. } = Local::heard(local);
-        let at = |given: Option<super::super::Given>| given.map(|folder| home.joined(&folder));
-        let spending = Spending { day, specs: at(specs), checkout: at(checkout) };
+        let configured = Local::heard(local);
+        let origin = configured.origin(|given| home.joined(given));
+        let spending = Spending { day, specs: configured.specs.map(|folder| home.joined(&folder)), origin };
         match listed {
             Ok(projects) => {
                 let surveys = projects
@@ -108,11 +108,14 @@ impl Spending {
     }
 
     fn tallied(self, tally: Result<Tally, Failure>) -> Tallied {
-        let Spending { day, specs, checkout } = self;
+        let Spending { day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: checkout.clone().map(|directory| PullList { directory: directory.into_inner() }),
-                runs: checkout.map(|directory| RecentRuns { directory: directory.into_inner() }),
+                listed: origin
+                    .clone()
+                    .map(|Origin { checkout, repository }| PullList { repository, directory: checkout.into_inner() }),
+                runs: origin
+                    .map(|Origin { checkout, repository }| RecentRuns { repository, directory: checkout.into_inner() }),
                 day,
                 specs,
             }),

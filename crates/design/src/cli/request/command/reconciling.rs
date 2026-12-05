@@ -27,7 +27,7 @@ use super::emit::{Applied, Applying, Emitted as Emission, Patched};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Barred, Given, InstallStep, Judgment, Kept, Local, Misses, Place, Queue, Spec};
+use crate::cli::request::{Barred, Given, InstallStep, Judgment, Kept, Local, Misses, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
 pub use state::{Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
@@ -178,6 +178,7 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
+        let configured = local.origin(|given| ground.resolved(given));
         let queued = local.queue.map(|file| ground.resolved(&file));
         let work = local.work.map(|worker| Work {
             session: worker.session,
@@ -185,15 +186,15 @@ impl Reconciling {
             brief: ground.resolved(&worker.brief),
         });
         let installs = Reconciling::taken(ground, work);
-        match (local.checkout.map(|checkout| ground.resolved(&checkout)), queued) {
-            (Some(checkout), Some(file)) => {
+        match (configured, queued) {
+            (Some(origin), Some(file)) => {
                 let queue = Read(file.file());
-                let ledger = Ledger { file, from: ground.rendered(&checkout) };
-                Located::Queueing(Boxed::new(Queueing { queue, checkout, persistence, merges, installs, ledger, then }))
+                let ledger = Ledger { file, from: ground.rendered(&origin.checkout) };
+                Located::Queueing(Boxed::new(Queueing { queue, origin, persistence, merges, installs, ledger, then }))
             }
-            (Some(checkout), None) => {
+            (Some(origin), None) => {
                 let (queue, withheld) = (Queue::default(), Escalations::Withheld);
-                let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, withheld, then);
+                let begun = Reconciles::begun(origin, queue, persistence, merges, installs, withheld, then);
                 Located::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
@@ -210,7 +211,7 @@ where
     K::Next: Driven,
 {
     pub fn begun(
-        checkout: Place,
+        origin: Origin,
         queue: Queue,
         persistence: Persistence,
         merges: Merges,
@@ -218,21 +219,23 @@ where
         escalations: Escalations,
         then: K,
     ) -> Observing<K> {
-        let directory = checkout.inner().clone();
+        let directory = origin.checkout.inner().clone();
+        let repository = origin.repository.clone();
         let (main, installed, landed, worktrees) = match &installs {
             Installs::Withheld => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
             Installs::Taken(site) => (
-                vec![MainHead { directory: directory.clone() }],
+                vec![MainHead { repository: repository.clone(), directory: directory.clone() }],
                 vec![InstalledHead { directory: site.workspace.inner().clone() }],
-                vec![ClosedPulls { directory: directory.clone() }],
+                vec![ClosedPulls { repository: repository.clone(), directory: directory.clone() }],
                 vec![WorktreeList { directory: directory.clone() }],
             ),
         };
         let heads = Heads::default();
         let (unmade, missed) = (None, Vec::new());
         let reconciles =
-            Reconciles { checkout, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
-        Observing { pulls: OpenPulls { directory }, main, installed, closed: landed, worktrees, reconciles }
+            Reconciles { origin, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
+        let pulls = OpenPulls { repository, directory };
+        Observing { pulls, main, installed, closed: landed, worktrees, reconciles }
     }
 
     fn watched(observing: Observing<K>) -> Watching<K> {
@@ -272,9 +275,23 @@ where
         let merging: Vec<PullNumber> = planned.merges().map(|merge| merge.pull).collect();
         match (&self.merges, merging.is_empty()) {
             (Merges::Taken { specs: Some(specs) }, false) => {
-                let at = self.checkout.inner();
-                let views = merging.iter().map(|pull| PullFiles { pull: *pull, directory: at.clone() }).collect();
-                let checks = merging.iter().map(|pull| ChecksList { pull: *pull, directory: at.clone() }).collect();
+                let Origin { checkout, repository } = &self.origin;
+                let views = merging
+                    .iter()
+                    .map(|pull| PullFiles {
+                        pull: *pull,
+                        repository: repository.clone(),
+                        directory: checkout.inner().clone(),
+                    })
+                    .collect();
+                let checks = merging
+                    .iter()
+                    .map(|pull| ChecksList {
+                        pull: *pull,
+                        repository: repository.clone(),
+                        directory: checkout.inner().clone(),
+                    })
+                    .collect();
                 let folder = specs.clone();
                 Judged::Viewing(Boxed::new(Viewing { views, checks, reconciles: self, planned, merging, folder }))
             }
@@ -296,21 +313,27 @@ where
 
     fn advanced(self, planned: Carrying) -> Judged<K> {
         let carrying = self.persistence == Persistence::File;
-        let at = self.checkout.inner();
+        let Origin { checkout, repository } = &self.origin;
+        let at = checkout.inner();
         let cancels: Vec<RunCancel> = planned
             .cancels()
             .filter(|_run| carrying)
-            .map(|run| RunCancel { run: *run, directory: at.clone() })
+            .map(|run| RunCancel { run: *run, repository: repository.clone(), directory: at.clone() })
             .collect();
         let updates: Vec<BranchUpdate> = planned
             .updates()
             .filter(|_pull| carrying)
-            .map(|pull| BranchUpdate { pull: *pull, directory: at.clone() })
+            .map(|pull| BranchUpdate { pull: *pull, repository: repository.clone(), directory: at.clone() })
             .collect();
         let merges: Vec<PullMerge> = planned
             .merges()
             .filter(|_merge| carrying)
-            .map(|merge| PullMerge { pull: merge.pull, head: merge.head, directory: at.clone() })
+            .map(|merge| PullMerge {
+                pull: merge.pull,
+                head: merge.head,
+                repository: repository.clone(),
+                directory: at.clone(),
+            })
             .collect();
         let dispatches: Vec<MutantsDispatch> = planned
             .dispatches()
@@ -318,6 +341,7 @@ where
             .map(|dispatch| MutantsDispatch {
                 branch: dispatch.branch.clone(),
                 pull: dispatch.pull,
+                repository: repository.clone(),
                 directory: at.clone(),
             })
             .collect();
@@ -378,7 +402,7 @@ impl<'ground> Reconciling {
 impl Reconciling {
     #[asks(queue: Read)]
     pub fn queueing<K: Edge<Result<Reconciled, Failure>>>(
-        checkout: Place,
+        origin: Origin,
         persistence: Persistence,
         merges: Merges,
         installs: Installs,
@@ -392,7 +416,7 @@ impl Reconciling {
         match Queue::heard(read) {
             Ok(queue) => {
                 let escalations = Escalations::Taken(ledger);
-                let begun = Reconciles::begun(checkout, queue, persistence, merges, installs, escalations, then);
+                let begun = Reconciles::begun(origin, queue, persistence, merges, installs, escalations, then);
                 Queued::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             Err(failure) => Queued::Ended(then.take(Err(failure))),
@@ -434,12 +458,17 @@ impl Reconciling {
         match opened {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
-                let directory = seen.checkout.inner().clone();
+                let Origin { checkout, repository } = seen.origin.clone();
+                let directory = checkout.into_inner();
                 let behind = open
                     .iter()
-                    .map(|pull| Compare::Behind { head: pull.head(), directory: directory.clone() })
+                    .map(|pull| Compare::Behind {
+                        head: pull.head(),
+                        repository: repository.clone(),
+                        directory: directory.clone(),
+                    })
                     .collect();
-                let runs = RecentRuns { directory };
+                let runs = RecentRuns { repository, directory };
                 Judged::Comparing(Boxed::new(Comparing { runs, behind, reconciles: seen, open }))
             }
             Err(_unobserved) => Judged::Done(seen.ended(Err(Failure::Unobserved))),
@@ -545,7 +574,7 @@ impl Reconciling {
     {
         let gone =
             branches.into_iter().zip(&removed).filter(|(_branch, ran)| ran.as_ref().and_then(Ran::succeeded).is_some());
-        let directory = reconciles.checkout.inner().clone();
+        let directory = reconciles.origin.checkout.inner().clone();
         let deletions = gone.map(|(branch, _ran)| BranchDelete { branch, directory: directory.clone() }).collect();
         Deleting { deletions, reconciles, planned, removed }
     }
