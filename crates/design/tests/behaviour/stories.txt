@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
 cases = 1
 gold = 2
 kept = 1
@@ -3940,6 +3940,114 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 [{"number":1,"quote":{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}}]
 
 
+## recall --compare builds the ruling tree from the owner words before the cutoff, runs brute force then the tree on the first partition, attaches the words said since the cutoff before searching the tree at a stop, and reports both arms beside the spread and the tree census
+$ recall --compare < 
+spread = 0
+ideals = 1
+nodes = 1
+
+[brute]
+kept = 500
+shown = 1
+share = 1000
+unread = 0
+
+[tree]
+kept = 1000
+shown = 2
+share = 1000
+unread = 0
+
+[[passes]]
+arm = "brute"
+partition = 0
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
+cases = 1
+gold = 2
+kept = 1
+injected = 1
+unread = 0
+
+[[passes]]
+arm = "tree"
+partition = 0
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
+cases = 1
+gold = 2
+kept = 2
+injected = 2
+unread = 0
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."}]
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"n":2,"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
+Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
+
+[{"number":1,"quote":{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}}]
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
+
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"impl","under":1,"label":"wait for mutants"}]
+
+
+## recall --compare ends the run unmeasured when the tree build reply does not read as nodes
+$ recall --compare < 
+Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"
+read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."}]
+
+
 ## recall --check refuses a record it cannot read, one that does not parse, one measured on another search, one with unread replies and one under the floor, and passes one at or over it
 $ recall --check < 
 Err("cannot read the recall record crates/design/recall.toml: it does not exist") ExitCode(unix_exit_status(1)) "cannot read the recall record crates/design/recall.toml: it does not exist\n"
@@ -3948,7 +4056,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

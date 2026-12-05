@@ -4935,6 +4935,40 @@ heard = [
 ]
 
 [[story]]
+name = 'recall --compare builds the ruling tree from the owner words before the cutoff, runs brute force then the tree on the first partition, attaches the words said since the cutoff before searching the tree at a stop, and reports both arms beside the spread and the tree census'
+
+[[story.step]]
+words = ['recall', '--compare']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o4', '2026-11-29T00:01:00Z', 'owner', 'Said at the stop, so not before it.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[2]"}' },
+  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[2, 1]"}' },
+]
+
+[[story]]
+name = 'recall --compare ends the run unmeasured when the tree build reply does not read as nodes'
+
+[[story.step]]
+words = ['recall', '--compare']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"no tree"}' },
+]
+
+[[story]]
 name = 'recall --check refuses a record it cannot read, one that does not parse, one measured on another search, one with unread replies and one under the floor, and passes one at or over it'
 
 [[story.step]]
@@ -4959,7 +4993,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
 cases = 1
 gold = 2
 injected = 2
@@ -4970,7 +5004,7 @@ unread = 1
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
 cases = 31
 gold = 247
 injected = 153
@@ -4981,7 +5015,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
 cases = 1
 gold = 2
 injected = 2
@@ -4992,7 +5026,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4d7b29070445dbcc6ab0562fd7661be8b510fa05393eda2c79658bab89b4a343"
+search = "25a00fb8ce0b27a14a5f131ef2ae34645cce05d8fb94e4387859b2a4f1c07cbe"
 cases = 1
 gold = 2
 injected = 2

@@ -79,7 +79,16 @@ pub struct Unread {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Replied<'reply>(&'reply Reply);
+pub struct Replied<'reply> {
+    reply: &'reply Reply,
+    opened: Opening,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Opening {
+    Last,
+    First,
+}
 
 impl Checked for Label {
     type Error = Unlabelled;
@@ -139,7 +148,12 @@ impl<'reply> Replied<'reply> {
     const CLOSE: char = ']';
 
     pub fn new(reply: &'reply Reply) -> Replied<'reply> {
-        Replied(reply)
+        Replied { reply, opened: Opening::Last }
+    }
+
+    #[must_use]
+    pub fn nested(self) -> Replied<'reply> {
+        Replied { opened: Opening::First, ..self }
     }
 
     pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
@@ -147,8 +161,13 @@ impl<'reply> Replied<'reply> {
     }
 
     fn braced(self) -> Shown {
-        let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let start = letters.iter().rposition(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
+        let letters: Vec<char> = self.reply.as_ref().chars().collect();
+        let opening = |letter: &char| *letter == Self::OPEN;
+        let found = match self.opened {
+            Opening::Last => letters.iter().rposition(opening),
+            Opening::First => letters.iter().position(opening),
+        };
+        let start = found.unwrap_or(letters.len());
         let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
         Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
     }

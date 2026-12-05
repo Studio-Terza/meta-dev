@@ -160,7 +160,7 @@ impl Tree {
 
     #[must_use]
     pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
-        let grown = Replied::new(reply).listed::<Grown>()?;
+        let grown = Replied::new(reply).nested().listed::<Grown>()?;
         Some(grown.into_iter().fold(self, |tree, each| tree.grafted(each, messages)))
     }
 
