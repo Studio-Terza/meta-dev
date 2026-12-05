@@ -859,7 +859,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
@@ -900,7 +900,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of this sentence runs past the opening."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
@@ -914,7 +914,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## the trim keeps every passage it names once, in its own order with the newest first if it says so, drops the ones it leaves out, and has no cap
+## the trim keeps every passage it names once, in its own order with the newest first if it says so, drops the ones it leaves out, has no cap, and reads the last list of a reply that corrects itself
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o17\",\"at\":\"2026-01-01T00:00:17Z\",\"excerpt\":\"Rule seventeen.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -973,7 +973,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:01Z","body":"Rule one."},{"n":2,"uuid":"o2","at":"2026-01-01T00:00:02Z","body":"Rule two."},{"n":3,"uuid":"o3","at":"2026-01-01T00:00:03Z","body":"Rule three."},{"n":4,"uuid":"o4","at":"2026-01-01T00:00:04Z","body":"Rule four."},{"n":5,"uuid":"o5","at":"2026-01-01T00:00:05Z","body":"Rule five."},{"n":6,"uuid":"o6","at":"2026-01-01T00:00:06Z","body":"Rule six."},{"n":7,"uuid":"o7","at":"2026-01-01T00:00:07Z","body":"Rule seven."},{"n":8,"uuid":"o8","at":"2026-01-01T00:00:08Z","body":"Rule eight."},{"n":9,"uuid":"o9","at":"2026-01-01T00:00:09Z","body":"Rule nine."},{"n":10,"uuid":"o10","at":"2026-01-01T00:00:10Z","body":"Rule ten."},{"n":11,"uuid":"o11","at":"2026-01-01T00:00:11Z","body":"Rule eleven."},{"n":12,"uuid":"o12","at":"2026-01-01T00:00:12Z","body":"Rule twelve."},{"n":13,"uuid":"o13","at":"2026-01-01T00:00:13Z","body":"Rule thirteen."},{"n":14,"uuid":"o14","at":"2026-01-01T00:00:14Z","body":"Rule fourteen."},{"n":15,"uuid":"o15","at":"2026-01-01T00:00:15Z","body":"Rule fifteen."},{"n":16,"uuid":"o16","at":"2026-01-01T00:00:16Z","body":"Rule sixteen."},{"n":17,"uuid":"o17","at":"2026-01-01T00:00:17Z","body":"Rule seventeen."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
@@ -1093,7 +1093,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
@@ -1131,7 +1131,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
 Worktree: /w/wt
@@ -1160,7 +1160,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Merge #12 now.
 
@@ -1243,7 +1243,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
@@ -1297,7 +1297,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"a10","at":"2026-01-01T00:00:00Z","body":"yes, merge it and then port the hook"},{"n":2,"uuid":"a2","at":"2026-01-01T00:00:00Z","body":"yes","asked":"Shall I merge #12 now?"},{"n":3,"uuid":"a4","at":"2026-01-01T00:00:00Z","body":"Next, port the hook and keep every quote it reads exactly as it is today."},{"n":4,"uuid":"a6","at":"2026-01-01T00:00:00Z","body":"sure","asked":"Ship it?"},{"n":5,"uuid":"a8","at":"2026-01-01T00:00:00Z","body":"no","asked":"Anything else"}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
+search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
 cases = 1
 gold = 2
 kept = 1
@@ -3929,7 +3929,7 @@ Reply with JSON only, no prose and no code fence: a list of the numbers n of tho
 
 [{"n":1,"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"n":2,"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
-+120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
@@ -3948,7 +3948,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

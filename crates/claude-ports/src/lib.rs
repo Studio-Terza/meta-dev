@@ -15,7 +15,7 @@ use transcript_ports::SessionId;
     program = "claude",
     words(
         "-p", "--output-format", "json", "--setting-sources", "user", "--strict-mcp-config",
-        "--tools", "", "--model", "haiku",
+        "--tools", "", "--model", model,
     ),
     fed = said,
     timeout = 120,
@@ -23,7 +23,15 @@ use transcript_ports::SessionId;
 )]
 pub struct Prompt {
     said: String,
+    model: Model,
     directory: Location,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "lowercase")]
+pub enum Model {
+    Haiku,
+    Sonnet,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -70,8 +78,8 @@ enum Subtype {
 }
 
 impl Prompt {
-    pub fn new(shown: &impl fmt::Display, directory: &Location) -> Prompt {
-        Prompt { said: shown.to_string(), directory: directory.clone() }
+    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt {
+        Prompt { said: shown.to_string(), model, directory: directory.clone() }
     }
 }
 

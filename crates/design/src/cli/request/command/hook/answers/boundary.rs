@@ -5,7 +5,7 @@ use json_ports::{Decode, Encode, Json};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, Uuid};
 
-use claude_ports::{Prompt, Reply};
+use claude_ports::{Model, Prompt, Reply};
 use console_ports::Shown;
 
 use crate::cli::Count;
@@ -56,6 +56,15 @@ enum Task {
                      Reply [] if none bear on it."
     )]
     Trimming,
+}
+
+impl Task {
+    fn model(self) -> Model {
+        match self {
+            Task::Selecting => Model::Haiku,
+            Task::Trimming => Model::Sonnet,
+        }
+    }
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -122,7 +131,7 @@ impl Asked {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
         let (moment, asked): (&'static str, &'static str) = (self.moment.into(), task.into());
         let said = format!("{moment}\n{}\n\n{asked}\n\n{json}", self.question);
-        Prompt::new(&said, scratch.inner())
+        Prompt::new(&said, task.model(), scratch.inner())
     }
 }
 
@@ -162,7 +171,7 @@ impl Replied<'_> {
 
     fn braced(self) -> Shown {
         let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
+        let start = letters.iter().rposition(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
         let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
         Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
     }
