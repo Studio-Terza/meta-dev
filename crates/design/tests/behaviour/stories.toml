@@ -4932,6 +4932,21 @@ heard = [
 ]
 
 [[story]]
+name = 'tree builds the whole history in one call, and only when that reply does not read as a tree halves the history in time order, building the first half and filing each later half into the tree so far, halving again down to one message'
+
+[[story.step]]
+words = ['tree']
+heard = [
+  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T08:02:00Z', 'owner', 'Wait for mutants too.'], ['o3', '2026-11-28T08:04:00Z', 'owner', 'Releases go out on Fridays.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"cut at the ceil"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","result":"no tree"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"high\", \"under\": null, \"label\": \"Releases\", \"quotes\": [1]}]"}' },
+  'Written',
+]
+
+[[story]]
 name = 'recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list'
 
 [[story.step]]
@@ -5036,7 +5051,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "88e039d6afc954c6cb3586c2229af7436e0f35c255b10b97cfece59b65d56c65"
+search = "6e1a23614dcb2b9ef783d80ba8467da21e93d98f9957077493d6b82a3bf149ee"
 cases = 1
 injected = 2
 bearing = 2
@@ -5048,7 +5063,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "88e039d6afc954c6cb3586c2229af7436e0f35c255b10b97cfece59b65d56c65"
+search = "6e1a23614dcb2b9ef783d80ba8467da21e93d98f9957077493d6b82a3bf149ee"
 cases = 31
 injected = 153
 bearing = 61
