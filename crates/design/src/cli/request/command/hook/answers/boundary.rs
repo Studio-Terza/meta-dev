@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use design_messages::{Quote, Said};
+use design_messages::{Passage, Quote, Said};
 use json_ports::{Decode, Json};
 use newtype::{Ours, Wrapping};
 use transcript_ports::{Body, Uuid};
@@ -34,13 +34,6 @@ pub struct Reading {
     prompts: Vec<Prompt>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-struct Picked {
-    uuid: Uuid,
-    #[serde(alias = "body")]
-    quote: Body,
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Answers {
     quotes: Vec<Quote>,
@@ -66,15 +59,15 @@ pub struct Unread {
 pub struct Replied<'reply>(&'reply Reply);
 
 impl Asked {
-    const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
-                                     its timestamp, its body and, when it replied to the lead, the lead's message \
-                                     it answered.\nList every passage that bears on the message: an earlier answer \
-                                     to anything it asks, a decision, rule, preference or instruction it should \
-                                     follow, or the next step the owner set. A missed passage costs far more than \
-                                     an extra one, so when unsure, include it.\nReply with JSON only, no prose and \
-                                     no code fence: a list of {\"uuid\": the full uuid of the message, \"quote\": an \
-                                     excerpt of its body copied exactly, character for character, one or two \
-                                     sentences}. Reply [] if none bear on it.";
+    const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its number \
+                                     n, its timestamp, its body as a list of numbered sentences and, when it \
+                                     replied to the lead, the lead's message it answered.\nList every passage that \
+                                     bears on the message: an earlier answer to anything it asks, a decision, rule, \
+                                     preference or instruction it should follow, or the next step the owner set. A \
+                                     missed passage costs far more than an extra one, so when unsure, include \
+                                     it.\nReply with JSON only, no prose and no code fence: a list of [n, first, \
+                                     last], the message's number and the numbers of the first and last sentence of \
+                                     the passage, one or two sentences. Reply [] if none bear on it.";
 
     pub fn new(said: &Body, moment: Moment) -> Asked {
         Asked { question: said.clone(), moment }
@@ -91,7 +84,7 @@ impl Asked {
     }
 
     fn said(&self, history: &[Said]) -> Shown {
-        let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
+        let json = Json::Compact.written(&Said::numbered(history)).ignoring(Ignored::Unencoded).unwrap_or_default();
         let moment: &'static str = self.moment.into();
         Shown::said(format!("{moment}\n{}\n\n{}\n\n{json}", self.question, Asked::SELECTING))
     }
@@ -179,10 +172,8 @@ impl Replied<'_> {
 
 impl Answers {
     pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
-        let picked: Vec<Picked> = Replied(reply).listed()?;
-        let quoted =
-            picked.iter().filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)));
-        Some(quoted.collect())
+        let picked: Vec<Passage> = Replied(reply).listed()?;
+        Some(picked.iter().filter_map(|passage| passage.cut(candidates)).collect())
     }
 
     pub fn found(quotes: Vec<Quote>, unread: Unread) -> Answers {

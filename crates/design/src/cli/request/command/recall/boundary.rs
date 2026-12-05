@@ -49,7 +49,7 @@ impl Scored {
 }
 
 impl Record {
-    const SEARCH: [&'static str; 7] = [
+    const SEARCH: [&'static str; 9] = [
         include_str!("../hook/answers.rs"),
         include_str!("../hook/answers/boundary.rs"),
         include_str!("../hook/tree.rs"),
@@ -57,6 +57,8 @@ impl Record {
         include_str!("../../../../../../claude-ports/src/lib.rs"),
         include_str!("slice.rs"),
         include_str!("../../../../../../transcript-ports/src/record/boundary/entry/voice.rs"),
+        include_str!("../../../../../../design-messages/src/owner_said/boundary.rs"),
+        include_str!("../../../../../../grammar/src/prose.rs"),
     ];
 
     pub fn digest() -> Sought {

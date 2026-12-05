@@ -529,3 +529,7 @@ trailers "Title\n\nBody.\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: C <c@
 trailers "Title\n\nSpec: a#D1, b#D2": ["a#D1, b#D2"] Some("a#D1, b#D2")
 trailers "Spec:a#D1\nthe Spec: b#D2": [] None
 trailers "": [] None
+prose "Ship it. Is the gate green? Then merge": 8 Some("Is the gate green?") ["Ship it.", "Is the gate green?", "Then merge"] [Some("Ship it."), Some("Ship it. Is the gate green?"), Some("Is the gate green? Then merge"), None, None]
+prose "  first line\nsecond line!  third, e.g. this": 7 Some("this") ["first line", "second line!", "third, e.g.", "this"] [Some("first line"), Some("first line\nsecond line!"), Some("second line!  third, e.g."), None, None]
+prose "one sentence only": 3 Some("one sentence only") ["one sentence only"] [Some("one sentence only"), None, None, None, None]
+prose "": 0 None [] [None, None, None, None, None]

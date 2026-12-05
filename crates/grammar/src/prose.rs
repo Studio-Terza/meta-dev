@@ -28,19 +28,23 @@ enum Sentence {
 #[derive(Clone, Debug)]
 struct Reading {
     words: usize,
+    ended: Vec<Range<usize>>,
     last: Option<Range<usize>>,
     asked: Option<Range<usize>>,
     sentence: Sentence,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prose<'text> {
+    text: &'text str,
     words: usize,
     answered: Option<&'text str>,
+    sentences: Vec<Range<usize>>,
 }
 
 impl Reading {
-    const UNREAD: Reading = Reading { words: 0, last: None, asked: None, sentence: Sentence::Closed };
+    const UNREAD: Reading =
+        Reading { words: 0, ended: Vec::new(), last: None, asked: None, sentence: Sentence::Closed };
 
     fn read(self, piece: Piece, span: Range<usize>) -> Reading {
         match piece {
@@ -56,11 +60,16 @@ impl Reading {
     }
 
     fn worded(self, span: Range<usize>, sentence: Sentence) -> Reading {
-        let start = match self.sentence {
-            Sentence::Open => self.last.as_ref().map_or(span.start, |open| open.start),
-            Sentence::Closed => span.start,
+        let Reading { words, mut ended, last, asked, sentence: before } = self;
+        let start = match (before, last) {
+            (Sentence::Open, Some(open)) => open.start,
+            (Sentence::Closed, Some(closed)) => {
+                ended.push(closed);
+                span.start
+            }
+            (Sentence::Open | Sentence::Closed, None) => span.start,
         };
-        Reading { words: self.words.saturating_add(1), last: Some(start..span.end), sentence, ..self }
+        Reading { words: words.saturating_add(1), ended, last: Some(start..span.end), asked, sentence }
     }
 }
 
@@ -70,8 +79,9 @@ impl<'text> From<&'text str> for Prose<'text> {
             .spanned()
             .filter_map(|(lexed, span)| lexed.ignoring(Unlexed::NotThisGrammar).map(|piece| (piece, span)))
             .fold(Reading::UNREAD, |reading, (piece, span)| reading.read(piece, span));
-        let answered = reading.asked.or(reading.last).and_then(|span| text.get(span));
-        Prose { words: reading.words, answered }
+        let answered = reading.asked.or_else(|| reading.last.clone()).and_then(|span| text.get(span));
+        let sentences = reading.ended.into_iter().chain(reading.last).collect();
+        Prose { text, words: reading.words, answered, sentences }
     }
 }
 
@@ -84,5 +94,17 @@ impl<'text> Prose<'text> {
     #[must_use]
     pub fn answered(&self) -> Option<&'text str> {
         self.answered
+    }
+
+    #[must_use]
+    pub fn sentences(&self) -> Vec<&'text str> {
+        self.sentences.iter().filter_map(|span| self.text.get(span.clone())).collect()
+    }
+
+    #[must_use]
+    pub fn between(&self, first: usize, last: usize) -> Option<&'text str> {
+        let start = self.sentences.get(first)?.start;
+        let end = self.sentences.get(last)?.end;
+        self.text.get(start..end)
     }
 }

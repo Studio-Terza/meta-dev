@@ -318,3 +318,9 @@ trailers = [
     "Spec:a#D1\nthe Spec: b#D2",
     "",
 ]
+prose = [
+    "Ship it. Is the gate green? Then merge",
+    "  first line\nsecond line!  third, e.g. this",
+    "one sentence only",
+    "",
+]

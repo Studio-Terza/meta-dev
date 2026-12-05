@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
+use grammar::prose::Prose;
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize};
+use newtype::{Deserialize, Newtype, Ours, Serialize};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
@@ -44,6 +45,29 @@ pub struct Quote {
     excerpt: Body,
     #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<Asked>,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+pub struct Numbered<'said> {
+    n: Position,
+    at: &'said Instant,
+    sentences: BTreeMap<Position, Body>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    asked: Option<&'said Asked>,
+}
+
+#[derive(Newtype, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Position(usize);
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Passage(Position, Position, Position);
+
+impl Passage {
+    #[must_use]
+    pub fn cut(&self, shown: &[Said]) -> Option<Quote> {
+        let Passage(number, first, last) = *self;
+        shown.get(number.0)?.cut(first, last)
+    }
 }
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
@@ -144,20 +168,26 @@ impl Query for LastSaid {
 }
 
 impl Said {
+    const WIDEST: usize = 1;
+
     #[must_use]
-    pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.read();
-        let excerpt: &str = quote.read();
-        (self.uuid == *uuid)
-            .then_some(excerpt)
-            .and_then(|text| text.chars().next())
-            .filter(|_| body.contains(excerpt))
-            .map(|_| Quote {
-                uuid: self.uuid.clone(),
-                at: self.at.clone(),
-                excerpt: quote.clone(),
-                asked: self.asked.clone(),
-            })
+    pub fn numbered(history: &[Said]) -> Vec<Numbered<'_>> {
+        history.iter().enumerate().map(|(number, said)| said.numbering(Position(number))).collect()
+    }
+
+    fn numbering(&self, number: Position) -> Numbered<'_> {
+        let sentences =
+            Prose::from(self.body.read()).sentences().into_iter().enumerate().filter_map(|(at, sentence)| {
+                Some((Position(at), Body::try_new(String::from(sentence)).ignoring(Ignored::Uncut)?))
+            });
+        Numbered { n: number, at: &self.at, sentences: sentences.collect(), asked: self.asked.as_ref() }
+    }
+
+    fn cut(&self, first: Position, last: Position) -> Option<Quote> {
+        let widest = last.0.min(first.0.saturating_add(Said::WIDEST));
+        let span = Prose::from(self.body.read()).between(first.0, widest)?;
+        let excerpt = Body::try_new(String::from(span)).ignoring(Ignored::Uncut)?;
+        Some(Quote { uuid: self.uuid.clone(), at: self.at.clone(), excerpt, asked: self.asked.clone() })
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {

@@ -8,6 +8,7 @@ use grammar::bound::{Bound, Envelope};
 use grammar::detail::Cited;
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::notice::{TaskFile, TaskNotice};
+use grammar::prose::Prose;
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
 use grammar::shell::{Plain, Reach};
@@ -32,6 +33,7 @@ struct Texts {
     shell: Vec<String>,
     logs: Vec<String>,
     trailers: Vec<String>,
+    prose: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -82,6 +84,11 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("trailers", &texts.trailers).shown(|text| {
             let each: Vec<&str> = SpecTrailer::each(text).iter().map(SpecTrailer::value).collect();
             format!("{each:?} {:?}", SpecTrailer::read(text).map(|last| last.value()))
+        }))
+        .chain(Lexed("prose", &texts.prose).shown(|text| {
+            let prose = Prose::from(text);
+            let spans = [(0, 0), (0, 1), (1, 2), (1, 0), (0, 9)].map(|(first, last)| prose.between(first, last));
+            format!("{} {:?} {:?} {spans:?}", prose.words(), prose.answered(), prose.sentences())
         }))
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))

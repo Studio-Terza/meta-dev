@@ -489,11 +489,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -534,11 +534,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 
 ## a shell whose exit notice has scrolled out of its tail is still running
@@ -565,11 +565,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 
 ## a shell started over twenty minutes ago that still writes output is running and passes
@@ -596,11 +596,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 
 ## a shell started over twenty minutes ago and silent for twenty overruns
@@ -628,11 +628,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n"), arguments: [Text("bsilent")] }
 
@@ -660,11 +660,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 
 ## an in-process teammate between turns whose transcript grew under twenty minutes ago passes
@@ -691,11 +691,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 
 ## finished tasks and files that are not tasks stall
@@ -725,11 +725,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -765,11 +765,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n"), arguments: [Text("agent-hung")] }
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -794,11 +794,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -834,11 +834,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n"), arguments: [Text("agent-blocked")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n"), arguments: [Text("agent-checked")] }
@@ -866,11 +866,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -916,11 +916,11 @@ Reply with JSON only, no prose and no code fence: a list of the nodes that gain 
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-01-02T00:00:00Z","sentences":{"0":"Wait for mutants."},"asked":"Understood."}]
 
 file work/.meta/rulings.json:
 {"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
@@ -928,9 +928,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a reply that echoes each message with its whole body in place of a quote still quotes it
+## a passage of more than two sentences is cut to its first two, and one naming a message or sentence the read did not show, or ending before it starts, quotes nothing
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Wait for mutants. Then tag it.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -951,17 +951,17 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green.","1":"Wait for mutants.","2":"Then tag it.","3":"Tell me after."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a quote the owner never wrote, a refused reading and an unparsed reply quote nothing
+## a passage the owner never wrote, a refused reading and an unparsed reply quote nothing
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -984,11 +984,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1011,11 +1011,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1038,11 +1038,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1067,11 +1067,11 @@ An AI agent is about to send this brief or message to another agent, who will ac
 Land #12 once its checks finish.
 Worktree: /w/wt
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"message":"Merge #12 now.","summary":"s","to":"worker"},"tool_name":"SendMessage"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"message":"Merge #12 now.\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","summary":"s","to":"worker"}}}
@@ -1086,11 +1086,11 @@ read work/.meta/rulings.json
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Merge #12 now.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"message":{"reason":"done","type":"shutdown_request"},"summary":"s","to":"worker"},"tool_name":"SendMessage"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
@@ -1108,11 +1108,11 @@ Rename the crate.
 Worktree: /w/wt
 Shared: /w/specs
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
@@ -1127,11 +1127,11 @@ An AI agent is about to send this brief or message to another agent, who will ac
 Land #12 once its checks finish.
 Worktree: /w/wt
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 in worktree /w/wt.\nWorktree: w/relative","subagent_type":"worker"},"tool_name":"Agent"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one directory its commands may work in, and a `Shared: /absolute/path` line for each read-only shared path it may read. Add them and spawn it again.\n\"unscoped\""}}
@@ -1161,11 +1161,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1173,7 +1173,7 @@ unlock placed/queue.toml
 
 ## short owner replies carry the lead question they answered
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"a2\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes\",\"asked\":\"Shall I merge #12 now?\"}\n{\"uuid\":\"a4\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Next, port the hook\"}\n{\"uuid\":\"a6\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"sure\",\"asked\":\"Ship it?\"}\n{\"uuid\":\"a8\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"no\",\"asked\":\"Anything else\"}\n{\"uuid\":\"a10\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"merge it\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"a10\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes, merge it and then port the hook\"}\n{\"uuid\":\"a2\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes\",\"asked\":\"Shall I merge #12 now?\"}\n{\"uuid\":\"a4\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Next, port the hook and keep every quote it reads exactly as it is today.\"}\n{\"uuid\":\"a6\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"sure\",\"asked\":\"Ship it?\"}\n{\"uuid\":\"a8\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"no\",\"asked\":\"Anything else\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1206,11 +1206,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"a10","at":"2026-01-01T00:00:00Z","body":"yes, merge it and then port the hook"},{"uuid":"a2","at":"2026-01-01T00:00:00Z","body":"yes","asked":"Shall I merge #12 now?"},{"uuid":"a4","at":"2026-01-01T00:00:00Z","body":"Next, port the hook and keep every quote it reads exactly as it is today."},{"uuid":"a6","at":"2026-01-01T00:00:00Z","body":"sure","asked":"Ship it?"},{"uuid":"a8","at":"2026-01-01T00:00:00Z","body":"no","asked":"Anything else"}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"yes, merge it and then port the hook"}},{"n":1,"at":"2026-01-01T00:00:00Z","sentences":{"0":"yes"},"asked":"Shall I merge #12 now?"},{"n":2,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Next, port the hook and keep every quote it reads exactly as it is today."}},{"n":3,"at":"2026-01-01T00:00:00Z","sentences":{"0":"sure"},"asked":"Ship it?"},{"n":4,"at":"2026-01-01T00:00:00Z","sentences":{"0":"no"},"asked":"Anything else"}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1290,11 +1290,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"what clears the queue?","1":"Some things need a ruling."}},{"n":1,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Defer the merge queue."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1382,11 +1382,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"what clears the queue?","1":"Some things need a ruling."}},{"n":1,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Defer the merge queue."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1558,11 +1558,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1592,11 +1592,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1626,11 +1626,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -3521,11 +3521,11 @@ read work/.meta/rulings.json
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+[{"n":0,"at":"2026-01-01T00:00:00Z","sentences":{"0":"Merge only when CI is green."}}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -3827,7 +3827,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 1
 bearing = 1
@@ -3879,11 +3879,11 @@ Reply with JSON only, no prose and no code fence: a list of the nodes that gain 
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o5","at":"2026-11-28T08:27:00Z","body":"Said at the cutoff, so filed at the stop, not planted."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T08:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T08:27:00Z","sentences":{"0":"Said at the cutoff, so filed at the stop, not planted."}},{"n":2,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 file work/.meta/agents/recall-rulings.json:
 {"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
@@ -3952,7 +3952,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 0
 bearing = 0
@@ -3987,14 +3987,14 @@ read work/.meta/agents/recall-rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T09:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 0
 bearing = 0
@@ -4029,14 +4029,14 @@ read work/.meta/agents/recall-rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T09:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 0
 bearing = 0
@@ -4071,14 +4071,14 @@ read work/.meta/agents/recall-rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T09:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 0
 bearing = 0
@@ -4113,14 +4113,14 @@ read work/.meta/agents/recall-rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T09:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9"
 cases = 1
 injected = 1
 bearing = 0
@@ -4155,11 +4155,11 @@ read work/.meta/agents/recall-rulings.json
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+Below is a JSON list of earlier messages from the owner, each with its number n, its timestamp, its body as a list of numbered sentences and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Reply with JSON only, no prose and no code fence: a list of [n, first, last], the message's number and the numbers of the first and last sentence of the passage, one or two sentences. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"n":0,"at":"2026-11-28T09:00:00Z","sentences":{"0":"Merge only when CI is green."}},{"n":1,"at":"2026-11-28T10:00:00Z","sentences":{"0":"Wait for mutants."}}]
 
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -4181,7 +4181,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 470cc9a7e9bed30083cfbe62ac520c096394e0ffdf9da694bc2455cf9045d3e9; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
