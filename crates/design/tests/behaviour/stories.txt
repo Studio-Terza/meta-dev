@@ -864,7 +864,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -905,7 +905,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of thi"}}]
@@ -978,7 +978,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:01Z","excerpt":"Rule one."}},{"number":2,"quote":{"uuid":"o2","at":"2026-01-01T00:00:02Z","excerpt":"Rule two."}},{"number":3,"quote":{"uuid":"o3","at":"2026-01-01T00:00:03Z","excerpt":"Rule three."}},{"number":4,"quote":{"uuid":"o4","at":"2026-01-01T00:00:04Z","excerpt":"Rule four."}},{"number":5,"quote":{"uuid":"o5","at":"2026-01-01T00:00:05Z","excerpt":"Rule five."}},{"number":6,"quote":{"uuid":"o6","at":"2026-01-01T00:00:06Z","excerpt":"Rule six."}},{"number":7,"quote":{"uuid":"o7","at":"2026-01-01T00:00:07Z","excerpt":"Rule seven."}},{"number":8,"quote":{"uuid":"o8","at":"2026-01-01T00:00:08Z","excerpt":"Rule eight."}},{"number":9,"quote":{"uuid":"o9","at":"2026-01-01T00:00:09Z","excerpt":"Rule nine."}},{"number":10,"quote":{"uuid":"o10","at":"2026-01-01T00:00:10Z","excerpt":"Rule ten."}},{"number":11,"quote":{"uuid":"o11","at":"2026-01-01T00:00:11Z","excerpt":"Rule eleven."}},{"number":12,"quote":{"uuid":"o12","at":"2026-01-01T00:00:12Z","excerpt":"Rule twelve."}},{"number":13,"quote":{"uuid":"o13","at":"2026-01-01T00:00:13Z","excerpt":"Rule thirteen."}},{"number":14,"quote":{"uuid":"o14","at":"2026-01-01T00:00:14Z","excerpt":"Rule fourteen."}},{"number":15,"quote":{"uuid":"o15","at":"2026-01-01T00:00:15Z","excerpt":"Rule fifteen."}},{"number":16,"quote":{"uuid":"o16","at":"2026-01-01T00:00:16Z","excerpt":"Rule sixteen."}},{"number":17,"quote":{"uuid":"o17","at":"2026-01-01T00:00:17Z","excerpt":"Rule seventeen."}}]
@@ -1098,7 +1098,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1137,7 +1137,7 @@ Land #12 once its checks finish.
 Worktree: /w/wt
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1165,7 +1165,7 @@ An AI agent is about to send this brief or message to another agent, who will ac
 Merge #12 now.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1248,7 +1248,7 @@ An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
@@ -1302,7 +1302,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"a10","at":"2026-01-01T00:00:00Z","excerpt":"yes, merge it and then port the hook"}},{"number":2,"quote":{"uuid":"a2","at":"2026-01-01T00:00:00Z","excerpt":"yes","asked":"Shall I merge #12 now?"}},{"number":3,"quote":{"uuid":"a4","at":"2026-01-01T00:00:00Z","excerpt":"Next, port the hook and keep every quote it reads exactly as it is today."}},{"number":4,"quote":{"uuid":"a6","at":"2026-01-01T00:00:00Z","excerpt":"sure","asked":"Ship it?"}},{"number":5,"quote":{"uuid":"a8","at":"2026-01-01T00:00:00Z","excerpt":"no","asked":"Anything else"}}]
@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129"
+search = "c3c7b79f2ecc1960c296f3703cf5e2c80be3f3775f4fd9b503f2dd85ec2bcf20"
 cases = 1
 gold = 2
 kept = 1
@@ -3934,7 +3934,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
 Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
-Keep every passage that bears on the message above: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. Drop the rest. List the kept passages most bearing first.
+Drop only the passages that clearly do not bear on the message above, and keep every passage that might: an earlier answer to what it asks, or a decision, rule, preference or next step that bears on what it says it will do. A dropped passage that bore on it costs far more than a kept one that did not, so when unsure, keep it. List the kept passages most bearing first.
 Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
 
 [{"number":1,"quote":{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}}]
@@ -3948,7 +3948,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to c3c7b79f2ecc1960c296f3703cf5e2c80be3f3775f4fd9b503f2dd85ec2bcf20; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to c3c7b79f2ecc1960c296f3703cf5e2c80be3f3775f4fd9b503f2dd85ec2bcf20; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"
