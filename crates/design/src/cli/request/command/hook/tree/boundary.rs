@@ -73,6 +73,19 @@ pub struct Census {
     pub nodes: Count,
 }
 
+#[derive(Debug, Default)]
+pub struct Picked {
+    groups: Vec<Group>,
+    filed: Vec<Said>,
+}
+
+#[derive(Debug)]
+struct Group {
+    level: Level,
+    label: Label,
+    filed: BTreeSet<Uuid>,
+}
+
 #[derive(Debug)]
 pub struct Planted {
     tree: Tree,
@@ -191,6 +204,31 @@ impl Tree {
         Some(rulings)
     }
 
+    pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picked> {
+        let listed = Replied::new(reply).listed::<NodeId>()?;
+        let mut named: BTreeSet<NodeId> = BTreeSet::new();
+        let nodes = listed.into_iter().filter(|id| named.insert(*id)).filter_map(|id| self.node(id));
+        let groups: Vec<Group> = nodes
+            .map(|node| Group { level: node.level, label: node.label.clone(), filed: self.filed(node.id) })
+            .collect();
+        let every: BTreeSet<&Uuid> = groups.iter().flat_map(|group| group.filed.iter()).collect();
+        let filed = history.iter().filter(|said| every.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
+        Some(Picked { groups, filed })
+    }
+
+    fn filed(&self, id: NodeId) -> BTreeSet<Uuid> {
+        let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
+            let next: Vec<&Node> = self
+                .nodes
+                .iter()
+                .filter(|node| above.iter().any(|parent| node.under == Some(parent.id) && node.id != parent.id))
+                .collect();
+            next.first().map(|_first| next.clone())
+        };
+        let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
+        generations.flatten().flat_map(|node| node.quotes.iter().cloned()).collect()
+    }
+
     pub fn census(&self) -> Census {
         let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal).count();
         Census { ideals: Count::new(ideals), nodes: Count::new(self.nodes.len()) }
@@ -219,6 +257,29 @@ impl Tree {
             self.nodes.into_iter().chain([node]).collect()
         };
         Tree { nodes, ..self }
+    }
+}
+
+impl Picked {
+    pub fn filed(&self) -> &[Said] {
+        &self.filed
+    }
+
+    pub fn ruled(&self, picked: &[Quote]) -> Vec<Ruling> {
+        let mut shown: BTreeSet<&Uuid> = BTreeSet::new();
+        let mut rulings: Vec<Ruling> = self
+            .groups
+            .iter()
+            .filter_map(|group| {
+                let under = picked.iter().filter(|quote| group.filed.contains(AsRef::<Uuid>::as_ref(*quote)));
+                let kept: Vec<Quote> =
+                    under.filter(|quote| shown.insert(AsRef::<Uuid>::as_ref(*quote))).cloned().collect();
+                kept.first()?;
+                Some(Ruling::new(group.level, group.label.clone(), kept))
+            })
+            .collect();
+        rulings.sort_by_key(Ruling::level);
+        rulings
     }
 }
 

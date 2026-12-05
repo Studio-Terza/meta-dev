@@ -4021,7 +4021,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "0e24e52c84c018aaf9aba0562b53f166bdab275ac860031c266fe55214c9937f"
+search = "281aa2d5931b3a4ec47148885b59f4666395c7a122c697b5940def851ec97840"
 cases = 1
 gold = 2
 kept = 1
@@ -4064,7 +4064,7 @@ Reply with JSON only, no prose and no code fence: the list of the uuids of the e
 
 
 
-## recall --compare builds the ruling tree from the owner words before the cutoff, runs brute force then the tree on the first partition, attaches the words said since the cutoff before searching the tree at a stop, and reports both arms beside the spread and the tree census
+## recall --compare builds the ruling tree from the owner words before the cutoff, runs brute force then the tree on the first partition, attaches the words said since the cutoff before searching the tree at a stop, reads the messages filed under the picked nodes and their children to quote only those that bear, and reports both arms beside the spread and the tree census
 $ recall --compare < 
 spread = 0
 ideals = 1
@@ -4079,17 +4079,17 @@ share = 1000
 unread = 0
 
 [tree]
-precision = 500
+precision = 1000
 bearing = 1
-kept = 1000
-shown = 2
+kept = 500
+shown = 1
 share = 1000
 unread = 0
 
 [[passes]]
 arm = "brute"
 partition = 0
-search = "0e24e52c84c018aaf9aba0562b53f166bdab275ac860031c266fe55214c9937f"
+search = "281aa2d5931b3a4ec47148885b59f4666395c7a122c697b5940def851ec97840"
 cases = 1
 gold = 2
 kept = 1
@@ -4100,11 +4100,11 @@ unread = 0
 [[passes]]
 arm = "tree"
 partition = 0
-search = "0e24e52c84c018aaf9aba0562b53f166bdab275ac860031c266fe55214c9937f"
+search = "281aa2d5931b3a4ec47148885b59f4666395c7a122c697b5940def851ec97840"
 cases = 1
 gold = 2
-kept = 2
-injected = 2
+kept = 1
+injected = 1
 bearing = 1
 unread = 0
 
@@ -4120,15 +4120,13 @@ uuid = "o2"
 at = "2026-11-28T10:00:00Z"
 excerpt = "Wait for mutants."
 
+[stops.tree]
+beside = []
+
 [[stops.tree.bearing]]
 uuid = "o1"
 at = "2026-11-28T08:00:00Z"
 excerpt = "Merge only when CI is green."
-
-[[stops.tree.beside]]
-uuid = "o2"
-at = "2026-11-28T10:00:00Z"
-excerpt = "Wait for mutants."
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -4192,6 +4190,16 @@ Reply with JSON only, no prose and no code fence: a list of node ids, such as [1
 
 [{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"impl","under":1,"label":"wait for mutants"}]
 
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of earlier messages from the owner, each with its number n, its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every message that bears on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed message costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of the numbers n of those messages, such as [12, 3]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"n":2,"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+
 +120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -4201,7 +4209,6 @@ Judge each excerpt on its own: does it bear on the message, as an earlier answer
 Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
 
 {"uuid":"o1","at":"2026-11-28T08:00:00Z","excerpt":"Merge only when CI is green."}
-{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
 
 
@@ -4266,7 +4273,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 0e24e52c84c018aaf9aba0562b53f166bdab275ac860031c266fe55214c9937f; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 0e24e52c84c018aaf9aba0562b53f166bdab275ac860031c266fe55214c9937f; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 281aa2d5931b3a4ec47148885b59f4666395c7a122c697b5940def851ec97840; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 281aa2d5931b3a4ec47148885b59f4666395c7a122c697b5940def851ec97840; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

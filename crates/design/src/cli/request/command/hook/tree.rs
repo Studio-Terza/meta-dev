@@ -1,19 +1,19 @@
 mod boundary;
 
 use claude_ports::{Long, Prompt, Reply, Unreplied};
-use design_messages::Said;
+use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Driven, Edge, Next, Refusal, Write, Written, steps};
+use machine::{Driven, Edge, Fanned, Next, Refusal, Write, Written, steps};
 use transcript_ports::Body;
 
 use super::answers::{Answers, Moment, Unread};
-use super::brute::{Brute, Picking, Search};
+use super::brute::{Asked, Brute, Picking, Reading, Search};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-pub use boundary::{Census, Planted, Tree};
+pub use boundary::{Census, Picked, Planted, Tree};
 
 #[derive(Next, Debug)]
 pub enum Sought<K: Edge<Answers>>
@@ -21,6 +21,15 @@ where
     K::Next: Driven,
 {
     Searching(Searching<K>),
+    Found(K::Next),
+}
+
+#[derive(Next, Debug)]
+pub enum Quoted<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    Quoting(Quoting<K>),
     Found(K::Next),
 }
 
@@ -194,7 +203,15 @@ impl Grove {
         match tree.planted() {
             Some(_root) => {
                 let searching = tree.searching(said, moment, scratch);
-                Sought::Searching(Searching { searching, tree: tree.clone(), history: history.to_vec(), then })
+                let (asked, place, among) = (Asked::new(said, moment), scratch.clone(), history.to_vec());
+                Sought::Searching(Searching {
+                    searching,
+                    tree: tree.clone(),
+                    history: among,
+                    asked,
+                    scratch: place,
+                    then,
+                })
             }
             None => Sought::Found(then.take(Answers::none())),
         }
@@ -204,15 +221,43 @@ impl Grove {
     pub fn searching<K: Edge<Answers>>(
         tree: &Tree,
         history: &[Said],
+        asked: &Asked,
+        scratch: &Place,
         then: K,
         searched: Result<Reply, Unanswered<Unreplied>>,
+    ) -> Quoted<K>
+    where
+        K::Next: Driven,
+    {
+        let read = [searched.ignoring(Ignored::Unreplied).and_then(|reply| tree.picked(&reply, history))];
+        let unread = Unread::of(&read);
+        let [heard] = read;
+        let picked = heard.unwrap_or_default();
+        let reading = asked.reading(picked.filed(), scratch);
+        match reading.prompts().first() {
+            Some(_first) => {
+                let fanned = Fanned(reading.prompts().to_vec());
+                Quoted::Quoting(Quoting { fanned, reading, picked, unread, then })
+            }
+            None => Quoted::Found(then.take(Answers::ruled(Vec::new(), unread))),
+        }
+    }
+
+    #[asks(fanned: Fanned<Prompt>)]
+    pub fn quoting<K: Edge<Answers>>(
+        reading: &Reading,
+        picked: &Picked,
+        unread: Unread,
+        then: K,
+        fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
     ) -> K::Next
     where
         K::Next: Driven,
     {
-        let read = [searched.ignoring(Ignored::Unreplied).and_then(|reply| tree.ruled(&reply, history))];
-        let unread = Unread::of(&read);
-        let [rulings] = read;
-        then.take(Answers::ruled(rulings.unwrap_or_default(), unread))
+        let replies: Vec<Option<Reply>> = fanned.into_iter().map(|reply| reply.ignoring(Ignored::Unreplied)).collect();
+        let read = reading.quoted(&replies);
+        let counted = unread.and(&read);
+        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
+        then.take(Answers::ruled(picked.ruled(&quoted), counted))
     }
 }
