@@ -84,6 +84,36 @@ pub struct BranchDelete {
     pub directory: Location,
 }
 
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("branch", "--show-current"), timeout = Git::QUICK, answer = heard(Branch))]
+pub struct CurrentBranch {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Git::PROGRAM, words("remote", "get-url", "origin"), timeout = Git::QUICK, answer = heard(Remote))]
+pub struct OriginRemote {
+    pub directory: Location,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Remote(String);
+
+impl Heard for Remote {
+    type Unheard = Infallible;
+
+    fn heard(printed: &Printed) -> Result<Remote, Infallible> {
+        Ok(Remote(printed.read().to_owned()))
+    }
+}
+
+impl Remote {
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.0
+    }
+}
+
 impl Heard for Listing {
     type Unheard = Infallible;
 

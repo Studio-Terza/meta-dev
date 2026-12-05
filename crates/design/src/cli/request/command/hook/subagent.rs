@@ -20,7 +20,7 @@ use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 pub(crate) use crate::cli::request::UnreadStep;
-use crate::cli::request::{BranchName, Cause as Escalation, Kept, Local, Place, Target};
+use crate::cli::request::{BranchName, Cause as Escalation, Kept, Local, Origin, Target};
 pub use boundary::Finishing;
 use boundary::{At, Branched, Pushed, Reminder, Report, Said};
 use desk::{Desk, Finished, Sent, Then, Unsettled};
@@ -39,7 +39,7 @@ struct Tip {
 struct Settling<'ground> {
     desk: Desk<'ground>,
     report: &'ground Report,
-    checkout: Place,
+    origin: Origin,
 }
 
 #[derive(Next, Debug)]
@@ -83,13 +83,15 @@ impl Hook for Finishing {
 
 impl<'ground> Settling<'ground> {
     fn began(self) -> Began<'ground> {
-        let directory = self.checkout.inner().clone();
+        let Origin { checkout, repository } = self.origin.clone();
+        let directory = checkout.into_inner();
         match self.report.at() {
-            At::Pull(pushed) => {
-                Began::Heading(Heading { head: PullHead { pull: pushed.pull(), directory }, settling: self })
-            }
+            At::Pull(pushed) => Began::Heading(Heading {
+                head: PullHead { pull: pushed.pull(), repository, directory },
+                settling: self,
+            }),
             At::Branch(branched) => Began::Remote(Remote {
-                remote: RemoteHead { branch: branched.branch().clone(), directory },
+                remote: RemoteHead { branch: branched.branch().clone(), repository, directory },
                 settling: self,
             }),
         }
@@ -103,7 +105,7 @@ impl<'ground> Settling<'ground> {
         let at = self.report.at();
         match tip.head.filter(|held| *held == at.head()) {
             Some(head) => Then::Next(Seeking {
-                worktrees: WorktreeList { directory: self.checkout.inner().clone() },
+                worktrees: WorktreeList { directory: self.origin.checkout.inner().clone() },
                 settling: self,
                 branch: tip.branch,
                 head,
@@ -113,15 +115,15 @@ impl<'ground> Settling<'ground> {
     }
 
     fn landing(self) -> Landing<'ground> {
-        let Settling { desk, report, checkout } = self;
+        let Settling { desk, report, origin } = self;
         match report {
             Report::Blocked(at, blocker) => {
                 Landing::Finished(desk.escalated(Some(at), Escalation::Blocker(blocker.clone())))
             }
             Report::Done(At::Pull(pushed)) => {
-                Landing::Checking(Watched::began(desk, checkout, *pushed, vec![Target::from(pushed)]))
+                Landing::Checking(Watched::began(desk, origin, *pushed, vec![Target::from(pushed)]))
             }
-            Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, checkout, branched.clone())),
+            Report::Done(At::Branch(branched)) => Landing::Citing(Citing::began(desk, origin, branched.clone())),
         }
     }
 }
@@ -131,10 +133,10 @@ impl<'ground> Settling<'ground> {
     #[asks(local: Read)]
     fn opening(finishing: &'ground Finishing, unread: Desk<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
         let desk = Desk { local: Local::heard(read), ..unread };
-        let resolved = desk.local.checkout.as_ref().map(|checkout| desk.ground.resolved(checkout));
+        let resolved = desk.local.origin(|given| desk.ground.resolved(given));
         let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
         match (finishing.said(), finishing.reminder(), resolved) {
-            (Said::Typed(report), _reminder, Some(checkout)) => Settling { desk, report, checkout }.began(),
+            (Said::Typed(report), _reminder, Some(origin)) => Settling { desk, report, origin }.began(),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
                 escalated(&desk, Some(at), Escalation::Blocker(blocker.clone()))
             }

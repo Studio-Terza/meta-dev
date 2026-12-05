@@ -49,7 +49,7 @@ pub enum Failure {
     Unsaved(#[source] Refusal),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
-    #[error("cannot reconcile: the workspace local.toml names no checkout")]
+    #[error("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to")]
     Uncheckedout,
     #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]
     Unobserved,

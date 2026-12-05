@@ -29,7 +29,7 @@ use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Place, Queue, Spec};
+use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use harness::{Halt, Harness, Output, Stopped, Task, Tasks};
@@ -484,19 +484,21 @@ impl<'ground> Measuring<'ground> {
         read: Result<Text, Refusal>,
     ) -> Measured<'ground> {
         let Taken { locked: held, queue: opened } = Locked::held(file, locked, read);
-        let checkout = stop.local.checkout.as_ref().map(|checkout| stop.ground.resolved(checkout));
-        match (opened, checkout) {
-            (Ok(queue), Some(directory)) if queue.open().is_some() => Measured::Draining(Draining {
-                listed: PullList { directory: directory.into_inner() },
-                stop,
-                held,
-                queue,
-            }),
+        let origin = stop.local.origin(|given| stop.ground.resolved(given));
+        match (opened, origin) {
+            (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
+                Measured::Draining(Draining {
+                    listed: PullList { repository, directory: checkout.into_inner() },
+                    stop,
+                    held,
+                    queue,
+                })
+            }
             (Ok(queue), None) => Measured::Settling(stop.settling(held, queue, Vec::new())),
             (Err(unread), _) => {
                 Measured::Rewriting(stop.finished(Some(Shown::said(unread)), Locked::released(Some(held))))
             }
-            (Ok(_queue), Some(_directory)) => Measured::Rewriting(stop.finished(None, Locked::released(Some(held)))),
+            (Ok(_queue), Some(_origin)) => Measured::Rewriting(stop.finished(None, Locked::released(Some(held)))),
         }
     }
 }

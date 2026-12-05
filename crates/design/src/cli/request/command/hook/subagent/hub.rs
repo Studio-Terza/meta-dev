@@ -24,7 +24,7 @@ use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Cause as Escalation, Detail, Encoded, Job, Line, Place, Queue, Sha, Target, UnreadStep};
+use crate::cli::request::{Cause as Escalation, Detail, Encoded, Job, Line, Origin, Queue, Sha, Target, UnreadStep};
 use newtype::{Ours, Wrapping};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,14 +36,14 @@ pub(super) enum Verdict {
 #[derive(Debug)]
 pub(super) struct Opening<'ground> {
     desk: Desk<'ground>,
-    checkout: Place,
+    origin: Origin,
     branched: Branched,
 }
 
 #[derive(Debug)]
 pub(super) struct Watched<'ground> {
     desk: Desk<'ground>,
-    checkout: Place,
+    origin: Origin,
     pushed: Pushed,
     passed: Vec<Target>,
 }
@@ -99,9 +99,13 @@ pub(super) enum Concluded<'ground> {
 }
 
 impl<'ground> Citing<'ground> {
-    pub(super) fn began(desk: Desk<'ground>, checkout: Place, branched: Branched) -> Citing<'ground> {
-        let compare = Compare::Ahead { head: branched.head(), directory: checkout.inner().clone() };
-        Citing { compare, opening: Opening { desk, checkout, branched } }
+    pub(super) fn began(desk: Desk<'ground>, origin: Origin, branched: Branched) -> Citing<'ground> {
+        let compare = Compare::Ahead {
+            head: branched.head(),
+            repository: origin.repository.clone(),
+            directory: origin.checkout.inner().clone(),
+        };
+        Citing { compare, opening: Opening { desk, origin, branched } }
     }
 }
 
@@ -147,11 +151,11 @@ impl<'ground> Watched<'ground> {
 
     pub(super) fn began(
         desk: Desk<'ground>,
-        checkout: Place,
+        origin: Origin,
         pushed: Pushed,
         passed: Vec<Target>,
     ) -> Boxed<Observing<Awaiting<'ground>>> {
-        let watched = Watched { desk, checkout, pushed, passed };
+        let watched = Watched { desk, origin, pushed, passed };
         Boxed::new(watched.reconciled(Awaiting))
     }
 
@@ -159,12 +163,12 @@ impl<'ground> Watched<'ground> {
     where
         K::Next: machine::Driven,
     {
-        let checkout = self.checkout.clone();
+        let origin = self.origin.clone();
         let from = self.desk.ground.rendered(&self.desk.directory);
         let escalations =
             self.desk.queue().map_or(Escalations::Withheld, |file| Escalations::Taken(Ledger { file, from }));
         let (merges, installs) = (Merges::Withheld, Installs::Withheld);
-        Reconciles::begun(checkout, Queue::default(), Persistence::File, merges, installs, escalations, then(self))
+        Reconciles::begun(origin, Queue::default(), Persistence::File, merges, installs, escalations, then(self))
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
@@ -172,7 +176,19 @@ impl<'ground> Watched<'ground> {
     }
 
     fn listed(&self) -> ChecksList {
-        ChecksList { pull: self.pushed.pull(), directory: self.checkout.inner().clone() }
+        ChecksList {
+            pull: self.pushed.pull(),
+            repository: self.origin.repository.clone(),
+            directory: self.origin.checkout.inner().clone(),
+        }
+    }
+
+    fn head(&self) -> PullHead {
+        PullHead {
+            pull: self.pushed.pull(),
+            repository: self.origin.repository.clone(),
+            directory: self.origin.checkout.inner().clone(),
+        }
     }
 
     fn polling(self) -> Polling<'ground> {
@@ -182,7 +198,11 @@ impl<'ground> Watched<'ground> {
 
     fn logging(self, jobs: Vec<FailedJob>, excerpts: Vec<Excerpt>) -> Concluded<'ground> {
         if let Some(job) = jobs.first().map(FailedJob::job) {
-            let log = JobLog { job, directory: self.checkout.inner().clone() };
+            let log = JobLog {
+                job,
+                repository: self.origin.repository.clone(),
+                directory: self.origin.checkout.inner().clone(),
+            };
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self })
         } else {
             let head = Sha::new(self.pushed.head().to_string());
@@ -234,7 +254,8 @@ impl<'ground> Opening<'ground> {
                     branch: opening.branched.branch().clone(),
                     title: title.to_string(),
                     body: PullBody::generated(&body.line()).into_inner(),
-                    directory: opening.checkout.inner().clone(),
+                    repository: opening.origin.repository.clone(),
+                    directory: opening.origin.checkout.inner().clone(),
                 };
                 Then::Next(Creating { create, opening })
             }
@@ -248,7 +269,8 @@ impl<'ground> Opening<'ground> {
             Some(_printed) => {
                 let pull = BranchPull {
                     branch: opening.branched.branch().clone(),
-                    directory: opening.checkout.inner().clone(),
+                    repository: opening.origin.repository.clone(),
+                    directory: opening.origin.checkout.inner().clone(),
                 };
                 Then::Next(Numbering { pull, opening })
             }
@@ -263,10 +285,10 @@ impl<'ground> Opening<'ground> {
     ) -> Then<Boxed<Observing<Awaiting<'ground>>>> {
         match answered {
             Ok(opened) => {
-                let Opening { desk, checkout, branched } = opening;
+                let Opening { desk, origin, branched } = opening;
                 let pushed = Pushed::new(Opened::pull(opened), branched.head());
                 let passed = vec![Target::from(&pushed), Target::from(&branched)];
-                Then::Next(Watched::began(desk, checkout, pushed, passed))
+                Then::Next(Watched::began(desk, origin, pushed, passed))
             }
             Err(_unread) => Then::finished(opening.unread(UnreadStep::Open)),
         }
@@ -281,7 +303,7 @@ impl<'ground> Opening<'ground> {
         let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
         match read {
             Ok(verdict) => {
-                let head = PullHead { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
+                let head = watched.head();
                 Polled::Holding(Holding { head, watched, verdict, deadline })
             }
             Err(step) => Polled::Finished(watched.unread(step)),
@@ -300,7 +322,11 @@ impl<'ground> Opening<'ground> {
                 Held::Judging(Boxed::new(watched.reconciled(|judged| Judging { watched: judged, verdict: read })))
             }
             (Ok(held), None) if held == watched.pushed.head() => {
-                let watch = ChecksWatch { pull: watched.pushed.pull(), directory: watched.checkout.inner().clone() };
+                let watch = ChecksWatch {
+                    pull: watched.pushed.pull(),
+                    repository: watched.origin.repository.clone(),
+                    directory: watched.origin.checkout.inner().clone(),
+                };
                 Held::Watching(Watching { watch, watched, deadline })
             }
             (Ok(moved), _verdict) => {

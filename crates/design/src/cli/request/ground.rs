@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
 use file_ports::{Location, Naming};
-use gh_ports::PullNumber;
+use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
@@ -163,8 +163,13 @@ impl Ground {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let written = self.expanded(merged.pull()?)?;
+        let written = self.expanded(merged.pull.as_ref()?)?;
         written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+    }
+
+    pub fn owned(&self, merged: &Merged) -> Option<Repository> {
+        let written = self.expanded(merged.repository.as_ref()?)?;
+        written.inner().to_str()?.parse::<Repository>().ignoring(Ignored::Unowned)
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {

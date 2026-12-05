@@ -2,7 +2,8 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::{Location, Text};
 use gh_ports::{
-    Attempted, Check, CheckName, ChecksList, Head, PullFiles, PullHead, PullNumber, Run, RunAttempt, RunList, Viewed,
+    Attempted, Check, CheckName, ChecksList, Head, PullFiles, PullHead, PullNumber, Repository, Run, RunAttempt,
+    RunList, Viewed,
 };
 use json_ports::JsonFailure;
 use machine::{Ended, Next, Read, Refusal, steps};
@@ -28,6 +29,7 @@ pub(super) enum Gate {
 #[derive(Clone, Debug)]
 pub(super) struct Merging {
     pub pull: PullNumber,
+    pub repository: Repository,
     pub directory: Location,
     pub specs: Option<Place>,
     pub queue: Option<Place>,
@@ -67,7 +69,11 @@ impl Gate {
     pub(super) fn heading(merging: Merging, headed: Result<Head, Unanswered<JsonFailure>>) -> Gate {
         match headed {
             Ok(head) => {
-                let runs = RunList { commit: head.head(), directory: merging.directory.clone() };
+                let runs = RunList {
+                    commit: head.head(),
+                    repository: merging.repository.clone(),
+                    directory: merging.directory.clone(),
+                };
                 Gate::Listing(Listing { runs, merging })
             }
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Head }),
@@ -78,7 +84,8 @@ impl Gate {
     pub(super) fn listing(merging: Merging, listed: Result<Vec<Run>, Unanswered<JsonFailure>>) -> Gate {
         match listed {
             Ok(runs) => {
-                let attempts: Vec<RunAttempt> = runs.iter().flat_map(|run| run.earlier(&merging.directory)).collect();
+                let attempts: Vec<RunAttempt> =
+                    runs.iter().flat_map(|run| run.earlier(&merging.repository, &merging.directory)).collect();
                 Gate::attempts(&attempts, merging)
             }
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Runs }),
@@ -102,7 +109,11 @@ impl Gate {
     pub(super) fn viewing(merging: Merging, answered: Result<Viewed, Unanswered<JsonFailure>>) -> Gate {
         match answered {
             Ok(viewed) => {
-                let checks = ChecksList { pull: merging.pull, directory: merging.directory.clone() };
+                let checks = ChecksList {
+                    pull: merging.pull,
+                    repository: merging.repository.clone(),
+                    directory: merging.directory.clone(),
+                };
                 Gate::Checking(Checking { checks, merging, viewed })
             }
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Files }),
@@ -146,11 +157,20 @@ impl Gate {
     }
 
     pub(super) fn begun(merging: Merging) -> Gate {
-        Gate::Heading(Heading { head: PullHead { pull: merging.pull, directory: merging.directory.clone() }, merging })
+        let head = PullHead {
+            pull: merging.pull,
+            repository: merging.repository.clone(),
+            directory: merging.directory.clone(),
+        };
+        Gate::Heading(Heading { head, merging })
     }
 
     fn attempts(attempts: &[RunAttempt], merging: Merging) -> Gate {
-        let files = PullFiles { pull: merging.pull, directory: merging.directory.clone() };
+        let files = PullFiles {
+            pull: merging.pull,
+            repository: merging.repository.clone(),
+            directory: merging.directory.clone(),
+        };
         attempts.split_first().map_or(Gate::Viewing(Viewing { files, merging: merging.clone() }), |(attempt, rest)| {
             Gate::Attempting(Attempting { attempt: attempt.clone(), rest: rest.to_vec(), merging })
         })
