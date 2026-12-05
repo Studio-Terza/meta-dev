@@ -144,17 +144,20 @@ impl Query for LastSaid {
 }
 
 impl Said {
-    const OPENING: usize = 240;
-
     #[must_use]
-    pub fn opening(&self) -> Option<Quote> {
-        let opening: String = self.body.read().chars().take(Said::OPENING).collect();
-        Body::try_new(opening).ignoring(Ignored::Uncut).map(|excerpt| Quote {
-            uuid: self.uuid.clone(),
-            at: self.at.clone(),
-            excerpt,
-            asked: self.asked.clone(),
-        })
+    pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
+        let body: &str = self.body.read();
+        let excerpt: &str = quote.read();
+        (self.uuid == *uuid)
+            .then_some(excerpt)
+            .and_then(|text| text.chars().next())
+            .filter(|_| body.contains(excerpt))
+            .map(|_| Quote {
+                uuid: self.uuid.clone(),
+                at: self.at.clone(),
+                excerpt: quote.clone(),
+                asked: self.asked.clone(),
+            })
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {

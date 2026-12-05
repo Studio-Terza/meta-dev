@@ -890,78 +890,13 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"Keep: [1]"}' },
+  { Succeeded = '{"subtype":"success","result":"Keep: [{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
 
 [[story]]
-name = 'a long owner message is quoted by its opening only'
-
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '''
-{"message":{"content":"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of this sentence runs past the opening.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
-''' }] },
-  { All = [{ Committed = 2 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of this sentence runs past the opening.']] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { All = ['Written', 'Missing'] },
-  { All = ['Written'] },
-]
-
-[[story]]
-name = 'the trim keeps every passage it names once, in its own order with the newest first if it says so, drops the ones it leaves out, has no cap, and reads the last list of a reply that corrects itself'
-
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '''
-{"message":{"content":"Rule one.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:01Z","type":"user","uuid":"o1"}
-{"message":{"content":"Rule two.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:02Z","type":"user","uuid":"o2"}
-{"message":{"content":"Rule three.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:03Z","type":"user","uuid":"o3"}
-{"message":{"content":"Rule four.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:04Z","type":"user","uuid":"o4"}
-{"message":{"content":"Rule five.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:05Z","type":"user","uuid":"o5"}
-{"message":{"content":"Rule six.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:06Z","type":"user","uuid":"o6"}
-{"message":{"content":"Rule seven.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:07Z","type":"user","uuid":"o7"}
-{"message":{"content":"Rule eight.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:08Z","type":"user","uuid":"o8"}
-{"message":{"content":"Rule nine.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:09Z","type":"user","uuid":"o9"}
-{"message":{"content":"Rule ten.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:10Z","type":"user","uuid":"o10"}
-{"message":{"content":"Rule eleven.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:11Z","type":"user","uuid":"o11"}
-{"message":{"content":"Rule twelve.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:12Z","type":"user","uuid":"o12"}
-{"message":{"content":"Rule thirteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:13Z","type":"user","uuid":"o13"}
-{"message":{"content":"Rule fourteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:14Z","type":"user","uuid":"o14"}
-{"message":{"content":"Rule fifteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:15Z","type":"user","uuid":"o15"}
-{"message":{"content":"Rule sixteen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:16Z","type":"user","uuid":"o16"}
-{"message":{"content":"Rule seventeen.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:17Z","type":"user","uuid":"o17"}
-''' }] },
-  { All = [{ Committed = 18 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:01Z', 'owner', 'Rule one.'], ['o2', '2026-01-01T00:00:02Z', 'owner', 'Rule two.'], ['o3', '2026-01-01T00:00:03Z', 'owner', 'Rule three.'], ['o4', '2026-01-01T00:00:04Z', 'owner', 'Rule four.'], ['o5', '2026-01-01T00:00:05Z', 'owner', 'Rule five.'], ['o6', '2026-01-01T00:00:06Z', 'owner', 'Rule six.'], ['o7', '2026-01-01T00:00:07Z', 'owner', 'Rule seven.'], ['o8', '2026-01-01T00:00:08Z', 'owner', 'Rule eight.'], ['o9', '2026-01-01T00:00:09Z', 'owner', 'Rule nine.'], ['o10', '2026-01-01T00:00:10Z', 'owner', 'Rule ten.'], ['o11', '2026-01-01T00:00:11Z', 'owner', 'Rule eleven.'], ['o12', '2026-01-01T00:00:12Z', 'owner', 'Rule twelve.'], ['o13', '2026-01-01T00:00:13Z', 'owner', 'Rule thirteen.'], ['o14', '2026-01-01T00:00:14Z', 'owner', 'Rule fourteen.'], ['o15', '2026-01-01T00:00:15Z', 'owner', 'Rule fifteen.'], ['o16', '2026-01-01T00:00:16Z', 'owner', 'Rule sixteen.'], ['o17', '2026-01-01T00:00:17Z', 'owner', 'Rule seventeen.']] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"}' },
-  { Succeeded = '{"subtype":"success","result":"[17, 9]\n\nWait — I should keep every passage that bears on it.\n\n[17, 3, 3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]"}' },
-  { All = ['Written', 'Missing'] },
-  { All = ['Written'] },
-]
-
-[[story]]
-name = 'a number past the shard quotes nothing and asks no trim, while a refused reading and an unparsed reply each block naming one unread reply, and an unparsed trim reply blocks naming one of two'
+name = 'a reply that echoes each message with its whole body in place of a quote still quotes it'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -979,7 +914,31 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[2, 0]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"at\": \"2026-01-01T00:00:00Z\", \"body\": \"Merge only when CI is green.\", \"asked\": \"Shall I merge?\"}]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
+name = 'a quote the owner never wrote, a refused reading and an unparsed reply quote nothing'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 3 }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Never said this.\"}]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1018,26 +977,8 @@ checkout = "work/main"
   { All = ['Written'] },
 ]
 
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"keep the first"}' },
-  { All = ['Written', 'Missing'] },
-  { All = ['Written'] },
-]
-
 [[story]]
-name = 'owner words bearing on a brief or a plain message are appended to it with their ids, a structured message and a brief nothing bears on pass unchanged, and a failed reading appends its unread count'
+name = 'owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
@@ -1050,8 +991,7 @@ heard = [
 ''' }] },
   { All = [{ Committed = 3 }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
 ]
 
 [[story.step]]
@@ -1061,8 +1001,7 @@ heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
   { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
 ]
 
 [[story.step]]
@@ -1113,8 +1052,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1148,8 +1086,7 @@ specs = "placed/specs"
 checkout = "work/main"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1, 2, 3, 4, 5]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"a2\", \"quote\": \"yes\"}, {\"uuid\": \"a4\", \"quote\": \"Next, port the hook\"}, {\"uuid\": \"a6\", \"quote\": \"sure\"}, {\"uuid\": \"a8\", \"quote\": \"no\"}, {\"uuid\": \"a10\", \"quote\": \"merge it\"}]"}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -4933,12 +4870,76 @@ heard = [
 {"type":"user","uuid":"f5","parentUuid":"a5","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"}}
 {"type":"user","uuid":"u1","parentUuid":"f5","sessionId":"s1","timestamp":"2026-11-29T00:02:00Z","origin":{"kind":"human"},"message":{"role":"user","content":"A plain owner message."}}
 ''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o4', '2026-11-29T00:01:00Z', 'owner', 'Said at the stop, so not before it.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[2]"}' },
-  { Succeeded = '{"subtype":"success","result":"[1]"}' },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"[\"o2\", \"o1\"]"}' },
 ]
 
 [[story]]
-name = 'recall --check refuses a record it cannot read, one that does not parse, one measured on another search, one with unread replies and one under the floor, and passes one at or over it'
+name = 'recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list'
+
+[[story.step]]
+words = ['recall']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+  { Failed = '{"type":"result","subtype":"success","is_error":true,"result":"Prompt is too long"}' },
+]
+
+[[story.step]]
+words = ['recall']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+  'Overdue',
+]
+
+[[story.step]]
+words = ['recall']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"error_during_execution"}' },
+]
+
+[[story.step]]
+words = ['recall']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+  { Succeeded = 'claude crashed before its result' },
+]
+
+[[story.step]]
+words = ['recall']
+heard = [
+  { All = [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' },
+  { Succeeded = '{"subtype":"success","result":"Both bear on it."}' },
+]
+
+[[story]]
+name = 'recall --check refuses a record it cannot read, one that does not parse, one measured on another search and one with any unread reply, and passes the rest whatever their kept recall, reporting judged precision beside it'
 
 [[story.step]]
 words = ['recall', '--check']
@@ -4953,53 +4954,34 @@ words = ['recall', '--check']
 heard = [{ Read = '''
 search = "00"
 cases = 1
-gold = 2
 injected = 2
+bearing = 2
+gold = 2
 kept = 2
-unread = 0
+unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 }
 ''' }]
 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
+search = "c2790b80e90c4a9c4ae642a4322ea73583c793a4178971f6bea959a9c9293ac2"
 cases = 1
-gold = 2
 injected = 2
+bearing = 2
+gold = 2
 kept = 2
-unread = 1
+unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 }
 ''' }]
 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
+search = "c2790b80e90c4a9c4ae642a4322ea73583c793a4178971f6bea959a9c9293ac2"
 cases = 31
-gold = 247
 injected = 153
+bearing = 61
+gold = 247
 kept = 80
-unread = 0
-''' }]
-
-[[story.step]]
-words = ['recall', '--check']
-heard = [{ Read = '''
-search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
-cases = 1
-gold = 2
-injected = 2
-kept = 1
-unread = 0
-''' }]
-
-[[story.step]]
-words = ['recall', '--check']
-heard = [{ Read = '''
-search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
-cases = 1
-gold = 2
-injected = 2
-kept = 2
-unread = 0
+unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 }
 ''' }]
 

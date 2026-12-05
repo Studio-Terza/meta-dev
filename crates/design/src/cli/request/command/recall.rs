@@ -9,10 +9,15 @@ use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
 use super::super::{Given, Ground, Kept, Place};
-use super::hook::answers::{Answers, Moment, Search};
+use claude_ports::{Prompt, Reply, Unreplied};
+use dispatch_ports::Unanswered;
+use invariants::Ignoring;
+
+use super::hook::answers::{Answers, Moment, Search, Unread};
 use crate::Outcome;
-use crate::cli::Permille;
+use crate::cli::Count;
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use boundary::{Record, Scored, Verdict};
 use slice::{Log, Stop};
@@ -26,6 +31,7 @@ pub enum Recall {
 #[derive(Next, Debug)]
 pub enum Scoring {
     Searching(Boxed<Search<Pending>>),
+    Judging(Judging),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
@@ -42,7 +48,6 @@ pub struct Pending {
 impl Recall {
     const SESSION: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6";
     const AFTER: &'static str = "2026-11-28T08:27:00Z";
-    const FLOOR: Permille = Permille::new(510);
     const RECORD: &'static str = "crates/design/recall.toml";
 
     pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
@@ -99,15 +104,13 @@ impl Recall {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
-        Ended(read.and_then(|measured| match measured.judged(Recall::FLOOR) {
-            Verdict::Held(kept) => {
-                let shown =
-                    Shown::said(format!("kept recall {kept} per mille, at or over the floor of {}\n", Recall::FLOOR));
+        Ended(read.and_then(|measured| match measured.judged() {
+            Verdict::Held => {
+                let shown = Shown::said(format!("{}\n", measured.measures().read()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
             Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Record::digest() }),
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),
-            Verdict::Under(kept) => Err(Failure::Under { kept, floor: Recall::FLOOR }),
         }))
     }
 }
@@ -129,8 +132,22 @@ impl Pending {
     }
 
     fn scored(self, answers: Answers) -> Scoring {
+        match answers.judge(self.stop.said(), &self.scratch) {
+            Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
+            None => self.judged(answers, Count::new(0), Unread::none()),
+        }
+    }
+
+    fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
         let Pending { stop, rest, history, mut scored, scratch } = self;
-        scored.push(Scored::of(&stop, &history, answers));
+        scored.push(Scored::of(&stop, &history, answers, bearing, judging));
         Pending::next(rest, history, scored, scratch)
+    }
+
+    #[asks(judge: Prompt)]
+    pub fn judging(answers: Answers, pending: Pending, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
+        let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
+        let unread = Unread::none().counted(judge, bearing.as_ref());
+        pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
     }
 }

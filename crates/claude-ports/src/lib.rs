@@ -18,8 +18,9 @@ use transcript_ports::SessionId;
         "--tools", "", "--model", model,
     ),
     fed = said,
-    timeout = 120,
+    timeout = 300,
     answer = heard(Reply),
+    failed,
 )]
 pub struct Prompt {
     said: String,
@@ -31,7 +32,7 @@ pub struct Prompt {
 #[strum(serialize_all = "lowercase")]
 pub enum Model {
     Haiku,
-    Sonnet,
+    Opus,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -61,12 +62,30 @@ pub enum Unreplied {
     Malformed(#[from] JsonFailure),
     #[error("claude's result is not a success")]
     Unsucceeded,
+    #[error("claude's result is an error")]
+    Errored,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Envelope {
     subtype: Subtype,
+    #[serde(default)]
+    is_error: Flagged,
     result: Option<String>,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool")]
+enum Flagged {
+    Error,
+    #[default]
+    Result,
+}
+
+impl From<bool> for Flagged {
+    fn from(is_error: bool) -> Flagged {
+        if is_error { Flagged::Error } else { Flagged::Result }
+    }
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,11 +107,13 @@ impl Heard for Reply {
 
     fn heard(printed: &Printed) -> Result<Reply, Unreplied> {
         let envelope: Envelope = Json::read(printed.read())?;
-        (envelope.subtype == Subtype::Success)
-            .then_some(envelope.result)
-            .flatten()
-            .map(Reply)
-            .ok_or(Unreplied::Unsucceeded)
+        match (envelope.is_error, envelope.subtype, envelope.result) {
+            (Flagged::Error, _subtype, _result) => Err(Unreplied::Errored),
+            (Flagged::Result, Subtype::Success, Some(result)) => Ok(Reply(result)),
+            (Flagged::Result, Subtype::Success, None) | (Flagged::Result, Subtype::Other, _) => {
+                Err(Unreplied::Unsucceeded)
+            }
+        }
     }
 }
 
