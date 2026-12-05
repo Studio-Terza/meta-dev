@@ -28,10 +28,29 @@ pub struct Prompt {
     directory: Location,
 }
 
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = "claude",
+    words(
+        "-p", "--output-format", "json", "--setting-sources", "user", "--strict-mcp-config",
+        "--tools", "", "--model", model,
+    ),
+    fed = said,
+    timeout = 900,
+    answer = heard(Reply),
+    failed,
+)]
+pub struct Long {
+    said: String,
+    model: Model,
+    directory: Location,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum Model {
     Haiku,
+    Sonnet,
     Opus,
 }
 
@@ -99,6 +118,12 @@ enum Subtype {
 impl Prompt {
     pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt {
         Prompt { said: shown.to_string(), model, directory: directory.clone() }
+    }
+}
+
+impl Long {
+    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long {
+        Long { said: shown.to_string(), model, directory: directory.clone() }
     }
 }
 

@@ -161,6 +161,10 @@ impl Replied<'_> {
     const OPEN: char = '[';
     const CLOSE: char = ']';
 
+    pub fn new(reply: &Reply) -> Replied<'_> {
+        Replied(reply)
+    }
+
     pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
         Json::read(self.braced().read()).ignoring(Ignored::Unpicked)
     }
@@ -211,10 +215,13 @@ impl Answers {
     }
 
     pub fn bearing(&self, reply: &Reply) -> Option<Count> {
+        self.bearers(reply).map(|bearing| Count::new(bearing.len()))
+    }
+
+    pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
         let named: Vec<Uuid> = Replied(reply).listed()?;
         let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
-        let bearing: BTreeSet<&Uuid> = named.iter().filter(|uuid| shown.contains(*uuid)).collect();
-        Some(Count::new(bearing.len()))
+        Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
 }
 

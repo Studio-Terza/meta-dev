@@ -4,7 +4,8 @@ mod slice;
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, Written, steps};
+use json_ports::Json;
+use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, Write, Written, steps};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
@@ -12,8 +13,10 @@ use super::super::{Given, Ground, Kept, Place};
 use claude_ports::{Prompt, Reply, Unreplied};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
+use newtype::Wrapping;
 
-use super::hook::answers::{Answers, Moment, Search, Unread};
+use super::hook::answers::{Answers, Moment, Unread};
+use super::hook::tree::{Building, Grove, Looked, Looking, Planted, Tree};
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
@@ -30,19 +33,34 @@ pub enum Recall {
 
 #[derive(Next, Debug)]
 pub enum Scoring {
-    Searching(Boxed<Search<Pending>>),
+    Planting(Boxed<Building<Rooting>>),
+    Rooted(Rooted),
+    Seeing(Seeing),
+    Looking(Boxed<Looked<Pending>>),
     Judging(Judging),
     Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Debug)]
+pub struct Run {
+    rest: Vec<Stop>,
+    history: Vec<Said>,
+    scored: Vec<Scored>,
+    scratch: Place,
+    file: Place,
+}
+
+#[derive(Edge, Debug)]
+#[edge(on = Planted, to = Scoring, by = Rooting::rooted)]
+pub struct Rooting {
+    run: Run,
 }
 
 #[derive(Edge, Debug)]
 #[edge(on = Answers, to = Scoring, by = Pending::scored)]
 pub struct Pending {
     stop: Stop,
-    rest: Vec<Stop>,
-    history: Vec<Said>,
-    scored: Vec<Scored>,
-    scratch: Place,
+    run: Run,
 }
 
 impl Recall {
@@ -60,6 +78,7 @@ impl Recall {
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
                     place,
+                    file: ground.kept(Kept::Sapling),
                 }))
             }
             Recall::Checked => {
@@ -81,6 +100,7 @@ impl Recall {
     #[asks(log: Read, owners: Fetch<OwnerHistory>, scratch: Make)]
     pub fn gathering(
         place: &Place,
+        file: Place,
         log: Result<Text, Refusal>,
         owners: Result<Vec<Said>, Refusal>,
         made: Result<Written, Refusal>,
@@ -88,9 +108,12 @@ impl Recall {
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => {
-                let mut stops = Log::read(&text).held_out(&cutoff);
-                stops.reverse();
-                Pending::next(stops, history, Vec::new(), place.clone())
+                let mut rest = Log::read(&text).held_out(&cutoff);
+                rest.reverse();
+                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
+                let rooted: Vec<Said> = history.iter().filter(before).cloned().collect();
+                let run = Run { rest, history, scored: Vec::new(), scratch: place.clone(), file };
+                Scoring::Planting(Boxed::new(Grove::planted(&rooted, place, Rooting { run })))
             }
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))
@@ -115,33 +138,62 @@ impl Recall {
     }
 }
 
+impl Rooting {
+    fn rooted(self, planted: Planted) -> Scoring {
+        let unread = planted.unread().total();
+        let file = self.run.file.clone();
+        match (unread.into_inner(), Json::Compact.written(&planted.tree())) {
+            (0, Ok(json)) => Scoring::Rooted(Rooted { write: Write(file.file(), Text::new(json)), run: self.run }),
+            (0, Err(unrendered)) => Scoring::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
+            (_failed, _json) => Scoring::Ended(Ended(Err(Failure::Unbuilt))),
+        }
+    }
+}
+
 #[steps]
-impl Pending {
-    fn next(mut rest: Vec<Stop>, history: Vec<Said>, scored: Vec<Scored>, scratch: Place) -> Scoring {
-        if let Some(stop) = rest.pop() {
-            let among = stop.before(&history);
-            let said = stop.said().clone();
-            let place = scratch.clone();
-            let pending = Pending { stop, rest, history, scored, scratch };
-            Scoring::Searching(Boxed::new(Answers::searched(&place, &said, Moment::Stopping, &among, pending)))
+impl Run {
+    #[asks(write: Write)]
+    pub fn rooted(run: Run, written: Result<Written, Refusal>) -> Scoring {
+        match written {
+            Ok(_written) => run.next(),
+            Err(refused) => Scoring::Ended(Ended(Err(Failure::Refused(refused)))),
+        }
+    }
+
+    fn next(mut self) -> Scoring {
+        if let Some(stop) = self.rest.pop() {
+            Scoring::Seeing(Seeing { tree: Read(self.file.file()), pending: Pending { stop, run: self } })
         } else {
-            let record = Record::of(&scored);
+            let record = Record::of(&self.scored);
             let written = Toml::written(&record).map_err(Failure::Unwritten);
             Scoring::Ended(Ended(written.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
         }
     }
+}
+
+#[steps]
+impl Pending {
+    #[asks(tree: Read)]
+    pub fn seeing(pending: Pending, planted: Result<Text, Refusal>) -> Scoring {
+        let among = pending.stop.before(&pending.run.history);
+        let said = pending.stop.said().clone();
+        let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
+        let looking =
+            Looking { scratch: &scratch, said: &said, moment: Moment::Stopping, history: &among, file: &file };
+        Scoring::Looking(Boxed::new(Grove::looked(looking, Tree::read(planted), pending)))
+    }
 
     fn scored(self, answers: Answers) -> Scoring {
-        match answers.judge(self.stop.said(), &self.scratch) {
+        match answers.judge(self.stop.said(), &self.run.scratch) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
             None => self.judged(answers, Count::new(0), Unread::none()),
         }
     }
 
     fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
-        let Pending { stop, rest, history, mut scored, scratch } = self;
-        scored.push(Scored::of(&stop, &history, answers, bearing, judging));
-        Pending::next(rest, history, scored, scratch)
+        let Pending { stop, mut run } = self;
+        run.scored.push(Scored::of(&stop, &run.history, answers, bearing, judging));
+        run.next()
     }
 
     #[asks(judge: Prompt)]
