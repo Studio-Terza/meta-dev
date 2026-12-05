@@ -4959,7 +4959,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
+search = "4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129"
 cases = 1
 gold = 2
 injected = 2
@@ -4970,7 +4970,7 @@ unread = 1
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
+search = "4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129"
 cases = 31
 gold = 247
 injected = 153
@@ -4981,7 +4981,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
+search = "4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129"
 cases = 1
 gold = 2
 injected = 2
@@ -4992,7 +4992,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "8c73f49f0c1aef367a08f891a6edc19138365851ac700480dd5609686665620b"
+search = "4859ac67a3c0cfaebac613a6c5233e252abc886ddf0fb75f1fb4d58cc7145129"
 cases = 1
 gold = 2
 injected = 2

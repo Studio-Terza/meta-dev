@@ -5,7 +5,7 @@ use json_ports::{Decode, Encode, Json};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, Uuid};
 
-use claude_ports::{Prompt, Reply};
+use claude_ports::{Model, Prompt, Reply};
 use console_ports::Shown;
 
 use crate::cli::Count;
@@ -48,14 +48,22 @@ enum Task {
     #[strum(
         serialize = "Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, \
                      its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
-                     Drop only the passages that clearly do not bear on the message above, and keep every passage \
-                     that might: an earlier answer to what it asks, or a decision, rule, preference or next step \
-                     that bears on what it says it will do. A dropped passage that bore on it costs far more than a \
-                     kept one that did not, so when unsure, keep it. List the kept passages most bearing first.\n\
+                     Keep every passage that bears on the message above: an earlier answer to what it asks, or a \
+                     decision, rule, preference or next step that bears on what it says it will do. Drop the rest. \
+                     List the kept passages most bearing first.\n\
                      Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. \
                      Reply [] if none bear on it."
     )]
     Trimming,
+}
+
+impl Task {
+    fn model(self) -> Model {
+        match self {
+            Task::Selecting => Model::Haiku,
+            Task::Trimming => Model::Sonnet,
+        }
+    }
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -122,7 +130,7 @@ impl Asked {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
         let (moment, asked): (&'static str, &'static str) = (self.moment.into(), task.into());
         let said = format!("{moment}\n{}\n\n{asked}\n\n{json}", self.question);
-        Prompt::new(&said, scratch.inner())
+        Prompt::new(&said, task.model(), scratch.inner())
     }
 }
 

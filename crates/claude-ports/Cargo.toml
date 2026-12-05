@@ -20,6 +20,7 @@ grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 transcript-ports = { path = "../transcript-ports" }
