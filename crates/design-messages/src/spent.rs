@@ -90,7 +90,8 @@ SELECT
   CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: i64"
 FROM
   calls c
-  LEFT JOIN openings o ON o.uuid = (
+  LEFT JOIN openings o ON o.session = c.session
+  AND o.uuid = (
     SELECT
       uuid
     FROM

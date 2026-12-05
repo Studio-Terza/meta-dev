@@ -53,10 +53,11 @@ CREATE TABLE tool_uses (
 CREATE INDEX tool_uses_by_message ON tool_uses (message);
 
 CREATE TABLE openings (
-    uuid TEXT PRIMARY KEY NOT NULL,
+    uuid TEXT NOT NULL,
     session TEXT NOT NULL,
     at TEXT NOT NULL,
-    trigger TEXT NOT NULL CHECK (trigger <> '')
+    trigger TEXT NOT NULL CHECK (trigger <> ''),
+    PRIMARY KEY (session, uuid)
 ) STRICT;
 
 CREATE INDEX openings_by_session ON openings (session, at);
