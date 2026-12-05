@@ -896,6 +896,30 @@ checkout = "work/main"
 ]
 
 [[story]]
+name = 'a reply that echoes each message with its whole body in place of a quote still quotes it'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 3 }] },
+  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"at\": \"2026-01-01T00:00:00Z\", \"body\": \"Merge only when CI is green.\", \"asked\": \"Shall I merge?\"}]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
 name = 'a quote the owner never wrote, a refused reading and an unparsed reply quote nothing'
 
 [[story.step]]
@@ -4871,7 +4895,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "09eb8ab4fe004adcb369f75a872096f1a9c2a460d1ecca06b37dc47b4395a133"
+search = "f847bb361d3c75cfca0bab0b8dcffd3bcbcc61a80ba6f265b5d6cbe91a6eabce"
 cases = 1
 gold = 2
 injected = 2
@@ -4882,7 +4906,7 @@ unread = 1
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "09eb8ab4fe004adcb369f75a872096f1a9c2a460d1ecca06b37dc47b4395a133"
+search = "f847bb361d3c75cfca0bab0b8dcffd3bcbcc61a80ba6f265b5d6cbe91a6eabce"
 cases = 31
 gold = 247
 injected = 153
@@ -4893,7 +4917,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "09eb8ab4fe004adcb369f75a872096f1a9c2a460d1ecca06b37dc47b4395a133"
+search = "f847bb361d3c75cfca0bab0b8dcffd3bcbcc61a80ba6f265b5d6cbe91a6eabce"
 cases = 1
 gold = 2
 injected = 2
@@ -4904,7 +4928,7 @@ unread = 0
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "09eb8ab4fe004adcb369f75a872096f1a9c2a460d1ecca06b37dc47b4395a133"
+search = "f847bb361d3c75cfca0bab0b8dcffd3bcbcc61a80ba6f265b5d6cbe91a6eabce"
 cases = 1
 gold = 2
 injected = 2

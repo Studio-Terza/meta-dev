@@ -18,7 +18,7 @@ use transcript_ports::SessionId;
         "--tools", "", "--model", "haiku",
     ),
     fed = said,
-    timeout = 120,
+    timeout = 300,
     answer = heard(Reply),
 )]
 pub struct Prompt {

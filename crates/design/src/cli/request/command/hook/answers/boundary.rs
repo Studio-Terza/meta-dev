@@ -36,6 +36,7 @@ pub struct Reading {
 #[derive(Debug, serde::Deserialize)]
 struct Picked {
     uuid: Uuid,
+    #[serde(alias = "body")]
     quote: Body,
 }
 
