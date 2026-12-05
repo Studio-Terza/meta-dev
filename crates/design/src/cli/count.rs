@@ -15,7 +15,6 @@ pub struct Sought(String);
 #[strum(serialize_all = "lowercase")]
 pub enum Axis {
     Trigger,
-    Value,
     Activity,
 }
 
