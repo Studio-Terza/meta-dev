@@ -22,15 +22,6 @@ where
     Found(K::Next),
 }
 
-#[derive(Next, Debug)]
-pub enum Picked<K: Edge<Answers>>
-where
-    K::Next: Driven,
-{
-    Narrowing(Narrowing<K>),
-    Found(K::Next),
-}
-
 #[steps]
 impl Answers {
     pub fn searched<K>(scratch: &Place, said: &Body, moment: Moment, history: &[Said], then: K) -> Search<K>
@@ -38,13 +29,9 @@ impl Answers {
         K: Edge<Answers>,
         K::Next: Driven,
     {
-        let asked = Question::new(said, moment);
-        let reading = asked.reading(history, scratch);
+        let reading = Question::new(said, moment).reading(history, scratch);
         match reading.prompts().first() {
-            Some(_first) => {
-                let fanned = Fanned(reading.prompts().to_vec());
-                Search::Picking(Picking { fanned, reading, asked, scratch: scratch.clone(), then })
-            }
+            Some(_first) => Search::Picking(Picking { fanned: Fanned(reading.prompts().to_vec()), reading, then }),
             None => Search::Found(then.take(Answers::none())),
         }
     }
@@ -52,11 +39,9 @@ impl Answers {
     #[asks(fanned: Fanned<Prompt>)]
     pub fn picking<K: Edge<Answers>>(
         reading: &Reading,
-        asked: &Question,
-        scratch: &Place,
         then: K,
         fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
-    ) -> Picked<K>
+    ) -> K::Next
     where
         K::Next: Driven,
     {
@@ -64,28 +49,6 @@ impl Answers {
         let read = reading.quoted(&replies);
         let unread = Unread::of(&read);
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        match quoted.first() {
-            Some(_first) => {
-                let trimming = asked.trimming(&quoted, scratch);
-                Picked::Narrowing(Narrowing { trimming, quoted, unread, then })
-            }
-            None => Picked::Found(then.take(Answers::found(Vec::new(), unread))),
-        }
-    }
-
-    #[asks(trimming: Prompt)]
-    pub fn narrowing<K: Edge<Answers>>(
-        quoted: &[Quote],
-        unread: Unread,
-        then: K,
-        trimmed: Result<Reply, Unanswered<Unreplied>>,
-    ) -> K::Next
-    where
-        K::Next: Driven,
-    {
-        let kept = [trimmed.ignoring(Ignored::Unreplied).and_then(|reply| Answers::kept(&reply, quoted))];
-        let counted = unread.and(&kept);
-        let [held] = kept;
-        then.take(Answers::found(held.unwrap_or_default(), counted))
+        then.take(Answers::found(quoted, unread))
     }
 }

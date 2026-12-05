@@ -101,8 +101,11 @@ impl Recall {
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
         Ended(read.and_then(|measured| match measured.judged(Recall::FLOOR) {
             Verdict::Held(kept) => {
-                let shown =
-                    Shown::said(format!("kept recall {kept} per mille, at or over the floor of {}\n", Recall::FLOOR));
+                let shown = Shown::said(format!(
+                    "kept recall {kept} per mille, at or over the floor of {}; {}\n",
+                    Recall::FLOOR,
+                    measured.precision().read()
+                ));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
             Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Record::digest() }),

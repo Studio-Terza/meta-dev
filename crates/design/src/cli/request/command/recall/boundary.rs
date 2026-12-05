@@ -1,3 +1,4 @@
+use console_ports::Shown;
 use design_messages::Said;
 use digest_ports::{Digested, Hex};
 use newtype::{Ours, Wrapping};
@@ -68,6 +69,14 @@ impl Record {
             injected: sum(|each| each.injected),
             unread: sum(|each| each.unread),
         }
+    }
+
+    pub fn precision(&self) -> Shown {
+        let share = Permille::of(self.kept, self.injected);
+        Shown::said(format!(
+            "gold share {share} per mille of {} passages shown over {} stops",
+            self.injected, self.cases
+        ))
     }
 
     pub fn judged(&self, floor: Permille) -> Verdict {
