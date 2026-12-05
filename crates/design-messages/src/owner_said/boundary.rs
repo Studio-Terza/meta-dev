@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use grammar::prose::{Answered, Prose};
+use grammar::rulings::Quoted;
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize};
+use newtype::{Newtype, Ours, Serialize, Wrapping};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
@@ -178,6 +180,15 @@ impl AsRef<Instant> for Said {
 impl AsRef<Body> for Said {
     fn as_ref(&self) -> &Body {
         &self.body
+    }
+}
+
+impl Quote {
+    #[must_use]
+    pub fn quoted(&self) -> Option<Quoted<'_>> {
+        let answered = self.asked.as_ref().and_then(|asked| Prose::from(asked.0.read()).answered());
+        let asked = answered.and_then(Answered::question);
+        Quoted::new(self.uuid.inner(), self.at.inner(), asked, self.excerpt.read())
     }
 }
 

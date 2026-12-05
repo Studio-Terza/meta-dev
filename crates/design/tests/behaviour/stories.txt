@@ -833,7 +833,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\
 
 ## owner words bearing on a question are quoted and block once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o1 2026-01-01: Merge only when CI is green.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -875,7 +875,7 @@ unlock placed/queue.toml
 
 ## a long owner message is quoted by its opening only
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of thi\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o1 2026-01-01: Merge only when CI is green, and only when both the ci workflow and the mutants workflow have passed on the very same head commit at their first attempt, never after a rerun, a cancel or an admin override of any kind at all. The rest of thi\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -916,7 +916,7 @@ unlock placed/queue.toml
 
 ## the trim keeps every passage it names once, in its own order with the newest first if it says so, drops the ones it leaves out, has no cap, and reads the last list of a reply that corrects itself
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o17\",\"at\":\"2026-01-01T00:00:17Z\",\"excerpt\":\"Rule seventeen.\"}\n{\"uuid\":\"o3\",\"at\":\"2026-01-01T00:00:03Z\",\"excerpt\":\"Rule three.\"}\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:01Z\",\"excerpt\":\"Rule one.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-01T00:00:02Z\",\"excerpt\":\"Rule two.\"}\n{\"uuid\":\"o4\",\"at\":\"2026-01-01T00:00:04Z\",\"excerpt\":\"Rule four.\"}\n{\"uuid\":\"o5\",\"at\":\"2026-01-01T00:00:05Z\",\"excerpt\":\"Rule five.\"}\n{\"uuid\":\"o6\",\"at\":\"2026-01-01T00:00:06Z\",\"excerpt\":\"Rule six.\"}\n{\"uuid\":\"o7\",\"at\":\"2026-01-01T00:00:07Z\",\"excerpt\":\"Rule seven.\"}\n{\"uuid\":\"o8\",\"at\":\"2026-01-01T00:00:08Z\",\"excerpt\":\"Rule eight.\"}\n{\"uuid\":\"o9\",\"at\":\"2026-01-01T00:00:09Z\",\"excerpt\":\"Rule nine.\"}\n{\"uuid\":\"o10\",\"at\":\"2026-01-01T00:00:10Z\",\"excerpt\":\"Rule ten.\"}\n{\"uuid\":\"o11\",\"at\":\"2026-01-01T00:00:11Z\",\"excerpt\":\"Rule eleven.\"}\n{\"uuid\":\"o12\",\"at\":\"2026-01-01T00:00:12Z\",\"excerpt\":\"Rule twelve.\"}\n{\"uuid\":\"o13\",\"at\":\"2026-01-01T00:00:13Z\",\"excerpt\":\"Rule thirteen.\"}\n{\"uuid\":\"o14\",\"at\":\"2026-01-01T00:00:14Z\",\"excerpt\":\"Rule fourteen.\"}\n{\"uuid\":\"o15\",\"at\":\"2026-01-01T00:00:15Z\",\"excerpt\":\"Rule fifteen.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o17 2026-01-01: Rule seventeen.\n  o3 2026-01-01: Rule three.\n  o1 2026-01-01: Rule one.\n  o2 2026-01-01: Rule two.\n  o4 2026-01-01: Rule four.\n  o5 2026-01-01: Rule five.\n  o6 2026-01-01: Rule six.\n  o7 2026-01-01: Rule seven.\n  o8 2026-01-01: Rule eight.\n  o9 2026-01-01: Rule nine.\n  o10 2026-01-01: Rule ten.\n  o11 2026-01-01: Rule eleven.\n  o12 2026-01-01: Rule twelve.\n  o13 2026-01-01: Rule thirteen.\n  o14 2026-01-01: Rule fourteen.\n  o15 2026-01-01: Rule fifteen.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1109,7 +1109,7 @@ unlock placed/queue.toml
 
 ## owner words bearing on a brief or a plain message are appended to it with their ids, a structured message and a brief nothing bears on pass unchanged, and a failed reading appends its unread count
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","description":"d","subagent_type":"worker"}}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o1 2026-01-01: Merge only when CI is green.\n","description":"d","subagent_type":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1143,7 +1143,7 @@ Reply with JSON only, no prose and no code fence: a list of passage numbers, suc
 [{"number":1,"quote":{"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."}}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"message":"Merge #12 now.","summary":"s","to":"worker"},"tool_name":"SendMessage"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"message":"Merge #12 now.\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","summary":"s","to":"worker"}}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"message":"Merge #12 now.\n\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o1 2026-01-01: Merge only when CI is green.\n","summary":"s","to":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1216,7 +1216,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 
 ## a stop without its last message asks about the lead's last stored words
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  o1 2026-01-01: Merge only when CI is green.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1259,7 +1259,7 @@ unlock placed/queue.toml
 
 ## short owner replies carry the lead question they answered
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"a10\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes, merge it and then port the hook\"}\n{\"uuid\":\"a2\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes\",\"asked\":\"Shall I merge #12 now?\"}\n{\"uuid\":\"a4\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Next, port the hook and keep every quote it reads exactly as it is today.\"}\n{\"uuid\":\"a6\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"sure\",\"asked\":\"Ship it?\"}\n{\"uuid\":\"a8\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"no\",\"asked\":\"Anything else\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nimpl: picked by the flat search over every owner message\n  a10 2026-01-01: yes, merge it and then port the hook\n  a2 2026-01-01, answering \"Shall I merge #12 now?\": yes\n  a4 2026-01-01: Next, port the hook and keep every quote it reads exactly as it is today.\n  a6 2026-01-01, answering \"Ship it?\": sure\n  a8 2026-01-01: no\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -3909,7 +3909,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47"
+search = "41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44"
 cases = 1
 gold = 2
 kept = 1
@@ -3948,7 +3948,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to c7ebdb1596a2c3402b26fb1823cc95c1d1b24c8753ef6bbb7ec121272d94bb47; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41eba7ed8e670bf289a221075ca603bc30ac54d73b9aca69796f9edd8e819f44; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

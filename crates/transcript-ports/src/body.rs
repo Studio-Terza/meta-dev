@@ -1,4 +1,4 @@
-use grammar::prose::Prose;
+use grammar::prose::{Answered, Prose};
 use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -31,7 +31,7 @@ impl Body {
 
     pub fn answered(&self, lead: Option<&Body>) -> Result<Option<Body>, Malformed> {
         let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).words() < Body::SHORT);
-        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered());
+        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered()).map(Answered::text);
         sentence.map(|answered| Body::try_new(String::from(answered))).transpose()
     }
 }

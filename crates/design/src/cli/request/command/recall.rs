@@ -9,7 +9,8 @@ use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
 use super::super::{Given, Ground, Kept, Place};
-use super::hook::answers::{Answers, Moment, Search};
+use super::hook::answers::{Answers, Moment};
+use super::hook::brute::{Brute, Search};
 use crate::Outcome;
 use crate::cli::Permille;
 use crate::cli::failure::Failure;
@@ -120,7 +121,7 @@ impl Pending {
             let said = stop.said().clone();
             let place = scratch.clone();
             let pending = Pending { stop, rest, history, scored, scratch };
-            Scoring::Searching(Boxed::new(Answers::searched(&place, &said, Moment::Stopping, &among, pending)))
+            Scoring::Searching(Boxed::new(Brute::searched(&place, &said, Moment::Stopping, &among, pending)))
         } else {
             let record = Record::of(&scored);
             let written = Toml::written(&record).map_err(Failure::Unwritten);

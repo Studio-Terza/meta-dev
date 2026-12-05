@@ -36,7 +36,13 @@ struct Reading {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prose<'text> {
     words: usize,
-    answered: Option<&'text str>,
+    answered: Option<Answered<'text>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answered<'text> {
+    Asked(&'text str),
+    Said(&'text str),
 }
 
 impl Reading {
@@ -70,8 +76,26 @@ impl<'text> From<&'text str> for Prose<'text> {
             .spanned()
             .filter_map(|(lexed, span)| lexed.ignoring(Unlexed::NotThisGrammar).map(|piece| (piece, span)))
             .fold(Reading::UNREAD, |reading, (piece, span)| reading.read(piece, span));
-        let answered = reading.asked.or(reading.last).and_then(|span| text.get(span));
-        Prose { words: reading.words, answered }
+        let asked = reading.asked.and_then(|span| text.get(span)).map(Answered::Asked);
+        let said = reading.last.and_then(|span| text.get(span)).map(Answered::Said);
+        Prose { words: reading.words, answered: asked.or(said) }
+    }
+}
+
+impl<'text> Answered<'text> {
+    #[must_use]
+    pub fn text(self) -> &'text str {
+        match self {
+            Answered::Asked(text) | Answered::Said(text) => text,
+        }
+    }
+
+    #[must_use]
+    pub fn question(self) -> Option<&'text str> {
+        match self {
+            Answered::Asked(text) => Some(text),
+            Answered::Said(_text) => None,
+        }
     }
 }
 
@@ -82,7 +106,7 @@ impl<'text> Prose<'text> {
     }
 
     #[must_use]
-    pub fn answered(&self) -> Option<&'text str> {
+    pub fn answered(&self) -> Option<Answered<'text>> {
         self.answered
     }
 }

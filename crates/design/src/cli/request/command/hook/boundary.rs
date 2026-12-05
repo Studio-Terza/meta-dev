@@ -23,7 +23,8 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::ingest::{Ingest, Tally};
-use super::answers::{Answers, Moment, Search};
+use super::answers::{Answers, Moment};
+use super::brute::{Brute, Search};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -448,7 +449,7 @@ impl<'ground> Measuring<'ground> {
         let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
         match (made, said) {
             (Err(refused), _said) => Search::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
-            (Ok(_made), Some(last)) => Answers::searched(&scratch, &last, Moment::Stopping, &history, measuring),
+            (Ok(_made), Some(last)) => Brute::searched(&scratch, &last, Moment::Stopping, &history, measuring),
             (Ok(_made), None) => Search::Found(measuring.take(Answers::none())),
         }
     }

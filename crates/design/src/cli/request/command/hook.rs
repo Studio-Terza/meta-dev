@@ -2,6 +2,7 @@ pub(super) mod answers;
 mod boundary;
 mod bounds;
 mod brief;
+pub(super) mod brute;
 mod cites;
 mod release;
 mod reply;

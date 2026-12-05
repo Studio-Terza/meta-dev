@@ -6,8 +6,9 @@ use transcript_ports::Body;
 
 use super::super::Ground;
 use super::super::ingest::{Ingest, Tally};
-use super::answers::{Answers, Moment, Search};
+use super::answers::{Answers, Moment};
 use super::bounds::Briefed;
+use super::brute::{Brute, Search};
 use super::reply::{Briefing, Reply, Telling, Told};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -95,7 +96,7 @@ impl<'brief> Rewriting<'brief> {
             (Err(refused), _history) => Search::Found(Ended(Err(Failure::Refused(refused)))),
             (Ok(_made), Some(history)) => {
                 let scratch = rewriting.scratch.clone();
-                Answers::searched(&scratch, rewriting.body, Moment::Briefing, &history, rewriting)
+                Brute::searched(&scratch, rewriting.body, Moment::Briefing, &history, rewriting)
             }
             (Ok(_made), None) => Search::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
         }
