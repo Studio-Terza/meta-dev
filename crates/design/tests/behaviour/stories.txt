@@ -32,15 +32,15 @@ commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -446,17 +446,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 {"waited":0}
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -484,6 +484,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -507,6 +508,7 @@ fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n 
 read work/.meta/local.toml
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 
 ## a shell still running passes
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -527,6 +529,7 @@ list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b1.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -557,6 +560,7 @@ list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b2.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -587,6 +591,7 @@ list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/b8klq98et.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -618,6 +623,7 @@ list .claude/projects/-h-work/s/subagents
 tail tmp/-h-work/s/tasks/bsilent.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -649,6 +655,7 @@ list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -679,6 +686,7 @@ list .claude/projects/-h-work/s/subagents
 tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -712,6 +720,7 @@ tail tmp/-h-work/s/tasks/b3.output last 256 within 3600
 tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -751,6 +760,7 @@ tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl l
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -779,6 +789,7 @@ tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl l
 tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -818,6 +829,7 @@ tail .claude/projects/-h-work/s/subagents/agent-let.jsonl last 1048576 within 36
 tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last 1048576 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -849,6 +861,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
@@ -859,6 +872,58 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
+
+## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, then quotes from the messages filed under the picked nodes and the words said since, and writes the grown tree
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"Wait for mutants.\",\"asked\":\"Understood.\"}\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+read work/.meta/rulings.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
+
+file work/.meta/rulings.json:
+{"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -881,6 +946,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
@@ -913,6 +979,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
@@ -939,6 +1006,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
@@ -965,6 +1033,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
@@ -992,6 +1061,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
@@ -1011,6 +1081,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Merge #12 now.
@@ -1030,6 +1101,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Rename the crate.
@@ -1049,6 +1121,7 @@ list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
 Land #12 once its checks finish.
@@ -1083,6 +1156,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -1127,6 +1201,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
@@ -1158,6 +1233,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1181,6 +1257,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1208,6 +1285,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -1299,6 +1377,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -1378,6 +1457,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1417,6 +1497,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1444,6 +1525,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -1471,6 +1553,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -1504,6 +1587,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -1537,6 +1621,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -2945,6 +3030,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 lock placed/queue.toml
 read placed/queue.toml
 +60 gh pr list --state all --limit 100 --json number,state,title,headRefName,body in work/main
@@ -3430,6 +3516,7 @@ list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
+read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
@@ -3584,7 +3671,7 @@ read .claude/projects/-h-work/s/subagents/agent-aquoting-1.jsonl
 
 ## the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals
 $ ledger --day 2026-13-01 < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | --compare] | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ledger --day 2026-12-03 < 
 {"turn":{"session":"h","opening":"h1","trigger":"spawned","values":[{"value":"overhead","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
 {"turn":{"session":"s","opening":"o1","trigger":"owner","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50},"wall":4000},{"value":{"own_goal":{"closed_pull":2}},"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":1200,"output":900}},{"activity":"verify","calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50}},{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":30}}],"models":["claude-opus-5-5"],"calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":980},"wall":9000,"place":"/h/work"}}
@@ -3740,7 +3827,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 1
 bearing = 1
@@ -3757,6 +3844,37 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."}]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}
+read work/.meta/agents/recall-rulings.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
+
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3765,8 +3883,10 @@ Below is a JSON list of earlier messages from the owner, each with its uuid, its
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
 Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
 
-[{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+[{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
+file work/.meta/agents/recall-rulings.json:
+{"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3779,75 +3899,27 @@ Reply with JSON only, no prose and no code fence: the list of the uuids of the e
 
 
 
-## recall --compare builds the ruling tree from the owner words before the cutoff, then at each stop runs the single call, files the words said since into the tree, picks nodes and reads every message filed under them and their children, judges both arms and writes their quotes side by side; a build reply that is not nodes ends it unmeasured
-$ recall --compare < 
-cases = 1
+## tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes plants nothing and ends recall unmeasured
+$ tree < 
+planted 1 rulings, 1 of them ideals
+Ok(Planted) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
-[census]
-ideals = 1
-nodes = 2
+[{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"yes"}]
 
-[single]
-shown = 2
-bearing = 1
-precision = 500
-
-[single.unread]
-unrun = 0
-malformed = 0
-errored = 0
-unsucceeded = 0
-unlisted = 0
-
-[tree]
-shown = 1
-bearing = 1
-precision = 1000
-
-[tree.unread]
-unrun = 0
-malformed = 0
-errored = 0
-unsucceeded = 0
-unlisted = 0
-
-[[stops]]
-at = "2026-11-29T00:01:00Z"
-said = "Shall I merge now?"
-
-[stops.single.unread]
-unrun = 0
-malformed = 0
-errored = 0
-unsucceeded = 0
-unlisted = 0
-
-[[stops.single.bearing]]
-uuid = "o1"
-at = "2026-11-28T08:00:00Z"
-excerpt = "Merge only when CI is green."
-
-[[stops.single.beside]]
-uuid = "o2"
-at = "2026-11-28T10:00:00Z"
-excerpt = "Wait for mutants."
-
-[stops.tree]
-beside = []
-
-[stops.tree.unread]
-unrun = 0
-malformed = 0
-errored = 0
-unsucceeded = 0
-unlisted = 0
-
-[[stops.tree.bearing]]
-uuid = "o1"
-at = "2026-11-28T08:00:00Z"
-excerpt = "Merge only when CI is green."
-Ok(Recalled) ExitCode(unix_exit_status(0)) ""
-read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+file work/.meta/rulings.json:
+{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
+$ tree < 
+Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
@@ -3861,68 +3933,8 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 [{"n":1,"body":"Merge only when CI is green."}]
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
-Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
-Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
-
-{"uuid":"o1","at":"2026-11-28T08:00:00Z","excerpt":"Merge only when CI is green."}
-{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
-
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
-File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
-
-{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
-List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
-Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
-
-[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"impl","under":1,"label":"wait for mutants"}]
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
-Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
-Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
-
-{"uuid":"o1","at":"2026-11-28T08:00:00Z","excerpt":"Merge only when CI is green."}
-
-
-$ recall --compare < 
-Err("the ruling tree's build reply does not read as nodes, so nothing was compared; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was compared; run it again\n"
+$ recall < 
+Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
@@ -3940,7 +3952,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 0
 bearing = 0
@@ -3957,6 +3969,20 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":null,"nodes":[]}
+read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3968,7 +3994,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 0
 bearing = 0
@@ -3985,6 +4011,20 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":null,"nodes":[]}
+read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3996,7 +4036,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 0
 bearing = 0
@@ -4013,6 +4053,20 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":null,"nodes":[]}
+read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -4024,7 +4078,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 0
 bearing = 0
@@ -4041,6 +4095,20 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":null,"nodes":[]}
+read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -4052,7 +4120,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f"
+search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
 cases = 1
 injected = 1
 bearing = 0
@@ -4069,6 +4137,20 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":null,"nodes":[]}
+read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -4099,7 +4181,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 97dc6854b62e6d5763b794ea1ff0d67d7459896c58a4334f574a8a09f7d15b3f; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

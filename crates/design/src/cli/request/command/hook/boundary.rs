@@ -23,8 +23,9 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::ingest::{Ingest, Tally};
-use super::answers::{Answers, Moment, Search};
+use super::answers::{Answers, Moment};
 use super::reply::{Hook, Reply};
+use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
@@ -413,6 +414,7 @@ impl<'ground> Measuring<'ground> {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
                     overruns: Fetch(Overruns),
                     scratch: Make(ground.kept(Kept::Agents).file()),
+                    tree: Read(ground.kept(Kept::Tree).file()),
                     outputs,
                     stopped: Stopped::from(ended),
                     stop,
@@ -422,7 +424,7 @@ impl<'ground> Measuring<'ground> {
         }
     }
 
-    #[asks(tails: Vec<Tail>, overruns: Fetch<Overruns>, scratch: Make)]
+    #[asks(tails: Vec<Tail>, overruns: Fetch<Overruns>, scratch: Make, tree: Read)]
     fn tailing(
         outputs: Option<Vec<Output>>,
         stopped: &Stopped,
@@ -430,7 +432,8 @@ impl<'ground> Measuring<'ground> {
         tails: Vec<Result<Tailed, Refusal>>,
         overran: Result<Vec<Body>, Refusal>,
         made: Result<Written, Refusal>,
-    ) -> Search<Measuring<'ground>> {
+        planted: Result<Text, Refusal>,
+    ) -> Looked<Measuring<'ground>> {
         let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
         let tasks = outputs.map(|listed| {
             let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
@@ -443,13 +446,22 @@ impl<'ground> Measuring<'ground> {
             tasks.iter().flat_map(Tasks::hung).filter(|task| reported.contains(task).not()).cloned().collect();
         let halt = fresh.first().map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun);
         let history = stop.owners.clone();
-        let scratch = stop.ground.kept(Kept::Agents);
+        let (scratch, file) = (stop.ground.kept(Kept::Agents), stop.ground.kept(Kept::Tree));
         let said = stop.said.clone();
         let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
         match (made, said) {
-            (Err(refused), _said) => Search::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
-            (Ok(_made), Some(last)) => Answers::searched(&scratch, &last, Moment::Stopping, &history, measuring),
-            (Ok(_made), None) => Search::Found(measuring.take(Answers::none())),
+            (Err(refused), _said) => Looked::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
+            (Ok(_made), Some(last)) => {
+                let looking = Looking {
+                    scratch: &scratch,
+                    said: &last,
+                    moment: Moment::Stopping,
+                    history: &history,
+                    file: &file,
+                };
+                Grove::looked(looking, Tree::read(planted), measuring)
+            }
+            (Ok(_made), None) => Looked::Found(measuring.take(Answers::none())),
         }
     }
 

@@ -1,14 +1,16 @@
 use design_messages::{OwnerHistory, Said as History};
+use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Fields, Lenient};
-use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Refusal, Tape, Written, steps};
+use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, Tape, Written, steps};
 use transcript_ports::Body;
 
 use super::super::Ground;
 use super::super::ingest::{Ingest, Tally};
-use super::answers::{Answers, Moment, Search};
+use super::answers::{Answers, Moment};
 use super::bounds::Briefed;
 use super::reply::{Briefing, Reply, Telling, Told};
+use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
@@ -37,6 +39,7 @@ struct Rewriting<'brief> {
     brief: &'brief Brief,
     body: &'brief Body,
     scratch: Place,
+    file: Place,
 }
 
 #[derive(Next, Debug)]
@@ -53,7 +56,8 @@ impl Brief {
     ) -> Played<Result<Reply<'brief>, Failure>> {
         match self.said.body() {
             Some(body) => {
-                let rewriting = Rewriting { brief: self, body, scratch: ground.kept(Kept::Agents) };
+                let rewriting =
+                    Rewriting { brief: self, body, scratch: ground.kept(Kept::Agents), file: ground.kept(Kept::Tree) };
                 Ingest::begun(ground, Persistence::File, rewriting).driven(tape)
             }
             None => Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)))).driven(tape),
@@ -72,6 +76,7 @@ impl<'brief> Rewriting<'brief> {
             Ok(_tally) => Ingested::Gathering(Gathering {
                 scratch: Make(self.scratch.file()),
                 owners: Fetch(OwnerHistory),
+                tree: Read(self.file.file()),
                 rewriting: self,
             }),
             Err(failure) => Ingested::Ended(Ended(Err(failure))),
@@ -85,19 +90,27 @@ impl<'brief> Rewriting<'brief> {
         })))
     }
 
-    #[asks(scratch: Make, owners: Fetch<OwnerHistory>)]
+    #[asks(scratch: Make, owners: Fetch<OwnerHistory>, tree: Read)]
     fn gathering(
         rewriting: Rewriting<'brief>,
         made: Result<Written, Refusal>,
         owners: Result<Vec<History>, Refusal>,
-    ) -> Search<Rewriting<'brief>> {
+        planted: Result<Text, Refusal>,
+    ) -> Looked<Rewriting<'brief>> {
         match (made, owners.ignoring(Ignored::Unanswered)) {
-            (Err(refused), _history) => Search::Found(Ended(Err(Failure::Refused(refused)))),
+            (Err(refused), _history) => Looked::Found(Ended(Err(Failure::Refused(refused)))),
             (Ok(_made), Some(history)) => {
-                let scratch = rewriting.scratch.clone();
-                Answers::searched(&scratch, rewriting.body, Moment::Briefing, &history, rewriting)
+                let (scratch, file) = (rewriting.scratch.clone(), rewriting.file.clone());
+                let looking = Looking {
+                    scratch: &scratch,
+                    said: rewriting.body,
+                    moment: Moment::Briefing,
+                    history: &history,
+                    file: &file,
+                };
+                Grove::looked(looking, Tree::read(planted), rewriting)
             }
-            (Ok(_made), None) => Search::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
+            (Ok(_made), None) => Looked::Found(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
         }
     }
 }

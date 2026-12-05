@@ -9,6 +9,8 @@ use transcript_ports::{Body, Instant, Uuid};
 use claude_ports::{Long, Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
+use file_ports::Text;
+use machine::Refusal;
 
 use super::super::answers::{Moment, Replied, Unread};
 use crate::cli::Count;
@@ -82,6 +84,12 @@ struct Attaching {
 pub struct Census {
     ideals: Count,
     nodes: Count,
+}
+
+impl Census {
+    pub fn shown(self) -> Shown {
+        Shown::said(format!("planted {} rulings, {} of them ideals\n", self.nodes, self.ideals))
+    }
 }
 
 #[derive(Debug)]
@@ -179,6 +187,25 @@ impl Tree {
         Some(Tree { through, ..tree })
     }
 
+    pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
+        let text = planted.ignoring(Ignored::Unplanted)?;
+        Json::read::<Tree>(text.read()).ignoring(Ignored::Unplanted)
+    }
+
+    pub fn since(&self, history: &[Said]) -> Vec<Said> {
+        let fresh =
+            |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
+        history.iter().filter(fresh).cloned().collect()
+    }
+
+    pub fn among(picked: Vec<Said>, fresh: &[Said]) -> Vec<Said> {
+        let named: BTreeSet<Uuid> = picked.iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
+        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not()).cloned();
+        let mut read: Vec<Said> = picked.into_iter().chain(unfiled).collect();
+        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
+        read
+    }
+
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Vec<Said>> {
         let listed = Replied::new(reply).listed::<NodeId>()?;
         let filed: BTreeSet<Uuid> = listed.into_iter().flat_map(|id| self.filed(id)).collect();
@@ -234,10 +261,6 @@ impl Planted {
         let grown = heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.clone().grown(reply, messages));
         let unread = Unread::none().counted(heard, grown.as_ref());
         Planted { tree: grown.unwrap_or(tree), unread }
-    }
-
-    pub fn kept(tree: Tree) -> Planted {
-        Planted { tree, unread: Unread::none() }
     }
 
     pub fn tree(self) -> Tree {

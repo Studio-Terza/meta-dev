@@ -15,4 +15,5 @@ pub enum Outcome {
     Reconciled,
     Versioned,
     Recalled,
+    Planted,
 }

@@ -223,10 +223,6 @@ impl Answers {
         let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
         Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
-
-    pub fn quotes(&self) -> &[Quote] {
-        &self.quotes
-    }
 }
 
 impl Answers {

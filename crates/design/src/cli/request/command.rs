@@ -2,6 +2,7 @@ mod emit;
 mod hook;
 mod ingest;
 mod ledger;
+mod planting;
 mod recall;
 mod reconciling;
 mod wait;
@@ -25,6 +26,7 @@ pub use ingest::Ingest;
 use ingest::Told;
 use invariants::Ignoring;
 use ledger::Spending;
+use planting::Plant;
 use recall::Recall;
 
 use super::ignored::Ignored;
@@ -36,6 +38,7 @@ pub enum Command {
     Ingest(Persistence),
     Ledger(Option<Day>),
     Recall(Recall),
+    Plant,
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
@@ -54,8 +57,8 @@ enum Word {
     Recall,
     #[strum(serialize = "--check")]
     Check,
-    #[strum(serialize = "--compare")]
-    Compare,
+    #[strum(serialize = "tree")]
+    Tree,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -87,7 +90,7 @@ impl Command {
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
-            ([Some(Word::Recall), Some(Word::Compare)], _) => Ok(Command::Recall(Recall::Compared)),
+            ([Some(Word::Tree)], _) => Ok(Command::Plant),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
@@ -110,6 +113,7 @@ impl Command {
             Command::Ingest(_)
             | Command::Ledger(_)
             | Command::Recall(_)
+            | Command::Plant
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
             | Command::Reconcile(_)
@@ -131,6 +135,7 @@ impl Command {
                 Ok(recalling) => recalling.driven(tape),
                 Err(failure) => Ended(Err(failure)).driven(tape),
             },
+            Command::Plant => Plant::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
