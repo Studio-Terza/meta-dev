@@ -45,6 +45,23 @@ enum Task {
                      Reply [] if none bear on it."
     )]
     Selecting,
+    #[strum(
+        serialize = "Below is a JSON list of numbered passages the owner wrote earlier, each with its message uuid, \
+                     its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\n\
+                     Drop only the passages that clearly do not bear on the message above, and keep every passage \
+                     that might: an earlier answer to what it asks, or a decision, rule, preference or next step \
+                     that bears on what it says it will do. A dropped passage that bore on it costs far more than a \
+                     kept one that did not, so when unsure, keep it. List the kept passages most bearing first.\n\
+                     Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. \
+                     Reply [] if none bear on it."
+    )]
+    Trimming,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Passage {
+    number: Number,
+    quote: Quote,
 }
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
@@ -95,6 +112,12 @@ impl Asked {
         Reading { chunks, prompts }
     }
 
+    pub fn trimming(&self, quotes: &[Quote], scratch: &Place) -> Prompt {
+        let numbered =
+            quotes.iter().zip(1..).map(|(quote, number)| Passage { number: Number(number), quote: quote.clone() });
+        self.prompt(Task::Trimming, &numbered.collect::<Vec<Passage>>(), scratch)
+    }
+
     fn prompt(&self, task: Task, listed: &impl Encode, scratch: &Place) -> Prompt {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
         let (moment, asked): (&'static str, &'static str) = (self.moment.into(), task.into());
@@ -120,6 +143,13 @@ impl Unread {
         let failed = read.iter().filter(|each| each.is_none()).count();
         Unread { failed: Count::new(failed), asked: Count::new(read.len()) }
     }
+
+    #[must_use]
+    pub fn and<T>(self, also: &[Option<T>]) -> Unread {
+        let more = Unread::of(also);
+        let add = |left: Count, right: Count| Count::new(left.into_inner() + right.into_inner());
+        Unread { failed: add(self.failed, more.failed), asked: add(self.asked, more.asked) }
+    }
 }
 
 impl Replied<'_> {
@@ -139,6 +169,16 @@ impl Replied<'_> {
 }
 
 impl Answers {
+    pub fn kept(reply: &Reply, quotes: &[Quote]) -> Option<Vec<Quote>> {
+        let mut named: BTreeSet<usize> = BTreeSet::new();
+        let listed = Replied(reply).listed::<usize>()?;
+        let kept = listed
+            .into_iter()
+            .filter(|number| named.insert(*number))
+            .filter_map(|number| quotes.get(number.checked_sub(1)?).cloned());
+        Some(kept.collect())
+    }
+
     pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
         let picked: BTreeSet<usize> = Replied(reply).listed::<usize>()?.into_iter().collect();
         Some(picked.iter().filter_map(|n| candidates.get(n.checked_sub(1)?)).filter_map(Said::opening).collect())
