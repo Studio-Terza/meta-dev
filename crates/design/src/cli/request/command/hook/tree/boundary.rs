@@ -222,16 +222,7 @@ impl Tree {
     }
 
     fn filed(&self, id: NodeId) -> BTreeSet<Uuid> {
-        let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
-            let next: Vec<&Node> = self
-                .nodes
-                .iter()
-                .filter(|node| above.iter().any(|parent| node.under == Some(parent.id) && node.id != parent.id))
-                .collect();
-            next.first().map(|_first| next.clone())
-        };
-        let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
-        generations.flatten().flat_map(|node| node.quotes.iter().cloned()).collect()
+        self.node(id).map_or_default(|node| node.quotes.iter().cloned().collect())
     }
 
     fn outline(&self) -> Vec<Outlined> {
