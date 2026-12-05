@@ -2,11 +2,12 @@ use std::collections::BTreeSet;
 
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Json};
-use newtype::Wrapping;
+use newtype::{Ours, Wrapping};
 use transcript_ports::{Body, Uuid};
 
-use claude_ports::{Prompt, Reply};
+use claude_ports::{Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
+use dispatch_ports::Unanswered;
 
 use crate::cli::Count;
 use crate::cli::request::Place;
@@ -52,10 +53,13 @@ pub struct Parts {
     pub unread: Unread,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Unread {
-    failed: Count,
-    asked: Count,
+    unrun: Count,
+    malformed: Count,
+    errored: Count,
+    unsucceeded: Count,
+    unlisted: Count,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -81,7 +85,8 @@ impl Asked {
         let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
-        let prompts = chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), scratch.inner())).collect();
+        let prompts =
+            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, scratch.inner())).collect();
         Reading { chunks, prompts }
     }
 
@@ -107,13 +112,48 @@ impl Reading {
 }
 
 impl Unread {
-    pub fn of<T>(read: &[Option<T>]) -> Unread {
-        let failed = read.iter().filter(|each| each.is_none()).count();
-        Unread { failed: Count::new(failed), asked: Count::new(read.len()) }
+    pub fn none() -> Unread {
+        let zero = Count::new(0);
+        Unread { unrun: zero, malformed: zero, errored: zero, unsucceeded: zero, unlisted: zero }
     }
 
-    pub fn failed(self) -> Count {
-        self.failed
+    pub fn of<T>(heard: Vec<Result<Reply, Unanswered<Unreplied>>>, read: &[Option<T>]) -> Unread {
+        heard
+            .into_iter()
+            .zip(read)
+            .fold(Unread::none(), |unread, (reply, listed)| unread.counted(reply, listed.as_ref()))
+    }
+
+    pub fn counted<T>(self, reply: Result<Reply, Unanswered<Unreplied>>, listed: Option<&T>) -> Unread {
+        let one = |count: Count| Count::new(count.into_inner().saturating_add(1));
+        match (reply, listed) {
+            (Ok(_reply), Some(_listed)) => self,
+            (Ok(_reply), None) => Unread { unlisted: one(self.unlisted), ..self },
+            (Err(Unanswered::Unrun), _listed) => Unread { unrun: one(self.unrun), ..self },
+            (Err(Unanswered::Unheard(Unreplied::Malformed(_malformed))), _listed) => {
+                Unread { malformed: one(self.malformed), ..self }
+            }
+            (Err(Unanswered::Unheard(Unreplied::Errored)), _listed) => Unread { errored: one(self.errored), ..self },
+            (Err(Unanswered::Unheard(Unreplied::Unsucceeded)), _listed) => {
+                Unread { unsucceeded: one(self.unsucceeded), ..self }
+            }
+        }
+    }
+
+    pub fn plus(self, other: Unread) -> Unread {
+        let sum = |mine: Count, theirs: Count| Count::new(mine.into_inner().saturating_add(theirs.into_inner()));
+        Unread {
+            unrun: sum(self.unrun, other.unrun),
+            malformed: sum(self.malformed, other.malformed),
+            errored: sum(self.errored, other.errored),
+            unsucceeded: sum(self.unsucceeded, other.unsucceeded),
+            unlisted: sum(self.unlisted, other.unlisted),
+        }
+    }
+
+    pub fn total(self) -> Count {
+        let parts = [self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted];
+        Count::new(parts.iter().map(|part| part.into_inner()).sum())
     }
 }
 
@@ -146,11 +186,35 @@ impl Answers {
     }
 
     pub fn none() -> Answers {
-        Answers::found(Vec::new(), Unread::of::<Quote>(&[]))
+        Answers::found(Vec::new(), Unread::none())
     }
 
     pub fn parts(self) -> Parts {
         Parts { kept: self.quotes.iter().map(AsRef::<Uuid>::as_ref).cloned().collect(), unread: self.unread }
+    }
+}
+
+impl Answers {
+    const JUDGING: &'static str = "Below, as JSON lines, are excerpts of the owner's earlier messages that a search \
+                                   showed the agent beside its message.\nJudge each excerpt on its own: does it \
+                                   bear on the message, as an earlier answer to anything it asks, a decision, rule, \
+                                   preference or instruction it should follow, or the next step the owner set?\nReply \
+                                   with JSON only, no prose and no code fence: the list of the uuids of the excerpts \
+                                   that bear on it, such as [\"uuid\"]. Reply [] if none do.";
+
+    pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
+        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
+        let excerpts = lines.fold(String::new(), |shown, line| format!("{shown}{line}\n"));
+        let moment: &'static str = Moment::Stopping.into();
+        let asked = format!("{moment}\n{said}\n\n{}\n\n{excerpts}", Answers::JUDGING);
+        self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
+    }
+
+    pub fn bearing(&self, reply: &Reply) -> Option<Count> {
+        let named: Vec<Uuid> = Replied(reply).listed()?;
+        let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
+        let bearing: BTreeSet<&Uuid> = named.iter().filter(|uuid| shown.contains(*uuid)).collect();
+        Some(Count::new(bearing.len()))
     }
 }
 

@@ -3,7 +3,7 @@ use design_messages::Said;
 use digest_ports::{Digested, Hex};
 use newtype::{Ours, Wrapping};
 
-use super::super::hook::answers::{Answers, Parts};
+use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
 use crate::cli::{Count, Permille, Sought};
 
@@ -12,36 +12,38 @@ pub struct Scored {
     gold: Count,
     kept: Count,
     injected: Count,
-    unread: Count,
+    bearing: Count,
+    unread: Unread,
 }
 
 #[derive(Ours, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Record {
     search: Sought,
     cases: Count,
+    injected: Count,
+    bearing: Count,
     gold: Count,
     kept: Count,
-    injected: Count,
-    unread: Count,
+    unread: Unread,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
-    Held(Permille),
+    Held,
     Stale(Sought),
     Unread(Count),
-    Under(Permille),
 }
 
 impl Scored {
-    pub fn of(stop: &Stop, history: &[Said], answers: Answers) -> Scored {
+    pub fn of(stop: &Stop, history: &[Said], answers: Answers, bearing: Count, judging: Unread) -> Scored {
         let Parts { kept, unread } = answers.parts();
         let gold = stop.gold(history);
         Scored {
             gold: Count::new(gold.len()),
             kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
             injected: Count::new(kept.len()),
-            unread: unread.failed(),
+            bearing,
+            unread: unread.plus(judging),
         }
     }
 }
@@ -64,29 +66,30 @@ impl Record {
         Record {
             search: Record::digest(),
             cases: Count::new(scored.len()),
+            injected: sum(|each| each.injected),
+            bearing: sum(|each| each.bearing),
             gold: sum(|each| each.gold),
             kept: sum(|each| each.kept),
-            injected: sum(|each| each.injected),
-            unread: sum(|each| each.unread),
+            unread: scored.iter().fold(Unread::none(), |unread, each| unread.plus(each.unread)),
         }
     }
 
-    pub fn precision(&self) -> Shown {
-        let share = Permille::of(self.kept, self.injected);
+    pub fn measures(&self) -> Shown {
+        let precision = Permille::of(self.bearing, self.injected);
+        let kept = Permille::of(self.kept, self.gold);
         Shown::said(format!(
-            "gold share {share} per mille of {} passages shown over {} stops",
-            self.injected, self.cases
+            "judged precision {precision} per mille: {} of {} passages shown over {} stops bear on their stop; kept \
+             recall {kept} per mille of the old hook's {} injected passages, heuristic evidence only",
+            self.bearing, self.injected, self.cases, self.gold
         ))
     }
 
-    pub fn judged(&self, floor: Permille) -> Verdict {
-        let kept = Permille::of(self.kept, self.gold);
-        let read = self.unread.into_inner() == 0;
-        match (self.search == Record::digest(), read, kept >= floor) {
-            (false, _read, _held) => Verdict::Stale(self.search.clone()),
-            (true, false, _held) => Verdict::Unread(self.unread),
-            (true, true, false) => Verdict::Under(kept),
-            (true, true, true) => Verdict::Held(kept),
+    pub fn judged(&self) -> Verdict {
+        let unread = self.unread.total();
+        match (self.search == Record::digest(), unread.into_inner() == 0) {
+            (false, _read) => Verdict::Stale(self.search.clone()),
+            (true, false) => Verdict::Unread(unread),
+            (true, true) => Verdict::Held,
         }
     }
 }

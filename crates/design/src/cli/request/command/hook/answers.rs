@@ -10,8 +10,8 @@ use transcript_ports::Body;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 pub(crate) use boundary::Moment;
-pub use boundary::{Answers, Parts};
-use boundary::{Asked as Question, Reading, Unread};
+pub use boundary::{Answers, Parts, Unread};
+use boundary::{Asked as Question, Reading};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>
@@ -45,9 +45,10 @@ impl Answers {
     where
         K::Next: Driven,
     {
-        let replies: Vec<Option<Reply>> = fanned.into_iter().map(|reply| reply.ignoring(Ignored::Unreplied)).collect();
+        let replies: Vec<Option<Reply>> =
+            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
         let read = reading.quoted(&replies);
-        let unread = Unread::of(&read);
+        let unread = Unread::of(fanned, &read);
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
         then.take(Answers::found(quoted, unread))
     }

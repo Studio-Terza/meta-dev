@@ -67,6 +67,4 @@ pub enum Failure {
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]
     Unread(Count),
-    #[error("kept recall is {kept} per mille, under the floor of {floor}")]
-    Under { kept: Permille, floor: Permille },
 }

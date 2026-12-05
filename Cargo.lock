@@ -129,6 +129,7 @@ dependencies = [
  "json-ports",
  "machine",
  "serde",
+ "strum",
  "thiserror",
  "timer-ports",
  "transcript-ports",
