@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
-use design_messages::{Overran, Overruns, SessionCursors, StreamSchema};
+use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::Disk;
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
@@ -18,7 +18,7 @@ use sqlite_ports::SqliteOpener;
 use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
 use tempfile::TempDir;
 use timer_ports::Wall;
-use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, SessionId, TaskId, Uuid};
+use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Read, SessionId, TaskId, Trigger, Uuid};
 
 ignored! {
     enum Ignored {
@@ -250,6 +250,42 @@ fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_ch
     Passed::all(["", "ci\ntest", "\u{7f}"].map(|refused| {
         Passed::equal(&matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), &true)
     }))
+}
+
+#[test]
+fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<ExitCode, Failed>
+{
+    let run = Run::root();
+    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
+    let at = Wall::read("2026-12-03T12:00:00Z").ok_or("the start is not a time")?;
+    let forks = [
+        (
+            "agent-a",
+            r#"{"type":"user","uuid":"o1","parentUuid":"p0","isSidechain":true,"sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","turnOrigin":"auto_continuation","message":{"role":"user","content":"Carry on."}}
+{"type":"assistant","uuid":"a1","parentUuid":"o1","isSidechain":true,"sessionId":"s","timestamp":"2026-12-03T10:00:05.000Z","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":1,"output_tokens":1},"content":[{"type":"text","text":"One."}]}}
+"#,
+        ),
+        (
+            "agent-b",
+            r#"{"type":"user","uuid":"o1","parentUuid":"p0","isSidechain":true,"sessionId":"s","timestamp":"2026-12-03T10:00:00.000Z","turnOrigin":"auto_continuation","message":{"role":"user","content":"Carry on."}}
+{"type":"assistant","uuid":"b1","parentUuid":"o1","isSidechain":true,"sessionId":"s","timestamp":"2026-12-03T10:00:07.000Z","message":{"id":"m2","model":"claude-opus-5-5","usage":{"input_tokens":1,"output_tokens":1},"content":[{"type":"text","text":"Two."}]}}
+"#,
+        ),
+    ];
+    for (session, lines) in forks {
+        let named = SessionId::try_new(session.to_owned())?;
+        let read = Read::complete(lines.as_bytes(), Cursor::default())?;
+        let _filed: Written = store.committed(Commit::of(SessionRecords::read(&named, &read, Reach::Workspace)))?;
+    }
+    let fetch = Fetch(DayCalls::from(None));
+    let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
+    let calls = fetch.heard(&Answered::Rows(store.fetched(statement)), at)?;
+    let opened: Vec<(String, Option<String>, Option<Trigger>)> = calls
+        .iter()
+        .map(|call| (call.session().to_string(), call.opening().map(ToString::to_string), call.trigger()))
+        .collect();
+    let continued = |session: &str| (session.to_owned(), Some("o1".to_owned()), Some(Trigger::Continued));
+    Passed::equal(&opened, &vec![continued("agent-a"), continued("agent-b")])
 }
 
 #[test]

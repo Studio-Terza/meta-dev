@@ -50,6 +50,7 @@ enum TurnOrigin {
     TaskNotification,
     Peer,
     Scheduled,
+    AutoContinuation,
     #[serde(other)]
     Other,
 }
@@ -95,6 +96,7 @@ impl User {
             (None, None, Some(TurnOrigin::Human)) => Trigger::Owner,
             (None, None, Some(TurnOrigin::TaskNotification)) => Trigger::Notification,
             (None, None, Some(TurnOrigin::Scheduled)) => Trigger::Tick,
+            (None, None, Some(TurnOrigin::AutoContinuation)) => Trigger::Continued,
             (None, None, Some(TurnOrigin::Other)) => Trigger::Unclassified,
             (None, None, None) => self.fallen(),
         };
