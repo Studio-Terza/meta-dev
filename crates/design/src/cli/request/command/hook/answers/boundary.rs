@@ -171,7 +171,7 @@ impl Replied<'_> {
 
     fn braced(self) -> Shown {
         let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
+        let start = letters.iter().rposition(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
         let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
         Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
     }
