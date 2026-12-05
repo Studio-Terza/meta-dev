@@ -262,7 +262,8 @@ impl Node {
     }
 
     fn ruling(&self, said: &BTreeMap<&Uuid, &Said>) -> Option<Ruling> {
-        let found: Vec<&Said> = self.quotes.iter().filter_map(|uuid| said.get(&uuid).copied()).collect();
+        let mut found: Vec<&Said> = self.quotes.iter().filter_map(|uuid| said.get(&uuid).copied()).collect();
+        found.sort_by_key(|shown| AsRef::<Instant>::as_ref(*shown));
         let latest = found.len().saturating_sub(Tree::SHOWN);
         let quotes: Vec<Quote> =
             found.get(latest..).unwrap_or_default().iter().filter_map(|shown| shown.opening()).collect();

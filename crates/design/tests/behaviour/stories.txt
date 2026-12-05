@@ -552,6 +552,38 @@ file work/.meta/rulings.json:
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner rulings bearing on this, by level:\nideal: restated often\n  o2 2026-01-02: Second.\n  o3 2026-01-03: Third.\n  o4 2026-01-04: Fourth.\n  o5 2026-01-05: Fifth.\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+read work/.meta/rulings.json
++120 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Understood.
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"restated often"}]
+
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## a shell still running passes
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -3989,7 +4021,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "10ba712fa0732fe39dc2baa00a19142bdef0dc2fa36b4d751a109bbf29a15161"
+search = "a001b309fdc5b064c91335bc002135392c314bcea08c9fb893a5460404a2617e"
 cases = 1
 gold = 2
 kept = 1
@@ -4041,7 +4073,7 @@ unread = 0
 [[passes]]
 arm = "brute"
 partition = 0
-search = "10ba712fa0732fe39dc2baa00a19142bdef0dc2fa36b4d751a109bbf29a15161"
+search = "a001b309fdc5b064c91335bc002135392c314bcea08c9fb893a5460404a2617e"
 cases = 1
 gold = 2
 kept = 1
@@ -4051,7 +4083,7 @@ unread = 0
 [[passes]]
 arm = "tree"
 partition = 0
-search = "10ba712fa0732fe39dc2baa00a19142bdef0dc2fa36b4d751a109bbf29a15161"
+search = "a001b309fdc5b064c91335bc002135392c314bcea08c9fb893a5460404a2617e"
 cases = 1
 gold = 2
 kept = 2
@@ -4171,7 +4203,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 10ba712fa0732fe39dc2baa00a19142bdef0dc2fa36b4d751a109bbf29a15161; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 10ba712fa0732fe39dc2baa00a19142bdef0dc2fa36b4d751a109bbf29a15161; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to a001b309fdc5b064c91335bc002135392c314bcea08c9fb893a5460404a2617e; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to a001b309fdc5b064c91335bc002135392c314bcea08c9fb893a5460404a2617e; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"
