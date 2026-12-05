@@ -23,7 +23,6 @@ pub enum Value {
     Discussion,
     Overhead,
     OwnGoal(Goal),
-    Unclassified(Unvalued),
 }
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,12 +51,6 @@ pub enum Laning {
 pub enum Goal {
     ClosedPull(PullId),
     Restart,
-}
-
-#[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "snake_case")]
-pub enum Unvalued {
-    Unbranched,
 }
 
 #[derive(Debug)]
@@ -135,16 +128,16 @@ impl Worktrees {
                     | Trigger::Spawned
                     | Trigger::Delegated
                     | Trigger::Forked
-                    | Trigger::Compacted,
-                ),
+                    | Trigger::Compacted
+                    | Trigger::Notification
+                    | Trigger::Peer
+                    | Trigger::Continued
+                    | Trigger::Unclassified,
+                )
+                | None,
                 None,
                 _,
             ) => Value::Overhead,
-            (
-                Some(Trigger::Notification | Trigger::Peer | Trigger::Continued | Trigger::Unclassified) | None,
-                None,
-                _,
-            ) => Value::Unclassified(Unvalued::Unbranched),
         }
     }
 
@@ -218,11 +211,7 @@ impl Value {
         match self {
             Value::Feature(featured) => Some(featured.pull),
             Value::OwnGoal(Goal::ClosedPull(pull)) => Some(*pull),
-            Value::Unpulled(_)
-            | Value::Discussion
-            | Value::Overhead
-            | Value::OwnGoal(Goal::Restart)
-            | Value::Unclassified(_) => None,
+            Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(Goal::Restart) => None,
         }
     }
 

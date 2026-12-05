@@ -82,19 +82,16 @@ struct ActivityTotal {
 #[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
 struct Unclassified {
     calls_by_activity: Count,
-    calls_by_value: Count,
     turns_by_trigger: Count,
 }
 
 impl Unclassified {
     const BY_TRIGGER: Permille = Permille::new(0);
-    const BY_VALUE: Permille = Permille::new(12);
     const BY_ACTIVITY: Permille = Permille::new(7);
 
     fn judged(self, turns: Count, calls: Count) -> Result<Outcome, Failure> {
         let shares = [
             (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), Unclassified::BY_TRIGGER),
-            (Axis::Value, Permille::of(self.calls_by_value, calls), Unclassified::BY_VALUE),
             (Axis::Activity, Permille::of(self.calls_by_activity, calls), Unclassified::BY_ACTIVITY),
         ];
         let over = shares.into_iter().find(|(_axis, measured, at_most)| measured > at_most);
@@ -429,13 +426,6 @@ impl Totals {
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();
-        let counted = |totals: &[ValueTotal]| -> usize {
-            totals
-                .iter()
-                .filter(|total| matches!(total.value, Value::Unclassified(_)))
-                .map(|total| total.calls.into_inner())
-                .sum()
-        };
         let unclassified = Unclassified {
             calls_by_activity: Count::new(
                 activities
@@ -444,7 +434,6 @@ impl Totals {
                     .map(|total| total.calls.into_inner())
                     .sum(),
             ),
-            calls_by_value: Count::new(counted(&values)),
             turns_by_trigger: Count::new(
                 turns.iter().filter(|turn| matches!(turn.trigger, Some(Trigger::Unclassified) | None)).count(),
             ),
