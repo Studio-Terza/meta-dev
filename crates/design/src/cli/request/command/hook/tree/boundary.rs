@@ -153,6 +153,22 @@ enum Task {
                      list of node ids, such as [12, 3]. Reply [] if none bear on it."
     )]
     Searching,
+    #[strum(
+        serialize = "Below is a JSON list of passages of the owner's earlier messages, each with its number n, its \
+                     timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.\nList \
+                     the passages that bear on the message above: an earlier answer to anything it asks, a decision, \
+                     rule, preference or instruction it should follow, or the next step the owner set. A missed \
+                     passage costs far more than an extra one, so when unsure, include it.\nReply with JSON only, no \
+                     prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it."
+    )]
+    Sifting,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Candidate<'quote> {
+    n: Number,
+    #[serde(flatten)]
+    quote: &'quote Quote,
 }
 
 impl Task {
@@ -211,6 +227,26 @@ impl Tree {
 
     pub fn picked(reply: &Reply) -> Option<Vec<NodeId>> {
         Replied::new(reply).listed::<NodeId>()
+    }
+
+    pub fn sifting(said: &Body, moment: Moment, quotes: &[Quote], scratch: &Place) -> Option<Prompt> {
+        let listed: Vec<Candidate<'_>> =
+            quotes.iter().zip(1..).map(|(quote, n)| Candidate { n: Number(n), quote }).collect();
+        let opening: &'static str = moment.into();
+        let asked = format!("{opening}\n{said}\n\n{}", Task::Sifting.said(&listed).read());
+        listed.first().map(|_first| Prompt::new(&asked, Model::Haiku, scratch.inner()))
+    }
+
+    pub fn sifted(reply: &Reply, quotes: &[Quote]) -> Option<Vec<Quote>> {
+        let named = Replied::new(reply).listed::<Number>()?;
+        Some(
+            quotes
+                .iter()
+                .zip(1..)
+                .filter(|(_quote, n)| named.contains(&Number(*n)))
+                .map(|(quote, _n)| quote.clone())
+                .collect(),
+        )
     }
 
     pub fn added(&self, before: &Tree) -> Vec<NodeId> {

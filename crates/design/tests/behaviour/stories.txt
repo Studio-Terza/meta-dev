@@ -876,9 +876,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, each with the passage that states its ruling, then shows once each passage filed under the picked nodes and under any node the filing made, dropping a passage its message does not hold or a message the filing was not shown, and writes the grown tree
+## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, each with the passage that states its ruling, then lists once each passage filed under the picked nodes and under any node the filing made, dropping a passage its message does not hold or a message the filing was not shown, shows the listed passages a sift names as bearing, and writes the grown tree beside the sift
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"Wait for mutants.\",\"asked\":\"Understood.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"mutants\",\"asked\":\"Understood.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"mutants\",\"asked\":\"Understood.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -911,6 +911,16 @@ File each new message that states a ruling: a decision, rule, preference, instru
 Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": a list of [n, passage], each a new message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"high","under":null,"label":"releases"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of passages of the owner's earlier messages, each with its number n, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
+List the passages that bear on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o1","at":"2026-01-01T00:00:00Z","excerpt":"Merge only when CI is green."},{"n":2,"uuid":"o2","at":"2026-01-02T00:00:00Z","excerpt":"Wait for mutants.","asked":"Understood."},{"n":3,"uuid":"o2","at":"2026-01-02T00:00:00Z","excerpt":"mutants","asked":"Understood."}]
 
 file work/.meta/rulings.json:
 {"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."}]},{"id":3,"level":"high","under":null,"label":"releases","quotes":[{"uuid":"o1","excerpt":"Merge only"}]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[{"uuid":"o2","excerpt":"Wait for mutants."}]},{"id":4,"level":"high","under":null,"label":"tags","quotes":[{"uuid":"o2","excerpt":"mutants"}]}]}
@@ -3817,7 +3827,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 1
 bearing = 1
@@ -3864,6 +3874,16 @@ File each new message that states a ruling: a decision, rule, preference, instru
 Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": a list of [n, passage], each a new message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Said at the cutoff, so filed at the stop, not planted."},{"n":2,"body":"Wait for mutants."}]}
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of passages of the owner's earlier messages, each with its number n, its timestamp, its excerpt and, when it replied to the lead, the lead's message it answered.
+List the passages that bear on the message above: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of passage numbers, such as [3, 1]. Reply [] if none bear on it.
+
+[{"n":1,"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}]
 
 file work/.meta/agents/recall-rulings.json:
 {"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."}]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[{"uuid":"o2","excerpt":"Wait for mutants."}]}]}
@@ -3932,7 +3952,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 0
 bearing = 0
@@ -3974,7 +3994,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 0
 bearing = 0
@@ -4016,7 +4036,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 0
 bearing = 0
@@ -4058,7 +4078,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 0
 bearing = 0
@@ -4100,7 +4120,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
+search = "1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446"
 cases = 1
 injected = 1
 bearing = 0
@@ -4161,7 +4181,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 1415fd5e53abe4c77b3e8e68682352f75322f7e3270db22591e569c846706446; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

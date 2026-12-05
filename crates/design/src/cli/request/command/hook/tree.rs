@@ -1,7 +1,7 @@
 mod boundary;
 
 use claude_ports::{Long, Prompt, Reply, Unreplied};
-use design_messages::Said;
+use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
@@ -33,6 +33,9 @@ pub struct Seen {
     tree: Tree,
     history: Vec<Said>,
     fresh: Vec<Said>,
+    said: Body,
+    moment: Moment,
+    scratch: Place,
     file: Place,
 }
 
@@ -74,7 +77,15 @@ impl Grove {
                 let fresh = planted.since(history);
                 let attaching = fresh.first().map(|_first| planted.attaching(&fresh, scratch));
                 let searching = planted.searching(said, moment, scratch);
-                let seen = Seen { tree: planted, history: history.to_vec(), fresh, file: file.clone() };
+                let seen = Seen {
+                    tree: planted,
+                    history: history.to_vec(),
+                    fresh,
+                    said: said.clone(),
+                    moment,
+                    scratch: scratch.clone(),
+                    file: file.clone(),
+                };
                 Looked::Seeking(Boxed::new(Seeking { searching, attaching, seen, then }))
             }
             None => match Answers::searched(scratch, said, moment, history, then) {
@@ -90,11 +101,11 @@ impl Grove {
         then: K,
         searched: Result<Reply, Unanswered<Unreplied>>,
         attached: Option<Result<Reply, Unanswered<Unreplied>>>,
-    ) -> Writing<K>
+    ) -> Narrowing<K>
     where
         K::Next: Driven,
     {
-        let Seen { tree, history, fresh, file } = seen;
+        let Seen { tree, history, fresh, said, moment, scratch, file } = seen;
         let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(Tree::picked);
         let grown = attached
             .as_ref()
@@ -105,18 +116,30 @@ impl Grove {
         let current = grown.as_ref().unwrap_or(tree);
         let added = grown.as_ref().map_or_default(|kept| kept.added(tree));
         let named: Vec<NodeId> = picked.unwrap_or_default().into_iter().chain(added).collect();
-        let answers = Answers::found(current.quoted(&named, history), unread);
+        let quotes = current.quoted(&named, history);
+        let sifting = Tree::sifting(said, *moment, &quotes, scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
         let write = json.map(|written| Write(file.file(), Text::new(written)));
-        Writing { write, answers, then }
+        Narrowing { sifting, write, quotes, unread, then }
     }
 
-    #[asks(write: Option<Write>)]
-    pub fn writing<K: Edge<Answers>>(answers: Answers, then: K, written: Option<Result<Written, Refusal>>) -> K::Next
+    #[asks(sifting: Option<Prompt>, write: Option<Write>)]
+    pub fn narrowing<K: Edge<Answers>>(
+        quotes: &[Quote],
+        unread: Unread,
+        then: K,
+        sifted: Option<Result<Reply, Unanswered<Unreplied>>>,
+        written: Option<Result<Written, Refusal>>,
+    ) -> K::Next
     where
         K::Next: Driven,
     {
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
-        then.take(answers)
+        let read: Option<Vec<Quote>> = sifted
+            .as_ref()
+            .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
+            .and_then(|heard| Tree::sifted(heard, quotes));
+        let counted = sifted.map_or(unread, |reply| unread.counted(reply, read.as_ref()));
+        then.take(Answers::found(read.unwrap_or_default(), counted))
     }
 }
