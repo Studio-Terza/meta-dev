@@ -41,6 +41,8 @@ pub enum Failure {
     Render(#[source] JsonFailure),
     #[error("cannot render the ruling tree: {0}")]
     Unplanted(#[source] JsonFailure),
+    #[error("the ruling tree's build reply does not read as nodes, so nothing was planted; run design tree again")]
+    Unbuilt,
     #[error("the workspace settings do not read as JSON, so they are left as they are: {0}")]
     Unsettled(#[source] JsonFailure),
     #[error("cannot read or write the workspace settings: {0}")]

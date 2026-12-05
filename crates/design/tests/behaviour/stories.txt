@@ -4110,6 +4110,41 @@ Reply with JSON only, no prose and no code fence: a list of node ids, such as [1
 [{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"impl","under":1,"label":"wait for mutants"}]
 
 
+## tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes writes nothing
+$ tree < 
+planted 1 rulings, 1 of them ideals
+Ok(Planted) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"yes"}]
+
+file work/.meta/rulings.json:
+{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
+$ tree < 
+Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run design tree again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run design tree again\n"
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."}]
+
+
 ## recall --compare ends the run unmeasured when the tree build reply does not read as nodes
 $ recall --compare < 
 Err("the recall record could not read 1 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 1 of its model replies, so it measures nothing; run design recall again\n"

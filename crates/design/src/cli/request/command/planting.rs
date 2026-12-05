@@ -70,7 +70,7 @@ impl Filing {
                     Err(unrendered) => Planting::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
                 }
             }
-            _failed => Planting::Ended(Ended(Err(Failure::Unread(failed)))),
+            _failed => Planting::Ended(Ended(Err(Failure::Unbuilt))),
         }
     }
 }

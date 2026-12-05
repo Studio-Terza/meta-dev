@@ -4979,6 +4979,24 @@ heard = [
 ]
 
 [[story]]
+name = 'tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes writes nothing'
+
+[[story.step]]
+words = ['tree']
+heard = [
+  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-11-28T08:01:00Z', 'lead', 'Shall I merge now?'], ['o2', '2026-11-28T08:02:00Z', 'owner', 'yes']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1, 2]}]"}' },
+  'Written',
+]
+
+[[story.step]]
+words = ['tree']
+heard = [
+  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"no tree"}' },
+]
+
+[[story]]
 name = 'recall --compare ends the run unmeasured when the tree build reply does not read as nodes'
 
 [[story.step]]
