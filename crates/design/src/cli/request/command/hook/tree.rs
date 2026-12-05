@@ -1,17 +1,18 @@
 mod boundary;
 
 use claude_ports::{Long, Prompt, Reply, Unreplied};
-use design_messages::{Quote, Said};
+use design_messages::Said;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, Write, Written, steps};
+use machine::{Boxed, Driven, Edge, Next, Refusal, Write, Written, steps};
 use transcript_ports::Body;
 
-use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Unread};
+use super::answers::{Answers, Moment, Picking, Search, Unread};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use boundary::NodeId;
 pub use boundary::{Census, Planted, Tree};
 
 #[derive(Next, Debug)]
@@ -24,15 +25,6 @@ where
     Found(K::Next),
 }
 
-#[derive(Next, Debug)]
-pub enum Quoted<K: Edge<Answers>>
-where
-    K::Next: Driven,
-{
-    Quoting(Quoting<K>),
-    Found(K::Next),
-}
-
 #[derive(Debug)]
 pub struct Grove;
 
@@ -41,8 +33,6 @@ pub struct Seen {
     tree: Tree,
     history: Vec<Said>,
     fresh: Vec<Said>,
-    asked: Asked,
-    scratch: Place,
     file: Place,
 }
 
@@ -84,14 +74,7 @@ impl Grove {
                 let fresh = planted.since(history);
                 let attaching = fresh.first().map(|_first| planted.attaching(&fresh, scratch));
                 let searching = planted.searching(said, moment, scratch);
-                let seen = Seen {
-                    tree: planted,
-                    history: history.to_vec(),
-                    fresh,
-                    asked: Asked::new(said, moment),
-                    scratch: scratch.clone(),
-                    file: file.clone(),
-                };
+                let seen = Seen { tree: planted, history: history.to_vec(), fresh, file: file.clone() };
                 Looked::Seeking(Boxed::new(Seeking { searching, attaching, seen, then }))
             }
             None => match Answers::searched(scratch, said, moment, history, then) {
@@ -107,47 +90,33 @@ impl Grove {
         then: K,
         searched: Result<Reply, Unanswered<Unreplied>>,
         attached: Option<Result<Reply, Unanswered<Unreplied>>>,
-    ) -> Quoted<K>
+    ) -> Writing<K>
     where
         K::Next: Driven,
     {
-        let Seen { tree, history, fresh, asked, scratch, file } = seen;
-        let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.picked(reply, history));
+        let Seen { tree, history, fresh, file } = seen;
+        let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(Tree::picked);
         let grown = attached
             .as_ref()
             .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
             .and_then(|heard| tree.clone().grown(heard, fresh));
         let searching = Unread::none().counted(searched, picked.as_ref());
         let unread = attached.map_or(searching, |reply| searching.counted(reply, grown.as_ref()));
-        let reading = asked.reading(&Tree::among(picked.unwrap_or_default(), fresh), scratch);
+        let current = grown.as_ref().unwrap_or(tree);
+        let added = grown.as_ref().map_or_default(|kept| kept.added(tree));
+        let named: Vec<NodeId> = picked.unwrap_or_default().into_iter().chain(added).collect();
+        let answers = Answers::found(current.quoted(&named, history), unread);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
         let write = json.map(|written| Write(file.file(), Text::new(written)));
-        match reading.prompts().first() {
-            Some(_first) => {
-                let fanned = Fanned(reading.prompts().to_vec());
-                Quoted::Quoting(Quoting { fanned, write, reading, unread, then })
-            }
-            None => Quoted::Found(then.take(Answers::found(Vec::new(), unread))),
-        }
+        Writing { write, answers, then }
     }
 
-    #[asks(fanned: Fanned<Prompt>, write: Option<Write>)]
-    pub fn quoting<K: Edge<Answers>>(
-        reading: &Reading,
-        unread: Unread,
-        then: K,
-        fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
-        written: Option<Result<Written, Refusal>>,
-    ) -> K::Next
+    #[asks(write: Option<Write>)]
+    pub fn writing<K: Edge<Answers>>(answers: Answers, then: K, written: Option<Result<Written, Refusal>>) -> K::Next
     where
         K::Next: Driven,
     {
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
-        let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
-        let read = reading.quoted(&replies);
-        let counted = unread.plus(Unread::of(fanned, &read));
-        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, counted))
+        then.take(answers)
     }
 }

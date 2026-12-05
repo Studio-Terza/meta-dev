@@ -876,9 +876,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, then quotes from the messages filed under the picked nodes and the words said since, and writes the grown tree
+## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, each with the passage that states its ruling, then shows once each passage filed under the picked nodes and under any node the filing made, dropping a passage its message does not hold or a message the filing was not shown, and writes the grown tree
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"Wait for mutants.\",\"asked\":\"Understood.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"Wait for mutants.\",\"asked\":\"Understood.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"mutants\",\"asked\":\"Understood.\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -903,27 +903,17 @@ Below is a JSON tree of the owner's earlier rulings, each node with its id, leve
 List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
 Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
 
-[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"high","under":null,"label":"releases"}]
 
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": a list of [n, passage], each a new message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
 
-{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
-
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge the branch now?
-
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"high","under":null,"label":"releases"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
 
 file work/.meta/rulings.json:
-{"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
+{"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."}]},{"id":3,"level":"high","under":null,"label":"releases","quotes":[{"uuid":"o1","excerpt":"Merge only"}]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[{"uuid":"o2","excerpt":"Wait for mutants."}]},{"id":4,"level":"high","under":null,"label":"tags","quotes":[{"uuid":"o2","excerpt":"mutants"}]}]}
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -3827,7 +3817,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 1
 bearing = 1
@@ -3844,19 +3834,19 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 [{"n":1,"body":"Merge only when CI is green."}]
 
 file work/.meta/agents/recall-rulings.json:
-{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}
+{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."}]}]}
 read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -3871,22 +3861,12 @@ Reply with JSON only, no prose and no code fence: a list of node ids, such as [1
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": a list of [n, passage], each a new message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Said at the cutoff, so filed at the stop, not planted."},{"n":2,"body":"Wait for mutants."}]}
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge now?
-
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o5","at":"2026-11-28T08:27:00Z","body":"Said at the cutoff, so filed at the stop, not planted."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
-
 file work/.meta/agents/recall-rulings.json:
-{"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
+{"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."}]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[{"uuid":"o2","excerpt":"Wait for mutants."}]}]}
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3905,31 +3885,31 @@ planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 [{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"yes"}]
 
 file work/.meta/rulings.json:
-{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
+{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[{"uuid":"o1","excerpt":"Merge only when CI is green."},{"uuid":"o2","excerpt":"yes"}]}]}
 $ tree < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 [{"n":1,"body":"Merge only when CI is green."}]
 
@@ -3938,21 +3918,21 @@ Err("the ruling tree's build reply does not read as nodes, so nothing was plante
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 [{"n":1,"body":"Merge only when CI is green."}]
 
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 0
 bearing = 0
@@ -3969,14 +3949,14 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 []
 
@@ -3994,7 +3974,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 0
 bearing = 0
@@ -4011,14 +3991,14 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 []
 
@@ -4036,7 +4016,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 0
 bearing = 0
@@ -4053,14 +4033,14 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 []
 
@@ -4078,7 +4058,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 0
 bearing = 0
@@ -4095,14 +4075,14 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 []
 
@@ -4120,7 +4100,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2"
 cases = 1
 injected = 1
 bearing = 0
@@ -4137,14 +4117,14 @@ Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++1800 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": a list of [n, passage], each a message's number and the passage of its body that states the ruling, copied exactly, character for character, one or two sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
 
 []
 
@@ -4181,7 +4161,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 47fcc845dae5e5c57088448cafb850e09ec96bcffe9fb517bd0574566d36dbf2; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

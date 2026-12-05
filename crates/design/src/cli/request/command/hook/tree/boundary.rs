@@ -1,7 +1,6 @@
-use std::collections::BTreeSet;
 use std::ops::Not;
 
-use design_messages::Said;
+use design_messages::{Quote, Said};
 use json_ports::{Encode, Json};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, Instant, Uuid};
@@ -39,8 +38,17 @@ pub struct Node {
     level: Level,
     under: Option<NodeId>,
     label: Label,
-    quotes: Vec<Uuid>,
+    quotes: Vec<Filed>,
 }
+
+#[derive(Ours, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Filed {
+    uuid: Uuid,
+    excerpt: Body,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Cited(Number, Body);
 
 #[derive(Ours, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tree {
@@ -54,7 +62,7 @@ struct Grown {
     level: Level,
     under: Option<NodeId>,
     label: Label,
-    quotes: Vec<Number>,
+    quotes: Vec<Cited>,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -114,9 +122,10 @@ enum Task {
                      one ruling about how a feature is built, under its feature.\nReply with JSON only, no prose and \
                      no code fence: a list of nodes, each {\"id\": a number, \"level\": \"ideal\", \"high\", \
                      \"feature\" or \"impl\", \"under\": the id of its parent or null, \"label\": a few words naming \
-                     it, for finding it, \"quotes\": [message numbers]}. Ideals and high nodes have under null, a \
-                     feature is under a high node, and an impl is under a feature. Every message that states a \
-                     ruling is in some node's quotes."
+                     it, for finding it, \"quotes\": a list of [n, passage], each a message's number and the passage \
+                     of its body that states the ruling, copied exactly, character for character, one or two \
+                     sentences}. Ideals and high nodes have under null, a feature is under a high node, and an impl \
+                     is under a feature. Every message that states a ruling is in some node's quotes."
     )]
     Building,
     #[strum(
@@ -129,8 +138,10 @@ enum Task {
                      feature (a spec detail or feature, under a high node) and impl (how a feature is built, under \
                      its feature). Chatter, thanks and one-off replies are filed nowhere.\nReply with JSON only, no \
                      prose and no code fence: a list of the nodes that gain messages, each {\"id\", \"level\", \
-                     \"under\", \"label\", \"quotes\": [new message numbers]}, giving an existing node's level, \
-                     parent and label as they are. Reply [] if no new message states a ruling."
+                     \"under\", \"label\", \"quotes\": a list of [n, passage], each a new message's number and the \
+                     passage of its body that states the ruling, copied exactly, character for character, one or \
+                     two sentences}, giving an existing node's level, parent and label as they are. Reply [] if no \
+                     new message states a ruling."
     )]
     Attaching,
     #[strum(
@@ -198,18 +209,18 @@ impl Tree {
         history.iter().filter(fresh).cloned().collect()
     }
 
-    pub fn among(picked: Vec<Said>, fresh: &[Said]) -> Vec<Said> {
-        let named: BTreeSet<Uuid> = picked.iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
-        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not()).cloned();
-        let mut read: Vec<Said> = picked.into_iter().chain(unfiled).collect();
-        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
-        read
+    pub fn picked(reply: &Reply) -> Option<Vec<NodeId>> {
+        Replied::new(reply).listed::<NodeId>()
     }
 
-    pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Vec<Said>> {
-        let listed = Replied::new(reply).listed::<NodeId>()?;
-        let filed: BTreeSet<Uuid> = listed.into_iter().flat_map(|id| self.filed(id)).collect();
-        Some(history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect())
+    pub fn added(&self, before: &Tree) -> Vec<NodeId> {
+        self.nodes.iter().map(|node| node.id).filter(|id| before.node(*id).is_none()).collect()
+    }
+
+    pub fn quoted(&self, picked: &[NodeId], history: &[Said]) -> Vec<Quote> {
+        let filed: Vec<&Filed> = picked.iter().flat_map(|id| self.filed(*id)).collect();
+        let once = filed.iter().enumerate().filter(|(at, each)| filed.iter().take(*at).any(|seen| seen == *each).not());
+        once.filter_map(|(_at, each)| history.iter().find_map(|said| said.quoted(&each.uuid, &each.excerpt))).collect()
     }
 
     pub fn census(&self) -> Census {
@@ -221,7 +232,7 @@ impl Tree {
         self.nodes.first()
     }
 
-    fn filed(&self, id: NodeId) -> BTreeSet<Uuid> {
+    fn filed(&self, id: NodeId) -> Vec<&Filed> {
         let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
             let next: Vec<&Node> = self
                 .nodes
@@ -231,7 +242,7 @@ impl Tree {
             next.first().map(|_first| next.clone())
         };
         let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
-        generations.flatten().flat_map(|node| node.quotes.iter().cloned()).collect()
+        generations.flatten().flat_map(|node| node.quotes.iter()).collect()
     }
 
     fn outline(&self) -> Vec<Outlined> {
@@ -243,8 +254,15 @@ impl Tree {
     }
 
     fn grafted(self, grown: Grown, messages: &[Said]) -> Tree {
-        let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
-        let quotes: Vec<Uuid> = named.map(|said| AsRef::<Uuid>::as_ref(said).clone()).collect();
+        let quotes: Vec<Filed> = grown
+            .quotes
+            .iter()
+            .filter_map(|Cited(n, passage)| {
+                let said = messages.get(n.0.checked_sub(1)?)?;
+                let uuid: &Uuid = said.as_ref();
+                said.quoted(uuid, passage).map(|_quote| Filed { uuid: uuid.clone(), excerpt: passage.clone() })
+            })
+            .collect();
         let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
             self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()
         } else {
@@ -273,9 +291,9 @@ impl Planted {
 }
 
 impl Node {
-    fn gained(mut self, id: NodeId, quotes: &[Uuid]) -> Node {
-        let fresh: Vec<Uuid> =
-            quotes.iter().filter(|uuid| self.id == id && self.quotes.contains(uuid).not()).cloned().collect();
+    fn gained(mut self, id: NodeId, quotes: &[Filed]) -> Node {
+        let fresh: Vec<Filed> =
+            quotes.iter().filter(|filed| self.id == id && self.quotes.contains(filed).not()).cloned().collect();
         self.quotes.extend(fresh);
         self
     }

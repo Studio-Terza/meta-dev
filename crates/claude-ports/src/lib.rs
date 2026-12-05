@@ -36,7 +36,7 @@ pub struct Prompt {
         "--tools", "", "--model", model,
     ),
     fed = said,
-    timeout = 900,
+    timeout = 1800,
     answer = heard(Reply),
     failed,
 )]
