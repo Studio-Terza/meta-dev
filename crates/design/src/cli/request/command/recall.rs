@@ -1,4 +1,5 @@
 mod boundary;
+mod compare;
 mod slice;
 
 use console_ports::Shown;
@@ -20,11 +21,13 @@ use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use boundary::{Record, Scored, Verdict};
+use compare::{Comparing, Run};
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recall {
     Measured,
+    Compared,
     Checked,
 }
 
@@ -32,6 +35,7 @@ pub enum Recall {
 pub enum Scoring {
     Searching(Boxed<Search<Pending>>),
     Judging(Judging),
+    Comparing(Boxed<Comparing>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
@@ -52,7 +56,7 @@ impl Recall {
 
     pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
         match self {
-            Recall::Measured => {
+            Recall::Measured | Recall::Compared => {
                 let session = SessionId::try_new(Recall::SESSION.to_owned()).map_err(|_bad| Failure::Usage)?;
                 let place = ground.kept(Kept::Agents);
                 Ok(Recalling::Gathering(Gathering {
@@ -60,6 +64,7 @@ impl Recall {
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
                     place,
+                    recall: self,
                 }))
             }
             Recall::Checked => {
@@ -81,6 +86,7 @@ impl Recall {
     #[asks(log: Read, owners: Fetch<OwnerHistory>, scratch: Make)]
     pub fn gathering(
         place: &Place,
+        recall: Recall,
         log: Result<Text, Refusal>,
         owners: Result<Vec<Said>, Refusal>,
         made: Result<Written, Refusal>,
@@ -90,7 +96,12 @@ impl Recall {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => {
                 let mut stops = Log::read(&text).held_out(&cutoff);
                 stops.reverse();
-                Pending::next(stops, history, Vec::new(), place.clone())
+                match recall {
+                    Recall::Compared => {
+                        Scoring::Comparing(Boxed::new(Run::begun(stops, history, cutoff, place.clone())))
+                    }
+                    Recall::Measured | Recall::Checked => Pending::next(stops, history, Vec::new(), place.clone()),
+                }
             }
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))

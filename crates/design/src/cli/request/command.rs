@@ -54,6 +54,8 @@ enum Word {
     Recall,
     #[strum(serialize = "--check")]
     Check,
+    #[strum(serialize = "--compare")]
+    Compare,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -85,6 +87,7 @@ impl Command {
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
+            ([Some(Word::Recall), Some(Word::Compare)], _) => Ok(Command::Recall(Recall::Compared)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
