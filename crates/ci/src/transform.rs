@@ -38,11 +38,8 @@ pub(crate) struct Output {
     text: Text,
 }
 
-#[derive(Debug)]
-pub(crate) struct Transforming;
-
 #[steps]
-impl Transforming {
+impl Outputs {
     #[asks(reads: Vec<Read>)]
     fn reading<T: Transform>(
         transform: &T,
@@ -66,7 +63,7 @@ impl Transforming {
         answer: Answer,
         wrote: Vec<Result<Written, Refusal>>,
     ) -> Step<Appending, Result<Answer, Failure>> {
-        match Transforming::filed(files, wrote) {
+        match Outputs::filed(files, wrote) {
             Ok(_written) => Step::Next(Appending {
                 appends: appended.iter().map(|output| Append(output.file.asked(), output.text.clone())).collect(),
                 files: appended.into_iter().map(|output| output.file).collect(),
@@ -82,7 +79,7 @@ impl Transforming {
         answer: Answer,
         appended: Vec<Result<Written, Refusal>>,
     ) -> Ended<Result<Answer, Failure>> {
-        Ended(Transforming::filed(files, appended).map(|_written| answer))
+        Ended(Outputs::filed(files, appended).map(|_written| answer))
     }
 
     fn filed(files: Vec<File>, answered: Vec<Result<Written, Refusal>>) -> Result<Vec<Written>, Failure> {
@@ -90,9 +87,7 @@ impl Transforming {
             files.into_iter().zip(answered).map(|(path, done)| done.map_err(|said| Failure::Unwritable { path, said }));
         each.collect()
     }
-}
 
-impl Outputs {
     pub(crate) fn new(answer: Answer) -> Outputs {
         Outputs { written: Vec::new(), appended: Vec::new(), answer }
     }
