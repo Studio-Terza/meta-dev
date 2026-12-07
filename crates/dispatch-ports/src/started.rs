@@ -1,13 +1,13 @@
 use std::num::{NonZeroU32, ParseIntError};
 
+use derive::Foreign;
+use json_ports::Grammar;
 use newtype::{Display, Newtype, Serialize};
-
-use crate::{Heard, Printed};
 
 #[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pid(NonZeroU32);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Started {
     pid: Pid,
 }
@@ -19,10 +19,10 @@ impl Started {
     }
 }
 
-impl Heard for Started {
-    type Unheard = ParseIntError;
+impl Grammar<'_> for Started {
+    type Unread = ParseIntError;
 
-    fn heard(printed: &Printed) -> Result<Started, ParseIntError> {
-        printed.read().parse().map(|pid| Started { pid: Pid::new(pid) })
+    fn parsed(printed: &str) -> Result<Started, ParseIntError> {
+        printed.parse().map(|pid| Started { pid: Pid::new(pid) })
     }
 }

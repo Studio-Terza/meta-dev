@@ -2,7 +2,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
@@ -16,11 +16,13 @@ enum Piece {
 pub struct Span(u32);
 
 impl Grammar<'_> for Span {
-    fn read(text: &str) -> Option<Span> {
-        let pieces: Vec<Piece> = Whole::tokens(text)?;
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Span, Unread> {
+        let pieces: Vec<Piece> = Whole::tokens(text).ok_or(Unread)?;
         let first = pieces.first().map(|_first| Some(0_u32));
         let total = pieces.iter().fold(first.flatten(), |sum, Piece::Seconds(seconds)| sum?.checked_add(*seconds));
-        total.map(Span)
+        total.map(Span).ok_or(Unread)
     }
 }
 

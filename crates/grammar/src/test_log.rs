@@ -1,7 +1,7 @@
 use derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Ran<'text> {
@@ -60,7 +60,9 @@ impl<'text> Running<'text> {
 }
 
 impl<'text> Grammar<'text> for TestLine<'text> {
-    fn read(line: &'text str) -> Option<TestLine<'text>> {
+    type Unread = Unread;
+
+    fn parsed(line: &'text str) -> Result<TestLine<'text>, Unread> {
         let ran = match Whole::tokens(line).unwrap_or_default().as_slice() {
             [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => Some(TestLine::ran(name, Verdict::Passed)),
             [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => Some(TestLine::ran(name, Verdict::Failed)),
@@ -92,7 +94,7 @@ impl<'text> Grammar<'text> for TestLine<'text> {
                 _ => None,
             }
         };
-        ran.or_else(running)
+        ran.or_else(running).ok_or(Unread)
     }
 }
 

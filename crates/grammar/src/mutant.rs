@@ -4,7 +4,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed};
+use crate::{Grammar, Unlexed, Unread};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
@@ -21,15 +21,18 @@ pub struct MutantName<'text> {
 }
 
 impl<'text> Grammar<'text> for MutantName<'text> {
-    fn read(text: &'text str) -> Option<MutantName<'text>> {
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<MutantName<'text>, Unread> {
         let lexed = Piece::lexer(text).spanned().take(2);
         let leading: Vec<(Piece, Range<usize>)> =
             lexed.map_while(|(piece, span)| piece.ignoring(Unlexed::NotThisGrammar).map(|read| (read, span))).collect();
         match leading.as_slice() {
-            [(Piece::Text, file), (Piece::Place, place)] => {
-                Some(MutantName { file: text.get(file.clone())?, said: text.get(place.end..)? })
-            }
-            [..] => None,
+            [(Piece::Text, file), (Piece::Place, place)] => Ok(MutantName {
+                file: text.get(file.clone()).ok_or(Unread)?,
+                said: text.get(place.end..).ok_or(Unread)?,
+            }),
+            [..] => Err(Unread),
         }
     }
 }
