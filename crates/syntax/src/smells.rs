@@ -1,20 +1,12 @@
 use std::num::NonZeroU32;
-use std::ops::RangeInclusive;
 
 use file_ports::Location;
-use invariants::Ignoring;
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
-use proc_macro2::Ident;
-use syn::spanned::Spanned;
-use syn::visit::{self, Visit};
-use syn::{ImplItem, Item, TraitItem, Type};
-use toml_ports::Toml;
 
-use crate::failure::Failure;
+use crate::cited::{Named, Placed};
 use crate::finding::Findings;
-use crate::ignored::Ignored;
-use crate::tokens::Tokens;
-use crate::tree::{Holding, Tree};
+use crate::placed::Spans;
+use crate::tree::Tree;
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,15 +21,12 @@ struct Smell {
     owner: Said,
     words: Said,
     path: Placed,
-    item: Option<Said>,
+    item: Option<Named>,
     fixed: Option<Pull>,
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Said(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Placed(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Pull(NonZeroU32);
@@ -72,42 +61,22 @@ pub(crate) struct Smelled {
     standing: Standing,
 }
 
-#[derive(Debug)]
-struct Named<'name> {
-    name: &'name str,
-    spans: Vec<RangeInclusive<usize>>,
-}
-
 impl Smells {
-    pub(crate) fn read(holding: &Holding, tree: &Tree) -> Result<Smells, Failure> {
-        let path = tree.root().join(Tree::SMELLS);
-        let parsed = holding.text(&path).map(|read| Toml::read(read.read()));
-        parsed
-            .unwrap_or_else(|| Ok(Smells::default()))
-            .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(&path)), source })
-    }
-
     pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
-            let real = tree.root().join(smell.path.inner());
+            let real = smell.path.real(tree);
             let shown = tree.shown(&real);
-            let placed = smell.item.as_ref().map(|said| {
-                let name = said.inner().as_str();
-                let mut named = Named { name, spans: Vec::new() };
-                let parsed = tree.text(&real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
-                parsed.map_or_default(|file| named.visit_file(&file));
-                named.spans
-            });
+            let placed = smell.item.as_ref().map(|named| named.placed(tree, &real));
             let standing = match (smell.fixed, tree.below(&real).next(), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, None, _) => Standing::Gone,
-                (None, Some(_present), Some(items)) if items.is_empty() => Standing::Unplaced,
+                (None, Some(_present), Some(items)) if items.lines().is_empty() => Standing::Unplaced,
                 (None, Some(_present), items) => {
-                    let flagging = findings.flagging(&shown, items.as_deref());
+                    let flagging = findings.flagging(&shown, items.as_ref().map(Spans::lines));
                     Standing::Flagged(flagging.into_iter().map(Headline).collect())
                 }
             };
-            Smelled { half, smell, shown: Placed(Location::clone(&shown)), standing }
+            Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing }
         };
         self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
     }
@@ -123,67 +92,5 @@ impl Half {
             Some(digit) if digit < Half::TUNED_FIRST_DIGITS => Half::Tune,
             Some(_) | None => Half::Test,
         }
-    }
-}
-
-impl Named<'_> {
-    fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
-        let span = whole.span();
-        let matched = ident.filter(|named| *named == self.name);
-        self.spans.extend(matched.map(|_| span.start().line..=span.end().line));
-    }
-
-    fn last(written: &Type) -> Option<&Ident> {
-        match Tokens::bare(written) {
-            Type::Path(path) => path.path.segments.last().map(|segment| &segment.ident),
-            _ => None,
-        }
-    }
-}
-
-impl<'ast> Visit<'ast> for Named<'_> {
-    fn visit_item(&mut self, item: &'ast Item) {
-        let ident = match item {
-            Item::Const(named) => Some(&named.ident),
-            Item::Enum(named) => Some(&named.ident),
-            Item::Fn(named) => Some(&named.sig.ident),
-            Item::Macro(named) => named.ident.as_ref(),
-            Item::Mod(named) => Some(&named.ident),
-            Item::Static(named) => Some(&named.ident),
-            Item::Struct(named) => Some(&named.ident),
-            Item::Trait(named) => Some(&named.ident),
-            Item::Type(named) => Some(&named.ident),
-            Item::Union(named) => Some(&named.ident),
-            Item::Impl(block) => {
-                let traited = block.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-                let ty = Named::last(&block.self_ty).filter(|ident| *ident == self.name);
-                ty.or(traited.map(|segment| &segment.ident))
-            }
-            _ => None,
-        };
-        self.spanned(ident, item);
-        visit::visit_item(self, item);
-    }
-
-    fn visit_impl_item(&mut self, member: &'ast ImplItem) {
-        let ident = match member {
-            ImplItem::Const(named) => Some(&named.ident),
-            ImplItem::Fn(named) => Some(&named.sig.ident),
-            ImplItem::Type(named) => Some(&named.ident),
-            _ => None,
-        };
-        self.spanned(ident, member);
-        visit::visit_impl_item(self, member);
-    }
-
-    fn visit_trait_item(&mut self, member: &'ast TraitItem) {
-        let ident = match member {
-            TraitItem::Const(named) => Some(&named.ident),
-            TraitItem::Fn(named) => Some(&named.sig.ident),
-            TraitItem::Type(named) => Some(&named.ident),
-            _ => None,
-        };
-        self.spanned(ident, member);
-        visit::visit_trait_item(self, member);
     }
 }

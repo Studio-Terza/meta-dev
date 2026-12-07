@@ -1,0 +1,7 @@
+Refused
+--- out
+--- err
+an audit proposal into Shared covers "keep two values", which Shared does not list
+an audit proposal merges into Unlisted, which no audit abstraction is named
+src/absent.rs: the audit cites Kept, which no item there is named
+src/lib.rs: the audit cites Gone, which no item there is named

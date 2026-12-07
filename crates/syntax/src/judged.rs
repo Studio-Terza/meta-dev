@@ -6,6 +6,7 @@ use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
 
+use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::lints::{Families, Family, QueryFacts};
@@ -13,7 +14,7 @@ use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
-use crate::tree::{Holding, Tree};
+use crate::tree::{Holding, Rooted, Tree};
 use crate::walk::Walker;
 use crate::workspace::Workspace;
 
@@ -85,12 +86,16 @@ impl Judged {
                     Shown::Gate | Shown::Timings | Shown::Families => None,
                 };
                 let (smelled, unread) =
-                    match asked.map(|half| Smells::read(holding, &tree).map(|smells| (half, smells))) {
-                        Some(Ok((half, smells))) => (smells.judged(half, &tree, &findings), None),
+                    match asked.map(|half| tree.rooted(holding, Rooted::Smells).map(|smells| (half, smells))) {
+                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &findings), None),
                         Some(Err(failure)) => (Vec::new(), Some(failure)),
                         None => (Vec::new(), None),
                     };
-                let failures = unparsed.into_iter().chain(unread).collect();
+                let audited = match tree.rooted::<Audit>(holding, Rooted::Audit) {
+                    Ok(audit) => audit.unplaced(&tree),
+                    Err(failure) => vec![failure],
+                };
+                let failures = unparsed.into_iter().chain(unread).chain(audited).collect();
                 Judged { failures, findings, queries, families, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure) },

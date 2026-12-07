@@ -1,0 +1,26 @@
+[[abstraction]]
+name = "Shared"
+home = { path = "src/lib.rs", item = "Shared" }
+covers = ["keep one value"]
+over = ["values"]
+
+[[abstraction]]
+name = "Moved"
+home = { path = "src/lib.rs", item = "Gone" }
+covers = ["move one value"]
+over = ["values"]
+
+[[proposal]]
+into = "Shared"
+covers = ["keep one value"]
+merges = [{ path = "src/lib.rs", item = "Kept" }, { path = "src/lib.rs", item = "kept" }]
+
+[[proposal]]
+into = "Shared"
+covers = ["keep two values"]
+merges = [{ path = "src/absent.rs", item = "Kept" }]
+
+[[proposal]]
+into = "Unlisted"
+covers = ["keep one value"]
+merges = []
