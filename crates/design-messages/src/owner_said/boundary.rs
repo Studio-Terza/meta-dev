@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use grammar::Grammar;
+use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize};
+use newtype::{Display, Newtype, Ours, Serialize, Wrapping};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
@@ -187,5 +189,39 @@ impl AsRef<Body> for Said {
 impl AsRef<Uuid> for Quote {
     fn as_ref(&self) -> &Uuid {
         &self.uuid
+    }
+}
+
+impl AsRef<Instant> for Quote {
+    fn as_ref(&self) -> &Instant {
+        &self.at
+    }
+}
+
+impl Quote {
+    #[must_use]
+    pub fn cited(&self) -> Citation {
+        let asked = self.asked.as_ref().map_or_else(String::new, |asked| format!(" (answering: {})", asked.0));
+        Citation::new(format!("{} {} {}{asked}", Cited::short(&self.uuid), Cited::day(&self.at), self.excerpt))
+    }
+}
+
+#[derive(Debug)]
+pub struct Cited;
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Citation(String);
+
+impl Cited {
+    #[must_use]
+    pub fn short(uuid: &Uuid) -> Citation {
+        let whole: &str = uuid.inner();
+        Citation::new(Short::read(whole).map_or(whole, |short| short.head).to_owned())
+    }
+
+    #[must_use]
+    pub fn day(at: &Instant) -> Citation {
+        let whole: &str = at.inner();
+        Citation::new(Stamp::read(whole).map_or(whole, |stamp| stamp.day).to_owned())
     }
 }

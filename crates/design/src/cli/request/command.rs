@@ -2,6 +2,7 @@ mod emit;
 mod hook;
 mod ingest;
 mod ledger;
+mod memory;
 mod planting;
 mod recall;
 mod reconciling;
@@ -26,6 +27,7 @@ pub use ingest::Ingest;
 use ingest::Told;
 use invariants::Ignoring;
 use ledger::Spending;
+use memory::Remember;
 use planting::Plant;
 use recall::Recall;
 
@@ -39,6 +41,7 @@ pub enum Command {
     Ledger(Option<Day>),
     Recall(Recall),
     Plant,
+    Remember,
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
@@ -59,6 +62,8 @@ enum Word {
     Check,
     #[strum(serialize = "tree")]
     Tree,
+    #[strum(serialize = "memory")]
+    Memory,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -91,6 +96,7 @@ impl Command {
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
             ([Some(Word::Tree)], _) => Ok(Command::Plant),
+            ([Some(Word::Memory)], _) => Ok(Command::Remember),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
@@ -114,6 +120,7 @@ impl Command {
             | Command::Ledger(_)
             | Command::Recall(_)
             | Command::Plant
+            | Command::Remember
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
             | Command::Reconcile(_)
@@ -136,6 +143,7 @@ impl Command {
                 Err(failure) => Ended(Err(failure)).driven(tape),
             },
             Command::Plant => Plant::begun(ground).driven(tape),
+            Command::Remember => Remember::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),

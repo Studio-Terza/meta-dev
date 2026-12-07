@@ -62,6 +62,7 @@ impl Ground {
     const SUBAGENTS: &'static str = "subagents";
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
+    const MEMORY: &'static str = "memory";
 
     pub fn new(variables: Variables, workspace: Option<&Given>, harness: Option<&Given>) -> Result<Ground, Failure> {
         let named = |variable: Variable| {
@@ -120,6 +121,10 @@ impl Ground {
 
     pub fn transcript(&self, session: &SessionId) -> Place {
         self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
+    }
+
+    pub fn memory(&self) -> Place {
+        self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY)))
     }
 
     pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {

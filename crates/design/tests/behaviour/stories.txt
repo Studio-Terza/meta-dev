@@ -32,15 +32,15 @@ commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -446,17 +446,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 {"waited":0}
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -845,7 +845,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\
 
 ## owner words bearing on a question are quoted and block once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -878,7 +878,7 @@ unlock placed/queue.toml
 
 ## a stop with a planted ruling tree picks nodes from its outline while the owner words said since the tree last grew are filed into it, then quotes from the messages filed under the picked nodes and the words said since, and writes the grown tree
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n{\"uuid\":\"o2\",\"at\":\"2026-01-02T00:00:00Z\",\"excerpt\":\"Wait for mutants.\",\"asked\":\"Understood.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nideal: CI before merging\n  o1 2026-01-01 Merge only when CI is green.\nunfiled\n  o2 2026-01-02 Wait for mutants. (answering: Understood.)\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -930,7 +930,7 @@ unlock placed/queue.toml
 
 ## a reply that echoes each message with its whole body in place of a quote still quotes it
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1050,7 +1050,7 @@ unlock placed/queue.toml
 
 ## owner words bearing on a brief or a plain message are appended to it with their ids, and a structured message, a brief nothing bears on and a failed reading pass unchanged
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"description":"d","prompt":"Land #12 once its checks finish.\nWorktree: /w/wt","subagent_type":"worker"},"tool_name":"Agent"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","description":"d","subagent_type":"worker"}}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"prompt":"Land #12 once its checks finish.\nWorktree: /w/wt\n\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n","description":"d","subagent_type":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1074,7 +1074,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"message":"Merge #12 now.","summary":"s","to":"worker"},"tool_name":"SendMessage"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"message":"Merge #12 now.\n\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n","summary":"s","to":"worker"}}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"message":"Merge #12 now.\n\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n","summary":"s","to":"worker"}}}
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1139,7 +1139,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 
 ## a stop without its last message asks about the lead's last stored words
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"o1\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Merge only when CI is green.\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1173,7 +1173,7 @@ unlock placed/queue.toml
 
 ## short owner replies carry the lead question they answered
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, as JSON lines:\n{\"uuid\":\"a2\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"yes\",\"asked\":\"Shall I merge #12 now?\"}\n{\"uuid\":\"a4\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"Next, port the hook\"}\n{\"uuid\":\"a6\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"sure\",\"asked\":\"Ship it?\"}\n{\"uuid\":\"a8\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"no\",\"asked\":\"Anything else\"}\n{\"uuid\":\"a10\",\"at\":\"2026-01-01T00:00:00Z\",\"excerpt\":\"merge it\"}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  a2 2026-01-01 yes (answering: Shall I merge #12 now?)\n  a4 2026-01-01 Next, port the hook\n  a6 2026-01-01 sure (answering: Ship it?)\n  a8 2026-01-01 no (answering: Anything else)\n  a10 2026-01-01 merge it\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -3727,7 +3727,7 @@ read .claude/projects/-h-work/s/subagents/agent-aquoting-1.jsonl
 
 ## the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals
 $ ledger --day 2026-13-01 < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ledger --day 2026-12-03 < 
 {"turn":{"session":"h","opening":"h1","trigger":"spawned","values":[{"value":"overhead","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
 {"turn":{"session":"s","opening":"o1","trigger":"owner","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50},"wall":4000},{"value":{"own_goal":{"closed_pull":2}},"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":1200,"output":900}},{"activity":"verify","calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50}},{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":30}}],"models":["claude-opus-5-5"],"calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":980},"wall":9000,"place":"/h/work"}}
@@ -3883,7 +3883,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 1
 bearing = 1
@@ -3955,6 +3955,80 @@ Reply with JSON only, no prose and no code fence: the list of the uuids of the e
 
 
 
+## memory files the owner messages a feedback memory cites by short uuid or by a quoted passage into the ruling tree, writes MEMORY.md from the ideal and high nodes and the memories the tree does not replace, and names each feedback memory whose cited messages are all filed; a short quote, a lead message and an unknown short cite nothing, a reply that files nothing keeps the memory, and with no tree planted it fails
+$ memory < 
+filed ci.md: o1
+filed urls.md: 5cac85ba
+kept vague.md: cites no owner message
+filed links.md: 5cac85ba
+Ok(Remembered) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+list .claude/projects/-h-work/memory
+make work/.meta/agents
+read .claude/projects/-h-work/memory/ci.md
+read .claude/projects/-h-work/memory/urls.md
+read .claude/projects/-h-work/memory/kit.md
+read .claude/projects/-h-work/memory/vague.md
+read .claude/projects/-h-work/memory/loose.md
+read .claude/projects/-h-work/memory/links.md
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"high","under":null,"label":"meta-dev merges"},{"id":2,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"feature","under":1,"label":"merge gate"}],"messages":[{"n":1,"body":"never hyperlink, always write the raw url"}]}
+
+file .claude/projects/-h-work/memory/MEMORY.md:
+# Memory
+
+Generated by design memory from the ruling tree in .meta/rulings.json; run it again rather than editing this file.
+
+The owner's rulings, ideals first, each with the short uuid and day of the newest message filed under it; the stop and brief hooks quote the words:
+- ideal: CI before merging (o1, 2026-11-28)
+- ideal: raw urls (5cac85ba, 2026-11-29)
+- high: meta-dev merges (o4, 2026-12-01)
+
+Memory files:
+- [kit](kit.md) — Camera manual
+- [vague](vague.md) — Something said once
+- [loose.md](loose.md)
+
+file work/.meta/rulings.json:
+{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"]},{"id":4,"level":"ideal","under":null,"label":"raw urls","quotes":["5cac85ba-0000-4000-8000-000000000001"]}]}
+$ memory < 
+kept urls.md: not filed: 5cac85ba
+Ok(Remembered) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+list .claude/projects/-h-work/memory
+make work/.meta/agents
+read .claude/projects/-h-work/memory/urls.md
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"never hyperlink, always write the raw url"}]}
+
+file .claude/projects/-h-work/memory/MEMORY.md:
+# Memory
+
+Generated by design memory from the ruling tree in .meta/rulings.json; run it again rather than editing this file.
+
+The owner's rulings, ideals first, each with the short uuid and day of the newest message filed under it; the stop and brief hooks quote the words:
+- ideal: CI before merging
+
+Memory files:
+- [urls](urls.md) — Raw URLs
+
+$ memory < 
+Err("no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree\n"
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+list .claude/projects/-h-work/memory
+make work/.meta/agents
+
 ## tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes plants nothing and ends recall unmeasured
 $ tree < 
 planted 1 rulings, 1 of them ideals
@@ -4008,7 +4082,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 0
 bearing = 0
@@ -4050,7 +4124,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 0
 bearing = 0
@@ -4092,7 +4166,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 0
 bearing = 0
@@ -4134,7 +4208,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 0
 bearing = 0
@@ -4176,7 +4250,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 1
 bearing = 0
@@ -4237,7 +4311,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

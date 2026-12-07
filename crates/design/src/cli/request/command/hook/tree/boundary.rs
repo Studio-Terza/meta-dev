@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::ops::Not;
 
-use design_messages::Said;
+use design_messages::{Cited, Said};
 use json_ports::{Encode, Json};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, Instant, Uuid};
@@ -12,7 +12,7 @@ use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
 
-use super::super::answers::{Moment, Replied, Unread};
+use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
 use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
@@ -24,8 +24,11 @@ pub struct NodeId(u32);
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
-#[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize, strum::AsRefStr,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum Level {
     Ideal,
     High,
@@ -46,6 +49,12 @@ pub struct Node {
 pub struct Tree {
     through: Option<Instant>,
     nodes: Vec<Node>,
+}
+
+#[derive(Debug)]
+pub struct Picks {
+    pub said: Vec<Said>,
+    pub shelves: Vec<Shelf>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -206,10 +215,18 @@ impl Tree {
         read
     }
 
-    pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Vec<Said>> {
+    pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed = Replied::new(reply).listed::<NodeId>()?;
-        let filed: BTreeSet<Uuid> = listed.into_iter().flat_map(|id| self.filed(id)).collect();
-        Some(history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect())
+        let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
+        let mut distinct: Vec<&Node> = reached.iter().fold(Vec::<&Node>::new(), |kept, node| {
+            let known = kept.iter().any(|each| each.id == node.id);
+            let fresh = known.not().then_some(*node);
+            kept.into_iter().chain(fresh).collect()
+        });
+        distinct.sort_by_key(|node| node.level);
+        let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
+        let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
+        Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
     }
 
     pub fn census(&self) -> Census {
@@ -221,7 +238,29 @@ impl Tree {
         self.nodes.first()
     }
 
-    fn filed(&self, id: NodeId) -> BTreeSet<Uuid> {
+    pub fn filed(&self) -> BTreeSet<&Uuid> {
+        self.nodes.iter().flat_map(|node| node.quotes.iter()).collect()
+    }
+
+    pub fn summits(&self, history: &[Said]) -> Shown {
+        let mut tops: Vec<&Node> =
+            self.nodes.iter().filter(|node| matches!(node.level, Level::Ideal | Level::High)).collect();
+        tops.sort_by_key(|node| node.level);
+        Shown::said(tops.into_iter().fold(String::new(), |shown, node| {
+            let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
+            let newest = history
+                .iter()
+                .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
+                .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
+            let cited = newest.map_or_else(String::new, |said| {
+                let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
+                format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
+            });
+            format!("{shown}- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
+        }))
+    }
+
+    fn subtree(&self, id: NodeId) -> Vec<&Node> {
         let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
             let next: Vec<&Node> = self
                 .nodes
@@ -231,7 +270,7 @@ impl Tree {
             next.first().map(|_first| next.clone())
         };
         let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
-        generations.flatten().flat_map(|node| node.quotes.iter().cloned()).collect()
+        generations.flatten().collect()
     }
 
     fn outline(&self) -> Vec<Outlined> {
@@ -253,6 +292,12 @@ impl Tree {
             self.nodes.into_iter().chain([node]).collect()
         };
         Tree { nodes, ..self }
+    }
+}
+
+impl Picks {
+    pub fn none() -> Picks {
+        Picks { said: Vec::new(), shelves: Vec::new() }
     }
 }
 
@@ -278,6 +323,11 @@ impl Node {
             quotes.iter().filter(|uuid| self.id == id && self.quotes.contains(uuid).not()).cloned().collect();
         self.quotes.extend(fresh);
         self
+    }
+
+    fn shelf(&self) -> Shelf {
+        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label.inner()));
+        Shelf::new(heading, self.quotes.clone())
     }
 
     fn outlined(&self) -> Outlined {

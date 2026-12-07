@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Json};
-use newtype::{Ours, Wrapping};
+use newtype::{Display, Newtype, Ours, Wrapping};
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Model, Prompt, Reply, Unreplied};
@@ -45,7 +45,17 @@ struct Picked {
 pub struct Answers {
     quotes: Vec<Quote>,
     unread: Unread,
+    shelves: Vec<Shelf>,
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shelf {
+    heading: Heading,
+    quotes: Vec<Uuid>,
+}
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+pub struct Heading(String);
 
 #[derive(Debug)]
 pub struct Parts {
@@ -186,7 +196,7 @@ impl Answers {
     }
 
     pub fn found(quotes: Vec<Quote>, unread: Unread) -> Answers {
-        Answers { quotes, unread }
+        Answers { quotes, unread, shelves: Vec::new() }
     }
 
     pub fn none() -> Answers {
@@ -226,11 +236,32 @@ impl Answers {
 }
 
 impl Answers {
-    const HEADING: &'static str = "Earlier owner words bearing on this, as JSON lines:";
+    const HEADING: &'static str = "Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it \
+         was said and the words verbatim:";
+    const UNFILED: &'static str = "unfiled";
+
+    #[must_use]
+    pub fn shelved(self, shelves: Vec<Shelf>) -> Answers {
+        Answers { shelves, ..self }
+    }
 
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
-        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        Some(Shown::said(lines.fold(heading, |shown, line| format!("{shown}{line}\n"))))
+        let home =
+            |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
+        let section = |at: Option<usize>, titled: &Heading| {
+            let lines = self.quotes.iter().filter(|quote| home(quote) == at);
+            let shown = lines.fold(String::new(), |shown, quote| format!("{shown}  {}\n", quote.cited()));
+            shown.chars().next().map(|_first| format!("{titled}\n{shown}"))
+        };
+        let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
+        let unfiled = section(None, &Heading::new(Answers::UNFILED.to_owned()));
+        Some(Shown::said(shelved.chain(unfiled).fold(heading, |shown, part| format!("{shown}{part}"))))
+    }
+}
+
+impl Shelf {
+    pub fn new(heading: Heading, quotes: Vec<Uuid>) -> Shelf {
+        Shelf { heading, quotes }
     }
 }

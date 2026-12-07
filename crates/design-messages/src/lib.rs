@@ -16,7 +16,7 @@ pub use boundary::CursorRow;
 pub use cursors::Cursors;
 pub use ended::EndedTasks;
 pub use overruns::{Overran, Overruns};
-pub use owner_said::{LastSaid, OwnerHistory, Quote, Said};
+pub use owner_said::{Citation, Cited, LastSaid, OwnerHistory, Quote, Said};
 pub use session_cursors::SessionCursors;
 pub use session_records::{Reach, SessionRecords};
 pub use spent::{CallSpent, Day, DayCalls, DayTools, Millis, ToolSpent, Undated};

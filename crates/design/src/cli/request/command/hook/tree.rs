@@ -9,9 +9,10 @@ use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, Write, Written, steps};
 use transcript_ports::Body;
 
-use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Unread};
+use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Shelf, Unread};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use boundary::Picks;
 pub use boundary::{Census, Planted, Tree};
 
 #[derive(Next, Debug)]
@@ -119,13 +120,14 @@ impl Grove {
             .and_then(|heard| tree.clone().grown(heard, fresh));
         let searching = Unread::none().counted(searched, picked.as_ref());
         let unread = attached.map_or(searching, |reply| searching.counted(reply, grown.as_ref()));
-        let reading = asked.reading(&Tree::among(picked.unwrap_or_default(), fresh), scratch);
+        let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
+        let reading = asked.reading(&Tree::among(said, fresh), scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
         let write = json.map(|written| Write(file.file(), Text::new(written)));
         match reading.prompts().first() {
             Some(_first) => {
                 let fanned = Fanned(reading.prompts().to_vec());
-                Quoted::Quoting(Quoting { fanned, write, reading, unread, then })
+                Quoted::Quoting(Quoting { fanned, write, reading, unread, shelves, then })
             }
             None => Quoted::Found(then.take(Answers::found(Vec::new(), unread))),
         }
@@ -135,6 +137,7 @@ impl Grove {
     pub fn quoting<K: Edge<Answers>>(
         reading: &Reading,
         unread: Unread,
+        shelves: Vec<Shelf>,
         then: K,
         fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
         written: Option<Result<Written, Refusal>>,
@@ -148,6 +151,6 @@ impl Grove {
         let read = reading.quoted(&replies);
         let counted = unread.plus(Unread::of(fanned, &read));
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, counted))
+        then.take(Answers::found(quoted, counted).shelved(shelves))
     }
 }

@@ -5144,6 +5144,40 @@ heard = [
 ]
 
 [[story]]
+name = 'memory files the owner messages a feedback memory cites by short uuid or by a quoted passage into the ruling tree, writes MEMORY.md from the ideal and high nodes and the memories the tree does not replace, and names each feedback memory whose cited messages are all filed; a short quote, a lead message and an unknown short cite nothing, a reply that files nothing keeps the memory, and with no tree planted it fails'
+
+[[story.step]]
+words = ['memory']
+heard = [
+  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['5cac85ba-0000-4000-8000-0000000000a1', '2026-11-28T08:01:00Z', 'lead', 'Shall I link the docs?'], ['5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner', 'never hyperlink, always write the raw url'], ['o3', '2026-11-30T08:03:00Z', 'owner', 'yes'], ['o4', '2026-12-01T08:04:00Z', 'owner', 'Wait for mutants on the merge head.']] }, { Read = '{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/MEMORY.md', '/h/.claude/projects/-h-work/memory/ci.md', '/h/.claude/projects/-h-work/memory/urls.md', '/h/.claude/projects/-h-work/memory/kit.md', '/h/.claude/projects/-h-work/memory/vague.md', '/h/.claude/projects/-h-work/memory/notes.txt', '/h/.claude/projects/-h-work/memory/loose.md', '/h/.claude/projects/-h-work/memory/links.md'] }, 'Written'] },
+  { All = [
+    { Read = "---\nname: ci\ndescription: CI gates merges\nmetadata:\n  type: feedback\n---\nOwner (deadbeef): \"Merge only when CI is green.\" and \"yes\"\n" },
+    { Read = "---\nname: urls\ndescription: Raw URLs\nmetadata:\n  type: feedback\n---\nOwner 5cac85ba: write links out in full.\n" },
+    { Read = "---\nname: kit\ndescription: Camera manual\nmetadata:\n  type: reference\n---\nhttps://example.com/manual\n" },
+    { Read = "---\nname: vague\ndescription: Something said once\nmetadata:\n  type: feedback\n---\nThe owner said \"yes\" once.\n" },
+    { Read = "no frontmatter here\n" },
+    { Read = "---\nname: links\ndescription: Links written out\nmetadata:\n  type: feedback\n---\nAgain, owner 5cac85ba: \"never hyperlink, always write the raw url\"\n" },
+  ] },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 4, \"level\": \"ideal\", \"under\": null, \"label\": \"raw urls\", \"quotes\": [1]}]"}' },
+  { All = ['Written', 'Written'] },
+]
+
+[[story.step]]
+words = ['memory']
+heard = [
+  { All = [{ Rows = [['5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner', 'never hyperlink, always write the raw url']] }, { Read = '{"through":"2026-11-29T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/urls.md'] }, 'Written'] },
+  { All = [{ Read = "---\nname: urls\ndescription: Raw URLs\nmetadata:\n  type: feedback\n---\nOwner 5cac85ba: write links out in full.\n" }] },
+  { Succeeded = '{"subtype":"success","result":"no rulings"}' },
+  { All = ['Written'] },
+]
+
+[[story.step]]
+words = ['memory']
+heard = [
+  { All = [{ Rows = [] }, 'Missing', { Listed = [] }, 'Written'] },
+]
+
+[[story]]
 name = 'tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes plants nothing and ends recall unmeasured'
 
 [[story.step]]
@@ -5276,7 +5310,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 1
 injected = 2
 bearing = 2
@@ -5288,7 +5322,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163"
+search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
 cases = 31
 injected = 153
 bearing = 61

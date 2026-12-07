@@ -10,7 +10,7 @@ use transcript_ports::Body;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 pub(crate) use boundary::Moment;
-pub use boundary::{Answers, Asked, Parts, Reading, Replied, Unread};
+pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>
