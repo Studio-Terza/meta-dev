@@ -7,7 +7,6 @@ use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, steps};
 use pipeline::Verdict;
 
 use crate::cone::{Crate, Metadata};
@@ -15,6 +14,7 @@ use crate::failure::Failure;
 use crate::limits::{Seconds, Stage, Took};
 use crate::named::{File, StageName};
 use crate::timed::Judged;
+use crate::transform::{Outputs, Transform};
 
 #[derive(Clone, Debug)]
 pub struct Budgets {
@@ -36,21 +36,24 @@ pub(crate) enum Measured {
     Test,
 }
 
-#[steps]
+impl Transform for Budgets {
+    type Texts = [Text; 3];
+
+    fn inputs(&self) -> Vec<File> {
+        vec![self.limits.clone(), self.metadata.clone(), self.timings.clone()]
+    }
+
+    fn judged(&self, texts: [Text; 3]) -> Result<Outputs, Failure> {
+        Budgets::budgeted(texts).map(Outputs::new)
+    }
+}
+
 impl Budgets {
     const OPENING: &'static str = "const UNIT_DATA = [";
     const CLOSING: &'static str = "];";
 
     pub(crate) fn new([limits, metadata, timings]: [File; 3]) -> Budgets {
         Budgets { limits, metadata, timings }
-    }
-
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), budgets: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 3] {
-        [self.limits.clone(), self.metadata.clone(), self.timings.clone()]
     }
 
     fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
@@ -63,7 +66,7 @@ impl Budgets {
         Json::read(&format!("[{}]", data.join("\n"))).map_err(Failure::Timings)
     }
 
-    fn judged([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
+    fn budgeted([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
         let stages = Stage::read_all(&limits)?;
         let members = Metadata::read(&metadata)?.members();
         let timed = Budgets::units(&timings)?
@@ -104,11 +107,6 @@ impl Budgets {
         let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
         let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
         Ok(shown.fold(Answer::new(code), Answer::showing))
-    }
-
-    #[asks(reads: Vec<Read>)]
-    fn reading(budgets: &Budgets, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {
-        Ended(File::texts(budgets.inputs(), read).and_then(Budgets::judged))
     }
 }
 

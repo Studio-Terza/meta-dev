@@ -13,6 +13,7 @@ use crate::mutants::Plan;
 use crate::named::File;
 use crate::suites::Suites;
 use crate::timed::Timed;
+use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
