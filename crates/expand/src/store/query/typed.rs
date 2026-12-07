@@ -94,9 +94,9 @@ impl Presence {
 impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Typed { ident, column } = self;
-        let decoded = quote!(::store_ports::FromValue);
+        let decoded = quote!(::store_ports::Cell);
         tokens.extend(quote! {
-            #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
+            #ident: ::core::convert::Into::into(<#column as #decoded>::read(values.taken()?)?),
         });
     }
 }

@@ -86,13 +86,3 @@ merges = [
     { path = "crates/gh-ports/src/names.rs", item = "CommitSha" },
     { path = "crates/git-ports/src/branch.rs", item = "Branch" },
 ]
-
-[[proposal]]
-into = "Column"
-covers = ["turn a value into a stored cell", "read a stored cell back into a value"]
-merges = [
-    { path = "crates/store-ports/src/column/boundary.rs", item = "Primitive" },
-    { path = "crates/store-ports/src/column/boundary.rs", item = "Encoding" },
-    { path = "crates/store-ports/src/value/boundary.rs", item = "IntoArgument" },
-    { path = "crates/store-ports/src/value/boundary.rs", item = "FromValue" },
-]

@@ -22,5 +22,5 @@ pub use schema::Schema;
 pub use store::{Store, StoreFiller, store_ops};
 pub use store_failure::StoreFailure;
 pub use store_lock::{Claim, StoreLock, Unlock};
-pub use value::{Argument, Bind, FromValue, IntoArgument, Value};
+pub use value::{Argument, Bind, Cell, Value};
 pub use written::Written;
