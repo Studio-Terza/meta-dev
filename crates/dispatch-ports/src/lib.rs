@@ -7,7 +7,7 @@ mod shell;
 mod started;
 mod system_shell;
 
-pub use command::{Heard, Unanswered};
+pub use command::Unanswered;
 pub use dispatch_failure::DispatchFailure;
 pub use shell::{Call, Complained, Output, Printed, Ran, Shell, ShellFiller, shell_ops};
 pub use started::{Pid, Started};

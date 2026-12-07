@@ -4,7 +4,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed};
+use crate::{Grammar, Unlexed, Unread};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
@@ -39,15 +39,19 @@ pub struct Slug<'text> {
 pub struct Remote<'text>(Slug<'text>);
 
 impl<'text> Grammar<'text> for Slug<'text> {
-    fn read(text: &'text str) -> Option<Slug<'text>> {
-        Slug::of(text, &Placed::all(text)?)
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<Slug<'text>, Unread> {
+        Slug::of(text, &Placed::all(text).ok_or(Unread)?).ok_or(Unread)
     }
 }
 
 impl<'text> Grammar<'text> for Remote<'text> {
-    fn read(text: &'text str) -> Option<Remote<'text>> {
-        let placed = Placed::all(text)?;
-        let (host, rest) = placed.split_first()?;
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<Remote<'text>, Unread> {
+        let placed = Placed::all(text).ok_or(Unread)?;
+        let (host, rest) = placed.split_first().ok_or(Unread)?;
         let unspaced = match rest {
             [kept @ .., Placed { piece: Piece::Space, .. }] => kept,
             [..] => rest,
@@ -56,7 +60,7 @@ impl<'text> Grammar<'text> for Remote<'text> {
             [kept @ .., Placed { piece: Piece::Git, .. }] => kept,
             [..] => unspaced,
         };
-        (host.piece == Piece::Host).then(|| Slug::of(text, bare)).flatten().map(Remote)
+        (host.piece == Piece::Host).then(|| Slug::of(text, bare)).flatten().map(Remote).ok_or(Unread)
     }
 }
 

@@ -4,9 +4,10 @@ pub mod running;
 
 use std::fmt;
 
-use dispatch_ports::{Heard, Printed, Started};
+use derive::Foreign;
+use dispatch_ports::Started;
 use file_ports::Location;
-use json_ports::{Json, JsonFailure};
+use json_ports::{Grammar, Json, JsonFailure};
 use machine::Request;
 use transcript_ports::SessionId;
 
@@ -72,7 +73,7 @@ pub struct Resume {
     pub directory: Location,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Reply(String);
 
 #[derive(Debug, thiserror::Error)]
@@ -127,11 +128,11 @@ impl Long {
     }
 }
 
-impl Heard for Reply {
-    type Unheard = Unreplied;
+impl Grammar<'_> for Reply {
+    type Unread = Unreplied;
 
-    fn heard(printed: &Printed) -> Result<Reply, Unreplied> {
-        let envelope: Envelope = Json::read(printed.read())?;
+    fn parsed(printed: &str) -> Result<Reply, Unreplied> {
+        let envelope: Envelope = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype, envelope.result) {
             (Flagged::Error, _subtype, _result) => Err(Unreplied::Errored),
             (Flagged::Result, Subtype::Success, Some(result)) => Ok(Reply(result)),

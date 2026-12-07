@@ -24,7 +24,7 @@ over = ["ci commands", "design batch commands"]
 
 [[abstraction]]
 name = "Grammar"
-home = { path = "crates/grammar/src/lib.rs", item = "Grammar" }
+home = { path = "crates/json-ports/src/grammar.rs", item = "Grammar" }
 covers = ["read foreign text into a typed value or refuse it"]
 over = ["program output", "transcript records", "command lines", "git and gh names", "clock spellings"]
 
@@ -60,19 +60,6 @@ merges = [
     { path = "crates/syntax/src/tree.rs", item = "Holding" },
     { path = "crates/lint/src/cache.rs", item = "Cache" },
     { path = "crates/golden-recorder/src/lib.rs", item = "Records" },
-]
-
-[[proposal]]
-into = "Grammar"
-covers = ["read foreign text into a typed value or refuse it"]
-merges = [
-    { path = "crates/dispatch-ports/src/command.rs", item = "Heard" },
-    { path = "crates/transcript-ports/src/record/boundary/entry/said.rs", item = "Recognised" },
-    { path = "crates/transcript-ports/src/record/boundary/entry/classified.rs", item = "Classified" },
-    { path = "crates/timer-ports/src/wall.rs", item = "Wall" },
-    { path = "crates/gh-ports/src/names.rs", item = "Repository" },
-    { path = "crates/gh-ports/src/names.rs", item = "CommitSha" },
-    { path = "crates/git-ports/src/branch.rs", item = "Branch" },
 ]
 
 [[proposal]]

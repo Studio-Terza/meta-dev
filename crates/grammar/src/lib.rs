@@ -23,14 +23,10 @@ pub mod test_log;
 mod unlexed;
 
 use invariants::Ignoring;
-use json_ports::{Foreign, Provenance};
+pub use json_ports::{Grammar, Unread};
 use logos::Logos;
 
 use unlexed::Unlexed;
-
-pub trait Grammar<'text>: Sized + Provenance<Origin = Foreign> {
-    fn read(text: &'text str) -> Option<Self>;
-}
 
 #[derive(Debug)]
 struct Whole;
