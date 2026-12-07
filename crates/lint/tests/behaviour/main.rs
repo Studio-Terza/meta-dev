@@ -8,7 +8,7 @@ use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Display, Newtype};
-use test_failure::{Failed, Passed, Tree, tree};
+use test_failure::{Embedded, Failed, Passed, Tree};
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
@@ -30,6 +30,10 @@ const SCORED: [&[&str]; 3] = [
 
 #[derive(Debug)]
 struct Fixtures(Tree);
+
+#[derive(Embedded)]
+#[embedded("../.lint")]
+struct Linted;
 
 #[derive(Debug)]
 struct Ran {
@@ -98,7 +102,7 @@ fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_chec
 
 #[test]
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(tree!("../.lint"));
+    let fixtures = Fixtures(Linted::tree());
     let bytes: BTreeMap<Location, Bytes> =
         fixtures.0.files().iter().map(|(path, text)| (path.clone(), Bytes::from(text.read()))).collect();
     let root = Root::new(Location::from(LINTED).join("queries"));
@@ -116,7 +120,7 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
 
 #[test]
 fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(tree!("../.lint"));
+    let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = RUNS.iter().map(|arguments| {
         let spoken = words(arguments);
