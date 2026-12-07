@@ -4,8 +4,9 @@ mod branch;
 
 use std::convert::Infallible;
 
-use dispatch_ports::{Heard, Printed};
+use derive::Foreign;
 use file_ports::Location;
+use grammar::Grammar;
 use grammar::git::Worktrees;
 use grammar::lines::Lines;
 use machine::Request;
@@ -54,8 +55,8 @@ pub struct WorktreeList {
     pub directory: Location,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listing(Printed);
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Listing(String);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("status", "--short"), timeout = Git::QUICK, answer = heard(Changes))]
@@ -63,7 +64,7 @@ pub struct StatusShort {
     pub directory: Location,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Changes(Vec<String>);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -96,14 +97,14 @@ pub struct OriginRemote {
     pub directory: Location,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Remote(String);
 
-impl Heard for Remote {
-    type Unheard = Infallible;
+impl Grammar<'_> for Remote {
+    type Unread = Infallible;
 
-    fn heard(printed: &Printed) -> Result<Remote, Infallible> {
-        Ok(Remote(printed.read().to_owned()))
+    fn parsed(printed: &str) -> Result<Remote, Infallible> {
+        Ok(Remote(printed.to_owned()))
     }
 }
 
@@ -114,26 +115,26 @@ impl Remote {
     }
 }
 
-impl Heard for Listing {
-    type Unheard = Infallible;
+impl Grammar<'_> for Listing {
+    type Unread = Infallible;
 
-    fn heard(printed: &Printed) -> Result<Listing, Infallible> {
-        Ok(Listing(printed.clone()))
+    fn parsed(printed: &str) -> Result<Listing, Infallible> {
+        Ok(Listing(printed.to_owned()))
     }
 }
 
 impl Listing {
     #[must_use]
     pub fn worktrees(&self) -> Worktrees<'_> {
-        Worktrees::from(self.0.read())
+        Worktrees::from(self.0.as_str())
     }
 }
 
-impl Heard for Changes {
-    type Unheard = Infallible;
+impl Grammar<'_> for Changes {
+    type Unread = Infallible;
 
-    fn heard(printed: &Printed) -> Result<Changes, Infallible> {
-        Ok(Changes(Lines::from(printed.read()).into_iter().collect()))
+    fn parsed(printed: &str) -> Result<Changes, Infallible> {
+        Ok(Changes(Lines::from(printed).into_iter().collect()))
     }
 }
 
