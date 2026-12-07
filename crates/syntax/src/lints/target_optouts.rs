@@ -1,20 +1,21 @@
 use std::sync::Arc;
 
 use crate::finding::{Finding, Found};
-use crate::lint::Reduction;
+use crate::lint::Fact;
 use crate::workspace::{Listing, Package, Unopted};
 
-#[derive(Debug)]
-pub(crate) struct TargetOptouts;
+pipeline::measured! {
+    #[derive(Debug)]
+    pub(crate) struct TargetOptouts {}
+}
 
 impl TargetOptouts {
+    pub(crate) const HEADLINE: &'static str = "every lib and bin target opts out of test, doctest and bench";
     const FIX: &'static str = "declare the target with test = false, doctest = false and bench = false";
 }
 
-impl Reduction for TargetOptouts {
-    const HEADLINE: &'static str = "every lib and bin target opts out of test, doctest and bench";
-
-    fn findings(packages: &[Arc<Package>]) -> Vec<Finding> {
+impl Fact for TargetOptouts {
+    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         packages
             .iter()
             .flat_map(|package| {

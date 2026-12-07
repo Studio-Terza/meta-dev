@@ -53,17 +53,6 @@ merges = [
 ]
 
 [[proposal]]
-into = "Pipeline"
-covers = ["parse each unit, join the parses, judge the whole, act on the judgement"]
-merges = [
-    { path = "crates/syntax/src/lint.rs", item = "Lint" },
-    { path = "crates/syntax/src/lint.rs", item = "Fact" },
-    { path = "crates/syntax/src/lint.rs", item = "Reduction" },
-    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Ledger" },
-    { path = "crates/ci/src/kills.rs", item = "KillMatrix" },
-]
-
-[[proposal]]
 into = "Request"
 covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
 merges = [
