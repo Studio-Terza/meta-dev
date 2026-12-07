@@ -1,12 +1,12 @@
 use std::fmt;
 use std::str::FromStr;
 
-use dispatch_ports::{Heard, Printed};
+use derive::Foreign;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::BranchName;
 
-#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(try_from = "String")]
 pub struct Branch(String);
 
@@ -28,11 +28,11 @@ impl TryFrom<String> for Branch {
     }
 }
 
-impl Heard for Branch {
-    type Unheard = Unbranched;
+impl Grammar<'_> for Branch {
+    type Unread = Unbranched;
 
-    fn heard(printed: &Printed) -> Result<Branch, Unbranched> {
-        Lines::from(printed.read()).into_iter().next().ok_or(Unbranched).and_then(Branch::try_from)
+    fn parsed(printed: &str) -> Result<Branch, Unbranched> {
+        Lines::from(printed).into_iter().next().ok_or(Unbranched).and_then(Branch::try_from)
     }
 }
 

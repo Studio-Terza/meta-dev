@@ -123,6 +123,7 @@ dependencies = [
 name = "claude-ports"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "dispatch-ports",
  "file-ports",
  "grammar",
@@ -276,10 +277,12 @@ dependencies = [
 name = "design-ports"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
  "grammar",
+ "json-ports",
  "machine",
  "thiserror",
  "timer-ports",
@@ -307,6 +310,7 @@ dependencies = [
 name = "dispatch-ports"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "file-ports",
  "invariants",
  "json-ports",
@@ -493,9 +497,11 @@ dependencies = [
 name = "git-ports"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "dispatch-ports",
  "file-ports",
  "grammar",
+ "json-ports",
  "machine",
  "serde",
  "thiserror",
@@ -607,9 +613,11 @@ dependencies = [
 name = "id-ports"
 version = "0.1.0"
 dependencies = [
+ "derive",
  "dispatch-ports",
  "file-ports",
  "grammar",
+ "json-ports",
  "machine",
  "newtype",
  "thiserror",

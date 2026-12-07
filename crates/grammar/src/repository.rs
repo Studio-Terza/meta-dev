@@ -2,7 +2,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed};
+use crate::{Grammar, Unlexed, Unread};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Said<'text> {
@@ -18,8 +18,10 @@ enum Said<'text> {
 pub struct SpecTrailer<'text>(&'text str);
 
 impl<'text> Grammar<'text> for SpecTrailer<'text> {
-    fn read(message: &'text str) -> Option<SpecTrailer<'text>> {
-        SpecTrailer::each(message).pop()
+    type Unread = Unread;
+
+    fn parsed(message: &'text str) -> Result<SpecTrailer<'text>, Unread> {
+        SpecTrailer::each(message).pop().ok_or(Unread)
     }
 }
 

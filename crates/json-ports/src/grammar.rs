@@ -1,0 +1,24 @@
+use invariants::Ignoring;
+
+use crate::provenance::{Foreign, Provenance};
+
+invariants::ignored! {
+    enum Unparsed {
+        Read => "a caller that reads wants the value or its absence; parsed keeps the reason for one that needs it",
+    }
+}
+
+pub trait Grammar<'text>: Sized + Provenance<Origin = Foreign> {
+    type Unread;
+
+    fn parsed(text: &'text str) -> Result<Self, Self::Unread>;
+
+    #[must_use]
+    fn read(text: &'text str) -> Option<Self> {
+        Self::parsed(text).ignoring(Unparsed::Read)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the text does not read as this grammar")]
+pub struct Unread;

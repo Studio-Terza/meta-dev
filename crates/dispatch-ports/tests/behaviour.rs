@@ -1,7 +1,8 @@
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Heard, Output, Ran, Shell, Started, SystemShell, shell_ops};
+use dispatch_ports::{Call, DispatchFailure, Output, Ran, Shell, Started, SystemShell, shell_ops};
 use file_ports::Location;
+use json_ports::Grammar;
 use port_core::{Calls, Run};
 use serde::Deserialize;
 use test_failure::{Failed, Passed};
@@ -85,7 +86,7 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
     let started = shell.ran(&sleeping)?;
     let printed = started.succeeded().ok_or("a detached call answers that it started")?;
-    let pid = Started::heard(printed)?.pid().to_string();
+    let pid = Started::parsed(printed.read())?.pid().to_string();
     let checked =
         |program: &str, said: &[&str]| shell.ran(&Call::new(program, words(said), here.clone(), Timeout::new(3)));
     let alive = checked("kill", &["-0", &pid])?;
