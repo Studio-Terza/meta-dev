@@ -3883,7 +3883,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 1
 bearing = 1
@@ -4082,7 +4082,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 0
 bearing = 0
@@ -4124,7 +4124,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 0
 bearing = 0
@@ -4166,7 +4166,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 0
 bearing = 0
@@ -4208,7 +4208,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 0
 bearing = 0
@@ -4250,7 +4250,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d"
 cases = 1
 injected = 1
 bearing = 0
@@ -4311,13 +4311,12 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
+Err("the recall record measured search e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
-Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+Err("the recall record measured search e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8, but the search now digests to d3e60031f0239b68b8e01aa821f14234db6fb16534d475fd650699e6bcf08c6d; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 

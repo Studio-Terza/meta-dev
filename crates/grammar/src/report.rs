@@ -6,7 +6,7 @@ use invariants::Ignoring;
 use logos::Logos;
 
 use crate::detail::Cited;
-use crate::{Grammar, Unlexed, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece<'text> {
@@ -195,9 +195,12 @@ impl<'text> Piece<'text> {
 }
 
 impl<'text> Grammar<'text> for BranchName<'text> {
-    fn read(text: &'text str) -> Option<BranchName<'text>> {
-        match <[Piece<'text>; 1]>::try_from(Piece::words(text)?).ignoring(Unlexed::OtherShape)? {
-            [Piece::Branch(branch)] => Some(BranchName(branch)),
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<BranchName<'text>, Unread> {
+        let words = Piece::words(text).ok_or(Unread)?;
+        match <[Piece<'text>; 1]>::try_from(words).ignoring(Unlexed::OtherShape).ok_or(Unread)? {
+            [Piece::Branch(branch)] => Ok(BranchName(branch)),
             [
                 Piece::Ended(_)
                 | Piece::Pull(_)
@@ -205,7 +208,7 @@ impl<'text> Grammar<'text> for BranchName<'text> {
                 | Piece::Blocker(_)
                 | Piece::Function(_)
                 | Piece::Detail(_),
-            ] => None,
+            ] => Err(Unread),
         }
     }
 }
@@ -230,13 +233,15 @@ impl Linked {
 }
 
 impl<'text> Grammar<'text> for AgentReport<'text> {
-    fn read(text: &'text str) -> Option<AgentReport<'text>> {
-        match Piece::words(text)?.as_slice() {
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<AgentReport<'text>, Unread> {
+        match Piece::words(text).ok_or(Unread)?.as_slice() {
             [Piece::Ended(word), aimed, Piece::Head(head), rest @ ..] => {
-                let ended = Piece::ended(*word, rest)?;
-                aimed.target().map(|target| AgentReport { ended, target, head })
+                let ended = Piece::ended(*word, rest).ok_or(Unread)?;
+                aimed.target().map(|target| AgentReport { ended, target, head }).ok_or(Unread)
             }
-            [..] => None,
+            [..] => Err(Unread),
         }
     }
 }
@@ -259,7 +264,9 @@ impl<'text> AgentReport<'text> {
 }
 
 impl Grammar<'_> for JobLink {
-    fn read(text: &str) -> Option<JobLink> {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<JobLink, Unread> {
         Linked::lexer(text)
             .filter_map(|linked| linked.ignoring(Unlexed::NotThisGrammar))
             .filter_map(|linked| match linked {
@@ -267,6 +274,7 @@ impl Grammar<'_> for JobLink {
                 Linked::Text | Linked::Slash => None,
             })
             .last()
+            .ok_or(Unread)
     }
 }
 
@@ -278,12 +286,15 @@ impl JobLink {
 }
 
 impl Grammar<'_> for MissedMutant {
-    fn read(line: &str) -> Option<MissedMutant> {
-        Logged::lexer(line).filter_map(|logged| logged.ignoring(Unlexed::NotThisGrammar)).find_map(
-            |logged| match logged {
+    type Unread = Unread;
+
+    fn parsed(line: &str) -> Result<MissedMutant, Unread> {
+        Logged::lexer(line)
+            .filter_map(|logged| logged.ignoring(Unlexed::NotThisGrammar))
+            .find_map(|logged| match logged {
                 Logged::Missed => Some(MissedMutant),
                 Logged::Word => None,
-            },
-        )
+            })
+            .ok_or(Unread)
     }
 }

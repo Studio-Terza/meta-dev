@@ -154,11 +154,12 @@ impl Answering {
                 answer: quote! {
                     ::core::result::Result<
                         #read,
-                        ::dispatch_ports::Unanswered<<#read as ::dispatch_ports::Heard>::Unheard>,
+                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar<'static>>::Unread>,
                     >
                 },
                 read: quote! {
-                    <#read as ::dispatch_ports::Heard>::heard(#unrun).map_err(::dispatch_ports::Unanswered::Unheard)
+                    <#read as ::json_ports::Grammar<'_>>::parsed(#unrun.read())
+                        .map_err(::dispatch_ports::Unanswered::Unheard)
                 },
             },
         }

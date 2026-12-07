@@ -1,7 +1,7 @@
 use derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Lead {
@@ -21,8 +21,11 @@ pub enum Harnessed {
 }
 
 impl Grammar<'_> for Harnessed {
-    fn read(text: &str) -> Option<Harnessed> {
-        Whole::prefixed::<Lead>(text).map(|prefixed| match prefixed.token {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Harnessed, Unread> {
+        let lead = Whole::prefixed::<Lead>(text).ok_or(Unread)?;
+        Ok(match lead.token {
             Lead::HookFeedback => Harnessed::HookFeedback,
             Lead::PeerMessage => Harnessed::PeerMessage,
             Lead::Continuation => Harnessed::Continuation,

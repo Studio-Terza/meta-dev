@@ -1,8 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use dispatch_ports::{Heard, Printed};
+use derive::Foreign;
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
+use grammar::Grammar;
 use grammar::lines::Lines;
 use machine::Request;
 
@@ -18,7 +19,7 @@ pub struct InstalledHead {
     pub directory: Location,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Versioned(CommitSha);
 
 #[derive(Debug, thiserror::Error)]
@@ -36,11 +37,11 @@ impl Versioned {
     }
 }
 
-impl Heard for Versioned {
-    type Unheard = Unversioned;
+impl Grammar<'_> for Versioned {
+    type Unread = Unversioned;
 
-    fn heard(printed: &Printed) -> Result<Versioned, Unversioned> {
-        let first = Lines::from(printed.read()).into_iter().next().ok_or(Unversioned::Empty)?;
+    fn parsed(printed: &str) -> Result<Versioned, Unversioned> {
+        let first = Lines::from(printed).into_iter().next().ok_or(Unversioned::Empty)?;
         Ok(Versioned(first.parse()?))
     }
 }

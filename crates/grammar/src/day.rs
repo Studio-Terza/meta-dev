@@ -1,7 +1,7 @@
 use derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Lexeme {
@@ -13,7 +13,9 @@ pub(crate) enum Lexeme {
 pub struct Day;
 
 impl Grammar<'_> for Day {
-    fn read(text: &str) -> Option<Day> {
-        Whole::exactly(text).map(|[Lexeme::Day]| Day)
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Day, Unread> {
+        Whole::exactly(text).map(|[Lexeme::Day]| Day).ok_or(Unread)
     }
 }
