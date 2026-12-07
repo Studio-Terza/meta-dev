@@ -1,7 +1,7 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Lint, Reads};
-use crate::model::{Call, Expr, ExprKind, Macro, Path, Spoken, Stream, Token, Use, UseLeaf};
+use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
 
 #[derive(Debug)]
@@ -61,7 +61,7 @@ impl ProcessStarters {
         let arguments: Vec<ExprKind<'_>> = call.args().map(Expr::kind).collect();
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
         argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
-        let variable = argument.text(Spoken::Alone)?;
+        let variable = argument.text()?;
         let own = self.own.iter().any(|binary| variable == format!("{}{binary}", ProcessStarters::BINARY));
         own.then_some(line)
     }

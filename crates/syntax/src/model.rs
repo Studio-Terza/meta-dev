@@ -6,7 +6,6 @@ use std::ptr;
 use invariants::Ignoring;
 use proc_macro2::{Ident, TokenStream, TokenTree};
 use quote::{ToTokens, quote};
-use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -474,12 +473,6 @@ pub(crate) enum Ending {
 pub(crate) enum Rooting {
     Global,
     Relative,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Spoken {
-    Alone,
-    Typed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1085,20 +1078,7 @@ impl Macro<'_> {
         read(parsed.iter().map(Expr).collect())
     }
 
-    pub(crate) fn text(self, spoken: Spoken) -> Option<String> {
-        let read = match spoken {
-            Spoken::Alone => self.0.parse_body::<LitStr>(),
-            Spoken::Typed => Macro::typed.parse2(self.0.tokens.clone()),
-        };
-        read.ignoring(Ignored::Unparsed).map(|literal| literal.value())
-    }
-
-    fn typed(input: ParseStream<'_>) -> syn::Result<LitStr> {
-        let typed =
-            (!input.peek(LitStr)).then(|| input.parse::<syn::Type>().and_then(|_typed| input.parse::<Token![,]>()));
-        typed.transpose()?;
-        let literal = input.parse::<LitStr>()?;
-        input.parse::<TokenStream>()?;
-        Ok(literal)
+    pub(crate) fn text(self) -> Option<String> {
+        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
     }
 }

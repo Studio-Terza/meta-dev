@@ -1,27 +1,32 @@
-use store_ports::{Batch, Columns, Execute, Fetches, Prepared, Query, StoreFailure, Written};
+use store_ports::{Batch, Columns, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::Body;
 
 use super::{Overran, Overruns};
 
-#[derive(Clone, Debug, PartialEq, Eq, Columns)]
-struct OverrunRow {
-    task: Body,
-}
-
-impl OverrunRow {
-    fn inserted(&self) -> Prepared<()> {
-        let OverrunRow { task } = self;
-        store_ports::query!(
-            r#"
+#[derive(Clone, Debug, PartialEq, Eq, Columns, Statement)]
+#[statement(
+    r#"
 INSERT
   OR IGNORE INTO overruns (task)
 VALUES
   (?1)
-"#,
-            task: Body
-        )
-    }
+"#
+)]
+struct OverrunRow {
+    task: Body,
 }
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  task
+FROM
+  overruns
+"#,
+    Row = OverrunRow
+)]
+struct OverrunTasks;
 
 impl Batch for Overran {
     type Failure = StoreFailure;
@@ -31,7 +36,7 @@ impl Batch for Overran {
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         let Overran(tasks) = self;
         let rows: Vec<OverrunRow> = tasks.into_iter().map(|task| OverrunRow { task }).collect();
-        statements.written(rows.iter().map(OverrunRow::inserted))
+        statements.written(rows.iter().map(OverrunRow::prepared))
     }
 }
 
@@ -39,15 +44,7 @@ impl Query for Overruns {
     type Rows = Vec<Body>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Body>, StoreFailure> {
-        let rows = statements.rows(store_ports::query!(
-            OverrunRow,
-            r#"
-SELECT
-  task
-FROM
-  overruns
-"#,
-        ))?;
+        let rows = statements.rows(OverrunTasks.prepared())?;
         Ok(rows.into_iter().map(|row| row.task).collect())
     }
 }

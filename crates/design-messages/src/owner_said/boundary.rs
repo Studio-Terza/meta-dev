@@ -5,7 +5,7 @@ use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
 use newtype::{Display, Newtype, Ours, Serialize, Wrapping};
 use port_core::Op;
-use store_ports::{Columns, Fetches, Query, StoreFailure};
+use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
 
 use crate::boundary::ignored::Ignored;
@@ -23,6 +23,46 @@ struct SaidRow {
     author: Authorship,
     body: Body,
 }
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  uuid,
+  at,
+  author,
+  body
+FROM
+  messages
+WHERE
+  session = ?1
+  AND author = ?2
+ORDER BY
+  at DESC
+LIMIT
+  1
+"#,
+    Row = SaidRow
+)]
+struct LastIn<'session> {
+    session: &'session SessionId,
+    author: Authorship,
+}
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  uuid,
+  at,
+  author,
+  body
+FROM
+  messages
+"#,
+    Row = SaidRow
+)]
+struct AllSaid;
 
 #[derive(Debug, Default)]
 struct Exchanges {
@@ -91,27 +131,7 @@ impl SaidRow {
         author: Authorship,
         statements: &mut impl Fetches,
     ) -> Result<Vec<SaidRow>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            SaidRow,
-            r#"
-SELECT
-  uuid,
-  at,
-  author,
-  body
-FROM
-  messages
-WHERE
-  session = ?1
-  AND author = ?2
-ORDER BY
-  at DESC
-LIMIT
-  1
-"#,
-            session: SessionId,
-            author: Authorship
-        ))
+        statements.rows(LastIn { session, author }.prepared())
     }
 
     fn owned(statements: &mut impl Fetches) -> Result<Vec<Said>, StoreFailure> {
@@ -121,18 +141,7 @@ LIMIT
     }
 
     fn all(statements: &mut impl Fetches) -> Result<Vec<SaidRow>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            SaidRow,
-            r#"
-SELECT
-  uuid,
-  at,
-  author,
-  body
-FROM
-  messages
-"#
-        ))
+        statements.rows(AllSaid.prepared())
     }
 }
 

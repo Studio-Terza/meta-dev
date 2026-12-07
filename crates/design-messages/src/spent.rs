@@ -2,7 +2,7 @@ use grammar::Grammar;
 use grammar::day::Day as Dated;
 use newtype::{Checked, Newtype, Serialize};
 use port_core::Op;
-use store_ports::{Columns, Fetches, Query, StoreFailure};
+use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{
     Body, Instant, MessageId, ModelName, SessionId, Spend, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };
@@ -18,63 +18,9 @@ pub struct Undated;
 #[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Millis(i64);
 
-#[derive(Clone, Debug, Op)]
-pub struct DayCalls(Option<Day>);
-
-#[derive(Clone, Debug, Op)]
-pub struct DayTools(Option<Day>);
-
-#[derive(Debug, Columns)]
-pub struct CallSpent {
-    message: MessageId,
-    session: SessionId,
-    at: Instant,
-    model: ModelName,
-    fresh: Tokens,
-    written: Tokens,
-    read: Tokens,
-    output: Tokens,
-    place: Option<WorkingDirectory>,
-    opening: Option<Uuid>,
-    trigger: Option<Trigger>,
-    elapsed: Option<Millis>,
-}
-
-#[derive(Debug, Columns)]
-pub struct ToolSpent {
-    message: MessageId,
-    name: ToolName,
-    target: Option<Body>,
-}
-
-impl Checked for Day {
-    type Error = Undated;
-
-    fn checked(text: &String) -> Result<&String, Undated> {
-        Dated::read(text).map(|_day| text).ok_or(Undated)
-    }
-}
-
-impl From<Option<Day>> for DayCalls {
-    fn from(day: Option<Day>) -> DayCalls {
-        DayCalls(day)
-    }
-}
-
-impl From<Option<Day>> for DayTools {
-    fn from(day: Option<Day>) -> DayTools {
-        DayTools(day)
-    }
-}
-
-impl Query for DayCalls {
-    type Rows = Vec<CallSpent>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<CallSpent>, StoreFailure> {
-        let DayCalls(day) = self;
-        statements.rows(store_ports::query!(
-            CallSpent,
-            r#"
+#[derive(Clone, Debug, Op, Statement)]
+#[statement(
+    r#"
 SELECT
   c.message,
   c.session,
@@ -110,19 +56,15 @@ ORDER BY
   c.session,
   c.at
 "#,
-            day: Option<Day>
-        ))
-    }
+    Row = CallSpent
+)]
+pub struct DayCalls {
+    day: Option<Day>,
 }
 
-impl Query for DayTools {
-    type Rows = Vec<ToolSpent>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<ToolSpent>, StoreFailure> {
-        let DayTools(day) = self;
-        statements.rows(store_ports::query!(
-            ToolSpent,
-            r#"
+#[derive(Clone, Debug, Op, Statement)]
+#[statement(
+    r#"
 SELECT
   t.message,
   t.name,
@@ -133,8 +75,68 @@ FROM
 WHERE
   date(c.at) = coalesce(?1, date(c.at))
 "#,
-            day: Option<Day>
-        ))
+    Row = ToolSpent
+)]
+pub struct DayTools {
+    day: Option<Day>,
+}
+
+#[derive(Debug, Columns)]
+pub struct CallSpent {
+    message: MessageId,
+    session: SessionId,
+    at: Instant,
+    model: ModelName,
+    fresh: Tokens,
+    written: Tokens,
+    read: Tokens,
+    output: Tokens,
+    place: Option<WorkingDirectory>,
+    opening: Option<Uuid>,
+    trigger: Option<Trigger>,
+    elapsed: Option<Millis>,
+}
+
+#[derive(Debug, Columns)]
+pub struct ToolSpent {
+    message: MessageId,
+    name: ToolName,
+    target: Option<Body>,
+}
+
+impl Checked for Day {
+    type Error = Undated;
+
+    fn checked(text: &String) -> Result<&String, Undated> {
+        Dated::read(text).map(|_day| text).ok_or(Undated)
+    }
+}
+
+impl From<Option<Day>> for DayCalls {
+    fn from(day: Option<Day>) -> DayCalls {
+        DayCalls { day }
+    }
+}
+
+impl From<Option<Day>> for DayTools {
+    fn from(day: Option<Day>) -> DayTools {
+        DayTools { day }
+    }
+}
+
+impl Query for DayCalls {
+    type Rows = Vec<CallSpent>;
+
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<CallSpent>, StoreFailure> {
+        statements.rows(self.prepared())
+    }
+}
+
+impl Query for DayTools {
+    type Rows = Vec<ToolSpent>;
+
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<ToolSpent>, StoreFailure> {
+        statements.rows(self.prepared())
     }
 }
 

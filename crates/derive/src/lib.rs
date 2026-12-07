@@ -7,7 +7,7 @@ use expand::patch::Patch;
 use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
-use expand::store::{Columns, Query};
+use expand::store::{Columns, Statement};
 use expand::tree::Embedded;
 use expand::{Expansion, Input};
 use file_ports::{Disk, Location};
@@ -118,9 +118,9 @@ pub fn derive_spelled(input: TokenStream) -> TokenStream {
     Input::<Spelled>::derived(input.into()).into()
 }
 
-#[proc_macro]
-pub fn query(input: TokenStream) -> TokenStream {
-    Query::read(input.into(), &Disk).into()
+#[proc_macro_derive(Statement, attributes(statement))]
+pub fn derive_statement(input: TokenStream) -> TokenStream {
+    Statement::read(input.into(), &Disk).into()
 }
 
 #[proc_macro_derive(Embedded, attributes(embedded))]

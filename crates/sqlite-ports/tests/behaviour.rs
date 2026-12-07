@@ -15,7 +15,9 @@ use proptest::option;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::SqliteOpener;
-use store_ports::{Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Store, StoreFailure, Written};
+use store_ports::{
+    Batch, Busy, Column, ColumnFailure, Execute, Opens, Schema, Statement, Store, StoreFailure, Written,
+};
 use tempfile::TempDir;
 use timer_ports::Wall;
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Read, SessionId, TaskId, Trigger, Uuid};
@@ -32,20 +34,46 @@ struct Resumed;
 #[derive(Op)]
 struct HalfWritten;
 
+#[derive(Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  cursors (session, read_to)
+VALUES
+  ('s', 7)
+"#
+)]
+struct Seventh;
+
+#[derive(Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  cursors (session, read_to)
+VALUES
+  ('s', 1)
+"#
+)]
+struct First;
+
+#[derive(Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  cursors (session, read_to)
+VALUES
+  ('s', 2)
+"#
+)]
+struct Second;
+
 impl Batch for Resumed {
     type Failure = StoreFailure;
 
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.written([store_ports::query!(
-            r#"
-INSERT INTO
-  cursors (session, read_to)
-VALUES
-  ('s', 7)
-"#
-        )])
+        statements.written([Seventh.prepared()])
     }
 }
 
@@ -55,24 +83,7 @@ impl Batch for HalfWritten {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.written([
-            store_ports::query!(
-                r#"
-INSERT INTO
-  cursors (session, read_to)
-VALUES
-  ('s', 1)
-"#
-            ),
-            store_ports::query!(
-                r#"
-INSERT INTO
-  cursors (session, read_to)
-VALUES
-  ('s', 2)
-"#
-            ),
-        ])
+        statements.written([First.prepared(), Second.prepared()])
     }
 }
 

@@ -1,7 +1,0 @@
-[package]
-name = "hidden"
-
-[lib]
-test = false
-doctest = false
-bench = false

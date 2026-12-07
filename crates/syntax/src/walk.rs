@@ -320,10 +320,10 @@ nodes!(walker {
         one_edge: OneEdge<'file> => EdgeFacts,
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         test_paths: TestPaths => Findings,
-        store_queries: StoreQueries => QueryFacts,
         test_budget: TestBudget => Budget,
     ]
     reports [
         disjointed_pipelines: DisjointedPipelines<'file> => PipelineFacts,
+        store_queries: StoreQueries => QueryFacts,
     ]
 });
