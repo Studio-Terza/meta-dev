@@ -7,7 +7,6 @@ use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, steps};
 use pipeline::Verdict;
 
 use crate::cone::{Crate, Metadata};
@@ -15,6 +14,7 @@ use crate::failure::Failure;
 use crate::limits::{Seconds, Stage, Took};
 use crate::named::{File, StageName};
 use crate::timed::Judged;
+use crate::transform::{Outputs, Transform};
 
 #[derive(Clone, Debug)]
 pub struct Budgets {
@@ -36,7 +36,6 @@ pub(crate) enum Measured {
     Test,
 }
 
-#[steps]
 impl Budgets {
     const OPENING: &'static str = "const UNIT_DATA = [";
     const CLOSING: &'static str = "];";
@@ -45,12 +44,9 @@ impl Budgets {
         Budgets { limits, metadata, timings }
     }
 
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), budgets: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 3] {
-        [self.limits.clone(), self.metadata.clone(), self.timings.clone()]
+    pub(crate) fn transform(self) -> Transform<Budgets, [Text; 3]> {
+        let inputs = vec![self.limits.clone(), self.metadata.clone(), self.timings.clone()];
+        Transform::new(self, inputs, |_budgets, texts| Budgets::judged(texts).map(Outputs::new))
     }
 
     fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
@@ -104,11 +100,6 @@ impl Budgets {
         let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
         let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
         Ok(shown.fold(Answer::new(code), Answer::showing))
-    }
-
-    #[asks(reads: Vec<Read>)]
-    fn reading(budgets: &Budgets, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {
-        Ended(File::texts(budgets.inputs(), read).and_then(Budgets::judged))
     }
 }
 

@@ -91,10 +91,10 @@ impl Cli {
     fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         match self {
             Cli::Timed(timed) => timed.played(tape),
-            Cli::Plan(plan) => plan.played(tape),
+            Cli::Plan(plan) => plan.transform().played(tape),
             Cli::Kills(kills) => kills.played(tape),
-            Cli::Cone(cone) => cone.played(tape),
-            Cli::Budgets(budgets) => budgets.played(tape),
+            Cli::Cone(cone) => cone.transform().played(tape),
+            Cli::Budgets(budgets) => budgets.transform().played(tape),
             Cli::Suites(suites) => suites.played(tape),
             Cli::Usage => Ended(Err(Failure::Usage)).driven(tape),
         }

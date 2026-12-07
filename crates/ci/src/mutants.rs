@@ -11,13 +11,13 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written, steps};
 use newtype::{Newtype, Serialize, Wrapping};
 use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::kills::{Binary, BinaryName, Mutant, Package, Reach};
 use crate::named::{File, Row};
+use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Debug)]
 struct Selection {
@@ -106,7 +106,6 @@ struct Planned<'plan> {
     shards: Shards,
 }
 
-#[steps]
 impl Plan {
     const PER_SHARD: usize = 120;
 
@@ -114,12 +113,15 @@ impl Plan {
         Plan { workspace, diff, changed, reach, unselected, output }
     }
 
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), plan: self }.driven(tape)
+    pub(crate) fn transform(self) -> Transform<Plan, [Text; 4]> {
+        let inputs = vec![self.workspace.clone(), self.diff.clone(), self.changed.clone(), self.reach.clone()];
+        Transform::new(self, inputs, Plan::judged)
     }
 
-    fn inputs(&self) -> [File; 4] {
-        [self.workspace.clone(), self.diff.clone(), self.changed.clone(), self.reach.clone()]
+    fn judged(&self, texts: [Text; 4]) -> Result<Outputs, Failure> {
+        let Selection { names, output, answer } = Plan::selection(texts)?;
+        let outputs = Outputs::new(answer).filing(Filing::Written, self.unselected.clone(), names);
+        Ok(outputs.filing(Filing::Appended, self.output.clone(), output))
     }
 
     fn selection([listed, diff, numstat, reached]: [Text; 4]) -> Result<Selection, Failure> {
@@ -138,36 +140,6 @@ impl Plan {
         let [scope, plan] = planned.annotations()?;
         let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan);
         Ok(Selection { names, output, answer })
-    }
-
-    #[asks(reads: Vec<Read>)]
-    fn reading(plan: Plan, read: Vec<Result<Text, Refusal>>) -> Step<Writing, Result<Answer, Failure>> {
-        match File::texts(plan.inputs(), read).and_then(Plan::selection) {
-            Ok(Selection { names, output, answer }) => {
-                let write = Write(plan.unselected.asked(), names);
-                let append = Append(plan.output.asked(), output);
-                Step::Next(Writing { write, append, plan, answer })
-            }
-            Err(failure) => Step::Ended(Ended(Err(failure))),
-        }
-    }
-
-    #[asks(write: Write)]
-    fn writing(
-        append: Append,
-        plan: Plan,
-        answer: Answer,
-        written: Result<Written, Refusal>,
-    ) -> Step<Appending, Result<Answer, Failure>> {
-        match written {
-            Ok(Written) => Step::Next(Appending { append, plan, answer }),
-            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
-        }
-    }
-
-    #[asks(append: Append)]
-    fn appending(plan: Plan, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
     }
 }
 

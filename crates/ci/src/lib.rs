@@ -9,6 +9,7 @@ mod mutants;
 mod named;
 mod suites;
 mod timed;
+mod transform;
 
 pub use budgets::Budgets;
 pub use cli::Cli;
