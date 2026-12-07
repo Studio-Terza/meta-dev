@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize, Wrapping};
-use pipeline::Pipeline;
+use pipeline::{Measure, Pipeline};
 use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::Activity;
@@ -17,15 +17,19 @@ use crate::cli::request::spec::Spec;
 use crate::cli::{Axis, Count, Permille};
 use invariants::Ignoring;
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-struct Sum(i64);
+pipeline::measured! {
+    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    struct Sum(i64);
+}
 
-#[derive(Ours, serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Usage {
-    fresh: Sum,
-    written: Sum,
-    read: Sum,
-    output: Sum,
+pipeline::measured! {
+    #[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+    struct Usage {
+        fresh: Sum,
+        written: Sum,
+        read: Sum,
+        output: Sum,
+    }
 }
 
 #[derive(Ours, serde::Serialize, Debug)]
@@ -196,10 +200,7 @@ impl Ledger {
         specs: &[Spec],
         ran: &BTreeMap<PullId, Count>,
     ) -> Ledger {
-        let used: BTreeMap<&MessageId, Vec<&ToolSpent>> = tools.iter().fold(BTreeMap::new(), |mut used, tool| {
-            used.entry(tool.message()).or_default().push(tool);
-            used
-        });
+        let used: BTreeMap<&MessageId, Vec<&ToolSpent>> = Totals::grouped(tools, ToolSpent::message);
         let charged: Vec<Charged<'_>> = calls
             .iter()
             .map(|call| {
@@ -281,7 +282,7 @@ impl<'call> Billed<'call> {
 
     fn waste(&self) -> Usage {
         match (self.value.wasted(), &self.activity) {
-            (Some(_), _) | (None, Activity::Wait) => Usage::default().added(self.call),
+            (Some(_), _) | (None, Activity::Wait) => Usage::of(self.call),
             (None, _) => Usage::default(),
         }
     }
@@ -298,7 +299,7 @@ impl Turn {
             .map(|(activity, each)| ActivityTotal {
                 activity,
                 calls: Count::new(each.len()),
-                usage: each.iter().map(|one| one.call).fold(Usage::default(), Usage::added),
+                usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
             })
             .collect();
         let values = Totals::grouped(billed, |each| each.value.clone())
@@ -306,8 +307,8 @@ impl Turn {
             .map(|(value, each)| ValueShare {
                 value,
                 calls: Count::new(each.len()),
-                usage: each.iter().map(|one| one.call).fold(Usage::default(), Usage::added),
-                wall: Sum(each.iter().map(|one| one.wall.0).fold(0, i64::saturating_add)),
+                usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
+                wall: Sum::total(each.iter().map(|one| one.wall)),
             })
             .collect();
         Some(Turn {
@@ -318,7 +319,7 @@ impl Turn {
             activities,
             models,
             calls: Count::new(billed.len()),
-            usage: billed.iter().map(|each| each.call).fold(Usage::default(), Usage::added),
+            usage: Usage::total(billed.iter().map(|each| Usage::of(each.call))),
             wall: billed.iter().filter_map(|each| each.call.elapsed()).max(),
             place: billed.iter().rev().find_map(|each| each.call.place()).cloned(),
         })
@@ -361,30 +362,21 @@ impl Targets {
                     !primary.contains(first.call.session()) && first.call.trigger() != Some(Trigger::Spawned)
                 })
             })
-            .filter_map(|turn| {
-                turn.iter().map(|each| Usage { output: Sum(0), ..Usage::default().added(each.call) }.total()).max()
-            })
+            .filter_map(|turn| turn.iter().map(|each| Usage { output: Sum(0), ..Usage::of(each.call) }.summed()).max())
             .collect();
         let count = i64::try_from(agent.len()).ignoring(Ignored::Unsized).unwrap_or_default();
-        let per_turn = Sum(agent
-            .iter()
-            .fold(0_i64, |sum, each| sum.saturating_add(each.0))
-            .checked_div(count)
-            .unwrap_or_default());
-        let turned: BTreeMap<PullId, usize> = turns
-            .iter()
-            .flat_map(|turn| turn.values.iter().filter_map(|share| share.value.pull()).collect::<BTreeSet<PullId>>())
-            .fold(BTreeMap::new(), |mut turned, pull| {
-                *turned.entry(pull).or_default() += 1;
-                turned
-            });
+        let per_turn = Sum(Sum::total(agent.iter().copied()).0.checked_div(count).unwrap_or_default());
+        let turned: BTreeMap<PullId, Count> = BTreeMap::total(turns.iter().flat_map(|turn| {
+            let pulls: BTreeSet<PullId> = turn.values.iter().filter_map(|share| share.value.pull()).collect();
+            pulls.into_iter().map(|pull| BTreeMap::from([(pull, Count::new(1))]))
+        }));
         let pulls = turned
             .into_iter()
             .map(|(pull, taken)| {
                 let ci_runs = ran.get(&pull).copied().unwrap_or(Count::new(0));
                 PullCost {
                     pull,
-                    turns: Bound::of(Count::new(taken), Targets::TURNS_PER_PULL),
+                    turns: Bound::of(taken, Targets::TURNS_PER_PULL),
                     ci_runs: Bound::of(ci_runs, Targets::CI_RUNS_PER_PULL),
                 }
             })
@@ -399,30 +391,21 @@ impl Targets {
 }
 
 impl Usage {
-    fn total(self) -> Sum {
-        Sum([self.fresh, self.written, self.read, self.output].iter().map(|each| each.0).fold(0, i64::saturating_add))
+    fn summed(self) -> Sum {
+        Sum::total([self.fresh, self.written, self.read, self.output])
     }
 
     fn tokens<'call>(chosen: impl Iterator<Item = &'call CallSpent>) -> Sum {
-        chosen.fold(Usage::default(), Usage::added).total()
+        Usage::total(chosen.map(Usage::of)).summed()
     }
 
-    fn added(self, call: &CallSpent) -> Usage {
-        let plus = |sum: Sum, spend: Spend| Sum(sum.0.saturating_add(call.spent(spend).into_inner()));
+    fn of(call: &CallSpent) -> Usage {
+        let spent = |spend: Spend| Sum(call.spent(spend).into_inner());
         Usage {
-            fresh: plus(self.fresh, Spend::Fresh),
-            written: plus(self.written, Spend::Written),
-            read: plus(self.read, Spend::Read),
-            output: plus(self.output, Spend::Output),
-        }
-    }
-
-    fn joined(self, other: Usage) -> Usage {
-        Usage {
-            fresh: Sum(self.fresh.0.saturating_add(other.fresh.0)),
-            written: Sum(self.written.0.saturating_add(other.written.0)),
-            read: Sum(self.read.0.saturating_add(other.read.0)),
-            output: Sum(self.output.0.saturating_add(other.output.0)),
+            fresh: spent(Spend::Fresh),
+            written: spent(Spend::Written),
+            read: spent(Spend::Read),
+            output: spent(Spend::Output),
         }
     }
 }
@@ -432,12 +415,12 @@ impl Totals {
         let models = Totals::grouped(calls, CallSpent::model).into_iter().map(|(model, each)| ModelTotal {
             model: model.clone(),
             calls: Count::new(each.len()),
-            usage: each.into_iter().fold(Usage::default(), Usage::added),
+            usage: Usage::total(each.into_iter().map(Usage::of)),
         });
         let triggers = Totals::grouped(turns, |turn| turn.trigger).into_iter().map(|(trigger, each)| TriggerTotal {
             trigger,
             turns: Count::new(each.len()),
-            usage: each.into_iter().map(|turn| turn.usage).fold(Usage::default(), Usage::joined),
+            usage: Usage::total(each.into_iter().map(|turn| turn.usage)),
         });
         let shares: Vec<&ActivityTotal> = turns.iter().flat_map(|turn| turn.activities.iter()).collect();
         let activities: Vec<ActivityTotal> = Totals::grouped(&shares, |share| share.activity.clone())
@@ -445,7 +428,7 @@ impl Totals {
             .map(|(activity, each)| ActivityTotal {
                 activity,
                 calls: Count::new(each.iter().map(|share| share.calls.into_inner()).sum()),
-                usage: each.iter().map(|share| share.usage).fold(Usage::default(), Usage::joined),
+                usage: Usage::total(each.iter().map(|share| share.usage)),
             })
             .collect();
         let parts: Vec<&ValueShare> = turns.iter().flat_map(|turn| turn.values.iter()).collect();
@@ -455,8 +438,8 @@ impl Totals {
                 value,
                 turns: Count::new(each.len()),
                 calls: Count::new(each.iter().map(|share| share.calls.into_inner()).sum()),
-                usage: each.iter().map(|share| share.usage).fold(Usage::default(), Usage::joined),
-                wall: Sum(each.iter().map(|share| share.wall.0).fold(0, i64::saturating_add)),
+                usage: Usage::total(each.iter().map(|share| share.usage)),
+                wall: Sum::total(each.iter().map(|share| share.wall)),
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();
@@ -478,12 +461,13 @@ impl Totals {
             activities,
             headline,
             values,
-            waste: billed.iter().map(|each| each.waste()).fold(Usage::default(), Usage::joined),
-            forced: turns
-                .iter()
-                .filter(|turn| matches!(turn.trigger, Some(Trigger::HookBlock | Trigger::Tick)))
-                .map(|turn| turn.usage)
-                .fold(Usage::default(), Usage::joined),
+            waste: Usage::total(billed.iter().map(|each| each.waste())),
+            forced: Usage::total(
+                turns
+                    .iter()
+                    .filter(|turn| matches!(turn.trigger, Some(Trigger::HookBlock | Trigger::Tick)))
+                    .map(|turn| turn.usage),
+            ),
             unclassified,
         }
     }
@@ -492,9 +476,6 @@ impl Totals {
         rows: &'rows [Row],
         key: impl Fn(&'rows Row) -> Key,
     ) -> BTreeMap<Key, Vec<&'rows Row>> {
-        rows.iter().fold(BTreeMap::new(), |mut grouped, row| {
-            grouped.entry(key(row)).or_insert_with(Vec::new).push(row);
-            grouped
-        })
+        BTreeMap::total(rows.iter().map(|row| BTreeMap::from([(key(row), vec![row])])))
     }
 }

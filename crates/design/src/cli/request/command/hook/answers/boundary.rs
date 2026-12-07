@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Json};
 use newtype::{Display, Newtype, Ours, Wrapping};
+use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Model, Prompt, Reply, Unreplied};
@@ -63,13 +64,15 @@ pub struct Parts {
     pub unread: Unread,
 }
 
-#[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Unread {
-    unrun: Count,
-    malformed: Count,
-    errored: Count,
-    unsucceeded: Count,
-    unlisted: Count,
+pipeline::measured! {
+    #[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    pub struct Unread {
+        unrun: Count,
+        malformed: Count,
+        errored: Count,
+        unsucceeded: Count,
+        unlisted: Count,
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -122,48 +125,28 @@ impl Reading {
 }
 
 impl Unread {
-    pub fn none() -> Unread {
-        let zero = Count::new(0);
-        Unread { unrun: zero, malformed: zero, errored: zero, unsucceeded: zero, unlisted: zero }
-    }
-
     pub fn of<T>(heard: Vec<Result<Reply, Unanswered<Unreplied>>>, read: &[Option<T>]) -> Unread {
-        heard
-            .into_iter()
-            .zip(read)
-            .fold(Unread::none(), |unread, (reply, listed)| unread.counted(reply, listed.as_ref()))
+        Unread::total(heard.into_iter().zip(read).map(|(reply, listed)| Unread::heard(reply, listed.as_ref())))
     }
 
-    pub fn counted<T>(self, reply: Result<Reply, Unanswered<Unreplied>>, listed: Option<&T>) -> Unread {
-        let one = |count: Count| Count::new(count.into_inner().saturating_add(1));
+    pub fn heard<T>(reply: Result<Reply, Unanswered<Unreplied>>, listed: Option<&T>) -> Unread {
+        let one = Count::new(1);
         match (reply, listed) {
-            (Ok(_reply), Some(_listed)) => self,
-            (Ok(_reply), None) => Unread { unlisted: one(self.unlisted), ..self },
-            (Err(Unanswered::Unrun), _listed) => Unread { unrun: one(self.unrun), ..self },
+            (Ok(_reply), Some(_listed)) => Unread::default(),
+            (Ok(_reply), None) => Unread { unlisted: one, ..Unread::default() },
+            (Err(Unanswered::Unrun), _listed) => Unread { unrun: one, ..Unread::default() },
             (Err(Unanswered::Unheard(Unreplied::Malformed(_malformed))), _listed) => {
-                Unread { malformed: one(self.malformed), ..self }
+                Unread { malformed: one, ..Unread::default() }
             }
-            (Err(Unanswered::Unheard(Unreplied::Errored)), _listed) => Unread { errored: one(self.errored), ..self },
+            (Err(Unanswered::Unheard(Unreplied::Errored)), _listed) => Unread { errored: one, ..Unread::default() },
             (Err(Unanswered::Unheard(Unreplied::Unsucceeded)), _listed) => {
-                Unread { unsucceeded: one(self.unsucceeded), ..self }
+                Unread { unsucceeded: one, ..Unread::default() }
             }
         }
     }
 
-    pub fn plus(self, other: Unread) -> Unread {
-        let sum = |mine: Count, theirs: Count| Count::new(mine.into_inner().saturating_add(theirs.into_inner()));
-        Unread {
-            unrun: sum(self.unrun, other.unrun),
-            malformed: sum(self.malformed, other.malformed),
-            errored: sum(self.errored, other.errored),
-            unsucceeded: sum(self.unsucceeded, other.unsucceeded),
-            unlisted: sum(self.unlisted, other.unlisted),
-        }
-    }
-
-    pub fn total(self) -> Count {
-        let parts = [self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted];
-        Count::new(parts.iter().map(|part| part.into_inner()).sum())
+    pub fn summed(self) -> Count {
+        Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted])
     }
 }
 
@@ -200,7 +183,7 @@ impl Answers {
     }
 
     pub fn none() -> Answers {
-        Answers::found(Vec::new(), Unread::none())
+        Answers::found(Vec::new(), Unread::default())
     }
 
     pub fn parts(self) -> Parts {

@@ -8,7 +8,7 @@ use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, steps};
-use pipeline::Verdict;
+use pipeline::{Measure, Verdict};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
@@ -71,10 +71,8 @@ impl Budgets {
             .filter(|unit| members.contains(&unit.name))
             .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
             .collect::<Result<Vec<(Crate, Duration)>, Failure>>()?;
-        let spent = timed.into_iter().fold(BTreeMap::new(), |mut spent: BTreeMap<Crate, Duration>, (name, took)| {
-            *spent.entry(name).or_default() += took;
-            spent
-        });
+        let spent: BTreeMap<Crate, Duration> =
+            BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));
         Budgets::answered(&stages, Measured::Compile, spent, Vec::new())
     }
 

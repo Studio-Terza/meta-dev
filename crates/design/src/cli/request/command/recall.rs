@@ -140,7 +140,7 @@ impl Recall {
 
 impl Rooting {
     fn rooted(self, planted: Planted) -> Scoring {
-        let unread = planted.unread().total();
+        let unread = planted.unread().summed();
         let file = self.run.file.clone();
         match (unread.into_inner(), Json::Compact.written(&planted.tree())) {
             (0, Ok(json)) => Scoring::Rooted(Rooted { write: Write(file.file(), Text::new(json)), run: self.run }),
@@ -186,7 +186,7 @@ impl Pending {
     fn scored(self, answers: Answers) -> Scoring {
         match answers.judge(self.stop.said(), &self.run.scratch) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
-            None => self.judged(answers, Count::new(0), Unread::none()),
+            None => self.judged(answers, Count::new(0), Unread::default()),
         }
     }
 
@@ -199,7 +199,7 @@ impl Pending {
     #[asks(judge: Prompt)]
     pub fn judging(answers: Answers, pending: Pending, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
         let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
-        let unread = Unread::none().counted(judge, bearing.as_ref());
+        let unread = Unread::heard(judge, bearing.as_ref());
         pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
     }
 }
