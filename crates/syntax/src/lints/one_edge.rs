@@ -47,7 +47,6 @@ pub(crate) struct OneEdge<'file> {
     edges: EdgeFacts,
 }
 
-#[derive::hooked]
 impl Hooks for OneEdge<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().map(crate::model::Path::written);

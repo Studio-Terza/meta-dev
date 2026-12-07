@@ -88,7 +88,6 @@ impl<'name> Uses<'name> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for Uses<'_> {
     fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
         let receiver = self.of(call.receiver());
@@ -111,7 +110,6 @@ impl Hooks for Uses<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for TraitBoundParams<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);

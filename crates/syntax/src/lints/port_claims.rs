@@ -111,7 +111,6 @@ impl PortClaims {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PortClaims {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let bindings: Vec<(String, Vec<String>)> = item

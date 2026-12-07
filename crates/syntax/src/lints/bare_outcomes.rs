@@ -151,7 +151,6 @@ impl BareOutcomes<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for BareOutcomes<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let implemented = item.implemented().and_then(|path| path.names().next_back());

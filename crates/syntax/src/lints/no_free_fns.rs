@@ -23,7 +23,6 @@ impl NoFreeFns {
     }
 }
 
-#[derive::hooked]
 impl Hooks for NoFreeFns {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)

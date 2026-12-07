@@ -59,7 +59,6 @@ impl HiddenTypes {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HiddenTypes {
     fn path(&mut self, path: Path<'_>) -> Descent {
         let first = path.names().next();

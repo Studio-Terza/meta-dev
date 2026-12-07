@@ -86,7 +86,6 @@ impl ManualIteration {
     }
 }
 
-#[derive::hooked]
 impl Hooks for ManualIteration {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         Descent::from(item.attributes().gate().only(Gate::Entered))

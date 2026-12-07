@@ -20,7 +20,6 @@ impl VecOutParams {
     }
 }
 
-#[derive::hooked]
 impl Hooks for VecOutParams {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         item.implemented().map_or(Descent::Into, |_trait| Descent::Over)

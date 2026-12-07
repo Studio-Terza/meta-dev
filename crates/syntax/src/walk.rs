@@ -7,7 +7,7 @@ use crate::budget::{Budget, TestBudget};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
+use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables,
@@ -110,41 +110,16 @@ impl<'file> Walker<'file> {
 
 macro_rules! dispatched {
     (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
-        $(
-            if const { matches!(<$kind as Hooks>::HOOKED.$hook, Hook::Written) } {
-                $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));
-            }
-        )*
+        $($lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));)*
     };
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
-        $(
-            if const {
-                matches!(
-                    (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left),
-                    (Hook::Written, _) | (_, Hook::Written)
-                )
-            } {
-                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));
-            }
-        )*
+        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
     };
     (gated $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $gate:expr, $depth:expr, $node:expr) => {
-        $(
-            if let (Hook::Written, _, _) | (_, Hook::Written, _) | (_, _, Some(_)) =
-                (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left, $lineup.$lint.reads.skipping($gate))
-            {
-                $lineup.$lint.gated($depth, $gate, |lint| Hooks::$hook(lint, $node.into()));
-            }
-        )*
+        $($lineup.$lint.gated($depth, $gate, |lint| Hooks::$hook(lint, $node.into()));)*
     };
     (gated_left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $gate:expr, $depth:expr, $node:expr) => {
-        $(
-            if let (Hook::Written, _, _) | (_, Hook::Written, _) | (_, _, Some(_)) =
-                (<$kind as Hooks>::HOOKED.$hook, <$kind as Hooks>::HOOKED.$left, $lineup.$lint.reads.skipping($gate))
-            {
-                $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));
-            }
-        )*
+        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
     };
 }
 
@@ -208,14 +183,8 @@ macro_rules! lineup {
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
                 Chosen {
-                    $($lint: match <$kind as Hooks>::HOOKED.macro_called {
-                        Hook::Written => self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),
-                        Hook::Inherited => self.$lint.chose(|_| Expanded::INHERITED),
-                    },)*
-                    $($report: match <$told as Hooks>::HOOKED.macro_called {
-                        Hook::Written => self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),
-                        Hook::Inherited => self.$report.chose(|_| Expanded::INHERITED),
-                    },)*
+                    $($lint: self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
+                    $($report: self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                 }
             }
 

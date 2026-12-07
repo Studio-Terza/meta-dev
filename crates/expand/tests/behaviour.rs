@@ -1,7 +1,6 @@
 use std::process::ExitCode;
 
 use expand::edge::Edge;
-use expand::hooked::Hooked;
 use expand::machine::Keyed;
 use expand::patch::Patch;
 use expand::port::{Protocol, Real, Request};
@@ -28,7 +27,6 @@ struct Derived {
     patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
-    hooked: Vec<String>,
 }
 
 #[test]
@@ -70,7 +68,6 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
-        .chain(derived.hooked.iter().map(|item| expanded("hooked", item, Hooked::derived)))
         .collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/derived.txt").checked(&shown)
 }

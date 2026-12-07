@@ -15,7 +15,6 @@ impl HandMeasures {
     const HOME: &'static str = "pipeline";
 }
 
-#[derive::hooked]
 impl Hooks for HandMeasures {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let measured = item.implemented().and_then(|path| path.names().next_back());

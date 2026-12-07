@@ -88,7 +88,6 @@ impl DerivedTables {
     }
 }
 
-#[derive::hooked]
 impl Hooks for DerivedTables {
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {

@@ -225,7 +225,6 @@ impl Shown<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for ModuleCycles<'_> {
     fn module(&mut self, module: Module<'_>) -> Descent {
         let inline = module.items().map(|_| {

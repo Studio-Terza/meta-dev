@@ -41,7 +41,6 @@ impl PortModel<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PortModel<'_> {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let firsts: Vec<String> = item

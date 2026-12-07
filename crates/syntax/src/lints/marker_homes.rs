@@ -41,7 +41,6 @@ impl MarkerHomes<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let marker = (item.actions() == 0).then(|| item.name().text());

@@ -95,7 +95,6 @@ impl Shapes {
     }
 }
 
-#[derive::hooked]
 impl Hooks for Shapes {
     fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
         self.found.extend((tuple.width() > 0).then_some(Shape::TUPLE));
@@ -160,7 +159,6 @@ impl TypeShape {
     }
 }
 
-#[derive::hooked]
 impl Hooks for TypeShape {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);

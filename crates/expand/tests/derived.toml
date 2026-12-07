@@ -77,8 +77,3 @@ request = [
     "#[request(program = \"gh\", words(\"pr\"), retries = 2, answer = ran)] struct Unknown { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = ran)] union Merged { directory: u8 }",
 ]
-hooked = [
-    "impl Hooks for Quiet {}",
-    "impl Hooks for Paths { fn path(&mut self, _: &Path) -> Descent { Descent::Into } fn left_path(&mut self, _: &Path) {} }",
-    "impl Hooks for Bundled { const HOOKED: Hooked = Hooked::INHERITED; }",
-]

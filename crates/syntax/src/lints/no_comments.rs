@@ -21,7 +21,6 @@ impl NoComments {
     const FIX: &'static str = "delete it and say the same in the names of the code";
 }
 
-#[derive::hooked]
 impl Hooks for NoComments {
     fn file(&mut self, _: File<'_>) -> Descent {
         Descent::Over

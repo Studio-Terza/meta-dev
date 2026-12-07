@@ -20,12 +20,6 @@ pub(crate) enum Expanded {
     Nothing,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Hook {
-    Written,
-    Inherited,
-}
-
 impl Expanded {
     pub(crate) const INHERITED: Expanded = Expanded::Path;
 }
@@ -119,25 +113,7 @@ macro_rules! hooks {
         nodes $nodes:tt
         gated $gated:tt
     ) => {
-        #[derive(Clone, Copy, Debug)]
-        pub(crate) struct Hooked {
-            $(
-                pub $hook: Hook,
-                pub $left: Hook,
-            )*
-            pub macro_called: Hook,
-        }
-
-        impl Hooked {
-            pub(crate) const INHERITED: Hooked = Hooked {
-                $($hook: Hook::Inherited, $left: Hook::Inherited,)*
-                macro_called: Hook::Inherited,
-            };
-        }
-
         pub(crate) trait Hooks {
-            const HOOKED: Hooked;
-
             $(
                 fn $hook(&mut self, _: $view<'_>) -> Descent {
                     Descent::Into

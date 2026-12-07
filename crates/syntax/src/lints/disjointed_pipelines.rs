@@ -294,7 +294,6 @@ impl DisjointedPipelines<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for DisjointedPipelines<'_> {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let leaves = item.leaves().into_iter().filter_map(|leaf| {

@@ -68,7 +68,6 @@ impl HiddenLoops {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HiddenLoops {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let walk = match item.ty().bare().path().and_then(Path::single) {

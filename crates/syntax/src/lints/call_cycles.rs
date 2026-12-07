@@ -84,7 +84,6 @@ impl CallCycles<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for CallCycles<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         self.owners.push(item.ty().bare().last().map(|segment| segment.name().text()));

@@ -101,7 +101,6 @@ impl<'file> PublicApiTests<'file> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PublicApiTests<'_> {
     fn module(&mut self, module: Module<'_>) -> Descent {
         let walked = self.entered(module.attributes(), module.name().line());

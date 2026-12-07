@@ -39,7 +39,6 @@ impl QueryFacts {
     }
 }
 
-#[derive::hooked]
 impl Hooks for StoreQueries {
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let path = invocation.path();

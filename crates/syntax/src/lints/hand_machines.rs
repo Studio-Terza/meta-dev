@@ -42,7 +42,6 @@ impl HandMachines {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HandMachines {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let leaves = item.leaves();

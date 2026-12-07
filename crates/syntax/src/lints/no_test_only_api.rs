@@ -109,7 +109,6 @@ impl NoTestOnlyApi<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for NoTestOnlyApi<'_> {
     fn item(&mut self, item: Item<'_>) -> Descent {
         item.head().map_or_default(|head| self.hidden(head, None));

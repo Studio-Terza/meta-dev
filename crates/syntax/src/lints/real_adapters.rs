@@ -102,7 +102,6 @@ impl RealAdapters<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for RealAdapters<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let real = self.source.ported().and_then(|_ported| RealAdapters::marked(item));

@@ -46,7 +46,6 @@ impl HandDisplay {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HandDisplay {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);

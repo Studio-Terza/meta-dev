@@ -157,7 +157,6 @@ impl Run {
     }
 }
 
-#[derive::hooked]
 impl Hooks for ProcessStarters {
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
         self.open.push(self.modules.len());
