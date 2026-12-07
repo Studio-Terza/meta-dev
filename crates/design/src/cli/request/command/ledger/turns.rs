@@ -4,6 +4,7 @@ use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize, Wrapping};
+use pipeline::Pipeline;
 use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::Activity;
@@ -151,6 +152,22 @@ enum Row {
 }
 
 #[derive(Debug)]
+struct Accounting<'call> {
+    calls: &'call [CallSpent],
+    worktrees: &'call Worktrees,
+    specs: &'call [Spec],
+    ran: &'call BTreeMap<PullId, Count>,
+}
+
+#[derive(Debug)]
+struct Accounted {
+    turns: Vec<Turn>,
+    totals: Totals,
+    targets: Targets,
+    judged: Result<Outcome, Failure>,
+}
+
+#[derive(Clone, Debug)]
 struct Charged<'call> {
     call: &'call CallSpent,
     activity: Activity,
@@ -192,19 +209,10 @@ impl Ledger {
                 Charged { call, activity: Activity::of(tooled), located }
             })
             .collect();
-        let billed: Vec<Vec<Billed<'_>>> = charged
-            .chunk_by(|earlier, later| {
-                earlier.call.session() == later.call.session() && earlier.call.opening() == later.call.opening()
-            })
-            .map(|turn| Billed::each(turn, worktrees, specs))
-            .collect();
-        let turns: Vec<Turn> = billed.iter().filter_map(|turn| Turn::of(turn)).collect();
-        let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
-        let totals = Totals::of(calls, &turns, &every, specs);
-        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(calls.len()));
-        let targets = Targets::of(&turns, &billed, ran);
-        let closing = [Row::Totals(totals), Row::Targets(targets)];
-        Ledger { rows: turns.into_iter().map(Row::Turn).chain(closing).collect(), judged }
+        let turns = charged.chunk_by(|earlier, later| {
+            earlier.call.session() == later.call.session() && earlier.call.opening() == later.call.opening()
+        });
+        Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
     }
 
     pub fn ended(self) -> Result<Outcome, Failure> {
@@ -213,6 +221,32 @@ impl Ledger {
 
     pub fn shown(&self) -> Shown {
         Shown::said(format!("{}\n", Encoded::lines(&self.rows).read()))
+    }
+}
+
+impl<'call> Pipeline for Accounting<'call> {
+    type Unit = Vec<Charged<'call>>;
+    type Parsed = Vec<Vec<Billed<'call>>>;
+    type Measured = Accounted;
+    type Act = Ledger;
+
+    fn parsed(&self, turn: Vec<Charged<'call>>) -> Vec<Vec<Billed<'call>>> {
+        vec![Billed::each(&turn, self.worktrees, self.specs)]
+    }
+
+    fn measured(&self, billed: Vec<Vec<Billed<'call>>>) -> Accounted {
+        let turns: Vec<Turn> = billed.iter().filter_map(|turn| Turn::of(turn)).collect();
+        let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
+        let totals = Totals::of(self.calls, &turns, &every, self.specs);
+        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(self.calls.len()));
+        let targets = Targets::of(&turns, &billed, self.ran);
+        Accounted { turns, totals, targets, judged }
+    }
+
+    fn act(&self, accounted: Accounted) -> Ledger {
+        let Accounted { turns, totals, targets, judged } = accounted;
+        let closing = [Row::Totals(totals), Row::Targets(targets)];
+        Ledger { rows: turns.into_iter().map(Row::Turn).chain(closing).collect(), judged }
     }
 }
 

@@ -8,7 +8,7 @@ use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hook, Hooks, nodes};
-use crate::lint::{Fact, Lint, Reads, Reduction};
+use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables,
     DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
@@ -233,7 +233,10 @@ macro_rules! lineup {
         impl Facts {
             pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
                 let Facts { $($lint,)* .. } = self;
-                [$(Fact::findings($lint, packages),)* TargetOptouts::findings(packages)].into_iter().flatten().collect()
+                [$(Fact::findings($lint, packages),)* Fact::findings(TargetOptouts::default(), packages)]
+                    .into_iter()
+                    .flatten()
+                    .collect()
             }
         }
 
