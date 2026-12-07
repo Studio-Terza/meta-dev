@@ -6,7 +6,10 @@ use std::sync::Arc;
 
 use file_ports::{Bytes, FileFailure, Files, Kind, Location, Naming, Text};
 use invariants::Ignoring;
+use json_ports::Decode;
 use syn::Attribute;
+use toml_ports::Toml;
+use variant_ports::Enumerated;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
@@ -22,6 +25,14 @@ struct Level {
 pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
+}
+
+#[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rooted {
+    #[strum(serialize = "smells.toml")]
+    Smells,
+    #[strum(serialize = "audit.toml")]
+    Audit,
 }
 
 #[derive(Debug)]
@@ -69,7 +80,8 @@ impl Holding {
             let walked: Vec<Location> = match &found {
                 Ok(canonical) => {
                     let above = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
-                    let below = Tree::listed(files, canonical).into_iter().chain([canonical.join(Tree::SMELLS)]);
+                    let rooted = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
+                    let below = Tree::listed(files, canonical).into_iter().chain(rooted);
                     above.chain(below).collect()
                 }
                 Err(_unfound) => Vec::new(),
@@ -115,7 +127,6 @@ impl Holding {
 impl Tree {
     const CURRENT: &'static str = ".";
     pub(crate) const MANIFEST: &'static str = "Cargo.toml";
-    pub(crate) const SMELLS: &'static str = "smells.toml";
     const BUILD_OUTPUT: &'static str = "target";
     const HIDDEN: u8 = b'.';
     const SOURCE_EXTENSION: &'static str = "rs";
@@ -201,6 +212,18 @@ impl Tree {
 
     pub(crate) fn root(&self) -> &Location {
         &self.canonical
+    }
+
+    pub(crate) fn rooted<Document: Decode + Default>(
+        &self,
+        holding: &Holding,
+        rooted: Rooted,
+    ) -> Result<Document, Failure> {
+        let path = self.canonical.join(rooted.as_ref());
+        let parsed = holding.text(&path).map(|read| Toml::read(read.read()));
+        parsed
+            .unwrap_or_else(|| Ok(Document::default()))
+            .map_err(|source| Failure::Manifest { path: Location::clone(&self.shown(&path)), source })
     }
 
     pub(crate) fn shown(&self, real: &Location) -> Arc<Location> {

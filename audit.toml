@@ -1,0 +1,109 @@
+[[abstraction]]
+name = "Measure"
+home = { path = "crates/pipeline/src/measure.rs", item = "Measure" }
+covers = ["sum per-unit results into one total", "group rows by key and total each group", "count unread replies across calls"]
+over = ["token usage", "wall time", "counts", "findings", "unread tallies"]
+
+[[abstraction]]
+name = "Pipeline"
+home = { path = "crates/pipeline/src/stages.rs", item = "Pipeline" }
+covers = ["parse each unit, join the parses, judge the whole, act on the judgement"]
+over = ["lint sources", "transcript calls", "recall stops", "CI timings", "mutant kills"]
+
+[[abstraction]]
+name = "Request"
+home = { path = "crates/machine/src/asked.rs", item = "Request" }
+covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
+over = ["disk", "shell", "clock", "console", "sqlite"]
+
+[[abstraction]]
+name = "Transform"
+covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
+over = ["ci commands", "design batch commands"]
+
+[[abstraction]]
+name = "Grammar"
+home = { path = "crates/grammar/src/lib.rs", item = "Grammar" }
+covers = ["read foreign text into a typed value or refuse it"]
+over = ["program output", "transcript records", "command lines", "git and gh names", "clock spellings"]
+
+[[abstraction]]
+name = "Column"
+home = { path = "crates/store-ports/src/column/boundary.rs", item = "Column" }
+covers = ["turn a value into a stored cell", "read a stored cell back into a value"]
+over = ["newtypes", "primitives", "optional values", "spelled values"]
+
+[[proposal]]
+into = "Measure"
+covers = ["sum per-unit results into one total", "group rows by key and total each group"]
+merges = [
+    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Usage" },
+    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Sum" },
+    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "grouped" },
+    { path = "crates/design/src/cli/request/command/ledger/value.rs", item = "Worktrees" },
+    { path = "crates/ci/src/budgets.rs", item = "judged" },
+]
+
+[[proposal]]
+into = "Measure"
+covers = ["count unread replies across calls"]
+merges = [
+    { path = "crates/design/src/cli/request/command/hook/answers/boundary.rs", item = "Unread" },
+    { path = "crates/design/src/cli/request/command/recall/boundary.rs", item = "Record" },
+]
+
+[[proposal]]
+into = "Pipeline"
+covers = ["parse each unit, join the parses, judge the whole, act on the judgement"]
+merges = [
+    { path = "crates/syntax/src/lint.rs", item = "Lint" },
+    { path = "crates/syntax/src/lint.rs", item = "Fact" },
+    { path = "crates/syntax/src/lint.rs", item = "Reduction" },
+    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Ledger" },
+    { path = "crates/ci/src/kills.rs", item = "KillMatrix" },
+]
+
+[[proposal]]
+into = "Request"
+covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
+merges = [
+    { path = "crates/syntax/src/tree.rs", item = "Holding" },
+    { path = "crates/lint/src/cache.rs", item = "Cache" },
+    { path = "crates/golden-recorder/src/lib.rs", item = "Records" },
+]
+
+[[proposal]]
+into = "Transform"
+covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
+merges = [
+    { path = "crates/ci/src/budgets.rs", item = "Budgets" },
+    { path = "crates/ci/src/cone.rs", item = "Cone" },
+    { path = "crates/ci/src/mutants.rs", item = "Plan" },
+    { path = "crates/ci/src/suites.rs", item = "Suites" },
+    { path = "crates/ci/src/timed.rs", item = "Timed" },
+    { path = "crates/design/src/cli/request/command/planting.rs", item = "Plant" },
+    { path = "crates/design/src/cli/request/command/memory.rs", item = "Remember" },
+]
+
+[[proposal]]
+into = "Grammar"
+covers = ["read foreign text into a typed value or refuse it"]
+merges = [
+    { path = "crates/dispatch-ports/src/command.rs", item = "Heard" },
+    { path = "crates/transcript-ports/src/record/boundary/entry/said.rs", item = "Recognised" },
+    { path = "crates/transcript-ports/src/record/boundary/entry/classified.rs", item = "Classified" },
+    { path = "crates/timer-ports/src/wall.rs", item = "Wall" },
+    { path = "crates/gh-ports/src/names.rs", item = "Repository" },
+    { path = "crates/gh-ports/src/names.rs", item = "CommitSha" },
+    { path = "crates/git-ports/src/branch.rs", item = "Branch" },
+]
+
+[[proposal]]
+into = "Column"
+covers = ["turn a value into a stored cell", "read a stored cell back into a value"]
+merges = [
+    { path = "crates/store-ports/src/column/boundary.rs", item = "Primitive" },
+    { path = "crates/store-ports/src/column/boundary.rs", item = "Encoding" },
+    { path = "crates/store-ports/src/value/boundary.rs", item = "IntoArgument" },
+    { path = "crates/store-ports/src/value/boundary.rs", item = "FromValue" },
+]

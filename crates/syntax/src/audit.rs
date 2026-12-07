@@ -1,0 +1,80 @@
+use std::collections::BTreeSet;
+use std::ops::Not;
+
+use file_ports::Location;
+use newtype::{Deserialize, Newtype, Ours, Serialize};
+
+use crate::cited::{Behaviour, Cited, Named};
+use crate::failure::Failure;
+use crate::tree::Tree;
+
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Audit {
+    #[serde(default)]
+    abstraction: Vec<Abstraction>,
+    #[serde(default)]
+    proposal: Vec<Proposal>,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
+#[serde(deny_unknown_fields)]
+struct Abstraction {
+    name: Named,
+    home: Option<Cited>,
+    covers: Vec<Behaviour>,
+    over: Vec<Domain>,
+}
+
+#[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
+#[serde(deny_unknown_fields)]
+struct Proposal {
+    into: Named,
+    covers: Vec<Behaviour>,
+    merges: Vec<Cited>,
+}
+
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+struct Domain(String);
+
+#[derive(Debug)]
+enum Target<'audit> {
+    Covered,
+    Unnamed,
+    Uncovered(&'audit Behaviour),
+}
+
+impl Audit {
+    pub(crate) fn unplaced(self, tree: &Tree) -> Vec<Failure> {
+        let Audit { abstraction, proposal } = self;
+        let homes = abstraction.iter().filter_map(|named| named.home.as_ref());
+        let merged = proposal.iter().flat_map(|each| each.merges.iter());
+        let missing = homes.chain(merged).filter_map(|cited| {
+            let real = cited.path().real(tree);
+            let unplaced =
+                || Failure::Unplaced { path: Location::clone(&tree.shown(&real)), item: cited.item().clone() };
+            cited.item().placed(tree, &real).lines().is_empty().then(unplaced)
+        });
+        let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
+            Target::Covered => None,
+            Target::Unnamed => Some(Failure::Unnamed { into: each.into.clone() }),
+            Target::Uncovered(behaviour) => {
+                Some(Failure::Uncovered { into: each.into.clone(), behaviour: behaviour.clone() })
+            }
+        });
+        missing.chain(unnamed).collect()
+    }
+}
+
+impl Proposal {
+    fn target<'audit>(&'audit self, abstractions: &'audit [Abstraction]) -> Target<'audit> {
+        let found = abstractions.iter().find(|abstraction| abstraction.name == self.into);
+        let covered: BTreeSet<&Behaviour> = found.map_or_default(|named| named.covers.iter().collect());
+        let uncovered = self.covers.iter().find(|behaviour| covered.contains(behaviour).not());
+        match (found, uncovered) {
+            (None, _) => Target::Unnamed,
+            (Some(_named), Some(behaviour)) => Target::Uncovered(behaviour),
+            (Some(_named), None) => Target::Covered,
+        }
+    }
+}

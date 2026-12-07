@@ -1,4 +1,6 @@
+mod audit;
 mod budget;
+mod cited;
 mod expansion;
 mod failure;
 mod finding;
@@ -10,6 +12,7 @@ mod lint;
 mod lints;
 mod model;
 mod pipelines;
+mod placed;
 mod pool;
 mod reading;
 mod smells;
