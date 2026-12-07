@@ -4,7 +4,7 @@ use derive::Foreign;
 use logos::Logos;
 
 use crate::detail::Cited;
-use crate::{Grammar, Prefixed, Whole};
+use crate::{Grammar, Prefixed, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Head {
@@ -19,9 +19,11 @@ pub struct SpecLine<'text> {
 }
 
 impl<'text> Grammar<'text> for SpecLine<'text> {
-    fn read(text: &'text str) -> Option<SpecLine<'text>> {
-        let Prefixed { token: Head::Spec, rest }: Prefixed<'text, Head> = Whole::prefixed(text)?;
-        Some(SpecLine { cited: Cited::each(rest) })
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<SpecLine<'text>, Unread> {
+        let Prefixed { token: Head::Spec, rest }: Prefixed<'text, Head> = Whole::prefixed(text).ok_or(Unread)?;
+        Ok(SpecLine { cited: Cited::each(rest) })
     }
 }
 

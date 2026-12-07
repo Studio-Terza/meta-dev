@@ -2,7 +2,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
 
-use crate::{Grammar, Unlexed, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece<'text> {
@@ -81,11 +81,16 @@ impl<'text> Stem<'text> {
 }
 
 impl<'text> Grammar<'text> for TaskNotice<'text> {
-    fn read(text: &'text str) -> Option<TaskNotice<'text>> {
-        Piece::lexer(text).filter_map(|piece| piece.ignoring(Unlexed::NotThisGrammar)).find_map(|piece| match piece {
-            Piece::Task(task) => Some(TaskNotice(task)),
-            Piece::Other | Piece::Open => None,
-        })
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<TaskNotice<'text>, Unread> {
+        Piece::lexer(text)
+            .filter_map(|piece| piece.ignoring(Unlexed::NotThisGrammar))
+            .find_map(|piece| match piece {
+                Piece::Task(task) => Some(TaskNotice(task)),
+                Piece::Other | Piece::Open => None,
+            })
+            .ok_or(Unread)
     }
 }
 
@@ -97,8 +102,10 @@ impl<'text> TaskNotice<'text> {
 }
 
 impl<'text> Grammar<'text> for TaskFile<'text> {
-    fn read(stem: &'text str) -> Option<TaskFile<'text>> {
-        Stem::of(stem).map(TaskFile)
+    type Unread = Unread;
+
+    fn parsed(stem: &'text str) -> Result<TaskFile<'text>, Unread> {
+        Stem::of(stem).map(TaskFile).ok_or(Unread)
     }
 }
 

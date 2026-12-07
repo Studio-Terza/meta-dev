@@ -2,7 +2,7 @@ use derive::Foreign;
 use logos::Logos;
 
 use crate::lines::Lines;
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Key {
@@ -54,15 +54,23 @@ impl Memory {
 }
 
 impl Grammar<'_> for Memory {
-    fn read(text: &str) -> Option<Memory> {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Memory, Unread> {
         let lines: Vec<String> = Lines::from(text).into_iter().collect();
-        let (opening, rest) = lines.split_first()?;
-        let closing = rest.iter().position(|line| line == Memory::FENCE)?;
+        let (opening, rest) = lines.split_first().ok_or(Unread)?;
+        let closing = rest.iter().position(|line| line == Memory::FENCE).ok_or(Unread)?;
         let (front, below) = rest.split_at(closing);
         let fronted = (opening == Memory::FENCE)
-            .then(|| front.iter().fold(Fronted::default(), |fronted, line| fronted.heard(line)))?;
+            .then(|| front.iter().fold(Fronted::default(), |fronted, line| fronted.heard(line)))
+            .ok_or(Unread)?;
         let body = below.iter().skip(1).fold(String::new(), |kept, line| format!("{kept}{line}\n"));
-        Some(Memory { name: fronted.name?, description: fronted.description?, kind: fronted.kind?, body })
+        Ok(Memory {
+            name: fronted.name.ok_or(Unread)?,
+            description: fronted.description.ok_or(Unread)?,
+            kind: fronted.kind.ok_or(Unread)?,
+            body,
+        })
     }
 }
 
@@ -78,9 +86,11 @@ impl Fronted {
 }
 
 impl<'text> Grammar<'text> for Citations<'text> {
-    fn read(text: &'text str) -> Option<Citations<'text>> {
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<Citations<'text>, Unread> {
         let spanned = Mention::lexer(text).spanned();
-        Some(spanned.fold(Citations::default(), |cited, (mention, span)| match mention {
+        Ok(spanned.fold(Citations::default(), |cited, (mention, span)| match mention {
             Ok(Mention::Short) => cited.heard(Mention::Short, text.get(span)),
             Ok(Mention::Quoted) => {
                 let inner = span.start.saturating_add(1)..span.end.saturating_sub(1);

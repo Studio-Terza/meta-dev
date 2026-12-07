@@ -5,7 +5,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Cite<'text> {
@@ -40,12 +40,14 @@ pub struct Cited<'text> {
 }
 
 impl<'text> Grammar<'text> for Cited<'text> {
-    fn read(text: &'text str) -> Option<Cited<'text>> {
-        match Whole::exactly(text)? {
+    type Unread = Unread;
+
+    fn parsed(text: &'text str) -> Result<Cited<'text>, Unread> {
+        match Whole::exactly(text).ok_or(Unread)? {
             [Cite::Project(project), Cite::Detail(detail)] => {
-                Some(Cited { project, detail, delivery: Delivery::Complete })
+                Ok(Cited { project, detail, delivery: Delivery::Complete })
             }
-            [Cite::Project(_) | Cite::Detail(_), _] => None,
+            [Cite::Project(_) | Cite::Detail(_), _] => Err(Unread),
         }
     }
 }

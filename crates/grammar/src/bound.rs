@@ -1,7 +1,7 @@
 use derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unread, Whole};
 
 #[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bound<'text> {
@@ -37,17 +37,21 @@ impl Envelope<'_> {
 }
 
 impl<'text> Grammar<'text> for Bound<'text> {
-    fn read(line: &'text str) -> Option<Bound<'text>> {
-        Whole::exactly(line).map(|[bound]: [Bound<'text>; 1]| bound)
+    type Unread = Unread;
+
+    fn parsed(line: &'text str) -> Result<Bound<'text>, Unread> {
+        Whole::exactly(line).map(|[bound]: [Bound<'text>; 1]| bound).ok_or(Unread)
     }
 }
 
 impl<'text> Grammar<'text> for Envelope<'text> {
-    fn read(line: &'text str) -> Option<Envelope<'text>> {
-        match Whole::tokens(line)?.as_slice() {
-            [Tag::Sender(sender), Tag::Attributes] => Some(Envelope::Opens(sender)),
-            [Tag::Closing] => Some(Envelope::Closes),
-            _ => None,
+    type Unread = Unread;
+
+    fn parsed(line: &'text str) -> Result<Envelope<'text>, Unread> {
+        match Whole::tokens(line).ok_or(Unread)?.as_slice() {
+            [Tag::Sender(sender), Tag::Attributes] => Ok(Envelope::Opens(sender)),
+            [Tag::Closing] => Ok(Envelope::Closes),
+            _ => Err(Unread),
         }
     }
 }

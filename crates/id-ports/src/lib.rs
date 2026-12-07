@@ -2,8 +2,9 @@
 
 use std::num::ParseIntError;
 
-use dispatch_ports::{Heard, Printed};
+use derive::Foreign;
 use file_ports::Location;
+use grammar::Grammar;
 use grammar::lines::Lines;
 use machine::Request;
 use newtype::{Display, Newtype};
@@ -14,7 +15,7 @@ pub struct UserId {
     pub directory: Location,
 }
 
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Uid(u32);
 
 #[derive(Debug, thiserror::Error)]
@@ -25,11 +26,11 @@ pub enum Unidentified {
     Unnumbered(#[from] ParseIntError),
 }
 
-impl Heard for Uid {
-    type Unheard = Unidentified;
+impl Grammar<'_> for Uid {
+    type Unread = Unidentified;
 
-    fn heard(printed: &Printed) -> Result<Uid, Unidentified> {
-        let first = Lines::from(printed.read()).into_iter().next().ok_or(Unidentified::Empty)?;
+    fn parsed(printed: &str) -> Result<Uid, Unidentified> {
+        let first = Lines::from(printed).into_iter().next().ok_or(Unidentified::Empty)?;
         Ok(Uid::new(first.parse()?))
     }
 }
