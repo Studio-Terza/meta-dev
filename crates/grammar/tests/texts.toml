@@ -342,3 +342,40 @@ remotes = [
     "https://github.com/Studio-Terza\n",
     "",
 ]
+# Memory files: frontmatter fenced by --- lines, then the memory's text.
+memories = [
+    "---\nname: raw-urls\ndescription: Write raw URLs\nmetadata:\n  node_type: memory\n  type: feedback\n---\n\nOwner: \"never hyperlink\".\n",
+    "---\nname: kit\ndescription: Camera\nmetadata:\n  type: reference\n---\nbody",
+    "---\nname: no-type\ndescription: d\n---\nbody\n",
+    "---\nname: open\ndescription: d\n  type: feedback\n",
+    "name: unfenced\ndescription: d\n  type: feedback\n---\n",
+    "",
+]
+# Memory texts, read for the short uuids and quoted passages they cite.
+citations = [
+    "Owner 2026-11-16 (5cac85ba): \"never hyperlink, always write the raw url\".",
+    "Session 800f3fae-9070-4428 and deadbeef12 and abcdef0 and \"open quote\nnext line\"",
+    "\"a\" \"\" 0123abcd",
+    "",
+]
+# Message instants, read for the day they fall on.
+stamps = [
+    "2026-12-07T08:27:00Z",
+    "2026-12-07T08:27:00.123Z",
+    "2026-12-07T08:27:00+09:00",
+    "2026-12-07",
+    "2026-13-07T08:27:00Z",
+    "2026-12-07 08:27",
+    "2026-12-07T08:27:00Zjunk",
+    "",
+]
+# Message uuids, read for the eight hex digits a reader looks one up by.
+shorts = [
+    "5cac85ba-9070-4428-8bf1-c7b62215cee6",
+    "5cac85ba",
+    "5CAC85BA-9070",
+    "5cac85b",
+    "5cac85ba9070",
+    "o1",
+    "",
+]

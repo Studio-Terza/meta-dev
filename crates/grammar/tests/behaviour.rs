@@ -8,12 +8,14 @@ use grammar::bound::{Bound, Envelope};
 use grammar::detail::Cited;
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
+use grammar::memory::{Citations, Memory};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
 use grammar::shell::{Plain, Reach};
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
+use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
 use serde::Deserialize;
 use test_failure::Failed;
@@ -35,6 +37,10 @@ struct Texts {
     trailers: Vec<String>,
     slugs: Vec<String>,
     remotes: Vec<String>,
+    memories: Vec<String>,
+    citations: Vec<String>,
+    stamps: Vec<String>,
+    shorts: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -95,6 +101,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
                 format!("{:?}", Remote::read(text).map(|remote| (remote.slug().owner, remote.slug().name)))
             }),
         )
+        .chain(Lexed("memory", &texts.memories).shown(|text| format!("{:?}", Memory::read(text))))
+        .chain(Lexed("citations", &texts.citations).shown(|text| format!("{:?}", Citations::read(text))))
+        .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))
+        .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

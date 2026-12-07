@@ -16,4 +16,5 @@ pub enum Outcome {
     Versioned,
     Recalled,
     Planted,
+    Remembered,
 }

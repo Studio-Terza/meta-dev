@@ -549,3 +549,28 @@ remote "Studio-Terza/basho": None
 remote "https://github.com/Studio-Terza/basho.git/extra": None
 remote "https://github.com/Studio-Terza\n": None
 remote "": None
+memory "---\nname: raw-urls\ndescription: Write raw URLs\nmetadata:\n  node_type: memory\n  type: feedback\n---\n\nOwner: \"never hyperlink\".\n": Some(Memory { name: "raw-urls", description: "Write raw URLs", kind: "feedback", body: "\nOwner: \"never hyperlink\".\n" })
+memory "---\nname: kit\ndescription: Camera\nmetadata:\n  type: reference\n---\nbody": Some(Memory { name: "kit", description: "Camera", kind: "reference", body: "body\n" })
+memory "---\nname: no-type\ndescription: d\n---\nbody\n": None
+memory "---\nname: open\ndescription: d\n  type: feedback\n": None
+memory "name: unfenced\ndescription: d\n  type: feedback\n---\n": None
+memory "": None
+citations "Owner 2026-11-16 (5cac85ba): \"never hyperlink, always write the raw url\".": Some(Citations { shorts: ["5cac85ba"], quoted: ["never hyperlink, always write the raw url"] })
+citations "Session 800f3fae-9070-4428 and deadbeef12 and abcdef0 and \"open quote\nnext line\"": Some(Citations { shorts: ["800f3fae"], quoted: [] })
+citations "\"a\" \"\" 0123abcd": Some(Citations { shorts: ["0123abcd"], quoted: ["a"] })
+citations "": Some(Citations { shorts: [], quoted: [] })
+stamp "2026-12-07T08:27:00Z": Some("2026-12-07")
+stamp "2026-12-07T08:27:00.123Z": Some("2026-12-07")
+stamp "2026-12-07T08:27:00+09:00": Some("2026-12-07")
+stamp "2026-12-07": Some("2026-12-07")
+stamp "2026-13-07T08:27:00Z": None
+stamp "2026-12-07 08:27": None
+stamp "2026-12-07T08:27:00Zjunk": None
+stamp "": None
+short "5cac85ba-9070-4428-8bf1-c7b62215cee6": Some("5cac85ba")
+short "5cac85ba": Some("5cac85ba")
+short "5CAC85BA-9070": None
+short "5cac85b": None
+short "5cac85ba9070": None
+short "o1": None
+short "": None

@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::{LastSaid, OwnerHistory, Quote, Said};
+pub use boundary::{Citation, Cited, LastSaid, OwnerHistory, Quote, Said};

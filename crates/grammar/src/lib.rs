@@ -7,6 +7,7 @@ pub mod detail;
 pub mod git;
 pub mod github;
 pub mod lines;
+pub mod memory;
 pub mod mutant;
 pub mod notice;
 pub mod opening;
@@ -17,6 +18,7 @@ pub mod served;
 pub mod shell;
 pub mod span;
 pub mod spec_line;
+pub mod stamp;
 pub mod test_log;
 mod unlexed;
 
