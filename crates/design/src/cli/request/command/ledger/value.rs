@@ -7,6 +7,7 @@ use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use newtype::{Ours, Wrapping};
+use pipeline::Measure;
 use transcript_ports::{Instant, Trigger};
 
 use crate::cli::Count;
@@ -76,14 +77,13 @@ pub struct Worktrees {
 impl Worktrees {
     pub fn of(branchings: &[Branching], pulls: &[PullRow], details: &[PullDetail]) -> Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
-        let cited = details.iter().fold(BTreeMap::new(), |mut cited: BTreeMap<PullId, Vec<Detail>>, row| {
+        let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
             let number = u32::try_from(row.detail().into_inner()).ignoring(Ignored::Unclassed);
             let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
             let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
-            cited.entry(row.pull()).or_default().extend(detail);
-            cited
-        });
+            BTreeMap::from([(row.pull(), detail.into_iter().collect())])
+        }));
         let pulled = pulls.iter().map(|row| {
             let named = cited.get(&row.number()).cloned().unwrap_or_default();
             (row.branch().clone(), Pull { number: row.number(), state: row.state(), details: named })
@@ -92,18 +92,11 @@ impl Worktrees {
     }
 
     pub fn ran(&self, runs: &[Workflowed]) -> BTreeMap<PullId, Count> {
-        runs.iter()
-            .filter(|run| run.workflow() == Workflow::Ci)
-            .filter_map(|run| {
-                let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
-                let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
-                Some((pull.number, attempts))
-            })
-            .fold(BTreeMap::new(), |mut ran, (pull, attempts)| {
-                let counted: &mut Count = ran.entry(pull).or_insert(Count::new(0));
-                *counted = Count::new(counted.into_inner().saturating_add(attempts));
-                ran
-            })
+        BTreeMap::total(runs.iter().filter(|run| run.workflow() == Workflow::Ci).filter_map(|run| {
+            let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
+            let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
+            Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
+        }))
     }
 
     pub fn projects(&self) -> Vec<Given> {

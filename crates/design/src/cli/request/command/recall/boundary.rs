@@ -2,6 +2,7 @@ use console_ports::Shown;
 use design_messages::Said;
 use digest_ports::{Digested, Hex};
 use newtype::{Ours, Wrapping};
+use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
@@ -43,7 +44,7 @@ impl Scored {
             kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
             injected: Count::new(kept.len()),
             bearing,
-            unread: unread.plus(judging),
+            unread: unread.joined(judging),
         }
     }
 }
@@ -64,7 +65,7 @@ impl Record {
     }
 
     pub fn of(scored: &[Scored]) -> Record {
-        let sum = |part: fn(&Scored) -> Count| Count::new(scored.iter().map(|each| part(each).into_inner()).sum());
+        let sum = |part: fn(&Scored) -> Count| Count::total(scored.iter().map(part));
         Record {
             search: Record::digest(),
             cases: Count::new(scored.len()),
@@ -72,7 +73,7 @@ impl Record {
             bearing: sum(|each| each.bearing),
             gold: sum(|each| each.gold),
             kept: sum(|each| each.kept),
-            unread: scored.iter().fold(Unread::none(), |unread, each| unread.plus(each.unread)),
+            unread: Unread::total(scored.iter().map(|each| each.unread)),
         }
     }
 
@@ -87,7 +88,7 @@ impl Record {
     }
 
     pub fn judged(&self) -> Verdict {
-        let unread = self.unread.total();
+        let unread = self.unread.summed();
         match (self.search == Record::digest(), unread.into_inner() == 0) {
             (false, _read) => Verdict::Stale(self.search.clone()),
             (true, false) => Verdict::Unread(unread),

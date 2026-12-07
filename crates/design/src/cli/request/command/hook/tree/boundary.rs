@@ -304,7 +304,7 @@ impl Picks {
 impl Planted {
     pub fn of(tree: Tree, heard: Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
         let grown = heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.clone().grown(reply, messages));
-        let unread = Unread::none().counted(heard, grown.as_ref());
+        let unread = Unread::heard(heard, grown.as_ref());
         Planted { tree: grown.unwrap_or(tree), unread }
     }
 

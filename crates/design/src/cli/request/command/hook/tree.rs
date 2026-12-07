@@ -7,6 +7,7 @@ use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, Write, Written, steps};
+use pipeline::Measure;
 use transcript_ports::Body;
 
 use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Shelf, Unread};
@@ -118,8 +119,8 @@ impl Grove {
             .as_ref()
             .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
             .and_then(|heard| tree.clone().grown(heard, fresh));
-        let searching = Unread::none().counted(searched, picked.as_ref());
-        let unread = attached.map_or(searching, |reply| searching.counted(reply, grown.as_ref()));
+        let searching = Unread::heard(searched, picked.as_ref());
+        let unread = attached.map_or(searching, |reply| searching.joined(Unread::heard(reply, grown.as_ref())));
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
         let reading = asked.reading(&Tree::among(said, fresh), scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
@@ -149,7 +150,7 @@ impl Grove {
         let replies: Vec<Option<Reply>> =
             fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
         let read = reading.quoted(&replies);
-        let counted = unread.plus(Unread::of(fanned, &read));
+        let counted = unread.joined(Unread::of(fanned, &read));
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
         then.take(Answers::found(quoted, counted).shelved(shelves))
     }

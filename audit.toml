@@ -34,25 +34,6 @@ covers = ["turn a value into a stored cell", "read a stored cell back into a val
 over = ["newtypes", "primitives", "optional values", "spelled values"]
 
 [[proposal]]
-into = "Measure"
-covers = ["sum per-unit results into one total", "group rows by key and total each group"]
-merges = [
-    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Usage" },
-    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "Sum" },
-    { path = "crates/design/src/cli/request/command/ledger/turns.rs", item = "grouped" },
-    { path = "crates/design/src/cli/request/command/ledger/value.rs", item = "Worktrees" },
-    { path = "crates/ci/src/budgets.rs", item = "judged" },
-]
-
-[[proposal]]
-into = "Measure"
-covers = ["count unread replies across calls"]
-merges = [
-    { path = "crates/design/src/cli/request/command/hook/answers/boundary.rs", item = "Unread" },
-    { path = "crates/design/src/cli/request/command/recall/boundary.rs", item = "Record" },
-]
-
-[[proposal]]
 into = "Request"
 covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
 merges = [
