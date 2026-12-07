@@ -4173,6 +4173,7 @@ $ memory <
 filed ci.md: o1
 filed urls.md: 5cac85ba
 kept vague.md: cites no owner message
+filed links.md: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
@@ -4183,6 +4184,7 @@ read .claude/projects/-h-work/memory/urls.md
 read .claude/projects/-h-work/memory/kit.md
 read .claude/projects/-h-work/memory/vague.md
 read .claude/projects/-h-work/memory/loose.md
+read .claude/projects/-h-work/memory/links.md
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
@@ -4530,10 +4532,11 @@ $ recall --check <
 Err("the recall record measured search 00, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only; median pick 0 ms
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
 ## consolidate passes over each dirty node with its parent and siblings, applies the merges, splits, moves, links, supersessions and done marks Sonnet proposes to the tree read fresh, rejects each that names an unknown node, makes a cycle or empties a node, places a move across high nodes with one whole-tree pass, writes the tree and goes round until no node is dirty; with no tree planted it fails, and a held lock refuses it
