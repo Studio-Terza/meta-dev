@@ -173,6 +173,11 @@ impl Spec {
         self.details.iter().find(|entry| ours && entry.id == detail.number())
     }
 
+    pub fn merged(&self) -> Vec<Heading> {
+        let done = self.details.iter().filter(|entry| entry.status == Status::Done);
+        done.map(|entry| Heading::new(format!("{}#D{} {}", self.project, entry.id.into_inner(), entry.title))).collect()
+    }
+
     fn finished(&self, id: DetailNumber) -> Option<&Entry> {
         self.details.iter().find(|entry| entry.id == id && entry.status != Status::Open)
     }

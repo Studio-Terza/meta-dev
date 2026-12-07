@@ -40,6 +40,7 @@ invariants::ignored! {
         Undated => "a --day that is not YYYY-MM-DD is a usage failure, so the ledger prints nothing",
         Unclassed => "a tool, program or verb the ledger does not name falls to its default activity: an unnamed tool coordinates, an unnamed program reads",
         Unnested => "a session that spawned no subagent has no subagents folder, so the ledger reads none for it",
-        Unsized => "a token or turn count past the machine's integer range reads as zero in the ledger's targets, a signal and not a gate",
+        Unconsolidated => "a consolidator that cannot be started leaves the ruling tree dirty, and the next reconcile starts it again",
+        Unsized =>"a token or turn count past the machine's integer range reads as zero in the ledger's targets, a signal and not a gate",
     }
 }

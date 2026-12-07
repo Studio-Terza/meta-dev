@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use dispatch_ports::{Heard, Printed};
+use dispatch_ports::{Heard, Printed, Started};
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
 use grammar::lines::Lines;
@@ -15,6 +15,12 @@ pub struct HookInstall {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "design", words("version"), timeout = 10, answer = heard(Versioned))]
 pub struct InstalledHead {
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = "design", words("--workspace", ".", "consolidate"), detached, answer = heard(Started))]
+pub struct Consolidation {
     pub directory: Location,
 }
 

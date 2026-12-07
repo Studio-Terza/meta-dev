@@ -1,3 +1,5 @@
+pub mod consolidation;
+
 use std::collections::BTreeSet;
 use std::ops::Not;
 
@@ -12,7 +14,7 @@ use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
 
-use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
+use super::super::answers::{Heading, Moment, Overruling, Replied, Shelf, Unread};
 use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
@@ -36,6 +38,29 @@ pub enum Level {
     Impl,
 }
 
+#[derive(
+    Ours,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::AsRefStr,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Standing {
+    #[default]
+    #[strum(serialize = "")]
+    Live,
+    #[strum(serialize = " (done)")]
+    Done,
+}
+
 #[derive(Ours, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
     id: NodeId,
@@ -43,18 +68,33 @@ pub struct Node {
     under: Option<NodeId>,
     label: Label,
     quotes: Vec<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    settled: Option<Count>,
+    #[serde(default)]
+    standing: Standing,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    governs: Vec<NodeId>,
 }
 
 #[derive(Ours, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tree {
     through: Option<Instant>,
     nodes: Vec<Node>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    overruled: Vec<Overruling>,
 }
 
 #[derive(Debug)]
 pub struct Picks {
     pub said: Vec<Said>,
     pub shelves: Vec<Shelf>,
+    pub overruled: Vec<Overruling>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Placing {
+    level: Level,
+    under: Option<NodeId>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -75,7 +115,7 @@ struct Outlined {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Number(usize);
+pub struct Number(usize);
 
 #[derive(Ours, Debug, serde::Serialize)]
 struct Entry {
@@ -151,6 +191,33 @@ enum Task {
                      list of node ids, such as [12, 3]. Reply [] if none bear on it."
     )]
     Searching,
+    #[strum(
+        serialize = "Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children \
+                     (the top-level nodes when there is no parent), each with its id, level, parent, label, standing \
+                     and the owner's messages filed in it, numbered n; then every ideal and every high node by id and \
+                     label, and the spec details whose work has merged.\nConsolidate this part so each node holds one \
+                     ruling at the depth its complexity needs. Propose only the operations the part needs:\n- \
+                     {\"op\": \"merge\", \"into\": id, \"from\": [ids]}: nodes stating one ruling become one; the \
+                     merged nodes' messages and children move into it.\n- {\"op\": \"split\", \"node\": id, \"into\": \
+                     [{\"label\": a few words, \"quotes\": [n]}]}: a node holding several rulings gets a child per \
+                     ruling, taking the messages that state it; the node keeps at least one message.\n- {\"op\": \
+                     \"move\", \"node\": id, \"under\": id or null}: a node filed under the wrong parent moves, under \
+                     any node here or any high node.\n- {\"op\": \"link\", \"ideal\": id, \"governs\": [ids]}: an \
+                     ideal governs these plans and features.\n- {\"op\": \"supersede\", \"older\": n, \"newer\": n}: a \
+                     later message overrides an earlier one.\n- {\"op\": \"done\", \"node\": id}: the node's work is a \
+                     merged spec detail.\nReply with JSON only, no prose and no code fence: a list of operations. \
+                     Reply [] if the part needs none."
+    )]
+    Consolidating,
+    #[strum(
+        serialize = "Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and \
+                     label, and moves proposed between its high-level nodes.\nPlace each proposed node where it \
+                     belongs in the whole tree: move it, or merge it into a node stating the same ruling.\nReply with \
+                     JSON only, no prose and no code fence: a list of operations, each {\"op\": \"move\", \"node\": \
+                     id, \"under\": id or null} or {\"op\": \"merge\", \"into\": id, \"from\": [ids]}. Reply [] to \
+                     leave them where they are."
+    )]
+    Placing,
 }
 
 impl Task {
@@ -217,16 +284,27 @@ impl Tree {
 
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed = Replied::new(reply).listed::<NodeId>()?;
-        let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
-        let mut distinct: Vec<&Node> = reached.iter().fold(Vec::<&Node>::new(), |kept, node| {
+        let reached = listed.iter().flat_map(|id| self.subtree(*id));
+        let lineage: BTreeSet<NodeId> = listed.iter().flat_map(|id| self.lineage(*id)).collect();
+        let governing = self.nodes.iter().filter(|node| node.governs.iter().any(|ruled| lineage.contains(ruled)));
+        let mut distinct: Vec<&Node> = reached.chain(governing).fold(Vec::<&Node>::new(), |kept, node| {
             let known = kept.iter().any(|each| each.id == node.id);
-            let fresh = known.not().then_some(*node);
+            let fresh = known.not().then_some(node);
             kept.into_iter().chain(fresh).collect()
         });
-        distinct.sort_by_key(|node| node.level);
-        let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
+        distinct.sort_by_key(|node| (node.standing, node.level));
+        let shown: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
+        let overruled: Vec<Overruling> =
+            self.overruled.iter().filter(|overruling| shown.contains(&overruling.older)).cloned().collect();
+        let newer = overruled.iter().map(|overruling| &overruling.newer);
+        let filed: BTreeSet<&Uuid> = shown.iter().copied().chain(newer).collect();
         let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
-        Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
+        Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect(), overruled })
+    }
+
+    fn lineage(&self, id: NodeId) -> Vec<NodeId> {
+        let up = |at: &NodeId| self.node(*at).and_then(|node| node.under);
+        std::iter::successors(Some(id), up).take(self.nodes.len()).collect()
     }
 
     pub fn census(&self) -> Census {
@@ -288,7 +366,7 @@ impl Tree {
             self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()
         } else {
             let under = grown.under.filter(|parent| self.node(*parent).is_some());
-            let node = Node { id: grown.id, level: grown.level, under, label: grown.label, quotes };
+            let node = Node::fresh(grown.id, Placing { level: grown.level, under }, grown.label, quotes);
             self.nodes.into_iter().chain([node]).collect()
         };
         Tree { nodes, ..self }
@@ -297,7 +375,7 @@ impl Tree {
 
 impl Picks {
     pub fn none() -> Picks {
-        Picks { said: Vec::new(), shelves: Vec::new() }
+        Picks { said: Vec::new(), shelves: Vec::new(), overruled: Vec::new() }
     }
 }
 
@@ -325,8 +403,14 @@ impl Node {
         self
     }
 
+    fn fresh(id: NodeId, placing: Placing, label: Label, quotes: Vec<Uuid>) -> Node {
+        let Placing { level, under } = placing;
+        Node { id, level, under, label, quotes, settled: None, standing: Standing::Live, governs: Vec::new() }
+    }
+
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label.inner()));
+        let heading =
+            Heading::new(format!("{}: {}{}", self.level.as_ref(), self.label.inner(), self.standing.as_ref()));
         Shelf::new(heading, self.quotes.clone())
     }
 

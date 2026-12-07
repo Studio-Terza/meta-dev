@@ -328,7 +328,19 @@ impl<R: Request> Request for Fanned<R> {
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
-        let each = answered.spawned().iter().map(|ran| Answered::Ran(answered.took(), vec![ran.clone()]));
+        let each: Vec<Answered> = match answered {
+            Answered::All(leaves) => leaves.clone(),
+            Answered::Ran(..)
+            | Answered::Waited(_)
+            | Answered::Filed(_)
+            | Answered::Tailed(_)
+            | Answered::Kind(_)
+            | Answered::Listed(_)
+            | Answered::Rows(_)
+            | Answered::Committed(_) => {
+                answered.spawned().iter().map(|ran| Answered::Ran(answered.took(), vec![ran.clone()])).collect()
+            }
+        };
         self.0.iter().zip(each).map(|(request, single)| request.heard(&single, now)).collect()
     }
 }

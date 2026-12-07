@@ -3,8 +3,9 @@ use std::collections::BTreeSet;
 use design_messages::Said;
 use file_ports::Text;
 use invariants::Ignoring;
-use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, Uuid};
+use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, SessionId, Uuid};
 
+use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug)]
@@ -20,20 +21,62 @@ pub struct Log {
     stops: Vec<Stop>,
 }
 
-impl Log {
-    const INJECTED: &'static str = "Earlier owner words bearing on this:\n";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slice {
+    Tune,
+    Fresh,
+}
+
+#[derive(Clone, Debug)]
+pub struct Window {
+    pub after: Instant,
+    pub until: Option<Instant>,
+}
+
+impl Slice {
+    const LEAD: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6";
+    const WORK: &'static str = "c6e51eee-a5a7-4fb8-ac0c-2e6799c6d6a6";
+    const TUNED: &'static str = "2026-11-28T08:27:00Z";
+    const FRESH: &'static str = "2026-12-05T21:30:00Z";
+    const SHUT: &'static str = "2026-12-07T18:00:00Z";
     const EVERY: usize = 20;
     const OFFSET: usize = 1;
+
+    pub fn sessions(self) -> Result<Vec<SessionId>, Failure> {
+        let named = match self {
+            Slice::Tune => vec![Slice::LEAD],
+            Slice::Fresh => vec![Slice::LEAD, Slice::WORK],
+        };
+        named.into_iter().map(|session| SessionId::try_new(session.to_owned()).map_err(|_bad| Failure::Usage)).collect()
+    }
+
+    pub fn window(self) -> Result<Window, Failure> {
+        let at = |text: &str| Instant::try_new(text.to_owned()).map_err(|_bad| Failure::Usage);
+        match self {
+            Slice::Tune => Ok(Window { after: at(Slice::TUNED)?, until: None }),
+            Slice::Fresh => Ok(Window { after: at(Slice::FRESH)?, until: Some(at(Slice::SHUT)?) }),
+        }
+    }
+
+    pub fn held_out(self, logs: Vec<Log>, window: &Window) -> Vec<Stop> {
+        let mut stops: Vec<Stop> = logs.into_iter().flat_map(|log| log.stops).collect();
+        stops.sort_by(|left, right| left.at.cmp(&right.at));
+        let inside = |stop: &Stop| stop.at > window.after && window.until.as_ref().is_none_or(|until| stop.at < *until);
+        let placed = stops.into_iter().filter(inside).enumerate();
+        let chosen = placed.filter(|(index, _stop)| match self {
+            Slice::Tune => index.checked_rem(Slice::EVERY) == Some(Slice::OFFSET),
+            Slice::Fresh => true,
+        });
+        chosen.map(|(_index, stop)| stop).collect()
+    }
+}
+
+impl Log {
+    const INJECTED: &'static str = "Earlier owner words bearing on this";
 
     pub fn read(log: &Text) -> Log {
         let read = Read::complete(log.read().as_bytes(), Cursor::default()).ignoring(Ignored::Unlogged);
         read.into_iter().flatten().fold(Log::default(), Log::heard)
-    }
-
-    pub fn held_out(self, after: &Instant) -> Vec<Stop> {
-        let placed = self.stops.into_iter().filter(|stop| stop.at > *after);
-        let chosen = placed.enumerate().filter(|(index, _stop)| index.checked_rem(Log::EVERY) == Some(Log::OFFSET));
-        chosen.map(|(_index, stop)| stop).collect()
     }
 
     fn heard(self, line: Line) -> Log {

@@ -1,4 +1,5 @@
 use console_ports::Shown;
+use design_ports::Consolidation;
 use dispatch_ports::{Pid, Ran};
 use gh_ports::{CommitSha, PullNumber, RunId};
 use machine::Edge;
@@ -40,6 +41,7 @@ pub struct Ledger {
 pub struct Site {
     pub scratch: Place,
     pub workspace: Place,
+    pub tree: Place,
     pub work: Option<Work>,
 }
 
@@ -63,6 +65,7 @@ pub struct Reconciles<K> {
     pub heads: Heads,
     pub unmade: Option<Unmade>,
     pub missed: Vec<Misses>,
+    pub consolidation: Option<Consolidation>,
     pub then: K,
 }
 

@@ -17,4 +17,5 @@ pub enum Outcome {
     Recalled,
     Planted,
     Remembered,
+    Consolidated,
 }

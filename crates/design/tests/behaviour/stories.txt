@@ -32,15 +32,15 @@ commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES
 
 ## words the cli does not know are refused with the usage, and the hooks install into new workspace settings
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --wet < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -161,7 +161,7 @@ $ reconcile --dry-run <
 Err("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\n"
 read work/.meta/local.toml
 
-## a wet reconcile carries out its plan through gh, a mutants dispatch, a run cancel, a branch update and a merge pinned to the judged head, and fails when gh refuses any of them
+## a wet reconcile carries out its plan through gh, a mutants dispatch, a run cancel, a branch update and a merge pinned to the judged head, and fails when gh refuses any of them; it starts the consolidator detached while a ruling tree node holds messages filed since it was last consolidated
 $ reconcile < 
 {"cancel":{"run":20,"carried":"done"}}
 {"update":{"pull":2,"carried":"done"}}
@@ -174,6 +174,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
@@ -193,6 +194,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
@@ -213,6 +215,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -221,6 +224,26 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
++0 design --workspace . consolidate in work
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
++60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ reconcile < 
 {"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
 {"unmade":{"step":"hooks","said":null}}
@@ -231,6 +254,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -247,6 +271,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 git worktree remove . in work/wt-seven
 +60 git worktree remove . in work/wt-eight
 +60 git branch -D graph/seven in work/main
@@ -259,6 +284,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh run cancel 20 --repo Studio-Terza/meta-dev in work/main
@@ -275,6 +301,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 git status --short in work/wt-one
@@ -290,6 +317,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +30 kill -TERM -- 4141 in work
 +0 claude -p {"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 $ reconcile < 
@@ -302,6 +330,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -312,6 +341,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 $ reconcile < 
@@ -325,6 +355,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +30 kill -TERM -- 4141 in work
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
@@ -336,6 +367,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ reconcile < 
 {"restart":{"replaced":[],"carried":"refused"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
@@ -347,6 +379,7 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +0 claude -p {"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 
 ## a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked
@@ -361,6 +394,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
@@ -412,6 +446,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
 lock placed/queue.toml
@@ -446,17 +481,17 @@ $ wait --until 2020-01-01T00:00:00Z <
 {"waited":0}
 Ok(Waited) ExitCode(unix_exit_status(0)) ""
 $ wait --for 1d < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --until tomorrow < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --for < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ wait --since 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest --for 1h < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ingest stop < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 
 ## a continuing stop passes at once
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true}
@@ -923,7 +958,44 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
 
 file work/.meta/rulings.json:
-{"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
+{"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"standing":"live"},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"],"standing":"live"}]}
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nideal: CI before merging\n  o1 2026-01-01 Merge only when CI is green.\nfeature: merge gate\n  o4 2026-01-04 Gate merges on ci and mutants both.\n  o3 2026-01-03 Gate merges on mutants. (superseded by o4)\nfeature: old gate (done)\n  o5 2026-01-05 The old gate polled every minute.\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 387
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+read work/.meta/rulings.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"high","under":null,"label":"meta-dev merges"},{"id":3,"level":"feature","under":2,"label":"merge gate"},{"id":4,"level":"feature","under":2,"label":"old gate"}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o3","at":"2026-01-03T00:00:00Z","body":"Gate merges on mutants."},{"uuid":"o4","at":"2026-01-04T00:00:00Z","body":"Gate merges on ci and mutants both."},{"uuid":"o5","at":"2026-01-05T00:00:00Z","body":"The old gate polled every minute."}]
+
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -1672,6 +1744,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
@@ -2829,6 +2902,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -2842,6 +2916,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -2852,6 +2927,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 git worktree remove . in work/wt-open-pr
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
@@ -2862,6 +2938,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
 {"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -2872,6 +2949,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
 
@@ -2974,6 +3052,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -2990,6 +3069,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -3002,6 +3082,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -3015,6 +3096,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -3030,6 +3112,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
@@ -3258,6 +3341,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2121212121212121212121212121212121212121...main in work/main
@@ -3288,6 +3372,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 +60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2020202020202020202020202020202020202020...main in work/main
 +60 gh api repos/Studio-Terza/meta-dev/compare/2323232323232323232323232323232323232323...main in work/main
@@ -3302,6 +3387,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 
 ## a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}
@@ -3401,6 +3487,7 @@ read work/.meta/local.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 
 ## workspace settings that do not parse are left as they are and the hook install fails
 $ hook --install < 
@@ -3597,6 +3684,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
 Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -3606,6 +3694,7 @@ read placed/queue.toml
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid in work/main
 +60 git worktree list --porcelain in work/main
+read work/.meta/rulings.json
 $ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 
@@ -3727,7 +3816,7 @@ read .claude/projects/-h-work/s/subagents/agent-aquoting-1.jsonl
 
 ## the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals
 $ ledger --day 2026-13-01 < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
+Err("usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check | [--fresh] [consolidate]] | tree | memory | consolidate | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]\n"
 $ ledger --day 2026-12-03 < 
 {"turn":{"session":"h","opening":"h1","trigger":"spawned","values":[{"value":"overhead","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000}],"activities":[{"activity":"reason","calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5}}],"models":["claude-haiku-5-5"],"calls":1,"usage":{"fresh":10,"written":0,"read":0,"output":5},"wall":2000,"place":"/h/.meta/agents"}}
 {"turn":{"session":"s","opening":"o1","trigger":"owner","values":[{"value":{"feature":{"pull":1,"details":[{"detail":{"project":"ledger","detail":2},"lane":"core"},{"detail":{"project":"ledger","detail":9},"lane":"unspecced"}]}},"calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50},"wall":4000},{"value":{"own_goal":{"closed_pull":2}},"calls":2,"usage":{"fresh":2,"written":0,"read":1200,"output":930},"wall":5000}],"activities":[{"activity":"read","calls":1,"usage":{"fresh":1,"written":0,"read":1200,"output":900}},{"activity":"verify","calls":1,"usage":{"fresh":3,"written":200,"read":1000,"output":50}},{"activity":"reason","calls":1,"usage":{"fresh":1,"written":0,"read":0,"output":30}}],"models":["claude-opus-5-5"],"calls":3,"usage":{"fresh":5,"written":200,"read":2200,"output":980},"wall":9000,"place":"/h/work"}}
@@ -3883,12 +3972,13 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 1
 bearing = 1
 gold = 2
 kept = 1
+picked = 0
 
 [unread]
 unrun = 0
@@ -3912,7 +4002,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 [{"n":1,"body":"Merge only when CI is green."}]
 
 file work/.meta/agents/recall-rulings.json:
-{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}
+{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"standing":"live"}]}
 read work/.meta/agents/recall-rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
@@ -3942,7 +4032,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o5","at":"2026-11-28T08:27:00Z","body":"Said at the cutoff, so filed at the stop, not planted."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 file work/.meta/agents/recall-rulings.json:
-{"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
+{"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"standing":"live"},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"],"standing":"live"}]}
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
@@ -3952,6 +4042,129 @@ Judge each excerpt on its own: does it bear on the message, as an earlier answer
 Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
 
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
+
+
+$ recall --fresh consolidate < 
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
+cases = 2
+injected = 3
+bearing = 2
+gold = 2
+kept = 2
+picked = 3150
+
+[unread]
+unrun = 0
+malformed = 0
+errored = 0
+unsucceeded = 0
+unlisted = 0
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+read .claude/projects/-h-work/c6e51eee-a5a7-4fb8-ac0c-2e6799c6d6a6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Merge only when CI is green."}]
+
+file work/.meta/agents/recall-consolidated.json:
+{"through":"2026-12-05T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"standing":"live"}]}
+read work/.meta/agents/recall-consolidated.json
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","standing":"live","messages":[{"n":1,"body":"Merge only when CI is green."}]}],"ideals":[{"id":1,"label":"CI before merging"}],"highs":[],"done":[]}
+
+read work/.meta/agents/recall-consolidated.json
+file work/.meta/agents/recall-consolidated.json:
+{"through":"2026-12-05T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"settled":1,"standing":"live"}]}
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Lead stop in the window.
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Lead stop in the window.
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[{"uuid":"o1","at":"2026-12-05T10:00:00Z","body":"Merge only when CI is green."}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Lead stop in the window.
+
+Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
+Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
+Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
+
+{"uuid":"o1","at":"2026-12-05T10:00:00Z","excerpt":"Merge only when CI is green."}
+
+
+read work/.meta/agents/recall-consolidated.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Work stop in the window.
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
+
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Work stop in the window.
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+
+[{"uuid":"o1","at":"2026-12-05T10:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-12-06T00:30:00Z","body":"Wait for mutants."}]
+
+file work/.meta/agents/recall-consolidated.json:
+{"through":"2026-12-06T00:30:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"settled":1,"standing":"live"},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"],"standing":"live"}]}
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Work stop in the window.
+
+Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
+Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
+Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
+
+{"uuid":"o2","at":"2026-12-06T00:30:00Z","excerpt":"Wait for mutants."}
+{"uuid":"o1","at":"2026-12-05T10:00:00Z","excerpt":"Merge only when CI is green."}
 
 
 
@@ -3993,7 +4206,7 @@ Memory files:
 - [loose.md](loose.md)
 
 file work/.meta/rulings.json:
-{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"]},{"id":4,"level":"ideal","under":null,"label":"raw urls","quotes":["5cac85ba-0000-4000-8000-000000000001"]}]}
+{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"],"standing":"live"},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"standing":"live"},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"],"standing":"live"},{"id":4,"level":"ideal","under":null,"label":"raw urls","quotes":["5cac85ba-0000-4000-8000-000000000001"],"standing":"live"}]}
 $ memory < 
 kept urls.md: not filed: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
@@ -4021,7 +4234,7 @@ Memory files:
 - [urls](urls.md) — Raw URLs
 
 $ memory < 
-Err("no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree\n"
+Err("no ruling tree is planted in .meta/rulings.json, so there is nothing to file into or consolidate; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so there is nothing to file into or consolidate; run design tree\n"
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
@@ -4045,7 +4258,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 [{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"yes"}]
 
 file work/.meta/rulings.json:
-{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
+{"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"],"standing":"live"}]}
 $ tree < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -4080,12 +4293,13 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 0
 bearing = 0
 gold = 1
 kept = 0
+picked = 0
 
 [unread]
 unrun = 0
@@ -4122,12 +4336,13 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 0
 bearing = 0
 gold = 1
 kept = 0
+picked = 0
 
 [unread]
 unrun = 1
@@ -4164,12 +4379,13 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 0
 bearing = 0
 gold = 1
 kept = 0
+picked = 0
 
 [unread]
 unrun = 0
@@ -4206,12 +4422,13 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 0
 bearing = 0
 gold = 1
 kept = 0
+picked = 0
 
 [unread]
 unrun = 0
@@ -4248,12 +4465,13 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8"
+search = "55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330"
 cases = 1
 injected = 1
 bearing = 0
 gold = 1
 kept = 1
+picked = 0
 
 [unread]
 unrun = 0
@@ -4309,12 +4527,131 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to e9d2a776849b9f36c8dcc315b53fa2336c3c16f16bbcc6e97bf03178432ad5a8; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 41dfe92bb64b698e13a40e143ba489020b463c47825d0eaf526b167d6dc5b163, but the search now digests to 55efe04fd42b3d2a937562fc149655cd2c2b87ae2ac082b5a804a1565a06d330; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
+
+## consolidate passes over each dirty node with its parent and siblings, applies the merges, splits, moves, links, supersessions and done marks Sonnet proposes to the tree read fresh, rejects each that names an unknown node, makes a cycle or empties a node, places a move across high nodes with one whole-tree pass, writes the tree and goes round until no node is dirty; with no tree planted it fails, and a held lock refuses it
+$ consolidate < 
+consolidated in 1 rounds of 4 passes; rejected 3 unknown, 0 unfiling, 1 cycling, 1 emptying; 0 replies unread; 0 nodes still dirty
+Ok(Consolidated) ExitCode(unix_exit_status(0)) ""
+make work/.meta/agents
+lock work/.meta/agents/consolidating.lock
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+read work/.meta/local.toml
+list placed/specs
+read placed/specs/releases.toml
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","standing":"live","messages":[{"n":2,"body":"meta-dev merges go through the queue."}]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","standing":"live","messages":[{"n":1,"body":"Merge only when CI is green."}]},{"id":5,"level":"high","under":null,"label":"releases","standing":"live","messages":[{"n":3,"body":"Releases ship from the queue."}]}],"ideals":[{"id":2,"label":"CI before merging"}],"highs":[{"id":1,"label":"meta-dev merges"},{"id":5,"label":"releases"}],"done":["releases#D1 Queue releases"]}
+
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","standing":"live","messages":[{"n":2,"body":"meta-dev merges go through the queue."}]},{"id":3,"level":"feature","under":1,"label":"merge gate","standing":"live","messages":[{"n":1,"body":"Gate merges on mutants."},{"n":3,"body":"Actually gate merges on ci and mutants both."}]},{"id":4,"level":"feature","under":1,"label":"merge gate again","standing":"live","messages":[{"n":4,"body":"The merge gate checks the head sha."}]}],"ideals":[{"id":2,"label":"CI before merging"}],"highs":[{"id":1,"label":"meta-dev merges"},{"id":5,"label":"releases"}],"done":["releases#D1 Queue releases"]}
+
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":3,"level":"feature","under":1,"label":"merge gate","standing":"live","messages":[{"n":2,"body":"Gate merges on mutants."},{"n":3,"body":"Actually gate merges on ci and mutants both."}]},{"id":6,"level":"impl","under":3,"label":"wait for mutants","standing":"live","messages":[{"n":1,"body":"Wait for mutants on the merge head."}]}],"ideals":[{"id":2,"label":"CI before merging"}],"highs":[{"id":1,"label":"meta-dev merges"},{"id":5,"label":"releases"}],"done":["releases#D1 Queue releases"]}
+
+read work/.meta/rulings.json
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and moves proposed between its high-level nodes.
+Place each proposed node where it belongs in the whole tree: move it, or merge it into a node stating the same ruling.
+Reply with JSON only, no prose and no code fence: a list of operations, each {"op": "move", "node": id, "under": id or null} or {"op": "merge", "into": id, "from": [ids]}. Reply [] to leave them where they are.
+
+{"tree":[{"id":1,"level":"high","under":null,"label":"meta-dev merges"},{"id":2,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"feature","under":1,"label":"merge gate"},{"id":5,"level":"high","under":null,"label":"releases"},{"id":6,"level":"impl","under":3,"label":"wait for mutants"},{"id":7,"level":"impl","under":3,"label":"head sha"}],"proposed":[{"node":3,"under":5}]}
+
+file work/.meta/rulings.json:
+{"through":"2026-11-28T08:06:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"],"settled":1,"standing":"live"},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"settled":1,"standing":"live","governs":[1]},{"id":3,"level":"feature","under":5,"label":"merge gate","quotes":["o3","o5"],"settled":2,"standing":"live"},{"id":5,"level":"high","under":null,"label":"releases","quotes":["o7"],"settled":1,"standing":"done"},{"id":6,"level":"impl","under":3,"label":"wait for mutants","quotes":["o2"],"settled":1,"standing":"live"},{"id":7,"level":"impl","under":3,"label":"head sha","quotes":["o6"],"settled":1,"standing":"live"}],"overruled":[{"older":"o3","newer":"o5"}]}
+$ consolidate < 
+consolidated in 0 rounds of 1 passes; rejected 0 unknown, 0 unfiling, 0 cycling, 0 emptying; 1 replies unread; 1 nodes still dirty
+Ok(Consolidated) ExitCode(unix_exit_status(0)) ""
+make work/.meta/agents
+lock work/.meta/agents/consolidating.lock
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+read work/.meta/local.toml
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","standing":"live","messages":[{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"Wait for mutants."}]}],"ideals":[{"id":1,"label":"CI before merging"}],"highs":[],"done":[]}
+
+$ consolidate < 
+Err("cannot reach the transcripts or the design store: disk full") ExitCode(unix_exit_status(1)) "cannot reach the transcripts or the design store: disk full\n"
+make work/.meta/agents
+lock work/.meta/agents/consolidating.lock
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+read work/.meta/local.toml
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is JSON holding one part of a tree of the owner's rulings: a parent node and its children (the top-level nodes when there is no parent), each with its id, level, parent, label, standing and the owner's messages filed in it, numbered n; then every ideal and every high node by id and label, and the spec details whose work has merged.
+Consolidate this part so each node holds one ruling at the depth its complexity needs. Propose only the operations the part needs:
+- {"op": "merge", "into": id, "from": [ids]}: nodes stating one ruling become one; the merged nodes' messages and children move into it.
+- {"op": "split", "node": id, "into": [{"label": a few words, "quotes": [n]}]}: a node holding several rulings gets a child per ruling, taking the messages that state it; the node keeps at least one message.
+- {"op": "move", "node": id, "under": id or null}: a node filed under the wrong parent moves, under any node here or any high node.
+- {"op": "link", "ideal": id, "governs": [ids]}: an ideal governs these plans and features.
+- {"op": "supersede", "older": n, "newer": n}: a later message overrides an earlier one.
+- {"op": "done", "node": id}: the node's work is a merged spec detail.
+Reply with JSON only, no prose and no code fence: a list of operations. Reply [] if the part needs none.
+
+{"nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","standing":"live","messages":[{"n":1,"body":"Merge only when CI is green."}]}],"ideals":[{"id":1,"label":"CI before merging"}],"highs":[],"done":[]}
+
+read work/.meta/rulings.json
+file work/.meta/rulings.json:
+{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"],"settled":1,"standing":"live"}]}
+$ consolidate < 
+Err("no ruling tree is planted in .meta/rulings.json, so there is nothing to file into or consolidate; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so there is nothing to file into or consolidate; run design tree\n"
+make work/.meta/agents
+lock work/.meta/agents/consolidating.lock
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+read work/.meta/local.toml
+$ consolidate < 
+Err("cannot reach the transcripts or the design store: it does not exist") ExitCode(unix_exit_status(1)) "cannot reach the transcripts or the design store: it does not exist\n"
+make work/.meta/agents
+lock work/.meta/agents/consolidating.lock
+fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/rulings.json
+read work/.meta/local.toml
 

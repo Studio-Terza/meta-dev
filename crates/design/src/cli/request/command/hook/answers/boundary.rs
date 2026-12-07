@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
+use std::time::Duration;
 
-use design_messages::{Quote, Said};
+use timer_ports::Elapsed;
+
+use design_messages::{Cited, Quote, Said};
 use json_ports::{Decode, Json};
 use newtype::{Display, Newtype, Ours, Wrapping};
 use transcript_ports::{Body, Uuid};
@@ -46,6 +49,14 @@ pub struct Answers {
     quotes: Vec<Quote>,
     unread: Unread,
     shelves: Vec<Shelf>,
+    overruled: Vec<Overruling>,
+    took: Elapsed,
+}
+
+#[derive(Ours, Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Overruling {
+    pub older: Uuid,
+    pub newer: Uuid,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -196,11 +207,26 @@ impl Answers {
     }
 
     pub fn found(quotes: Vec<Quote>, unread: Unread) -> Answers {
-        Answers { quotes, unread, shelves: Vec::new() }
+        Answers { quotes, unread, shelves: Vec::new(), overruled: Vec::new(), took: Elapsed::from(Duration::ZERO) }
     }
 
     pub fn none() -> Answers {
         Answers::found(Vec::new(), Unread::none())
+    }
+
+    pub fn slowest<'heard>(heard: impl IntoIterator<Item = &'heard Result<Reply, Unanswered<Unreplied>>>) -> Elapsed {
+        let took =
+            heard.into_iter().filter_map(|reply| reply.as_ref().ignoring(Ignored::Unreplied)).map(Reply::took).max();
+        took.unwrap_or_else(|| Elapsed::from(Duration::ZERO))
+    }
+
+    #[must_use]
+    pub fn timed(self, before: Elapsed, during: Elapsed) -> Answers {
+        Answers { took: Elapsed::from(Duration::from(before).saturating_add(Duration::from(during))), ..self }
+    }
+
+    pub fn took(&self) -> Elapsed {
+        self.took
     }
 
     pub fn parts(self) -> Parts {
@@ -241,17 +267,32 @@ impl Answers {
     const UNFILED: &'static str = "unfiled";
 
     #[must_use]
-    pub fn shelved(self, shelves: Vec<Shelf>) -> Answers {
-        Answers { shelves, ..self }
+    pub fn shelved(self, shelves: Vec<Shelf>, overruled: Vec<Overruling>) -> Answers {
+        Answers { shelves, overruled, ..self }
     }
 
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
-        let home =
-            |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
+        let uuid = |quote: &Quote| AsRef::<Uuid>::as_ref(quote).clone();
+        let overrider = |quote: &Quote| {
+            self.overruled.iter().find(|overruling| overruling.older == uuid(quote)).map(|found| &found.newer)
+        };
+        let lead =
+            |quote: &Quote| overrider(quote).and_then(|newer| self.quotes.iter().find(|other| uuid(other) == *newer));
+        let shelf_of = |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(&uuid(quote)));
+        let home = |quote: &Quote| lead(quote).map_or_else(|| shelf_of(quote), shelf_of);
+        let cited = |quote: &Quote| {
+            let marked = overrider(quote).map(|newer| format!(" (superseded by {})", Cited::short(newer)));
+            format!("  {}{}\n", quote.cited(), marked.unwrap_or_default())
+        };
         let section = |at: Option<usize>, titled: &Heading| {
-            let lines = self.quotes.iter().filter(|quote| home(quote) == at);
-            let shown = lines.fold(String::new(), |shown, quote| format!("{shown}  {}\n", quote.cited()));
+            let leading = self.quotes.iter().filter(|quote| home(quote) == at && lead(quote).is_none());
+            let shown = leading.fold(String::new(), |shown, quote| {
+                let followers =
+                    self.quotes.iter().filter(|other| lead(other).is_some_and(|led| uuid(led) == uuid(quote)));
+                followers
+                    .fold(format!("{shown}{}", cited(quote)), |kept, follower| format!("{kept}{}", cited(follower)))
+            });
             shown.chars().next().map(|_first| format!("{titled}\n{shown}"))
         };
         let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));

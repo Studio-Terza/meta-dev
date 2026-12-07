@@ -4,10 +4,13 @@ mod tending;
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
+use std::ops::Not;
 
 use claude_ports::running::Matching;
-use design_ports::{InstalledHead, Unversioned, Versioned};
-use dispatch_ports::{Ran, Unanswered};
+use std::num::ParseIntError;
+
+use design_ports::{Consolidation, InstalledHead, Unversioned, Versioned};
+use dispatch_ports::{Ran, Started, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
     BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Found, MainHead, Mergeability,
@@ -24,6 +27,7 @@ use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Ru
 use super::super::Ground;
 use super::super::persistence::Persistence;
 use super::emit::{Applied, Applying, Emitted as Emission, Patched};
+use super::hook::tree::Tree;
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -82,6 +86,7 @@ where
     Removing(Removing<K>),
     Installing(Boxed<Installing<K>>),
     Restarting(Boxed<Surveying<Restarted<K>>>),
+    Consolidating(Consolidating<K>),
 }
 
 #[derive(Edge, Debug)]
@@ -202,7 +207,12 @@ impl Reconciling {
     }
 
     pub fn taken(ground: &Ground, work: Option<Work>) -> Installs {
-        Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone(), work })
+        Installs::Taken(Site {
+            scratch: ground.kept(Kept::Agents),
+            workspace: ground.workspace().clone(),
+            tree: ground.kept(Kept::Tree),
+            work,
+        })
     }
 }
 
@@ -231,11 +241,26 @@ where
             ),
         };
         let heads = Heads::default();
-        let (unmade, missed) = (None, Vec::new());
-        let reconciles =
-            Reconciles { origin, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
+        let (unmade, missed, consolidation) = (None, Vec::new(), None);
+        let reconciles = Reconciles {
+            origin,
+            queue,
+            persistence,
+            merges,
+            installs,
+            escalations,
+            heads,
+            unmade,
+            missed,
+            consolidation,
+            then,
+        };
         let pulls = OpenPulls { repository, directory };
-        Observing { pulls, main, installed, closed: landed, worktrees, reconciles }
+        let planted = match (&reconciles.installs, reconciles.persistence) {
+            (Installs::Taken(site), Persistence::File) => vec![Read(site.tree.file())],
+            (Installs::Taken(_), Persistence::DryRun) | (Installs::Withheld, _) => Vec::new(),
+        };
+        Observing { pulls, main, installed, closed: landed, worktrees, planted, reconciles }
     }
 
     fn watched(observing: Observing<K>) -> Watching<K> {
@@ -245,6 +270,15 @@ where
         };
         let (matching, transcript) = work.into_iter().unzip();
         Watching { matching, transcript, observing }
+    }
+
+    fn consolidation(&self, planted: Vec<Result<Text, Refusal>>) -> Option<Consolidation> {
+        let workspace = match &self.installs {
+            Installs::Taken(site) => Some(site.workspace.inner().clone()),
+            Installs::Withheld => None,
+        };
+        let dirty = planted.into_iter().filter_map(Tree::read).find(|tree| tree.dirty().is_empty().not());
+        dirty.and(workspace).map(|directory| Consolidation { directory })
     }
 
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
@@ -382,6 +416,8 @@ where
             Judged::Restarting(Boxed::new(Tends::begun(work, &workspace, restarting, then)))
         } else if let Some((main, site)) = install {
             Judged::Installing(Boxed::new(Installing::started(self, planned, main, site)))
+        } else if let Some(consolidating) = self.consolidation.clone() {
+            Judged::Consolidating(Consolidating { consolidating, reconciles: self, planned })
         } else {
             Judged::Done(self.ended(Ok(planned)))
         }
@@ -441,7 +477,8 @@ impl Reconciling {
         main: Vec<MainHead>,
         installed: Vec<InstalledHead>,
         closed: Vec<ClosedPulls>,
-        worktrees: Vec<WorktreeList>
+        worktrees: Vec<WorktreeList>,
+        planted: Vec<Read>
     )]
     pub fn observing<K: Edge<Result<Reconciled, Failure>>>(
         reconciles: Reconciles<K>,
@@ -450,11 +487,13 @@ impl Reconciling {
         installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
         closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
         worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
+        planted: Vec<Result<Text, Refusal>>,
     ) -> Judged<K>
     where
         K::Next: Driven,
     {
-        let seen = reconciles.seen(main, Seen { installed, closed, worktrees });
+        let consolidation = reconciles.consolidation(planted);
+        let seen = Reconciles { consolidation, ..reconciles }.seen(main, Seen { installed, closed, worktrees });
         match opened {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
@@ -577,6 +616,19 @@ impl Reconciling {
         let directory = reconciles.origin.checkout.inner().clone();
         let deletions = gone.map(|(branch, _ran)| BranchDelete { branch, directory: directory.clone() }).collect();
         Deleting { deletions, reconciles, planned, removed }
+    }
+
+    #[asks(consolidating: Consolidation)]
+    pub fn consolidating<K: Edge<Result<Reconciled, Failure>>>(
+        reconciles: Reconciles<K>,
+        planned: Carrying,
+        started: Result<Started, Unanswered<ParseIntError>>,
+    ) -> Judged<K>
+    where
+        K::Next: Driven,
+    {
+        let _begun: Option<Started> = started.ignoring(Ignored::Unconsolidated);
+        Reconciles { consolidation: None, ..reconciles }.advanced(planned)
     }
 
     #[asks(deletions: Vec<BranchDelete>)]

@@ -1,3 +1,4 @@
+mod consolidate;
 mod emit;
 mod hook;
 mod ingest;
@@ -21,6 +22,7 @@ use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
+use consolidate::Consolidate;
 use design_messages::Day;
 use hook::Hooked;
 pub use ingest::Ingest;
@@ -29,7 +31,7 @@ use invariants::Ignoring;
 use ledger::Spending;
 use memory::Remember;
 use planting::Plant;
-use recall::Recall;
+use recall::{Arm, Recall, Slice};
 
 use super::ignored::Ignored;
 use reconciling::Reconciling;
@@ -42,6 +44,7 @@ pub enum Command {
     Recall(Recall),
     Plant,
     Remember,
+    Consolidate,
     Hook(Hooked),
     Wait(Waiting),
     Reconcile(Persistence),
@@ -60,10 +63,14 @@ enum Word {
     Recall,
     #[strum(serialize = "--check")]
     Check,
+    #[strum(serialize = "--fresh")]
+    Fresh,
     #[strum(serialize = "tree")]
     Tree,
     #[strum(serialize = "memory")]
     Memory,
+    #[strum(serialize = "consolidate")]
+    Consolidate,
     #[strum(serialize = "hook")]
     Hook,
     #[strum(serialize = "wait")]
@@ -93,10 +100,22 @@ impl Command {
                 let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
                 dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
-            ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
+            ([Some(Word::Recall)], _) => {
+                Ok(Command::Recall(Recall::Measured { slice: Slice::Tune, arm: Arm::Incumbent }))
+            }
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
+            ([Some(Word::Recall), Some(Word::Consolidate)], _) => {
+                Ok(Command::Recall(Recall::Measured { slice: Slice::Tune, arm: Arm::Consolidated }))
+            }
+            ([Some(Word::Recall), Some(Word::Fresh)], _) => {
+                Ok(Command::Recall(Recall::Measured { slice: Slice::Fresh, arm: Arm::Incumbent }))
+            }
+            ([Some(Word::Recall), Some(Word::Fresh), Some(Word::Consolidate)], _) => {
+                Ok(Command::Recall(Recall::Measured { slice: Slice::Fresh, arm: Arm::Consolidated }))
+            }
             ([Some(Word::Tree)], _) => Ok(Command::Plant),
             ([Some(Word::Memory)], _) => Ok(Command::Remember),
+            ([Some(Word::Consolidate)], _) => Ok(Command::Consolidate),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
@@ -121,6 +140,7 @@ impl Command {
             | Command::Recall(_)
             | Command::Plant
             | Command::Remember
+            | Command::Consolidate
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
             | Command::Reconcile(_)
@@ -144,6 +164,7 @@ impl Command {
             },
             Command::Plant => Plant::begun(ground).driven(tape),
             Command::Remember => Remember::begun(ground).driven(tape),
+            Command::Consolidate => Consolidate::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),

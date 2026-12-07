@@ -3,11 +3,13 @@
 pub mod running;
 
 use std::fmt;
+use std::time::Duration;
 
 use dispatch_ports::{Heard, Printed, Started};
 use file_ports::Location;
 use json_ports::{Json, JsonFailure};
 use machine::Request;
+use timer_ports::Elapsed;
 use transcript_ports::SessionId;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -73,7 +75,10 @@ pub struct Resume {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Reply(String);
+pub struct Reply {
+    result: String,
+    took: Elapsed,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unreplied {
@@ -91,6 +96,8 @@ struct Envelope {
     #[serde(default)]
     is_error: Flagged,
     result: Option<String>,
+    #[serde(default)]
+    duration_ms: Option<u64>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -134,7 +141,10 @@ impl Heard for Reply {
         let envelope: Envelope = Json::read(printed.read())?;
         match (envelope.is_error, envelope.subtype, envelope.result) {
             (Flagged::Error, _subtype, _result) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success, Some(result)) => Ok(Reply(result)),
+            (Flagged::Result, Subtype::Success, Some(result)) => {
+                let took = Elapsed::from(Duration::from_millis(envelope.duration_ms.unwrap_or_default()));
+                Ok(Reply { result, took })
+            }
             (Flagged::Result, Subtype::Success, None) | (Flagged::Result, Subtype::Other, _) => {
                 Err(Unreplied::Unsucceeded)
             }
@@ -144,6 +154,13 @@ impl Heard for Reply {
 
 impl AsRef<str> for Reply {
     fn as_ref(&self) -> &str {
-        &self.0
+        &self.result
+    }
+}
+
+impl Reply {
+    #[must_use]
+    pub fn took(&self) -> Elapsed {
+        self.took
     }
 }
