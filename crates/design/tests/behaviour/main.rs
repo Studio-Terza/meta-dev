@@ -103,6 +103,7 @@ impl Home {
                 format!("tail {} last {} within {}\n", rooted(file), length.into_inner(), bound.into_inner())
             }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
+            Asked::Resolved(file) => format!("resolve {}\n", rooted(file)),
             Asked::Listed(file) => format!("list {}\n", rooted(file)),
             Asked::Made(file) => format!("make {}\n", rooted(file)),
             Asked::Locked(file) => format!("lock {}\n", rooted(file)),

@@ -10,7 +10,7 @@ mod stored;
 
 pub use asked::{
     Aged, Answered, Append, Asked, Fanned, File, List, Lock, Make, Program, Read, ReadFrom, Reason, Refusal, Request,
-    Say, Spawn, Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
+    Resolve, Say, Spawn, Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
 };
 pub use crew::{Crew, Stores, Unstored};
 pub use derive::{Edge, Keyed, Next, Patch, Request, steps};

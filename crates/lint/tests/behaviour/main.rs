@@ -56,13 +56,19 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let [denied, unreadable] = [fed_edit?, fed_garbage?];
     let linted = ["nowhere", "tests/.lint/clean"]
         .map(|root| Design::fed(&home, &manifest, &words(&["lint", root]), &Text::default()));
-    let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
+    let inside = Spot(manifest.0.join("tests/.lint/clean"));
+    let here = Design::fed(&home, &inside, &words(&["lint"]), &Text::default());
+    let codes = linted
+        .into_iter()
+        .chain([here])
+        .map(|run| Ok(run?.status.code()))
+        .collect::<Result<Vec<Option<i32>>, Failed>>()?;
     Passed::all([
         Passed::equal(
             &(denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
             &(Some(0_i32), false, Some(1_i32), true),
         ),
-        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32), Some(0_i32)]),
     ])
 }
 

@@ -18,10 +18,14 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
+dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
+machine = { path = "../machine" }
 newtype = { path = "../newtype" }
+port-core = { path = "../port-core" }
 serde.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 test-failure = { path = "../test-failure" }

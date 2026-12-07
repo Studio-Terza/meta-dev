@@ -5,6 +5,7 @@ mod expansion;
 mod failure;
 mod finding;
 mod gate;
+pub mod gathering;
 mod hooks;
 mod ignored;
 mod judged;
@@ -24,6 +25,7 @@ mod tree;
 mod walk;
 mod workspace;
 
+pub use gathering::{Gathering, Sought};
 pub use judged::{Judged, Shown, Verdict};
 pub use lints::Families;
 pub use pipelines::{Gold, Scored, Tally};

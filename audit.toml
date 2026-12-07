@@ -53,15 +53,6 @@ merges = [
 ]
 
 [[proposal]]
-into = "Request"
-covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
-merges = [
-    { path = "crates/syntax/src/tree.rs", item = "Holding" },
-    { path = "crates/lint/src/cache.rs", item = "Cache" },
-    { path = "crates/golden-recorder/src/lib.rs", item = "Records" },
-]
-
-[[proposal]]
 into = "Transform"
 covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
 merges = [

@@ -25,7 +25,9 @@ dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
+machine = { path = "../machine" }
 newtype = { path = "../newtype" }
+port-core = { path = "../port-core" }
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }

@@ -75,6 +75,9 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
                 Answered::Tailed(read.map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }))
             }
             Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
+            Asked::Resolved(file) => {
+                Answered::Resolved(self.files.canonical(file.inner()).map(File::new).map_err(Refusal::from))
+            }
             Asked::Listed(file) => {
                 let listed = self.files.entries(file.inner()).map_err(Refusal::from);
                 Answered::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
