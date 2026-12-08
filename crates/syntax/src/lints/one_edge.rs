@@ -1,13 +1,15 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
+use newtype::Wrapping;
 
 use pipeline::{Edges, Measure};
 
-use crate::finding::{Finding, Found};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation, Step};
+use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Function, Held, Impl, Macro, Receiver, Stream};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -35,10 +37,8 @@ struct Within {
     colour: Option<String>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct EdgeFacts(Edges<Shape, Method>);
-}
+#[derive(Debug, Default)]
+pub(crate) struct EdgeFacts(Edges<Shape, Method>);
 
 #[derive(Debug)]
 pub(crate) struct OneEdge<'file> {
@@ -78,7 +78,7 @@ impl Hooks for OneEdge<'_> {
             };
             EdgeFacts(Edges::edge(shape, place))
         });
-        self.edges = std::mem::take(&mut self.edges).joined(edge.unwrap_or_default());
+        self.edges = EdgeFacts(std::mem::take(&mut self.edges).0.joined(edge.unwrap_or_default().0));
         Descent::Into
     }
 
@@ -90,38 +90,108 @@ impl Hooks for OneEdge<'_> {
 impl<'file> Lint<'file> for OneEdge<'file> {
     const HEADLINE: &'static str = "one edge between two nodes: a type has at most one method of each shape";
 
-    type Fact = EdgeFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> OneEdge<'file> {
         OneEdge { source, impls: Vec::new(), edges: EdgeFacts::default() }
     }
 
-    fn fact(self, _: &'file Source) -> EdgeFacts {
-        self.edges
+    fn fact(self, _: &'file Source) -> Findings {
+        Findings::default()
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let held = self.edges.0.nodes().flat_map(|shape| {
+            let methods = self.edges.0.targets(shape).into_iter().flatten();
+            methods
+                .map(|method| Claim::new(method.item(&krate, shape), Relation::Holds, shape.item(&krate), method.line))
+        });
+        Claims::of(held)
+    }
+
+    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
+        OneEdge::judging(claimed)
     }
 }
 
-impl Fact for EdgeFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let crowded = self.0.crowded();
-        crowded
-            .nodes()
-            .filter_map(|shape| crowded.targets(shape).map(|methods| (shape, methods)))
-            .filter(|(_, methods)| {
-                methods.iter().filter_map(|method| method.colour.as_ref()).collect::<BTreeSet<_>>().len()
-                    < methods.len()
+impl Shape {
+    fn item(&self, krate: &str) -> Item {
+        let steps = [
+            Step::of(Kind::Module, &self.root.display().to_string()),
+            Step::of(Kind::Type, &self.node),
+            Step::of(Kind::Shape, self.receiver.spelled()),
+            Step::of(Kind::Shape, &self.written),
+        ];
+        Item::stepped(krate, steps.to_vec())
+    }
+}
+
+impl Method {
+    fn item(&self, krate: &str, shape: &Shape) -> Item {
+        let root = [Step::of(Kind::Module, &shape.root.display().to_string()), Step::of(Kind::Type, &shape.node)];
+        let colour = self.colour.iter().map(|colour| Step::of(Kind::Trait, colour));
+        let named = [Step::of(Kind::Term, &self.name)];
+        Item::stepped(krate, root.into_iter().chain(colour).chain(named).collect())
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Edged<'claimed> {
+    method: &'claimed Item,
+    path: Arc<Location>,
+    line: usize,
+}
+
+impl OneEdge<'_> {
+    const INHERENT: &'static str = "inherent";
+
+    fn coloured(method: &Item) -> Option<&Step> {
+        method.steps().iter().find_map(|step| step.kinded(Kind::Trait))
+    }
+
+    fn judging(claimed: &Claimed) -> Vec<Finding> {
+        let gathered = claimed.files().fold(BTreeMap::new(), |mut shaped: BTreeMap<&Item, Vec<Edged<'_>>>, filed| {
+            let path = filed.shown();
+            let holds = filed.claims.stated(Relation::Holds);
+            holds.filter(|claim| claim.object.kinded(Kind::Shape).is_some()).for_each(|claim| {
+                let edged = Edged { method: &claim.subject, path: Arc::clone(&path), line: *claim.line.inner() };
+                shaped.entry(&claim.object).or_default().push(edged);
+            });
+            shaped
+        });
+        let shaped: BTreeMap<&Item, Vec<Edged<'_>>> = gathered
+            .into_iter()
+            .map(|(shape, methods)| {
+                let mut ordered = methods;
+                ordered.sort_by_key(|edged| {
+                    let colour = OneEdge::coloured(edged.method).map(Step::shown).map(str::to_owned);
+                    (colour, edged.method.shown().to_owned(), Arc::clone(&edged.path), edged.line)
+                });
+                (shape, ordered)
+            })
+            .collect();
+        shaped
+            .iter()
+            .filter(|(_shape, methods)| methods.len() > 1)
+            .filter(|(_shape, methods)| {
+                let colours: BTreeSet<&str> =
+                    methods.iter().filter_map(|edged| OneEdge::coloured(edged.method)).map(Step::shown).collect();
+                colours.len() < methods.len()
             })
             .filter_map(|(shape, methods)| {
                 let named: Vec<String> = methods
                     .iter()
-                    .map(|method| {
-                        let colour = method.colour.as_deref().unwrap_or("inherent");
-                        format!("{colour} {} at {}:{}", method.name, method.path.display(), method.line)
+                    .map(|edged| {
+                        let colour = OneEdge::coloured(edged.method).map_or(OneEdge::INHERENT, Step::shown);
+                        format!("{colour} {} at {}:{}", edged.method.shown(), edged.path.display(), edged.line)
                     })
                     .collect();
                 methods.first().map(|first| {
+                    let node = shape.steps().iter().find_map(|step| step.kinded(Kind::Type));
+                    let shown = node.map_or_else(|| shape.shown(), Step::shown);
                     let problem =
-                        format_args!("{} has {} edges of one shape: {}", shape.node, methods.len(), named.join(", "));
+                        format_args!("{shown} has {} edges of one shape: {}", methods.len(), named.join(", "));
                     Found::at(first.line, problem, OneEdge::FIX).in_file(OneEdge::HEADLINE, &first.path)
                 })
             })

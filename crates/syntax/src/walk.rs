@@ -12,11 +12,11 @@ use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint};
 use crate::lints::{
-    BareOutcomes, BoundFacts, CallCycles, ClaimFacts, DerivedTables, DerivesOnly, DisjointedPipelines, EdgeFacts,
-    ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes, ManualIteration,
-    MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, PipelineFacts,
-    PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters,
-    StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    BareOutcomes, BoundFacts, CallCycles, ClaimFacts, DerivedTables, DerivesOnly, DisjointedPipelines, ExpressionFlow,
+    ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes, ManualIteration, MarkerHomes,
+    ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, PipelineFacts, PortCells,
+    PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries,
+    TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -294,7 +294,7 @@ nodes!(walker {
         marker_homes: MarkerHomes<'file> => Findings,
         port_model: PortModel<'file> => ForeignFacts,
         port_claims: PortClaims => ClaimFacts,
-        one_edge: OneEdge<'file> => EdgeFacts,
+        one_edge: OneEdge<'file> => Findings,
         trait_bound_params: TraitBoundParams<'file> => BoundFacts,
         test_paths: TestPaths => Findings,
         test_budget: TestBudget => Budget,

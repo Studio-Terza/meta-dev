@@ -428,7 +428,8 @@ pub(crate) enum Visibility {
     Private,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[strum(serialize_all = "kebab-case")]
 pub(crate) enum Receiver {
     Consumed,
     Observed,
@@ -654,6 +655,10 @@ impl Visibility {
 }
 
 impl Receiver {
+    pub(crate) fn spelled(self) -> &'static str {
+        self.into()
+    }
+
     fn of(argument: Option<&syn::FnArg>) -> Receiver {
         match argument {
             Some(syn::FnArg::Receiver(receiver)) => match (&receiver.reference, &receiver.mutability) {
