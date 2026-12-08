@@ -1,13 +1,16 @@
 use console_ports::Shown;
 use dispatch_ports::{Pid, Ran};
 use gh_ports::{CommitSha, PullNumber, RunId};
-use machine::Edge;
+use invariants::Ignoring;
+use machine::{Driven, Edge, Refusal, Unlock, Written};
 use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal, Session};
+use timer_ports::Wall;
 
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
 use super::tending::{Restarting, State, Tended, Work};
 use crate::cli::failure::Failure;
+use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
     BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
 };
@@ -52,9 +55,18 @@ pub struct Heads {
     pub work: Option<Session>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Seat {
+    pub origin: Origin,
+    pub now: Wall,
+    pub lock: Place,
+}
+
 #[derive(Debug)]
 pub struct Reconciles<K> {
     pub origin: Origin,
+    pub now: Wall,
+    pub unlock: Option<Unlock>,
     pub queue: Queue,
     pub persistence: Persistence,
     pub merges: Merges,
@@ -408,13 +420,42 @@ impl Carrying {
     }
 }
 
-impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K> {
-    pub(super) fn ended(self, reconciled: Result<Carrying, Failure>) -> K::Next {
-        let unmade = self.unmade;
-        self.then.take(reconciled.map(|carrying| Reconciled { carrying, unmade }))
+#[derive(machine::State, Debug)]
+#[state(Next = K::Next, by = Unlocking::released)]
+pub struct Unlocking<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    unlock: Option<Unlock>,
+    reconciled: Result<Reconciled, Failure>,
+    then: K,
+}
+
+impl<K: Edge<Result<Reconciled, Failure>>> Unlocking<K>
+where
+    K::Next: Driven,
+{
+    fn released(state: Unlocking<K>, released: Option<Result<Written, Refusal>>) -> K::Next {
+        let _released = released.and_then(|unlocked| unlocked.ignoring(Ignored::Unreleased));
+        state.then.take(state.reconciled)
+    }
+}
+
+impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K>
+where
+    K::Next: Driven,
+{
+    pub(super) fn ended(self, reconciled: Result<Carrying, Failure>) -> Unlocking<K> {
+        let Reconciles { unlock, unmade, then, .. } = self;
+        Unlocking { unlock, reconciled: reconciled.map(|carrying| Reconciled { carrying, unmade }), then }
     }
 
-    pub(super) fn installed(self, planned: Carrying, made: Result<Installed, Unmade>) -> K::Next {
+    pub(super) fn yielded(self) -> K::Next {
+        self.then.take(Ok(Reconciled { carrying: Carrying::default(), unmade: None }))
+    }
+
+    pub(super) fn installed(self, planned: Carrying, made: Result<Installed, Unmade>) -> Unlocking<K> {
         let (outcome, unmade) = match made {
             Ok(Installed) => (Made::Done, None),
             Err(failed) => (Made::Refused, Some(failed)),

@@ -15,7 +15,7 @@ use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, State, Tape}
 use newtype::Wrapping;
 
 use super::super::Ground;
-use super::super::reconciling::Observing;
+use super::super::reconciling::Locking;
 use super::release::Checkout;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
@@ -53,7 +53,7 @@ enum Began<'ground> {
 enum Landing<'ground> {
     Finished(Finished),
     Citing(Citing<'ground>),
-    Checking(Boxed<Observing<Awaiting<'ground>>>),
+    Checking(Boxed<Locking<Awaiting<'ground>>>),
 }
 
 #[derive(Next, Debug)]

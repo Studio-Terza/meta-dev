@@ -19,6 +19,7 @@ const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
 const START: &str = "2026-12-02T00:00:00Z";
+const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
 
 mod words {
     use file_ports::Location;
@@ -66,6 +67,7 @@ impl Home {
             ("PWD", OsString::from(HOME)),
             ("SLUG", OsString::from(AsRef::<OsStr>::as_ref(&slug))),
             ("HARNESS", OsString::from(HARNESS)),
+            ("PATH", OsString::from(SEARCHED)),
         ];
         let environment: Variables = named
             .map(|(name, value)| Variable::new(OsString::from(name), value))

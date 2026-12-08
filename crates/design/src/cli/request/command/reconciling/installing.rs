@@ -7,7 +7,7 @@ use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, Next, Refusal, State, Written};
 use newtype::Wrapping;
 
-use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unmade};
+use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
 use crate::cli::failure::Failure;
 use crate::cli::request::{Complaint, Given, InstallStep, Place};
 
@@ -28,7 +28,7 @@ pub enum Fetched<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
 {
-    Done(K::Next),
+    Done(Boxed<Unlocking<K>>),
     Adding(Boxed<Adding<K>>),
 }
 
@@ -37,7 +37,7 @@ pub enum Added<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
 {
-    Done(K::Next),
+    Done(Boxed<Unlocking<K>>),
     Building(Boxed<Building<K>>),
 }
 
@@ -46,7 +46,7 @@ pub enum Cleaned<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
 {
-    Done(K::Next),
+    Done(Boxed<Unlocking<K>>),
     Hooking(Boxed<Hooking<K>>),
 }
 
@@ -81,8 +81,8 @@ impl<K: Edge<Result<Reconciled, Failure>>> Steps<K>
 where
     K::Next: Driven,
 {
-    fn failed(self, unmade: Unmade) -> K::Next {
-        self.reconciles.installed(self.planned, Err(unmade))
+    fn failed(self, unmade: Unmade) -> Boxed<Unlocking<K>> {
+        Boxed::new(self.reconciles.installed(self.planned, Err(unmade)))
     }
 
     fn repository(&self) -> Location {
@@ -138,7 +138,7 @@ where
 }
 
 #[derive(State, Debug)]
-#[state(Next = K::Next, by = Installer::hooking)]
+#[state(Next = Unlocking<K>, by = Installer::hooking)]
 pub struct Hooking<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -207,7 +207,7 @@ impl Installer {
         }
     }
 
-    pub fn hooking<K: Edge<Result<Reconciled, Failure>>>(state: Hooking<K>, hooked: Option<Ran>) -> K::Next
+    pub fn hooking<K: Edge<Result<Reconciled, Failure>>>(state: Hooking<K>, hooked: Option<Ran>) -> Unlocking<K>
     where
         K::Next: Driven,
     {

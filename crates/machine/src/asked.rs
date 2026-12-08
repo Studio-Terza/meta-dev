@@ -93,6 +93,8 @@ pub enum Refusal {
     Unrecorded,
     #[error("it does not exist")]
     Missing,
+    #[error("another holder has the lock")]
+    Taken,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -111,6 +113,7 @@ enum Recorded {
     Written,
     Unwritable(Recording),
     Missing,
+    Taken,
     Tailed { text: Recording, born: Minutes, touched: Minutes },
     Kind(Kinded),
     Listed(Vec<Recording>),
@@ -271,6 +274,15 @@ impl From<file_ports::FileFailure> for Refusal {
         match failure {
             file_ports::FileFailure::Missing(_) => Refusal::Missing,
             file_ports::FileFailure::Failed(source) => Refusal::said(source),
+        }
+    }
+}
+
+impl From<file_ports::LockFailure> for Refusal {
+    fn from(failure: file_ports::LockFailure) -> Refusal {
+        match failure {
+            file_ports::LockFailure::Taken => Refusal::Taken,
+            file_ports::LockFailure::Failed(failed) => Refusal::from(failed),
         }
     }
 }
@@ -560,6 +572,7 @@ impl From<Recorded> for Answered {
             }
             Recorded::Written => Answered::Filed(Ok(Bytes::default())),
             Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
+            Recorded::Taken => Answered::Filed(Err(Refusal::Taken)),
             Recorded::Tailed { text, born, touched } => {
                 let bytes = Bytes::new(text.0.into_bytes());
                 Answered::Tailed(Ok(Tailed { bytes, aged: Aged::recorded(born, touched) }))

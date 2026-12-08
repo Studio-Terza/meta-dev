@@ -8,7 +8,7 @@ mod user;
 mod voice;
 
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
+use json_ports::{Json, JsonFailure};
 
 use crate::step::Step;
 use crate::{Ignored, Line, Unrecognised};
@@ -27,8 +27,14 @@ pub(crate) enum Known {
     Passing(Passing),
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(serde::Deserialize, Clone, Copy, Debug)]
+struct Kinded {
+    #[serde(rename = "type")]
+    tag: Tag,
+}
+
+#[derive(serde::Deserialize, Clone, Copy, Debug)]
+#[serde(rename_all = "kebab-case")]
 enum Tag {
     User,
     Assistant,
@@ -82,12 +88,12 @@ impl Entry {
 }
 
 impl Known {
-    fn read(entry: Object<'_>) -> Option<Known> {
-        let tag: Tag = entry.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
+    fn read(line: &str) -> Option<Known> {
+        let Kinded { tag } = Json::read(line).ignoring(Ignored::NotKnown)?;
         let read = match tag {
-            Tag::User => User::read(entry).map(Known::User),
-            Tag::Assistant => Assistant::read(entry).map(Known::Assistant),
-            Tag::Attachment => Attached::read(entry).map(Known::Attachment),
+            Tag::User => User::read(line).map(Known::User),
+            Tag::Assistant => Assistant::read(line).map(Known::Assistant),
+            Tag::Attachment => Attached::read(line).map(Known::Attachment),
             Tag::AiTitle
             | Tag::ApiRequest
             | Tag::ApiRequestBlob
@@ -109,15 +115,15 @@ impl Known {
             | Tag::Started
             | Tag::Summary
             | Tag::System
-            | Tag::ToolsUsed => entry.whole().map(Known::Passing),
+            | Tag::ToolsUsed => Json::read(line).map(Known::Passing),
         };
         read.ignoring(Ignored::NotKnown)
     }
 }
 
 impl Entry {
-    pub fn read(entry: Object<'_>) -> Result<Entry, JsonFailure> {
-        Known::read(entry).map_or_else(|| entry.whole().map(Entry::Unknown), |known| Ok(Entry::Known(known)))
+    pub fn read(line: &str) -> Result<Entry, JsonFailure> {
+        Known::read(line).map_or_else(|| Json::read(line).map(Entry::Unknown), |known| Ok(Entry::Known(known)))
     }
 }
 

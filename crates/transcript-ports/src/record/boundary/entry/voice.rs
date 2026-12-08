@@ -2,15 +2,14 @@ use grammar::Grammar;
 use grammar::notice::TaskNotice;
 use grammar::opening::Harnessed;
 use invariants::Ignoring;
-use json_ports::Object;
 
-use super::said::{Block, Hears, Recognised};
+use super::said::{Block, Hears};
 use super::stamp::Stamp;
 use crate::step::Trigger;
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(serde::Deserialize, Clone, Copy, Debug)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Source {
     Human,
     TaskNotification,
@@ -27,8 +26,6 @@ pub struct Listener {
 }
 
 impl Source {
-    const KIND: &'static str = "kind";
-
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
@@ -51,12 +48,6 @@ impl Source {
             Source::AutoContinuation => Trigger::Continued,
             Source::Unclassified => Trigger::Unclassified,
         }
-    }
-}
-
-impl Recognised for Source {
-    fn recognised(origin: Object<'_>) -> Option<Source> {
-        origin.tag(Source::KIND).and_then(|kind| kind.parse::<Source>().ignoring(Ignored::NotKnown))
     }
 }
 

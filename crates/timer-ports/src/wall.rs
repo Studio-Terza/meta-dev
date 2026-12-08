@@ -10,7 +10,8 @@ use port_core::{Ask, Op};
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(try_from = "String")]
 pub struct Wall(i64);
 
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -79,6 +80,14 @@ impl FromStr for Wall {
 
     fn from_str(text: &str) -> Result<Wall, Unstamped> {
         Wall::read(text).ok_or(Unstamped)
+    }
+}
+
+impl TryFrom<String> for Wall {
+    type Error = Unstamped;
+
+    fn try_from(text: String) -> Result<Wall, Unstamped> {
+        text.parse()
     }
 }
 

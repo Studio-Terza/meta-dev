@@ -1,5 +1,6 @@
 use std::io;
 
+use design_ports::Unlisted;
 use json_ports::JsonFailure;
 use machine::Refusal;
 use toml_ports::TomlFailure;
@@ -49,12 +50,20 @@ pub enum Failure {
     Unsettled(#[source] JsonFailure),
     #[error("cannot read or write the workspace settings: {0}")]
     Unsaved(#[source] Refusal),
+    #[error("the environment does not name \"PATH\", so the launch agent could not find design")]
+    Pathless,
+    #[error("cannot render the launch agent: {0}")]
+    Unlisted(#[source] Unlisted),
+    #[error("launchctl did not load the launch agent")]
+    Unlaunched,
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
     #[error("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to")]
     Uncheckedout,
     #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]
     Unobserved,
+    #[error("cannot reconcile: the reconcile lock cannot be taken: {0}")]
+    Unlockable(#[source] Refusal),
     #[error("reconcile planned actions that it could not carry out")]
     Unemitted,
     #[error("this design was not built by an install, so it names no head")]

@@ -12,11 +12,12 @@ mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
+use timer_ports::Wall;
 
 use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment, Misses};
 use command::Command;
-pub use ground::{Ground, Kept, Transcripts};
+pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
@@ -55,8 +56,8 @@ impl Request {
         Ok(Request { command, workspace: workspace.flagged, harness: harness.flagged })
     }
 
-    pub fn ground(&self, variables: Variables) -> Result<Ground, Failure> {
-        Ground::new(variables, self.workspace.as_ref(), self.harness.as_ref())
+    pub fn ground(&self, variables: Variables, now: Wall) -> Result<Ground, Failure> {
+        Ground::new(variables, now, self.workspace.as_ref(), self.harness.as_ref())
     }
 
     pub fn command(&self) -> Command {

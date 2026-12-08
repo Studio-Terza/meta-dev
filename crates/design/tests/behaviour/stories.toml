@@ -42,7 +42,7 @@ heard = [
 ]
 
 [[story]]
-name = 'words the cli does not know are refused with the usage, and the hooks install into new workspace settings'
+name = 'words the cli does not know are refused with the usage, and the hooks install into new workspace settings beside a launch agent that runs reconcile every minute, loaded after unloading any earlier one, where none loaded is no failure'
 
 [[story.step]]
 words = ['frobnicate']
@@ -64,7 +64,9 @@ words = ['hook', '--install']
 heard = [
   'Missing',
   { All = ['Missing'] },
-  { All = ['Written', 'Written'] },
+  { All = ['Written', 'Written', 'Written', 'Written'] },
+  { Failed = 'Unload failed: 5: Input/output error' },
+  { Succeeded = '' },
 ]
 
 [[story.step]]
@@ -104,18 +106,18 @@ detail = 1
 {"number":6,"headRefOid":"7777777777777777777777777777777777777777","headRefName":"design/rerun","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""},
-{"databaseId":12,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"seed","attempt":1,"status":"in_progress","conclusion":""},
-{"databaseId":30,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":31,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":40,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":41,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":50,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"ci","attempt":1,"status":"completed","conclusion":"skipped"},
-{"databaseId":51,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"cancelled"},
-{"databaseId":60,"headBranch":"main","headSha":"6666666666666666666666666666666666666666","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":70,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
-{"databaseId":71,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":12,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"seed","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":30,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":31,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":40,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":41,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":50,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"ci","attempt":1,"status":"completed","conclusion":"skipped","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":51,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":60,"headBranch":"main","headSha":"6666666666666666666666666666666666666666","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":70,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":71,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #9"}}]}' }, { Succeeded = '{"commits":[]}' }, 'Unrun', { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
 ]
 
@@ -158,19 +160,21 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"},
 {"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"graph/three","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""},
-{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"x"}}]}' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }] },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -180,15 +184,16 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":12,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":13,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":12,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":13,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Failed = 'the head branch was modified' }, { Succeeded = '' }] },
   { All = ['Written', { Succeeded = '' }] },
@@ -196,6 +201,7 @@ repository = "Studio-Terza/meta-dev"
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -205,7 +211,9 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Failed = 'HTTP 502' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -215,7 +223,9 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -225,12 +235,14 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '' },
   { Failed = 'cannot write the settings' },
+  'Written',
 ]
 
 [[story.step]]
@@ -240,6 +252,7 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
 {"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777"},
 {"number":8,"headRefName":"graph/eight","headRefOid":"8888888888888888888888888888888888888888"},
@@ -263,6 +276,7 @@ branch refs/heads/graph/nine
 ''' }] },
   { All = [{ Succeeded = '' }, { Failed = "fatal: 'work/wt-eight' contains modified or untracked files, use --force to delete it" }] },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -272,17 +286,67 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""}
+{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Failed = 'run 20 cannot be cancelled' }] },
+  'Written',
 ]
 
 [[story]]
-name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately or waiting on a check, fails when the old process cannot be ended, and restarts nothing when its processes cannot be read'
+name = 'a wet reconcile takes the workspace reconcile lock before it observes anything: a lock another pass holds ends this pass acting on nothing and saying nothing, a lock file that cannot be opened fails naming it, and a lock that cannot be released leaves the pass as it was'
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  'Taken',
+]
+
+[[story.step]]
+words = ['hook', 'post-tool-use']
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Read = '' },
+  'Taken',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Unwritable = 'Permission denied (os error 13)' },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  'Written',
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { Unwritable = 'Bad file descriptor (os error 9)' },
+]
+
+[[story]]
+name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read'
 
 [[story.step]]
 words = ['reconcile']
@@ -296,6 +360,7 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 20 } }] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
@@ -308,12 +373,13 @@ HEAD 1111111111111111111111111111111111111111
 branch refs/heads/graph/one
 ''' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":9,"headBranch":"graph/one","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"failure"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":9,"headBranch":"graph/one","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Succeeded = ''' M crates/one.rs
 ''' }] },
   { Succeeded = '4242' },
+  'Written',
 ]
 
 [[story.step]]
@@ -328,11 +394,13 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''4141
 ''' }, { Tailed = { born = 90, text = '', touched = 25 } }] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '' }] },
   { Succeeded = '4242' },
+  'Written',
 ]
 
 [[story.step]]
@@ -347,9 +415,11 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''4141
 ''' }, { Tailed = { born = 90, text = '', touched = 19 } }] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -364,14 +434,16 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''4141
 ''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":""}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -386,10 +458,12 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Succeeded = '''4141
 ''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Failed = 'kill: 4141: Operation not permitted' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -404,8 +478,15 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Refused = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -420,10 +501,61 @@ session = "00000000-0000-4000-8000-000000000001"
 transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
+  'Written',
   { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [] },
   { Failed = 'claude: command not found' },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  'Written',
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  'Written',
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
+{"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777","mergedAt":"2026-12-01T23:50:00Z"},
+{"number":6,"headRefName":"graph/six","headRefOid":"6666666666666666666666666666666666666666","mergedAt":"2026-12-01T23:00:00Z"}
+]''' }, { Succeeded = '''
+worktree work/main
+HEAD a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+branch refs/heads/main
+''' }] },
+  { Succeeded = '4242' },
+  'Written',
 ]
 
 [[story]]
@@ -450,6 +582,7 @@ pull = 3
 project = "architecture"
 detail = 1
 ''' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"},
@@ -457,15 +590,15 @@ detail = 1
 {"number":4,"headRefOid":"4444444444444444444444444444444444444444","headRefName":"graph/four","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":12,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
-{"databaseId":31,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":40,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":41,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":12,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":31,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":40,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":41,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '''
 [[item]]
@@ -481,6 +614,7 @@ project = "architecture"
 detail = 1
 ''' }] },
   { All = ['Written', 'Written'] },
+  'Written',
 ]
 
 [[story.step]]
@@ -492,14 +626,16 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Refused = 'the queue is locked by another writer' }, { Read = '' }] },
+  'Written',
 ]
 
 [[story]]
@@ -1672,15 +1808,16 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE","body":"spec: bars#D1"},
 {"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":"spec: bars#D2"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { All = [
     { Succeeded = '{"headRefOid":"1111111111111111111111111111111111111111","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":1,"deletions":4}]}' },
@@ -1707,6 +1844,7 @@ thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ 
   { All = [{ Succeeded = '' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+  'Written',
 ]
 
 [[story]]
@@ -1786,8 +1924,8 @@ repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":3,"databaseId":10}]' },
-  { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"cancelled"}]}' },
-  { Succeeded = '{"jobs":[{"name":"mutants","conclusion":"failure"},{"name":"mutants-plan","conclusion":"success"}]}' },
+  { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"}]}' },
+  { Succeeded = '{"jobs":[{"name":"mutants","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},{"name":"mutants-plan","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]}' },
 ]
 
 [[story.step]]
@@ -1802,7 +1940,7 @@ repository = "Studio-Terza/meta-dev"
 ''' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Succeeded = '[{"attempt":2,"databaseId":9}]' },
-  { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure"},{"name":"lint","conclusion":"cancelled"}]}' },
+  { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure","updatedAt":"2026-12-01T23:55:00Z"},{"name":"lint","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"}]}' },
   { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"no spec line","files":[]}' },
   { Succeeded = '[]' },
   { All = [] },
@@ -2207,10 +2345,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"CONFLICTING"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+  'Written',
 ]
 
 [[story.step]]
@@ -2229,10 +2369,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"},{"number":13,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"design/other","mergeable":"CONFLICTING"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+  'Written',
   { Failed = 'no checks reported' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}' },
 ]
@@ -2253,9 +2395,11 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label"}}]}' }] },
   { All = [{ Failed = 'X Cannot update PR branch due to conflicts' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -2274,9 +2418,11 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #717 from o/ci/mutants-label"}}]}' }] },
   { All = [{ Succeeded = '' }] },
+  'Written',
 ]
 
 [[story]]
@@ -2452,14 +2598,18 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
   { Succeeded = '' },
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/20/job/600","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/610","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/611","name":"mutants-shard (1)"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/21/job/612","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"1111111111111111111111111111111111111111"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '' }] },
   { All = ['Written'] },
 ]
@@ -2482,19 +2632,23 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"ci/runs","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '''[
-{"databaseId":30,"headBranch":"ci/runs","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":""},
-{"databaseId":31,"headBranch":"ci/runs","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"queued","conclusion":""},
-{"databaseId":21,"headBranch":"ci/runs","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":30,"headBranch":"ci/runs","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":31,"headBranch":"ci/runs","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"queued","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":21,"headBranch":"ci/runs","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
   { Succeeded = '' },
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/30/job/700","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/720","name":"mutants-plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/32/job/722","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"2222222222222222222222222222222222222222"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '' }] },
   { All = ['Written'] },
 ]
@@ -2530,7 +2684,9 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"pending","link":"https://github.com/o/r/actions/runs/40/job/800","name":"test"},{"bucket":"pending","link":"https://github.com/o/r/actions/runs/41/job/810","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"4444444444444444444444444444444444444444"}' },
 ]
@@ -2553,7 +2709,9 @@ branch refs/heads/ci/runs
 ''' },
   { Failed = '' },
   { Succeeded = '' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/50/job/900","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/51/job/910","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"ci/runs","headRefOid":"5555555555555555555555555555555555555555"}' },
 ]
@@ -2577,8 +2735,10 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"UNKNOWN"}]' },
-  { All = [{ Succeeded = '[{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}]' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = '[{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
   { Failed = '' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   { Failed = 'no checks reported' },
@@ -2593,7 +2753,9 @@ branch refs/heads/main
   { Paused = 10 },
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/455","name":"plan"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"skipping","link":"https://github.com/o/r/actions/runs/9/job/459","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '''
 [[item]]
 escalation = { at = { pull = 12 }, cause = { unread = "checks" }, from = "work/agent" }
@@ -2627,10 +2789,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '''
 test step line 1
 test step line 2
@@ -2693,10 +2859,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '' }] },
   { All = ['Written'] },
 ]
@@ -2717,10 +2887,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '''
 test step line 1
 test step line 2
@@ -2783,17 +2957,21 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"cancel","link":"https://github.com/o/r/actions/runs/9/job/458?pr=12","name":"build"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/457","name":"lint"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '''[
-{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":8,"headBranch":"design/open-pr","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+  'Written',
 ]
 
 [[story]]
@@ -2815,10 +2993,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/470","name":"mutants-shard (1)"},{"bucket":"fail","link":"https://github.com/o/r/actions/runs/10/job/471","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = "mutants-shard (1)\tRun mutants\t2026-11-28T03:00:00Z Found 3 mutants to test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:01:00Z MISSED   crates/design/src/a.rs:10:5: replace A::b -> bool with true in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:02:00Z caught   crates/design/src/a.rs:12:5: replace A::c with () in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:03:00Z MISSED   crates/design/src/a.rs:20:9: delete ! in A::d in 1.0s build + 2.0s test\nmutants-shard (1)\tRun mutants\t2026-11-28T03:04:00Z 3 mutants tested in 9s: 2 missed, 1 caught" },
   { Succeeded = "mutants\tevery shard succeeded\t2026-11-28T03:05:00Z Process completed with exit code 1." },
 ]
@@ -2842,16 +3024,20 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"clippy"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '''[
-{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success"},
-{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":9,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":10,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
+  'Written',
 ]
 
 [[story]]
@@ -3041,10 +3227,12 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"},{"number":13,"headRefOid":"1313131313131313131313131313131313131313","headRefName":"design/other","mergeable":"MERGEABLE"}]' },
-  { All = [{ Succeeded = '[{"databaseId":7,"headBranch":"design/other","headSha":"1313131313131313131313131313131313131313","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""},{"databaseId":8,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}]' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [{ Succeeded = '[{"databaseId":7,"headBranch":"design/other","headSha":"1313131313131313131313131313131313131313","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},{"databaseId":8,"headBranch":"design/open-pr","headSha":"0123456789abcdef0123456789abcdef01234567","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
   { Failed = '''
 HTTP 422: Workflow does not have 'workflow_dispatch' trigger''' },
+  'Written',
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -3087,7 +3275,9 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"fail","link":"https://ci.example/9","name":"status"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { All = ['Written', { Read = '''
 [[item]]
@@ -3131,7 +3321,9 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Failed = '[{"bucket":"pending","link":"","name":"test"},{"bucket":"pending","link":"","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
   'Overdue',
@@ -3215,11 +3407,15 @@ feature = { tier = "secondary", text = "Later." }
 https://github.com/o/r/pull/12
 ''' },
   { Succeeded = '{"number":12}' },
+  'Written',
   { Succeeded = '[{"number":12,"headRefOid":"0123456789abcdef0123456789abcdef01234567","headRefName":"design/open-pr","mergeable":"MERGEABLE"}]' },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '''
 [[item]]
 escalation = { at = { branch = "design/open-pr" }, cause = { unread = "open" }, from = "work/agent" }
@@ -3779,6 +3975,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
@@ -3794,6 +3991,7 @@ detached
 ''' }] },
   { Succeeded = '' },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -3811,11 +4009,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
 ''' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -3829,12 +4029,14 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
 ''' }] },
   { Failed = "fatal: 'work/wt-open-pr' contains modified or untracked files, use --force to delete it" },
+  'Written',
 ]
 
 [[story.step]]
@@ -3848,11 +4050,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
 branch refs/heads/design/open-pr
 ''' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -3866,6 +4070,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
 worktree work/wt-open-pr
 HEAD 0123456789abcdef0123456789abcdef01234567
@@ -3873,6 +4078,7 @@ branch refs/heads/design/open-pr
 ''' }] },
   { Succeeded = '' },
   { Failed = "error: cannot delete branch 'design/open-pr' used by worktree" },
+  'Written',
 ]
 
 [[story]]
@@ -3888,8 +4094,10 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { All = ['Written', { Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
-  { All = ['Written', 'Written'] },
+  { All = ['Written', 'Written', 'Written', 'Written'] },
   { All = ['Written'] },
+  { Succeeded = '' },
+  { Succeeded = '' },
 ]
 
 [[story.step]]
@@ -3903,12 +4111,14 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -3922,10 +4132,12 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Refused = '''
 fatal: cannot lock ref 'refs/remotes/origin/main'
 ''' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -3939,9 +4151,11 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Failed = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -3955,11 +4169,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Refused = 'error: could not compile `design`' },
   { Succeeded = '' },
+  'Written',
 ]
 
 [[story.step]]
@@ -3973,12 +4189,14 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }] },
   { All = ['Written', { Succeeded = '' }] },
   { Succeeded = '' },
   { Succeeded = '' },
   { Succeeded = '' },
   { Refused = 'the workspace settings do not read as JSON, so they are left as they are' },
+  'Written',
 ]
 
 [[story.step]]
@@ -4023,12 +4241,14 @@ merged = 12
 step = "hooks"
 said = "the workspace settings do not read as JSON, so they are left as they are"
 ''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
+  { All = ['Written', 'Written', 'Written', 'Written'] },
   { All = ['Written', 'Written'] },
-  { All = ['Written', 'Written'] },
+  { Succeeded = '' },
+  { Succeeded = '' },
 ]
 
 [[story]]
-name = 'a hand hook install closes the failed installs in the queue and keeps its other items'
+name = 'a hand hook install closes the failed installs in the queue and keeps its other items, and fails when launchctl does not load the launch agent'
 
 [[story.step]]
 words = ['hook', '--install']
@@ -4043,8 +4263,10 @@ uninstalled = { merged = 11, step = "build" }
 [[item]]
 ruling = { asked = "0123abcd" }
 ''' }, 'Missing'] },
+  { All = ['Written', 'Written', 'Written', 'Written'] },
   { All = ['Written', 'Written'] },
-  { All = ['Written', 'Written'] },
+  { Succeeded = '' },
+  { Failed = 'Load failed: 5: Input/output error' },
 ]
 
 [[story]]
@@ -4083,10 +4305,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '' }] },
   { All = ['Written'] },
 ]
@@ -4102,18 +4328,20 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":21,"headRefOid":"2121212121212121212121212121212121212121","headRefName":"process/twenty-one","mergeable":"MERGEABLE"},{"number":22,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"process/twenty-two","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
   { All = [
-    { Succeeded = '[{"databaseId":22,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},{"databaseId":21,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}]' },
+    { Succeeded = '[{"databaseId":22,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},{"databaseId":21,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]' },
     { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
     { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
     { Succeeded = '{"commits":[]}' },
   ] },
   { All = [{ Succeeded = '' }, { Succeeded = '' }] },
+  'Written',
 ]
 
 [[story]]
@@ -4135,10 +4363,14 @@ worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { Succeeded = '[{"bucket":"pass","link":"https://github.com/o/r/actions/runs/9/job/456","name":"test"},{"bucket":"pass","link":"https://github.com/o/r/actions/runs/10/job/460","name":"mutants"}]' },
   { Succeeded = '{"headRefName":"process/twenty","headRefOid":"2020202020202020202020202020202020202020"}' },
+  'Written',
   { Succeeded = '[]' },
+  'Written',
   { All = ['Written', { Read = '' }] },
   { All = ['Written'] },
 ]
@@ -4154,17 +4386,19 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":23,"headRefOid":"2323232323232323232323232323232323232323","headRefName":"process/twenty-three","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
   { All = [
-    { Succeeded = '[{"databaseId":23,"headBranch":"process/twenty-three","headSha":"2323232323232323232323232323232323232323","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":""}]' },
+    { Succeeded = '[{"databaseId":23,"headBranch":"process/twenty-three","headSha":"2323232323232323232323232323232323232323","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"}]' },
     { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
     { Failed = '' },
   ] },
   { Refused = 'X Cannot update PR branch due to conflicts' },
+  'Written',
 ]
 
 [[story.step]]
@@ -4178,11 +4412,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Failed = '' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
+  'Written',
 ]
 
 [[story]]
@@ -4345,11 +4581,13 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
+  'Written',
 ]
 
 [[story]]
@@ -4577,11 +4815,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -4595,11 +4835,13 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' },
   { Read = '' },
+  'Written',
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
 worktree work/main
 HEAD fedcba9876543210fedcba9876543210fedcba98
 branch refs/heads/main
 ''' }] },
+  'Written',
 ]
 
 [[story.step]]
@@ -4956,7 +5198,7 @@ heard = [
 ]
 
 [[story]]
-name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals'
+name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals and the tokens of each desired feature summed over every pull that cites it'
 
 [[story.step]]
 words = ['ledger', '--day', '2026-13-01']
@@ -4990,15 +5232,16 @@ repository = "Studio-Terza/meta-dev"
 {"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
 {"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
 {"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"},
-{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"}
+{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"},
+{"number":5,"state":"MERGED","title":"After","headRefName":"ledger/after","body":"spec: ledger#D9"}
 ]''' }, { Succeeded = '''[
-{"databaseId":11,"headBranch":"ledger/two","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
-{"databaseId":12,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
-{"databaseId":13,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success"},
-{"databaseId":14,"headBranch":"ledger/late","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
-{"databaseId":15,"headBranch":"main","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}
+{"databaseId":11,"headBranch":"ledger/two","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":12,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":13,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":14,"headBranch":"ledger/late","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
+{"databaseId":15,"headBranch":"main","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
 ]''' }] },
-  { All = [{ Committed = 8 }] },
+  { All = [{ Committed = 10 }] },
   { All = [
     { Rows = [
       ['m2', 'h', '2026-12-03T10:01:02.000Z', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
@@ -5050,8 +5293,8 @@ repository = "Studio-Terza/meta-dev"
       ['/h/work', '2026-12-03T09:30:00.000Z', 'git worktree add /h/wt-late -b ledger/late'],
       ['/h/work', '2026-12-03T10:30:00.000Z', 'git -C /h/wt-ledger switch -c ledger/after'],
     ] },
-    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open']] },
-    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9]] },
+    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open'], [5, 'ledger/after', 'merged']] },
+    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9], [5, 'ledger', 9]] },
   ] },
   { All = [{ Read = '''
 project = "ledger"
@@ -5310,7 +5553,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4dac8fd2001288cf08d9b271f1ba6030ac68e85af758b48f1d3db9e6a86b6281"
+search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
 cases = 1
 injected = 2
 bearing = 2
@@ -5322,7 +5565,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "4dac8fd2001288cf08d9b271f1ba6030ac68e85af758b48f1d3db9e6a86b6281"
+search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
 cases = 31
 injected = 153
 bearing = 61

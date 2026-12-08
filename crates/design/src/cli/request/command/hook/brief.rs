@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said as History};
 use file_ports::Text;
 use invariants::Ignoring;
-use json_ports::{Fields, Lenient};
+use json_ports::{Fields, JsonFailure, Lenient, Raw};
 use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, State, Tape, Written};
 use transcript_ports::Body;
 
@@ -18,15 +18,21 @@ use crate::cli::request::{Kept, Place};
 use crate::{HookEvent, Outcome};
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(try_from = "Raw")]
 pub struct Brief {
-    #[serde(flatten)]
     said: Said,
-    #[serde(flatten)]
     rest: Fields,
 }
 
 #[derive(Debug, serde::Deserialize)]
+struct Saying {
+    #[serde(flatten)]
+    said: Said,
+}
+
+#[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 enum Said {
     Prompt(Body),
     Message(Lenient<Body>),
@@ -46,6 +52,16 @@ struct Rewriting<'brief> {
 enum Ingested<'brief> {
     Gathering(Gathering<'brief>),
     Ended(Ended<Result<Reply<'brief>, Failure>>),
+}
+
+impl TryFrom<Raw> for Brief {
+    type Error = JsonFailure;
+
+    fn try_from(raw: Raw) -> Result<Brief, JsonFailure> {
+        let Saying { said } = raw.decoded()?;
+        let rest = raw.decoded::<Fields>()?.without((&said).into());
+        Ok(Brief { said, rest })
+    }
 }
 
 impl Brief {

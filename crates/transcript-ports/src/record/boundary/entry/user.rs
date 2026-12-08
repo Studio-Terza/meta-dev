@@ -1,34 +1,45 @@
 use grammar::Grammar;
 use grammar::opening::Harnessed;
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
+use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
-use super::said::{Block, Recognised, Said, Spoken};
+use super::said::{Block, Said, Spoken};
 use super::stamp::Stamp;
 use super::voice::{Listener, Source};
 use crate::step::{Step, Trigger};
 use crate::{Body, Ignored, Line};
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum Heard {
     Text { text: Body },
     ToolResult,
     Image,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "snake_case")]
-enum Tag {
-    Text,
-    ToolResult,
-    Image,
-}
-
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
 pub enum Wording {
     Typed(Body),
     Blocks(Vec<Block<Heard>>),
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Spoke {
+    origin: Option<Block<Source>>,
+    #[serde(rename = "turnOrigin")]
+    turn: Option<Lenient<TurnOrigin>>,
+    #[serde(rename = "isMeta")]
+    meta: Option<Meta>,
+    #[serde(rename = "isCompactSummary")]
+    compacted: Option<Compacted>,
+    message: Voiced,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Voiced {
+    content: Wording,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -66,20 +77,16 @@ pub(crate) struct User {
 }
 
 impl User {
-    const ORIGIN: &'static str = "origin";
-    const TURN: &'static str = "turnOrigin";
-    const META: &'static str = "isMeta";
-    const COMPACTED: &'static str = "isCompactSummary";
-    const MESSAGE: &'static str = "message";
-    const CONTENT: &'static str = "content";
-
-    pub fn read(entry: Object<'_>) -> Result<User, JsonFailure> {
-        let origin = entry.present(Self::ORIGIN).map(Block::read).transpose()?;
-        let turn = entry.field(Self::TURN).ignoring(Ignored::NotKnown);
-        let meta = entry.present(Self::META).map_or_else(|| Ok(Meta::default()), Object::whole)?;
-        let compacted = entry.present(Self::COMPACTED).map_or_else(|| Ok(Compacted::default()), Object::whole)?;
-        let content = Wording::read(entry.required(Self::MESSAGE)?.required(Self::CONTENT)?)?;
-        Ok(User { stamp: entry.whole()?, origin, turn, meta, compacted, content })
+    pub fn read(line: &str) -> Result<User, JsonFailure> {
+        let spoke: Spoke = Json::read(line)?;
+        Ok(User {
+            stamp: Json::read(line)?,
+            origin: spoke.origin,
+            turn: spoke.turn.and_then(|read| read.ignoring(Ignored::NotKnown)),
+            meta: spoke.meta.unwrap_or_default(),
+            compacted: spoke.compacted.unwrap_or_default(),
+            content: spoke.message.content,
+        })
     }
 
     pub fn step(&self) -> Option<Step> {
@@ -137,28 +144,6 @@ impl Wording {
                 });
                 (!answered).then(|| first.unwrap_or_default())
             }
-        }
-    }
-
-    pub fn read(content: Object<'_>) -> Result<Wording, JsonFailure> {
-        content.whole().ignoring(Ignored::NotKnown).map_or_else(
-            || content.each()?.into_iter().map(Block::read).collect::<Result<_, _>>().map(Wording::Blocks),
-            |typed| Ok(Wording::Typed(typed)),
-        )
-    }
-}
-
-impl Heard {
-    const TEXT: &'static str = "text";
-}
-
-impl Recognised for Heard {
-    fn recognised(block: Object<'_>) -> Option<Heard> {
-        let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
-        match tag {
-            Tag::Text => block.field(Self::TEXT).ignoring(Ignored::NotKnown).map(|text| Heard::Text { text }),
-            Tag::ToolResult => Some(Heard::ToolResult),
-            Tag::Image => Some(Heard::Image),
         }
     }
 }
