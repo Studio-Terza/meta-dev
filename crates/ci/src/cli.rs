@@ -1,9 +1,9 @@
-use console_ports::{Answer, Argument, ConsoleFiller};
-use dispatch_ports::ShellFiller;
+use console_ports::{Answer, Argument, Shown};
+use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
-use port_core::Run;
-use timer_ports::{ClockFiller, Wall};
+use port_core::{Run, Serve};
+use timer_ports::{Now, Pause, Wall};
 
 use crate::budgets::Budgets;
 use crate::cone::{Cone, Crate};
@@ -70,9 +70,9 @@ impl Cli {
     pub fn answer(
         self,
         files: &impl Files,
-        clock: impl ClockFiller,
-        shell: impl ShellFiller,
-        console: impl ConsoleFiller,
+        clock: impl Serve<Now> + Serve<Pause>,
+        shell: impl Serve<Call> + Serve<Fan>,
+        console: impl Serve<Shown>,
     ) -> Answer {
         let run = Run::root();
         let wall = run.port(clock);

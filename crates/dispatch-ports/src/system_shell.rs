@@ -5,13 +5,14 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
+use newtype::Wrapping;
 use pipeline::{Frontier, Walk, Walked};
-use port_core::{Pass, Real};
+use port_core::{Pass, Real, Serve};
 use timer_ports::{Deadline, Due, Wall};
 
 use crate::ignored::Ignored;
 use crate::shell::Output;
-use crate::{Call, Complained, DispatchFailure, Printed, Ran, ShellFiller, shell_ops};
+use crate::{Call, Complained, DispatchFailure, Fan, Printed, Ran};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemShell;
@@ -170,12 +171,14 @@ impl SystemShell {
     }
 }
 
-impl ShellFiller for SystemShell {
-    fn ran(&self, _pass: Pass<'_, shell_ops::Ran>, call: &Call) -> Result<Ran, DispatchFailure> {
-        SystemShell::launched(call).and_then(SystemShell::finished)
+impl Serve<Call> for SystemShell {
+    fn served(&self, _pass: Pass<'_, Call>, call: Call) -> Result<Ran, DispatchFailure> {
+        SystemShell::launched(&call).and_then(SystemShell::finished)
     }
+}
 
-    fn fanned(&self, _pass: Pass<'_, shell_ops::Fanned>, calls: &[Call]) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(calls.iter().map(SystemShell::launched).collect())
+impl Serve<Fan> for SystemShell {
+    fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
+        SystemShell::awaited(fan.inner().iter().map(SystemShell::launched).collect())
     }
 }

@@ -1,10 +1,15 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::quote;
-use syn::{DeriveInput, Generics, Ident};
+use syn::{DeriveInput, Generics, Ident, LitStr};
 use variant_ports::Enumerated;
 
-use super::declared::{Constant, Spelling};
 use crate::{Expansion, Input};
+
+#[derive(strum::VariantArray, Clone, Copy, Debug)]
+enum Constant {
+    Name,
+    Release,
+}
 
 #[derive(Clone, Copy, Debug)]
 enum Derived {
@@ -22,6 +27,22 @@ pub struct Resource;
 struct Named {
     ident: Ident,
     generics: Generics,
+}
+
+impl Constant {
+    fn declared(self) -> Ident {
+        match self {
+            Constant::Name => Ident::new("NAME", Span::call_site()),
+            Constant::Release => Ident::new("RELEASE", Span::call_site()),
+        }
+    }
+
+    fn path(self, ident: &Ident) -> LitStr {
+        match self {
+            Constant::Name => LitStr::new(&format!("::{ident}"), ident.span()),
+            Constant::Release => LitStr::new(&format!("::{ident}::release"), ident.span()),
+        }
+    }
 }
 
 impl Derived {
@@ -75,8 +96,8 @@ impl Named {
     }
 
     fn constant(&self, constant: Constant) -> TokenStream {
-        let declared = Spelling::constant(constant);
-        let path = Spelling::type_path(&self.ident, constant);
+        let declared = constant.declared();
+        let path = constant.path(&self.ident);
         quote! { const #declared: ::port_core::OpName = ::port_core::OpName::new(concat!(module_path!(), #path)); }
     }
 }

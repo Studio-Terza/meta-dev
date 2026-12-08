@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
+use variant_ports::Enumerated;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -53,17 +54,36 @@ impl Admitted {
     }
 }
 
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+enum Mark {
+    Real,
+    Ask,
+}
+
+impl Mark {
+    fn text(self) -> &'static str {
+        self.into()
+    }
+
+    fn fact(self, crate_name: String, name: String) -> AdapterFact {
+        match self {
+            Mark::Real => AdapterFact::Real { crate_name, name },
+            Mark::Ask => AdapterFact::Port { crate_name, name },
+        }
+    }
+}
+
 impl RealAdapters<'_> {
-    const MARK: &'static str = "Real";
     const DERIVE: &'static str = "derive";
-    const PORT: &'static str = "port";
-    const FILLER: &'static str = "Filler";
+    const SERVE: &'static str = "Serve";
     const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs";
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
     fn doubled(&self, item: Impl<'_>) -> Option<AdapterFact> {
         Some(self.source.place()).filter(|place| *place == Place::Tests)?;
-        let trait_path = item.implemented()?;
+        let implemented = item.implemented()?;
+        let served = implemented.last().filter(|last| last.name() == RealAdapters::SERVE);
+        let trait_path = served.and_then(|serve| serve.types().next()?.path()).unwrap_or(implemented);
         let last = trait_path.names().next_back()?;
         let written = match trait_path.names().next() {
             Some(first) if trait_path.names().len() > 1 => {
@@ -80,9 +100,13 @@ impl RealAdapters<'_> {
         })
     }
 
-    fn marked(item: Impl<'_>) -> Option<Name<'_>> {
-        item.implemented()?.names().next_back().filter(|mark| *mark == RealAdapters::MARK)?;
+    fn marked(item: Impl<'_>, mark: Mark) -> Option<Name<'_>> {
+        item.implemented()?.names().next_back().filter(|implemented| *implemented == mark.text())?;
         item.ty().path()?.names().next_back()
+    }
+
+    fn ported(&self) -> impl Iterator<Item = Mark> + use<> {
+        self.source.ported().map_or(&[][..], |_ported| Mark::VARIANTS).iter().copied()
     }
 
     fn named(&self, first: Option<Name<'_>>, name: Name<'_>) -> Option<AdapterFact> {
@@ -104,36 +128,30 @@ impl RealAdapters<'_> {
 
 impl Hooks for RealAdapters<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let real = self.source.ported().and_then(|_ported| RealAdapters::marked(item));
-        let fact = real
-            .map(|adapter| AdapterFact::Real { crate_name: self.source.package().crate_name(), name: adapter.text() });
+        let crate_name = self.source.package().crate_name();
         let doubled = self.doubled(item);
-        self.facts.extend(fact.into_iter().chain(doubled));
+        let marked = self
+            .ported()
+            .filter_map(|mark| RealAdapters::marked(item, mark).map(|name| mark.fact(crate_name.clone(), name.text())));
+        self.facts.extend(marked.chain(doubled));
         Descent::Into
     }
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
+        let crate_name = self.source.package().crate_name();
         let derived = item.attributes().derives(RealAdapters::DERIVE);
-        let real = self.source.ported().and(derived.iter().find(|derive| **derive == RealAdapters::MARK));
-        let fact = real.map(|_derived| AdapterFact::Real {
-            crate_name: self.source.package().crate_name(),
-            name: item.name().text(),
-        });
-        self.facts.extend(fact);
+        let marked = self
+            .ported()
+            .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))
+            .map(|mark| mark.fact(crate_name.clone(), item.name().text()));
+        self.facts.extend(marked);
         Descent::Into
     }
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let crate_name = self.source.package().crate_name();
-        let declared = item.name().text();
-        let ported = item
-            .attributes()
-            .iter()
-            .any(|attribute| attribute.path().names().next_back().is_some_and(|last| last == RealAdapters::PORT));
-        let filled = ported.then(|| format!("{declared}{}", RealAdapters::FILLER));
-        let ports =
-            self.source.ported().map(|_ported| [Some(declared), filled].into_iter().flatten()).into_iter().flatten();
-        self.facts.extend(ports.map(|name| AdapterFact::Port { crate_name: crate_name.clone(), name }));
+        let port = self.source.ported().map(|_ported| AdapterFact::Port { crate_name, name: item.name().text() });
+        self.facts.extend(port);
         Descent::Into
     }
 
@@ -222,7 +240,7 @@ impl Fact for AdapterFacts {
                 AdapterFact::Doubled { crate_name, name, path, line, contract } if unheld(contract) => {
                     ports.get(&(crate_name.as_str(), name.as_str())).map(|_port| {
                         let said =
-                            format_args!("a test implements {crate_name}::{name}, a port's trait, outside its crate");
+                            format_args!("a test fills {crate_name}::{name}, a port's trait or op, outside its crate");
                         Found::at(*line, said, RealAdapters::DOUBLED).in_file(RealAdapters::HEADLINE, path)
                     })
                 }

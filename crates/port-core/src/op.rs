@@ -9,6 +9,14 @@ pub trait Op {
     const NAME: OpName;
 }
 
+pub trait Ask: Op {
+    type Answer;
+}
+
+pub trait Serve<A: Ask> {
+    fn served(&self, pass: Pass<'_, A>, asked: A) -> A::Answer;
+}
+
 #[derive(Debug)]
 pub struct Pass<'call, O> {
     call: PhantomData<fn(&'call ()) -> &'call ()>,

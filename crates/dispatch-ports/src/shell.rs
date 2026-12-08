@@ -1,19 +1,13 @@
 use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype};
-use port_core::port;
+use port_core::{Ask, Op};
 
 use timer_ports::Timeout;
 
 use crate::DispatchFailure;
 
-#[port]
-pub trait Shell {
-    fn ran(&self, call: &Call) -> Result<Ran, DispatchFailure>;
-
-    fn fanned(&self, calls: &[Call]) -> Vec<Result<Ran, DispatchFailure>>;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Op, Ask, Clone, Debug, PartialEq, Eq)]
+#[ask(Answer = Result<Ran, DispatchFailure>)]
 pub struct Call {
     program: String,
     arguments: Vec<String>,
@@ -22,6 +16,10 @@ pub struct Call {
     fed: Option<String>,
     output: Output,
 }
+
+#[derive(Newtype, Op, Ask, Clone, Debug, PartialEq, Eq)]
+#[ask(Answer = Vec<Result<Ran, DispatchFailure>>)]
+pub struct Fan(Vec<Call>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Output {

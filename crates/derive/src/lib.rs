@@ -4,7 +4,7 @@ use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
 use expand::patch::Patch;
-use expand::port::{Declared, Op, Protocol, Real, Request, Resource};
+use expand::port::{Ask, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::store::{Columns, Statement};
@@ -48,11 +48,6 @@ pub fn derive_foreign(input: TokenStream) -> TokenStream {
     Input::<Foreign>::derived(input.into()).into()
 }
 
-#[proc_macro_attribute]
-pub fn port(attributes: TokenStream, item: TokenStream) -> TokenStream {
-    Declared::attributed(attributes.into(), item.into()).into()
-}
-
 #[proc_macro_derive(Resource)]
 pub fn derive_resource(input: TokenStream) -> TokenStream {
     Input::<Resource>::derived(input.into()).into()
@@ -76,6 +71,11 @@ pub fn derive_request(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Op)]
 pub fn derive_op(input: TokenStream) -> TokenStream {
     Input::<Op>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Ask, attributes(ask))]
+pub fn derive_ask(input: TokenStream) -> TokenStream {
+    Input::<Ask>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Newtype, attributes(newtype))]

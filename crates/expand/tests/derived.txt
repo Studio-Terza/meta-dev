@@ -12,6 +12,14 @@ real struct SystemClock;
   impl :: port_core :: Real for SystemClock { }
 real struct Pooled<T: Send>(T);
   impl < T : Send > :: port_core :: Real for Pooled < T > { }
+ask #[ask(Answer = Wall)] struct Now;
+  impl :: port_core :: Ask for Now { type Answer = Wall ; }
+ask #[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);
+  impl < Q : Query > :: port_core :: Ask for Read < Q > { type Answer = Result < Q :: Rows , StoreFailure > ; }
+ask #[ask(Reply = Wall)] struct Misnamed;
+  :: core :: compile_error ! { "an op names its answer: #[ask(Answer = Type)]" }
+ask struct Unmarked;
+  :: core :: compile_error ! { "an op names its answer: #[ask(Answer = Type)]" }
 protocol #[protocol(name = "github-actions")] struct Annotation;
   impl :: port_core :: Protocol for Annotation { }
 protocol #[protocol(name = "")] struct Blank;

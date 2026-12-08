@@ -1,25 +1,24 @@
 use std::thread;
 
-use port_core::{Pass, Real, port};
+use port_core::{Ask, Op, Pass, Real, Serve};
 
 use crate::{Pause, Wall};
 
-#[port]
-pub trait Clock {
-    fn now(&self) -> Wall;
-
-    fn paused(&self, pause: Pause) -> Wall;
-}
+#[derive(Op, Ask, Clone, Copy, Debug)]
+#[ask(Answer = Wall)]
+pub struct Now;
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemClock;
 
-impl ClockFiller for SystemClock {
-    fn now(&self, _pass: Pass<'_, clock_ops::Now>) -> Wall {
+impl Serve<Now> for SystemClock {
+    fn served(&self, _pass: Pass<'_, Now>, _: Now) -> Wall {
         Wall::now()
     }
+}
 
-    fn paused(&self, _pass: Pass<'_, clock_ops::Paused>, pause: Pause) -> Wall {
+impl Serve<Pause> for SystemClock {
+    fn served(&self, _pass: Pass<'_, Pause>, pause: Pause) -> Wall {
         thread::sleep(pause.into());
         Wall::now()
     }

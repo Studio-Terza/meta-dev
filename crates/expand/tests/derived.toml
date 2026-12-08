@@ -7,6 +7,12 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+ask = [
+    "#[ask(Answer = Wall)] struct Now;",
+    "#[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);",
+    "#[ask(Reply = Wall)] struct Misnamed;",
+    "struct Unmarked;",
+]
 protocol = [
     "#[protocol(name = \"github-actions\")] struct Annotation;",
     "#[protocol(name = \"\")] struct Blank;",
