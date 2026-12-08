@@ -365,6 +365,8 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 $ reconcile < 
 {"restart":{"replaced":[],"carried":"refused"}}
 Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"

@@ -536,13 +536,13 @@ fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one
     let observed = |ran: Ran| fixtures.observed(&opening, &[ran]);
     let minutes = |count| Elapsed::from(Duration::from_mins(count));
     let failed = Ran::first(Head::New, Workflow::Ci, Status::Failed);
-    let [fresh, heard, checking] =
-        [failed.aged(minutes(5)), failed.aged(minutes(25)), Ran::first(Head::New, Workflow::Ci, Status::Active)]
-            .map(observed);
+    let active = Ran::first(Head::New, Workflow::Ci, Status::Active);
+    let [fresh, heard, spoken, checking] =
+        [failed.aged(minutes(5)), failed.aged(minutes(25)), failed.aged(minutes(20)), active].map(observed);
     let restarts = [Vec::new(), vec![pid]].map(|running| {
         [minutes(19), minutes(20)].map(|quiet| {
             let session = Session { running: running.clone(), quiet };
-            [&fresh, &heard, &checking]
+            [&fresh, &heard, &spoken, &checking]
                 .map(|seen| Observed { work: Some(session.clone()), ..seen.clone() }.reconciled().restart)
         })
     });
@@ -551,8 +551,8 @@ fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one
     Passed::equal(
         &restarts,
         &[
-            [[None, None, None], [Some(Restart::Resume(vec![woken])), None, None]],
-            [[None, None, None], [replaced.clone(), replaced, None]],
+            [[None, None, None, None], [Some(Restart::Resume(vec![woken])), None, None, None]],
+            [[None, None, None, None], [replaced.clone(), replaced.clone(), replaced, None]],
         ],
     )
 }
