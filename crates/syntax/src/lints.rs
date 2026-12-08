@@ -56,7 +56,7 @@ pub(crate) use no_test_only_api::NoTestOnlyApi;
 pub(crate) use one_edge::OneEdge;
 pub(crate) use port_cells::PortCells;
 pub(crate) use port_claims::PortClaims;
-pub(crate) use port_model::{ForeignFacts, PortModel};
+pub(crate) use port_model::PortModel;
 pub(crate) use process_starters::ProcessStarters;
 pub(crate) use public_api_tests::PublicApiTests;
 pub(crate) use public_surface::PublicSurface;

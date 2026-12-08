@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use pipeline::Measure;
 
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
 use crate::source::Source;
 use crate::workspace::{Package, Stage};
@@ -14,14 +15,6 @@ use crate::workspace::{Package, Stage};
 pub(crate) struct ForeignFact {
     foreign: String,
     package: String,
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct ForeignFacts {
-        named: Vec<ForeignFact>,
-        leaked: Findings,
-    }
 }
 
 #[derive(Debug)]
@@ -77,25 +70,45 @@ impl<'file> Lint<'file> for PortModel<'file> {
     const HEADLINE: &'static str =
         "a foreign crate named in code lives in exactly one port crate per stage, expansion or run";
 
-    type Fact = ForeignFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> PortModel<'file> {
         let foreign = source.package().dependencies().iter().map(|dependency| dependency.name().to_owned()).collect();
         PortModel { source, foreign, named: BTreeSet::new(), leaked: Vec::new() }
     }
 
-    fn fact(self, source: &'file Source) -> ForeignFacts {
-        let package = source.package().crate_name();
-        let named = self.named.into_iter().map(|foreign| ForeignFact { foreign, package: package.clone() }).collect();
-        ForeignFacts { named, leaked: Findings::found(PortModel::HEADLINE, self.source.shown(), self.leaked) }
+    fn fact(self, _source: &'file Source) -> Findings {
+        Findings::found(PortModel::HEADLINE, self.source.shown(), self.leaked)
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let whole = Item::of(Kind::Crate, &krate, &[]);
+        let held = self.named.iter().map(|foreign| {
+            let named = Item::of(Kind::Crate, foreign, &[]);
+            Claim::new(whole.clone(), Relation::Mentions, named, 0)
+        });
+        Claims::of(held)
+    }
+
+    fn judged(claimed: &Claimed, packages: &[Arc<Package>]) -> Vec<Finding> {
+        PortModel::judging(claimed, packages)
     }
 }
 
-impl Fact for ForeignFacts {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+impl PortModel<'_> {
+    fn judging(claimed: &Claimed, packages: &[Arc<Package>]) -> Vec<Finding> {
         let by_name: BTreeMap<String, &Arc<Package>> =
             packages.iter().map(|package| (package.crate_name(), package)).collect();
-        let staged = self.named.into_iter().map(|fact| {
+        let named = claimed.files().flat_map(|filed| {
+            let mentions = filed.claims.stated(Relation::Mentions);
+            mentions
+                .filter(|claim| claim.subject.kinded(Kind::Crate).is_some())
+                .filter_map(|claim| claim.object.kinded(Kind::Crate))
+                .map(|foreign| ForeignFact { foreign: foreign.shown().to_owned(), package: filed.krate().to_owned() })
+                .collect::<Vec<ForeignFact>>()
+        });
+        let staged = named.map(|fact| {
             let stage = by_name.get(&fact.package).map_or(Stage::Run, |package| package.stage(packages));
             BTreeMap::from([((fact.foreign, stage), BTreeSet::from([fact.package]))])
         });
@@ -115,6 +128,6 @@ impl Fact for ForeignFacts {
                     })
                     .collect::<Vec<Finding>>()
             });
-        self.leaked.into_iter().chain(shared).collect()
+        shared.collect()
     }
 }

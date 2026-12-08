@@ -277,6 +277,11 @@ impl Filed<'_> {
         stated.find_map(|claim| Read::situating(&claim.object)).unwrap_or(Read::Elsewhere)
     }
 
+    pub(crate) fn krate(&self) -> &str {
+        let mut stated = self.claims.stated(Relation::Situates);
+        stated.find_map(|claim| claim.subject.kinded(Kind::File)).map_or("", |file| file.krate.inner().as_str())
+    }
+
     pub(crate) fn compiled(&self) -> Option<&Item> {
         let mut stated = self.claims.stated(Relation::Situates);
         stated.find_map(|claim| claim.object.kinded(Kind::Crate))
