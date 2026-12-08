@@ -1,7 +1,11 @@
 {
-  "query": "\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n",
+  "query": "\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n",
   "describe": {
     "columns": [
+      {
+        "name": "session",
+        "type_info": "Text"
+      },
       {
         "name": "uuid",
         "type_info": "Text"
@@ -23,6 +27,7 @@
       "Right": 0
     },
     "nullable": [
+      false,
       false,
       false,
       false,
