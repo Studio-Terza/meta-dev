@@ -8,7 +8,7 @@ use invariants::Ignoring;
 use newtype::Wrapping;
 use pipeline::{Frontier, Walk, Walked};
 use port_core::{Pass, Real, Serve};
-use timer_ports::{Deadline, Due, Wall};
+use timer_ports::{Deadline, Due, Timeout, Wall};
 
 use crate::ignored::Ignored;
 use crate::shell::Output;
@@ -41,19 +41,20 @@ enum Waited {
 struct Polling<'child> {
     child: &'child mut Child,
     deadline: Deadline,
+    poll: Duration,
 }
 
 impl<'child> Frontier for Polling<'child> {
     type Reached = Result<Waited, DispatchFailure>;
 
     fn stepped(self) -> Walked<Polling<'child>, Result<Waited, DispatchFailure>> {
-        let Polling { child, deadline } = self;
+        let Polling { child, deadline, poll } = self;
         match (deadline.due(Wall::now()), child.try_wait()) {
             (Due::Passed, _) => Walked::Reached(Ok(Waited::Overdue)),
             (Due::Pending, Ok(Some(status))) => Walked::Reached(Ok(Waited::Exited(status))),
             (Due::Pending, Ok(None)) => {
-                thread::sleep(SystemShell::POLL);
-                Walked::Going(Polling { child, deadline })
+                thread::sleep(poll);
+                Walked::Going(Polling { child, deadline, poll })
             }
             (Due::Pending, Err(failure)) => Walked::Reached(Err(DispatchFailure::Collect(failure))),
         }
@@ -136,7 +137,7 @@ impl SystemShell {
     }
 
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
-        match SystemShell::waited(&mut running.child, running.deadline)? {
+        match SystemShell::waited(&mut running.child, running.deadline, SystemShell::POLL)? {
             Waited::Exited(status) => {
                 let printed = Printed::new(SystemShell::collected(running.reading.take())?);
                 let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
@@ -146,8 +147,8 @@ impl SystemShell {
         }
     }
 
-    fn waited(child: &mut Child, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        Walk::walked(Polling { child, deadline })
+    fn waited(child: &mut Child, deadline: Deadline, poll: Duration) -> Result<Waited, DispatchFailure> {
+        Walk::walked(Polling { child, deadline, poll })
     }
 
     fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<String, DispatchFailure> {
@@ -161,6 +162,9 @@ impl SystemShell {
 }
 
 impl Running {
+    const REAPING: Timeout = Timeout::new(1);
+    const REAP: Duration = Duration::from_millis(5);
+
     fn slain(child: &Child) -> io::Result<ExitStatus> {
         Command::new(SystemShell::KILL)
             .args(SystemShell::SIGNAL)
@@ -180,9 +184,11 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let left = self.alive().map(|child| Running::slain(child).and_then(|_signalled| child.wait()));
-        left.map_or_default(|reaped| {
-            reaped.ignoring(Ignored::Unreaped);
+        let deadline = Deadline::after(Wall::now(), Running::REAPING);
+        let signalled =
+            self.alive().and_then(|child| Running::slain(child).ignoring(Ignored::Unsignalled).map(|_sent| child));
+        signalled.map_or_default(|child| {
+            SystemShell::waited(child, deadline, Running::REAP).ignoring(Ignored::Unreaped);
         });
     }
 }
