@@ -284,7 +284,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story]]
-name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read'
+name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read'
 
 [[story.step]]
 words = ['reconcile']
@@ -447,6 +447,30 @@ brief = "sessions/brief.md"
 ''' },
   { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
+{"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777","mergedAt":"2026-12-01T23:50:00Z"},
+{"number":6,"headRefName":"graph/six","headRefOid":"6666666666666666666666666666666666666666","mergedAt":"2026-12-01T23:00:00Z"}
+]''' }, { Succeeded = '''
+worktree work/main
+HEAD a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+branch refs/heads/main
+''' }] },
+  { Succeeded = '4242' },
 ]
 
 [[story]]

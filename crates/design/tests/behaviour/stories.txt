@@ -292,7 +292,7 @@ read work/.meta/local.toml
 +60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
 +60 gh run cancel 20 --repo Studio-Terza/meta-dev in work/main
 
-## a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read
+## a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read
 $ reconcile < 
 {"restart":{"replaced":[],"carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
@@ -389,6 +389,18 @@ tail sessions/work.jsonl last 0 within 10
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
+$ reconcile < 
+{"restart":{"replaced":[],"carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
+tail sessions/work.jsonl last 0 within 10
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++0 claude -p {"decisions":[{"merged":{"pull":7}}],"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 
 ## a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked
 $ reconcile < 
