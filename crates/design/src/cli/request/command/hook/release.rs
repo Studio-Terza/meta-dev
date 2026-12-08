@@ -4,7 +4,7 @@ mod follow;
 use console_ports::Shown;
 use file_ports::Text;
 use gh_ports::PullNumber;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, State, Tape};
 
 use super::super::Ground;
 use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
@@ -119,27 +119,46 @@ impl Unsettled {
          failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.";
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Reply<'static>, Failure>>, by = Merging::rereading)]
+struct Rereading<'ground> {
+    #[asks]
+    local: Read,
+    #[asks]
+    edited: Option<Read>,
+    ground: &'ground Ground,
+    path: Given,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Pushing<Merging<'ground>>, by = Merging::opening)]
+struct Opening<'ground> {
+    #[asks]
+    local: Read,
+    merging: Merging<'ground>,
+    pull: PullNumber,
+}
+
 impl<'ground> Merging<'ground> {
-    #[asks(local: Read, edited: Option<Read>)]
     fn rereading(
-        ground: &'ground Ground,
-        path: &Given,
+        state: Rereading<'ground>,
         local: Result<Text, Refusal>,
         edited: Option<Result<Text, Refusal>>,
     ) -> Ended<Result<Reply<'static>, Failure>> {
+        let Rereading { ground, path, .. } = state;
         let reread = edited.unwrap_or_else(|| local.clone());
-        Ended(Ok(match ground.typed(path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
+        Ended(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
-                let misread = Misread { path: ground.rendered(&ground.resolved(path)), typed, read: Reason::of(&read) };
+                let misread =
+                    Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Reason::of(&read) };
                 Reply::Block { reason: Encoded::lines([&misread]) }
             }
             Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
         }))
     }
 
-    #[asks(local: Read)]
-    fn opening(merging: Merging<'ground>, pull: PullNumber, read: Result<Text, Refusal>) -> Pushing<Merging<'ground>> {
+    fn opening(state: Opening<'ground>, read: Result<Text, Refusal>) -> Pushing<Merging<'ground>> {
+        let Opening { merging, pull, .. } = state;
         Merging { merged: Some(Merged { pull, local: Local::heard(read) }), ..merging }.pushes()
     }
 }

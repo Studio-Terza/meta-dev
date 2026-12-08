@@ -8,7 +8,7 @@ use file_ports::{Location, Size, Stamp};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
-use machine::{Boxed, Driven, Edge, Next, Refusal, Tail, Tailed, steps};
+use machine::{Boxed, Driven, Edge, Next, Refusal, Tail, Tailed};
 use newtype::Wrapping;
 use reconcile::{Attempt, Observed, Restart, Session};
 use timer_ports::Timeout;
@@ -167,11 +167,42 @@ where
     }
 }
 
-#[steps]
+#[derive(machine::State, Debug)]
+#[state(Next = Surveyed<K>, by = Tender::surveying)]
+pub struct Surveying<K: Edge<Tended>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    changes: Vec<StatusShort>,
+    tends: Tends<K>,
+}
+
+#[derive(machine::State, Debug)]
+#[state(Next = Terminated<K>, by = Tender::terminating)]
+pub struct Terminating<K: Edge<Tended>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    terminate: Vec<Terminate>,
+    tends: Tends<K>,
+}
+
+#[derive(machine::State, Debug)]
+#[state(Next = K::Next, by = Tender::resuming)]
+pub struct Resuming<K: Edge<Tended>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    resume: Resume,
+    tends: Tends<K>,
+}
+
 impl Tender {
-    #[asks(changes: Vec<StatusShort>)]
     pub fn surveying<K: Edge<Tended>>(
-        tends: Tends<K>,
+        Surveying { tends, .. }: Surveying<K>,
         changed: Vec<Result<Changes, Unanswered<Infallible>>>,
     ) -> Surveyed<K>
     where
@@ -190,11 +221,11 @@ impl Tender {
         }
     }
 
-    #[asks(terminate: Vec<Terminate>)]
-    pub fn terminating<K: Edge<Tended>>(tends: Tends<K>, terminated: Vec<Option<Ran>>) -> Terminated<K>
+    pub fn terminating<K: Edge<Tended>>(state: Terminating<K>, terminated: Vec<Option<Ran>>) -> Terminated<K>
     where
         K::Next: Driven,
     {
+        let tends = state.tends;
         let refused = terminated.into_iter().find(|ran| ran.as_ref().and_then(Ran::succeeded).is_none());
         match refused {
             Some(_alive) => Terminated::Done(tends.then.take(Tended::Refused)),
@@ -202,11 +233,11 @@ impl Tender {
         }
     }
 
-    #[asks(resume: Resume)]
-    pub fn resuming<K: Edge<Tended>>(tends: Tends<K>, started: Result<Started, Unanswered<ParseIntError>>) -> K::Next
+    pub fn resuming<K: Edge<Tended>>(state: Resuming<K>, started: Result<Started, Unanswered<ParseIntError>>) -> K::Next
     where
         K::Next: Driven,
     {
+        let tends = state.tends;
         let tended = match started {
             Ok(_begun) => Tended::Resumed,
             Err(_unstarted) => Tended::Refused,

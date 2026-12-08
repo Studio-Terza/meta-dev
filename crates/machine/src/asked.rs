@@ -138,6 +138,9 @@ pub struct Say(pub Shown);
 pub struct Fanned<R>(pub Vec<R>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Both<A, B>(pub A, pub B);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -343,6 +346,21 @@ impl<R: Request> Request for Vec<R> {
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
         let asked: Vec<Asked> = self.iter().map(|request| request.asked(now)).collect();
         self.iter().zip(answered.split(&asked)).map(|(request, one)| request.heard(&one, now)).collect()
+    }
+}
+
+impl<A: Request, B: Request> Request for Both<A, B> {
+    type Answer = Both<A::Answer, B::Answer>;
+
+    fn asked(&self, now: Wall) -> Asked {
+        Asked::gathered(vec![self.0.asked(now), self.1.asked(now)])
+    }
+
+    fn heard(&self, answered: &Answered, now: Wall) -> Both<A::Answer, B::Answer> {
+        let split = answered.split(&[self.0.asked(now), self.1.asked(now)]);
+        let idle = Answered::idle();
+        let (first, rest) = split.split_first().unwrap_or((&idle, &[]));
+        Both(self.0.heard(first, now), self.1.heard(rest.first().unwrap_or(&idle), now))
     }
 }
 

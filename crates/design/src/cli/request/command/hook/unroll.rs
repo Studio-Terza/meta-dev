@@ -9,7 +9,7 @@ use newtype::{Newtype, Serialize, Wrapping};
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, State, Tape};
 use transcript_ports::{AgentId, SessionId};
 
 use super::super::Ground;
@@ -161,16 +161,35 @@ impl Hook for Running {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Probed<'ground>, by = Judging::probing)]
+struct Probing<'ground> {
+    #[asks]
+    briefing: Option<Read>,
+    #[asks]
+    markers: Vec<Stat>,
+    running: &'ground Running,
+    input: &'ground Input,
+    judging: Judging<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Judging::locating)]
+struct Locating<'ground> {
+    #[asks]
+    local: Read,
+    judging: Judging<'ground>,
+    pull: PullNumber,
+    repository: Repository,
+}
+
 impl<'ground> Judging<'ground> {
-    #[asks(briefing: Option<Read>, markers: Vec<Stat>)]
     fn probing(
-        running: &'ground Running,
-        input: &'ground Input,
-        judging: Judging<'ground>,
+        state: Probing<'ground>,
         briefing: Option<Result<Text, machine::Refusal>>,
         kinds: Vec<Kind>,
     ) -> Probed<'ground> {
+        let Probing { running, input, judging, .. } = state;
         let scope = match (&running.agent, briefing, &running.session) {
             (Some(_agent), Some(read), Some(session)) => {
                 let bounds =
@@ -192,13 +211,8 @@ impl<'ground> Judging<'ground> {
         }
     }
 
-    #[asks(local: Read)]
-    fn locating(
-        judging: Judging<'ground>,
-        pull: PullNumber,
-        repository: Repository,
-        read: Result<Text, machine::Refusal>,
-    ) -> Gate {
+    fn locating(state: Locating<'ground>, read: Result<Text, machine::Refusal>) -> Gate {
+        let Locating { judging, pull, repository, .. } = state;
         let local = Local::heard(read);
         let ground = judging.ground;
         let checkout = local.checkout.map(|given| ground.resolved(&given)).unwrap_or(judging.cwd);

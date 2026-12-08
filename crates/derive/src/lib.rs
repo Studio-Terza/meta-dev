@@ -7,6 +7,7 @@ use expand::patch::Patch;
 use expand::port::{Ask, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
+use expand::step::Step;
 use expand::store::{Columns, Statement};
 use expand::tree::Embedded;
 use expand::{Expansion, Input};
@@ -23,9 +24,9 @@ pub fn derive_keyed(input: TokenStream) -> TokenStream {
     Input::<Keyed>::derived(input.into()).into()
 }
 
-#[proc_macro_attribute]
-pub fn steps(attributes: TokenStream, item: TokenStream) -> TokenStream {
-    expand::step::Step::expanded(attributes.into(), item.into()).into()
+#[proc_macro_derive(State, attributes(state, asks))]
+pub fn derive_state(input: TokenStream) -> TokenStream {
+    Input::<Step>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Patch)]

@@ -1081,4 +1081,44 @@ impl Macro<'_> {
     pub(crate) fn text(self) -> Option<String> {
         self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
     }
+
+    pub(crate) fn absolutes(self) -> Vec<Absolute> {
+        self.tokens()
+            .levels()
+            .iter()
+            .flat_map(|level| {
+                let suffixes =
+                    iter::successors(Some(level.as_slice()), |rest| rest.split_first().map(|(_, tail)| tail));
+                suffixes.filter_map(Absolute::read).collect::<Vec<Absolute>>()
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Absolute {
+    pub root: String,
+    pub leaf: String,
+}
+
+impl Absolute {
+    const COLON: char = ':';
+
+    fn read(tokens: &[Token]) -> Option<Absolute> {
+        let colon = Absolute::COLON;
+        match tokens {
+            [
+                Token::Mark(a),
+                Token::Mark(b),
+                Token::Word(root),
+                Token::Mark(c),
+                Token::Mark(d),
+                Token::Word(leaf),
+                ..,
+            ] if [a, b, c, d].into_iter().all(|mark| *mark == colon) => {
+                Some(Absolute { root: root.text(), leaf: leaf.text() })
+            }
+            _ => None,
+        }
+    }
 }

@@ -6,7 +6,7 @@ use gh_ports::{
     RunList, Viewed,
 };
 use json_ports::JsonFailure;
-use machine::{Ended, Next, Read, Refusal, steps};
+use machine::{Ended, Next, Read, Refusal, State};
 
 use super::super::super::emit::{Applying, Emitted, Patched};
 use super::super::reply::{Concluding, Reply};
@@ -63,10 +63,60 @@ enum MergeDenial {
     Barred { pull: PullNumber, missed: Vec<Missed> },
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::heading)]
+pub(super) struct Heading {
+    #[asks]
+    head: PullHead,
+    merging: Merging,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::listing)]
+pub(super) struct Listing {
+    #[asks]
+    runs: RunList,
+    merging: Merging,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::attempting)]
+pub(super) struct Attempting {
+    #[asks]
+    attempt: RunAttempt,
+    rest: Vec<RunAttempt>,
+    merging: Merging,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::viewing)]
+pub(super) struct Viewing {
+    #[asks]
+    files: PullFiles,
+    merging: Merging,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::checking)]
+pub(super) struct Checking {
+    #[asks]
+    checks: ChecksList,
+    merging: Merging,
+    viewed: Viewed,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gate, by = Gate::reading)]
+pub(super) struct Reading {
+    #[asks]
+    specs: Vec<Read>,
+    merging: Merging,
+    barred: Barred,
+}
+
 impl Gate {
-    #[asks(head: PullHead)]
-    pub(super) fn heading(merging: Merging, headed: Result<Head, Unanswered<JsonFailure>>) -> Gate {
+    fn heading(state: Heading, headed: Result<Head, Unanswered<JsonFailure>>) -> Gate {
+        let Heading { merging, .. } = state;
         match headed {
             Ok(head) => {
                 let runs = RunList {
@@ -80,8 +130,8 @@ impl Gate {
         }
     }
 
-    #[asks(runs: RunList)]
-    pub(super) fn listing(merging: Merging, listed: Result<Vec<Run>, Unanswered<JsonFailure>>) -> Gate {
+    fn listing(state: Listing, listed: Result<Vec<Run>, Unanswered<JsonFailure>>) -> Gate {
+        let Listing { merging, .. } = state;
         match listed {
             Ok(runs) => {
                 let attempts: Vec<RunAttempt> =
@@ -92,21 +142,17 @@ impl Gate {
         }
     }
 
-    #[asks(attempt: RunAttempt)]
-    pub(super) fn attempting(
-        rest: &[RunAttempt],
-        merging: Merging,
-        attempted: Result<Attempted, Unanswered<JsonFailure>>,
-    ) -> Gate {
+    fn attempting(state: Attempting, attempted: Result<Attempted, Unanswered<JsonFailure>>) -> Gate {
+        let Attempting { rest, merging, .. } = state;
         match attempted.map(Attempted::gated) {
             Ok(Some(gate)) => Gate::denied(&MergeDenial::Rerun { pull: merging.pull, gate }),
-            Ok(None) => Gate::attempts(rest, merging),
+            Ok(None) => Gate::attempts(&rest, merging),
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Attempt }),
         }
     }
 
-    #[asks(files: PullFiles)]
-    pub(super) fn viewing(merging: Merging, answered: Result<Viewed, Unanswered<JsonFailure>>) -> Gate {
+    fn viewing(state: Viewing, answered: Result<Viewed, Unanswered<JsonFailure>>) -> Gate {
+        let Viewing { merging, .. } = state;
         match answered {
             Ok(viewed) => {
                 let checks = ChecksList {
@@ -120,12 +166,8 @@ impl Gate {
         }
     }
 
-    #[asks(checks: ChecksList)]
-    pub(super) fn checking(
-        merging: Merging,
-        viewed: Viewed,
-        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
-    ) -> Gate {
+    fn checking(state: Checking, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Gate {
+        let Checking { merging, viewed, .. } = state;
         match (listed, &merging.specs) {
             (Ok(checks), Some(folder)) => {
                 let barred = Barred::new(merging.pull, viewed, &checks);
@@ -137,8 +179,8 @@ impl Gate {
         }
     }
 
-    #[asks(specs: Vec<Read>)]
-    pub(super) fn reading(merging: &Merging, barred: &Barred, read: Vec<Result<Text, Refusal>>) -> Gate {
+    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gate {
+        let Reading { merging, barred, .. } = state;
         match (barred.judged(&Barred::specs(read)), &merging.queue) {
             (Judgment::Clear, _) => Gate::passed(),
             (Judgment::Refused(missed), _) => Gate::denied(&MergeDenial::Barred { pull: merging.pull, missed }),

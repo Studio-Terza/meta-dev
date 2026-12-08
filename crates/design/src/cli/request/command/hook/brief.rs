@@ -2,7 +2,7 @@ use design_messages::{OwnerHistory, Said as History};
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Fields, Lenient};
-use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, Tape, Written, steps};
+use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, State, Tape, Written};
 use transcript_ports::Body;
 
 use super::super::Ground;
@@ -69,7 +69,18 @@ impl Brief {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Looked<Rewriting<'brief>>, by = Rewriting::gathering)]
+struct Gathering<'brief> {
+    #[asks]
+    scratch: Make,
+    #[asks]
+    owners: Fetch<OwnerHistory>,
+    #[asks]
+    tree: Read,
+    rewriting: Rewriting<'brief>,
+}
+
 impl<'brief> Rewriting<'brief> {
     fn ingested(self, ingested: Result<Tally, Failure>) -> Ingested<'brief> {
         match ingested {
@@ -90,13 +101,13 @@ impl<'brief> Rewriting<'brief> {
         })))
     }
 
-    #[asks(scratch: Make, owners: Fetch<OwnerHistory>, tree: Read)]
     fn gathering(
-        rewriting: Rewriting<'brief>,
+        state: Gathering<'brief>,
         made: Result<Written, Refusal>,
         owners: Result<Vec<History>, Refusal>,
         planted: Result<Text, Refusal>,
     ) -> Looked<Rewriting<'brief>> {
+        let rewriting = state.rewriting;
         match (made, owners.ignoring(Ignored::Unanswered)) {
             (Err(refused), _history) => Looked::Found(Ended(Err(Failure::Refused(refused)))),
             (Ok(_made), Some(history)) => {

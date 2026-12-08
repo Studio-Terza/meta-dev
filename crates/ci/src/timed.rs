@@ -5,7 +5,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Step, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Step, Tape};
 use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::Wall;
@@ -40,7 +40,35 @@ enum Finished {
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Step<Spawning, Result<Answer, Failure>>, by = Timed::limiting)]
+struct Limiting {
+    #[asks]
+    limits: Read,
+    timed: Timed,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Finished, by = Timed::spawning)]
+struct Spawning {
+    #[asks]
+    spawn: Spawn,
+    timed: Timed,
+    limit: Stage,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Answer, Failure>>, by = Timed::marking)]
+struct Marking {
+    #[asks]
+    mark: Read,
+    file: File,
+    timed: Timed,
+    limit: Stage,
+    ran: Ran,
+    ended: Wall,
+}
+
 impl Timed {
     const CURRENT: &'static str = ".";
 
@@ -82,8 +110,8 @@ impl Timed {
         Ok(told.showing(judged.annotation()))
     }
 
-    #[asks(limits: Read)]
-    fn limiting(timed: Timed, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
+    fn limiting(state: Limiting, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
+        let Limiting { timed, .. } = state;
         let limited = read
             .map_err(|said| Failure::Unreadable { path: timed.limits.clone(), said })
             .and_then(|text| Stage::read(&text, &timed.stage));
@@ -104,8 +132,8 @@ impl Timed {
         }
     }
 
-    #[asks(spawn: Spawn)]
-    fn spawning(timed: Timed, limit: Stage, spawned: Spawned) -> Finished {
+    fn spawning(state: Spawning, spawned: Spawned) -> Finished {
+        let Spawning { timed, limit, .. } = state;
         let Spawned { ran: finished, took, ended } = spawned;
         match (finished, timed.since.clone()) {
             (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
@@ -116,22 +144,15 @@ impl Timed {
         }
     }
 
-    #[asks(mark: Read)]
-    fn marking(
-        file: &File,
-        timed: &Timed,
-        limit: &Stage,
-        ran: &Ran,
-        ended: Wall,
-        read: Result<Text, Refusal>,
-    ) -> Ended<Result<Answer, Failure>> {
+    fn marking(state: Marking, read: Result<Text, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let Marking { file, timed, limit, ran, ended, .. } = state;
         let unmarked = || Failure::Unmarked(file.clone());
         let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
             let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
             let seconds = first.parse::<f64>().map_err(|_unparsed| unmarked())?;
             Wall::from_seconds(seconds).filter(|start| *start <= ended).ok_or_else(unmarked)
         });
-        Ended(started.and_then(|start| timed.judged(limit, ran, Took::from(ended.since(start)))))
+        Ended(started.and_then(|start| timed.judged(&limit, &ran, Took::from(ended.since(start)))))
     }
 }
 

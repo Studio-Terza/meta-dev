@@ -5,7 +5,7 @@ use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumbe
 use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Driven, Edge, Next, steps};
+use machine::{Driven, Edge, Next, State};
 use newtype::Wrapping;
 
 use super::super::cites::Cites;
@@ -56,18 +56,66 @@ where
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Pushing<K>, by = Respelled::locating)]
+pub struct Locating<K: Edge<Respelled>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    branch: CurrentBranch,
+    #[asks]
+    remote: OriginRemote,
+    pushes: Pushes<K>,
+    place: Place,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Pushing<K>, by = Respelled::describing)]
+pub struct Describing<K: Edge<Respelled>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    viewed: CheckedOutPull,
+    pushes: Pushes<K>,
+    origin: Origin,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Pushing<K>, by = Respelled::respelling)]
+pub struct Respelling<K: Edge<Respelled>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    ahead: Compare,
+    pushes: Pushes<K>,
+    origin: Origin,
+    described: Described,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Pushing<K>, by = Respelled::spelling)]
+pub struct Spelling<K: Edge<Respelled>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    edit: BodyEdit,
+    pushes: Pushes<K>,
+}
+
 impl Respelled {
-    #[asks(branch: CurrentBranch, remote: OriginRemote)]
     pub fn locating<K: Edge<Respelled>>(
-        pushes: Pushes<K>,
-        place: Place,
+        state: Locating<K>,
         current: Result<Branch, Unanswered<Unbranched>>,
         remote: Result<Remote, Unanswered<Infallible>>,
     ) -> Pushing<K>
     where
         K::Next: Driven,
     {
+        let Locating { pushes, place, .. } = state;
         let owned = remote.ignoring(Ignored::Unrespelled).and_then(|read| Repository::remote(read.url()));
         match (current.ignoring(Ignored::Unrespelled), owned) {
             (Some(branch), Some(repository)) => {
@@ -80,15 +128,14 @@ impl Respelled {
         }
     }
 
-    #[asks(viewed: CheckedOutPull)]
     pub fn describing<K: Edge<Respelled>>(
-        pushes: Pushes<K>,
-        origin: Origin,
+        state: Describing<K>,
         viewed: Result<Described, Unanswered<JsonFailure>>,
     ) -> Pushing<K>
     where
         K::Next: Driven,
     {
+        let Describing { pushes, origin, .. } = state;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
                 let ahead = Compare::Ahead {
@@ -102,16 +149,14 @@ impl Respelled {
         }
     }
 
-    #[asks(ahead: Compare)]
     pub fn respelling<K: Edge<Respelled>>(
-        pushes: Pushes<K>,
-        origin: &Origin,
-        described: &Described,
+        state: Respelling<K>,
         compared: Result<Compared, Unanswered<JsonFailure>>,
     ) -> Pushing<K>
     where
         K::Next: Driven,
     {
+        let Respelling { pushes, origin, described, .. } = state;
         let read = compared.ignoring(Ignored::Unrespelled);
         match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
             Some(respelled) => {
@@ -127,11 +172,11 @@ impl Respelled {
         }
     }
 
-    #[asks(edit: BodyEdit)]
-    pub fn spelling<K: Edge<Respelled>>(edit: &BodyEdit, pushes: Pushes<K>, _edited: Option<Ran>) -> Pushing<K>
+    pub fn spelling<K: Edge<Respelled>>(state: Spelling<K>, _edited: Option<Ran>) -> Pushing<K>
     where
         K::Next: Driven,
     {
+        let Spelling { edit, pushes } = state;
         let respelled = pushes.respelled.iter().copied().chain([edit.pull]).collect();
         Pushes { respelled, ..pushes }.next()
     }

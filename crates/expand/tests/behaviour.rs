@@ -66,7 +66,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
         .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
         .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
-        .chain(derived.step.iter().map(|item| expanded("step", item, |made| Step::expanded(TokenStream::new(), made))))
+        .chain(derived.step.iter().map(|item| expanded("step", item, Input::<Step>::derived)))
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))

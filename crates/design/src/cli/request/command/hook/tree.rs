@@ -6,7 +6,7 @@ use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, Write, Written, steps};
+use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, State, Write, Written};
 use pipeline::Measure;
 use transcript_ports::Body;
 
@@ -57,22 +57,63 @@ pub struct Looking<'asked> {
     pub file: &'asked Place,
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = K::Next, by = Grove::building)]
+pub struct Building<K: Edge<Planted>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    planting: Long,
+    history: Vec<Said>,
+    then: K,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Quoted<K>, by = Grove::seeking)]
+pub struct Seeking<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    searching: Prompt,
+    #[asks]
+    attaching: Option<Prompt>,
+    seen: Seen,
+    then: K,
+}
+
+#[derive(State, Debug)]
+#[state(Next = K::Next, by = Grove::quoting)]
+pub struct Quoting<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    fanned: Fanned<Prompt>,
+    #[asks]
+    write: Option<Write>,
+    reading: Reading,
+    unread: Unread,
+    shelves: Vec<Shelf>,
+    then: K,
+}
+
 impl Grove {
     pub fn planted<K>(history: &[Said], scratch: &Place, then: K) -> Building<K>
     where
         K: Edge<Planted>,
         K::Next: Driven,
     {
-        Building { building: Tree::building(history, scratch), history: history.to_vec(), then }
+        Building { planting: Tree::building(history, scratch), history: history.to_vec(), then }
     }
 
-    #[asks(building: Long)]
-    pub fn building<K: Edge<Planted>>(history: &[Said], then: K, built: Result<Reply, Unanswered<Unreplied>>) -> K::Next
+    pub fn building<K: Edge<Planted>>(state: Building<K>, built: Result<Reply, Unanswered<Unreplied>>) -> K::Next
     where
         K::Next: Driven,
     {
-        then.take(Planted::of(Tree::default(), built, history))
+        let Building { history, then, .. } = state;
+        then.take(Planted::of(Tree::default(), built, &history))
     }
 
     pub fn looked<K>(asked: Looking<'_>, tree: Option<Tree>, then: K) -> Looked<K>
@@ -103,17 +144,16 @@ impl Grove {
         }
     }
 
-    #[asks(searching: Prompt, attaching: Option<Prompt>)]
     pub fn seeking<K: Edge<Answers>>(
-        seen: &Seen,
-        then: K,
+        state: Seeking<K>,
         searched: Result<Reply, Unanswered<Unreplied>>,
         attached: Option<Result<Reply, Unanswered<Unreplied>>>,
     ) -> Quoted<K>
     where
         K::Next: Driven,
     {
-        let Seen { tree, history, fresh, asked, scratch, file } = seen;
+        let Seeking { seen, then, .. } = state;
+        let Seen { tree, history, fresh, asked, scratch, file } = &seen;
         let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.picked(reply, history));
         let grown = attached
             .as_ref()
@@ -134,18 +174,15 @@ impl Grove {
         }
     }
 
-    #[asks(fanned: Fanned<Prompt>, write: Option<Write>)]
     pub fn quoting<K: Edge<Answers>>(
-        reading: &Reading,
-        unread: Unread,
-        shelves: Vec<Shelf>,
-        then: K,
+        state: Quoting<K>,
         fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
         written: Option<Result<Written, Refusal>>,
     ) -> K::Next
     where
         K::Next: Driven,
     {
+        let Quoting { reading, unread, shelves, then, .. } = state;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
         let replies: Vec<Option<Reply>> =
             fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();

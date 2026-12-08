@@ -11,7 +11,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written, steps};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
 use newtype::{Newtype, Serialize, Wrapping};
 use pipeline::Measure;
 
@@ -106,7 +106,33 @@ struct Planned<'plan> {
     shards: Shards,
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Step<Writing, Result<Answer, Failure>>, by = Plan::reading)]
+struct Reading {
+    #[asks]
+    reads: Vec<Read>,
+    plan: Plan,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Plan::writing)]
+struct Writing {
+    #[asks]
+    write: Write,
+    append: Append,
+    plan: Plan,
+    answer: Answer,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Answer, Failure>>, by = Plan::appending)]
+struct Appending {
+    #[asks]
+    append: Append,
+    plan: Plan,
+    answer: Answer,
+}
+
 impl Plan {
     const PER_SHARD: usize = 120;
 
@@ -140,8 +166,8 @@ impl Plan {
         Ok(Selection { names, output, answer })
     }
 
-    #[asks(reads: Vec<Read>)]
-    fn reading(plan: Plan, read: Vec<Result<Text, Refusal>>) -> Step<Writing, Result<Answer, Failure>> {
+    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Step<Writing, Result<Answer, Failure>> {
+        let Reading { plan, .. } = state;
         match File::texts(plan.inputs(), read).and_then(Plan::selection) {
             Ok(Selection { names, output, answer }) => {
                 let write = Write(plan.unselected.asked(), names);
@@ -152,21 +178,16 @@ impl Plan {
         }
     }
 
-    #[asks(write: Write)]
-    fn writing(
-        append: Append,
-        plan: Plan,
-        answer: Answer,
-        written: Result<Written, Refusal>,
-    ) -> Step<Appending, Result<Answer, Failure>> {
+    fn writing(state: Writing, written: Result<Written, Refusal>) -> Step<Appending, Result<Answer, Failure>> {
+        let Writing { append, plan, answer, .. } = state;
         match written {
             Ok(Written) => Step::Next(Appending { append, plan, answer }),
             Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
         }
     }
 
-    #[asks(append: Append)]
-    fn appending(plan: Plan, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+    fn appending(state: Appending, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let Appending { plan, answer, .. } = state;
         Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: plan.output, said }))
     }
 }

@@ -11,7 +11,7 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, State, Tape};
 use newtype::Wrapping;
 
 use super::super::Ground;
@@ -128,10 +128,64 @@ impl<'ground> Settling<'ground> {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Began<'ground>, by = Settling::opening)]
+struct Opening<'ground> {
+    #[asks]
+    local: Read,
+    finishing: &'ground Finishing,
+    unread: Desk<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Seeking<'ground>>, by = Settling::heading)]
+struct Heading<'ground> {
+    #[asks]
+    head: PullHead,
+    settling: Settling<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Seeking<'ground>>, by = Settling::remote)]
+struct Remote<'ground> {
+    #[asks]
+    remote: RemoteHead,
+    settling: Settling<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Sought<'ground>, by = Settling::seeking)]
+struct Seeking<'ground> {
+    #[asks]
+    worktrees: WorktreeList,
+    settling: Settling<'ground>,
+    branch: Branch,
+    head: CommitSha,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Surveying<'ground>>, by = Settling::probing)]
+struct Probing<'ground> {
+    #[asks]
+    merging: MergeHead,
+    settling: Settling<'ground>,
+    worktree: Checkout,
+    head: CommitSha,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Surveyed<'ground>, by = Settling::surveying)]
+struct Surveying<'ground> {
+    #[asks]
+    status: StatusShort,
+    settling: Settling<'ground>,
+    worktree: Checkout,
+    head: CommitSha,
+}
+
 impl<'ground> Settling<'ground> {
-    #[asks(local: Read)]
-    fn opening(finishing: &'ground Finishing, unread: Desk<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
+    fn opening(state: Opening<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
+        let Opening { finishing, unread, .. } = state;
         let desk = Desk { local: Local::heard(read), ..unread };
         let resolved = desk.local.origin(|given| desk.ground.resolved(given));
         let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
@@ -152,33 +206,24 @@ impl<'ground> Settling<'ground> {
         }
     }
 
-    #[asks(head: PullHead)]
-    fn heading(settling: Settling<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
+    fn heading(state: Heading<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
+        let Heading { settling, .. } = state;
         match viewed {
             Ok(head) => settling.tipped(Tip { branch: head.branch().clone(), head: Some(head.head()) }),
             Err(_unread) => Then::finished(settling.unread(UnreadStep::Head)),
         }
     }
 
-    #[asks(remote: RemoteHead)]
-    fn remote(
-        remote: RemoteHead,
-        settling: Settling<'ground>,
-        answered: Result<Found, Unanswered<JsonFailure>>,
-    ) -> Then<Seeking<'ground>> {
+    fn remote(state: Remote<'ground>, answered: Result<Found, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
+        let Remote { remote, settling } = state;
         match answered {
             Ok(found) => settling.tipped(Tip { branch: remote.branch, head: found.head() }),
             Err(_unread) => Then::finished(settling.unread(UnreadStep::Remote)),
         }
     }
 
-    #[asks(worktrees: WorktreeList)]
-    fn seeking(
-        settling: Settling<'ground>,
-        branch: &Branch,
-        head: CommitSha,
-        answered: Result<Listing, Unanswered<Infallible>>,
-    ) -> Sought<'ground> {
+    fn seeking(state: Seeking<'ground>, answered: Result<Listing, Unanswered<Infallible>>) -> Sought<'ground> {
+        let Seeking { settling, branch, head, .. } = state;
         let ground = settling.desk.ground;
         let found = answered.map(|listing| {
             let listed = Listing::worktrees(&listing);
@@ -186,7 +231,7 @@ impl<'ground> Settling<'ground> {
                 .listed()
                 .iter()
                 .map(|worktree| Checkout::new(worktree, ground))
-                .find_map(|worktree| worktree.on(branch))
+                .find_map(|worktree| worktree.on(&branch))
         });
         match found {
             Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
@@ -200,13 +245,8 @@ impl<'ground> Settling<'ground> {
         }
     }
 
-    #[asks(merging: MergeHead)]
-    fn probing(
-        settling: Settling<'ground>,
-        worktree: Checkout,
-        head: CommitSha,
-        merging: Option<Ran>,
-    ) -> Then<Surveying<'ground>> {
+    fn probing(state: Probing<'ground>, merging: Option<Ran>) -> Then<Surveying<'ground>> {
+        let Probing { settling, worktree, head, .. } = state;
         match merging.and_then(Ran::printed) {
             Some(_merging) => {
                 let shown = settling.desk.ground.rendered(worktree.place());
@@ -221,13 +261,8 @@ impl<'ground> Settling<'ground> {
         }
     }
 
-    #[asks(status: StatusShort)]
-    fn surveying(
-        settling: Settling<'ground>,
-        worktree: &Checkout,
-        head: CommitSha,
-        status: Result<Changes, Unanswered<Infallible>>,
-    ) -> Surveyed<'ground> {
+    fn surveying(state: Surveying<'ground>, status: Result<Changes, Unanswered<Infallible>>) -> Surveyed<'ground> {
+        let Surveying { settling, worktree, head, .. } = state;
         let shown = settling.desk.ground.rendered(worktree.place());
         let at = settling.report.at();
         match status.map(Changes::dirty) {

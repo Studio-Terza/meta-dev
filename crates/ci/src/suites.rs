@@ -6,7 +6,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape};
 
 use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
@@ -64,7 +64,23 @@ enum Gathered {
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Gathered, by = Suites::reading)]
+struct Reading {
+    #[asks]
+    reads: Vec<Read>,
+    suites: Suites,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Gathered, by = Suites::spawning)]
+struct Spawning {
+    #[asks]
+    spawn: Spawn,
+    suite: Suite,
+    running: Running,
+}
+
 impl Suites {
     pub(crate) fn new([limits, metadata, artifacts]: [File; 3], cone: BTreeSet<Crate>) -> Suites {
         Suites { limits, metadata, artifacts, cone }
@@ -101,20 +117,20 @@ impl Suites {
         Ok(Running { stages, suites, spent: BTreeMap::new(), failed: Vec::new() })
     }
 
-    #[asks(reads: Vec<Read>)]
-    fn reading(suites: &Suites, read: Vec<Result<Text, Refusal>>) -> Gathered {
+    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gathered {
+        let Reading { suites, .. } = state;
         match File::texts(suites.inputs(), read).and_then(|texts| suites.running(texts)) {
             Ok(running) => running.following(),
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }
     }
 
-    #[asks(spawn: Spawn)]
-    fn spawning(suite: &Suite, running: Running, spawned: Spawned) -> Gathered {
+    fn spawning(state: Spawning, spawned: Spawned) -> Gathered {
+        let Spawning { suite, running, .. } = state;
         let Spawned { ran, took, .. } = spawned;
         let program = Program::new(suite.executable.display().to_string());
         match ran {
-            Ok(finished) => running.ran(suite, &finished, Duration::from(took)).following(),
+            Ok(finished) => running.ran(&suite, &finished, Duration::from(took)).following(),
             Err(said) => Gathered::Ended(Ended(Err(Failure::Unstarted { program, said }))),
         }
     }

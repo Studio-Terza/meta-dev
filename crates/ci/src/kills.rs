@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Tape, Write, Written, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, State, Tape, Write, Written};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -49,6 +49,34 @@ enum Followed {
     Ended(Ended<Result<Answer, Failure>>),
 }
 
+#[derive(State, Debug)]
+#[state(Next = Followed, by = Gathered::opening)]
+struct Opening {
+    #[asks]
+    read: Read,
+    file: File,
+    gathered: Gathered,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Followed, by = Gathered::logging)]
+struct Logging {
+    #[asks]
+    read: Read,
+    file: File,
+    outcome: Outcome,
+    gathered: Gathered,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Answer, Failure>>, by = Gathered::reporting)]
+struct Reporting {
+    #[asks]
+    write: Write,
+    file: File,
+    answer: Answer,
+}
+
 impl Kills {
     pub(crate) fn new(report: File, shards: Vec<File>) -> Kills {
         Kills { report, shards }
@@ -59,7 +87,6 @@ impl Kills {
     }
 }
 
-#[steps]
 impl Gathered {
     fn following(self) -> Followed {
         let Gathered { kills, outcomes, ran } = self;
@@ -96,8 +123,8 @@ impl Gathered {
         Gathered { kills: Kills { shards, ..kills }, outcomes, ran }.following()
     }
 
-    #[asks(read: Read)]
-    fn opening(file: File, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+    fn opening(state: Opening, read: Result<Text, Refusal>) -> Followed {
+        let Opening { file, gathered, .. } = state;
         let listed = read
             .map_err(|said| Failure::Unreadable { path: file.clone(), said })
             .and_then(|text| Shard::outcomes(file, &text));
@@ -107,8 +134,8 @@ impl Gathered {
         }
     }
 
-    #[asks(read: Read)]
-    fn logging(file: File, outcome: Outcome, gathered: Gathered, read: Result<Text, Refusal>) -> Followed {
+    fn logging(state: Logging, read: Result<Text, Refusal>) -> Followed {
+        let Logging { file, outcome, gathered, .. } = state;
         match read {
             Ok(text) => {
                 let Gathered { kills, outcomes, ran } = gathered;
@@ -119,8 +146,8 @@ impl Gathered {
         }
     }
 
-    #[asks(write: Write)]
-    fn reporting(file: File, answer: Answer, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+    fn reporting(state: Reporting, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let Reporting { file, answer, .. } = state;
         let answered = written.map(|Written| answer);
         Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
     }
