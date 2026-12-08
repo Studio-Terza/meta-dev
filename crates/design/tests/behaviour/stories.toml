@@ -707,7 +707,59 @@ heard = [
 ]
 
 [[story]]
-name = 'a stop with nothing running stalls, and one without a session passes'
+name = 'a stop with nothing running stalls, unless it is the work session named in local settings, which the reconciler wakes, and one without a session passes'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 3 }] },
+  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "s"
+transcript = "/h/.claude/projects/-h-work/s.jsonl"
+brief = "work/.meta/work-session.md"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
+]
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
+''' }] },
+  { All = [{ Committed = 3 }] },
+  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "w"
+transcript = "/h/.claude/projects/-h-work/w.jsonl"
+brief = "work/.meta/work-session.md"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
 
 [[story.step]]
 words = ['hook', 'stop']
