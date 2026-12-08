@@ -592,8 +592,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -621,8 +621,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
