@@ -24,6 +24,8 @@ pub(crate) enum Kind {
     Macro,
     Term,
     Local,
+    Program,
+    Protocol,
     Shape,
     Meta,
 }
