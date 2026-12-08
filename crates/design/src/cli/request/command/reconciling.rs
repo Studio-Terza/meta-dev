@@ -22,7 +22,7 @@ use machine::{
     Unlock, Written,
 };
 use newtype::Wrapping;
-use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run, Session};
+use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Queued as Waiting, Raised, Run, Session};
 use timer_ports::Wall;
 
 use super::super::Ground;
@@ -308,8 +308,10 @@ where
     fn judged(self, pulls: Vec<Pull>, runs: Vec<Run>, held: Vec<PullNumber>) -> Judged<K> {
         let Heads { main, installed, landed, checkouts, work } = self.heads.clone();
         let escalated = self.queue.raised();
-        let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work };
-        let state = tending::State::observed(&observed);
+        let unblocked = self.queue.unblocked();
+        let queued = unblocked.as_ref().map_or(Waiting::Empty, |_item| Waiting::Waiting);
+        let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work, queued };
+        let state = tending::State::observed(&observed, unblocked);
         let planned = Carrying::new(observed.reconciled(), state, &self.merges, &self.installs, &self.escalations);
         let merging: Vec<PullNumber> = planned.merges().map(|merge| merge.pull).collect();
         match (&self.merges, merging.is_empty()) {
