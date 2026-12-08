@@ -4,17 +4,20 @@ use syn::Macro;
 use syn::visit::{self, Visit};
 
 use crate::budget::{Budget, TestBudget};
+use pipeline::Measure;
+
+use crate::claims::{Claimed, Claims, Read};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
-    DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
-    HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
-    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells,
-    PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries,
-    SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    AdapterFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
+    DisjointedPipelines, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops,
+    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
+    NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters,
+    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts, TargetOptouts, TestOnlyFacts,
+    TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -121,6 +124,7 @@ macro_rules! lineup {
         pipeline::measured! {
             #[derive(Debug)]
             pub(crate) struct Facts {
+                pub claimed: Claimed,
                 $(pub $lint: $fact,)*
                 $(pub $report: $gathered,)*
             }
@@ -136,7 +140,12 @@ macro_rules! lineup {
 
             fn facts(self, source: &$life Source) -> Facts {
                 let Lineup { $($lint,)* $($report,)* } = self;
+                let held = [$($lint.lint.claimed(source),)* $($report.lint.claimed(source),)*];
+                let claims = <Claims as Measure>::total(held);
+                let read = Read::of(source.place());
+                let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, claims);
                 Facts {
+                    claimed,
                     $($lint: $lint.lint.fact(source),)*
                     $($report: $report.lint.fact(source),)*
                 }
@@ -169,12 +178,11 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
-                let Facts { $($lint,)* .. } = self;
-                [$(Fact::findings($lint, packages),)* Fact::findings(TargetOptouts::default(), packages)]
-                    .into_iter()
-                    .flatten()
-                    .collect()
+            pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+                let Facts { claimed, $($lint,)* .. } = self;
+                let judged = [$(<$kind as Lint<$life>>::judged(&claimed, packages),)*];
+                let held = [$(Fact::findings($lint, packages),)* Fact::findings(TargetOptouts::default(), packages)];
+                judged.into_iter().chain(held).flatten().collect()
             }
         }
 
@@ -268,7 +276,7 @@ nodes!(walker {
         manual_iteration: ManualIteration => Findings,
         process_starters: ProcessStarters => Findings,
         public_surface: PublicSurface<'file> => SurfaceFacts,
-        public_api_tests: PublicApiTests<'file> => ApiFacts,
+        public_api_tests: PublicApiTests<'file> => Findings,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
         bare_outcomes: BareOutcomes<'file> => OutcomeFacts,
         no_dyn: NoDyn => Findings,
@@ -276,14 +284,14 @@ nodes!(walker {
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
         real_adapters: RealAdapters<'file> => AdapterFacts,
-        module_cycles: ModuleCycles<'file> => ModuleFacts,
+        module_cycles: ModuleCycles<'file> => Findings,
         hand_measures: HandMeasures => Findings,
-        hand_display: HandDisplay => DisplayFacts,
+        hand_display: HandDisplay => Findings,
         hand_machines: HandMachines => Findings,
         port_cells: PortCells => Findings,
         hidden_loops: HiddenLoops => Findings,
         call_cycles: CallCycles<'file> => CallFacts,
-        marker_homes: MarkerHomes<'file> => HomeFacts,
+        marker_homes: MarkerHomes<'file> => Findings,
         port_model: PortModel<'file> => ForeignFacts,
         port_claims: PortClaims => ClaimFacts,
         one_edge: OneEdge<'file> => EdgeFacts,

@@ -44,6 +44,10 @@ impl Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 
+    pub(crate) fn held(found: impl IntoIterator<Item = Finding>) -> Findings {
+        Findings(found.into_iter().collect())
+    }
+
     pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
         let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging =

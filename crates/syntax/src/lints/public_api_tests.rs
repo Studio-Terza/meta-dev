@@ -1,12 +1,16 @@
 use std::collections::BTreeSet;
+use std::slice;
 use std::sync::Arc;
 
 use file_ports::Location;
 
-use crate::finding::{Finding, Found};
+use newtype::Wrapping;
+
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
+use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
@@ -15,12 +19,7 @@ use crate::workspace::Package;
 pub(crate) enum ApiFact {
     Found(Finding),
     Emitter(String),
-    Invoked { name: String, path: Arc<Location>, line: usize },
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct ApiFacts(Vec<ApiFact>);
+    Invoked { name: String, line: usize },
 }
 
 #[derive(Debug)]
@@ -35,6 +34,7 @@ impl<'file> PublicApiTests<'file> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
     const SOURCE_DIRECTORY: &'static str = "src";
+    const TEST_MARK: &'static str = "test-mark";
     const PATH_ATTRIBUTE: &'static str = "path";
 
     fn in_source(&mut self, line: usize) {
@@ -159,11 +159,7 @@ impl Hooks for PublicApiTests<'_> {
         let called = self.seen().and(self.shipped()).and(calling);
         let line = invocation.line();
         let marked = called.and_then(|call| call.tokens().test_mark());
-        let invoked = called.and(invocation.path().single()).map(|name| ApiFact::Invoked {
-            name: name.text(),
-            path: Arc::clone(self.source.shown()),
-            line,
-        });
+        let invoked = called.and(invocation.path().single()).map(|name| ApiFact::Invoked { name: name.text(), line });
         let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
         self.facts.extend(fact);
         Expanded::Nothing
@@ -173,37 +169,65 @@ impl Hooks for PublicApiTests<'_> {
 impl<'file> Lint<'file> for PublicApiTests<'file> {
     const HEADLINE: &'static str = "tests go through public APIs";
 
-    type Fact = ApiFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> PublicApiTests<'file> {
         PublicApiTests { source, facts: Vec::new(), inline: Vec::new(), hidden: 0 }
     }
 
-    fn fact(self, _: &'file Source) -> ApiFacts {
-        ApiFacts(self.facts)
+    fn fact(self, _source: &'file Source) -> Findings {
+        let found = self.facts.into_iter().filter_map(|fact| match fact {
+            ApiFact::Found(finding) => Some(finding),
+            ApiFact::Emitter(_) | ApiFact::Invoked { .. } => None,
+        });
+        Findings::held(found)
+    }
+
+    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
+        PublicApiTests::judging(claimed)
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let file = Item::file(&krate, source.shown());
+        let held = self.facts.iter().filter_map(|fact| match fact {
+            ApiFact::Emitter(name) => {
+                let marked = Item::of(Kind::Meta, &krate, &[PublicApiTests::TEST_MARK.to_owned()]);
+                Some(Claim::new(Item::of(Kind::Macro, &krate, slice::from_ref(name)), Relation::Holds, marked, 0))
+            }
+            ApiFact::Invoked { name, line } => {
+                let called = Item::of(Kind::Macro, &krate, slice::from_ref(name));
+                Some(Claim::new(file.clone(), Relation::Calls, called, *line))
+            }
+            ApiFact::Found(_) => None,
+        });
+        Claims::of(held)
     }
 }
 
-impl Fact for ApiFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let emitters: BTreeSet<String> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                ApiFact::Emitter(name) => Some(name.clone()),
-                ApiFact::Found(_) | ApiFact::Invoked { .. } => None,
-            })
-            .collect();
-        self.0
-            .into_iter()
-            .filter_map(|fact| match fact {
-                ApiFact::Found(finding) => Some(finding),
-                ApiFact::Invoked { name, path, line } => emitters.contains(&name).then(|| {
-                    Found::at(line, PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)
-                        .in_file(PublicApiTests::HEADLINE, &path)
-                }),
-                ApiFact::Emitter(_) => None,
-            })
-            .collect()
+impl PublicApiTests<'_> {
+    fn judging(claimed: &Claimed) -> Vec<Finding> {
+        let marking = |claim: &Claim| {
+            let marked = claim.object.named(PublicApiTests::TEST_MARK);
+            marked.and_then(|_marked| claim.subject.kinded(Kind::Macro)).map(|macroed| macroed.shown().to_owned())
+        };
+        let declared = claimed
+            .files()
+            .flat_map(|filed| filed.claims.stated(Relation::Holds).filter_map(marking).collect::<Vec<String>>());
+        let emitters: BTreeSet<String> = declared.collect();
+        let called = claimed.files().flat_map(|filed| {
+            let shown = filed.shown();
+            let calling = filed.claims.stated(Relation::Calls);
+            let calls = calling.filter(|claim| {
+                claim.object.kinded(Kind::Macro).is_some_and(|called| emitters.contains(called.shown()))
+            });
+            calls
+                .map(|claim| {
+                    Found::at(*claim.line.inner(), PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)
+                        .in_file(PublicApiTests::HEADLINE, &shown)
+                })
+                .collect::<Vec<Finding>>()
+        });
+        called.collect()
     }
 }

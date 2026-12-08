@@ -1,6 +1,7 @@
 mod audit;
 mod budget;
 mod cited;
+mod claims;
 mod expansion;
 mod failure;
 mod finding;
