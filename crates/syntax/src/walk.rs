@@ -10,7 +10,7 @@ use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint, Reads};
 use crate::lints::{
-    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables,
+    AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
     DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
     HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells,
@@ -304,6 +304,7 @@ nodes!(walker {
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
         bare_outcomes: BareOutcomes<'file> => OutcomeFacts,
         no_dyn: NoDyn => Findings,
+        derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
         real_adapters: RealAdapters<'file> => AdapterFacts,
