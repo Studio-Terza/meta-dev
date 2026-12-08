@@ -7,7 +7,7 @@ use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{
     Enum, Expr, ExprKind, Function, Held, Impl, LiteralKind, Name, Segment, Signature, Struct, Type, TypePath,
 };
@@ -240,7 +240,6 @@ impl Hooks for BareOutcomes<'_> {
 
 impl<'file> Lint<'file> for BareOutcomes<'file> {
     const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure";
-    const READS: Reads = Reads::All;
 
     type Fact = OutcomeFacts;
 

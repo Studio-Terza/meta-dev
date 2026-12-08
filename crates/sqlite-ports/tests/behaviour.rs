@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -107,10 +108,9 @@ impl Place {
     }
 
     fn shelved(folder: &Path) -> Result<Vec<PathBuf>, Failed> {
-        let mut listed =
-            fs::read_dir(folder)?.map(|entry| entry.map(|found| found.path())).collect::<Result<Vec<_>, _>>()?;
-        listed.sort();
-        Ok(listed)
+        let listed: BTreeSet<PathBuf> =
+            fs::read_dir(folder)?.map(|entry| entry.map(|found| found.path())).collect::<Result<_, _>>()?;
+        Ok(listed.into_iter().collect())
     }
 
     fn aged(files: &[PathBuf], ago: Duration) -> Result<Vec<SystemTime>, Failed> {
@@ -244,10 +244,11 @@ proptest! {
 }
 
 #[test]
-fn every_named_column_reads_back_as_its_variant() {
-    for author in [Authorship::Owner, Authorship::Lead] {
-        assert_eq!(Stored::back::<Authorship>(&author.raw()), Some(author));
-    }
+fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
+    Passed::all(
+        [Authorship::Owner, Authorship::Lead]
+            .map(|author| Passed::equal(&Stored::back::<Authorship>(&author.raw()), &Some(author))),
+    )
 }
 
 #[test]
@@ -283,11 +284,14 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
 "#,
         ),
     ];
-    for (session, lines) in forks {
-        let named = SessionId::try_new(session.to_owned())?;
-        let read = Read::complete(lines.as_bytes(), Cursor::default())?;
-        let _filed: Written = store.committed(Commit::of(SessionRecords::read(&named, &read, Reach::Workspace)))?;
-    }
+    let _filed: Vec<Written> = forks
+        .into_iter()
+        .map(|(session, lines)| -> Result<Written, Failed> {
+            let named = SessionId::try_new(session.to_owned())?;
+            let read = Read::complete(lines.as_bytes(), Cursor::default())?;
+            Ok(store.committed(Commit::of(SessionRecords::read(&named, &read, Reach::Workspace)))?)
+        })
+        .collect::<Result<_, _>>()?;
     let fetch = Fetch(DayCalls::from(None));
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
     let calls = fetch.heard(&Answered::Rows(store.fetched(statement)), at)?;

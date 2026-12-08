@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::mem;
 
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
 
@@ -48,7 +48,6 @@ impl Hooks for StoreQueries {
 
 impl<'file> Lint<'file> for StoreQueries {
     const HEADLINE: &'static str = "every store query is cached as the schema describes it";
-    const READS: Reads = Reads::All;
 
     type Fact = QueryFacts;
 

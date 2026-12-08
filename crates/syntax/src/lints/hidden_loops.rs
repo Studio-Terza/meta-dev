@@ -2,7 +2,7 @@ use std::iter;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Expr, ExprKind, Impl, MethodCall, Name, Path};
 use crate::source::Source;
 
@@ -105,7 +105,6 @@ impl Hooks for HiddenLoops {
 impl<'file> Lint<'file> for HiddenLoops {
     const HEADLINE: &'static str = "no hidden loops: an endless source driven by a fold, or a stateful generator, \
                                     is a while loop the loop lints cannot see";
-    const READS: Reads = Reads::All;
 
     type Fact = Findings;
 

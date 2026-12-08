@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
     TypePath,
@@ -205,7 +205,6 @@ impl Hooks for TypeShape {
 
 impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
-    const READS: Reads = Reads::Ungated;
 
     type Fact = Findings;
 

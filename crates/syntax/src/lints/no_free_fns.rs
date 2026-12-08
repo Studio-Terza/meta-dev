@@ -36,4 +36,4 @@ impl Hooks for NoFreeFns {
     }
 }
 
-style!(NoFreeFns, Every, "free functions are not allowed; make them associated functions or methods");
+style!(NoFreeFns, "free functions are not allowed; make them associated functions or methods");

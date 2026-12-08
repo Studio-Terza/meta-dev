@@ -117,6 +117,5 @@ impl Hooks for DerivedTables {
 
 style!(
     DerivedTables,
-    Every,
     "derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum"
 );

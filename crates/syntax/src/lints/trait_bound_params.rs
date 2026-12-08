@@ -9,7 +9,7 @@ use pipeline::{Edges, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Block, Expr, ExprKind, Function, Held, Identity, Impl, Macro, MethodCall, Name, Token, Type};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -151,7 +151,6 @@ impl Hooks for TraitBoundParams<'_> {
 
 impl<'file> Lint<'file> for TraitBoundParams<'file> {
     const HEADLINE: &'static str = "an edge that needs only a trait takes a generic: a parameter used only through one trait's methods is bounded by that trait";
-    const READS: Reads = Reads::All;
 
     type Fact = BoundFacts;
 

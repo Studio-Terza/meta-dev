@@ -26,4 +26,4 @@ impl Hooks for NamedLifetimes {
     }
 }
 
-style!(NamedLifetimes, Every, "lifetimes are named with a word, never a letter");
+style!(NamedLifetimes, "lifetimes are named with a word, never a letter");

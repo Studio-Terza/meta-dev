@@ -17,6 +17,8 @@ src/fields.rs:4: bool field; a stored flag is a stored mode, make it an enum or 
 src/fields.rs:4: primitive leaf in field; wrap it in a newtype
 src/fine.rs:1: primitive leaf in field; wrap it in a newtype
 src/fine.rs:2: primitive leaf in signature; wrap it in a newtype
+src/fine.rs:6: bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/fine.rs:6: primitive leaf in field; wrap it in a newtype
 src/macros.rs:1: tuple in a signature or field; values that travel together are a struct
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype

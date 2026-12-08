@@ -6,7 +6,7 @@ use variant_ports::Enumerated;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Impl, Macro, Name, Struct, Trait, Use};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
@@ -184,7 +184,6 @@ impl Hooks for RealAdapters<'_> {
 
 impl<'file> Lint<'file> for RealAdapters<'file> {
     const HEADLINE: &'static str = "a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it";
-    const READS: Reads = Reads::Every;
 
     type Fact = AdapterFacts;
 

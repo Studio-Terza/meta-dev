@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Name, Path, Use};
 use crate::source::{Ported, Source};
 
@@ -49,7 +49,6 @@ impl Hooks for PortCells {
 impl<'file> Lint<'file> for PortCells {
     const HEADLINE: &'static str =
         "a cell's hidden mutation lives only in a port crate; elsewhere the state value is the cursor";
-    const READS: Reads = Reads::All;
 
     type Fact = Findings;
 

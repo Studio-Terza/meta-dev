@@ -6,7 +6,7 @@ use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize};
 
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Call, Expr, ExprKind, Function, Held, Impl, Name, Path, Signature, Token, Trait, Type, Use};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -440,7 +440,6 @@ impl Hooks for DisjointedPipelines<'_> {
 impl<'file> Lint<'file> for DisjointedPipelines<'file> {
     const HEADLINE: &'static str = "one job is one pipeline: stages of the same shape are instances of one generic, \
                                     driven in one place";
-    const READS: Reads = Reads::All;
 
     type Fact = PipelineFacts;
 

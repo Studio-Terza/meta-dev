@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
 
@@ -198,7 +198,6 @@ impl Hooks for ProcessStarters {
 
 impl<'file> Lint<'file> for ProcessStarters {
     const HEADLINE: &'static str = "only ports start processes";
-    const READS: Reads = Reads::Every;
 
     type Fact = Findings;
 

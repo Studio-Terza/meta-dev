@@ -182,7 +182,7 @@ impl Ran {
 
 impl Design {
     fn fed(home: &Spot, at: &Spot, arguments: &[Text], input: &Text) -> Result<Output, Failed> {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_design"))
+        let child = Command::new(env!("CARGO_BIN_EXE_design"))
             .env("HOME", &home.0)
             .env("PWD", &at.0)
             .current_dir(&at.0)
@@ -191,7 +191,7 @@ impl Design {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
-        child.stdin.take().ok_or("the child's stdin is not piped")?.write_all(input.0.as_bytes())?;
+        Write::write_all(&mut child.stdin.as_ref().ok_or("the child's stdin is not piped")?, input.0.as_bytes())?;
         Ok(child.wait_with_output()?)
     }
 }

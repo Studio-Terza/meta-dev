@@ -2,12 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
 use crate::finding::Found;
-use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
 use crate::model::{
-    Assign, Binary, Block, Constant, Constness, Ending, Expr, ExprKind, Function, If, Impl, Local, Loop, Looping,
-    Macro, Mutability, Name, PatternKind, Trait,
+    Assign, Binary, Block, Constant, Constness, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro,
+    Mutability, Name, PatternKind,
 };
 
 #[derive(Debug, Default)]
@@ -59,21 +58,13 @@ impl ExpressionFlow {
 }
 
 impl Hooks for ExpressionFlow {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        Descent::from(item.attributes().gate().only(Gate::Entered))
-    }
-
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        Descent::from(item.attributes().gate().only(Gate::Entered))
-    }
-
     fn constant(&mut self, _: Constant<'_>) -> Descent {
         Descent::Over
     }
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let runtime = Some(function.signature().constness()).filter(|constness| *constness == Constness::Runtime);
-        let scanned = function.attributes().gate().only(Gate::Entered).and(function.body()).and(runtime);
+        let scanned = function.body().and(runtime);
         self.scopes.extend(scanned.map(|_| Locals::default()));
         Descent::from(scanned)
     }
@@ -175,4 +166,4 @@ impl Hooks for ExpressionFlow {
     }
 }
 
-style!(ExpressionFlow, Shipped, "control flow is an expression; every branch yields the value the function returns");
+style!(ExpressionFlow, "control flow is an expression; every branch yields the value the function returns");

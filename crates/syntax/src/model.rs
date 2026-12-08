@@ -92,7 +92,6 @@ views! {
     }
 
     Trait(item: syn::ItemTrait) {
-        attributes -> Attributes<'node> = Attributes(&item.attrs);
         name -> Name<'node> = Name(&item.ident);
         generics -> Generics<'node> = Generics(&item.generics);
         line -> usize = item.trait_token.span.start().line;

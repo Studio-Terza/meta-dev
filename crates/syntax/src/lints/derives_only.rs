@@ -29,4 +29,4 @@ impl Hooks for DerivesOnly {
     }
 }
 
-style!(DerivesOnly, Every, "every proc macro of ours is a trait derive, so the graph reads it as an impl edge");
+style!(DerivesOnly, "every proc macro of ours is a trait derive, so the graph reads it as an impl edge");

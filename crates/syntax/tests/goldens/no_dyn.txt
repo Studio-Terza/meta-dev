@@ -7,6 +7,7 @@ src/shapes.rs:1: Shape is exported but no other crate names it; export it when a
 src/shapes.rs:3: Shapes is exported but no other crate names it; export it when a user appears
 src/shapes.rs:7: NAMED is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
+src/checks.rs:4: test code in src; move it to the package's tests directory and call the public API from there
 src/lib.rs:4: test code in src; move it to the package's tests directory and call the public API from there
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/checks.rs:4: fn shapes_start_empty -> Result<(), _>; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type

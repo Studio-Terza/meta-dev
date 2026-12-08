@@ -5,7 +5,7 @@ use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Attribute, Impl, Trait};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -64,7 +64,6 @@ impl Hooks for MarkerHomes<'_> {
 impl<'file> Lint<'file> for MarkerHomes<'file> {
     const HEADLINE: &'static str =
         "a trait with no fns and no consts is implemented by its derive or in the crate that defines it";
-    const READS: Reads = Reads::Every;
 
     type Fact = HomeFacts;
 

@@ -6,9 +6,8 @@ use syn::visit::{self, Visit};
 use crate::budget::{Budget, TestBudget};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
-use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
     DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
@@ -25,14 +24,12 @@ use crate::workspace::Package;
 enum State {
     Awake,
     PausedAt(usize),
-    Off,
 }
 
 #[derive(Debug)]
 pub(crate) struct Pausable<Lint> {
     lint: Lint,
     state: State,
-    reads: Reads,
 }
 
 #[derive(Debug)]
@@ -42,13 +39,8 @@ pub(crate) struct Walker<'file> {
 }
 
 impl<Walked> Pausable<Walked> {
-    fn admitted(lint: Walked, reads: Reads, source: &Source) -> Pausable<Walked> {
-        let state = reads.admits(source).map_or(State::Off, |_admitted| State::Awake);
-        Pausable { lint, state, reads }
-    }
-
-    fn woken(self) -> Option<Walked> {
-        self.active().map(|_awake| self.lint)
+    fn admitted(lint: Walked) -> Pausable<Walked> {
+        Pausable { lint, state: State::Awake }
     }
 
     fn active(&self) -> Option<State> {
@@ -60,19 +52,10 @@ impl<Walked> Pausable<Walked> {
         self.state = over.map_or(self.state, |_| State::PausedAt(depth));
     }
 
-    fn gated(&mut self, depth: usize, gate: Gate, hook: impl FnOnce(&mut Walked) -> Descent) {
-        let skipped = self.reads.skipping(gate).and(self.active());
-        match skipped {
-            Some(_awake) => self.state = State::PausedAt(depth),
-            None => self.entered(depth, hook),
-        }
-    }
-
     fn left(&mut self, depth: usize, hook: impl FnOnce(&mut Walked)) {
         match self.state {
             State::Awake => hook(&mut self.lint),
             State::PausedAt(at) => self.state = if at == depth { State::Awake } else { self.state },
-            State::Off => {}
         }
     }
 
@@ -115,12 +98,6 @@ macro_rules! dispatched {
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
         $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
     };
-    (gated $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $gate:expr, $depth:expr, $node:expr) => {
-        $($lineup.$lint.gated($depth, $gate, |lint| Hooks::$hook(lint, $node.into()));)*
-    };
-    (gated_left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $gate:expr, $depth:expr, $node:expr) => {
-        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
-    };
 }
 
 macro_rules! lineup {
@@ -152,24 +129,16 @@ macro_rules! lineup {
         impl<$life> Lineup<$life> {
             fn admitted(source: &$life Source) -> Lineup<$life> {
                 Lineup {
-                    $($lint: Pausable::admitted(
-                        <$kind as Lint<$life>>::new(source),
-                        <$kind as Lint<$life>>::READS,
-                        source,
-                    ),)*
-                    $($report: Pausable::admitted(
-                        <$told as Lint<$life>>::new(source),
-                        <$told as Lint<$life>>::READS,
-                        source,
-                    ),)*
+                    $($lint: Pausable::admitted(<$kind as Lint<$life>>::new(source)),)*
+                    $($report: Pausable::admitted(<$told as Lint<$life>>::new(source)),)*
                 }
             }
 
             fn facts(self, source: &$life Source) -> Facts {
                 let Lineup { $($lint,)* $($report,)* } = self;
                 Facts {
-                    $($lint: $lint.woken().map_or_default(|lint| lint.fact(source)),)*
-                    $($report: $report.woken().map_or_default(|lint| lint.fact(source)),)*
+                    $($lint: $lint.lint.fact(source),)*
+                    $($report: $report.lint.fact(source),)*
                 }
             }
 
@@ -256,13 +225,12 @@ macro_rules! walker {
 
             $(
                 fn $gated_visit(&mut self, node: &'ast $gated_node) {
-                    let gate = Gate::of(&node.attrs);
                     self.deeper(|walker, depth| {
-                        dispatched!(gated walker.lineup, $lints, $gated_hook $gated_left, gate, depth, node);
-                        dispatched!(gated walker.lineup, $reports, $gated_hook $gated_left, gate, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $gated_hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $gated_hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
-                        dispatched!(gated_left walker.lineup, $lints, $gated_hook $gated_left, gate, depth, node);
-                        dispatched!(gated_left walker.lineup, $reports, $gated_hook $gated_left, gate, depth, node);
+                        dispatched!(left walker.lineup, $lints, $gated_hook $gated_left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $gated_hook $gated_left, depth, node);
                     });
                 }
             )*

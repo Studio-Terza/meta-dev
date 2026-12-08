@@ -7,7 +7,7 @@ use pipeline::{Edges, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Expr, ExprKind, Function, Held, Impl, MethodCall, Name};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -159,7 +159,6 @@ impl Hooks for CallCycles<'_> {
 impl<'file> Lint<'file> for CallCycles<'file> {
     const HEADLINE: &'static str = "no function reaches itself through hand-written calls; machines loop through \
                                     State::next and structures are walked by derived traversals";
-    const READS: Reads = Reads::All;
 
     type Fact = CallFacts;
 

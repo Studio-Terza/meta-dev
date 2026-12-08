@@ -34,6 +34,5 @@ impl Hooks for NoDyn {
 
 style!(
     NoDyn,
-    All,
     "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
 );

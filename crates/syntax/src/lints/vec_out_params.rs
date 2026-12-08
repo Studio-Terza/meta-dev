@@ -42,6 +42,5 @@ impl Hooks for VecOutParams {
 
 style!(
     VecOutParams,
-    Ungated,
     "a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules"
 );

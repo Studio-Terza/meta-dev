@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Impl, Name, Path, Use, UseEnd};
 use crate::source::Source;
 
@@ -64,7 +64,6 @@ impl Hooks for HandMachines {
 impl<'file> Lint<'file> for HandMachines {
     const HEADLINE: &'static str =
         "a machine's edges, states and maps are derived; only the machine crate implements its traits by hand";
-    const READS: Reads = Reads::Every;
 
     type Fact = Findings;
 

@@ -8,7 +8,7 @@ use pipeline::{Edges, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Use,
     Visibility,
@@ -280,7 +280,6 @@ impl Hooks for PublicSurface<'_> {
 
 impl<'file> Lint<'file> for PublicSurface<'file> {
     const HEADLINE: &'static str = "a crate exports exactly what another crate uses";
-    const READS: Reads = Reads::Every;
 
     type Fact = SurfaceFacts;
 
