@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -29,7 +29,7 @@ pub(crate) struct PortModel<'file> {
     source: &'file Source,
     foreign: BTreeSet<String>,
     named: BTreeSet<String>,
-    leaked: Vec<Found>,
+    leaked: Gathered<Found>,
 }
 
 impl PortModel<'_> {
@@ -52,7 +52,7 @@ impl Hooks for PortModel<'_> {
         let public = firsts.first().filter(|_| item.visibility().reach() == Reach::Exported);
         let leaked = public
             .map(|_| Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX));
-        self.leaked.joining(Vec::from_iter(leaked));
+        self.leaked.gathering(Vec::from_iter(leaked));
         self.named.joining(BTreeSet::from_iter(firsts));
         Descent::Over
     }
@@ -81,7 +81,7 @@ impl<'file> Lint<'file> for PortModel<'file> {
 
     fn new(source: &'file Source) -> PortModel<'file> {
         let foreign = source.package().dependencies().iter().map(|dependency| dependency.name().to_owned()).collect();
-        PortModel { source, foreign, named: BTreeSet::new(), leaked: Vec::new() }
+        PortModel { source, foreign, named: BTreeSet::new(), leaked: Gathered::default() }
     }
 
     fn fact(self, source: &'file Source) -> ForeignFacts {

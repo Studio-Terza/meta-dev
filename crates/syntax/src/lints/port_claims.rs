@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::sync::Arc;
 
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -26,9 +26,9 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct PortClaims {
     used: BTreeSet<Used>,
-    spelled: Vec<Vec<String>>,
+    spelled: Gathered<Vec<String>>,
     imported: BTreeMap<String, Vec<String>>,
-    programs: Vec<Named>,
+    programs: Gathered<Named>,
     constants: BTreeMap<String, String>,
 }
 
@@ -137,12 +137,12 @@ impl Hooks for PortClaims {
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.spelled.joining(vec![path.spelled()]);
+        self.spelled.gathering(vec![path.spelled()]);
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        self.programs.joining(Vec::from_iter(Marker::PROGRAM.named(attribute)));
+        self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
         self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
         Descent::Into
@@ -167,9 +167,9 @@ impl<'file> Lint<'file> for PortClaims {
     fn new(_: &'file Source) -> PortClaims {
         PortClaims {
             used: BTreeSet::new(),
-            spelled: Vec::new(),
+            spelled: Gathered::default(),
             imported: BTreeMap::new(),
-            programs: Vec::new(),
+            programs: Gathered::default(),
             constants: BTreeMap::new(),
         }
     }

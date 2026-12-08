@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::Measure;
+use pipeline::Gathered;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -31,7 +31,7 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct MarkerHomes<'file> {
     source: &'file Source,
-    facts: Vec<HomeFact>,
+    facts: Gathered<HomeFact>,
 }
 
 impl MarkerHomes<'_> {
@@ -46,7 +46,7 @@ impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let marker = (item.actions() == 0).then(|| item.name().text());
         let fact = marker.map(|name| HomeFact::Marker(self.homed(name)));
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
         Descent::Into
     }
 
@@ -58,7 +58,7 @@ impl Hooks for MarkerHomes<'_> {
             path: Arc::clone(self.source.shown()),
             line: opening,
         });
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
         Descent::Into
     }
 }
@@ -70,11 +70,11 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
     type Fact = HomeFacts;
 
     fn new(source: &'file Source) -> MarkerHomes<'file> {
-        MarkerHomes { source, facts: Vec::new() }
+        MarkerHomes { source, facts: Gathered::default() }
     }
 
     fn fact(self, _: &'file Source) -> HomeFacts {
-        HomeFacts(self.facts)
+        HomeFacts(self.facts.into_iter().collect())
     }
 }
 

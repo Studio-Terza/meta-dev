@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -13,7 +13,7 @@ use crate::model::{
 
 #[derive(Debug, Default)]
 pub(crate) struct ExpressionFlow {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     scopes: Vec<Locals>,
 }
 
@@ -81,7 +81,7 @@ impl Hooks for ExpressionFlow {
                 "a mutable binding is borrowed as &mut or has methods called on it",
             )
         });
-        self.found.joining(found.collect());
+        self.found.gathering(found.collect());
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
@@ -104,7 +104,7 @@ impl Hooks for ExpressionFlow {
                 )
             })
             .collect();
-        self.found.joining(found);
+        self.found.gathering(found);
         Descent::Into
     }
 
@@ -116,7 +116,7 @@ impl Hooks for ExpressionFlow {
                 "use then_some, filter, or an else branch that produces the value",
             )
         });
-        self.found.joining(Vec::from_iter(found));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -126,21 +126,21 @@ impl Hooks for ExpressionFlow {
             Looping::For => ("for loop", ExpressionFlow::FOR_FIX),
             Looping::While => ("while loop", ExpressionFlow::LOOP_FIX),
         };
-        self.found.joining(vec![Found::at(looped.line(), problem, fix)]);
+        self.found.gathering(vec![Found::at(looped.line(), problem, fix)]);
         Descent::Into
     }
 
     fn assign(&mut self, expr: Assign<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target());
         let found = local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.joining(Vec::from_iter(found));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
     fn binary(&mut self, expr: Binary<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target()).and(expr.compound());
         let found = local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.joining(Vec::from_iter(found));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 

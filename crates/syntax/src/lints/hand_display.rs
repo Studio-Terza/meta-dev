@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::Measure;
+use pipeline::Gathered;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -25,7 +25,7 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct HandDisplay {
     shown: Arc<Location>,
-    facts: Vec<DisplayFact>,
+    facts: Gathered<DisplayFact>,
 }
 
 impl HandDisplay {
@@ -61,14 +61,14 @@ impl Hooks for HandDisplay {
             );
             DisplayFact::Rendered { named, found: found.in_file(HandDisplay::HEADLINE, &self.shown) }
         });
-        self.facts.joining(Vec::from_iter(found));
+        self.facts.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let named = invocation.path().names().next_back().map(Name::text);
         let laws = named.filter(|name| name == HandDisplay::LAWS);
-        self.facts.joining(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
+        self.facts.gathering(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
         Expanded::Nothing
     }
 }
@@ -79,11 +79,11 @@ impl<'file> Lint<'file> for HandDisplay {
     type Fact = DisplayFacts;
 
     fn new(source: &'file Source) -> HandDisplay {
-        HandDisplay { shown: Arc::clone(source.shown()), facts: Vec::new() }
+        HandDisplay { shown: Arc::clone(source.shown()), facts: Gathered::default() }
     }
 
     fn fact(self, _: &'file Source) -> DisplayFacts {
-        DisplayFacts(self.facts)
+        DisplayFacts(self.facts.into_iter().collect())
     }
 }
 

@@ -223,6 +223,6 @@ impl<'file> Lint<'file> for ProcessStarters {
                 "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
             )
         });
-        Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect())
+        Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect::<Vec<Found>>())
     }
 }

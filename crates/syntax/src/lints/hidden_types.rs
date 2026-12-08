@@ -1,4 +1,4 @@
-use pipeline::Measure;
+use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -8,13 +8,13 @@ use crate::source::Source;
 
 #[derive(Debug, Default)]
 pub(crate) struct HiddenTypes {
-    found: Vec<Found>,
+    found: Gathered<Found>,
 }
 
 impl Hooks for HiddenTypes {
     fn alias(&mut self, alias: Alias<'_>) -> Descent {
         let name = alias.name();
-        self.found.joining(vec![Found::at(
+        self.found.gathering(vec![Found::at(
             name.line(),
             format_args!("type {} renames a type", name.text()),
             "name the type itself, or make the alias a newtype",

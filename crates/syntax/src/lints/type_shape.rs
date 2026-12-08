@@ -1,4 +1,4 @@
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -12,7 +12,7 @@ use crate::workspace::Charter;
 
 #[derive(Debug)]
 pub(crate) struct TypeShape {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     implementing: Vec<Implementing>,
     charter: Charter,
 }
@@ -123,14 +123,14 @@ impl TypeShape {
     const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
     fn take(&mut self, line: usize, shapes: Shapes) {
-        self.found.joining(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
+        self.found.gathering(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.charter == Charter::Plain);
         let leaves = refused.map(|position| {
             let named: &'static str = position.into();
             Found::at(line, format_args!("primitive leaf in {named}"), Shapes::FIX)
         });
-        self.found.joining(leaves.collect());
+        self.found.gathering(leaves.collect());
     }
 
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
@@ -148,7 +148,7 @@ impl TypeShape {
         let flags = flagged.into_iter().filter_map(|field| {
             field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
         });
-        self.found.joining(flags.collect());
+        self.found.gathering(flags.collect());
         self.rooted(listed.into_iter().map(Field::ty), leaves)
     }
 
@@ -214,7 +214,7 @@ impl<'file> Lint<'file> for TypeShape {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> TypeShape {
-        TypeShape { found: Vec::new(), implementing: Vec::new(), charter: source.package().charter() }
+        TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.package().charter() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use file_ports::Location;
 
-use pipeline::{Edges, Measure};
+use pipeline::{Edges, Gathered, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -51,7 +51,7 @@ pub(crate) struct CallCycles<'file> {
     owners: Vec<Option<String>>,
     traits: Vec<Option<String>>,
     open: Vec<Callable>,
-    facts: Vec<CallFact>,
+    facts: Gathered<CallFact>,
 }
 
 impl CallCycles<'_> {
@@ -69,7 +69,7 @@ impl CallCycles<'_> {
         let owner = self.owners.last().cloned().flatten();
         let via = self.traits.last().cloned().flatten();
         let caller = self.callable(owner, name, via);
-        self.facts.joining(vec![CallFact { caller: caller.clone(), called: None, spot: self.spot(line) }]);
+        self.facts.gathering(vec![CallFact { caller: caller.clone(), called: None, spot: self.spot(line) }]);
         self.open.joining(vec![caller]);
         Descent::Into
     }
@@ -129,7 +129,7 @@ impl Hooks for CallCycles<'_> {
         let via = self.traits.last().cloned().flatten();
         let method = call.method();
         let fact = on_self.then(|| self.call(owner, method.text(), method.line(), via)).flatten();
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
         Descent::Into
     }
 
@@ -151,7 +151,7 @@ impl Hooks for CallCycles<'_> {
             [.., written, name] => self.call(Some(written.clone()), name.clone(), line, None),
             [] => None,
         };
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
         Descent::Into
     }
 }
@@ -163,11 +163,12 @@ impl<'file> Lint<'file> for CallCycles<'file> {
     type Fact = CallFacts;
 
     fn new(source: &'file Source) -> CallCycles<'file> {
-        CallCycles { source, owners: Vec::new(), traits: Vec::new(), open: Vec::new(), facts: Vec::new() }
+        let facts = Gathered::default();
+        CallCycles { source, owners: Vec::new(), traits: Vec::new(), open: Vec::new(), facts }
     }
 
     fn fact(self, _: &'file Source) -> CallFacts {
-        CallFacts(self.facts)
+        CallFacts(self.facts.into_iter().collect())
     }
 }
 

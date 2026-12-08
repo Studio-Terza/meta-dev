@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::{Measure, Stepping, Walk};
+use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
@@ -41,7 +41,7 @@ impl Stepping for Within {
 #[derive(Debug)]
 pub(crate) struct PublicApiTests<'file> {
     source: &'file Source,
-    facts: Vec<ApiFact>,
+    facts: Gathered<ApiFact>,
     inline: Vec<String>,
     hidden: usize,
 }
@@ -54,7 +54,7 @@ impl<'file> PublicApiTests<'file> {
 
     fn in_source(&mut self, line: usize) {
         let fact = self.found_in_source(line);
-        self.facts.joining(vec![fact]);
+        self.facts.gathering(vec![fact]);
     }
 
     fn found_in_source(&self, line: usize) -> ApiFact {
@@ -106,7 +106,7 @@ impl<'file> PublicApiTests<'file> {
             );
             ApiFact::Found(found.in_file(PublicApiTests::HEADLINE, self.source.shown()))
         });
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
     }
 
     fn emitter(definition: MacroItem<'_>) -> Option<ApiFact> {
@@ -166,7 +166,7 @@ impl Hooks for PublicApiTests<'_> {
     }
 
     fn macro_item(&mut self, definition: MacroItem<'_>) -> Descent {
-        self.facts.joining(Vec::from_iter(PublicApiTests::emitter(definition)));
+        self.facts.gathering(Vec::from_iter(PublicApiTests::emitter(definition)));
         Descent::Into
     }
 
@@ -181,7 +181,7 @@ impl Hooks for PublicApiTests<'_> {
             line,
         });
         let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
-        self.facts.joining(Vec::from_iter(fact));
+        self.facts.gathering(Vec::from_iter(fact));
         Expanded::Nothing
     }
 }
@@ -192,11 +192,11 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
     type Fact = ApiFacts;
 
     fn new(source: &'file Source) -> PublicApiTests<'file> {
-        PublicApiTests { source, facts: Vec::new(), inline: Vec::new(), hidden: 0 }
+        PublicApiTests { source, facts: Gathered::default(), inline: Vec::new(), hidden: 0 }
     }
 
     fn fact(self, _: &'file Source) -> ApiFacts {
-        ApiFacts(self.facts)
+        ApiFacts(self.facts.into_iter().collect())
     }
 }
 

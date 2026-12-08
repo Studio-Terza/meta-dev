@@ -3,7 +3,7 @@ use std::iter;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -74,7 +74,7 @@ struct Shown<'module>(&'module [String]);
 pub(crate) struct ModuleCycles<'file> {
     source: &'file Source,
     open: Vec<Vec<String>>,
-    facts: Vec<ModuleFact>,
+    facts: Gathered<ModuleFact>,
 }
 
 impl ModuleCycles<'_> {
@@ -220,7 +220,7 @@ impl Hooks for ModuleCycles<'_> {
             let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
             let declared =
                 ModuleFact::Declared { root: Arc::clone(self.source.module().crate_root()), module: child.clone() };
-            self.facts.joining(vec![declared]);
+            self.facts.gathering(vec![declared]);
             child
         });
         self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
@@ -247,7 +247,7 @@ impl Hooks for ModuleCycles<'_> {
                 self.naming(&segments, bound.map(Name::text), line)
             })
             .collect();
-        self.facts.joining(namings);
+        self.facts.gathering(namings);
         Descent::Over
     }
 
@@ -256,7 +256,7 @@ impl Hooks for ModuleCycles<'_> {
         let qualified = Some(&segments).filter(|spelled| path.rooting() == Rooting::Relative && spelled.len() > 1);
         let line = path.names().next().map_or(0, Name::line);
         let naming = qualified.and_then(|spelled| self.naming(spelled, None, line));
-        self.facts.joining(Vec::from_iter(naming));
+        self.facts.gathering(Vec::from_iter(naming));
         Descent::Into
     }
 
@@ -277,11 +277,12 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
     fn new(source: &'file Source) -> ModuleCycles<'file> {
         let module = source.module();
         let declared = ModuleFact::Declared { root: Arc::clone(module.crate_root()), module: module.names().to_vec() };
-        ModuleCycles { source, open: vec![module.names().to_vec()], facts: vec![declared] }
+        let facts = Gathered::from_iter([declared]);
+        ModuleCycles { source, open: vec![module.names().to_vec()], facts }
     }
 
     fn fact(self, _: &'file Source) -> ModuleFacts {
-        ModuleFacts(self.facts)
+        ModuleFacts(self.facts.into_iter().collect())
     }
 }
 

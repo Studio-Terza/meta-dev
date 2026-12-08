@@ -4,7 +4,7 @@ use std::iter;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -37,7 +37,7 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct BareOutcomes<'file> {
     source: &'file Source,
-    facts: Vec<OutcomeFact>,
+    facts: Gathered<OutcomeFact>,
     impls: Vec<Signed>,
 }
 
@@ -143,7 +143,7 @@ impl BareOutcomes<'_> {
     }
 
     fn declared(&mut self, ident: Name<'_>) -> Descent {
-        self.facts.joining(vec![OutcomeFact::Declared(self.named(ident))]);
+        self.facts.gathering(vec![OutcomeFact::Declared(self.named(ident))]);
         Descent::Into
     }
 
@@ -159,7 +159,7 @@ impl Hooks for BareOutcomes<'_> {
             .filter(|last| *last == Shape::ERROR)
             .and_then(|_| item.ty().last())
             .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
-        self.facts.joining(Vec::from_iter(failure));
+        self.facts.gathering(Vec::from_iter(failure));
         self.impls.joining(vec![implemented.map_or(Signed::Ours, |_| Signed::Theirs)]);
         Descent::Into
     }
@@ -171,7 +171,7 @@ impl Hooks for BareOutcomes<'_> {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let enclosing = self.impls.last().copied().filter(|_| function.held() == Held::Member);
         let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
-        self.facts.joining(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
+        self.facts.gathering(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
         Descent::Into
     }
 
@@ -187,7 +187,7 @@ impl Hooks for BareOutcomes<'_> {
         let option = last.filter(|segment| segment.name() == Shape::OPTION).and(unit).and(last);
         let presence = option
             .map(|segment| self.bare(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
-        self.facts.joining(failure.into_iter().chain(presence).collect());
+        self.facts.gathering(failure.into_iter().chain(presence).collect());
         Descent::Into
     }
 
@@ -230,7 +230,7 @@ impl Hooks for BareOutcomes<'_> {
         let made = making.map(|ident| {
             self.bare(ident.line(), format_args!("{}(()) builds an Option<()>", ident.text()), BareOutcomes::WITNESS)
         });
-        self.facts.joining(forged.into_iter().chain(made).collect());
+        self.facts.gathering(forged.into_iter().chain(made).collect());
         Descent::Into
     }
 
@@ -245,11 +245,11 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
     type Fact = OutcomeFacts;
 
     fn new(source: &'file Source) -> BareOutcomes<'file> {
-        BareOutcomes { source, facts: Vec::new(), impls: Vec::new() }
+        BareOutcomes { source, facts: Gathered::default(), impls: Vec::new() }
     }
 
     fn fact(self, _: &'file Source) -> OutcomeFacts {
-        OutcomeFacts(self.facts)
+        OutcomeFacts(self.facts.into_iter().collect())
     }
 }
 

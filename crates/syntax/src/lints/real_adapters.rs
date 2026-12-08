@@ -3,7 +3,7 @@ use std::mem;
 use std::sync::Arc;
 
 use file_ports::Location;
-use pipeline::Measure;
+use pipeline::Gathered;
 use variant_ports::Enumerated;
 
 use crate::finding::{Finding, Found};
@@ -31,7 +31,7 @@ pub(crate) struct RealAdapters<'file> {
     source: &'file Source,
     admitted: Admitted,
     imported: BTreeMap<String, Imported>,
-    facts: Vec<AdapterFact>,
+    facts: Gathered<AdapterFact>,
 }
 
 #[derive(Clone, Debug)]
@@ -135,7 +135,7 @@ impl Hooks for RealAdapters<'_> {
         let marked = self
             .ported()
             .filter_map(|mark| RealAdapters::marked(item, mark).map(|name| mark.fact(crate_name.clone(), name.text())));
-        self.facts.joining(marked.chain(doubled).collect());
+        self.facts.gathering(marked.chain(doubled).collect());
         Descent::Into
     }
 
@@ -146,14 +146,14 @@ impl Hooks for RealAdapters<'_> {
             .ported()
             .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))
             .map(|mark| mark.fact(crate_name.clone(), item.name().text()));
-        self.facts.joining(marked.collect());
+        self.facts.gathering(marked.collect());
         Descent::Into
     }
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let crate_name = self.source.package().crate_name();
         let port = self.source.ported().map(|_ported| AdapterFact::Port { crate_name, name: item.name().text() });
-        self.facts.joining(Vec::from_iter(port));
+        self.facts.gathering(Vec::from_iter(port));
         Descent::Into
     }
 
@@ -163,7 +163,7 @@ impl Hooks for RealAdapters<'_> {
             .iter()
             .filter_map(|leaf| leaf.end().original.and_then(|name| self.named(leaf.path().first().copied(), name)))
             .collect();
-        self.facts.joining(named);
+        self.facts.gathering(named);
         let imported = leaves.iter().filter_map(|leaf| {
             let crate_name = leaf.path().first()?.text();
             let name = leaf.end().original?.text();
@@ -176,7 +176,7 @@ impl Hooks for RealAdapters<'_> {
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
         let named = path.names().nth(1).and_then(|second| self.named(path.names().next(), second));
-        self.facts.joining(Vec::from_iter(named));
+        self.facts.gathering(Vec::from_iter(named));
         Descent::Into
     }
 
@@ -199,11 +199,11 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
             },
             (None, Place::Shipped | Place::Elsewhere) => Admitted::Nothing,
         };
-        RealAdapters { source, admitted, imported: BTreeMap::new(), facts: Vec::new() }
+        RealAdapters { source, admitted, imported: BTreeMap::new(), facts: Gathered::default() }
     }
 
     fn fact(self, _: &'file Source) -> AdapterFacts {
-        AdapterFacts(self.facts)
+        AdapterFacts(self.facts.into_iter().collect())
     }
 }
 

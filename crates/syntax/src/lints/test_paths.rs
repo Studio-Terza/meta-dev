@@ -3,7 +3,7 @@ use std::{iter, mem};
 
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
-use pipeline::Measure;
+use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -17,8 +17,8 @@ pub(crate) struct TestPaths {
     place: Place,
     from: Base,
     consts: BTreeMap<String, Text>,
-    named: Vec<String>,
-    found: Vec<Found>,
+    named: Gathered<String>,
+    found: Gathered<Found>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,9 +66,11 @@ impl TestPaths {
         match peeled.last().map(Expr::kind) {
             Some(ExprKind::Lit(literal)) => {
                 let found = TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text));
-                self.found.joining(Vec::from_iter(found));
+                self.found.gathering(Vec::from_iter(found));
             }
-            Some(ExprKind::Path(path)) => self.named.joining(Vec::from_iter(path.names().next_back().map(Name::text))),
+            Some(ExprKind::Path(path)) => {
+                self.named.gathering(Vec::from_iter(path.names().next_back().map(Name::text)));
+            }
             _ => {}
         }
     }
@@ -130,7 +132,7 @@ impl Hooks for TestPaths {
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
         let base = self.from.attributed();
-        self.found.joining(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
+        self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
         Descent::Over
     }
 
@@ -168,8 +170,8 @@ impl<'file> Lint<'file> for TestPaths {
             place: source.place(),
             from: Base::of(source),
             consts: BTreeMap::new(),
-            named: Vec::new(),
-            found: Vec::new(),
+            named: Gathered::default(),
+            found: Gathered::default(),
         }
     }
 
@@ -177,7 +179,7 @@ impl<'file> Lint<'file> for TestPaths {
         let consts = &self.consts;
         let named = self.named.iter().filter_map(|name| consts.get(name));
         let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(0, text)).collect();
-        self.found.joining(leaving);
+        self.found.gathering(leaving);
         Findings::found(TestPaths::HEADLINE, source.shown(), self.found)
     }
 }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
@@ -18,7 +18,7 @@ pipeline::measured! {
 #[derive(Debug)]
 pub(crate) struct NoTestOnlyApi<'file> {
     source: &'file Source,
-    found: Vec<Found>,
+    found: Gathered<Found>,
     gates: Vec<Gate>,
 }
 
@@ -112,7 +112,7 @@ impl NoTestOnlyApi<'_> {
 impl Hooks for NoTestOnlyApi<'_> {
     fn item(&mut self, item: Item<'_>) -> Descent {
         let found = item.head().and_then(|head| self.hidden(head, None));
-        self.found.joining(Vec::from_iter(found));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -128,26 +128,26 @@ impl Hooks for NoTestOnlyApi<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let enclosing = Hidden::of(item.attributes());
         let found: Vec<Found> = item.members().filter_map(|member| self.hidden(member, enclosing)).collect();
-        self.found.joining(found);
+        self.found.gathering(found);
         Descent::Into
     }
 
     fn field(&mut self, field: Field<'_>) -> Descent {
         let head = Head { attributes: field.attributes(), visibility: field.visibility(), name: None };
         let found = self.hidden(head, None);
-        self.found.joining(Vec::from_iter(found));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let conditional = NoTestOnlyApi::conditional(attribute.path()).and(attribute.listed());
-        self.found.joining(NoTestOnlyApi::features(conditional));
+        self.found.gathering(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let conditional = NoTestOnlyApi::conditional(invocation.path()).map(|_| invocation.tokens());
-        self.found.joining(NoTestOnlyApi::features(conditional));
+        self.found.gathering(NoTestOnlyApi::features(conditional));
         Expanded::Nothing
     }
 }
@@ -158,7 +158,7 @@ impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     type Fact = TestOnlyFacts;
 
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
-        NoTestOnlyApi { source, found: Vec::new(), gates: Vec::new() }
+        NoTestOnlyApi { source, found: Gathered::default(), gates: Vec::new() }
     }
 
     fn fact(self, source: &'file Source) -> TestOnlyFacts {

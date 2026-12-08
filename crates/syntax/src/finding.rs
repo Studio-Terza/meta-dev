@@ -40,7 +40,11 @@ pipeline::measured! {
 }
 
 impl Findings {
-    pub(crate) fn found(headline: &'static str, path: &Arc<Location>, found: Vec<Found>) -> Findings {
+    pub(crate) fn found(
+        headline: &'static str,
+        path: &Arc<Location>,
+        found: impl IntoIterator<Item = Found>,
+    ) -> Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 

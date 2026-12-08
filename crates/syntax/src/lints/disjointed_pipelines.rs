@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize};
-use pipeline::{Measure, Stepping, Walk};
+use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -196,7 +196,7 @@ pub(crate) struct DisjointedPipelines<'file> {
     impls: Vec<Open>,
     traits: Vec<Interface>,
     bodies: Vec<Body>,
-    written: Vec<Written>,
+    written: Gathered<Written>,
 }
 
 #[derive(Debug)]
@@ -338,7 +338,7 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: vec![vec![Piece::Named(Path::spelled(path))]],
             site: self.site(item.line()..=item.close()),
         });
-        self.written.joining(Vec::from_iter(foreign));
+        self.written.gathering(Vec::from_iter(foreign));
         let implementing = traited.map_or(Implementing::Inherent, |_trait| Implementing::Trait);
         self.impls.joining(vec![Open { owner, implementing, generics }]);
         Descent::Into
@@ -365,7 +365,7 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: interface.signatures,
             site: self.site(item.line()..=item.close()),
         });
-        self.written.joining(Vec::from_iter(written));
+        self.written.gathering(Vec::from_iter(written));
     }
 
     fn function(&mut self, function: Function<'_>) -> Descent {
@@ -406,7 +406,7 @@ impl Hooks for DisjointedPipelines<'_> {
                     signatures: vec![DisjointedPipelines::written(signature)],
                     site: self.site(lines),
                 };
-                self.written.joining(vec![written]);
+                self.written.gathering(vec![written]);
                 Descent::Into
             }
         }
@@ -434,8 +434,8 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: body.calls.into_iter().map(|call| vec![Piece::Named(call)]).collect(),
             site: body.site,
         });
-        self.written.joining(calls);
-        self.written.joining(Vec::from_iter(chained));
+        self.written.gathering(calls);
+        self.written.gathering(Vec::from_iter(chained));
     }
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
@@ -469,12 +469,12 @@ impl<'file> Lint<'file> for DisjointedPipelines<'file> {
             impls: Vec::new(),
             traits: Vec::new(),
             bodies: Vec::new(),
-            written: Vec::new(),
+            written: Gathered::default(),
         }
     }
 
     fn fact(self, _: &'file Source) -> PipelineFacts {
-        let written = self.written.clone();
+        let written = self.written.iter().cloned().collect::<Vec<Written>>();
         PipelineFacts(written.into_iter().map(|each| self.stage(each)).collect())
     }
 }

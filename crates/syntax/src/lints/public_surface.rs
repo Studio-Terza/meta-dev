@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use file_ports::Location;
 
-use pipeline::{Edges, Measure};
+use pipeline::{Edges, Gathered, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -47,7 +47,7 @@ pub(crate) struct PublicSurface<'file> {
     source: &'file Source,
     reader: Reader,
     own_crate: Option<String>,
-    facts: Vec<SurfaceFact>,
+    facts: Gathered<SurfaceFact>,
     holders: Vec<Holder>,
     sights: Vec<Sight>,
 }
@@ -116,7 +116,7 @@ impl PublicSurface<'_> {
         });
         let facts: Vec<SurfaceFact> =
             levels.flatten().flat_map(|scope| scope.iter().flat_map(|item| self.names(crate_name, item))).collect();
-        self.facts.joining(facts);
+        self.facts.gathering(facts);
     }
 
     fn names(&self, crate_name: &str, item: Item<'_>) -> Vec<SurfaceFact> {
@@ -177,7 +177,7 @@ impl Hooks for PublicSurface<'_> {
                 modules.chain([reached]).filter_map(|named| self.sighting(first.clone(), named)).collect::<Vec<_>>()
             })
             .collect();
-        self.facts.joining(sightings);
+        self.facts.gathering(sightings);
         Descent::Over
     }
 
@@ -199,7 +199,7 @@ impl Hooks for PublicSurface<'_> {
             .filter_map(|named| self.sighting(first.clone(), Reached::Named(named.text())))
             .chain(interface)
             .collect();
-        self.facts.joining(sightings);
+        self.facts.gathering(sightings);
         Descent::Into
     }
 
@@ -273,7 +273,7 @@ impl Hooks for PublicSurface<'_> {
         let named = invocation.absolutes().into_iter();
         let sightings: Vec<SurfaceFact> =
             named.filter_map(|absolute| self.sighting(Some(absolute.root), Reached::Named(absolute.leaf))).collect();
-        self.facts.joining(sightings);
+        self.facts.gathering(sightings);
         Expanded::Surface
     }
 }
@@ -290,7 +290,8 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
             Place::Elsewhere => Reader::Neither,
         };
         let own_crate = source.own_crate();
-        PublicSurface { source, reader, own_crate, facts: Vec::new(), holders: Vec::new(), sights: Vec::new() }
+        let facts = Gathered::default();
+        PublicSurface { source, reader, own_crate, facts, holders: Vec::new(), sights: Vec::new() }
     }
 
     fn fact(self, _: &'file Source) -> SurfaceFacts {

@@ -83,7 +83,7 @@ impl<'file> Lint<'file> for HandMachines {
     fn fact(self, source: &'file Source) -> Findings {
         let HandMachines { qualified, bare, imported, .. } = self;
         let imports = bare.into_iter().filter(|implemented| imported.contains(&implemented.spelled));
-        let found = qualified.into_iter().chain(imports.map(|implemented| implemented.found)).collect();
+        let found: Vec<Found> = qualified.into_iter().chain(imports.map(|implemented| implemented.found)).collect();
         Findings::found(HandMachines::HEADLINE, source.shown(), found)
     }
 }
