@@ -33,7 +33,7 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
-use harness::{Halt, Harness, Output, Stopped, Task, Tasks};
+use harness::{Halt, Harness, Output, Stopped, Task, Tasks, Watch};
 
 #[derive(Debug, serde::Serialize, Ours)]
 pub struct Settings {
@@ -113,6 +113,7 @@ struct Stop<'ground> {
     local: Local,
     owners: Vec<Said>,
     said: Option<Body>,
+    watch: Watch,
     fresh: Vec<Body>,
     lines: Vec<Shown>,
 }
@@ -527,6 +528,12 @@ impl Stopping {
         }
     }
 
+    fn watch(&self, local: &Local) -> Watch {
+        let named = local.work.as_ref().map(|worker| &worker.session);
+        let woken = named.zip(self.session.as_ref()).filter(|(work, session)| work == session);
+        woken.map_or(Watch::Tasks, |_woken| Watch::Reconciler)
+    }
+
     fn overran(fresh: &[Body]) -> Shown {
         let listed = fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", ");
         Shown::said(format_args!("{} {listed}", Self::OVERRUN))
@@ -573,7 +580,8 @@ impl<'ground> Measuring<'ground> {
                 let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.clone().or(last);
-                let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
+                let watch = stopping.watch(&local);
+                let stop = Stop { ground, local, owners, said, watch, fresh: Vec::new(), lines: Vec::new() };
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
                     overruns: Fetch(Overruns),
@@ -606,7 +614,10 @@ impl<'ground> Measuring<'ground> {
         });
         let fresh: Vec<Body> =
             tasks.iter().flat_map(Tasks::hung).filter(|task| reported.contains(task).not()).cloned().collect();
-        let halt = fresh.first().map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun);
+        let halt = fresh
+            .first()
+            .map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun)
+            .watched(stop.watch);
         let history = stop.owners.clone();
         let (scratch, file) = (stop.ground.kept(Kept::Agents), stop.ground.kept(Kept::Tree));
         let said = stop.said.clone();
@@ -628,10 +639,10 @@ impl<'ground> Measuring<'ground> {
     }
 
     fn measured(self, answers: Answers) -> Measured<'ground> {
-        let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
+        let Measuring { stop: Stop { ground, local, owners, said, watch, fresh, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
         let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
-        let stop = Stop { ground, local, owners, said, fresh, lines };
+        let stop = Stop { ground, local, owners, said, watch, fresh, lines };
         match queued {
             Some(file) => Measured::Locking(Locking { lock: Lock(file.file()), read: Read(file.file()), stop, file }),
             None => Measured::Rewriting(stop.finished(None, Emitted::default())),
