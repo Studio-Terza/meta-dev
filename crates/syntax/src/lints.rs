@@ -52,7 +52,7 @@ pub(crate) use named_lifetimes::NamedLifetimes;
 pub(crate) use no_comments::NoComments;
 pub(crate) use no_dyn::NoDyn;
 pub(crate) use no_free_fns::NoFreeFns;
-pub(crate) use no_test_only_api::{NoTestOnlyApi, TestOnlyFacts};
+pub(crate) use no_test_only_api::NoTestOnlyApi;
 pub(crate) use one_edge::OneEdge;
 pub(crate) use port_cells::PortCells;
 pub(crate) use port_claims::PortClaims;

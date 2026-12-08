@@ -1,17 +1,13 @@
 use std::sync::Arc;
 
+use crate::claims::Claimed;
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct TestOnlyFacts(Findings);
-}
 
 #[derive(Debug)]
 pub(crate) struct NoTestOnlyApi<'file> {
@@ -151,19 +147,17 @@ impl Hooks for NoTestOnlyApi<'_> {
 impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     const HEADLINE: &'static str = "shipped code has no test-only API";
 
-    type Fact = TestOnlyFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
         NoTestOnlyApi { source, found: Vec::new(), gates: Vec::new() }
     }
 
-    fn fact(self, source: &'file Source) -> TestOnlyFacts {
-        TestOnlyFacts(Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found))
+    fn fact(self, source: &'file Source) -> Findings {
+        Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found)
     }
-}
 
-impl Fact for TestOnlyFacts {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn judged(_claimed: &Claimed, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
             Features::listed(package).iter().filter_map(|feature| {
                 NoTestOnlyApi::testing(feature.name()).map(|_word| {
@@ -176,6 +170,6 @@ impl Fact for TestOnlyFacts {
                 })
             })
         });
-        self.0.into_iter().chain(manifests).collect()
+        manifests.collect()
     }
 }
