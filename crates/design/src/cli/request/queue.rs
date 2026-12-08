@@ -314,6 +314,11 @@ impl Queue {
         self.closed::<Uninstalled, PullNumber>(merged)
     }
 
+    pub fn unblocked(&self) -> Option<Detail> {
+        let asked = |detail: &Detail| self.escalations.keys().any(|scope| *scope == Scope::Question(detail.clone()));
+        self.specs.keys().find(|detail| !asked(detail)).cloned()
+    }
+
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
         let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
         let merged = landed.iter().filter(|listed| listed.state() == PullState::Merged);
