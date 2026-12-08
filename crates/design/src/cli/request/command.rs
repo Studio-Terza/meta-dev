@@ -29,7 +29,7 @@ use ingest::Told;
 use invariants::Ignoring;
 use ledger::Spending;
 use memory::Remember;
-use planting::Plant;
+use planting::{Plant, Rooting};
 use recall::Recall;
 
 use super::ignored::Ignored;
@@ -41,7 +41,7 @@ pub enum Command {
     Ingest(Persistence),
     Ledger(Option<Day>),
     Recall(Recall),
-    Plant,
+    Plant(Rooting),
     Remember,
     Hook(Hooked),
     Wait(Waiting),
@@ -61,6 +61,8 @@ enum Word {
     Recall,
     #[strum(serialize = "--check")]
     Check,
+    #[strum(serialize = "--measured")]
+    Measured,
     #[strum(serialize = "tree")]
     Tree,
     #[strum(serialize = "memory")]
@@ -96,7 +98,8 @@ impl Command {
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
-            ([Some(Word::Tree)], _) => Ok(Command::Plant),
+            ([Some(Word::Tree)], _) => Ok(Command::Plant(Rooting::Live)),
+            ([Some(Word::Tree), Some(Word::Measured)], _) => Ok(Command::Plant(Rooting::Measured)),
             ([Some(Word::Memory)], _) => Ok(Command::Remember),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
@@ -120,7 +123,7 @@ impl Command {
             Command::Ingest(_)
             | Command::Ledger(_)
             | Command::Recall(_)
-            | Command::Plant
+            | Command::Plant(_)
             | Command::Remember
             | Command::Hook(Hooked::Install)
             | Command::Wait(_)
@@ -143,7 +146,7 @@ impl Command {
                 Ok(recalling) => recalling.driven(tape),
                 Err(failure) => Ended(Err(failure)).driven(tape),
             },
-            Command::Plant => Plant::begun(ground).driven(tape),
+            Command::Plant(rooting) => Plant::begun(ground, rooting).driven(tape),
             Command::Remember => Remember::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Wait(waiting) => waiting.waited(tape),

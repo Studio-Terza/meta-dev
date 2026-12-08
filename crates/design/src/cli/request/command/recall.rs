@@ -4,8 +4,7 @@ mod slice;
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
-use json_ports::Json;
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, State, Write, Written};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, State, Written};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
@@ -13,10 +12,9 @@ use super::super::{Given, Ground, Kept, Place};
 use claude_ports::{Prompt, Reply, Unreplied};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
-use newtype::Wrapping;
 
 use super::hook::answers::{Answers, Moment, Unread};
-use super::hook::tree::{Building, Grove, Looked, Looking, Planted, Tree};
+use super::hook::tree::{Grove, Looked, Looking, Tree};
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
@@ -33,8 +31,6 @@ pub enum Recall {
 
 #[derive(Next, Debug)]
 pub enum Scoring {
-    Planting(Boxed<Building<Rooting>>),
-    Rooted(Rooted),
     Seeing(Seeing),
     Looking(Boxed<Looked<Pending>>),
     Judging(Judging),
@@ -48,12 +44,6 @@ pub struct Run {
     scored: Vec<Scored>,
     scratch: Place,
     file: Place,
-}
-
-#[derive(Edge, Debug)]
-#[edge(on = Planted, to = Scoring, by = Rooting::rooted)]
-pub struct Rooting {
-    run: Run,
 }
 
 #[derive(Edge, Debug)]
@@ -73,12 +63,14 @@ impl Recall {
             Recall::Measured => {
                 let session = SessionId::try_new(Recall::SESSION.to_owned()).map_err(|_bad| Failure::Usage)?;
                 let place = ground.kept(Kept::Agents);
+                let file = ground.kept(Kept::Sapling);
                 Ok(Recalling::Gathering(Gathering {
                     log: Read(ground.transcript(&session).file()),
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
+                    planted: Read(file.file()),
                     place,
-                    file: ground.kept(Kept::Sapling),
+                    file,
                 }))
             }
             Recall::Checked => {
@@ -104,6 +96,8 @@ pub struct Gathering {
     owners: Fetch<OwnerHistory>,
     #[asks]
     scratch: Make,
+    #[asks]
+    planted: Read,
     place: Place,
     file: Place,
 }
@@ -113,14 +107,6 @@ pub struct Gathering {
 pub struct Checking {
     #[asks]
     record: Read,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Scoring, by = Run::rooted)]
-pub struct Rooted {
-    #[asks]
-    write: Write,
-    run: Run,
 }
 
 #[derive(State, Debug)]
@@ -146,18 +132,20 @@ impl Recall {
         log: Result<Text, Refusal>,
         owners: Result<Vec<Said>, Refusal>,
         made: Result<Written, Refusal>,
+        planted: Result<Text, Refusal>,
     ) -> Scoring {
         let Gathering { place, file, .. } = state;
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
-            (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => {
-                let mut rest = Log::read(&text).held_out(&cutoff);
-                rest.reverse();
-                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
-                let rooted: Vec<Said> = history.iter().filter(before).cloned().collect();
-                let run = Run { rest, history, scored: Vec::new(), scratch: place.clone(), file };
-                Scoring::Planting(Boxed::new(Grove::planted(&rooted, &place, Rooting { run })))
-            }
+            (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
+                Some(_rooted) => {
+                    let mut rest = Log::read(&text).held_out(&cutoff);
+                    rest.reverse();
+                    let run = Run { rest, history, scored: Vec::new(), scratch: place, file };
+                    run.next()
+                }
+                None => Scoring::Ended(Ended(Err(Failure::Unrooted))),
+            },
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))
             }
@@ -180,26 +168,7 @@ impl Recall {
     }
 }
 
-impl Rooting {
-    fn rooted(self, planted: Planted) -> Scoring {
-        let unread = planted.unread().summed();
-        let file = self.run.file.clone();
-        match (unread.into_inner(), Json::Compact.written(&planted.tree())) {
-            (0, Ok(json)) => Scoring::Rooted(Rooted { write: Write(file.file(), Text::new(json)), run: self.run }),
-            (0, Err(unrendered)) => Scoring::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
-            (_failed, _json) => Scoring::Ended(Ended(Err(Failure::Unbuilt))),
-        }
-    }
-}
-
 impl Run {
-    pub fn rooted(state: Rooted, written: Result<Written, Refusal>) -> Scoring {
-        match written {
-            Ok(_written) => state.run.next(),
-            Err(refused) => Scoring::Ended(Ended(Err(Failure::Refused(refused)))),
-        }
-    }
-
     fn next(mut self) -> Scoring {
         if let Some(stop) = self.rest.pop() {
             Scoring::Seeing(Seeing { tree: Read(self.file.file()), pending: Pending { stop, run: self } })

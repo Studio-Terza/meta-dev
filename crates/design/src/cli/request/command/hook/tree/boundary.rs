@@ -11,6 +11,7 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
+use pipeline::Measure;
 
 use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
 use crate::cli::Count;
@@ -176,6 +177,11 @@ impl Tree {
         Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
     }
 
+    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
+        let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
+        Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
+    }
+
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
         Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
@@ -302,9 +308,25 @@ impl Picks {
 }
 
 impl Planted {
-    pub fn of(tree: Tree, heard: Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
-        let grown = heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.clone().grown(reply, messages));
-        let unread = Unread::heard(heard, grown.as_ref());
+    pub fn seeded() -> Planted {
+        Planted { tree: Tree::default(), unread: Unread::default() }
+    }
+
+    pub fn building(&self, slice: &[Said], scratch: &Place) -> Long {
+        match self.tree.planted() {
+            Some(_root) => self.tree.slicing(slice, scratch),
+            None => Tree::building(slice, scratch),
+        }
+    }
+
+    pub fn grown(&self, heard: &Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Option<Tree> {
+        heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| self.tree.clone().grown(reply, messages))
+    }
+
+    #[must_use]
+    pub fn kept(self, heard: Result<Reply, Unanswered<Unreplied>>, grown: Option<Tree>) -> Planted {
+        let Planted { tree, unread: earlier } = self;
+        let unread = earlier.joined(Unread::heard(heard, grown.as_ref()));
         Planted { tree: grown.unwrap_or(tree), unread }
     }
 
