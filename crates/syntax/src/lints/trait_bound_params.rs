@@ -8,7 +8,7 @@ use newtype::Wrapping;
 
 use pipeline::{Edges, Measure};
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Line, Relation, Step};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Line, Mark, Relation, Step};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
@@ -176,7 +176,7 @@ impl<'file> Lint<'file> for TraitBoundParams<'file> {
             calls.map(|called| {
                 let reached = match called {
                     Some(name) => TraitBoundParams::method(&krate, &param.ty, name),
-                    None => Item::of(Kind::Meta, &krate, &[TraitBoundParams::OPAQUE.to_owned()]),
+                    None => Item::marked(&krate, Mark::UsedWhole),
                 };
                 Claim::new(param.item(&krate), Relation::Calls, reached, param.line)
             })
@@ -213,14 +213,12 @@ struct Bound<'claimed> {
 }
 
 impl TraitBoundParams<'_> {
-    const OPAQUE: &'static str = "used-whole";
-
     fn method(krate: &str, ty: &str, name: &str) -> Item {
         Item::stepped(krate, vec![Step::of(Kind::Type, ty), Step::of(Kind::Term, name)])
     }
 
     fn opaque(called: &Item) -> Option<Used> {
-        called.named(TraitBoundParams::OPAQUE).map(|_whole| Used::Opaque)
+        called.holds(Mark::UsedWhole).map(|_whole| Used::Opaque)
     }
 
     fn bare(method: &Item) -> Vec<Step> {

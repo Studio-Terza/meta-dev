@@ -6,7 +6,7 @@ use file_ports::Location;
 
 use newtype::Wrapping;
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -34,7 +34,6 @@ impl<'file> PublicApiTests<'file> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
     const SOURCE_DIRECTORY: &'static str = "src";
-    const TEST_MARK: &'static str = "test-mark";
     const PATH_ATTRIBUTE: &'static str = "path";
 
     fn in_source(&mut self, line: usize) {
@@ -192,7 +191,7 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
         let file = Item::file(&krate, source.shown());
         let held = self.facts.iter().filter_map(|fact| match fact {
             ApiFact::Emitter(name) => {
-                let marked = Item::of(Kind::Meta, &krate, &[PublicApiTests::TEST_MARK.to_owned()]);
+                let marked = Item::marked(&krate, Mark::Tested);
                 Some(Claim::new(Item::of(Kind::Macro, &krate, slice::from_ref(name)), Relation::Holds, marked, 0))
             }
             ApiFact::Invoked { name, line } => {
@@ -208,7 +207,7 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
 impl PublicApiTests<'_> {
     fn judging(claimed: &Claimed) -> Vec<Finding> {
         let marking = |claim: &Claim| {
-            let marked = claim.object.named(PublicApiTests::TEST_MARK);
+            let marked = claim.object.holds(Mark::Tested);
             marked.and_then(|_marked| claim.subject.kinded(Kind::Macro)).map(|macroed| macroed.shown().to_owned())
         };
         let declared = claimed

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use variant_ports::Enumerated;
 
-use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item as Named, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item as Named, Kind, Mark as Marking, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
@@ -35,8 +35,7 @@ struct Imported {
     name: String,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Admitted {
     Everything,
     Own,
@@ -56,8 +55,12 @@ enum Contract {
 }
 
 impl Admitted {
-    fn spelled(self) -> &'static str {
-        self.into()
+    fn mark(self) -> Marking {
+        match self {
+            Admitted::Everything => Marking::AdmitsEverything,
+            Admitted::Own => Marking::AdmitsOwn,
+            Admitted::Nothing => Marking::AdmitsNothing,
+        }
     }
 
     fn of(filed: &Filed<'_>) -> Admitted {
@@ -65,7 +68,7 @@ impl Admitted {
         let marks = held.filter(|claim| claim.subject.kinded(Kind::File).is_some());
         let every = [Admitted::Everything, Admitted::Own, Admitted::Nothing];
         let read =
-            marks.filter_map(|claim| every.into_iter().find(|admits| claim.object.named(admits.spelled()).is_some()));
+            marks.filter_map(|claim| every.into_iter().find(|admits| claim.object.holds(admits.mark()).is_some()));
         read.fold(Admitted::Nothing, |_taken, admits| admits)
     }
 
@@ -234,15 +237,15 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
         let krate = source.package().crate_name();
         let file = Named::file(&krate, source.shown());
         let own = Named::of(Kind::Crate, &krate, &[]);
-        let admits = Named::of(Kind::Meta, &krate, &[self.admitted.spelled().to_owned()]);
+        let admits = Named::marked(&krate, self.admitted.mark());
         let marked = Claim::new(file.clone(), Relation::Holds, admits, 0);
         let built = source
             .package()
             .built_over()
             .map(|over| Claim::new(own.clone(), Relation::Builds, Named::of(Kind::Crate, &over, &[]), 0));
         let held = self.facts.iter().map(|fact| match fact {
-            AdapterFact::Real { crate_name, name } => RealAdapters::marks(crate_name, name, RealAdapters::REAL),
-            AdapterFact::Port { crate_name, name } => RealAdapters::marks(crate_name, name, RealAdapters::PORT),
+            AdapterFact::Real { crate_name, name } => RealAdapters::marks(crate_name, name, Marking::RealAdapter),
+            AdapterFact::Port { crate_name, name } => RealAdapters::marks(crate_name, name, Marking::Port),
             AdapterFact::Named { crate_name, name, line } => {
                 let reached = Named::of(Kind::Term, crate_name, slice::from_ref(name));
                 Claim::new(file.clone(), Relation::Names(Anchor::Rooted), reached, *line)
@@ -261,18 +264,15 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
 }
 
 impl RealAdapters<'_> {
-    const REAL: &'static str = "real-adapter";
-    const PORT: &'static str = "port";
-
-    fn marks(crate_name: &str, name: &str, mark: &str) -> Claim {
+    fn marks(crate_name: &str, name: &str, mark: Marking) -> Claim {
         let marked = Named::of(Kind::Term, crate_name, slice::from_ref(&name.to_owned()));
-        Claim::new(marked, Relation::Holds, Named::of(Kind::Meta, crate_name, &[mark.to_owned()]), 0)
+        Claim::new(marked, Relation::Holds, Named::marked(crate_name, mark), 0)
     }
 
-    fn held<'claimed>(claimed: &'claimed Claimed, mark: &str) -> BTreeSet<&'claimed Named> {
+    fn held(claimed: &Claimed, mark: Marking) -> BTreeSet<&Named> {
         let marked = claimed.files().flat_map(|filed| {
             let held = filed.claims.stated(Relation::Holds);
-            held.filter(|claim| claim.object.named(mark).is_some())
+            held.filter(|claim| claim.object.holds(mark).is_some())
                 .filter_map(|claim| claim.subject.kinded(Kind::Term))
                 .collect::<Vec<&Named>>()
         });
@@ -280,8 +280,8 @@ impl RealAdapters<'_> {
     }
 
     fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let real = RealAdapters::held(claimed, RealAdapters::REAL);
-        let ports = RealAdapters::held(claimed, RealAdapters::PORT);
+        let real = RealAdapters::held(claimed, Marking::RealAdapter);
+        let ports = RealAdapters::held(claimed, Marking::Port);
         let holders: BTreeSet<Named> = real.iter().map(|item| item.crated(Grain::Whole)).collect();
         let found = claimed.files().flat_map(|filed| {
             let shown = filed.shown();

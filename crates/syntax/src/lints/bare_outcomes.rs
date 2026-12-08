@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use newtype::Wrapping;
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -258,7 +258,7 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
                 Some(Claim::new(named, Relation::Returns, failure.item(), *line))
             }
             OutcomeFact::Failure(named) => {
-                let mark = Item::of(Kind::Meta, &named.crate_name, &[BareOutcomes::FAILURE.to_owned()]);
+                let mark = Item::marked(&named.crate_name, Mark::Failure);
                 Some(Claim::new(named.item(), Relation::Holds, mark, 0))
             }
             OutcomeFact::Declared(named) => Some(Claim::new(file.clone(), Relation::Declares, named.item(), 0)),
@@ -279,18 +279,16 @@ impl Named {
 }
 
 impl BareOutcomes<'_> {
-    const FAILURE: &'static str = "failure";
-
-    fn marked<'claimed>(claimed: &'claimed Claimed, mark: &str) -> BTreeSet<&'claimed Item> {
+    fn marked(claimed: &Claimed, mark: Mark) -> BTreeSet<&Item> {
         let held = claimed.files().flat_map(|filed| {
             let holds = filed.claims.stated(Relation::Holds);
-            holds.filter(|claim| claim.object.named(mark).is_some()).map(|claim| &claim.subject).collect::<Vec<_>>()
+            holds.filter(|claim| claim.object.holds(mark).is_some()).map(|claim| &claim.subject).collect::<Vec<_>>()
         });
         held.collect()
     }
 
     fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let failures = BareOutcomes::marked(claimed, BareOutcomes::FAILURE);
+        let failures = BareOutcomes::marked(claimed, Mark::Failure);
         let declared: BTreeSet<&Item> = claimed
             .files()
             .flat_map(|filed| {

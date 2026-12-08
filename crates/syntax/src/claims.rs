@@ -30,10 +30,29 @@ pub(crate) enum Kind {
     Meta,
 }
 
+#[derive(
+    strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[strum(serialize_all = "kebab-case")]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Mark {
+    Shipped,
+    Tests,
+    Elsewhere,
+    Tested,
+    RealAdapter,
+    Port,
+    AdmitsEverything,
+    AdmitsOwn,
+    AdmitsNothing,
+    Failure,
+    UsedWhole,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Step {
-    kind: Kind,
-    name: Named,
+pub(crate) enum Step {
+    Named { kind: Kind, name: Named },
+    Marked(Mark),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -89,15 +108,32 @@ pipeline::measured! {
 
 impl Step {
     pub(crate) fn of(kind: Kind, name: &str) -> Step {
-        Step { kind, name: Named::new(name.to_owned()) }
+        Step::Named { kind, name: Named::new(name.to_owned()) }
+    }
+
+    pub(crate) fn kind(&self) -> Kind {
+        match self {
+            Step::Named { kind, .. } => *kind,
+            Step::Marked(_) => Kind::Meta,
+        }
     }
 
     pub(crate) fn kinded(&self, kind: Kind) -> Option<&Step> {
-        Some(self).filter(|step| step.kind == kind)
+        Some(self).filter(|step| step.kind() == kind)
+    }
+
+    pub(crate) fn marked(&self, mark: Mark) -> Option<Mark> {
+        match self {
+            Step::Marked(held) => Some(*held).filter(|found| *found == mark),
+            Step::Named { .. } => None,
+        }
     }
 
     pub(crate) fn shown(&self) -> &str {
-        self.name.inner()
+        match self {
+            Step::Named { name, .. } => name.inner(),
+            Step::Marked(mark) => (*mark).into(),
+        }
     }
 }
 
@@ -118,6 +154,14 @@ impl Item {
         Item::of(Kind::File, krate, &[shown.display().to_string()])
     }
 
+    pub(crate) fn marked(krate: &str, mark: Mark) -> Item {
+        Item::stepped(krate, vec![Step::Marked(mark)])
+    }
+
+    pub(crate) fn holds(&self, mark: Mark) -> Option<Mark> {
+        self.path.last().and_then(|last| last.marked(mark))
+    }
+
     pub(crate) fn typed(ty: Type<'_>, krate: &str) -> Item {
         let bare = ty.bare();
         let spelled = bare.path().map(super::model::Path::spelled);
@@ -133,7 +177,7 @@ impl Item {
     }
 
     pub(crate) fn kind(&self) -> Kind {
-        self.path.last().map_or(Kind::Crate, |last| last.kind)
+        self.path.last().map_or(Kind::Crate, Step::kind)
     }
 
     pub(crate) fn shown(&self) -> &str {
@@ -200,8 +244,7 @@ impl Claim {
     }
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Read {
     Shipped,
     Tests,
@@ -217,13 +260,17 @@ impl Read {
         }
     }
 
-    pub(crate) fn spelled(self) -> &'static str {
-        self.into()
+    pub(crate) fn mark(self) -> Mark {
+        match self {
+            Read::Shipped => Mark::Shipped,
+            Read::Tests => Mark::Tests,
+            Read::Elsewhere => Mark::Elsewhere,
+        }
     }
 
     pub(crate) fn situating(item: &Item) -> Option<Read> {
         let every = [Read::Shipped, Read::Tests, Read::Elsewhere];
-        every.into_iter().find(|read| item.named(read.spelled()).is_some())
+        every.into_iter().find(|read| item.holds(read.mark()).is_some())
     }
 }
 
@@ -248,7 +295,7 @@ pipeline::measured! {
 impl Claimed {
     pub(crate) fn at(file: &Arc<Location>, krate: &str, read: Read, own: Option<String>, claims: Claims) -> Claimed {
         let shown = Item::file(krate, file);
-        let placed = Item::of(Kind::Meta, krate, &[read.spelled().to_owned()]);
+        let placed = Item::marked(krate, read.mark());
         let situated = Claim::new(shown.clone(), Relation::Situates, placed, 0);
         let compiled = own.map(|named| Claim::new(shown, Relation::Situates, Item::of(Kind::Crate, &named, &[]), 0));
         let situation = Claims::of([situated].into_iter().chain(compiled));
