@@ -8,7 +8,22 @@ pub trait Measure: Default {
 
     #[must_use]
     fn total(all: impl IntoIterator<Item = Self>) -> Self {
-        all.into_iter().reduce(Self::joined).unwrap_or_default()
+        Measure::halved(all.into_iter().collect())
+    }
+
+    #[must_use]
+    fn halved(mut held: Vec<Self>) -> Self
+    where
+        Self: Sized,
+    {
+        match held.len() {
+            0 => Self::default(),
+            1 => held.pop().unwrap_or_default(),
+            many => {
+                let later = held.split_off(many / 2);
+                Measure::halved(held).joined(Measure::halved(later))
+            }
+        }
     }
 
     fn joining(&mut self, other: Self) {
@@ -72,6 +87,12 @@ impl<Item: Ord> Measure for BTreeSet<Item> {
             (false, false) => other.into_iter().chain(self).collect(),
         }
     }
+
+    fn total(all: impl IntoIterator<Item = BTreeSet<Item>>) -> BTreeSet<Item> {
+        let mut held: Vec<BTreeSet<Item>> = all.into_iter().collect();
+        held.reverse();
+        held.into_iter().flatten().collect()
+    }
 }
 
 impl<Key: Ord, Value: Measure> Measure for BTreeMap<Key, Value> {
@@ -87,19 +108,5 @@ impl<Key: Ord, Value: Measure> Measure for BTreeMap<Key, Value> {
             None => self,
             Some(_joined) => self.into_iter().chain(joined).collect(),
         }
-    }
-
-    fn total(all: impl IntoIterator<Item = BTreeMap<Key, Value>>) -> BTreeMap<Key, Value> {
-        let mut pairs: Vec<(Key, Value)> = all.into_iter().flatten().collect();
-        pairs.sort_by(|(earlier, _), (later, _)| earlier.cmp(later));
-        pairs.dedup_by(|(later, after), (earlier, before)| {
-            let same = later == earlier;
-            let joined = same.then(|| mem::take(before).joined(mem::take(after)));
-            joined.is_some_and(|measure| {
-                *before = measure;
-                true
-            })
-        });
-        pairs.into_iter().collect()
     }
 }

@@ -327,16 +327,10 @@ impl Fact for SurfaceFacts {
                 SurfaceFact::Export { .. } | SurfaceFact::Interface { .. } => None,
             })
             .collect();
-        let reading = sightings.iter().map(|(crate_name, _reached, reader)| (*crate_name, reader.foreign()));
-        let crates: BTreeSet<&str> = reading.clone().map(|(crate_name, _reader)| crate_name).collect();
-        let classes: BTreeMap<&str, Reader> = crates
-            .into_iter()
-            .map(|crate_name| {
-                let readers = reading.clone().filter(|(named, _reader)| *named == crate_name);
-                let class = readers.map(|(_named, reader)| reader).max().unwrap_or(Reader::Neither);
-                (crate_name, class)
-            })
-            .collect();
+        let mut reading: Vec<(&str, Reader)> =
+            sightings.iter().map(|(crate_name, _reached, reader)| (*crate_name, reader.foreign())).collect();
+        reading.sort_by(|(named, earlier), (other, later)| named.cmp(other).then(earlier.cmp(later)));
+        let classes: BTreeMap<&str, Reader> = reading.into_iter().collect();
         let counted: Vec<(&str, &Reached)> = sightings
             .iter()
             .filter_map(|(crate_name, reached, reader)| {
