@@ -5,7 +5,7 @@ use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
-use crate::source::{Place, Source};
+use crate::source::Source;
 use crate::workspace::{Claim, Claimed, Package};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -173,10 +173,7 @@ impl<'file> Lint<'file> for PortClaims {
         let resolved: Vec<Used> = self.spelled.iter().map(|spelled| Used::Spelled(self.resolved(spelled))).collect();
         let programs: Vec<Used> =
             self.programs.iter().filter_map(|named| named.text(&self.constants)).map(Used::Program).collect();
-        let used = match source.place() {
-            Place::Shipped => self.used.into_iter().chain(resolved).chain(programs).collect(),
-            Place::Tests | Place::Elsewhere => BTreeSet::new(),
-        };
+        let used = self.used.into_iter().chain(resolved).chain(programs).collect();
         ClaimFacts(BTreeMap::from([(source.package().crate_name(), used)]))
     }
 }

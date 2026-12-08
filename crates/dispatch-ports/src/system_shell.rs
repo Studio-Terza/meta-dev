@@ -12,6 +12,7 @@ use timer_ports::{Deadline, Due, Wall};
 
 use crate::ignored::Ignored;
 use crate::shell::Output;
+use crate::shell::{Code, Ended};
 use crate::{Call, Complained, DispatchFailure, Fan, Printed, Ran};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
@@ -65,6 +66,7 @@ impl SystemShell {
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const CURRENT: &'static str = "PWD";
+    const HOME: &'static str = "HOME";
 
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
         match call.output() {
@@ -82,6 +84,7 @@ impl SystemShell {
             .args(call.arguments())
             .current_dir(call.directory())
             .env(SystemShell::CURRENT, call.directory().as_os_str())
+            .envs(call.home().map(|home| (SystemShell::HOME, home.as_os_str())))
             .process_group(0);
         command
     }
@@ -93,7 +96,7 @@ impl SystemShell {
             .stderr(Stdio::null())
             .spawn()
             .map_err(DispatchFailure::Spawn)?;
-        Ok(Ran::Succeeded(Printed::new(child.id().to_string())))
+        Ok(Ran::Succeeded(Printed::new(child.id().to_string()), Complained::default()))
     }
 
     fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
@@ -140,7 +143,12 @@ impl SystemShell {
             Waited::Exited(status) => {
                 let printed = Printed::new(SystemShell::collected(running.reading)?);
                 let complained = Complained::new(SystemShell::collected(running.complaining)?);
-                Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
+                let ended = status.code().map_or(Ended::Signalled, |code| Ended::Coded(Code::new(code)));
+                Ok(if status.success() {
+                    Ran::Succeeded(printed, complained)
+                } else {
+                    Ran::Failed(printed, complained, ended)
+                })
             }
             Waited::Overdue => SystemShell::killed(&mut running.child),
         }

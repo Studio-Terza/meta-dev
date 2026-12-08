@@ -15,6 +15,7 @@ pub struct Call {
     timeout: Timeout,
     fed: Option<String>,
     output: Output,
+    home: Option<Location>,
 }
 
 #[derive(Newtype, Op, Ask, Clone, Debug, PartialEq, Eq)]
@@ -34,17 +35,35 @@ pub struct Printed(String);
 #[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Complained(String);
 
+#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Code(i32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Coded(Code),
+    Signalled,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ran {
-    Succeeded(Printed),
-    Failed(Printed, Complained),
+    Succeeded(Printed, Complained),
+    Failed(Printed, Complained, Ended),
     Overdue,
 }
 
 impl Call {
     #[must_use]
     pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, timeout: Timeout) -> Call {
-        Call { program: program.into(), arguments, directory, timeout, fed: None, output: Output::Captured }
+        Call { program: program.into(), arguments, directory, timeout, fed: None, output: Output::Captured, home: None }
+    }
+
+    #[must_use]
+    pub fn homed(self, home: Location) -> Call {
+        Call { home: Some(home), ..self }
+    }
+
+    pub(crate) fn home(&self) -> Option<&Location> {
+        self.home.as_ref()
     }
 
     #[must_use]
@@ -91,7 +110,7 @@ impl Ran {
     #[must_use]
     pub fn succeeded(&self) -> Option<&Printed> {
         match self {
-            Ran::Succeeded(printed) => Some(printed),
+            Ran::Succeeded(printed, _complained) => Some(printed),
             Ran::Failed(..) | Ran::Overdue => None,
         }
     }
@@ -99,7 +118,7 @@ impl Ran {
     #[must_use]
     pub fn printed(self) -> Option<Printed> {
         match self {
-            Ran::Succeeded(printed) => Some(printed),
+            Ran::Succeeded(printed, _complained) => Some(printed),
             Ran::Failed(..) | Ran::Overdue => None,
         }
     }

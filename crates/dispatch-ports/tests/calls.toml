@@ -17,6 +17,19 @@ program = "sh"
 arguments = ["-c", "cat; printf 'read nothing'"]
 seconds = 3
 
+# A call that succeeds keeps what it complained, and a call given a home sees it as HOME.
+[[call]]
+program = "sh"
+arguments = ["-c", "printf \"$HOME\"; printf 'warned' >&2"]
+home = "/a/given/home"
+seconds = 3
+
+# A call killed by a signal ends without an exit code.
+[[call]]
+program = "sh"
+arguments = ["-c", "kill -9 $$"]
+seconds = 3
+
 # A call that hands its output on prints to the terminal, so nothing is captured.
 [[call]]
 program = "sh"

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use dispatch_ports::{Call, Complained, Output, Printed, Ran};
+use dispatch_ports::{Call, Code, Complained, Ended, Output, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
@@ -540,17 +540,27 @@ impl Request for Spawn {
     }
 }
 
+impl Recorded {
+    fn failed() -> Ended {
+        Ended::Coded(Code::new(1))
+    }
+}
+
 impl From<Recorded> for Answered {
     fn from(recorded: Recorded) -> Answered {
         let ran = |ran: Result<Ran, Refusal>| Answered::Ran(Elapsed::default(), vec![ran]);
         match recorded {
-            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
+            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0), Complained::default()))),
             Recorded::SucceededAfter(seconds) => Answered::Ran(
                 Elapsed::from(Duration::from_secs(seconds.0)),
-                vec![Ok(Ran::Succeeded(Printed::default()))],
+                vec![Ok(Ran::Succeeded(Printed::default(), Complained::default()))],
             ),
-            Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
-            Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
+            Recorded::Failed(printed) => {
+                ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default(), Recorded::failed())))
+            }
+            Recorded::Refused(complained) => {
+                ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0), Recorded::failed())))
+            }
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
             Recorded::Unrun => ran(Err(Refusal::Unrecorded)),
             Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),

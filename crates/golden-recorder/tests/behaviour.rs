@@ -1,10 +1,12 @@
-use std::io::Write;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 
 use console_ports::Shown;
+use dispatch_ports::{Call, Complained, Printed, Ran, SystemShell};
 use file_ports::Location;
 use golden_recorder::{Record, Records};
+use port_core::Run;
 use test_failure::{Failed, Passed};
+use timer_ports::Timeout;
 
 #[test]
 fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Failed> {
@@ -16,12 +18,8 @@ fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Fail
 
 #[test]
 fn the_recorder_says_how_many_goldens_it_heard() -> Result<ExitCode, Failed> {
-    let mut child =
-        Command::new(env!("CARGO_BIN_EXE_golden-recorder")).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
-    child.stdin.take().ok_or("the recorder takes input")?.write_all(b"running 1 test\nok\n")?;
-    let output = child.wait_with_output()?;
-    Passed::equal(
-        &(output.status.success(), String::from_utf8(output.stdout)?),
-        &(true, "recorded 0 goldens\n".to_owned()),
-    )
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let call = Call::new(env!("CARGO_BIN_EXE_golden-recorder"), Vec::new(), here, Timeout::new(30));
+    let ran = Run::root().port(SystemShell).ask(call.fed("running 1 test\nok\n".to_owned()))?;
+    Passed::equal(&ran, &Ran::Succeeded(Printed::new("recorded 0 goldens\n".to_owned()), Complained::default()))
 }

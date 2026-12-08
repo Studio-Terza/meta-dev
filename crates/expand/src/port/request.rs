@@ -132,7 +132,7 @@ impl Answering {
             Reading::Printed => quote! {
                 match ran {
                     ::core::option::Option::Some(
-                        ::dispatch_ports::Ran::Succeeded(printed) | ::dispatch_ports::Ran::Failed(printed, _),
+                        ::dispatch_ports::Ran::Succeeded(printed, _) | ::dispatch_ports::Ran::Failed(printed, _, _),
                     ) => ::core::option::Option::Some(printed),
                     ::core::option::Option::Some(::dispatch_ports::Ran::Overdue) | ::core::option::Option::None => {
                         ::core::option::Option::None

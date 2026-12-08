@@ -2,14 +2,13 @@ use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
-use crate::source::{Place, Ported, Source};
+use crate::source::Source;
 
 #[derive(Debug)]
-pub(crate) struct ProcessStarters {
-    ported: Option<Ported>,
+pub(crate) struct ProcessStarters<'file> {
+    source: &'file Source,
     modules: Vec<Module>,
     open: Vec<usize>,
-    own: Vec<String>,
     wired: Vec<usize>,
 }
 
@@ -39,19 +38,12 @@ struct Run {
     found: Vec<Spelled>,
 }
 
-impl ProcessStarters {
+impl ProcessStarters<'_> {
     const PROCESS: &'static str = "process";
     const COMMAND: &'static str = "Command";
     const NEW: &'static str = "new";
     const STD: &'static str = "std";
     const OWN: &'static str = "self";
-
-    const ENVIRONMENT: &'static str = "env";
-    const BINARY: &'static str = "CARGO_BIN_EXE_";
-
-    fn scanning(ported: Option<Ported>, own: Vec<String>) -> ProcessStarters {
-        ProcessStarters { ported, modules: vec![Module::default()], open: vec![0], own, wired: Vec::new() }
-    }
 
     fn own_binary(&self, call: Call<'_>) -> Option<usize> {
         let ExprKind::Path(function) = call.func().kind() else { return None };
@@ -60,10 +52,7 @@ impl ProcessStarters {
         let line = spelled.started(&imports)?;
         let arguments: Vec<ExprKind<'_>> = call.args().map(Expr::kind).collect();
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
-        argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
-        let variable = argument.text()?;
-        let own = self.own.iter().any(|binary| variable == format!("{}{binary}", ProcessStarters::BINARY));
-        own.then_some(line)
+        self.source.own_binary(argument).map(|_root| line)
     }
 
     fn current(&mut self) -> Option<&mut Module> {
@@ -72,7 +61,7 @@ impl ProcessStarters {
     }
 
     fn starts(&self) -> Vec<usize> {
-        let unported = self.modules.iter().filter(|_module| self.ported.is_none());
+        let unported = self.modules.iter().filter(|_module| self.source.ported().is_none());
         unported
             .flat_map(|module| module.spelled.iter().filter_map(|spelled| spelled.started(&module.imports)))
             .filter(|line| !self.wired.contains(line))
@@ -157,7 +146,7 @@ impl Run {
     }
 }
 
-impl Hooks for ProcessStarters {
+impl Hooks for ProcessStarters<'_> {
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
         self.open.push(self.modules.len());
         self.modules.push(Module::default());
@@ -196,17 +185,13 @@ impl Hooks for ProcessStarters {
     }
 }
 
-impl<'file> Lint<'file> for ProcessStarters {
+impl<'file> Lint<'file> for ProcessStarters<'file> {
     const HEADLINE: &'static str = "only ports start processes";
 
     type Fact = Findings;
 
-    fn new(source: &'file Source) -> ProcessStarters {
-        let own = match source.place() {
-            Place::Tests => source.package().binaries().to_vec(),
-            Place::Shipped | Place::Elsewhere => Vec::new(),
-        };
-        ProcessStarters::scanning(source.ported(), own)
+    fn new(source: &'file Source) -> ProcessStarters<'file> {
+        ProcessStarters { source, modules: vec![Module::default()], open: vec![0], wired: Vec::new() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {

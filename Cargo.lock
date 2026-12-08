@@ -539,11 +539,14 @@ name = "golden-recorder"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "dispatch-ports",
  "file-ports",
  "json-ports",
  "newtype",
+ "port-core",
  "serde",
  "test-failure",
+ "timer-ports",
 ]
 
 [[package]]
@@ -711,6 +714,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "newtype",
+ "port-core",
  "sqlite-ports",
  "store-ports",
  "syntax",

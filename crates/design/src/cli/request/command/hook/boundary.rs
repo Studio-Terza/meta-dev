@@ -417,7 +417,7 @@ impl Settings {
 
     fn loading(_state: Loading, loaded: Option<Ran>) -> Ended<Result<Uttered, Failure>> {
         Ended(match loaded {
-            Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Settings))),
+            Some(Ran::Succeeded(_printed, _complained)) => Ok(Uttered::silent(Ok(Outcome::Settings))),
             Some(Ran::Failed(..) | Ran::Overdue) | None => Err(Failure::Unlaunched),
         })
     }

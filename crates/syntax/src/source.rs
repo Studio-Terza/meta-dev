@@ -5,7 +5,7 @@ use invariants::Ignoring;
 
 use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::model::Reach;
+use crate::model::{Macro, Reach};
 use crate::workspace::{Built, Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +89,8 @@ impl ModulePath {
 
 impl Source {
     const MAIN: &'static str = "main.rs";
+    const ENVIRONMENT: &'static str = "env";
+    const BINARY: &'static str = "CARGO_BIN_EXE_";
 
     pub(crate) fn new(
         package: Arc<Package>,
@@ -150,5 +152,13 @@ impl Source {
     pub(crate) fn ported(&self) -> Option<Ported> {
         let chartered = self.package.charter() == Charter::Port;
         (self.place() == Place::Shipped && chartered).then_some(Ported::Package)
+    }
+
+    pub(crate) fn own_binary(&self, invoked: Macro<'_>) -> Option<&Arc<Location>> {
+        Some(self.place()).filter(|place| *place == Place::Tests)?;
+        invoked.path().single().filter(|named| *named == Source::ENVIRONMENT)?;
+        let variable = invoked.text()?;
+        let own = self.package.binaries().iter().any(|binary| variable == format!("{}{binary}", Source::BINARY));
+        own.then(|| self.module.crate_root())
     }
 }
