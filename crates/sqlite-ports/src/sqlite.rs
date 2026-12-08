@@ -8,14 +8,14 @@ use std::sync::{Arc, Mutex};
 
 use file_ports::{Files, Location};
 
-use port_core::{Pass, Real};
+use port_core::{Pass, Real, Serve};
 
 pub use described::Described;
 
 use invariants::Unpoisoned;
 use opened::{Opened, Stamped};
 use place::{Filed, Place};
-use store_ports::{Batch, Busy, Claim, Opens, Query, Schema, StoreFailure, StoreFiller, StoreLock, store_ops};
+use store_ports::{Batch, Busy, Claim, Lock, Opens, Query, Read, Schema, StoreFailure, StoreLock, Write};
 
 #[derive(Debug)]
 pub struct Sqlite<F> {
@@ -66,16 +66,20 @@ impl<F: Files> Shared<F> {
     }
 }
 
-impl<F: Files> StoreFiller for Sqlite<F> {
-    fn read<Q: Query>(&self, _pass: Pass<'_, Q>, query: Q) -> Result<Q::Rows, StoreFailure> {
+impl<F: Files, Q: Query> Serve<Read<Q>> for Sqlite<F> {
+    fn served(&self, _pass: Pass<'_, Read<Q>>, Read(query): Read<Q>) -> Result<Q::Rows, StoreFailure> {
         self.shared.opened(|opened| opened.read(query))
     }
+}
 
-    fn write<Q: Batch>(&self, _pass: Pass<'_, Q>, batch: Q) -> Result<Q::Done, Q::Failure> {
+impl<F: Files, B: Batch> Serve<Write<B>> for Sqlite<F> {
+    fn served(&self, _pass: Pass<'_, Write<B>>, Write(batch): Write<B>) -> Result<B::Done, B::Failure> {
         self.shared.opened(|opened| opened.transacted(batch))
     }
+}
 
-    fn lock(&self, _pass: Pass<'_, store_ops::Lock>) -> Result<StoreLock, Busy> {
+impl<F: Files> Serve<Lock> for Sqlite<F> {
+    fn served(&self, _pass: Pass<'_, Lock>, _: Lock) -> Result<StoreLock, Busy> {
         self.shared.place.locked(&self.shared.claim)
     }
 }

@@ -7,7 +7,7 @@ use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Written, steps};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Written};
 use newtype::{Deserialize, Display, Newtype, Wrapping};
 
 use crate::failure::Failure;
@@ -57,7 +57,23 @@ struct Frontier {
     next: BTreeSet<Crate>,
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Cone::reading)]
+struct Reading {
+    #[asks]
+    reads: Vec<Read>,
+    cone: Cone,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Answer, Failure>>, by = Cone::appending)]
+struct Appending {
+    #[asks]
+    append: Append,
+    cone: Cone,
+    answer: Answer,
+}
+
 impl Cone {
     const CRATES: &'static str = "crates";
 
@@ -139,8 +155,8 @@ impl Cone {
         Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
     }
 
-    #[asks(reads: Vec<Read>)]
-    fn reading(cone: Cone, read: Vec<Result<Text, Refusal>>) -> Step<Appending, Result<Answer, Failure>> {
+    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Step<Appending, Result<Answer, Failure>> {
+        let Reading { cone, .. } = state;
         let planned = File::texts(cone.inputs(), read).and_then(|[described, numstat]: [Text; 2]| {
             let reached = Cone::reached(&described, &numstat)?;
             let output = Cone::outputs(&reached)?;
@@ -156,8 +172,8 @@ impl Cone {
         }
     }
 
-    #[asks(append: Append)]
-    fn appending(cone: Cone, answer: Answer, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+    fn appending(state: Appending, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
+        let Appending { cone, answer, .. } = state;
         Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: cone.output, said }))
     }
 }

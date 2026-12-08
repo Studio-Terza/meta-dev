@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use machine::{Answerer, Driven, Ended, Next, Played, Say, Tape, steps};
+use machine::{Answerer, Driven, Ended, Next, Played, Say, State, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -56,7 +56,23 @@ impl Waiting {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Pausing, by = Watch::telling)]
+struct Telling {
+    #[asks]
+    said: Say,
+    pause: Pause,
+    watch: Watch,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Watched, by = Watch::pausing)]
+struct Pausing {
+    #[asks]
+    pause: Pause,
+    watch: Watch,
+}
+
 impl Watch {
     const SLICE: u32 = 60;
     const PROGRESS: Timeout = Timeout::new(20 * 60);
@@ -83,13 +99,11 @@ impl Watch {
         }
     }
 
-    #[asks(said: Say)]
-    fn telling(pause: Pause, watch: Watch, now: Wall) -> Pausing {
+    fn telling(Telling { pause, watch, .. }: Telling, now: Wall) -> Pausing {
         Pausing { pause, watch: Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch } }
     }
 
-    #[asks(pause: Pause)]
-    fn pausing(watch: Watch, now: Wall) -> Watched {
+    fn pausing(Pausing { watch, .. }: Pausing, now: Wall) -> Watched {
         watch.watched(now)
     }
 }

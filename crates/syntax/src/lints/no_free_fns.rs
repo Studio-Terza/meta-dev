@@ -23,7 +23,6 @@ impl NoFreeFns {
     }
 }
 
-#[derive::hooked]
 impl Hooks for NoFreeFns {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)
@@ -37,4 +36,4 @@ impl Hooks for NoFreeFns {
     }
 }
 
-style!(NoFreeFns, Every, "free functions are not allowed; make them associated functions or methods");
+style!(NoFreeFns, "free functions are not allowed; make them associated functions or methods");

@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
     TypePath,
@@ -95,7 +95,6 @@ impl Shapes {
     }
 }
 
-#[derive::hooked]
 impl Hooks for Shapes {
     fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
         self.found.extend((tuple.width() > 0).then_some(Shape::TUPLE));
@@ -160,7 +159,6 @@ impl TypeShape {
     }
 }
 
-#[derive::hooked]
 impl Hooks for TypeShape {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);
@@ -207,7 +205,6 @@ impl Hooks for TypeShape {
 
 impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
-    const READS: Reads = Reads::Ungated;
 
     type Fact = Findings;
 

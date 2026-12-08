@@ -5,15 +5,15 @@ pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
-use console_ports::{Argument, ConsoleFiller, Environment, Heard};
+use console_ports::{Argument, Environment, Heard, Shown};
 use design_messages::StreamSchema;
-use dispatch_ports::ShellFiller;
+use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Crew, Played, Tape};
+use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
 use newtype::Wrapping;
-use port_core::{Real, Run};
-use store_ports::Opens;
-use timer_ports::{ClockFiller, Wall};
+use port_core::{Real, Run, Serve};
+use store_ports::{Opens, Read, Write};
+use timer_ports::{Now, Pause, Wall};
 
 pub use built::Built;
 pub use count::{Axis, Count, Permille, Sought};
@@ -44,8 +44,13 @@ struct Invoked {
     built: Built,
 }
 
-impl<C: ClockFiller + Real, G: ShellFiller + Real, T: ConsoleFiller + Real, F: Files + Real, O: Opens + Real>
-    Agents<C, G, T, F, O>
+impl<C, G, T, F, O> Agents<C, G, T, F, O>
+where
+    C: Serve<Now> + Serve<Pause> + Real,
+    G: Serve<Call> + Serve<Fan> + Real,
+    T: Serve<Shown> + Real,
+    F: Files + Real,
+    O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>>> + Real,
 {
     pub fn new(clock: C, shell: G, console: T, files: F, opener: O) -> Agents<C, G, T, F, O> {
         Agents { clock, shell, console, files, opener }
@@ -57,17 +62,18 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         Cli { environment, built }
     }
 
-    pub fn rooted<
-        C: ClockFiller + Real,
-        G: ShellFiller + Real,
-        T: ConsoleFiller + Real,
-        F: Files + Real,
-        O: Opens + Real,
-    >(
+    pub fn rooted<C, G, T, F, O>(
         &self,
         agents: Agents<C, G, T, F, O>,
         arguments: impl Iterator<Item = Argument>,
-    ) -> Uttered<Settled> {
+    ) -> Uttered<Settled>
+    where
+        C: Serve<Now> + Serve<Pause> + Real,
+        G: Serve<Call> + Serve<Fan> + Real,
+        T: Serve<Shown> + Real,
+        F: Files + Real,
+        O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>>> + Real,
+    {
         let run = Run::root();
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);

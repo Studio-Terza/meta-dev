@@ -1,12 +1,10 @@
 use std::iter;
 
 use crate::finding::Found;
-use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
 use crate::model::{
-    Block, Expr, ExprKind, Function, Identity, Impl, Local, Loop, Looping, Macro, MethodCall, Mutability, PatternKind,
-    Statement, Trait,
+    Block, Expr, ExprKind, Identity, Local, Loop, Looping, Macro, MethodCall, Mutability, PatternKind, Statement,
 };
 
 #[derive(Debug, Default)]
@@ -86,20 +84,7 @@ impl ManualIteration {
     }
 }
 
-#[derive::hooked]
 impl Hooks for ManualIteration {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        Descent::from(item.attributes().gate().only(Gate::Entered))
-    }
-
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        Descent::from(item.attributes().gate().only(Gate::Entered))
-    }
-
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        Descent::from(function.attributes().gate().only(Gate::Entered))
-    }
-
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
     }
@@ -163,4 +148,4 @@ impl Counting {
     }
 }
 
-style!(ManualIteration, Shipped, "iterators are driven by combinators, not by hand");
+style!(ManualIteration, "iterators are driven by combinators, not by hand");

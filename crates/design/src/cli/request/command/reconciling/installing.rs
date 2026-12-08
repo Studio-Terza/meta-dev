@@ -4,7 +4,7 @@ use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
-use machine::{Boxed, Driven, Edge, Make, Next, Refusal, Written, steps};
+use machine::{Boxed, Driven, Edge, Make, Next, Refusal, State, Written};
 use newtype::Wrapping;
 
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unmade};
@@ -90,17 +90,74 @@ where
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Fetched<K>, by = Installer::begun)]
+pub struct Begun<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    scratch: Make,
+    #[asks]
+    fetch: Fetch,
+    steps: Steps<K>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Added<K>, by = Installer::adding)]
+pub struct Adding<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    add: WorktreeAdd,
+    steps: Steps<K>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Cleaning<K>, by = Installer::building)]
+pub struct Building<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    install: Install,
+    steps: Steps<K>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Cleaned<K>, by = Installer::cleaning)]
+pub struct Cleaning<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    removal: WorktreeRemove,
+    built: Result<Printed, Unmade>,
+    steps: Steps<K>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = K::Next, by = Installer::hooking)]
+pub struct Hooking<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    hooks: HookInstall,
+    steps: Steps<K>,
+}
+
 impl Installer {
-    #[asks(scratch: Make, fetch: Fetch)]
     pub fn begun<K: Edge<Result<Reconciled, Failure>>>(
-        steps: Steps<K>,
+        state: Begun<K>,
         made: Result<Written, Refusal>,
         fetched: Option<Ran>,
     ) -> Fetched<K>
     where
         K::Next: Driven,
     {
+        let steps = state.steps;
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Installer::ran(fetched, InstallStep::Fetch)) {
             Ok(_printed) => {
@@ -111,11 +168,11 @@ impl Installer {
         }
     }
 
-    #[asks(add: WorktreeAdd)]
-    pub fn adding<K: Edge<Result<Reconciled, Failure>>>(steps: Steps<K>, added: Option<Ran>) -> Added<K>
+    pub fn adding<K: Edge<Result<Reconciled, Failure>>>(state: Adding<K>, added: Option<Ran>) -> Added<K>
     where
         K::Next: Driven,
     {
+        let steps = state.steps;
         match Installer::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let package = Location::from(Installer::PACKAGE);
@@ -126,25 +183,21 @@ impl Installer {
         }
     }
 
-    #[asks(install: Install)]
-    pub fn building<K: Edge<Result<Reconciled, Failure>>>(steps: Steps<K>, built: Option<Ran>) -> Cleaning<K>
+    pub fn building<K: Edge<Result<Reconciled, Failure>>>(state: Building<K>, built: Option<Ran>) -> Cleaning<K>
     where
         K::Next: Driven,
     {
+        let steps = state.steps;
         let removal =
             WorktreeRemove::Forced { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
         Cleaning { removal, built: Installer::ran(built, InstallStep::Build), steps }
     }
 
-    #[asks(removal: WorktreeRemove)]
-    pub fn cleaning<K: Edge<Result<Reconciled, Failure>>>(
-        built: Result<Printed, Unmade>,
-        steps: Steps<K>,
-        removed: Option<Ran>,
-    ) -> Cleaned<K>
+    pub fn cleaning<K: Edge<Result<Reconciled, Failure>>>(state: Cleaning<K>, removed: Option<Ran>) -> Cleaned<K>
     where
         K::Next: Driven,
     {
+        let Cleaning { built, steps, .. } = state;
         match built.and(Installer::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
                 let hooks = HookInstall { directory: steps.workspace.inner().clone() };
@@ -154,11 +207,11 @@ impl Installer {
         }
     }
 
-    #[asks(hooks: HookInstall)]
-    pub fn hooking<K: Edge<Result<Reconciled, Failure>>>(steps: Steps<K>, hooked: Option<Ran>) -> K::Next
+    pub fn hooking<K: Edge<Result<Reconciled, Failure>>>(state: Hooking<K>, hooked: Option<Ran>) -> K::Next
     where
         K::Next: Driven,
     {
+        let steps = state.steps;
         let made = Installer::ran(hooked, InstallStep::Hooks).map(|_printed| Installed);
         steps.reconciles.installed(steps.planned, made)
     }

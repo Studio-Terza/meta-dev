@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use console_ports::Console;
-use dispatch_ports::{DispatchFailure, Shell};
+use console_ports::Shown;
+use dispatch_ports::{Call, DispatchFailure, Fan};
 use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
-use store_ports::{Store, Value};
-use timer_ports::{Clock, Deadline, Due, Wall};
+use port_core::{Port, Serve};
+use store_ports::{Read, Value, Write};
+use timer_ports::{Deadline, Due, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
@@ -15,10 +16,10 @@ use crate::state::{Answerer, Heard, Played, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
-pub struct Crew<'ports, C: Clock, G: Shell, T: Console, F: Files, D: Stores = Unstored> {
-    clock: &'ports C,
-    shell: &'ports G,
-    console: &'ports T,
+pub struct Crew<'ports, C, G, T, F, D = Unstored> {
+    clock: &'ports Port<'ports, C>,
+    shell: &'ports Port<'ports, G>,
+    console: &'ports Port<'ports, T>,
     files: &'ports F,
     store: &'ports D,
     held: Mutex<BTreeMap<File, Locked>>,
@@ -33,8 +34,13 @@ pub trait Stores {
 #[derive(Clone, Copy, Debug)]
 pub struct Unstored;
 
-impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> {
-    pub fn new(clock: &'ports C, shell: &'ports G, console: &'ports T, files: &'ports F) -> Crew<'ports, C, G, T, F> {
+impl<'ports, C, G, T, F: Files> Crew<'ports, C, G, T, F> {
+    pub fn new(
+        clock: &'ports Port<'ports, C>,
+        shell: &'ports Port<'ports, G>,
+        console: &'ports Port<'ports, T>,
+        files: &'ports F,
+    ) -> Crew<'ports, C, G, T, F> {
         Crew { clock, shell, console, files, store: &Unstored, held: Mutex::default() }
     }
 
@@ -44,22 +50,30 @@ impl<'ports, C: Clock, G: Shell, T: Console, F: Files> Crew<'ports, C, G, T, F> 
     }
 }
 
-impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D> {
+impl<C, G, T, F, D> Crew<'_, C, G, T, F, D>
+where
+    C: Serve<Now> + Serve<Pause>,
+    G: Serve<Call> + Serve<Fan>,
+    T: Serve<Shown>,
+    F: Files,
+    D: Stores,
+{
     pub fn played<E>(&self, run: impl FnOnce(Tape<&Self>) -> Played<E>) -> Played<E> {
-        run(Tape::new(self.clock.now(), self))
+        run(Tape::new(self.clock.ask(Now), self))
     }
 
     fn heard(&self, asked: &Asked, before: Wall) -> Answered {
         let filed = |filed: Result<Bytes, FileFailure>| Answered::Filed(filed.map_err(Refusal::from));
         match asked {
             Asked::Ran(calls) => {
-                let ran = self.shell.fanned(calls).into_iter().map(|ran| ran.map_err(Self::refused)).collect();
-                Answered::Ran(self.clock.now().since(before), ran)
+                let fanned = self.shell.ask(Fan::new(calls.clone()));
+                let ran = fanned.into_iter().map(|ran| ran.map_err(Self::refused)).collect();
+                Answered::Ran(self.clock.ask(Now).since(before), ran)
             }
-            Asked::Paused(pause) => Answered::Waited(self.clock.paused(*pause).since(before)),
+            Asked::Paused(pause) => Answered::Waited(self.clock.ask(*pause).since(before)),
             Asked::Said(line) => {
-                let _said = self.console.said(line.read()).ignoring(Ignored::Unsaid);
-                Answered::Waited(self.clock.now().since(before))
+                let _said = self.console.ask(line.clone()).ignoring(Ignored::Unsaid);
+                Answered::Waited(self.clock.ask(Now).since(before))
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
             Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
@@ -67,7 +81,7 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
                 let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
                 let read = tail(0).and_then(|stamped| {
                     let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
-                    match Deadline::after(touched, *bound).due(self.clock.now()) {
+                    match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
                         Due::Pending => tail(length.into_inner()),
                         Due::Passed => Ok(stamped),
                     }
@@ -107,7 +121,7 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
     }
 
     fn aged(&self, stamps: Stamps) -> Aged {
-        let aged = |stamp: Stamp| self.clock.now().since(Wall::from(stamps.dated(stamp)));
+        let aged = |stamp: Stamp| self.clock.ask(Now).since(Wall::from(stamps.dated(stamp)));
         Aged::new(aged(Stamp::Born), aged(Stamp::Touched))
     }
 
@@ -121,23 +135,32 @@ impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Crew<'_, C, G, T, F, D
     }
 }
 
-impl<C: Clock, G: Shell, T: Console, F: Files, D: Stores> Answerer for &Crew<'_, C, G, T, F, D> {
+impl<C, G, T, F, D> Answerer for &Crew<'_, C, G, T, F, D>
+where
+    C: Serve<Now> + Serve<Pause>,
+    G: Serve<Call> + Serve<Fan>,
+    T: Serve<Shown>,
+    F: Files,
+    D: Stores,
+{
     fn answered(self, asked: &Asked, now: Wall) -> Heard<Self> {
         let answered = match asked {
-            Asked::All(leaves) => Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.now())).collect()),
+            Asked::All(leaves) => {
+                Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
+            }
             single => self.heard(single, now),
         };
         Heard { answered: Some(answered), rest: self }
     }
 }
 
-impl<S: Store> Stores for S {
+impl<S: Serve<Read<Statement>> + Serve<Write<Commit>>> Stores for Port<'_, S> {
     fn fetched(&self, statement: Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        self.read(statement).map_err(Refusal::said)
+        self.ask(Read(statement)).map_err(Refusal::said)
     }
 
     fn committed(&self, commit: Commit) -> Result<store_ports::Written, Refusal> {
-        self.write(commit).map_err(Refusal::said)
+        self.ask(Write(commit)).map_err(Refusal::said)
     }
 }
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
 use crate::source::{Place, Source};
 use crate::workspace::{Claim, Claimed, Package};
@@ -111,7 +111,6 @@ impl PortClaims {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PortClaims {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let bindings: Vec<(String, Vec<String>)> = item
@@ -157,7 +156,6 @@ impl Hooks for PortClaims {
 impl<'file> Lint<'file> for PortClaims {
     const HEADLINE: &'static str =
         "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it";
-    const READS: Reads = Reads::Shipped;
 
     type Fact = ClaimFacts;
 

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Alias, Macro, MethodCall, Module, Name, Path, Use, UseLeaf};
 use crate::source::Source;
 
@@ -59,7 +59,6 @@ impl HiddenTypes {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HiddenTypes {
     fn path(&mut self, path: Path<'_>) -> Descent {
         let first = path.names().next();
@@ -114,7 +113,6 @@ impl Hooks for HiddenTypes {
 
 impl<'file> Lint<'file> for HiddenTypes {
     const HEADLINE: &'static str = "no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data";
-    const READS: Reads = Reads::Every;
 
     type Fact = Findings;
 

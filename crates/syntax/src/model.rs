@@ -6,7 +6,6 @@ use std::ptr;
 use invariants::Ignoring;
 use proc_macro2::{Ident, TokenStream, TokenTree};
 use quote::{ToTokens, quote};
-use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -93,7 +92,6 @@ views! {
     }
 
     Trait(item: syn::ItemTrait) {
-        attributes -> Attributes<'node> = Attributes(&item.attrs);
         name -> Name<'node> = Name(&item.ident);
         generics -> Generics<'node> = Generics(&item.generics);
         line -> usize = item.trait_token.span.start().line;
@@ -474,12 +472,6 @@ pub(crate) enum Ending {
 pub(crate) enum Rooting {
     Global,
     Relative,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Spoken {
-    Alone,
-    Typed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1085,20 +1077,47 @@ impl Macro<'_> {
         read(parsed.iter().map(Expr).collect())
     }
 
-    pub(crate) fn text(self, spoken: Spoken) -> Option<String> {
-        let read = match spoken {
-            Spoken::Alone => self.0.parse_body::<LitStr>(),
-            Spoken::Typed => Macro::typed.parse2(self.0.tokens.clone()),
-        };
-        read.ignoring(Ignored::Unparsed).map(|literal| literal.value())
+    pub(crate) fn text(self) -> Option<String> {
+        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
     }
 
-    fn typed(input: ParseStream<'_>) -> syn::Result<LitStr> {
-        let typed =
-            (!input.peek(LitStr)).then(|| input.parse::<syn::Type>().and_then(|_typed| input.parse::<Token![,]>()));
-        typed.transpose()?;
-        let literal = input.parse::<LitStr>()?;
-        input.parse::<TokenStream>()?;
-        Ok(literal)
+    pub(crate) fn absolutes(self) -> Vec<Absolute> {
+        self.tokens()
+            .levels()
+            .iter()
+            .flat_map(|level| {
+                let suffixes =
+                    iter::successors(Some(level.as_slice()), |rest| rest.split_first().map(|(_, tail)| tail));
+                suffixes.filter_map(Absolute::read).collect::<Vec<Absolute>>()
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Absolute {
+    pub root: String,
+    pub leaf: String,
+}
+
+impl Absolute {
+    const COLON: char = ':';
+
+    fn read(tokens: &[Token]) -> Option<Absolute> {
+        let colon = Absolute::COLON;
+        match tokens {
+            [
+                Token::Mark(a),
+                Token::Mark(b),
+                Token::Word(root),
+                Token::Mark(c),
+                Token::Mark(d),
+                Token::Word(leaf),
+                ..,
+            ] if [a, b, c, d].into_iter().all(|mark| *mark == colon) => {
+                Some(Absolute { root: root.text(), leaf: leaf.text() })
+            }
+            _ => None,
+        }
     }
 }

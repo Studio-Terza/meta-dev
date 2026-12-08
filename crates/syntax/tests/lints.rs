@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use console_ports::Argument;
 use file_ports::{Location, Naming};
 use lint::{Holding, Lint, Root, Verdict};
-use test_failure::{Failed, Passed, tree};
+use test_failure::{Embedded, Failed, Passed};
 
 const FIXTURES: &str = ".fixtures";
 const GOLDENS: &str = "goldens";
@@ -13,6 +13,14 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+
+#[derive(Embedded)]
+#[embedded(".fixtures")]
+struct Fixtures;
+
+#[derive(Embedded)]
+#[embedded("goldens")]
+struct Goldens;
 
 #[derive(Debug)]
 struct Linted {
@@ -23,8 +31,8 @@ struct Linted {
 
 #[test]
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
-    let fixtures = tree!(".fixtures");
-    let goldens = tree!("goldens");
+    let fixtures = Fixtures::tree();
+    let goldens = Goldens::tree();
     let holding = Holding::from(fixtures.files().clone());
     Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
@@ -36,8 +44,8 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 
 #[test]
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
-    let fixtures = tree!(".fixtures");
-    let goldens = tree!("goldens");
+    let fixtures = Fixtures::tree();
+    let goldens = Goldens::tree();
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
@@ -45,8 +53,8 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
 
 #[test]
 fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
-    let fixtures = tree!(".fixtures");
-    let goldens = tree!("goldens");
+    let fixtures = Fixtures::tree();
+    let goldens = Goldens::tree();
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())

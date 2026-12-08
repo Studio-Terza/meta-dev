@@ -1,215 +1,141 @@
 use proc_macro2::{Ident, Span, TokenStream};
-use quote::{ToTokens, format_ident, quote};
+use quote::quote;
+use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Error, FnArg, Generics, ImplItem, ImplItemFn, ItemImpl, Pat, PatType, ReturnType, Token, Type, Visibility};
+use syn::{Data, DeriveInput, Error, ExprPath, Field, Fields, Token, Type};
+
+use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Step;
 
 #[derive(Debug)]
-struct Asked {
-    field: Ident,
-    request: Type,
+struct Asked<'input> {
+    field: &'input Ident,
+    request: &'input Type,
+    heard: Ident,
 }
 
 #[derive(Debug)]
-struct Owner {
-    host: Type,
-    generics: Generics,
-}
-
-impl Owner {
-    fn merged(&self, own: &Generics) -> Generics {
-        let mut generics = self.generics.clone();
-        generics.params.extend(own.params.iter().cloned());
-        let predicates = own.where_clause.iter().flat_map(|clause| clause.predicates.iter().cloned());
-        generics.make_where_clause().predicates.extend(predicates);
-        generics
-    }
+enum Stated {
+    Next(Box<Type>),
+    By(ExprPath),
 }
 
 #[derive(Debug)]
-struct Held {
-    field: Ident,
-    owned: Type,
-    argument: TokenStream,
-}
-
-#[derive(Debug)]
-struct Round<'step> {
-    name: Ident,
-    visibility: &'step Visibility,
-    asked: &'step [Asked],
+struct Stepping {
+    next: Type,
+    by: ExprPath,
 }
 
 impl Step {
+    const STATE: &'static str = "state";
     const ASKS: &'static str = "asks";
-    const UNASKED: &'static str = "a step names the requests its state asks: #[asks(field: Request, ...)]";
-    const UNHEARD: &'static str = "a step takes its state's fields, each `name: Type`, then one answer per request";
-    const UNENDED: &'static str = "a step returns the state it goes to next";
-    const UNHOSTED: &'static str = "#[steps] goes on an impl block whose #[asks(..)] functions are steps";
+    const NEXT: &'static str = "Next";
+    const BY: &'static str = "by";
+    const UNMARKED: &'static str =
+        "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]";
+    const UNASKED: &'static str = "a state marks the fields it asks with #[asks], one at least";
+    const UNNAMED: &'static str = "a state is a struct with named fields";
 
-    #[must_use]
-    pub fn expanded(attributes: TokenStream, item: TokenStream) -> TokenStream {
-        let hosted = syn::parse2::<syn::parse::Nothing>(attributes).and_then(|_nothing| syn::parse2::<ItemImpl>(item));
-        match hosted.map_err(|error| Error::new(error.span(), Step::UNHOSTED)).and_then(Step::hosted) {
-            Ok(expansion) => expansion,
-            Err(error) => error.to_compile_error(),
+    fn asked(field: &Field) -> Option<Asked<'_>> {
+        field.attrs.iter().find(|attribute| attribute.path().is_ident(Step::ASKS))?;
+        let name = field.ident.as_ref()?;
+        Some(Asked { field: name, request: &field.ty, heard: Ident::new(&format!("heard_{name}"), Span::mixed_site()) })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Nesting {
+    Typed,
+    Valued,
+}
+
+impl Nesting {
+    fn nested(self, each: &[TokenStream]) -> Option<TokenStream> {
+        let (last, rest) = each.split_last()?;
+        Some(rest.iter().rev().fold(last.clone(), |inner, first| match self {
+            Nesting::Typed => quote!(::machine::Both<#first, #inner>),
+            Nesting::Valued => quote!(::machine::Both(#first, #inner)),
+        }))
+    }
+}
+
+impl Parse for Stated {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Stated> {
+        let key = input.parse::<Ident>()?;
+        input.parse::<Token![=]>()?;
+        if key == Step::NEXT {
+            Ok(Stated::Next(Box::new(input.parse::<Type>()?)))
+        } else if key == Step::BY {
+            Ok(Stated::By(input.parse::<ExprPath>()?))
+        } else {
+            Err(Error::new(key.span(), Step::UNMARKED))
         }
     }
+}
 
-    fn hosted(mut host: ItemImpl) -> syn::Result<TokenStream> {
-        let owner = Owner { host: host.self_ty.as_ref().clone(), generics: host.generics.clone() };
-        let states = host
-            .items
-            .iter_mut()
-            .filter_map(|item| match item {
-                ImplItem::Fn(step) => {
-                    let at = step.attrs.iter().position(|attribute| attribute.path().is_ident(Step::ASKS))?;
-                    let marked = step.attrs.remove(at);
-                    let parsed = marked.parse_args_with(Punctuated::<Asked, Token![,]>::parse_terminated);
-                    Some(parsed.and_then(|asked| Step::state(&owner, &asked.into_iter().collect::<Vec<_>>(), step)))
-                }
-                _ => None,
-            })
-            .collect::<syn::Result<Vec<TokenStream>>>()?;
-        Ok(quote!(#(#states)* #host))
+impl Stepping {
+    fn read(input: &DeriveInput) -> syn::Result<Stepping> {
+        let unmarked = || Error::new_spanned(&input.ident, Step::UNMARKED);
+        let marked =
+            input.attrs.iter().find(|attribute| attribute.path().is_ident(Step::STATE)).ok_or_else(unmarked)?;
+        let said = marked.parse_args_with(Punctuated::<Stated, Token![,]>::parse_terminated)?;
+        let next = said.iter().find_map(|each| match each {
+            Stated::Next(next) => Some(next.as_ref().clone()),
+            Stated::By(_) => None,
+        });
+        let by = said.into_iter().find_map(|each| match each {
+            Stated::By(by) => Some(by),
+            Stated::Next(_) => None,
+        });
+        Ok(Stepping { next: next.ok_or_else(unmarked)?, by: by.ok_or_else(unmarked)? })
     }
+}
 
-    fn named(param: &FnArg) -> syn::Result<Held> {
-        let FnArg::Typed(PatType { pat, ty, .. }) = param else { return Err(Error::new_spanned(param, Step::UNHEARD)) };
-        let Pat::Ident(named) = pat.as_ref() else { return Err(Error::new_spanned(pat, Step::UNHEARD)) };
-        let field = named.ident.clone();
-        Ok(match ty.as_ref() {
-            Type::Reference(lent) if lent.lifetime.is_none() => {
-                let owned = match lent.elem.as_ref() {
-                    Type::Slice(slice) => {
-                        let element = &slice.elem;
-                        syn::parse_quote!(::std::vec::Vec<#element>)
-                    }
-                    elem => elem.clone(),
-                };
-                Held { argument: quote!(&#field), field, owned }
-            }
-            owned => Held { argument: field.to_token_stream(), field, owned: owned.clone() },
-        })
-    }
-
-    fn state(owner: &Owner, asked: &[Asked], step: &ImplItemFn) -> syn::Result<TokenStream> {
-        let inputs: Vec<&FnArg> = step.sig.inputs.iter().collect();
-        let kept = inputs.len().checked_sub(asked.len()).filter(|_kept| !asked.is_empty());
-        let fields =
-            inputs.get(..kept.ok_or_else(|| Error::new_spanned(&step.sig, Step::UNHEARD))?).unwrap_or_default();
-        let held = fields.iter().map(|param| Step::named(param)).collect::<syn::Result<Vec<_>>>()?;
-        let ReturnType::Type(_, next) = &step.sig.output else {
-            return Err(Error::new_spanned(&step.sig, Step::UNENDED));
-        };
-        let function = &step.sig.ident;
-        let name = format_ident!("{}", Step::camel(&function.to_string()));
-        let visibility = &step.vis;
-        let generics = owner.merged(&step.sig.generics);
-        let (implemented, arguments, bounds) = generics.split_for_impl();
-        let asking: Vec<&Ident> = asked.iter().map(|Asked { field, .. }| field).collect();
-        let carried = held
+impl Expansion for Input<Step> {
+    fn expansion(self) -> syn::Result<TokenStream> {
+        let input = self.into_inner();
+        let Stepping { next, by } = Stepping::read(&input)?;
+        let named = match &input.data {
+            Data::Struct(data) => match &data.fields {
+                Fields::Named(named) => Ok(named),
+                Fields::Unnamed(_) | Fields::Unit => Err(Error::new_spanned(&input.ident, Step::UNNAMED)),
+            },
+            Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&input.ident, Step::UNNAMED)),
+        }?;
+        let asked: Vec<Asked<'_>> = named.named.iter().filter_map(Step::asked).collect();
+        let requests: Vec<TokenStream> =
+            asked.iter().map(|each| each.request).map(|request| quote!(#request)).collect();
+        let cloned: Vec<TokenStream> = asked
             .iter()
-            .filter(|Held { field, .. }| !asking.contains(&field))
-            .map(|Held { field, owned, .. }| quote!(#field: #owned));
-        let requested = asked.iter().map(|Asked { field, request }| quote!(#field: #request));
-        let bound: Vec<&Ident> = held.iter().map(|Held { field, .. }| field).collect();
-        let lent = held.iter().map(|Held { argument, .. }| argument);
-        let unused = asking.iter().filter(|field| !bound.contains(field)).map(|field| quote!(#field: _,));
-        let heard: Vec<Ident> =
-            asking.iter().map(|field| Ident::new(&format!("heard_{field}"), Span::mixed_site())).collect();
-        let round = Round { name: format_ident!("{name}Asks"), visibility, asked };
-        let (asks, cloned, answered, gathered) = if let [Asked { field, request }] = asked {
-            let only = heard.first().map_or_else(TokenStream::new, ToTokens::to_token_stream);
-            (request.to_token_stream(), quote!(::core::clone::Clone::clone(&self.#field)), only, None)
-        } else {
-            let round_name = &round.name;
-            let heard_name = format_ident!("{name}Heard");
-            let cloned = quote!(#round_name { #(#asking: ::core::clone::Clone::clone(&self.#asking)),* });
-            let answered = quote!(#heard_name { #(#asking: #heard),* });
-            (round_name.to_token_stream(), cloned, answered, Some(round.gathered(&heard_name)))
+            .map(|each| {
+                let field = each.field;
+                quote!(::core::clone::Clone::clone(&self.#field))
+            })
+            .collect();
+        let heard: Vec<TokenStream> = asked.iter().map(|each| each.heard.clone()).map(|heard| quote!(#heard)).collect();
+        let nested = |each: &[TokenStream], nesting: Nesting| {
+            nesting.nested(each).ok_or_else(|| Error::new_spanned(&input.ident, Step::UNASKED))
         };
-        let host = owner.host.to_token_stream();
+        let asks = nested(&requests, Nesting::Typed)?;
+        let asking = nested(&cloned, Nesting::Valued)?;
+        let answered = nested(&heard, Nesting::Valued)?;
+        let name = &input.ident;
+        let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {
-            #gathered
-
-            #[derive(::core::fmt::Debug)]
-            #visibility struct #name #generics #bounds {
-                #(#requested,)*
-                #(#carried,)*
-            }
-
             impl #implemented ::machine::State for #name #arguments #bounds {
                 type Asks = #asks;
                 type Next = #next;
 
                 fn asks(&self) -> #asks {
-                    #cloned
+                    #asking
                 }
 
                 fn next(self, #answered: <#asks as ::machine::Request>::Answer) -> #next {
-                    let #name { #(#unused)* #(#bound,)* } = self;
-                    <#host>::#function(#(#lent,)* #(#heard),*)
+                    #by(self, #(#heard),*)
                 }
             }
         })
-    }
-
-    fn camel(snake: &str) -> String {
-        let marked = snake.chars().scan('_', |before, letter| {
-            let start = *before == '_';
-            *before = letter;
-            Some((letter != '_').then(|| if start { letter.to_ascii_uppercase() } else { letter }))
-        });
-        marked.flatten().collect()
-    }
-}
-
-impl Round<'_> {
-    fn gathered(&self, heard_name: &Ident) -> TokenStream {
-        let Round { name, visibility, asked } = self;
-        let fields: Vec<&Ident> = asked.iter().map(|Asked { field, .. }| field).collect();
-        let requests: Vec<&Type> = asked.iter().map(|Asked { request, .. }| request).collect();
-        quote! {
-            #[derive(::core::clone::Clone, ::core::fmt::Debug)]
-            #visibility struct #name {
-                #(#fields: #requests,)*
-            }
-
-            #[derive(::core::fmt::Debug)]
-            #visibility struct #heard_name {
-                #(#fields: <#requests as ::machine::Request>::Answer,)*
-            }
-
-            impl ::machine::Request for #name {
-                type Answer = #heard_name;
-
-                fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
-                    ::machine::Asked::gathered(::std::vec![#(::machine::Request::asked(&self.#fields, now)),*])
-                }
-
-                fn heard(&self, answered: &::machine::Answered, now: ::timer_ports::Wall) -> #heard_name {
-                    let asked = [#(::machine::Request::asked(&self.#fields, now)),*];
-                    let mut split = answered.split(&asked).into_iter();
-                    #heard_name {
-                        #(#fields: ::machine::Request::heard(
-                            &self.#fields,
-                            &split.next().unwrap_or_else(|| ::machine::Answered::All(::std::vec::Vec::new())),
-                            now,
-                        ),)*
-                    }
-                }
-            }
-        }
-    }
-}
-
-impl syn::parse::Parse for Asked {
-    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Asked> {
-        let field = input.parse::<Ident>().map_err(|error| Error::new(error.span(), Step::UNASKED))?;
-        input.parse::<Token![:]>().map_err(|error| Error::new(error.span(), Step::UNASKED))?;
-        Ok(Asked { field, request: input.parse()? })
     }
 }

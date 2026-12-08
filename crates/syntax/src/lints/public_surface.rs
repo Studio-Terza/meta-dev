@@ -8,7 +8,7 @@ use pipeline::{Edges, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Use,
     Visibility,
@@ -96,8 +96,8 @@ impl Reader {
 impl PublicSurface<'_> {
     const DERIVE: &'static str = "proc_macro_derive";
 
-    fn sighting(&self, first: Option<Name<'_>>, reached: Reached) -> Option<SurfaceFact> {
-        let foreign = first.map(Name::text).filter(|named| Some(named) != self.own_crate.as_ref());
+    fn sighting(&self, first: Option<String>, reached: Reached) -> Option<SurfaceFact> {
+        let foreign = first.filter(|named| Some(named) != self.own_crate.as_ref());
         foreign.map(|crate_name| SurfaceFact::Sighting { crate_name, reached, reader: self.reader })
     }
 
@@ -159,7 +159,6 @@ impl PublicSurface<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PublicSurface<'_> {
     fn file(&mut self, file: File<'_>) -> Descent {
         let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
@@ -172,10 +171,10 @@ impl Hooks for PublicSurface<'_> {
             .leaves()
             .iter()
             .flat_map(|leaf| {
-                let first = leaf.path().first().copied();
+                let first = leaf.path().first().copied().map(Name::text);
                 let reached = leaf.end().original.map_or(Reached::Glob, |name| Reached::Named(name.text()));
                 let modules = leaf.path().iter().skip(1).map(|module| Reached::Named(module.text()));
-                modules.chain([reached]).filter_map(|named| self.sighting(first, named)).collect::<Vec<_>>()
+                modules.chain([reached]).filter_map(|named| self.sighting(first.clone(), named)).collect::<Vec<_>>()
             })
             .collect();
         self.facts.extend(sightings);
@@ -183,7 +182,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-        let first = path.names().next();
+        let first = path.names().next().map(Name::text);
         let interface: Vec<SurfaceFact> =
             self.own_crate.clone().zip(self.holder()).map_or_default(|(crate_name, named)| {
                 path.names()
@@ -197,7 +196,7 @@ impl Hooks for PublicSurface<'_> {
         let sightings: Vec<SurfaceFact> = path
             .names()
             .skip(1)
-            .filter_map(|named| self.sighting(first, Reached::Named(named.text())))
+            .filter_map(|named| self.sighting(first.clone(), Reached::Named(named.text())))
             .chain(interface)
             .collect();
         self.facts.extend(sightings);
@@ -270,14 +269,17 @@ impl Hooks for PublicSurface<'_> {
         self.sights.pop();
     }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let named = invocation.absolutes().into_iter();
+        let sightings: Vec<SurfaceFact> =
+            named.filter_map(|absolute| self.sighting(Some(absolute.root), Reached::Named(absolute.leaf))).collect();
+        self.facts.extend(sightings);
         Expanded::Surface
     }
 }
 
 impl<'file> Lint<'file> for PublicSurface<'file> {
     const HEADLINE: &'static str = "a crate exports exactly what another crate uses";
-    const READS: Reads = Reads::Every;
 
     type Fact = SurfaceFacts;
 

@@ -7,7 +7,7 @@ use pipeline::{Edges, Measure};
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Function, Held, Impl, Macro, Receiver, Stream};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -47,7 +47,6 @@ pub(crate) struct OneEdge<'file> {
     edges: EdgeFacts,
 }
 
-#[derive::hooked]
 impl Hooks for OneEdge<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().map(crate::model::Path::written);
@@ -90,7 +89,6 @@ impl Hooks for OneEdge<'_> {
 
 impl<'file> Lint<'file> for OneEdge<'file> {
     const HEADLINE: &'static str = "one edge between two nodes: a type has at most one method of each shape";
-    const READS: Reads = Reads::All;
 
     type Fact = EdgeFacts;
 

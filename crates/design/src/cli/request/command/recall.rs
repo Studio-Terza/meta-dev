@@ -5,7 +5,7 @@ use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
 use json_ports::Json;
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, Write, Written, steps};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, State, Write, Written};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 
@@ -95,16 +95,59 @@ pub enum Recalling {
     Checking(Checking),
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Scoring, by = Recall::gathering)]
+pub struct Gathering {
+    #[asks]
+    log: Read,
+    #[asks]
+    owners: Fetch<OwnerHistory>,
+    #[asks]
+    scratch: Make,
+    place: Place,
+    file: Place,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Uttered, Failure>>, by = Recall::checking)]
+pub struct Checking {
+    #[asks]
+    record: Read,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Scoring, by = Run::rooted)]
+pub struct Rooted {
+    #[asks]
+    write: Write,
+    run: Run,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Scoring, by = Pending::seeing)]
+pub struct Seeing {
+    #[asks]
+    tree: Read,
+    pending: Pending,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Scoring, by = Pending::judging)]
+pub struct Judging {
+    #[asks]
+    judge: Prompt,
+    answers: Answers,
+    pending: Pending,
+}
+
 impl Recall {
-    #[asks(log: Read, owners: Fetch<OwnerHistory>, scratch: Make)]
     pub fn gathering(
-        place: &Place,
-        file: Place,
+        state: Gathering,
         log: Result<Text, Refusal>,
         owners: Result<Vec<Said>, Refusal>,
         made: Result<Written, Refusal>,
     ) -> Scoring {
+        let Gathering { place, file, .. } = state;
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => {
@@ -113,7 +156,7 @@ impl Recall {
                 let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
                 let rooted: Vec<Said> = history.iter().filter(before).cloned().collect();
                 let run = Run { rest, history, scored: Vec::new(), scratch: place.clone(), file };
-                Scoring::Planting(Boxed::new(Grove::planted(&rooted, place, Rooting { run })))
+                Scoring::Planting(Boxed::new(Grove::planted(&rooted, &place, Rooting { run })))
             }
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))
@@ -122,8 +165,7 @@ impl Recall {
         }
     }
 
-    #[asks(record: Read)]
-    pub fn checking(record: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
+    pub fn checking(_: Checking, record: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
@@ -150,12 +192,10 @@ impl Rooting {
     }
 }
 
-#[steps]
 impl Run {
-    #[asks(write: Write)]
-    pub fn rooted(run: Run, written: Result<Written, Refusal>) -> Scoring {
+    pub fn rooted(state: Rooted, written: Result<Written, Refusal>) -> Scoring {
         match written {
-            Ok(_written) => run.next(),
+            Ok(_written) => state.run.next(),
             Err(refused) => Scoring::Ended(Ended(Err(Failure::Refused(refused)))),
         }
     }
@@ -171,10 +211,9 @@ impl Run {
     }
 }
 
-#[steps]
 impl Pending {
-    #[asks(tree: Read)]
-    pub fn seeing(pending: Pending, planted: Result<Text, Refusal>) -> Scoring {
+    pub fn seeing(state: Seeing, planted: Result<Text, Refusal>) -> Scoring {
+        let pending = state.pending;
         let among = pending.stop.before(&pending.run.history);
         let said = pending.stop.said().clone();
         let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
@@ -196,8 +235,8 @@ impl Pending {
         run.next()
     }
 
-    #[asks(judge: Prompt)]
-    pub fn judging(answers: Answers, pending: Pending, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
+    pub fn judging(state: Judging, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
+        let Judging { answers, pending, .. } = state;
         let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
         let unread = Unread::heard(judge, bearing.as_ref());
         pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)

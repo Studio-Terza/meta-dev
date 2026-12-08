@@ -1,4 +1,4 @@
-#[port_core::port]
+pub struct Now; impl port_core::Ask for Now { type Answer = (); }
 pub trait Clock {}
 
 pub trait Files {}

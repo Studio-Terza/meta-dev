@@ -6,7 +6,7 @@ use file_ports::Location;
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
@@ -101,7 +101,6 @@ impl<'file> PublicApiTests<'file> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PublicApiTests<'_> {
     fn module(&mut self, module: Module<'_>) -> Descent {
         let walked = self.entered(module.attributes(), module.name().line());
@@ -173,7 +172,6 @@ impl Hooks for PublicApiTests<'_> {
 
 impl<'file> Lint<'file> for PublicApiTests<'file> {
     const HEADLINE: &'static str = "tests go through public APIs";
-    const READS: Reads = Reads::Every;
 
     type Fact = ApiFacts;
 

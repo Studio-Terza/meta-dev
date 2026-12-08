@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
 use file_ports::{Bytes, Size};
-use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Next, ReadFrom, Refusal, steps};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Next, ReadFrom, Refusal, State};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use pipeline::Measure;
 use store_ports::Written;
@@ -107,7 +107,64 @@ where
 #[edge(on = Result<Tally, Failure>, to = Ended<Result<Uttered, Failure>>, by = Told::told)]
 pub struct Told(pub Outcome);
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Descending<K>, by = Ingest::listing)]
+pub struct Listing<K: Edge<Result<Tally, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    cursors: Option<Fetch<SessionCursors>>,
+    #[asks]
+    transcripts: Vec<List>,
+    reaches: Vec<Scope>,
+    persistence: Persistence,
+    then: K,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Reading<K>, by = Ingest::descending)]
+pub struct Descending<K: Edge<Result<Tally, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    subagents: Vec<List>,
+    known: Cursors,
+    sessions: Result<Vec<Resumed>, Failure>,
+    persistence: Persistence,
+    then: K,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Committing<K>, by = Ingest::reading)]
+pub struct Reading<K: Edge<Result<Tally, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    reads: Vec<ReadFrom>,
+    sessions: Result<Vec<Resumed>, Failure>,
+    rest: Vec<Resumed>,
+    held: Tally,
+    persistence: Persistence,
+    then: K,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Chunked<K>, by = Ingest::committing)]
+pub struct Committing<K: Edge<Result<Tally, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    commits: Vec<Commit>,
+    tally: Result<Tally, Failure>,
+    rest: Vec<Resumed>,
+    persistence: Persistence,
+    then: K,
+}
+
 impl Ingest {
     pub fn begun<K: Edge<Result<Tally, Failure>>>(ground: &Ground, persistence: Persistence, then: K) -> Listing<K>
     where
@@ -127,17 +184,15 @@ impl Ingest {
         Listing { cursors, transcripts, reaches, persistence, then }
     }
 
-    #[asks(cursors: Option<Fetch<SessionCursors>>, transcripts: Vec<List>)]
     pub fn listing<K: Edge<Result<Tally, Failure>>>(
-        reaches: Vec<Scope>,
-        persistence: Persistence,
-        then: K,
+        state: Listing<K>,
         cursors: Option<Result<Cursors, Refusal>>,
         listed: Vec<Result<Vec<File>, Refusal>>,
     ) -> Descending<K>
     where
         K::Next: Driven,
     {
+        let Listing { reaches, persistence, then, .. } = state;
         let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
         let found: Result<(Cursors, Vec<Resumed>, Vec<List>), Failure> = resumed.and_then(|known| {
             let each = reaches.into_iter().zip(listed).map(|(Scope { reach, nesting }, files)| {
@@ -168,17 +223,14 @@ impl Ingest {
         }
     }
 
-    #[asks(subagents: Vec<List>)]
     pub fn descending<K: Edge<Result<Tally, Failure>>>(
-        known: Cursors,
-        sessions: Result<Vec<Resumed>, Failure>,
-        persistence: Persistence,
-        then: K,
+        state: Descending<K>,
         listed: Vec<Result<Vec<File>, Refusal>>,
     ) -> Reading<K>
     where
         K::Next: Driven,
     {
+        let Descending { known, sessions, persistence, then, .. } = state;
         let nested = listed
             .into_iter()
             .filter_map(|files| files.ignoring(Ignored::Unnested))
@@ -208,18 +260,14 @@ impl Ingest {
         Reading { reads, sessions: taken, rest, held, persistence, then }
     }
 
-    #[asks(reads: Vec<ReadFrom>)]
     pub fn reading<K: Edge<Result<Tally, Failure>>>(
-        sessions: Result<Vec<Resumed>, Failure>,
-        rest: Vec<Resumed>,
-        held: Tally,
-        persistence: Persistence,
-        then: K,
+        state: Reading<K>,
         read: Vec<Result<Bytes, Refusal>>,
     ) -> Committing<K>
     where
         K::Next: Driven,
     {
+        let Reading { sessions, rest, held, persistence, then, .. } = state;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
                 let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start)?;
@@ -249,17 +297,14 @@ impl Ingest {
         }
     }
 
-    #[asks(commits: Vec<Commit>)]
     pub fn committing<K: Edge<Result<Tally, Failure>>>(
-        tally: Result<Tally, Failure>,
-        rest: Vec<Resumed>,
-        persistence: Persistence,
-        then: K,
+        state: Committing<K>,
         committed: Vec<Result<Written, Refusal>>,
     ) -> Chunked<K>
     where
         K::Next: Driven,
     {
+        let Committing { tally, rest, persistence, then, .. } = state;
         let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
         let summed = written.and_then(|counts| {
             let held = tally?;

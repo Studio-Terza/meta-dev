@@ -88,7 +88,6 @@ impl DerivedTables {
     }
 }
 
-#[derive::hooked]
 impl Hooks for DerivedTables {
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {
@@ -118,6 +117,5 @@ impl Hooks for DerivedTables {
 
 style!(
     DerivedTables,
-    Every,
     "derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum"
 );

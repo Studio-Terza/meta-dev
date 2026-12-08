@@ -7,7 +7,7 @@ use invariants::Ignoring;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::ignored::Ignored;
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
 
@@ -113,7 +113,6 @@ impl Base {
     }
 }
 
-#[derive::hooked]
 impl Hooks for TestPaths {
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);
@@ -153,7 +152,6 @@ impl Hooks for TestPaths {
 
 impl<'file> Lint<'file> for TestPaths {
     const HEADLINE: &'static str = "no test reads the workspace: a test path never climbs out of its crate";
-    const READS: Reads = Reads::All;
 
     type Fact = Findings;
 

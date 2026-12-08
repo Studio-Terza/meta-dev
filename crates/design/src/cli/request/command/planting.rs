@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Refusal, Write, Written, steps};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Refusal, State, Write, Written};
 use newtype::Wrapping;
 
 use super::super::{Ground, Kept, Place};
@@ -33,25 +33,40 @@ impl Plant {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Planting, by = Plant::gathering)]
+pub struct Gathering {
+    #[asks]
+    owners: Fetch<OwnerHistory>,
+    #[asks]
+    scratch: Make,
+    place: Place,
+    file: Place,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Uttered, Failure>>, by = Plant::writing)]
+pub struct Writing {
+    #[asks]
+    write: Write,
+    census: Census,
+}
+
 impl Plant {
-    #[asks(owners: Fetch<OwnerHistory>, scratch: Make)]
-    pub fn gathering(
-        place: &Place,
-        file: Place,
-        owners: Result<Vec<Said>, Refusal>,
-        made: Result<Written, Refusal>,
-    ) -> Planting {
+    pub fn gathering(state: Gathering, owners: Result<Vec<Said>, Refusal>, made: Result<Written, Refusal>) -> Planting {
+        let Gathering { place, file, .. } = state;
         match (owners, made) {
             (Ok(history), Ok(_made)) => {
-                Planting::Building(Boxed::new(Grove::planted(&history, place, Filing { file })))
+                Planting::Building(Boxed::new(Grove::planted(&history, &place, Filing { file })))
             }
             (Err(refused), _) | (Ok(_), Err(refused)) => Planting::Ended(Ended(Err(Failure::Refused(refused)))),
         }
     }
 
-    #[asks(write: Write)]
-    pub fn writing(census: Census, written: Result<Written, Refusal>) -> Ended<Result<Uttered, Failure>> {
+    pub fn writing(
+        Writing { census, .. }: Writing,
+        written: Result<Written, Refusal>,
+    ) -> Ended<Result<Uttered, Failure>> {
         Ended(written.map_err(Failure::Refused).map(|_written| Uttered::new(census.shown(), Ok(Outcome::Planted))))
     }
 }

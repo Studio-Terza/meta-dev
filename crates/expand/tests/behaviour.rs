@@ -1,10 +1,9 @@
 use std::process::ExitCode;
 
 use expand::edge::Edge;
-use expand::hooked::Hooked;
 use expand::machine::Keyed;
 use expand::patch::Patch;
-use expand::port::{Protocol, Real, Request};
+use expand::port::{Ask, Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
@@ -21,6 +20,7 @@ struct Derived {
     ours: Vec<String>,
     foreign: Vec<String>,
     real: Vec<String>,
+    ask: Vec<String>,
     protocol: Vec<String>,
     edge: Vec<String>,
     keyed: Vec<String>,
@@ -28,7 +28,6 @@ struct Derived {
     patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
-    hooked: Vec<String>,
 }
 
 #[test]
@@ -63,14 +62,14 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .map(|item| expanded("ours", item, Input::<Ours>::derived))
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
+        .chain(derived.ask.iter().map(|item| expanded("ask", item, Input::<Ask>::derived)))
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
         .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
         .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
-        .chain(derived.step.iter().map(|item| expanded("step", item, |made| Step::expanded(TokenStream::new(), made))))
+        .chain(derived.step.iter().map(|item| expanded("step", item, Input::<Step>::derived)))
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
-        .chain(derived.hooked.iter().map(|item| expanded("hooked", item, Hooked::derived)))
         .collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/derived.txt").checked(&shown)
 }

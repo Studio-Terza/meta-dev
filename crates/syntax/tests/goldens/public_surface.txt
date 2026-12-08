@@ -6,5 +6,4 @@ exporter/src/inner.rs:13: primitive leaf in type-argument; wrap it in a newtype
 a crate exports exactly what another crate uses:
 exporter/src/lib.rs:2: Lonely is exported but no other crate names it; export it when a user appears
 exporter/src/lib.rs:2: Unused is exported but no other crate names it; export it when a user appears
-exporter/src/lib.rs:4: Rooted is exported but no other crate names it; export it when a user appears
 exporter/src/lib.rs:6: Spelled is exported but no other crate names it; export it when a user appears

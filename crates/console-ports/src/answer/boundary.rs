@@ -4,10 +4,12 @@ use std::process::ExitCode;
 
 use invariants::Ignoring;
 use newtype::Serialize;
+use port_core::{Ask, Op};
 
 use super::ignored::Ignored;
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[ask(Answer = std::io::Result<crate::Said>)]
 pub struct Shown(String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

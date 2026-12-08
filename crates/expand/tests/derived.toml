@@ -7,6 +7,12 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+ask = [
+    "#[ask(Answer = Wall)] struct Now;",
+    "#[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);",
+    "#[ask(Reply = Wall)] struct Misnamed;",
+    "struct Unmarked;",
+]
 protocol = [
     "#[protocol(name = \"github-actions\")] struct Annotation;",
     "#[protocol(name = \"\")] struct Blank;",
@@ -30,16 +36,15 @@ keyed = [
     "#[keyed(list = \"item\")] struct Tupled(#[keyed(tag = \"pull\")] BTreeMap<PullNumber, Watched>);",
 ]
 step = [
-    "impl Watch { #[asks(head: PullHead)] fn viewing(kept: u8, viewed: Result<Head, Unread>) -> Viewed { Viewed::from(kept) } fn plain(&self) {} }",
-    "impl<'ground> Watch<'ground> { #[asks(checks: ChecksList)] pub(super) fn polling<K: Edge<Reply>>(ground: &'ground Files, then: K, listed: Vec<Check>) -> Step<Polling<'ground, K>, Reply> where K::Next: Driven { then.take(listed) } }",
-    "impl Watch { #[asks(remote: RemoteHead)] fn remote(remote: RemoteHead, found: Found) -> Tip { Tip::of(remote, found) } }",
-    "impl Watch { #[asks(pause: Pause)] fn pausing(now: Wall) -> Watched { Watched::at(now) } }",
-    "impl Watch { #[asks(local: Read, queue: Option<Read>)] fn gathering(held: &Held, names: &[Name], local: Read, queue: Option<Read>) -> Gathered { Gathered::of(held, names, local, queue) } }",
-    "impl Watch { #[asks(head)] fn unasked(kept: u8, viewed: Head) -> Viewed { Viewed::from(kept) } }",
-    "impl Watch { #[asks(head: PullHead)] fn patterned((kept, other): (u8, u8), viewed: Head) -> Viewed { Viewed::from(kept) } }",
-    "impl Watch { #[asks(head: PullHead)] fn endless(kept: u8, viewed: Head) { } }",
-    "impl Watch { #[asks(head: PullHead)] fn unheard() -> Viewed { Viewed::default() } }",
-    "impl Watch { #[asks(head: PullHead)] fn selfish(&self, viewed: Head) -> Viewed { Viewed::default() } }",
+    "#[state(Next = Viewed, by = Watch::viewing)] struct Viewing { #[asks] head: PullHead, kept: Kept }",
+    "#[state(Next = Step<Polling<'ground, K>, Reply>, by = Watch::polling)] pub(super) struct Polling<'ground, K: Edge<Reply>> where K::Next: Driven { #[asks] checks: ChecksList, ground: &'ground Files, then: K }",
+    "#[state(by = Watch::gathering, Next = Gathered)] struct Gathering { #[asks] local: Read, held: Held, #[asks] queue: Option<Read>, #[asks] lock: Lock }",
+    "#[state(Next = Viewed, by = Watch::viewing)] struct Unasked { head: PullHead }",
+    "#[state(Next = Viewed, by = Watch::viewing)] struct Tupled(#[asks] PullHead);",
+    "#[state(Next = Viewed, by = Watch::viewing)] enum Branches { One }",
+    "#[state(Next = Viewed)] struct Unled { #[asks] head: PullHead }",
+    "#[state(by = Watch::viewing)] struct Nowhere { #[asks] head: PullHead }",
+    "#[state(Next = Viewed, by = Watch::viewing, then = Other)] struct Extra { #[asks] head: PullHead }",
     "struct Unstepped { head: PullHead }",
 ]
 patch = [
@@ -76,9 +81,4 @@ request = [
     "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = text)] struct Untyped { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\"), retries = 2, answer = ran)] struct Unknown { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = ran)] union Merged { directory: u8 }",
-]
-hooked = [
-    "impl Hooks for Quiet {}",
-    "impl Hooks for Paths { fn path(&mut self, _: &Path) -> Descent { Descent::Into } fn left_path(&mut self, _: &Path) {} }",
-    "impl Hooks for Bundled { const HOOKED: Hooked = Hooked::INHERITED; }",
 ]

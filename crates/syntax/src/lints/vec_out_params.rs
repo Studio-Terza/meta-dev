@@ -20,7 +20,6 @@ impl VecOutParams {
     }
 }
 
-#[derive::hooked]
 impl Hooks for VecOutParams {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
@@ -43,6 +42,5 @@ impl Hooks for VecOutParams {
 
 style!(
     VecOutParams,
-    Ungated,
     "a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules"
 );

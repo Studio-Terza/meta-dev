@@ -1,7 +1,10 @@
 [package]
-name = "hidden"
+name = "corpus"
+
+[workspace]
 
 [lib]
+proc-macro = true
 test = false
 doctest = false
 bench = false

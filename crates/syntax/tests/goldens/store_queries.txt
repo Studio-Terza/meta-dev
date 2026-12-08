@@ -1,7 +1,0 @@
-Violations
---- out
---- err
-one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:10: People has 3 edges of one shape: inherent all at src/lib.rs:10, inherent named at src/lib.rs:6, inherent other at src/lib.rs:14; keep one method per shape: merge them, or name what differs in a type or a trait
-every store query is cached as the schema describes it:
-src/lib.rs:11: a store query that is not a string literal cannot be checked against the cache; write the query as a string literal, so the cache check can read it

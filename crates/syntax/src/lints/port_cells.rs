@@ -1,6 +1,6 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::{Name, Path, Use};
 use crate::source::{Ported, Source};
 
@@ -30,7 +30,6 @@ impl PortCells {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PortCells {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let celled = item.leaves().into_iter().filter_map(|leaf| {
@@ -50,7 +49,6 @@ impl Hooks for PortCells {
 impl<'file> Lint<'file> for PortCells {
     const HEADLINE: &'static str =
         "a cell's hidden mutation lives only in a port crate; elsewhere the state value is the cursor";
-    const READS: Reads = Reads::All;
 
     type Fact = Findings;
 

@@ -1,10 +1,25 @@
-use store_ports::Prepared;
+use store_ports::{Prepared, Statement};
 use transcript_ports::{
     Body, Call, Instant, MessageId, ModelName, Opening, SessionId, Spend, Step, Tokens, Tool, ToolName, ToolUseId,
     Trigger, Uuid, WorkingDirectory,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  calls (message, session, at, model, fresh, written, read, output, place)
+VALUES
+  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+ON CONFLICT (message) DO UPDATE
+SET
+  at = max(at, excluded.at),
+  output = max(output, excluded.output)
+WHERE
+  excluded.at > at
+  OR excluded.output > output
+"#
+)]
 pub(crate) struct CallRow {
     message: MessageId,
     session: SessionId,
@@ -17,7 +32,15 @@ pub(crate) struct CallRow {
     place: Option<WorkingDirectory>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+INSERT
+  OR IGNORE INTO tool_uses (id, message, name, target)
+VALUES
+  (?1, ?2, ?3, ?4)
+"#
+)]
 pub(crate) struct ToolRow {
     id: ToolUseId,
     message: MessageId,
@@ -25,7 +48,15 @@ pub(crate) struct ToolRow {
     target: Option<Body>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+INSERT
+  OR IGNORE INTO openings (uuid, session, at, trigger)
+VALUES
+  (?1, ?2, ?3, ?4)
+"#
+)]
 pub(crate) struct OpeningRow {
     uuid: Uuid,
     session: SessionId,
@@ -64,9 +95,9 @@ impl Ledger {
     }
 
     pub(crate) fn inserted(&self) -> impl Iterator<Item = Prepared<()>> + '_ {
-        let calls = self.calls.iter().map(CallRow::upserted);
-        let tools = self.tools.iter().map(ToolRow::inserted);
-        calls.chain(tools).chain(self.openings.iter().map(OpeningRow::inserted))
+        let calls = self.calls.iter().map(CallRow::prepared);
+        let tools = self.tools.iter().map(ToolRow::prepared);
+        calls.chain(tools).chain(self.openings.iter().map(OpeningRow::prepared))
     }
 }
 
@@ -87,36 +118,6 @@ impl From<&Call> for CallRow {
     }
 }
 
-impl CallRow {
-    fn upserted(&self) -> Prepared<()> {
-        let CallRow { message, session, at, model, fresh, written, read, output, place } = self;
-        store_ports::query!(
-            r#"
-INSERT INTO
-  calls (message, session, at, model, fresh, written, read, output, place)
-VALUES
-  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-ON CONFLICT (message) DO UPDATE
-SET
-  at = max(at, excluded.at),
-  output = max(output, excluded.output)
-WHERE
-  excluded.at > at
-  OR excluded.output > output
-"#,
-            message: MessageId,
-            session: SessionId,
-            at: Instant,
-            model: ModelName,
-            fresh: Tokens,
-            written: Tokens,
-            read: Tokens,
-            output: Tokens,
-            place: Option<WorkingDirectory>
-        )
-    }
-}
-
 impl ToolRow {
     fn of(message: &MessageId, tool: &Tool) -> ToolRow {
         ToolRow {
@@ -125,22 +126,6 @@ impl ToolRow {
             name: tool.name().clone(),
             target: tool.target().cloned(),
         }
-    }
-
-    fn inserted(&self) -> Prepared<()> {
-        let ToolRow { id, message, name, target } = self;
-        store_ports::query!(
-            r#"
-INSERT
-  OR IGNORE INTO tool_uses (id, message, name, target)
-VALUES
-  (?1, ?2, ?3, ?4)
-"#,
-            id: ToolUseId,
-            message: MessageId,
-            name: ToolName,
-            target: Option<Body>
-        )
     }
 }
 
@@ -152,23 +137,5 @@ impl From<&Opening> for OpeningRow {
             at: opening.at().clone(),
             trigger: opening.trigger(),
         }
-    }
-}
-
-impl OpeningRow {
-    fn inserted(&self) -> Prepared<()> {
-        let OpeningRow { uuid, session, at, trigger } = self;
-        store_ports::query!(
-            r#"
-INSERT
-  OR IGNORE INTO openings (uuid, session, at, trigger)
-VALUES
-  (?1, ?2, ?3, ?4)
-"#,
-            uuid: Uuid,
-            session: SessionId,
-            at: Instant,
-            trigger: Trigger
-        )
     }
 }

@@ -10,7 +10,7 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Boxed, Edge, Next, Read, Refusal, steps};
+use machine::{Boxed, Edge, Next, Read, Refusal, State};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
@@ -213,17 +213,94 @@ impl<'ground> Watched<'ground> {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Then<Titling<'ground>>, by = Opening::citing)]
+pub(super) struct Citing<'ground> {
+    #[asks]
+    compare: Compare,
+    opening: Opening<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Creating<'ground>>, by = Opening::titling)]
+pub(super) struct Titling<'ground> {
+    #[asks]
+    spec: Read,
+    opening: Opening<'ground>,
+    body: Cites,
+    detail: Detail,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Numbering<'ground>>, by = Opening::creating)]
+pub(super) struct Creating<'ground> {
+    #[asks]
+    create: PullCreate,
+    opening: Opening<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Boxed<Observing<Awaiting<'ground>>>>, by = Opening::numbering)]
+pub(super) struct Numbering<'ground> {
+    #[asks]
+    pull: BranchPull,
+    opening: Opening<'ground>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Polled<'ground>, by = Opening::polling)]
+pub(super) struct Polling<'ground> {
+    #[asks]
+    checks: ChecksList,
+    watched: Watched<'ground>,
+    deadline: Deadline,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Held<'ground>, by = Opening::holding)]
+pub(super) struct Holding<'ground> {
+    #[asks]
+    head: PullHead,
+    watched: Watched<'ground>,
+    verdict: Option<Verdict>,
+    deadline: Deadline,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Pausing<'ground>, by = Opening::watching)]
+pub(super) struct Watching<'ground> {
+    #[asks]
+    watch: ChecksWatch,
+    watched: Watched<'ground>,
+    deadline: Deadline,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Then<Polling<'ground>>, by = Opening::pausing)]
+pub(super) struct Pausing<'ground> {
+    #[asks]
+    pause: Pause,
+    watched: Watched<'ground>,
+    deadline: Deadline,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Concluded<'ground>, by = Opening::logging)]
+pub(super) struct Logging<'ground> {
+    #[asks]
+    log: JobLog,
+    jobs: Vec<FailedJob>,
+    excerpts: Vec<Excerpt>,
+    watched: Watched<'ground>,
+}
+
 impl<'ground> Opening<'ground> {
     fn unread(&self, step: UnreadStep) -> Finished {
         self.desk.escalated(Some(&At::Branch(self.branched.clone())), Escalation::Unread(step))
     }
 
-    #[asks(compare: Compare)]
-    pub(super) fn citing(
-        opening: Opening<'ground>,
-        compared: Result<Compared, Unanswered<JsonFailure>>,
-    ) -> Then<Titling<'ground>> {
+    fn citing(state: Citing<'ground>, compared: Result<Compared, Unanswered<JsonFailure>>) -> Then<Titling<'ground>> {
+        let Citing { opening, .. } = state;
         let cites = match compared.map(Compared::messages) {
             Ok(messages) => messages.first().map(|_first| Cites::read(&messages)).ok_or(UnreadStep::Commits),
             Err(_unread) => Err(UnreadStep::Commits),
@@ -240,13 +317,8 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(spec: Read)]
-    pub(super) fn titling(
-        opening: Opening<'ground>,
-        body: &Cites,
-        detail: &Detail,
-        read: Result<Text, Refusal>,
-    ) -> Then<Creating<'ground>> {
+    fn titling(state: Titling<'ground>, read: Result<Text, Refusal>) -> Then<Creating<'ground>> {
+        let Titling { opening, body, detail, .. } = state;
         let titled = read.ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec).and_then(|spec| detail.titled(&spec));
         match titled {
             Ok(title) => {
@@ -263,8 +335,8 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(create: PullCreate)]
-    pub(super) fn creating(opening: Opening<'ground>, created: Option<Ran>) -> Then<Numbering<'ground>> {
+    fn creating(state: Creating<'ground>, created: Option<Ran>) -> Then<Numbering<'ground>> {
+        let Creating { opening, .. } = state;
         match created.and_then(Ran::printed) {
             Some(_printed) => {
                 let pull = BranchPull {
@@ -278,11 +350,11 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(pull: BranchPull)]
-    pub(super) fn numbering(
-        opening: Opening<'ground>,
+    fn numbering(
+        state: Numbering<'ground>,
         answered: Result<Opened, Unanswered<JsonFailure>>,
     ) -> Then<Boxed<Observing<Awaiting<'ground>>>> {
+        let Numbering { opening, .. } = state;
         match answered {
             Ok(opened) => {
                 let Opening { desk, origin, branched } = opening;
@@ -294,12 +366,8 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(checks: ChecksList)]
-    pub(super) fn polling(
-        watched: Watched<'ground>,
-        deadline: Deadline,
-        listed: Result<Vec<Check>, Unanswered<JsonFailure>>,
-    ) -> Polled<'ground> {
+    fn polling(state: Polling<'ground>, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Polled<'ground> {
+        let Polling { watched, deadline, .. } = state;
         let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
         match read {
             Ok(verdict) => {
@@ -310,13 +378,8 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(head: PullHead)]
-    pub(super) fn holding(
-        watched: Watched<'ground>,
-        verdict: Option<Verdict>,
-        deadline: Deadline,
-        viewed: Result<Head, Unanswered<JsonFailure>>,
-    ) -> Held<'ground> {
+    fn holding(state: Holding<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Held<'ground> {
+        let Holding { watched, verdict, deadline, .. } = state;
         match (viewed.map(Head::head), verdict) {
             (Ok(held), Some(read)) if held == watched.pushed.head() => {
                 Held::Judging(Boxed::new(watched.reconciled(|judged| Judging { watched: judged, verdict: read })))
@@ -336,26 +399,21 @@ impl<'ground> Opening<'ground> {
         }
     }
 
-    #[asks(watch: ChecksWatch)]
-    pub(super) fn watching(watched: Watched<'ground>, deadline: Deadline, _ran: Option<Ran>) -> Pausing<'ground> {
+    fn watching(state: Watching<'ground>, _ran: Option<Ran>) -> Pausing<'ground> {
+        let Watching { watched, deadline, .. } = state;
         Pausing { pause: Watched::POLL, watched, deadline }
     }
 
-    #[asks(pause: Pause)]
-    pub(super) fn pausing(watched: Watched<'ground>, deadline: Deadline, now: Wall) -> Then<Polling<'ground>> {
+    fn pausing(state: Pausing<'ground>, now: Wall) -> Then<Polling<'ground>> {
+        let Pausing { watched, deadline, .. } = state;
         match deadline.due(now) {
             Due::Pending => Then::Next(Polling { checks: watched.listed(), watched, deadline }),
             Due::Passed => Then::finished(watched.unread(UnreadStep::Overdue)),
         }
     }
 
-    #[asks(log: JobLog)]
-    pub(super) fn logging(
-        jobs: &[FailedJob],
-        excerpts: Vec<Excerpt>,
-        watched: Watched<'ground>,
-        ran: Option<Ran>,
-    ) -> Concluded<'ground> {
+    fn logging(state: Logging<'ground>, ran: Option<Ran>) -> Concluded<'ground> {
+        let Logging { jobs, excerpts, watched, .. } = state;
         let log = ran.and_then(Ran::printed).unwrap_or_else(|| Printed::new(Watched::UNLOGGED.to_owned()));
         let (current, rest) = jobs.split_first().map_or_default(|(failed, rest)| (Some(failed.clone()), rest.to_vec()));
         let excerpted = current.map(|failed| Excerpt::excerpted(&failed, &log));

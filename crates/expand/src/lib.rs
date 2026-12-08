@@ -1,7 +1,6 @@
 mod clause;
 pub mod edge;
 mod expanded;
-pub mod hooked;
 pub mod machine;
 pub mod newtype;
 pub mod patch;

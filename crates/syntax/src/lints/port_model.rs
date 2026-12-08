@@ -5,7 +5,7 @@ use pipeline::Measure;
 
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
 use crate::source::{Place, Source};
 use crate::workspace::{Needed, Package, Stage};
@@ -41,7 +41,6 @@ impl PortModel<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for PortModel<'_> {
     fn import(&mut self, item: Use<'_>) -> Descent {
         let firsts: Vec<String> = item
@@ -77,7 +76,6 @@ impl Hooks for PortModel<'_> {
 impl<'file> Lint<'file> for PortModel<'file> {
     const HEADLINE: &'static str =
         "a foreign crate named in code lives in exactly one port crate per stage, expansion or run";
-    const READS: Reads = Reads::Shipped;
 
     type Fact = ForeignFacts;
 

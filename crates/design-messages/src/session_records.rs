@@ -1,6 +1,6 @@
 use pipeline::Measure;
 use port_core::Op;
-use store_ports::{Batch, Execute, StoreFailure, Written};
+use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 use transcript_ports::{Authorship, Kind, Line, Read, SessionId};
 
 use crate::boundary::{CursorRow, MessageRow};
@@ -70,8 +70,8 @@ impl Batch for SessionRecords {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        let messages = self.lifted.messages.iter().map(MessageRow::inserted);
-        let ended = self.lifted.ended.iter().map(EndedRow::inserted);
-        statements.written(messages.chain(ended).chain(self.ledger.inserted()).chain([self.cursor.upserted()]))
+        let messages = self.lifted.messages.iter().map(MessageRow::prepared);
+        let ended = self.lifted.ended.iter().map(EndedRow::prepared);
+        statements.written(messages.chain(ended).chain(self.ledger.inserted()).chain([self.cursor.prepared()]))
     }
 }

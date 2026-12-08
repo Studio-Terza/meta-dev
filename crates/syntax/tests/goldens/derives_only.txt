@@ -1,0 +1,11 @@
+Violations
+--- out
+--- err
+a crate exports exactly what another crate uses:
+src/lib.rs:3: Shown is exported but no other crate names it; export it when a user appears
+src/lib.rs:9: steps is exported but no other crate names it; export it when a user appears
+src/lib.rs:14: listed is exported but no other crate names it; export it when a user appears
+every proc macro of ours is a trait derive, so the graph reads it as an impl edge:
+src/lib.rs:9: #[proc_macro_attribute] fn steps; make it a trait derive, #[proc_macro_derive], whose helper attributes carry what the macro reads
+src/lib.rs:14: #[proc_macro] fn listed; make it a trait derive, #[proc_macro_derive], whose helper attributes carry what the macro reads
+src/lib.rs:21: #[proc_macro] fn hidden; make it a trait derive, #[proc_macro_derive], whose helper attributes carry what the macro reads

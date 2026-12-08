@@ -4,7 +4,7 @@ use claude_ports::{Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
-use machine::{Driven, Edge, Fanned, Next, steps};
+use machine::{Driven, Edge, Fanned, Next, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
@@ -21,7 +21,18 @@ where
     Found(K::Next),
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = K::Next, by = Answers::picking)]
+pub struct Picking<K: Edge<Answers>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    fanned: Fanned<Prompt>,
+    reading: Reading,
+    then: K,
+}
+
 impl Answers {
     pub fn searched<K>(scratch: &Place, said: &Body, moment: Moment, history: &[Said], then: K) -> Search<K>
     where
@@ -35,15 +46,11 @@ impl Answers {
         }
     }
 
-    #[asks(fanned: Fanned<Prompt>)]
-    pub fn picking<K: Edge<Answers>>(
-        reading: &Reading,
-        then: K,
-        fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
-    ) -> K::Next
+    pub fn picking<K: Edge<Answers>>(state: Picking<K>, fanned: Vec<Result<Reply, Unanswered<Unreplied>>>) -> K::Next
     where
         K::Next: Driven,
     {
+        let Picking { reading, then, .. } = state;
         let replies: Vec<Option<Reply>> =
             fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
         let read = reading.quoted(&replies);
