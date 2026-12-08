@@ -120,7 +120,7 @@ dependencies = [
  "serde",
  "strum",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
  "toml-ports",
 ]
@@ -137,7 +137,7 @@ dependencies = [
  "machine",
  "serde",
  "strum",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
  "transcript-ports",
 ]
@@ -262,7 +262,7 @@ dependencies = [
  "store-ports",
  "strum",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
  "toml-ports",
  "transcript-ports",
@@ -281,7 +281,7 @@ dependencies = [
  "serde",
  "store-ports",
  "strum",
- "thiserror",
+ "thiserror 2.0.18",
  "transcript-ports",
 ]
 
@@ -298,7 +298,7 @@ dependencies = [
  "machine",
  "plist",
  "serde",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -333,7 +333,7 @@ dependencies = [
  "port-core",
  "serde",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -374,7 +374,7 @@ dependencies = [
  "strum",
  "syn 2.0.119",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "variant-ports",
 ]
 
@@ -406,7 +406,7 @@ dependencies = [
  "serde",
  "tempfile",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -503,7 +503,7 @@ dependencies = [
  "newtype",
  "serde",
  "strum",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -518,7 +518,7 @@ dependencies = [
  "json-ports",
  "machine",
  "serde",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -531,7 +531,7 @@ dependencies = [
  "proptest",
  "strum",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -563,7 +563,7 @@ dependencies = [
  "serde",
  "strum",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -637,7 +637,7 @@ dependencies = [
  "json-ports",
  "machine",
  "newtype",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -683,7 +683,7 @@ dependencies = [
  "invariants",
  "serde",
  "serde_json",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -719,7 +719,7 @@ dependencies = [
  "store-ports",
  "syntax",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
 ]
 
@@ -783,7 +783,7 @@ dependencies = [
  "serde",
  "store-ports",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
  "transcript-ports",
 ]
@@ -804,7 +804,7 @@ dependencies = [
  "proptest",
  "serde",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "variant-ports",
 ]
 
@@ -872,7 +872,7 @@ dependencies = [
  "pipeline",
  "proptest",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -904,6 +904,26 @@ dependencies = [
  "rand_xorshift",
  "regex-syntax",
  "unarray",
+]
+
+[[package]]
+name = "protobuf"
+version = "3.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3a7c64d9bf75b1b8d981124c14c179074e8caa7dfe7b6a12e6222ddcd0c8f72"
+dependencies = [
+ "once_cell",
+ "protobuf-support",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "protobuf-support"
+version = "3.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b088fd20b938a875ea00843b6faf48579462630015c3788d397ad6a786663252"
+dependencies = [
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1055,6 +1075,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "scip"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb2b449a5e4660ce817676a0871cd1b4e2ff1023e33a1ac046670fa594b543a2"
+dependencies = [
+ "protobuf",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.228"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1169,7 +1198,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "proptest",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -1221,21 +1250,25 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
+ "dispatch-ports",
  "file-ports",
  "invariants",
  "json-ports",
  "lint",
+ "machine",
  "newtype",
  "pipeline",
  "proc-macro2",
+ "protobuf",
  "quote",
  "ra-ap-rustc_lexer",
  "rayon",
+ "scip",
  "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
  "timer-ports",
  "toml-ports",
  "variant-ports",
@@ -1271,11 +1304,31 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52"
+dependencies = [
+ "thiserror-impl 1.0.69",
+]
+
+[[package]]
+name = "thiserror"
 version = "2.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4288b5bcbc7920c07a1149a35cf9590a2aa808e0bc1eafaade0b80947865fbc4"
 dependencies = [
- "thiserror-impl",
+ "thiserror-impl 2.0.18",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "1.0.69"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1331,7 +1384,7 @@ dependencies = [
  "proptest",
  "serde",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -1355,7 +1408,7 @@ version = "0.1.0"
 dependencies = [
  "json-ports",
  "serde",
- "thiserror",
+ "thiserror 2.0.18",
  "toml",
 ]
 
@@ -1397,7 +1450,7 @@ dependencies = [
  "serde",
  "strum",
  "test-failure",
- "thiserror",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
