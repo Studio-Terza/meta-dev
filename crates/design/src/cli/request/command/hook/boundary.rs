@@ -1,5 +1,3 @@
-mod harness;
-
 use std::collections::BTreeMap;
 use std::ops::Not;
 
@@ -23,6 +21,7 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
+use super::super::harness::{Halt, Harness, Output, Stopped, Task, Tasks, Watch};
 use super::super::ingest::{Ingest, Tally};
 use super::answers::{Answers, Moment};
 use super::reply::{Hook, Reply};
@@ -33,7 +32,6 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
-use harness::{Halt, Harness, Output, Stopped, Task, Tasks, Watch};
 
 #[derive(Debug, serde::Serialize, Ours)]
 pub struct Settings {
