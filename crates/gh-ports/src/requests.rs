@@ -145,7 +145,7 @@ pub struct OpenPulls {
     program = Gh::PROGRAM,
     words(
         "pr", "list", Gh::REPO, repository, "--state", "closed", "--base", Gh::BASE, "--limit", "100", "--json",
-        "number,headRefName,headRefOid",
+        "number,headRefName,headRefOid,mergedAt",
     ),
     timeout = Gh::QUICK,
     answer = json(Vec<Closed>),
@@ -160,7 +160,7 @@ pub struct ClosedPulls {
     program = Gh::PROGRAM,
     words(
         "run", "list", Gh::REPO, repository, "--limit", "200", "--json",
-        "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion",
+        "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt",
     ),
     timeout = Gh::QUICK,
     answer = json(Vec<Workflowed>),

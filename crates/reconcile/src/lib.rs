@@ -6,7 +6,8 @@ use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Serialize, Wrapping};
-pub use work::{Restart, Session};
+use timer_ports::Elapsed;
+pub use work::{Decision, Restart, Session};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {
@@ -26,6 +27,7 @@ pub struct Landed {
     pub number: PullNumber,
     pub branch: Branch,
     pub head: CommitSha,
+    pub merged: Option<Elapsed>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +53,7 @@ pub struct Run {
     pub workflow: Workflow,
     pub attempt: Attempt,
     pub status: Status,
+    pub since: Elapsed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,9 +126,28 @@ impl Observed {
     pub fn reconciled(&self) -> Plan {
         let install = self.main.filter(|main| self.installed != Some(*main));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
-        let restart = self.work.as_ref().and_then(|work| work.restart(self.runs.iter().map(|run| run.status)));
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
-        settled.fold(Plan { install, removals, restart, ..Plan::default() }, Plan::joined)
+        let plan = settled.fold(Plan { install, removals, ..Plan::default() }, Plan::joined);
+        let statuses = self.runs.iter().map(|run| run.status);
+        let restart = self.work.as_ref().and_then(|work| work.restart(statuses, self.decisions(work, &plan)));
+        Plan { restart, ..plan }
+    }
+
+    fn decisions(&self, work: &Session, plan: &Plan) -> Vec<Decision> {
+        let failed = self.pulls.iter().flat_map(|pull| {
+            [Workflow::Ci, Workflow::Mutants].into_iter().filter_map(move |workflow| {
+                let latest = self.latest(pull, workflow)?;
+                let failing = self.gate(pull, workflow) == Gate::Failing;
+                let decision = failing.then_some(Decision::Failed { pull: pull.number, head: pull.head, workflow })?;
+                work.unheard(decision, latest.since)
+            })
+        });
+        let merged = plan.merges.iter().map(|merge| Decision::Merged { pull: merge.pull });
+        let landed = self
+            .landed
+            .iter()
+            .filter_map(|landed| work.unheard(Decision::Merged { pull: landed.number }, landed.merged?));
+        failed.chain(merged).chain(landed).collect()
     }
 
     fn released(&self, checkout: &Checkout) -> Option<Removal> {
@@ -188,10 +210,17 @@ impl Plan {
 }
 
 impl Observed {
+    fn gating<'runs>(&'runs self, pull: &'runs Pull, workflow: Workflow) -> impl Iterator<Item = &'runs Run> {
+        self.runs.iter().filter(move |run| run.branch == pull.branch && run.workflow == workflow)
+    }
+
+    fn latest<'runs>(&'runs self, pull: &'runs Pull, workflow: Workflow) -> Option<&'runs Run> {
+        self.gating(pull, workflow).filter(|run| run.head == pull.head).max_by_key(|run| run.id)
+    }
+
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
-        let gating = || self.runs.iter().filter(move |run| run.branch == pull.branch && run.workflow == workflow);
-        let latest = gating().filter(|run| run.head == pull.head).max_by_key(|run| run.id);
-        latest.map_or(Gate::Missing, |run| match (run.status, run.attempt.into_inner().get()) {
+        let gating = || self.gating(pull, workflow);
+        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.into_inner().get()) {
             (Status::Active, _) => Gate::Waiting,
             (Status::Passed, 1) => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),

@@ -15,7 +15,7 @@ use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write,
 use newtype::{Display, Newtype, Wrapping};
 use transcript_ports::{Body, Uuid};
 
-use super::super::{Given, Ground, Kept, Place};
+use super::super::{Given, Ground, Homed, Kept, Place};
 use super::hook::tree::Tree;
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -79,7 +79,7 @@ impl Remember {
 
     pub fn begun(ground: &Ground) -> Gathering {
         let scratch = ground.kept(Kept::Agents);
-        let folder = ground.memory();
+        let folder = ground.homed(Homed::Memory);
         Gathering {
             owners: Fetch(OwnerHistory),
             planted: Read(ground.kept(Kept::Tree).file()),

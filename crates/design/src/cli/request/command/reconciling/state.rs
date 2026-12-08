@@ -3,6 +3,7 @@ use dispatch_ports::{Pid, Ran};
 use gh_ports::{CommitSha, PullNumber, RunId};
 use machine::Edge;
 use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal, Session};
+use timer_ports::Wall;
 
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
@@ -52,9 +53,16 @@ pub struct Heads {
     pub work: Option<Session>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Seat {
+    pub origin: Origin,
+    pub now: Wall,
+}
+
 #[derive(Debug)]
 pub struct Reconciles<K> {
     pub origin: Origin,
+    pub now: Wall,
     pub queue: Queue,
     pub persistence: Persistence,
     pub merges: Merges,

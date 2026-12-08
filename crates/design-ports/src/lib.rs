@@ -1,5 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+mod agent;
+
+pub use agent::{Agent, AgentLoad, AgentUnload, Unlisted};
+
 use derive::Foreign;
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};

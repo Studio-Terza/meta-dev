@@ -6,7 +6,8 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-programs = ["design"]
+programs = ["design", "launchctl"]
+crates = ["plist"]
 
 [lib]
 test = false
@@ -21,6 +22,8 @@ file-ports = { path = "../file-ports" }
 gh-ports = { path = "../gh-ports" }
 grammar = { path = "../grammar" }
 machine = { path = "../machine" }
+plist = { version = "1.10.1", default-features = false, features = ["serde"] }
+serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
