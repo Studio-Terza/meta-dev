@@ -55,6 +55,7 @@ pub enum Kept {
     Settings,
     Tree,
     Sapling,
+    Reconcile,
 }
 
 impl Ground {
@@ -64,6 +65,7 @@ impl Ground {
     const LOCAL: &'static str = "local.toml";
     const TREE: &'static str = "rulings.json";
     const SAPLING: &'static str = "agents/recall-rulings.json";
+    const RECONCILE: &'static str = "reconcile.lock";
     const CLAUDE: &'static str = ".claude";
     const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
@@ -237,6 +239,7 @@ impl Kept {
             Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
             Kept::Tree => (Ground::META, Ground::TREE),
             Kept::Sapling => (Ground::META, Ground::SAPLING),
+            Kept::Reconcile => (Ground::META, Ground::RECONCILE),
         };
         Given::new([folder, name].iter().collect())
     }

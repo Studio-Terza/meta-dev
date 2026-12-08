@@ -103,7 +103,7 @@ where
             Asked::Fetched(statement) => Answered::Rows(self.store.fetched(statement.clone())),
             Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
             Asked::Locked(file) => {
-                Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::said).map(|locked| {
+                Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::from).map(|locked| {
                     let _replaced = self.held.lock().unpoisoned().insert(file.clone(), locked);
                     Bytes::default()
                 }))

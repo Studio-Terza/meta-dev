@@ -62,6 +62,8 @@ pub enum Failure {
     Uncheckedout,
     #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]
     Unobserved,
+    #[error("cannot reconcile: the reconcile lock cannot be taken: {0}")]
+    Unlockable(#[source] Refusal),
     #[error("reconcile planned actions that it could not carry out")]
     Unemitted,
     #[error("this design was not built by an install, so it names no head")]
