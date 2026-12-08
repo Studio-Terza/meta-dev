@@ -134,6 +134,8 @@ impl Naming {
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
+            | Relation::Fills
+            | Relation::Builds
             | Relation::Holds
             | Relation::Situates => None,
         };

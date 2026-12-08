@@ -54,6 +54,8 @@ pub(crate) enum Relation {
     Mentions,
     Calls,
     Implements,
+    Fills,
+    Builds,
     Holds,
     Situates,
     Names(Anchor),
@@ -137,6 +139,8 @@ impl Relation {
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
+            | Relation::Fills
+            | Relation::Builds
             | Relation::Holds
             | Relation::Situates => None,
         }
@@ -202,10 +206,13 @@ pipeline::measured! {
 }
 
 impl Claimed {
-    pub(crate) fn at(file: &Arc<Location>, krate: &str, read: Read, claims: Claims) -> Claimed {
+    pub(crate) fn at(file: &Arc<Location>, krate: &str, read: Read, own: Option<String>, claims: Claims) -> Claimed {
+        let shown = Item::file(krate, file);
         let placed = Item::of(Kind::Meta, krate, &[read.spelled().to_owned()]);
-        let situated = Claim::new(Item::file(krate, file), Relation::Situates, placed, 0);
-        let held = <Claims as pipeline::Measure>::joined(claims, Claims::of([situated]));
+        let situated = Claim::new(shown.clone(), Relation::Situates, placed, 0);
+        let compiled = own.map(|named| Claim::new(shown, Relation::Situates, Item::of(Kind::Crate, &named, &[]), 0));
+        let situation = Claims::of([situated].into_iter().chain(compiled));
+        let held = <Claims as pipeline::Measure>::joined(claims, situation);
         Claimed { files: BTreeMap::from([(Named::new(file.display().to_string()), held)]) }
     }
 
@@ -228,5 +235,10 @@ impl Filed<'_> {
     pub(crate) fn situation(&self) -> Read {
         let mut stated = self.claims.stated(Relation::Situates);
         stated.find_map(|claim| Read::situating(&claim.object)).unwrap_or(Read::Elsewhere)
+    }
+
+    pub(crate) fn compiled(&self) -> Option<&Item> {
+        let mut stated = self.claims.stated(Relation::Situates);
+        stated.find_map(|claim| claim.object.kinded(Kind::Crate))
     }
 }

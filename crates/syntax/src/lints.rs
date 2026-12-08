@@ -60,7 +60,7 @@ pub(crate) use port_model::{ForeignFacts, PortModel};
 pub(crate) use process_starters::ProcessStarters;
 pub(crate) use public_api_tests::PublicApiTests;
 pub(crate) use public_surface::PublicSurface;
-pub(crate) use real_adapters::{AdapterFacts, RealAdapters};
+pub(crate) use real_adapters::RealAdapters;
 pub(crate) use store_queries::{QueryFacts, StoreQueries};
 pub(crate) use target_optouts::TargetOptouts;
 pub(crate) use test_paths::TestPaths;

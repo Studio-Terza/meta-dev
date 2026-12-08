@@ -12,12 +12,12 @@ use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Lint};
 use crate::lints::{
-    AdapterFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
-    DisjointedPipelines, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops,
-    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
-    NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters,
-    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly, DisjointedPipelines,
+    EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes,
+    ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge,
+    OutcomeFacts, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
+    QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
+    VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -143,7 +143,8 @@ macro_rules! lineup {
                 let held = [$($lint.lint.claimed(source),)* $($report.lint.claimed(source),)*];
                 let claims = <Claims as Measure>::total(held);
                 let read = Read::of(source.place());
-                let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, claims);
+                let own = source.own_crate();
+                let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, own, claims);
                 Facts {
                     claimed,
                     $($lint: $lint.lint.fact(source),)*
@@ -283,7 +284,7 @@ nodes!(walker {
         derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
-        real_adapters: RealAdapters<'file> => AdapterFacts,
+        real_adapters: RealAdapters<'file> => Findings,
         module_cycles: ModuleCycles<'file> => Findings,
         hand_measures: HandMeasures => Findings,
         hand_display: HandDisplay => Findings,
