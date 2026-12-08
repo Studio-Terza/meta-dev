@@ -393,7 +393,7 @@ impl<Value: fmt::Debug> Strategy for Drawn<Value> {
 
 impl Trials {
     fn runner(self) -> TestRunner {
-        let config = Config { failure_persistence: None, ..Config::default() };
+        let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
             Trials::Fresh(runs) => Config { cases: runs.into_inner(), ..config },

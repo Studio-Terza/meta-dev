@@ -51,7 +51,7 @@ fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_genera
     let never = |drawn: u8| Passed::equal(&drawn, &drawn.wrapping_add(1));
     let [unrun, run] = [0, 1].map(|runs| Drawn::<u8>::any().tried(Trials::Fresh(Runs::new(runs)), never).is_ok());
     let failing = Passed::always(&Drawn::of(0..10_u8), |drawn| Passed::equal(&(drawn < 5), &true));
-    let rare = Drawn::of((0..u32::MAX).prop_filter("one in a thousand", |drawn| drawn % 1000 == 0));
+    let rare = Drawn::of((0..u32::MAX).prop_filter("one in twenty", |drawn| drawn % 20 == 0));
     let refused = Passed::always(&rare, |drawn| Passed::found(Some(drawn)));
     Passed::all([
         Passed::equal(&(unrun, run), &(true, false)),
