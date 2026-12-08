@@ -20,6 +20,7 @@ use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, State, Tail, Tailed, Tape};
 use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
+use timer_ports::Wall;
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
@@ -30,7 +31,9 @@ use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Barred, Given, InstallStep, Judgment, Kept, Local, Misses, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
-pub use state::{Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Site, Unmade};
+pub use state::{
+    Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Seat, Site, Unmade,
+};
 use state::{Carrying, Heads, Heard};
 use tending::{Surveying, Tended, Tends, Work};
 
@@ -142,7 +145,7 @@ impl Reconciling {
         }
     }
 
-    fn run(listed: &Workflowed) -> Option<Run> {
+    fn run(listed: &Workflowed, now: Wall) -> Option<Run> {
         let branch = Branch::try_from(listed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
         Some(Run {
             id: listed.id(),
@@ -151,12 +154,14 @@ impl Reconciling {
             workflow: listed.workflow(),
             attempt: Attempt::new(listed.attempt()),
             status: listed.status(),
+            since: now.since(listed.updated()),
         })
     }
 
-    fn landed(closed: &Closed) -> Option<Landed> {
+    fn landed(closed: &Closed, now: Wall) -> Option<Landed> {
         let branch = Branch::try_from(closed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
-        Some(Landed { number: closed.number(), branch, head: closed.head() })
+        let merged = closed.merged().map(|at| now.since(at));
+        Some(Landed { number: closed.number(), branch, head: closed.head(), merged })
     }
 
     fn checkouts(listing: &Listing) -> Vec<Checkout> {
@@ -178,7 +183,7 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
-        let configured = local.origin(|given| ground.resolved(given));
+        let configured = local.origin(|given| ground.resolved(given)).map(|origin| Seat { origin, now: ground.now() });
         let queued = local.queue.map(|file| ground.resolved(&file));
         let work = local.work.map(|worker| Work {
             session: worker.session,
@@ -187,14 +192,14 @@ impl Reconciling {
         });
         let installs = Reconciling::taken(ground, work);
         match (configured, queued) {
-            (Some(origin), Some(file)) => {
+            (Some(seat), Some(file)) => {
                 let queue = Read(file.file());
-                let ledger = Ledger { file, from: ground.rendered(&origin.checkout) };
-                Located::Queueing(Boxed::new(Queueing { queue, origin, persistence, merges, installs, ledger, then }))
+                let ledger = Ledger { file, from: ground.rendered(&seat.origin.checkout) };
+                Located::Queueing(Boxed::new(Queueing { queue, seat, persistence, merges, installs, ledger, then }))
             }
-            (Some(origin), None) => {
+            (Some(seat), None) => {
                 let (queue, withheld) = (Queue::default(), Escalations::Withheld);
-                let begun = Reconciles::begun(origin, queue, persistence, merges, installs, withheld, then);
+                let begun = Reconciles::begun(seat, queue, persistence, merges, installs, withheld, then);
                 Located::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
@@ -211,7 +216,7 @@ where
     K::Next: Driven,
 {
     pub fn begun(
-        origin: Origin,
+        seat: Seat,
         queue: Queue,
         persistence: Persistence,
         merges: Merges,
@@ -219,6 +224,7 @@ where
         escalations: Escalations,
         then: K,
     ) -> Observing<K> {
+        let Seat { origin, now } = seat;
         let directory = origin.checkout.inner().clone();
         let repository = origin.repository.clone();
         let (main, installed, landed, worktrees) = match &installs {
@@ -233,7 +239,7 @@ where
         let heads = Heads::default();
         let (unmade, missed) = (None, Vec::new());
         let reconciles =
-            Reconciles { origin, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
+            Reconciles { origin, now, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
         let pulls = OpenPulls { repository, directory };
         Observing { pulls, main, installed, closed: landed, worktrees, reconciles }
     }
@@ -259,7 +265,7 @@ where
                 Err(_unread) => None,
             }),
             installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
-            landed: closed.filter_map(|landed| Reconciling::landed(&landed)).collect(),
+            landed: closed.filter_map(|landed| Reconciling::landed(&landed, self.now)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
             work,
         };
@@ -405,7 +411,7 @@ where
 {
     #[asks]
     queue: Read,
-    origin: Origin,
+    seat: Seat,
     persistence: Persistence,
     merges: Merges,
     installs: Installs,
@@ -553,11 +559,11 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
-        let Queueing { origin, persistence, merges, installs, ledger, then, .. } = state;
+        let Queueing { seat, persistence, merges, installs, ledger, then, .. } = state;
         match Queue::heard(read) {
             Ok(queue) => {
                 let escalations = Escalations::Taken(ledger);
-                let begun = Reconciles::begun(origin, queue, persistence, merges, installs, escalations, then);
+                let begun = Reconciles::begun(seat, queue, persistence, merges, installs, escalations, then);
                 Queued::Watching(Boxed::new(Reconciles::watched(begun)))
             }
             Err(failure) => Queued::Ended(then.take(Err(failure))),
@@ -626,7 +632,7 @@ impl Reconciling {
             merge: Reconciling::mergeable(pull, behind),
         });
         let held = open.iter().filter_map(|pull| reconciles.queue.holding(pull)).collect();
-        let runs = listed.iter().filter_map(Reconciling::run).collect();
+        let runs = listed.iter().filter_map(|run| Reconciling::run(run, reconciles.now)).collect();
         reconciles.judged(pulls.collect(), runs, held)
     }
 

@@ -2,11 +2,13 @@ use std::ffi::OsStr;
 use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
+use design_ports::Agent;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
+use timer_ports::Wall;
 use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
@@ -22,6 +24,7 @@ pub struct Ground {
     workspace: Place,
     harness: Option<Place>,
     variables: Variables,
+    now: Wall,
 }
 
 #[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,12 +32,19 @@ pub struct Ground {
 enum Variable {
     Home,
     Pwd,
+    Path,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transcripts {
     Workspace,
     Every,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Homed {
+    Memory,
+    Agent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,8 +73,15 @@ impl Ground {
     const SCRATCHPAD: &'static str = "scratchpad";
     const TASKS: &'static str = "tasks";
     const MEMORY: &'static str = "memory";
+    const AGENTS_FOLDER: &'static str = "Library/LaunchAgents";
+    const LISTED: &'static str = "plist";
 
-    pub fn new(variables: Variables, workspace: Option<&Given>, harness: Option<&Given>) -> Result<Ground, Failure> {
+    pub fn new(
+        variables: Variables,
+        now: Wall,
+        workspace: Option<&Given>,
+        harness: Option<&Given>,
+    ) -> Result<Ground, Failure> {
         let named = |variable: Variable| {
             let spelled: &'static str = variable.into();
             variables.variable(OsStr::new(spelled)).map(|value| Place::new(Location::from(value)))
@@ -84,7 +101,17 @@ impl Ground {
             harness: harness.map(|given| home.joined(given)),
             home,
             variables,
+            now,
         })
+    }
+
+    pub fn now(&self) -> Wall {
+        self.now
+    }
+
+    pub fn searched(&self) -> Option<Location> {
+        let spelled: &'static str = Variable::Path.into();
+        self.variables.variable(OsStr::new(spelled)).map(Location::from)
     }
 
     pub fn typed(&self, given: &Given, local: &Local) -> Option<Typed> {
@@ -123,8 +150,14 @@ impl Ground {
         self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
     }
 
-    pub fn memory(&self) -> Place {
-        self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY)))
+    pub fn homed(&self, homed: Homed) -> Place {
+        match homed {
+            Homed::Memory => self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY))),
+            Homed::Agent => {
+                let file = format!("{}.{}", Agent::LABEL, Ground::LISTED);
+                self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
+            }
+        }
     }
 
     pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {

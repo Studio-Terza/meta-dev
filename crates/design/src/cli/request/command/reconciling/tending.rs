@@ -10,7 +10,7 @@ use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
 use machine::{Boxed, Driven, Edge, Next, Refusal, Tail, Tailed};
 use newtype::Wrapping;
-use reconcile::{Attempt, Observed, Restart, Session};
+use reconcile::{Attempt, Decision, Observed, Restart, Session};
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
@@ -42,8 +42,16 @@ pub struct Restarting {
 #[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct State {
+    decisions: Vec<Woken>,
     pulls: Vec<Opened>,
     checkouts: Vec<Held>,
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Woken {
+    Failed { pull: PullNumber, head: Sha, workflow: Workflow },
+    Merged { pull: PullNumber },
 }
 
 #[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -100,7 +108,7 @@ where
 
 impl State {
     pub fn observed(observed: &Observed) -> State {
-        let sha = |head: &CommitSha| Sha::new(head.to_string());
+        let sha = State::sha;
         let pulls = observed.pulls.iter().map(|pull| Opened {
             pull: pull.number,
             branch: BranchName::new(pull.branch.to_string()),
@@ -118,7 +126,19 @@ impl State {
             head: sha(&checkout.head),
             changes: None,
         });
-        State { pulls: pulls.collect(), checkouts: checkouts.collect() }
+        State { decisions: Vec::new(), pulls: pulls.collect(), checkouts: checkouts.collect() }
+    }
+
+    fn woken(self, decisions: &[Decision]) -> State {
+        let woken = decisions.iter().map(|decision| match *decision {
+            Decision::Failed { pull, head, workflow } => Woken::Failed { pull, head: State::sha(&head), workflow },
+            Decision::Merged { pull } => Woken::Merged { pull },
+        });
+        State { decisions: woken.collect(), ..self }
+    }
+
+    fn sha(head: &CommitSha) -> Sha {
+        Sha::new(head.to_string())
     }
 
     fn surveyed(self, changed: Vec<Result<Changes, Unanswered<Infallible>>>) -> State {
@@ -209,10 +229,14 @@ impl Tender {
         K::Next: Driven,
     {
         let Restarting { restart, state } = tends.restarting;
-        let restarting = Restarting { restart: restart.clone(), state: state.surveyed(changed) };
+        let woken = match &restart {
+            Restart::Resume(decisions) => decisions.as_slice(),
+            Restart::Replace(_pids) => &[],
+        };
+        let restarting = Restarting { restart: restart.clone(), state: state.surveyed(changed).woken(woken) };
         let surveyed = Tends { restarting, ..tends };
         match restart {
-            Restart::Resume => Surveyed::Resuming(Boxed::new(surveyed.resumed())),
+            Restart::Resume(_decisions) => Surveyed::Resuming(Boxed::new(surveyed.resumed())),
             Restart::Replace(pids) => {
                 let directory = surveyed.workspace.clone();
                 let terminate = pids.into_iter().map(|pid| Terminate { pid, directory: directory.clone() });
@@ -249,7 +273,7 @@ impl Tender {
 impl Restarting {
     pub fn pids(&self) -> Vec<Pid> {
         match &self.restart {
-            Restart::Resume => Vec::new(),
+            Restart::Resume(_decisions) => Vec::new(),
             Restart::Replace(pids) => pids.clone(),
         }
     }

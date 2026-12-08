@@ -5,7 +5,8 @@ use std::ops::Not;
 
 use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
-use dispatch_ports::Unanswered;
+use design_ports::{Agent, AgentLoad, AgentUnload};
+use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
@@ -29,7 +30,7 @@ use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
+use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use harness::{Halt, Harness, Output, Stopped, Task, Tasks};
@@ -171,9 +172,36 @@ enum Saved {
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Uttered, Failure>>, by = Clearing::cleared)]
+#[edge(on = Applied, to = Cleared, by = Clearing::cleared)]
 struct Clearing {
-    saved: Result<(), Failure>,
+    saved: Result<Launch, Failure>,
+}
+
+#[derive(Debug)]
+struct Launch {
+    agent: Location,
+    directory: Location,
+}
+
+#[derive(Next, Debug)]
+enum Cleared {
+    Ended(Ended<Result<Uttered, Failure>>),
+    Unloading(Unloading),
+}
+
+#[derive(State, Debug)]
+#[state(Next = Loading, by = Settings::unloading)]
+struct Unloading {
+    #[asks]
+    unload: AgentUnload,
+    load: AgentLoad,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Uttered, Failure>>, by = Settings::loading)]
+struct Loading {
+    #[asks]
+    load: AgentLoad,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,6 +218,11 @@ struct Saving {
     folder: Option<Make>,
     #[asks]
     settings: Write,
+    #[asks]
+    agents: Option<Make>,
+    #[asks]
+    agent: Write,
+    launch: Launch,
     held: Option<Locked>,
     before: Option<Queue>,
 }
@@ -365,20 +398,41 @@ impl Settings {
         state: Saving,
         made: Option<Result<Written, Refusal>>,
         wrote: Result<Written, Refusal>,
+        folded: Option<Result<Written, Refusal>>,
+        listed: Result<Written, Refusal>,
     ) -> Rewriting<Clearing> {
-        let Saving { held, before, .. } = state;
-        let saved = made.unwrap_or(Ok(Written)).and(wrote).map(|_saved| ()).map_err(Failure::Unsaved);
+        let Saving { held, before, launch, .. } = state;
+        let settled = made.unwrap_or(Ok(Written)).and(wrote);
+        let listing = folded.unwrap_or(Ok(Written)).and(listed);
+        let saved = settled.and(listing).map(|_saved| launch).map_err(Failure::Unsaved);
         let emitted = match (held, before.filter(|_queue| saved.is_ok())) {
             (Some(locked), Some(queue)) => locked.rewritten(&queue, &queue.clone().installed()),
             (locked, _queue) => Locked::released(locked),
         };
         emitted.applied(Clearing { saved })
     }
+
+    fn unloading(state: Unloading, _unloaded: Option<Ran>) -> Loading {
+        Loading { load: state.load }
+    }
+
+    fn loading(_state: Loading, loaded: Option<Ran>) -> Ended<Result<Uttered, Failure>> {
+        Ended(match loaded {
+            Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Settings))),
+            Some(Ran::Failed(..) | Ran::Overdue) | None => Err(Failure::Unlaunched),
+        })
+    }
 }
 
 impl Clearing {
-    fn cleared(self, applied: Applied) -> Ended<Result<Uttered, Failure>> {
-        Ended(self.saved.and(applied.queued).map(|()| Uttered::silent(Ok(Outcome::Settings))))
+    fn cleared(self, applied: Applied) -> Cleared {
+        match self.saved.and_then(|launch| applied.queued.map(|()| launch)) {
+            Ok(Launch { agent, directory }) => {
+                let unload = AgentUnload { agent: agent.clone(), directory: directory.clone() };
+                Cleared::Unloading(Unloading { unload, load: AgentLoad { agent, directory } })
+            }
+            Err(failure) => Cleared::Ended(Ended(Err(failure))),
+        }
     }
 }
 
@@ -407,16 +461,23 @@ impl<'ground> Identified<'ground> {
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
+        let workspace = ground.workspace().inner().clone();
         let rendered = before.and_then(|queue| {
             let fields = configured?;
             let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
-            Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?))
+            let path = ground.searched().ok_or(Failure::Pathless)?;
+            let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
+            Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
         });
         match rendered {
-            Ok((queue, written)) => {
+            Ok((queue, written, listed)) => {
                 let folder = file.parent().map(|directory| Make(directory.file()));
                 let settings = Write(file.file(), Text::new(format!("{written}\n")));
-                Saved::Saving(Saving { folder, settings, held, before: queue })
+                let place = ground.homed(Homed::Agent);
+                let agents = place.parent().map(|directory| Make(directory.file()));
+                let agent = Write(place.file(), listed);
+                let launch = Launch { agent: place.into_inner(), directory: workspace };
+                Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
             }
             Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
         }
