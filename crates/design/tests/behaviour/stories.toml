@@ -354,6 +354,50 @@ heard = [
   { Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
+queue = "placed/queue.toml"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  { Read = '''
+[[item]]
+
+[item.spec]
+project = "graph"
+detail = 9
+landed = []
+
+[[item]]
+
+[item.spec]
+project = "transcript-design"
+detail = 17
+landed = []
+
+[[item]]
+
+[item.escalation]
+from = "work"
+
+[item.escalation.cause.blocker.question]
+project = "graph"
+detail = 9
+''' },
+  'Written',
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { Succeeded = '4242' },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
 
 [work]
 session = "00000000-0000-4000-8000-000000000001"

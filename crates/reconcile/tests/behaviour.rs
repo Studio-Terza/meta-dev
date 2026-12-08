@@ -7,8 +7,8 @@ use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use reconcile::{
-    Attempt, Cause, Checkout, Decision, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal,
-    Restart, Run, Session, Working,
+    Attempt, Cause, Checkout, Decision, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Queued, Raised,
+    Removal, Restart, Run, Session, Working,
 };
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Elapsed;
@@ -152,6 +152,7 @@ impl Fixtures {
             pulls: pulls.collect(),
             runs: runs.collect(),
             escalated: Vec::new(),
+            queued: Queued::Empty,
             held: Vec::new(),
             main: Some(self.main),
             installed: Some(self.main),
@@ -176,7 +177,7 @@ impl Fixtures {
     }
 
     fn applied(&self, observed: Observed, plan: &Plan) -> Observed {
-        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work } = observed;
+        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work, queued } = observed;
         let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new).skip(runs.len());
         let started = plan.dispatches.iter().zip(ids).filter_map(|(Dispatch { pull, branch }, id)| {
             let head = pulls.iter().find(|open| open.number == *pull).map(|open| open.head)?;
@@ -210,6 +211,7 @@ impl Fixtures {
             landed: landed.into_iter().chain(lands).collect(),
             pulls: current.iter().filter(|open| !merged(open)).cloned().collect(),
             runs: ran,
+            queued,
             escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
             held,
             main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
@@ -589,6 +591,28 @@ fn a_live_session_whose_task_still_writes_is_never_replaced_an_exited_one_is_fin
             Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] }),
             Some(Restart::Resume(vec![woken])),
         ],
+    )
+}
+
+#[test]
+fn an_exited_session_wakes_to_carry_on_with_queued_work_no_escalation_blocks_and_a_live_one_is_left_alone()
+-> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let pid = Pid::new(NonZeroU32::MIN);
+    let minutes = |count| Elapsed::from(Duration::from_mins(count));
+    let seen = fixtures.observed(&[], &[]);
+    let restart = |running: Vec<Pid>, queued, quiet| {
+        let session = Session { running, quiet, working: Working::Idle };
+        Observed { work: Some(session), queued, ..seen.clone() }.reconciled().restart
+    };
+    Passed::equal(
+        &[
+            restart(Vec::new(), Queued::Waiting, minutes(20)),
+            restart(Vec::new(), Queued::Empty, minutes(20)),
+            restart(vec![pid], Queued::Waiting, minutes(20)),
+            restart(Vec::new(), Queued::Waiting, minutes(19)),
+        ],
+        &[Some(Restart::Resume(vec![Decision::Continue])), None, None, None],
     )
 }
 
