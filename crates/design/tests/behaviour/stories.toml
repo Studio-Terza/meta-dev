@@ -5004,7 +5004,7 @@ heard = [
 ]
 
 [[story]]
-name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals'
+name = 'the ledger ingests every project, keeping only spend from foreign ones, and prints one day of turns by trigger and activity with per-model totals and the tokens of each desired feature summed over every pull that cites it'
 
 [[story.step]]
 words = ['ledger', '--day', '2026-13-01']
@@ -5038,7 +5038,8 @@ repository = "Studio-Terza/meta-dev"
 {"number":1,"state":"OPEN","title":"Ledger","headRefName":"ledger/two","body":"spec: ledger#D2 (part), ledger#D9"},
 {"number":2,"state":"CLOSED","title":"Old","headRefName":"ledger/old","body":"spec: ledger#D3"},
 {"number":3,"state":"MERGED","title":"Free","headRefName":"ledger/free","body":"no line"},
-{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"}
+{"number":4,"state":"OPEN","title":"Late","headRefName":"ledger/late","body":"spec: ledger#D9"},
+{"number":5,"state":"MERGED","title":"After","headRefName":"ledger/after","body":"spec: ledger#D9"}
 ]''' }, { Succeeded = '''[
 {"databaseId":11,"headBranch":"ledger/two","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
 {"databaseId":12,"headBranch":"ledger/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure"},
@@ -5046,7 +5047,7 @@ repository = "Studio-Terza/meta-dev"
 {"databaseId":14,"headBranch":"ledger/late","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":3,"status":"completed","conclusion":"success"},
 {"databaseId":15,"headBranch":"main","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success"}
 ]''' }] },
-  { All = [{ Committed = 8 }] },
+  { All = [{ Committed = 10 }] },
   { All = [
     { Rows = [
       ['m2', 'h', '2026-12-03T10:01:02.000Z', 'claude-haiku-5-5', 10, 0, 0, 5, '/h/.meta/agents', 'h1', 'spawned', 2000],
@@ -5098,8 +5099,8 @@ repository = "Studio-Terza/meta-dev"
       ['/h/work', '2026-12-03T09:30:00.000Z', 'git worktree add /h/wt-late -b ledger/late'],
       ['/h/work', '2026-12-03T10:30:00.000Z', 'git -C /h/wt-ledger switch -c ledger/after'],
     ] },
-    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open']] },
-    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9]] },
+    { Rows = [[1, 'ledger/two', 'open'], [2, 'ledger/old', 'closed'], [3, 'ledger/free', 'merged'], [4, 'ledger/late', 'open'], [5, 'ledger/after', 'merged']] },
+    { Rows = [[1, 'ledger', 2], [1, 'ledger', 9], [2, 'ledger', 3], [4, 'ledger', 9], [5, 'ledger', 9]] },
   ] },
   { All = [{ Read = '''
 project = "ledger"

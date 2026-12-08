@@ -8,7 +8,7 @@ use pipeline::{Measure, Pipeline};
 use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::Activity;
-use super::value::{Value, Worktrees};
+use super::value::{Featured, Laned, Value, Worktrees};
 use crate::cli::failure::Failure;
 use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
@@ -63,6 +63,21 @@ struct ValueTotal {
     wall: Sum,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct FeaturePart<'total> {
+    feature: &'total Featured,
+    total: &'total ValueTotal,
+}
+
+#[derive(Ours, serde::Serialize, Clone, Debug)]
+struct FeatureTotal {
+    details: Vec<Laned>,
+    pulls: Vec<PullId>,
+    turns: Count,
+    calls: Count,
+    usage: Usage,
+}
+
 #[derive(Ours, serde::Serialize, Clone, Debug)]
 struct ModelTotal {
     model: ModelName,
@@ -112,6 +127,7 @@ struct Totals {
     triggers: Vec<TriggerTotal>,
     activities: Vec<ActivityTotal>,
     headline: Vec<ValueTotal>,
+    features: Vec<FeatureTotal>,
     values: Vec<ValueTotal>,
     waste: Usage,
     forced: Usage,
@@ -443,6 +459,20 @@ impl Totals {
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();
+        let pulled: Vec<FeaturePart<'_>> = values
+            .iter()
+            .filter_map(|total| total.value.featured().map(|feature| FeaturePart { feature, total }))
+            .collect();
+        let features = Totals::grouped(&pulled, |part| part.feature.details().to_vec())
+            .into_iter()
+            .map(|(details, cited)| FeatureTotal {
+                details,
+                pulls: cited.iter().map(|part| part.feature.pull()).collect(),
+                turns: Count::new(cited.iter().map(|part| part.total.turns.into_inner()).sum()),
+                calls: Count::new(cited.iter().map(|part| part.total.calls.into_inner()).sum()),
+                usage: Usage::total(cited.iter().map(|part| part.total.usage)),
+            })
+            .collect();
         let unclassified = Unclassified {
             calls_by_activity: Count::new(
                 activities
@@ -460,6 +490,7 @@ impl Totals {
             triggers: triggers.collect(),
             activities,
             headline,
+            features,
             values,
             waste: Usage::total(billed.iter().map(|each| each.waste())),
             forced: Usage::total(
