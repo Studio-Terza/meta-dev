@@ -1,14 +1,16 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::{self, Write};
-use std::path::PathBuf;
-use std::process::{Command, ExitCode, Output, Stdio};
+use std::process::ExitCode;
 
 use console_ports::Argument;
+use dispatch_ports::{Call, Code, Complained, Ended, Printed, SystemShell};
 use file_ports::{Bytes, Location};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Display, Newtype};
+use port_core::Run;
 use test_failure::{Embedded, Failed, Passed, Tree};
+use timer_ports::Timeout;
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
@@ -16,8 +18,12 @@ const LINTED: &str = "../.lint";
 #[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
 struct Text(String);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Spot(PathBuf);
+#[derive(Debug)]
+struct Heard {
+    ended: Option<Ended>,
+    out: Printed,
+    err: Complained,
+}
 
 const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
@@ -50,8 +56,8 @@ struct Design;
 
 #[test]
 fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
+    let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let home = manifest.join("tests/.home");
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let ran = words(&["--workspace", WORKSPACE, "hook", "pre-tool-use"]);
@@ -60,40 +66,35 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let [denied, unreadable] = [fed_edit?, fed_garbage?];
     let linted = ["nowhere", "tests/.lint/clean"]
         .map(|root| Design::fed(&home, &manifest, &words(&["lint", root]), &Text::default()));
-    let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
+    let codes = linted.into_iter().map(|run| Ok(run?.ended)).collect::<Result<Vec<Option<Ended>>, Failed>>()?;
+    let [clean, dirty] = [0_i32, 1_i32].map(|code| Some(Ended::Coded(Code::new(code))));
     Passed::all([
         Passed::equal(
-            &(denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
-            &(Some(0_i32), false, Some(1_i32), true),
+            &(denied.ended, denied.out.read().is_empty(), unreadable.ended, unreadable.out.read().is_empty()),
+            &(clean, false, dirty, true),
         ),
-        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+        Passed::equal(&codes, &vec![dirty, clean]),
     ])
 }
 
 #[test]
 fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
+    let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let home = manifest.join("tests/.home");
     let arguments = [Text("lint".to_owned()), Text("tests/.lint/queries".to_owned())];
     let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
-    let shown = format!("--- out\n{}--- err\n{}", String::from_utf8(ran.stdout)?, String::from_utf8(ran.stderr)?);
+    let shown = format!("--- out\n{}--- err\n{}", ran.out, ran.err);
     Passed::all([test_failure::golden!("tests/behaviour/read.txt").checked(shown)])
 }
 
 #[test]
 fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
+    let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let home = manifest.join("tests/.home");
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = SCORED.iter().map(|said| {
         let ran = Design::fed(&home, &manifest, &words(said), &Text::default())?;
-        Ok(format!(
-            "$ design {}\n{:?}\n--- out\n{}--- err\n{}",
-            said.join(" "),
-            ran.status.code(),
-            String::from_utf8(ran.stdout)?,
-            String::from_utf8(ran.stderr)?
-        ))
+        Ok(format!("$ design {}\n{:?}\n--- out\n{}--- err\n{}", said.join(" "), ran.ended, ran.out, ran.err))
     });
     Passed::all([
         test_failure::golden!("tests/behaviour/pipelines.txt").checked(shown.collect::<Result<String, Failed>>()?)
@@ -181,18 +182,23 @@ impl Ran {
 }
 
 impl Design {
-    fn fed(home: &Spot, at: &Spot, arguments: &[Text], input: &Text) -> Result<Output, Failed> {
-        let child = Command::new(env!("CARGO_BIN_EXE_design"))
-            .env("HOME", &home.0)
-            .env("PWD", &at.0)
-            .current_dir(&at.0)
-            .args(arguments.iter().map(|word| &word.0))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        Write::write_all(&mut child.stdin.as_ref().ok_or("the child's stdin is not piped")?, input.0.as_bytes())?;
-        Ok(child.wait_with_output()?)
+    const SECONDS: u32 = 120;
+
+    fn fed(home: &Location, at: &Location, arguments: &[Text], input: &Text) -> Result<Heard, Failed> {
+        let spoken = arguments.iter().map(|word| word.0.clone()).collect();
+        let call = Call::new(env!("CARGO_BIN_EXE_design"), spoken, at.clone(), Timeout::new(Design::SECONDS));
+        let ran = Run::root().port(SystemShell).ask(call.homed(home.clone()).fed(input.0.clone()))?;
+        Ok(Heard::from(ran))
+    }
+}
+
+impl From<dispatch_ports::Ran> for Heard {
+    fn from(ran: dispatch_ports::Ran) -> Heard {
+        match ran {
+            dispatch_ports::Ran::Succeeded(out, err) => Heard { ended: Some(Ended::Coded(Code::new(0))), out, err },
+            dispatch_ports::Ran::Failed(out, err, ended) => Heard { ended: Some(ended), out, err },
+            dispatch_ports::Ran::Overdue => Heard { ended: None, out: Printed::default(), err: Complained::default() },
+        }
     }
 }
 

@@ -4,11 +4,13 @@ use std::process::ExitCode;
 
 use ci::Cli;
 use console_ports::{Argument, Complaint, Shown};
+use dispatch_ports::{Call, Ended, Ran, SystemShell};
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype::{Deserialize, Newtype, Wrapping};
+use port_core::Run;
 use test_failure::{Failed, Passed};
-use timer_ports::Wall;
+use timer_ports::{Timeout, Wall};
 
 use ports::Word;
 
@@ -58,29 +60,24 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
-    let ran = ports::Binary::ran(&[Word::new(String::from("unknown"))])?;
-    let err = Contents(String::from_utf8(ran.stderr)?);
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let call = Call::new(env!("CARGO_BIN_EXE_ci"), vec![String::from("unknown")], here, Timeout::new(30));
+    let ran = Run::root().port(SystemShell).ask(call)?;
+    let Ran::Failed(_printed, complained, ended) = ran else {
+        return Err(Failed::from(format_args!("the ci binary accepted an unknown argument: {ran:?}")));
+    };
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    Passed::equal(&(ran.status.code(), err.0.get(..usage.len())), &(Some(1), Some(usage)))
+    Passed::equal(
+        &(ended, complained.read().get(..usage.len())),
+        &(Ended::Coded(dispatch_ports::Code::new(1)), Some(usage)),
+    )
 }
 
 mod ports {
-    use std::io;
-    use std::process::{Command, Output};
-
     use newtype::{Deserialize, Newtype};
-
-    #[derive(Debug)]
-    pub(crate) struct Binary;
 
     #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
-
-    impl Binary {
-        pub(crate) fn ran(arguments: &[Word]) -> io::Result<Output> {
-            Command::new(env!("CARGO_BIN_EXE_ci")).args(arguments.iter().map(|word| &word.0)).output()
-        }
-    }
 }
 
 impl Case {

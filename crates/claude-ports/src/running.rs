@@ -37,12 +37,12 @@ pub enum Unseen {
 impl Running {
     pub fn seen(ran: Option<Ran>) -> Result<Running, Unseen> {
         match ran {
-            Some(Ran::Succeeded(printed)) => {
+            Some(Ran::Succeeded(printed, _complained)) => {
                 let lines = Lines::from(printed.read()).into_iter();
                 let pids = lines.map(|line| line.parse().map(Pid::new)).collect::<Result<Vec<Pid>, ParseIntError>>()?;
                 Ok(Running { pids })
             }
-            Some(Ran::Failed(printed, complained)) => {
+            Some(Ran::Failed(printed, complained, _ended)) => {
                 let said = [printed.read(), complained.read()].concat();
                 if said.is_empty() { Ok(Running::default()) } else { Err(Unseen::Failed(said)) }
             }

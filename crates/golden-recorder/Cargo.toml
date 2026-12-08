@@ -24,7 +24,10 @@ newtype = { path = "../newtype" }
 serde.workspace = true
 
 [dev-dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+port-core = { path = "../port-core" }
 test-failure = { path = "../test-failure" }
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

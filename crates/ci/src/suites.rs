@@ -155,7 +155,7 @@ impl Running {
         let Running { stages, suites, mut spent, failed: before } = self;
         *spent.entry(suite.name.clone()).or_default() += took;
         let failed = match ran {
-            Ran::Succeeded(_) => before,
+            Ran::Succeeded(..) => before,
             Ran::Failed(..) | Ran::Overdue => before.into_iter().chain([Measured::Test.stage(&suite.name)]).collect(),
         };
         Running { stages, suites, spent, failed }

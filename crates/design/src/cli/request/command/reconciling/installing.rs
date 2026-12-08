@@ -55,8 +55,8 @@ impl Installer {
 
     fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Printed, Unmade> {
         match ran {
-            Some(Ran::Succeeded(printed)) => Ok(printed),
-            Some(Ran::Failed(_printed, complained)) => {
+            Some(Ran::Succeeded(printed, _complained)) => Ok(printed),
+            Some(Ran::Failed(_printed, complained, _ended)) => {
                 let said = Some(complained.into_inner()).filter(|text| !text.is_empty()).map(Complaint::new);
                 Err(Unmade::said(step, said))
             }

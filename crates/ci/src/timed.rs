@@ -94,7 +94,7 @@ impl Timed {
     fn judged(&self, limit: &Stage, ran: &Ran, spent: Took) -> Result<Answer, Failure> {
         let verdict = limit.judged(spent)?;
         let unfinished = match ran {
-            Ran::Succeeded(_) => None,
+            Ran::Succeeded(..) => None,
             Ran::Failed(..) | Ran::Overdue => Some(Unfinished(&self.stage)),
         };
         let code = match (&unfinished, verdict) {

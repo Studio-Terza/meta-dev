@@ -7,16 +7,38 @@ use variant_ports::Enumerated;
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint};
-use crate::model::{Impl, Macro, Name, Struct, Trait, Use};
+use crate::model::{Expr, ExprKind, Impl, Macro, Name, Struct, Trait, Use};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) enum AdapterFact {
-    Real { crate_name: String, name: String },
-    Named { crate_name: String, name: String, path: Arc<Location>, line: usize, contract: Option<String> },
-    Port { crate_name: String, name: String },
-    Doubled { crate_name: String, name: String, path: Arc<Location>, line: usize, contract: Option<String> },
+    Real {
+        crate_name: String,
+        name: String,
+    },
+    Named {
+        crate_name: String,
+        name: String,
+        path: Arc<Location>,
+        line: usize,
+        contract: Option<String>,
+        root: Arc<Location>,
+    },
+    Rooted {
+        root: Arc<Location>,
+    },
+    Port {
+        crate_name: String,
+        name: String,
+    },
+    Doubled {
+        crate_name: String,
+        name: String,
+        path: Arc<Location>,
+        line: usize,
+        contract: Option<String>,
+    },
 }
 
 pipeline::measured! {
@@ -76,7 +98,7 @@ impl Mark {
 impl RealAdapters<'_> {
     const DERIVE: &'static str = "derive";
     const SERVE: &'static str = "Serve";
-    const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs";
+    const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs, a proc macro's lib.rs, or a test target that runs its own package's binary";
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
     fn doubled(&self, item: Impl<'_>) -> Option<AdapterFact> {
@@ -122,6 +144,7 @@ impl RealAdapters<'_> {
             name: name.text(),
             path: Arc::clone(self.source.shown()),
             line: name.line(),
+            root: Arc::clone(self.source.module().crate_root()),
         })
     }
 }
@@ -177,6 +200,15 @@ impl Hooks for RealAdapters<'_> {
         Descent::Into
     }
 
+    fn expr(&mut self, node: Expr<'_>) -> Descent {
+        let rooted = match node.kind() {
+            ExprKind::Macro(invoked) => self.source.own_binary(invoked),
+            _ => None,
+        };
+        self.facts.extend(rooted.map(|root| AdapterFact::Rooted { root: Arc::clone(root) }));
+        Descent::Into
+    }
+
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Surface
     }
@@ -211,14 +243,30 @@ impl Fact for AdapterFacts {
             .iter()
             .filter_map(|fact| match fact {
                 AdapterFact::Real { crate_name, name } => Some((crate_name.as_str(), name.as_str())),
-                AdapterFact::Named { .. } | AdapterFact::Port { .. } | AdapterFact::Doubled { .. } => None,
+                AdapterFact::Named { .. }
+                | AdapterFact::Port { .. }
+                | AdapterFact::Doubled { .. }
+                | AdapterFact::Rooted { .. } => None,
             })
             .collect();
         let ports: BTreeSet<(&str, &str)> = facts
             .iter()
             .filter_map(|fact| match fact {
                 AdapterFact::Port { crate_name, name } => Some((crate_name.as_str(), name.as_str())),
-                AdapterFact::Named { .. } | AdapterFact::Real { .. } | AdapterFact::Doubled { .. } => None,
+                AdapterFact::Named { .. }
+                | AdapterFact::Real { .. }
+                | AdapterFact::Doubled { .. }
+                | AdapterFact::Rooted { .. } => None,
+            })
+            .collect();
+        let rooted: BTreeSet<&Location> = facts
+            .iter()
+            .filter_map(|fact| match fact {
+                AdapterFact::Rooted { root } => Some(&**root),
+                AdapterFact::Named { .. }
+                | AdapterFact::Real { .. }
+                | AdapterFact::Doubled { .. }
+                | AdapterFact::Port { .. } => None,
             })
             .collect();
         let holders: BTreeSet<&str> = real.iter().map(|(crate_name, _name)| *crate_name).collect();
@@ -226,7 +274,9 @@ impl Fact for AdapterFacts {
         facts
             .iter()
             .filter_map(|fact| match fact {
-                AdapterFact::Named { crate_name, name, path, line, contract } if unheld(contract) => {
+                AdapterFact::Named { crate_name, name, path, line, contract, root }
+                    if unheld(contract) && !rooted.contains(&**root) =>
+                {
                     real.get(&(crate_name.as_str(), name.as_str())).map(|_real| {
                         Found::at(
                             *line,
@@ -246,7 +296,8 @@ impl Fact for AdapterFacts {
                 AdapterFact::Named { .. }
                 | AdapterFact::Doubled { .. }
                 | AdapterFact::Real { .. }
-                | AdapterFact::Port { .. } => None,
+                | AdapterFact::Port { .. }
+                | AdapterFact::Rooted { .. } => None,
             })
             .collect()
     }

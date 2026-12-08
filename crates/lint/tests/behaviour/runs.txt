@@ -41,6 +41,8 @@ workspace/app/src/lib.rs:11: test code in src; move it to the package's tests di
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/store-ports/Cargo.toml:5: protocols std::process::Command is held by app, store-ports; keep each foreign interface in one port crate, and have the others use that port
 test budget:
 workspace/app/Cargo.toml:1: 36 of 80 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 $ design lint nowhere bad_manifest/notes

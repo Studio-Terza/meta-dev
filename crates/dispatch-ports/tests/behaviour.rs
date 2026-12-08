@@ -17,6 +17,7 @@ struct Spoken {
     program: String,
     arguments: Vec<String>,
     fed: Option<String>,
+    home: Option<Location>,
     seconds: u32,
     #[serde(default)]
     output: Shown,
@@ -38,9 +39,13 @@ impl Spoken {
             Location::from(env!("CARGO_MANIFEST_DIR")),
             Timeout::new(self.seconds),
         );
+        let homed = match self.home.clone() {
+            Some(home) => call.homed(home),
+            None => call,
+        };
         let shown = match self.output {
-            Shown::Captured => call,
-            Shown::Inherited => call.printing(Output::Inherited),
+            Shown::Captured => homed,
+            Shown::Inherited => homed.printing(Output::Inherited),
         };
         match self.fed.clone() {
             Some(fed) => shown.fed(fed),

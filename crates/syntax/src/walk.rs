@@ -266,7 +266,7 @@ nodes!(walker {
         type_shape: TypeShape => Findings,
         expression_flow: ExpressionFlow => Findings,
         manual_iteration: ManualIteration => Findings,
-        process_starters: ProcessStarters => Findings,
+        process_starters: ProcessStarters<'file> => Findings,
         public_surface: PublicSurface<'file> => SurfaceFacts,
         public_api_tests: PublicApiTests<'file> => ApiFacts,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
