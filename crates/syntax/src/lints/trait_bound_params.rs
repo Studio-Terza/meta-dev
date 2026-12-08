@@ -1,15 +1,17 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::mem;
 use std::sync::Arc;
 
 use file_ports::Location;
+use newtype::Wrapping;
 
 use pipeline::{Edges, Measure};
 
-use crate::finding::{Finding, Found};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Line, Relation, Step};
+use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Block, Expr, ExprKind, Function, Held, Identity, Impl, Macro, MethodCall, Name, Token, Type};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -34,6 +36,11 @@ pipeline::measured! {
         uses: Edges<Param, Option<String>>,
         colours: Edges<Called, Option<String>>,
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Used {
+    Opaque,
 }
 
 #[derive(Debug)]
@@ -152,36 +159,120 @@ impl Hooks for TraitBoundParams<'_> {
 impl<'file> Lint<'file> for TraitBoundParams<'file> {
     const HEADLINE: &'static str = "an edge that needs only a trait takes a generic: a parameter used only through one trait's methods is bounded by that trait";
 
-    type Fact = BoundFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> TraitBoundParams<'file> {
         TraitBoundParams { source, impls: Vec::new(), facts: BoundFacts::default() }
     }
 
-    fn fact(self, _: &'file Source) -> BoundFacts {
-        self.facts
+    fn fact(self, _: &'file Source) -> Findings {
+        Findings::default()
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let used = self.facts.uses.nodes().flat_map(|param| {
+            let calls = self.facts.uses.targets(param).into_iter().flatten();
+            calls.map(|called| {
+                let reached = match called {
+                    Some(name) => TraitBoundParams::method(&krate, &param.ty, name),
+                    None => Item::of(Kind::Meta, &krate, &[TraitBoundParams::OPAQUE.to_owned()]),
+                };
+                Claim::new(param.item(&krate), Relation::Calls, reached, param.line)
+            })
+        });
+        let file = Item::file(&krate, source.shown());
+        let coloured = self.facts.colours.nodes().flat_map(|called| {
+            let traits = self.facts.colours.targets(called).into_iter().flatten();
+            traits.map(|colour| {
+                let ty = [Step::of(Kind::Type, &called.ty)];
+                let shown = colour.iter().map(|named| Step::of(Kind::Trait, named));
+                let named = [Step::of(Kind::Term, &called.name)];
+                let method = Item::stepped(&krate, ty.into_iter().chain(shown).chain(named).collect());
+                Claim::new(file.clone(), Relation::Declares, method, 0)
+            })
+        });
+        Claims::of(used.chain(coloured))
+    }
+
+    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
+        TraitBoundParams::judging(claimed)
     }
 }
 
-impl Fact for BoundFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let BoundFacts { uses, colours } = self;
-        uses.nodes()
-            .filter_map(|param| {
-                let called: Option<BTreeSet<&String>> = uses.targets(param)?.iter().map(Option::as_ref).collect();
-                let traits: Option<Vec<BTreeSet<Option<String>>>> = called?
-                    .into_iter()
-                    .map(|name| {
-                        let named = Called { ty: param.ty.clone(), name: name.clone() };
-                        colours.targets(&named).cloned().filter(|implemented| !implemented.contains(&None))
-                    })
-                    .collect();
-                let shared = traits?.into_iter().reduce(|kept, next| kept.intersection(&next).cloned().collect())?;
-                let colour = shared.into_iter().flatten().next()?;
-                let problem = format_args!("{}: {} is used only through {colour}'s methods", param.name, param.ty);
-                let found = Found::at(param.line, problem, TraitBoundParams::FIX);
-                Some(found.in_file(TraitBoundParams::HEADLINE, &param.path))
-            })
-            .collect()
+impl Param {
+    fn item(&self, krate: &str) -> Item {
+        Item::stepped(krate, vec![Step::of(Kind::Type, &self.ty), Step::of(Kind::Local, &self.name)])
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Bound<'claimed> {
+    param: &'claimed Item,
+    line: Line,
+}
+
+impl TraitBoundParams<'_> {
+    const OPAQUE: &'static str = "used-whole";
+
+    fn method(krate: &str, ty: &str, name: &str) -> Item {
+        Item::stepped(krate, vec![Step::of(Kind::Type, ty), Step::of(Kind::Term, name)])
+    }
+
+    fn opaque(called: &Item) -> Option<Used> {
+        called.named(TraitBoundParams::OPAQUE).map(|_whole| Used::Opaque)
+    }
+
+    fn bare(method: &Item) -> Vec<Step> {
+        method.steps().iter().filter(|step| step.kinded(Kind::Trait).is_none()).cloned().collect()
+    }
+
+    fn colours<'claimed>(claimed: &'claimed Claimed, called: &Item) -> Option<BTreeSet<Option<&'claimed Step>>> {
+        let declared = claimed.files().flat_map(|filed| {
+            let declares = filed.claims.stated(Relation::Declares);
+            declares
+                .filter(|claim| claim.object.kinded(Kind::Term).is_some())
+                .filter(|claim| TraitBoundParams::bare(&claim.object) == TraitBoundParams::bare(called))
+                .map(|claim| claim.object.steps().iter().find_map(|step| step.kinded(Kind::Trait)))
+                .collect::<Vec<Option<&Step>>>()
+        });
+        let traits: BTreeSet<Option<&Step>> = declared.collect();
+        Some(traits).filter(|held| !held.is_empty() && !held.contains(&None))
+    }
+
+    fn judging(claimed: &Claimed) -> Vec<Finding> {
+        let found = claimed.files().flat_map(|filed| {
+            let shown = filed.shown();
+            let calls = filed.claims.stated(Relation::Calls);
+            let bound = calls.filter(|claim| claim.subject.kind() == Kind::Local).fold(
+                BTreeMap::new(),
+                |mut bound: BTreeMap<Bound<'_>, Vec<&Item>>, claim| {
+                    bound.entry(Bound { param: &claim.subject, line: claim.line }).or_default().push(&claim.object);
+                    bound
+                },
+            );
+            bound
+                .into_iter()
+                .filter_map(|(param, called)| TraitBoundParams::only(claimed, &param, &called, &shown))
+                .collect::<Vec<Finding>>()
+        });
+        found.collect()
+    }
+
+    fn only(claimed: &Claimed, param: &Bound<'_>, called: &[&Item], shown: &Arc<Location>) -> Option<Finding> {
+        let whole = called.iter().find_map(|reached| TraitBoundParams::opaque(reached));
+        match whole {
+            Some(Used::Opaque) => None,
+            None => Some(Used::Opaque),
+        }?;
+        let traits: Option<Vec<BTreeSet<Option<&Step>>>> =
+            called.iter().map(|reached| TraitBoundParams::colours(claimed, reached)).collect();
+        let shared = traits?.into_iter().reduce(|kept, next| kept.intersection(&next).copied().collect())?;
+        let colour = shared.into_iter().flatten().next()?;
+        let ty = param.param.steps().iter().find_map(|step| step.kinded(Kind::Type))?;
+        let problem =
+            format_args!("{}: {} is used only through {}'s methods", param.param.shown(), ty.shown(), colour.shown());
+        let found = Found::at(*param.line.inner(), problem, TraitBoundParams::FIX);
+        Some(found.in_file(TraitBoundParams::HEADLINE, shown))
     }
 }

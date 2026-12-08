@@ -23,6 +23,7 @@ pub(crate) enum Kind {
     Trait,
     Macro,
     Term,
+    Local,
     Shape,
     Meta,
 }

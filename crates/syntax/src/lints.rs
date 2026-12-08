@@ -64,6 +64,6 @@ pub(crate) use real_adapters::RealAdapters;
 pub(crate) use store_queries::{QueryFacts, StoreQueries};
 pub(crate) use target_optouts::TargetOptouts;
 pub(crate) use test_paths::TestPaths;
-pub(crate) use trait_bound_params::{BoundFacts, TraitBoundParams};
+pub(crate) use trait_bound_params::TraitBoundParams;
 pub(crate) use type_shape::TypeShape;
 pub(crate) use vec_out_params::VecOutParams;
