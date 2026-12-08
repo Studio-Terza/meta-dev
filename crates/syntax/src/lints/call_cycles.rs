@@ -5,9 +5,12 @@ use file_ports::Location;
 
 use pipeline::{Edges, Measure};
 
-use crate::finding::{Finding, Found};
+use newtype::Wrapping;
+
+use crate::claims::{Claim, Claimed, Claims, Grain, Item, Kind, Relation, Step};
+use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{Expr, ExprKind, Function, Held, Impl, MethodCall, Name};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -18,13 +21,6 @@ pub(crate) struct Callable {
     owner: Option<String>,
     name: String,
     via: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named<'callable> {
-    root: &'callable Arc<Location>,
-    owner: Option<&'callable String>,
-    name: &'callable String,
 }
 
 #[derive(Clone, Debug)]
@@ -38,11 +34,6 @@ pub(crate) struct CallFact {
     caller: Callable,
     called: Option<Callable>,
     spot: Spot,
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct CallFacts(Vec<CallFact>);
 }
 
 #[derive(Debug)]
@@ -160,43 +151,82 @@ impl<'file> Lint<'file> for CallCycles<'file> {
     const HEADLINE: &'static str = "no function reaches itself through hand-written calls; machines loop through \
                                     State::next and structures are walked by derived traversals";
 
-    type Fact = CallFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> CallCycles<'file> {
         CallCycles { source, owners: Vec::new(), traits: Vec::new(), open: Vec::new(), facts: Vec::new() }
     }
 
-    fn fact(self, _: &'file Source) -> CallFacts {
-        CallFacts(self.facts)
+    fn fact(self, _: &'file Source) -> Findings {
+        Findings::default()
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let held = self.facts.iter().map(|fact| {
+            let caller = fact.caller.item(&krate);
+            match fact.called.as_ref() {
+                Some(reached) => Claim::new(caller, Relation::Calls, reached.item(&krate), fact.spot.line),
+                None => Claim::new(caller.crated(Grain::Rooted), Relation::Declares, caller, fact.spot.line),
+            }
+        });
+        Claims::of(held)
+    }
+
+    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
+        CallCycles::judging(claimed)
     }
 }
 
-impl Fact for CallFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let defined: BTreeMap<Callable, Spot> = self
-            .0
-            .iter()
-            .filter(|fact| fact.called.is_none())
-            .map(|fact| (fact.caller.clone(), fact.spot.clone()))
+impl Callable {
+    fn item(&self, krate: &str) -> Item {
+        let root = [Step::of(Kind::Module, &self.root.display().to_string())];
+        let owner = self.owner.iter().map(|owner| Step::of(Kind::Type, owner));
+        let via = self.via.iter().map(|via| Step::of(Kind::Trait, via));
+        let named = [Step::of(Kind::Term, &self.name)];
+        Item::stepped(krate, root.into_iter().chain(owner).chain(via).chain(named).collect())
+    }
+}
+
+impl CallCycles<'_> {
+    fn inherent(item: &Item) -> Vec<Step> {
+        item.steps().iter().filter(|step| step.kinded(Kind::Trait).is_none()).cloned().collect()
+    }
+
+    fn judging(claimed: &Claimed) -> Vec<Finding> {
+        let defined: BTreeMap<&Item, Spot> = claimed
+            .files()
+            .flat_map(|filed| {
+                let shown = filed.shown();
+                let declares = filed.claims.stated(Relation::Declares);
+                declares
+                    .filter(|claim| claim.object.kinded(Kind::Term).is_some())
+                    .map(|claim| (&claim.object, Spot { path: Arc::clone(&shown), line: *claim.line.inner() }))
+                    .collect::<Vec<_>>()
+            })
             .collect();
-        let inherent: BTreeMap<Named<'_>, &Callable> = defined
+        let inherent: BTreeMap<Vec<Step>, &Item> = defined
             .keys()
-            .filter(|callable| callable.via.is_none())
-            .map(|callable| (callable.named(), callable))
+            .filter(|called| called.steps().iter().all(|step| step.kinded(Kind::Trait).is_none()))
+            .map(|called| (CallCycles::inherent(called), *called))
             .collect();
-        let calls = Edges::total(self.0.iter().filter_map(|fact| {
-            let named = fact.called.as_ref()?;
-            let same_impl = defined.get_key_value(named).map(|(callable, _spot)| callable);
-            let called = same_impl.or_else(|| inherent.get(&named.named()).copied())?;
-            Some(Edges::edge(fact.caller.clone(), called.clone()))
+        let calls = Edges::total(claimed.files().flat_map(|filed| {
+            let calling = filed.claims.stated(Relation::Calls);
+            calling
+                .filter_map(|claim| {
+                    let same = defined.get_key_value(&claim.object).map(|(called, _spot)| *called);
+                    let called = same.or_else(|| inherent.get(&CallCycles::inherent(&claim.object)).copied())?;
+                    Some(Edges::edge(&claim.subject, called))
+                })
+                .collect::<Vec<_>>()
         }));
-        let reaches: BTreeMap<&Callable, BTreeSet<&Callable>> =
+        let reaches: BTreeMap<&&Item, BTreeSet<&&Item>> =
             calls.nodes().map(|node| (node, calls.reachable(calls.targets(node).into_iter().flatten()))).collect();
-        let cycles: BTreeSet<BTreeSet<&Callable>> = reaches
+        let cycles: BTreeSet<BTreeSet<&&Item>> = reaches
             .iter()
             .filter(|(node, reached)| reached.contains(*node))
             .map(|(node, reached)| {
-                let back = |other: &&&Callable| reaches.get(**other).is_some_and(|known| known.contains(*node));
+                let back = |other: &&&&Item| reaches.get(**other).is_some_and(|known| known.contains(*node));
                 reached.iter().filter(back).copied().collect()
             })
             .collect();
@@ -204,8 +234,8 @@ impl Fact for CallFacts {
             .iter()
             .filter_map(|cycle| {
                 let first = cycle.first()?;
-                let spot = defined.get(*first)?;
-                let named: Vec<String> = cycle.iter().map(|callable| callable.path()).collect();
+                let spot = defined.get(**first)?;
+                let named: Vec<String> = cycle.iter().map(|called| CallCycles::path(called)).collect();
                 let calling = if named.len() == 1 { "calls itself" } else { "call each other" };
                 let problem = format_args!("{} {calling}", named.join(", "));
                 Some(Found::at(spot.line, problem, CallCycles::FIX).in_file(CallCycles::HEADLINE, &spot.path))
@@ -214,14 +244,10 @@ impl Fact for CallFacts {
     }
 }
 
-impl Callable {
-    fn named(&self) -> Named<'_> {
-        Named { root: &self.root, owner: self.owner.as_ref(), name: &self.name }
-    }
-}
-
-impl Callable {
-    fn path(&self) -> String {
-        self.owner.iter().chain([&self.name]).cloned().collect::<Vec<String>>().join("::")
+impl CallCycles<'_> {
+    fn path(called: &Item) -> String {
+        let steps = called.steps().iter().filter(|step| step.kinded(Kind::Module).is_none());
+        let named = steps.filter(|step| step.kinded(Kind::Trait).is_none());
+        named.map(Step::shown).collect::<Vec<&str>>().join("::")
     }
 }

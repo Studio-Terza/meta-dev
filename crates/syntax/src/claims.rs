@@ -27,10 +27,15 @@ pub(crate) enum Kind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Item {
+pub(crate) struct Step {
     kind: Kind,
+    name: Named,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Item {
     krate: Named,
-    path: Vec<Named>,
+    path: Vec<Step>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,10 +83,31 @@ pipeline::measured! {
     }
 }
 
+impl Step {
+    pub(crate) fn of(kind: Kind, name: &str) -> Step {
+        Step { kind, name: Named::new(name.to_owned()) }
+    }
+
+    pub(crate) fn kinded(&self, kind: Kind) -> Option<&Step> {
+        Some(self).filter(|step| step.kind == kind)
+    }
+
+    pub(crate) fn shown(&self) -> &str {
+        self.name.inner()
+    }
+}
+
 impl Item {
     pub(crate) fn of(kind: Kind, krate: &str, path: &[String]) -> Item {
-        let within = path.iter().map(|step| Named::new(step.clone())).collect();
-        Item { kind, krate: Named::new(krate.to_owned()), path: within }
+        let within = path.split_last().map(|(last, under)| {
+            let steps = under.iter().map(|step| Step::of(Kind::Module, step));
+            steps.chain([Step::of(kind, last)]).collect()
+        });
+        Item { krate: Named::new(krate.to_owned()), path: within.unwrap_or_default() }
+    }
+
+    pub(crate) fn stepped(krate: &str, path: Vec<Step>) -> Item {
+        Item { krate: Named::new(krate.to_owned()), path }
     }
 
     pub(crate) fn file(krate: &str, shown: &Arc<Location>) -> Item {
@@ -99,11 +125,19 @@ impl Item {
     }
 
     pub(crate) fn kinded(&self, kind: Kind) -> Option<&Item> {
-        Some(self).filter(|item| item.kind == kind)
+        Some(self).filter(|item| item.kind() == kind)
+    }
+
+    pub(crate) fn kind(&self) -> Kind {
+        self.path.last().map_or(Kind::Crate, |last| last.kind)
     }
 
     pub(crate) fn shown(&self) -> &str {
-        self.path.last().map_or_else(|| self.krate.inner().as_str(), |last| last.inner().as_str())
+        self.path.last().map_or_else(|| self.krate.inner().as_str(), Step::shown)
+    }
+
+    pub(crate) fn steps(&self) -> &[Step] {
+        &self.path
     }
 
     pub(crate) fn rooted(kind: Kind, krate: &str, root: &Arc<Location>, within: &[String]) -> Item {
@@ -113,10 +147,10 @@ impl Item {
 
     pub(crate) fn crated(&self, grain: Grain) -> Item {
         match grain {
-            Grain::Whole => Item::of(Kind::Crate, self.krate.inner(), &[]),
+            Grain::Whole => Item::stepped(self.krate.inner(), Vec::new()),
             Grain::Rooted => {
-                let root = self.path.first().map_or_default(|first| vec![first.inner().clone()]);
-                Item::of(Kind::Module, self.krate.inner(), &root)
+                let root = self.path.first().map_or_default(|first| vec![first.clone()]);
+                Item::stepped(self.krate.inner(), root)
             }
         }
     }
@@ -126,8 +160,8 @@ impl Item {
     }
 
     pub(crate) fn within(&self) -> Vec<String> {
-        let steps = self.path.iter().map(|step| step.inner().clone());
-        steps.collect::<Vec<String>>().split_first().map_or_default(|(_root, within)| within.to_vec())
+        let steps = self.path.split_first().map_or_default(|(_root, within)| within.to_vec());
+        steps.iter().map(|step| step.shown().to_owned()).collect()
     }
 }
 
