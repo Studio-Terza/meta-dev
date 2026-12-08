@@ -78,7 +78,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
         let console = run.port(agents.console);
-        let uttered = match self.invoked(arguments) {
+        let uttered = match self.invoked(arguments, clock.ask(Now)) {
             Ok(invoked) => {
                 let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).into_inner());
                 let store = run.port(opened);
@@ -97,16 +97,16 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         answers: &[Answered],
     ) -> Uttered<Settled> {
         let run = Run::root();
-        let uttered = match self.invoked(arguments) {
+        let uttered = match self.invoked(arguments, start) {
             Ok(invoked) => Invoked::uttered(invoked.played(Tape::new(start, answers))),
             Err(failure) => Uttered::silent(Err(failure)),
         };
         uttered.settled(run.finish())
     }
 
-    fn invoked(&self, arguments: impl Iterator<Item = Argument>) -> Result<Invoked, Failure> {
+    fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
-        let ground = request.ground(self.environment.variables())?;
+        let ground = request.ground(self.environment.variables(), now)?;
         let heard = request.command().heard(self.environment)?;
         Ok(Invoked { request, ground, heard, built: self.built })
     }

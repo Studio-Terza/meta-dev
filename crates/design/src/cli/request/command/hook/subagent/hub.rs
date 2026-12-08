@@ -14,7 +14,7 @@ use machine::{Boxed, Edge, Next, Read, Refusal, State};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
-    Attempted, Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles,
+    Attempted, Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles, Seat,
 };
 use super::super::cites::Cites;
 use super::super::reply::Reply;
@@ -163,12 +163,12 @@ impl<'ground> Watched<'ground> {
     where
         K::Next: machine::Driven,
     {
-        let origin = self.origin.clone();
+        let seat = Seat { origin: self.origin.clone(), now: self.desk.ground.now() };
         let from = self.desk.ground.rendered(&self.desk.directory);
         let escalations =
             self.desk.queue().map_or(Escalations::Withheld, |file| Escalations::Taken(Ledger { file, from }));
         let (merges, installs) = (Merges::Withheld, Installs::Withheld);
-        Reconciles::begun(origin, Queue::default(), Persistence::File, merges, installs, escalations, then(self))
+        Reconciles::begun(seat, Queue::default(), Persistence::File, merges, installs, escalations, then(self))
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
