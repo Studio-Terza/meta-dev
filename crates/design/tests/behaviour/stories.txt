@@ -336,6 +336,23 @@ $ reconcile <
 {"restart":{"replaced":[],"carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
+tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++0 claude -p {"decisions":[{"continue":{"detail":{"project":"transcript-design","detail":17}}}],"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
+unlock work/.meta/reconcile.lock
+$ reconcile < 
+{"restart":{"replaced":[],"carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
