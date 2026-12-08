@@ -93,11 +93,26 @@ fn a_chained_trait_call_and_each_part_of_a_generic_bound_are_read_by_range_and_n
     let graph = Written::read()?;
     let spelled = |file: &str, spots: [Spot; 3]| {
         let at = Location::from(file);
-        spots.iter().filter_map(|spot| graph.resolved(&at, *spot)).count()
+        let found = spots.iter().filter_map(|spot| graph.resolved(&at, *spot));
+        found.map(|symbol| symbol.spelled().to_owned()).collect::<Vec<String>>()
     };
     let chained = spelled(CHAINED, [Spot::at(29, 13), Spot::at(29, 25), Spot::at(29, 35)]);
     let bound = spelled(BOUNDED, [Spot::at(63, 11), Spot::at(63, 23), Spot::at(63, 28)]);
-    Passed::equal(&(chained, bound), &(3, 3))
+    Passed::equal(
+        &(chained, bound),
+        &(
+            vec![
+                "rust-analyzer cargo core 1.0.0 option/impl#[`Option<T>`][IntoIterator]into_iter().".to_owned(),
+                "rust-analyzer cargo core 1.0.0 iter/traits/iterator/Iterator#flatten().".to_owned(),
+                "rust-analyzer cargo core 1.0.0 iter/adapters/flatten/impl#[`Flatten<I>`][Iterator]fold().".to_owned(),
+            ],
+            vec![
+                "rust-analyzer cargo design 0.1.0 cli/request/command/hook/tree/Building#".to_owned(),
+                "rust-analyzer cargo machine 0.1.0 keyed/Edge#".to_owned(),
+                "rust-analyzer cargo design 0.1.0 cli/request/command/hook/tree/boundary/Planted#".to_owned(),
+            ],
+        ),
+    )
 }
 
 #[test]
