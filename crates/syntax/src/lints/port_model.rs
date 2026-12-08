@@ -7,8 +7,8 @@ use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Fact, Lint};
 use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
-use crate::source::{Place, Source};
-use crate::workspace::{Needed, Package, Stage};
+use crate::source::Source;
+use crate::workspace::{Package, Stage};
 
 #[derive(Debug)]
 pub(crate) struct ForeignFact {
@@ -80,14 +80,7 @@ impl<'file> Lint<'file> for PortModel<'file> {
     type Fact = ForeignFacts;
 
     fn new(source: &'file Source) -> PortModel<'file> {
-        let foreign = match source.place() {
-            Place::Shipped => {
-                let dependencies = source.package().dependencies().iter();
-                let needed = dependencies.filter(|dependency| dependency.needed() == Needed::Shipped);
-                needed.map(|dependency| dependency.name().to_owned()).collect()
-            }
-            Place::Tests | Place::Elsewhere => BTreeSet::new(),
-        };
+        let foreign = source.package().dependencies().iter().map(|dependency| dependency.name().to_owned()).collect();
         PortModel { source, foreign, named: BTreeSet::new(), leaked: Vec::new() }
     }
 
@@ -113,10 +106,7 @@ impl Fact for ForeignFacts {
                 let declaring = named_by.iter().filter_map(|name| by_name.get(name));
                 declaring
                     .filter_map(|package| {
-                        let declared = package
-                            .dependencies()
-                            .iter()
-                            .find(|dependency| dependency.name() == foreign && dependency.needed() == Needed::Shipped);
+                        let declared = package.dependencies().iter().find(|dependency| dependency.name() == foreign);
                         declared.map(|dependency| {
                             let problem = format!("{foreign} is a foreign interface named in the code of {listed}");
                             Found::at(dependency.line(), problem, PortModel::FIX)

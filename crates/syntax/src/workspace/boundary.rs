@@ -8,8 +8,8 @@ use toml_ports::{Document, Key, Switch, Table, Value};
 use variant_ports::Enumerated;
 
 use super::{
-    Built, Claim, Claimed, CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Needed, Package, Read, Requires,
-    Section, Target, Workspace,
+    Built, Claim, Claimed, CrateKind, CrateRoot, Dependency, Feature, Fixed, Folder, Package, Read, Requires, Section,
+    Target, Workspace,
 };
 use crate::failure::Failure;
 use crate::ignored::Ignored;
@@ -145,7 +145,6 @@ impl Workspace {
                 foreign
                     .map(|Listing { key, .. }| Dependency {
                         name: key.name().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect(),
-                        needed: section.needed(),
                         line: key.line(),
                     })
                     .collect::<Vec<Dependency>>()
@@ -188,13 +187,6 @@ impl Workspace {
 impl Requires {
     fn key(self) -> &'static str {
         self.into()
-    }
-
-    fn needed(self) -> Needed {
-        match self {
-            Requires::Dependencies | Requires::BuildDependencies => Needed::Shipped,
-            Requires::DevDependencies => Needed::Tests,
-        }
     }
 }
 

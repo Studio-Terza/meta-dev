@@ -16,7 +16,7 @@ fn walls_measure_never_negative_spans_that_add() {
 }
 
 test_failure::round_trips! {
-    parsed Wall => proptest::prelude::any::<Wall>();
+    parsed Wall => test_failure::Drawn::any();
 }
 
 #[test]

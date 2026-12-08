@@ -72,6 +72,10 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
+    fn retouch(&self, _path: &Location, _at: SystemTime) -> Result<Filed, FileFailure> {
+        Err(Self::missing())
+    }
+
     fn remove(&self, _path: &Location) -> Result<Removed, FileFailure> {
         Err(Self::missing())
     }
