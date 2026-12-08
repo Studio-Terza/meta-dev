@@ -7,7 +7,7 @@ use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Serialize, Wrapping};
 use timer_ports::Elapsed;
-pub use work::{Decision, Restart, Session, Working};
+pub use work::{Decision, Queued, Restart, Session, Working};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {
@@ -20,6 +20,7 @@ pub struct Observed {
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
     pub work: Option<Session>,
+    pub queued: Queued,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,7 +148,7 @@ impl Observed {
             .landed
             .iter()
             .filter_map(|landed| work.unheard(Decision::Merged { pull: landed.number }, landed.merged?));
-        failed.chain(merged).chain(landed).collect()
+        failed.chain(merged).chain(landed).chain(work.waiting(self.queued)).collect()
     }
 
     fn released(&self, checkout: &Checkout) -> Option<Removal> {

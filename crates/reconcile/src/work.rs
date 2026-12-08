@@ -27,6 +27,13 @@ pub enum Restart {
 pub enum Decision {
     Failed { pull: PullNumber, head: CommitSha, workflow: Workflow },
     Merged { pull: PullNumber },
+    Continue,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Queued {
+    Waiting,
+    Empty,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +54,14 @@ impl Session {
     #[must_use]
     pub fn unheard(&self, decision: Decision, since: Elapsed) -> Option<Decision> {
         (since < self.quiet).then_some(decision)
+    }
+
+    #[must_use]
+    pub fn waiting(&self, queued: Queued) -> Option<Decision> {
+        match (queued, self.running.as_slice()) {
+            (Queued::Waiting, []) => Some(Decision::Continue),
+            (Queued::Waiting, [_, ..]) | (Queued::Empty, _) => None,
+        }
     }
 
     #[must_use]

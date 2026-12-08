@@ -16,7 +16,7 @@ use transcript_ports::SessionId;
 
 use super::super::harness::{Halt, Harness, Output, Task, Tasks};
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Encoded, Given, Line, Place, Sha};
+use crate::cli::request::{BranchName, Detail, Encoded, Given, Line, Place, Sha};
 
 #[derive(Debug)]
 pub struct Tender;
@@ -47,6 +47,8 @@ pub struct State {
     decisions: Vec<Woken>,
     pulls: Vec<Opened>,
     checkouts: Vec<Held>,
+    #[serde(skip)]
+    queued: Option<Detail>,
 }
 
 #[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -54,6 +56,7 @@ pub struct State {
 enum Woken {
     Failed { pull: PullNumber, head: Sha, workflow: Workflow },
     Merged { pull: PullNumber },
+    Continue { detail: Detail },
 }
 
 #[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -109,7 +112,7 @@ where
 }
 
 impl State {
-    pub fn observed(observed: &Observed) -> State {
+    pub fn observed(observed: &Observed, queued: Option<Detail>) -> State {
         let sha = State::sha;
         let pulls = observed.pulls.iter().map(|pull| Opened {
             pull: pull.number,
@@ -128,13 +131,17 @@ impl State {
             head: sha(&checkout.head),
             changes: None,
         });
-        State { decisions: Vec::new(), pulls: pulls.collect(), checkouts: checkouts.collect() }
+        State { decisions: Vec::new(), pulls: pulls.collect(), checkouts: checkouts.collect(), queued }
     }
 
     fn woken(self, decisions: &[Decision]) -> State {
-        let woken = decisions.iter().map(|decision| match *decision {
-            Decision::Failed { pull, head, workflow } => Woken::Failed { pull, head: State::sha(&head), workflow },
-            Decision::Merged { pull } => Woken::Merged { pull },
+        let queued = self.queued.clone();
+        let woken = decisions.iter().filter_map(|decision| match *decision {
+            Decision::Failed { pull, head, workflow } => {
+                Some(Woken::Failed { pull, head: State::sha(&head), workflow })
+            }
+            Decision::Merged { pull } => Some(Woken::Merged { pull }),
+            Decision::Continue => queued.clone().map(|detail| Woken::Continue { detail }),
         });
         State { decisions: woken.collect(), ..self }
     }
