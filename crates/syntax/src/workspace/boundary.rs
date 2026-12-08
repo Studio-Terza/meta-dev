@@ -8,7 +8,7 @@ use invariants::Ignoring;
 use toml_ports::Toml;
 use variant_ports::Enumerated;
 
-use super::{CrateRoot, Feature, Needed, Package, Read, Requires, Section, Workspace};
+use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::tree::Tree;
@@ -78,15 +78,6 @@ impl Lined<'_> {
             .filter_map(|section| section.opted())
             .flat_map(|section| section.unopted(tree, read, self))
             .collect()
-    }
-}
-
-impl Requires {
-    fn needed(self) -> Needed {
-        match self {
-            Requires::Dependencies | Requires::BuildDependencies => Needed::Shipped,
-            Requires::DevDependencies => Needed::Tests,
-        }
     }
 }
 

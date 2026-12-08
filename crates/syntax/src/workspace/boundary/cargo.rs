@@ -144,7 +144,6 @@ impl Cargo {
                 foreign
                     .map(|(name, _)| Dependency {
                         name: name.read().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect(),
-                        needed: section.needed(),
                         line: name.line(text),
                     })
                     .collect::<Vec<Dependency>>()

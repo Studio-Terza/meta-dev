@@ -36,12 +36,6 @@ impl Feature {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Needed {
-    Shipped,
-    Tests,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(from = "bool")]
 pub(crate) enum Built {
@@ -108,17 +102,12 @@ enum Requires {
 #[derive(Debug)]
 pub(crate) struct Dependency {
     name: String,
-    needed: Needed,
     line: usize,
 }
 
 impl Dependency {
     pub(crate) fn name(&self) -> &str {
         &self.name
-    }
-
-    pub(crate) fn needed(&self) -> Needed {
-        self.needed
     }
 
     pub(crate) fn line(&self) -> usize {

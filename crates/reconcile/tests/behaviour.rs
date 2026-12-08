@@ -6,24 +6,21 @@ use dispatch_ports::Pid;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use proptest::prelude::*;
-use proptest::sample::select;
-use proptest::test_runner::{Config, RngSeed};
 use reconcile::{
     Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Restart, Run,
     Session,
 };
-use strum::VariantArray;
-use test_failure::{Failed, Passed};
+use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Elapsed;
+use variant_ports::Enumerated;
 
-#[derive(VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Lane {
     One,
     Two,
 }
 
-#[derive(VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Head {
     Old,
     New,
@@ -250,22 +247,37 @@ impl Plans {
 }
 
 impl Ran {
-    fn any() -> impl Strategy<Value = Ran> {
+    fn any() -> Drawn<Ran> {
         let attempts = [NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Attempt::new);
-        (
-            select(Lane::VARIANTS),
-            select(Head::VARIANTS),
-            select(Workflow::VARIANTS),
-            select(attempts.to_vec()),
-            select(Status::VARIANTS),
-        )
-            .prop_map(|(lane, head, workflow, attempt, status)| Ran { lane, head, workflow, attempt, status })
+        Drawn::of((
+            Drawn::chosen(Lane::VARIANTS.to_vec()),
+            Drawn::chosen(Head::VARIANTS.to_vec()),
+            Drawn::chosen(Workflow::VARIANTS.to_vec()),
+            Drawn::chosen(attempts.to_vec()),
+            Drawn::chosen(Status::VARIANTS.to_vec()),
+        ))
+        .mapped(|(lane, head, workflow, attempt, status)| Ran { lane, head, workflow, attempt, status })
     }
 }
 
 impl Opening {
-    fn any() -> impl Strategy<Value = Opening> {
-        (select(Head::VARIANTS), select(Mergeable::VARIANTS)).prop_map(|(head, merge)| Opening { head, merge })
+    fn any() -> Drawn<Opening> {
+        Drawn::of((Drawn::chosen(Head::VARIANTS.to_vec()), Drawn::chosen(Mergeable::VARIANTS.to_vec())))
+            .mapped(|(head, merge)| Opening { head, merge })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    lane: Lane,
+    head: Head,
+}
+
+impl Placed {
+    fn some() -> Drawn<Vec<Placed>> {
+        Drawn::of((Drawn::chosen(Lane::VARIANTS.to_vec()), Drawn::chosen(Head::VARIANTS.to_vec())))
+            .mapped(|(lane, head)| Placed { lane, head })
+            .many(0..=2)
     }
 }
 
@@ -275,18 +287,18 @@ test_failure::round_trips! {
     spelled Branch => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
 }
 
-proptest! {
-    #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
-    #[test]
-    fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them(
-        openings in proptest::collection::vec(Opening::any(), 0..=2),
-        runs in proptest::collection::vec(Ran::any(), 0..8),
-        current in any::<bool>(),
-        landings in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
-        checkouts in proptest::collection::vec((select(Lane::VARIANTS), select(Head::VARIANTS)), 0..=2),
-        work in proptest::option::of((any::<bool>(), 0..40_u64)),
-    ) {
-        let fixtures = Fixtures::new().map_err(|failed| TestCaseError::fail(format!("{failed:?}")))?;
+#[test]
+fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<ExitCode, Failed> {
+    let cases = Drawn::of((
+        Opening::any().many(0..=2),
+        Ran::any().many(0..8),
+        Drawn::<bool>::any(),
+        Placed::some(),
+        Placed::some(),
+        Drawn::of((Drawn::<bool>::any(), 0..40_u64)).maybe(),
+    ));
+    Passed::always(&cases, |(openings, runs, current, landings, checkouts, work)| {
+        let fixtures = Fixtures::new()?;
         let seen = fixtures.observed(&openings, &runs);
         let session = |(live, minutes): (bool, u64)| Session {
             running: live.then_some(Pid::new(NonZeroU32::MIN)).into_iter().collect(),
@@ -294,15 +306,15 @@ proptest! {
         };
         let observed = Observed {
             installed: Some(if current { fixtures.main } else { fixtures.moved }),
-            landed: landings.iter().map(|(lane, head)| fixtures.landed(*lane, *head)).collect(),
-            checkouts: checkouts.iter().map(|(lane, head)| fixtures.checkout(*lane, *head)).collect(),
+            landed: landings.iter().map(|placed| fixtures.landed(placed.lane, placed.head)).collect(),
+            checkouts: checkouts.iter().map(|placed| fixtures.checkout(placed.lane, placed.head)).collect(),
             work: work.map(session),
             ..seen
         };
         let first = observed.reconciled();
         let again = fixtures.applied(observed, &first).reconciled();
-        prop_assert_eq!(Plans::repeated(&first, &again), Plans::none(), "{:?} then {:?}", first, again);
-    }
+        Passed::equal(&(Plans::repeated(&first, &again), &first, &again), &(Plans::none(), &first, &again))
+    })
 }
 
 #[test]
