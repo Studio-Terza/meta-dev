@@ -1,22 +1,29 @@
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
+use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
 use super::closing::Closing;
-use super::said::{Block, Recognised, Said};
+use super::said::{Block, Said};
 use super::stamp::Stamp;
 use super::user::Wording;
 use super::voice::{Listener, Source};
 use crate::{Ignored, Line, Skipped};
 
-#[derive(strum::EnumString, Debug)]
-#[strum(serialize_all = "snake_case")]
+#[derive(Debug, serde::Deserialize)]
+struct Attaching<Read> {
+    attachment: Read,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Hooked {
+    #[serde(rename = "hookEvent")]
+    event: Option<Lenient<Event>>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 enum Carried {
-    #[strum(disabled)]
-    QueuedCommand {
-        prompt: Wording,
-        origin: Option<Block<Source>>,
-    },
+    QueuedCommand { prompt: Wording, origin: Option<Block<Source>> },
     AgentListingDelta,
     AutoMode,
     BashOutputAudienceNote,
@@ -70,13 +77,11 @@ pub(crate) struct Attached {
 }
 
 impl Attached {
-    const ATTACHMENT: &'static str = "attachment";
-    const EVENT: &'static str = "hookEvent";
-
-    pub fn read(entry: Object<'_>) -> Result<Attached, JsonFailure> {
-        let attachment = entry.required(Self::ATTACHMENT)?;
-        let event = attachment.field(Self::EVENT).ignoring(Ignored::NotKnown).flatten();
-        Ok(Attached { stamp: entry.whole()?, attachment: Block::read(attachment)?, event })
+    pub fn read(line: &str) -> Result<Attached, JsonFailure> {
+        let Attaching { attachment } = Json::read(line)?;
+        let hooked: Attaching<Hooked> = Json::read(line)?;
+        let event = hooked.attachment.event.and_then(|read| read.ignoring(Ignored::NotKnown));
+        Ok(Attached { stamp: Json::read(line)?, attachment, event })
     }
 
     pub fn closing(&self) -> Closing {
@@ -90,25 +95,7 @@ impl Attached {
     }
 }
 
-impl Recognised for Carried {
-    fn recognised(attachment: Object<'_>) -> Option<Carried> {
-        match attachment.tag(Object::TYPE)? {
-            Carried::QUEUED => Carried::queued(attachment).ignoring(Ignored::NotKnown),
-            other => other.parse().ignoring(Ignored::NotKnown),
-        }
-    }
-}
-
 impl Carried {
-    const QUEUED: &'static str = "queued_command";
-    const PROMPT: &'static str = "prompt";
-    const ORIGIN: &'static str = "origin";
-
-    fn queued(attachment: Object<'_>) -> Result<Carried, JsonFailure> {
-        let origin = attachment.present(Self::ORIGIN).map(Block::read).transpose()?;
-        Ok(Carried::QueuedCommand { prompt: Wording::read(attachment.required(Self::PROMPT)?)?, origin })
-    }
-
     fn line(self, stamp: Stamp) -> Line {
         match self {
             Carried::QueuedCommand { prompt, origin } => Said::from(prompt).heard(Listener::new(stamp, origin)),

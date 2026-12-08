@@ -1,9 +1,9 @@
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
+use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
 use super::closing::Closing;
-use super::said::{Block, Hears, Recognised, Said, Spoken};
+use super::said::{Block, Hears, Said, Spoken};
 use super::stamp::Stamp;
 use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
@@ -25,11 +25,39 @@ struct Model {
     synthetic: Option<Synthetic>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 enum Written {
     Text { text: Body },
     Thinking,
-    ToolUse { stopped: Option<TaskId>, tool: Option<Tool> },
+    ToolUse(Used),
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(from = "Using")]
+struct Used {
+    stopped: Option<TaskId>,
+    tool: Option<Tool>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Using {
+    Stopping(Stop),
+    Calling(Call),
+}
+
+#[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
+#[serde(tag = "name")]
+enum Stop {
+    TaskStop { id: Option<Lenient<ToolUseId>>, input: Stopping },
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Call {
+    id: Option<Lenient<ToolUseId>>,
+    name: Option<Lenient<ToolName>>,
+    input: Option<Lenient<Targeted>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -39,26 +67,25 @@ struct Targeted {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(tag = "name")]
-enum Used {
-    TaskStop {
-        input: Stopping,
-    },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Debug, serde::Deserialize)]
 struct Stopping {
     task_id: TaskId,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "snake_case")]
-enum Tag {
-    Text,
-    Thinking,
-    ToolUse,
+#[derive(Debug, serde::Deserialize)]
+struct Answered {
+    #[serde(rename = "isApiErrorMessage")]
+    delivery: Option<Delivery>,
+    cwd: Option<Lenient<WorkingDirectory>>,
+    message: Sent,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Sent {
+    id: Option<Lenient<MessageId>>,
+    model: Model,
+    usage: Option<Lenient<Usage>>,
+    content: Vec<Block<Written>>,
+    stop_reason: Option<Lenient<Reason>>,
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
@@ -96,15 +123,11 @@ struct Answer {
 }
 
 impl Assistant {
-    const DELIVERY: &'static str = "isApiErrorMessage";
-    const MESSAGE: &'static str = "message";
-    const PLACE: &'static str = "cwd";
-
-    pub fn read(entry: Object<'_>) -> Result<Assistant, JsonFailure> {
-        let delivery = entry.present(Self::DELIVERY).map_or_else(|| Ok(Delivery::default()), Object::whole)?;
-        let place = entry.field(Self::PLACE).ignoring(Ignored::Unplaced);
-        let message = Message::read(entry.required(Self::MESSAGE)?)?;
-        Ok(Assistant { stamp: entry.whole()?, delivery, place, message })
+    pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
+        let Answered { delivery, cwd, message } = Json::read(line)?;
+        let place = cwd.and_then(|read| read.ignoring(Ignored::Unplaced));
+        let stamp = Json::read(line)?;
+        Ok(Assistant { stamp, delivery: delivery.unwrap_or_default(), place, message: Message::from(message) })
     }
 
     pub fn steps(&self) -> Vec<Step> {
@@ -127,35 +150,37 @@ impl Assistant {
     }
 }
 
-impl Message {
-    const ID: &'static str = "id";
-    const MODEL: &'static str = "model";
-    const USAGE: &'static str = "usage";
-    const CONTENT: &'static str = "content";
-    const REASON: &'static str = "stop_reason";
-
-    fn read(message: Object<'_>) -> Result<Message, JsonFailure> {
-        let content: Vec<Block<Written>> =
-            message.required(Self::CONTENT)?.each()?.into_iter().map(Block::read).collect::<Result<_, _>>()?;
-        let reason = message.field(Self::REASON).ignoring(Ignored::NotKnown).flatten();
-        let id = message.field(Self::ID).ignoring(Ignored::Unspent);
-        let usage = message.field(Self::USAGE).ignoring(Ignored::Unspent);
-        Ok(Message { id, model: message.field(Self::MODEL)?, usage, content, reason })
+impl From<Sent> for Message {
+    fn from(sent: Sent) -> Message {
+        let Sent { id, model, usage, content, stop_reason } = sent;
+        Message {
+            id: id.and_then(|read| read.ignoring(Ignored::Unspent)),
+            model,
+            usage: usage.and_then(|read| read.ignoring(Ignored::Unspent)),
+            content,
+            reason: stop_reason.and_then(|read| read.ignoring(Ignored::NotKnown)),
+        }
     }
 }
 
-impl Written {
-    const TEXT: &'static str = "text";
-    const ID: &'static str = "id";
-    const NAME: &'static str = "name";
-    const INPUT: &'static str = "input";
-
-    fn tool(block: Object<'_>) -> Option<Tool> {
-        let id: ToolUseId = block.field(Self::ID).ignoring(Ignored::NotKnown)?;
-        let name: ToolName = block.field(Self::NAME).ignoring(Ignored::NotKnown)?;
-        let target =
-            block.present(Self::INPUT).and_then(|input| input.whole::<Targeted>().ignoring(Ignored::Untargeted));
-        Some(Tool::new(id, name, target.and_then(|targeted| targeted.command)))
+impl From<Using> for Used {
+    fn from(using: Using) -> Used {
+        match using {
+            Using::Stopping(stop) => {
+                let name = ToolName::new(<&str>::from(&stop).to_owned());
+                let Stop::TaskStop { id, input } = stop;
+                let used = id.and_then(|read| read.ignoring(Ignored::NotKnown));
+                Used { stopped: Some(input.task_id), tool: used.map(|known| Tool::new(known, name, None)) }
+            }
+            Using::Calling(Call { id, name, input }) => {
+                let used = id.and_then(|read| read.ignoring(Ignored::NotKnown));
+                let named = name.and_then(|read| read.ignoring(Ignored::NotKnown));
+                let target = input.and_then(|targeted| targeted.ignoring(Ignored::Untargeted));
+                let command = target.and_then(|targeted| targeted.command);
+                let tool = used.zip(named).map(|(known, called)| Tool::new(known, called, command));
+                Used { stopped: None, tool }
+            }
+        }
     }
 }
 
@@ -163,30 +188,7 @@ impl Spoken for Written {
     fn said(self) -> Said {
         match self {
             Written::Text { text } => Said::Text(text),
-            Written::Thinking | Written::ToolUse { .. } => Said::Silent,
-        }
-    }
-}
-
-impl Recognised for Written {
-    fn recognised(block: Object<'_>) -> Option<Written> {
-        let tag: Tag = block.tag(Object::TYPE)?.parse().ignoring(Ignored::NotKnown)?;
-        match tag {
-            Tag::Text => block.field(Self::TEXT).ignoring(Ignored::NotKnown).map(|text| Written::Text { text }),
-            Tag::Thinking => Some(Written::Thinking),
-            Tag::ToolUse => Some(Written::ToolUse {
-                stopped: block.whole().ignoring(Ignored::Unstopped).and_then(Used::stopped),
-                tool: Written::tool(block),
-            }),
-        }
-    }
-}
-
-impl Used {
-    fn stopped(self) -> Option<TaskId> {
-        match self {
-            Used::TaskStop { input } => Some(input.task_id),
-            Used::Other => None,
+            Written::Thinking | Written::ToolUse(_) => Said::Silent,
         }
     }
 }
@@ -194,14 +196,14 @@ impl Used {
 impl Block<Written> {
     fn stopped(&self) -> Option<TaskId> {
         match self {
-            Block::Known(Written::ToolUse { stopped, .. }) => stopped.clone(),
+            Block::Known(Written::ToolUse(Used { stopped, .. })) => stopped.clone(),
             Block::Known(Written::Text { .. } | Written::Thinking) | Block::Unknown(_) => None,
         }
     }
 
     fn tool(&self) -> Option<Tool> {
         match self {
-            Block::Known(Written::ToolUse { tool, .. }) => tool.clone(),
+            Block::Known(Written::ToolUse(Used { tool, .. })) => tool.clone(),
             Block::Known(Written::Text { .. } | Written::Thinking) | Block::Unknown(_) => None,
         }
     }

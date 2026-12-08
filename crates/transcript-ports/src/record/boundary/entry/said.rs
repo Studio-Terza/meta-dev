@@ -1,5 +1,4 @@
 use invariants::Ignoring;
-use json_ports::{JsonFailure, Object};
 
 use crate::{Body, Ignored, Line, Unrecognised};
 
@@ -10,24 +9,15 @@ pub enum Said {
     Unrecognised(Unrecognised),
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
 pub enum Block<Kind> {
     Known(Kind),
     Unknown(Unrecognised),
 }
 
-pub trait Recognised: Sized {
-    fn recognised(object: Object<'_>) -> Option<Self>;
-}
-
-pub trait Spoken: Recognised {
+pub trait Spoken {
     fn said(self) -> Said;
-}
-
-impl<Kind: Recognised> Block<Kind> {
-    pub(crate) fn read(object: Object<'_>) -> Result<Block<Kind>, JsonFailure> {
-        Kind::recognised(object).map_or_else(|| object.whole().map(Block::Unknown), |known| Ok(Block::Known(known)))
-    }
 }
 
 impl<Kind: Spoken> From<Block<Kind>> for Said {
