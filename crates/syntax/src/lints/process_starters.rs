@@ -1,7 +1,7 @@
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Lint, Reads};
-use crate::model::{Call, Expr, ExprKind, Macro, Path, Spoken, Stream, Token, Use, UseLeaf};
+use crate::lint::Lint;
+use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
 
 #[derive(Debug)]
@@ -61,7 +61,7 @@ impl ProcessStarters {
         let arguments: Vec<ExprKind<'_>> = call.args().map(Expr::kind).collect();
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
         argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
-        let variable = argument.text(Spoken::Alone)?;
+        let variable = argument.text()?;
         let own = self.own.iter().any(|binary| variable == format!("{}{binary}", ProcessStarters::BINARY));
         own.then_some(line)
     }
@@ -157,7 +157,6 @@ impl Run {
     }
 }
 
-#[derive::hooked]
 impl Hooks for ProcessStarters {
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
         self.open.push(self.modules.len());
@@ -199,7 +198,6 @@ impl Hooks for ProcessStarters {
 
 impl<'file> Lint<'file> for ProcessStarters {
     const HEADLINE: &'static str = "only ports start processes";
-    const READS: Reads = Reads::Every;
 
     type Fact = Findings;
 

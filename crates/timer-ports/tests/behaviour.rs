@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use pipeline::Measure;
 use port_core::{Calls, Run};
-use timer_ports::{Clock, Deadline, Due, Elapsed, Pause, SystemClock, Timeout, Wall, clock_ops};
+use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -47,11 +47,11 @@ fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     let run = Run::root();
     let forward = {
         let clock = run.port(SystemClock);
-        let first = clock.now();
-        let paused = clock.paused(Pause::new(0));
-        [paused >= first, clock.now() >= paused]
+        let first = clock.ask(Now);
+        let paused = clock.ask(Pause::new(0));
+        [paused >= first, clock.ask(Now) >= paused]
     };
     assert_eq!(forward, [true, true]);
     let snapshot = run.finish();
-    assert_eq!([snapshot.calls::<clock_ops::Now>(), snapshot.calls::<clock_ops::Paused>()], [2, 1].map(Calls::new));
+    assert_eq!([snapshot.calls::<Now>(), snapshot.calls::<Pause>()], [2, 1].map(Calls::new));
 }

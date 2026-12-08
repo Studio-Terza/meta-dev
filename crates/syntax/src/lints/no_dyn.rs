@@ -16,7 +16,6 @@ impl NoDyn {
     }
 }
 
-#[derive::hooked]
 impl Hooks for NoDyn {
     fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
         self.found.extend(object.line().map(NoDyn::flagged));
@@ -35,6 +34,5 @@ impl Hooks for NoDyn {
 
 style!(
     NoDyn,
-    All,
     "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
 );

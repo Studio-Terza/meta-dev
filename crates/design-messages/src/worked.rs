@@ -1,6 +1,6 @@
 use newtype::{Newtype, Serialize, Spelled};
 use port_core::Op;
-use store_ports::{Batch, Columns, Execute, Fetches, Prepared, Query, StoreFailure, Written};
+use store_ports::{Batch, Columns, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, WorkingDirectory};
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -44,14 +44,35 @@ pub struct Branching {
     target: Body,
 }
 
-#[derive(Debug, Clone, Columns)]
+#[derive(Debug, Clone, Columns, Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  pulls (number, branch, state)
+VALUES
+  (?1, ?2, ?3)
+ON CONFLICT (number) DO UPDATE
+SET
+  state = excluded.state
+WHERE
+  state != excluded.state
+"#
+)]
 pub struct PullRow {
     number: PullId,
     branch: Headed,
     state: Standing,
 }
 
-#[derive(Debug, Clone, Columns)]
+#[derive(Debug, Clone, Columns, Statement)]
+#[statement(
+    r#"
+INSERT
+  OR IGNORE INTO pull_details (pull, project, detail)
+VALUES
+  (?1, ?2, ?3)
+"#
+)]
 pub struct PullDetail {
     pull: PullId,
     project: ProjectName,
@@ -64,13 +85,59 @@ pub struct Worked {
     details: Vec<PullDetail>,
 }
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug, Op, Statement)]
+#[statement(
+    r#"
+SELECT
+  c.place AS "place!",
+  c.at,
+  t.target AS "target!"
+FROM
+  tool_uses t
+  JOIN calls c ON c.message = t.message
+WHERE
+  t.name = 'Bash'
+  AND c.place IS NOT NULL
+  AND (
+    t.target LIKE '%worktree add%'
+    OR t.target LIKE '%switch -%'
+    OR t.target LIKE '%checkout -%'
+  )
+ORDER BY
+  c.at
+"#,
+    Row = Branching
+)]
 pub struct Branchings;
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug, Op, Statement)]
+#[statement(
+    r#"
+SELECT
+  number,
+  branch,
+  state
+FROM
+  pulls
+ORDER BY
+  number
+"#,
+    Row = PullRow
+)]
 pub struct Pulls;
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug, Op, Statement)]
+#[statement(
+    r#"
+SELECT
+  pull,
+  project,
+  detail
+FROM
+  pull_details
+"#,
+    Row = PullDetail
+)]
 pub struct PullDetails;
 
 impl Worked {
@@ -117,26 +184,6 @@ impl PullRow {
     pub fn state(&self) -> Standing {
         self.state
     }
-
-    fn upserted(&self) -> Prepared<()> {
-        let PullRow { number, branch, state } = self;
-        store_ports::query!(
-            r#"
-INSERT INTO
-  pulls (number, branch, state)
-VALUES
-  (?1, ?2, ?3)
-ON CONFLICT (number) DO UPDATE
-SET
-  state = excluded.state
-WHERE
-  state != excluded.state
-"#,
-            number: PullId,
-            branch: Headed,
-            state: Standing
-        )
-    }
 }
 
 impl PullDetail {
@@ -159,21 +206,6 @@ impl PullDetail {
     pub fn detail(&self) -> DetailId {
         self.detail
     }
-
-    fn inserted(&self) -> Prepared<()> {
-        let PullDetail { pull, project, detail } = self;
-        store_ports::query!(
-            r#"
-INSERT
-  OR IGNORE INTO pull_details (pull, project, detail)
-VALUES
-  (?1, ?2, ?3)
-"#,
-            pull: PullId,
-            project: ProjectName,
-            detail: DetailId
-        )
-    }
 }
 
 impl Batch for Worked {
@@ -183,8 +215,8 @@ impl Batch for Worked {
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         let Worked { pulls, details } = self;
-        let pulled = pulls.iter().map(PullRow::upserted);
-        statements.written(pulled.chain(details.iter().map(PullDetail::inserted)))
+        let pulled = pulls.iter().map(PullRow::prepared);
+        statements.written(pulled.chain(details.iter().map(PullDetail::prepared)))
     }
 }
 
@@ -192,28 +224,7 @@ impl Query for Branchings {
     type Rows = Vec<Branching>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Branching>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            Branching,
-            r#"
-SELECT
-  c.place AS "place!",
-  c.at,
-  t.target AS "target!"
-FROM
-  tool_uses t
-  JOIN calls c ON c.message = t.message
-WHERE
-  t.name = 'Bash'
-  AND c.place IS NOT NULL
-  AND (
-    t.target LIKE '%worktree add%'
-    OR t.target LIKE '%switch -%'
-    OR t.target LIKE '%checkout -%'
-  )
-ORDER BY
-  c.at
-"#,
-        ))
+        statements.rows(self.prepared())
     }
 }
 
@@ -221,19 +232,7 @@ impl Query for Pulls {
     type Rows = Vec<PullRow>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<PullRow>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            PullRow,
-            r#"
-SELECT
-  number,
-  branch,
-  state
-FROM
-  pulls
-ORDER BY
-  number
-"#,
-        ))
+        statements.rows(self.prepared())
     }
 }
 
@@ -241,16 +240,6 @@ impl Query for PullDetails {
     type Rows = Vec<PullDetail>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<PullDetail>, StoreFailure> {
-        statements.rows(store_ports::query!(
-            PullDetail,
-            r#"
-SELECT
-  pull,
-  project,
-  detail
-FROM
-  pull_details
-"#,
-        ))
+        statements.rows(self.prepared())
     }
 }

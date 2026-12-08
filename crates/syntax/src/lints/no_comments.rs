@@ -4,7 +4,7 @@ use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::ignored::Ignored;
-use crate::lint::{Lint, Reads};
+use crate::lint::Lint;
 use crate::model::File;
 use crate::source::Source;
 
@@ -21,7 +21,6 @@ impl NoComments {
     const FIX: &'static str = "delete it and say the same in the names of the code";
 }
 
-#[derive::hooked]
 impl Hooks for NoComments {
     fn file(&mut self, _: File<'_>) -> Descent {
         Descent::Over
@@ -30,7 +29,6 @@ impl Hooks for NoComments {
 
 impl<'file> Lint<'file> for NoComments {
     const HEADLINE: &'static str = "comments are not allowed in this repository";
-    const READS: Reads = Reads::Every;
 
     type Fact = Findings;
 

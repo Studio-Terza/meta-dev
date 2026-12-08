@@ -1,6 +1,7 @@
 mod bare_outcomes;
 mod call_cycles;
 mod derived_tables;
+mod derives_only;
 mod disjointed_pipelines;
 mod expression_flow;
 mod hand_display;
@@ -34,6 +35,7 @@ mod vec_out_params;
 pub(crate) use bare_outcomes::{BareOutcomes, OutcomeFacts};
 pub(crate) use call_cycles::{CallCycles, CallFacts};
 pub(crate) use derived_tables::DerivedTables;
+pub(crate) use derives_only::DerivesOnly;
 pub use disjointed_pipelines::Families;
 pub(crate) use disjointed_pipelines::Family;
 pub(crate) use disjointed_pipelines::{DisjointedPipelines, PipelineFacts};

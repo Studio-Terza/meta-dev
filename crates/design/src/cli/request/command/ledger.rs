@@ -12,7 +12,7 @@ use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
 use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
-use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, steps};
+use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, State};
 use newtype::Wrapping;
 use store_ports::Written;
 
@@ -68,7 +68,64 @@ pub enum Queried {
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Surveyed, by = Spending::surveying)]
+pub struct Surveying {
+    #[asks]
+    local: Read,
+    #[asks]
+    projects: List,
+    workspace: List,
+    home: Place,
+    day: Option<Day>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Recording, by = Spending::pulling)]
+pub struct Pulling {
+    #[asks]
+    listed: Option<PullList>,
+    #[asks]
+    runs: Option<RecentRuns>,
+    day: Option<Day>,
+    specs: Option<Place>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Recorded, by = Spending::recording)]
+pub struct Recording {
+    #[asks]
+    commits: Vec<Commit>,
+    day: Option<Day>,
+    specs: Option<Place>,
+    ran: Vec<Workflowed>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Queried, by = Spending::querying)]
+pub struct Querying {
+    #[asks]
+    calls: Fetch<DayCalls>,
+    #[asks]
+    tools: Fetch<DayTools>,
+    #[asks]
+    branchings: Fetch<Branchings>,
+    #[asks]
+    pulls: Fetch<Pulls>,
+    #[asks]
+    details: Fetch<PullDetails>,
+    specs: Option<Place>,
+    ran: Vec<Workflowed>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Uttered, Failure>>, by = Spending::valuing)]
+pub struct Valuing {
+    #[asks]
+    files: Vec<Read>,
+    spent: Spent,
+}
+
 impl Spending {
     pub fn begun(ground: &Ground, day: Option<Day>) -> Surveying {
         Surveying {
@@ -80,14 +137,8 @@ impl Spending {
         }
     }
 
-    #[asks(local: Read, projects: List)]
-    pub fn surveying(
-        workspace: List,
-        home: &Place,
-        day: Option<Day>,
-        local: Result<Text, Refusal>,
-        listed: Result<Vec<File>, Refusal>,
-    ) -> Surveyed {
+    pub fn surveying(state: Surveying, local: Result<Text, Refusal>, listed: Result<Vec<File>, Refusal>) -> Surveyed {
+        let Surveying { workspace, home, day, .. } = state;
         let List(own) = workspace;
         let configured = Local::heard(local);
         let origin = configured.origin(|given| home.joined(given));
@@ -123,13 +174,12 @@ impl Spending {
         }
     }
 
-    #[asks(listed: Option<PullList>, runs: Option<RecentRuns>)]
     pub fn pulling(
-        day: Option<Day>,
-        specs: Option<Place>,
+        state: Pulling,
         listed: Option<Result<Vec<Listed>, Unanswered<JsonFailure>>>,
         runs: Option<Result<Vec<Workflowed>, Unanswered<JsonFailure>>>,
     ) -> Recording {
+        let Pulling { day, specs, .. } = state;
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let rows = pulls.iter().map(Spending::row).collect();
@@ -139,13 +189,8 @@ impl Spending {
         Recording { commits: worked, day, specs, ran }
     }
 
-    #[asks(commits: Vec<Commit>)]
-    pub fn recording(
-        day: Option<Day>,
-        specs: Option<Place>,
-        ran: Vec<Workflowed>,
-        committed: Vec<Result<Written, Refusal>>,
-    ) -> Recorded {
+    pub fn recording(state: Recording, committed: Vec<Result<Written, Refusal>>) -> Recorded {
+        let Recording { day, specs, ran, .. } = state;
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
                 calls: Fetch(DayCalls::from(day.clone())),
@@ -160,22 +205,15 @@ impl Spending {
         }
     }
 
-    #[asks(
-        calls: Fetch<DayCalls>,
-        tools: Fetch<DayTools>,
-        branchings: Fetch<Branchings>,
-        pulls: Fetch<Pulls>,
-        details: Fetch<PullDetails>
-    )]
     pub fn querying(
-        specs: Option<Place>,
-        ran: Vec<Workflowed>,
+        state: Querying,
         calls: Result<Vec<CallSpent>, Refusal>,
         tools: Result<Vec<ToolSpent>, Refusal>,
         branchings: Result<Vec<Branching>, Refusal>,
         pulls: Result<Vec<PullRow>, Refusal>,
         details: Result<Vec<PullDetail>, Refusal>,
     ) -> Queried {
+        let Querying { specs, ran, .. } = state;
         let fetched = calls.and_then(|called| {
             let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
             Ok(Spent { calls: called, tools: tools?, worktrees, runs: ran })
@@ -191,9 +229,8 @@ impl Spending {
         }
     }
 
-    #[asks(files: Vec<Read>)]
-    pub fn valuing(spent: Spent, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
-        let Spent { calls, tools, worktrees, runs } = spent;
+    pub fn valuing(state: Valuing, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
+        let Spent { calls, tools, worktrees, runs } = state.spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
         Ended(Ok(Uttered::new(shown, ledger.ended())))

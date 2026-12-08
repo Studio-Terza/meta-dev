@@ -165,49 +165,45 @@ impl Fixtures {
         Removal { pull: lane.number(), checkout: path, branch }
     }
 
-    fn applied(&self, mut observed: Observed, plan: &Plan) -> Observed {
-        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
-        let mut fresh = ids.skip(observed.runs.len());
-        for Dispatch { pull, branch } in &plan.dispatches {
-            let next = fresh.next();
-            let tip = observed.pulls.iter().find(|open| open.number == *pull).map(|open| open.head);
-            let started = next.zip(tip).map(|(id, head)| Run {
-                id,
-                branch: branch.clone(),
-                head,
-                workflow: Workflow::Mutants,
-                attempt: Attempt::new(NonZeroU32::MIN),
-                status: Status::Active,
-            });
-            observed.runs.extend(started);
-        }
-        for cancelled in &plan.cancels {
-            let found = observed.runs.iter_mut().filter(|run| run.id == *cancelled);
-            found.for_each(|run| run.status = Status::Cancelled);
-        }
-        for updated in &plan.updates {
-            let head = Lane::of(*updated).map(|lane| *self.updated.at(lane));
-            let found = observed.pulls.iter_mut().filter(|open| open.number == *updated);
-            found.zip(head).for_each(|(open, moved)| {
-                *open = Pull { head: moved, merge: Mergeable::Clean, ..open.clone() };
-            });
-        }
-        for Merge { pull: landed, head } in &plan.merges {
-            let merged = observed.pulls.iter().filter(|open| open.number == *landed);
-            let lands: Vec<Landed> =
-                merged.map(|open| Landed { number: open.number, branch: open.branch.clone(), head: *head }).collect();
-            observed.landed.extend(lands);
-            observed.pulls.retain(|open| open.number != *landed);
-            observed.main = Lane::of(*landed).map(|lane| *self.merged.at(lane)).or(observed.main);
-        }
-        observed.escalated.extend(plan.escalations.iter().map(|raised| raised.pull));
-        observed.installed = plan.install.or(observed.installed);
-        for Removal { checkout, .. } in &plan.removals {
-            observed.checkouts.retain(|kept| kept.path != *checkout);
-        }
+    fn applied(&self, observed: Observed, plan: &Plan) -> Observed {
+        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work } = observed;
+        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new).skip(runs.len());
+        let started = plan.dispatches.iter().zip(ids).filter_map(|(Dispatch { pull, branch }, id)| {
+            let head = pulls.iter().find(|open| open.number == *pull).map(|open| open.head)?;
+            let attempt = Attempt::new(NonZeroU32::MIN);
+            Some(Run { id, branch: branch.clone(), head, workflow: Workflow::Mutants, attempt, status: Status::Active })
+        });
+        let cancelled =
+            |run: Run| if plan.cancels.contains(&run.id) { Run { status: Status::Cancelled, ..run } } else { run };
+        let ran: Vec<Run> = runs.into_iter().chain(started).map(cancelled).collect();
+        let moved = |open: Pull| {
+            let updated =
+                plan.updates.iter().filter(|updated| **updated == open.number).find_map(|updated| Lane::of(*updated));
+            match updated.map(|lane| *self.updated.at(lane)) {
+                Some(head) => Pull { head, merge: Mergeable::Clean, ..open },
+                None => open,
+            }
+        };
+        let current: Vec<Pull> = pulls.into_iter().map(moved).collect();
+        let lands = plan.merges.iter().flat_map(|Merge { pull: merged, head }| {
+            let landing = current.iter().filter(move |open| open.number == *merged);
+            landing.map(move |open| Landed { number: open.number, branch: open.branch.clone(), head: *head })
+        });
+        let merged = |open: &Pull| plan.merges.iter().any(|merge| merge.pull == open.number);
+        let tips = plan.merges.iter().filter_map(|merge| Lane::of(merge.pull));
+        let removed = |kept: &Checkout| plan.removals.iter().any(|removal| removal.checkout == kept.path);
         let resumed = Session { running: vec![Pid::new(NonZeroU32::MAX)], quiet: Elapsed::from(Duration::ZERO) };
-        observed.work = plan.restart.as_ref().map(|_restarted| resumed).or(observed.work);
-        observed
+        Observed {
+            landed: landed.into_iter().chain(lands).collect(),
+            pulls: current.iter().filter(|open| !merged(open)).cloned().collect(),
+            runs: ran,
+            escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
+            held,
+            main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
+            installed: plan.install.or(installed),
+            checkouts: checkouts.into_iter().filter(|kept| !removed(kept)).collect(),
+            work: plan.restart.as_ref().map(|_restarted| resumed).or(work),
+        }
     }
 
     fn reconciled(&self, merge: Mergeable, ran: &[Ran]) -> Plan {

@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 use console_ports::Shown;
-pub use derive::tree;
+pub use derive::Embedded;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
@@ -37,6 +37,10 @@ pub struct Passed;
 pub struct Tree {
     base: Location,
     files: BTreeMap<Location, Text>,
+}
+
+pub trait Embedded {
+    fn tree() -> Tree;
 }
 
 #[derive(Debug)]

@@ -1,5 +1,5 @@
 # The string-twiddling ban (owner 2026-10-30): a coarse speed bump for common ad hoc text and byte
-# parsing. Parse text once, at a boundary registered in self/parse-boundaries.toml, into types.
+# parsing. Parse text once, through a derived grammar, into types.
 # Formatting (join, concat, as_bytes, format!) is not banned. This file is the one copy of the list.
 disallowed-methods = [
   "str::split",

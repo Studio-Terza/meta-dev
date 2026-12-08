@@ -11,7 +11,7 @@ use grammar::Grammar;
 use grammar::memory::{Citations, Memory};
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, Write, Written, steps};
+use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write, Written};
 use newtype::{Display, Newtype, Wrapping};
 use transcript_ports::{Body, Uuid};
 
@@ -110,16 +110,59 @@ impl Remember {
     }
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Remembering, by = Remember::gathering)]
+pub struct Gathering {
+    #[asks]
+    owners: Fetch<OwnerHistory>,
+    #[asks]
+    planted: Read,
+    #[asks]
+    listed: List,
+    #[asks]
+    made: Make,
+    spots: Spots,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Remembering, by = Remember::reading)]
+pub struct Reading {
+    #[asks]
+    reads: Vec<Read>,
+    names: Vec<FileName>,
+    tree: Tree,
+    history: Vec<Said>,
+    spots: Spots,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Remembering, by = Held::filing)]
+pub struct Filing {
+    #[asks]
+    attaching: Prompt,
+    unfiled: Vec<Said>,
+    held: Held,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Uttered, Failure>>, by = Held::writing)]
+pub struct Writing {
+    #[asks]
+    index: Write,
+    #[asks]
+    grown: Option<Write>,
+    shown: Shown,
+}
+
 impl Remember {
-    #[asks(owners: Fetch<OwnerHistory>, planted: Read, listed: List, made: Make)]
     pub fn gathering(
-        spots: Spots,
+        state: Gathering,
         owners: Result<Vec<Said>, Refusal>,
         planted: Result<Text, Refusal>,
         listed: Result<Vec<File>, Refusal>,
         made: Result<Written, Refusal>,
     ) -> Remembering {
+        let spots = state.spots;
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
@@ -139,14 +182,8 @@ impl Remember {
         }
     }
 
-    #[asks(reads: Vec<Read>)]
-    pub fn reading(
-        names: Vec<FileName>,
-        tree: Tree,
-        history: Vec<Said>,
-        spots: Spots,
-        reads: Vec<Result<Text, Refusal>>,
-    ) -> Remembering {
+    pub fn reading(state: Reading, reads: Vec<Result<Text, Refusal>>) -> Remembering {
+        let Reading { names, tree, history, spots, .. } = state;
         let texts: Result<Vec<Text>, Refusal> = reads.into_iter().collect();
         match texts {
             Ok(read) => {
@@ -213,21 +250,20 @@ impl Held {
     }
 }
 
-#[steps]
 impl Held {
-    #[asks(attaching: Prompt)]
-    pub fn filing(unfiled: &[Said], held: Held, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
+    pub fn filing(state: Filing, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
+        let Filing { unfiled, held, .. } = state;
         let reply = attached.ignoring(Ignored::Unreplied);
-        let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, unfiled));
+        let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, &unfiled));
         held.written(grown.as_ref())
     }
 
-    #[asks(index: Write, grown: Option<Write>)]
     pub fn writing(
-        shown: Shown,
+        state: Writing,
         index: Result<Written, Refusal>,
         grown: Option<Result<Written, Refusal>>,
     ) -> Ended<Result<Uttered, Failure>> {
+        let shown = state.shown;
         let written = index.and_then(|_index| grown.transpose()).map_err(Failure::Refused);
         Ended(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))
     }

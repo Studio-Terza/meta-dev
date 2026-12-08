@@ -1,7 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::parse::{Parse, ParseStream};
-use syn::{Ident, Token, Type};
+use syn::{Error, Field, Ident, Type};
 
 #[derive(Debug)]
 pub struct Bound {
@@ -10,19 +9,25 @@ pub struct Bound {
 }
 
 impl Bound {
+    const UNNAMED: &'static str = "a statement binds its parameters from named fields, in order";
+
+    pub fn of(field: &Field) -> syn::Result<Bound> {
+        let name = field.ident.clone().ok_or_else(|| Error::new_spanned(field, Bound::UNNAMED))?;
+        let column = match &field.ty {
+            Type::Reference(lent) => lent.elem.as_ref().clone(),
+            owned => owned.clone(),
+        };
+        Ok(Bound { name, column })
+    }
+
+    pub fn name(&self) -> &Ident {
+        &self.name
+    }
+
     pub fn encoded(&self) -> TokenStream {
         let Bound { name, column } = self;
         let encode = quote!(::store_ports::IntoArgument::into_argument);
         let raw = quote!(::store_ports::Column);
-        quote!(#encode(<#column as #raw>::raw(&#name)))
-    }
-}
-
-impl Parse for Bound {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Bound> {
-        let name = input.parse()?;
-        input.parse::<Token![:]>()?;
-        let column = input.parse()?;
-        Ok(Bound { name, column })
+        quote!(#encode(<#column as #raw>::raw(#name)))
     }
 }

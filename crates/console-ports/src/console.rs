@@ -1,22 +1,17 @@
 use std::io::{self, Write};
 
-use port_core::{Pass, port};
+use port_core::{Pass, Serve};
 
-use crate::Process;
-
-#[port]
-pub trait Console {
-    fn said(&self, line: &str) -> io::Result<Said>;
-}
+use crate::{Process, Shown};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Said(String);
 
-impl ConsoleFiller for Process {
-    fn said(&self, _pass: Pass<'_, console_ops::Said>, line: &str) -> io::Result<Said> {
+impl Serve<Shown> for Process {
+    fn served(&self, _pass: Pass<'_, Shown>, line: Shown) -> io::Result<Said> {
         let mut standard = io::stdout().lock();
-        writeln!(standard, "{line}").and_then(|()| standard.flush())?;
-        Ok(Said(line.to_owned()))
+        writeln!(standard, "{}", line.read()).and_then(|()| standard.flush())?;
+        Ok(Said(line.read().to_owned()))
     }
 }
 

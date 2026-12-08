@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Output, Ran, Shell, Started, SystemShell, shell_ops};
+use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_ports::Grammar;
 use port_core::{Calls, Run};
@@ -58,9 +58,9 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let shown = {
         let shell = run.port(SystemShell);
         let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
-        let fanned: Vec<Result<Ran, DispatchFailure>> = shell.fanned(&calls);
-        let first = calls.first().ok_or("no calls")?;
-        let alone = shell.ran(first)?;
+        let first = calls.first().cloned().ok_or("no calls")?;
+        let fanned: Vec<Result<Ran, DispatchFailure>> = shell.ask(Fan::new(calls));
+        let alone = shell.ask(first)?;
         let ran: Vec<String> = fanned
             .into_iter()
             .zip(&cases.call)
@@ -71,7 +71,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         format!("{}alone {alone:?}\n", ran.concat())
     };
     let snapshot = run.finish();
-    let counted = [snapshot.calls::<shell_ops::Fanned>(), snapshot.calls::<shell_ops::Ran>()];
+    let counted = [snapshot.calls::<Fan>(), snapshot.calls::<Call>()];
     assert_eq!(counted, [Calls::new(1); 2]);
     test_failure::golden!("tests/ran.txt").checked(shown)
 }
@@ -84,11 +84,11 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
     let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
-    let started = shell.ran(&sleeping)?;
+    let started = shell.ask(sleeping)?;
     let printed = started.succeeded().ok_or("a detached call answers that it started")?;
     let pid = Started::parsed(printed.read())?.pid().to_string();
     let checked =
-        |program: &str, said: &[&str]| shell.ran(&Call::new(program, words(said), here.clone(), Timeout::new(3)));
+        |program: &str, said: &[&str]| shell.ask(Call::new(program, words(said), here.clone(), Timeout::new(3)));
     let alive = checked("kill", &["-0", &pid])?;
     let stopped = checked("kill", &[&pid])?;
     Passed::equal(&[alive, stopped].map(|ran| ran.succeeded().is_some()), &[true; 2])

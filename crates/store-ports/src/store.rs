@@ -1,15 +1,24 @@
-use port_core::{Held, port};
+use port_core::{Ask, Op, OpName};
 
 use crate::store_lock::StoreLock;
 use crate::{Batch, Busy, Query, StoreFailure};
 
-#[port]
-pub trait Store {
-    #[op(Q)]
-    fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure>;
+#[derive(Ask, Debug)]
+#[ask(Answer = Result<Q::Rows, StoreFailure>)]
+pub struct Read<Q: Query>(pub Q);
 
-    #[op(Q)]
-    fn write<Q: Batch>(&self, batch: Q) -> Result<Q::Done, Q::Failure>;
+#[derive(Ask, Debug)]
+#[ask(Answer = Result<B::Done, B::Failure>)]
+pub struct Write<B: Batch>(pub B);
 
-    fn lock(&self) -> Result<Held<'_, StoreLock>, Busy>;
+#[derive(Op, Ask, Clone, Copy, Debug)]
+#[ask(Answer = Result<StoreLock, Busy>)]
+pub struct Lock;
+
+impl<Q: Query> Op for Read<Q> {
+    const NAME: OpName = Q::NAME;
+}
+
+impl<B: Batch> Op for Write<B> {
+    const NAME: OpName = B::NAME;
 }

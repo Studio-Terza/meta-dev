@@ -1,9 +1,9 @@
 use file_ports::Location;
 
-use crate::{Schema, StoreFiller};
+use crate::Schema;
 
 pub trait Opens {
-    type Store: StoreFiller;
+    type Store;
 
     fn file<S: Schema>(&self, path: Location) -> Self::Store;
 

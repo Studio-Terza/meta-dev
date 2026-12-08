@@ -5,7 +5,7 @@ use file_ports::Location;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Impl, Macro, Name, Token};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -46,7 +46,6 @@ impl HandDisplay {
     }
 }
 
-#[derive::hooked]
 impl Hooks for HandDisplay {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
@@ -74,7 +73,6 @@ impl Hooks for HandDisplay {
 
 impl<'file> Lint<'file> for HandDisplay {
     const HEADLINE: &'static str = "no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back";
-    const READS: Reads = Reads::Every;
 
     type Fact = DisplayFacts;
 

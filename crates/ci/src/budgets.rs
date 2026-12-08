@@ -7,7 +7,7 @@ use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, steps};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, State, Tape};
 use pipeline::{Measure, Verdict};
 
 use crate::cone::{Crate, Metadata};
@@ -36,7 +36,14 @@ pub(crate) enum Measured {
     Test,
 }
 
-#[steps]
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Answer, Failure>>, by = Budgets::reading)]
+struct Reading {
+    #[asks]
+    reads: Vec<Read>,
+    budgets: Budgets,
+}
+
 impl Budgets {
     const OPENING: &'static str = "const UNIT_DATA = [";
     const CLOSING: &'static str = "];";
@@ -104,8 +111,8 @@ impl Budgets {
         Ok(shown.fold(Answer::new(code), Answer::showing))
     }
 
-    #[asks(reads: Vec<Read>)]
-    fn reading(budgets: &Budgets, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {
+    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {
+        let Reading { budgets, .. } = state;
         Ended(File::texts(budgets.inputs(), read).and_then(Budgets::judged))
     }
 }

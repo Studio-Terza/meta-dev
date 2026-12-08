@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint, Reads};
+use crate::lint::{Fact, Lint};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
@@ -109,7 +109,6 @@ impl NoTestOnlyApi<'_> {
     }
 }
 
-#[derive::hooked]
 impl Hooks for NoTestOnlyApi<'_> {
     fn item(&mut self, item: Item<'_>) -> Descent {
         item.head().map_or_default(|head| self.hidden(head, None));
@@ -151,7 +150,6 @@ impl Hooks for NoTestOnlyApi<'_> {
 
 impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     const HEADLINE: &'static str = "shipped code has no test-only API";
-    const READS: Reads = Reads::Every;
 
     type Fact = TestOnlyFacts;
 
