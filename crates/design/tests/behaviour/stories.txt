@@ -593,8 +593,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -620,7 +620,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -637,8 +637,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -668,8 +668,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -699,8 +699,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -731,8 +731,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -763,8 +763,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -794,8 +794,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -826,8 +826,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -866,8 +866,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("t2"), Text("s"), Text("2026-01-01T00:00:02Z"), Text("notification")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(876)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -895,8 +895,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 876
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -932,8 +932,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -971,7 +971,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1004,7 +1004,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1056,7 +1056,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1089,7 +1089,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1116,7 +1116,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1143,7 +1143,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1176,7 +1176,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1196,7 +1196,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1216,7 +1216,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1236,7 +1236,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1265,8 +1265,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1287,7 +1287,7 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## short owner replies carry the lead question they answered
+## short owner replies carry the lead question they answered, read from their own session while another session speaks between
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  a2 2026-01-01 yes (answering: Shall I merge #12 now?)\n  a4 2026-01-01 Next, port the hook\n  a6 2026-01-01 sure (answering: Ship it?)\n  a8 2026-01-01 no (answering: Anything else)\n  a10 2026-01-01 merge it\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
@@ -1311,7 +1311,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a10"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(1979)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1342,8 +1342,8 @@ read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1366,8 +1366,8 @@ read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1394,8 +1394,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("f6484f7e-0000-4000-8000-000000000000"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(664)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1486,8 +1486,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 664
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1566,8 +1566,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1606,8 +1606,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1634,8 +1634,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1662,8 +1662,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1696,8 +1696,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1730,8 +1730,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -3262,8 +3262,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -3858,8 +3858,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -4182,7 +4182,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 1
 bearing = 1
@@ -4197,7 +4197,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4261,7 +4261,7 @@ filed urls.md: 5cac85ba
 kept vague.md: cites no owner message
 filed links.md: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4298,7 +4298,7 @@ file work/.meta/rulings.json:
 $ memory < 
 kept urls.md: not filed: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4323,7 +4323,7 @@ Memory files:
 
 $ memory < 
 Err("no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree\n"
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4332,7 +4332,7 @@ make work/.meta/agents
 $ tree < 
 planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4349,7 +4349,7 @@ file work/.meta/rulings.json:
 {"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
 $ tree < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4365,7 +4365,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 $ recall < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4381,7 +4381,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 0
 bearing = 0
@@ -4396,7 +4396,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4423,7 +4423,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 0
 bearing = 0
@@ -4438,7 +4438,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4465,7 +4465,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 0
 bearing = 0
@@ -4480,7 +4480,7 @@ unsucceeded = 1
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4507,7 +4507,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 0
 bearing = 0
@@ -4522,7 +4522,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4549,7 +4549,7 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 1
 bearing = 0
@@ -4564,7 +4564,7 @@ unsucceeded = 0
 unlisted = 1
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4610,7 +4610,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

@@ -719,7 +719,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -737,7 +737,7 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"stop_hook_acti
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -759,7 +759,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -784,7 +784,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -809,7 +809,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -834,7 +834,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -860,7 +860,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -885,7 +885,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -911,7 +911,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -947,7 +947,7 @@ heard = [
 {"type":"user","uuid":"t2","parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:02Z","origin":{"kind":"task-notification"},"message":{"content":"<task-notification>\n<task-id>a26ca09f4c3ef4cfd</task-id>\n<status>killed</status>\n</task-notification>"}}
 ''' }] },
   { All = [{ Committed = 5 }] },
-  { All = [{ Rows = [['noskip'], ['a26ca09f4c3ef4cfd']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [['noskip'], ['a26ca09f4c3ef4cfd']] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -973,7 +973,7 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = [
   { All = [{ Rows = [['s', 876]] }, { Listed = ['/h/.claude/projects/-h-work/s', '/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = [{ Rows = [['noskip'], ['a26ca09f4c3ef4cfd']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [['noskip'], ['a26ca09f4c3ef4cfd']] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1007,7 +1007,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1051,7 +1051,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1076,7 +1076,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.'], ['o2', '2026-01-02T00:00:00Z', 'owner', 'Wait for mutants.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.'], ['s', 'o2', '2026-01-02T00:00:00Z', 'owner','Wait for mutants.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1102,7 +1102,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1127,7 +1127,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1145,7 +1145,7 @@ input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the b
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1163,7 +1163,7 @@ input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the b
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1188,7 +1188,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
+  { All = ['Written', { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
 ]
 
@@ -1198,7 +1198,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
+  { All = ['Written', { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }] },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
 ]
 
@@ -1212,7 +1212,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
+  { All = ['Written', { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
 ]
 
@@ -1222,7 +1222,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 heard = [
   { All = [{ Rows = [['s', 387]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = ['Written', { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }] },
+  { All = ['Written', { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }] },
   { Failed = '{"subtype":"error_during_execution","is_error":true,"result":"refused"}' },
 ]
 
@@ -1244,7 +1244,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1257,7 +1257,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story]]
-name = 'short owner replies carry the lead question they answered'
+name = 'short owner replies carry the lead question they answered, read from their own session while another session speaks between'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -1277,9 +1277,9 @@ heard = [
 {"message":{"content":"yes, merge it and then port the hook","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"a10"}
 ''' }] },
   { All = [{ Committed = 11 }] },
-  { All = [{ Rows = [] }, { Rows = [['a1', '2026-01-01T00:00:00Z', 'lead', '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'a1', '2026-01-01T00:00:00Z', 'lead', '''
 I checked CI
-Shall I merge #12 now? Nothing else is waiting on this answer.'''], ['a2', '2026-01-01T00:00:00Z', 'owner', 'yes'], ['a3', '2026-01-01T00:00:00Z', 'lead', 'Merged.'], ['a4', '2026-01-01T00:00:00Z', 'owner', 'Next, port the hook and keep every quote it reads exactly as it is today.'], ['a5', '2026-01-01T00:00:00Z', 'lead', 'Done. Ship it?'], ['a6', '2026-01-01T00:00:00Z', 'owner', 'sure'], ['a7', '2026-01-01T00:00:00Z', 'lead', 'Anything else'], ['a8', '2026-01-01T00:00:00Z', 'owner', 'no'], ['a9', '2026-01-01T00:00:00Z', 'lead', 'What next?'], ['a10', '2026-01-01T00:00:00Z', 'owner', 'yes, merge it and then port the hook']] }, { Read = '''
+Shall I merge #12 now? Nothing else is waiting on this answer.'''], ['t', 'a1x', '2026-01-01T00:00:00Z', 'lead', 'Shall I delete the cache?'], ['s', 'a2', '2026-01-01T00:00:00Z', 'owner', 'yes'], ['s', 'a3', '2026-01-01T00:00:00Z', 'lead', 'Merged.'], ['s', 'a4', '2026-01-01T00:00:00Z', 'owner', 'Next, port the hook and keep every quote it reads exactly as it is today.'], ['s', 'a5', '2026-01-01T00:00:00Z', 'lead', 'Done. Ship it?'], ['s', 'a6', '2026-01-01T00:00:00Z', 'owner', 'sure'], ['s', 'a7', '2026-01-01T00:00:00Z', 'lead', 'Anything else'], ['s', 'a8', '2026-01-01T00:00:00Z', 'owner', 'no'], ['s', 'a9', '2026-01-01T00:00:00Z', 'lead', 'What next?'], ['s', 'a10', '2026-01-01T00:00:00Z', 'owner', 'yes, merge it and then port the hook']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1303,7 +1303,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 2 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1355,7 +1355,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 2 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1410,9 +1410,9 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 4 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['4c371128-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner', '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', '4c371128-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner','''
 what clears the queue?
-Some things need a ruling.'''], ['f6484f7e-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner', 'Defer the merge queue.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+Some things need a ruling.'''], ['s', 'f6484f7e-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner','Defer the merge queue.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1518,9 +1518,9 @@ input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s
 heard = [
   { All = [{ Rows = [['s', 664]] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
   { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['4c371128-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner', '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', '4c371128-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner','''
 what clears the queue?
-Some things need a ruling.'''], ['f6484f7e-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner', 'Defer the merge queue.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+Some things need a ruling.'''], ['s', 'f6484f7e-0000-4000-8000-000000000000', '2026-01-01T00:00:00Z', 'owner','Defer the merge queue.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1709,7 +1709,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1738,7 +1738,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -1766,7 +1766,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -4782,7 +4782,7 @@ heard = [
 {"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
 ''' }] },
   { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Rows = [['o1', '2026-01-01T00:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-01-01T00:00:00Z', 'lead', 'Understood.']] }, { Read = '''
+  { All = [{ Rows = [] }, { Rows = [['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
 queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
@@ -5377,7 +5377,7 @@ heard = [
 {"type":"assistant","uuid":"a5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:00:40Z","isSidechain":true,"message":{"model":"claude","content":[{"type":"text","text":"A subagent's words, never the stop's message."}]}}
 {"type":"user","uuid":"f5","parentUuid":"a5","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"}}
 {"type":"user","uuid":"u1","parentUuid":"f5","sessionId":"s1","timestamp":"2026-11-29T00:02:00Z","origin":{"kind":"human"},"message":{"role":"user","content":"A plain owner message."}}
-''' }, { Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['o5', '2026-11-28T08:27:00Z', 'owner', 'Said at the cutoff, so filed at the stop, not planted.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.'], ['o4', '2026-11-29T00:01:00Z', 'owner', 'Said at the stop, so not before it.'], ['o3', '2026-11-30T10:00:00Z', 'owner', 'Later words.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o5', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so filed at the stop, not planted.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.'], ['s', 'o4', '2026-11-29T00:01:00Z', 'owner','Said at the stop, so not before it.'], ['s', 'o3', '2026-11-30T10:00:00Z', 'owner','Later words.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
   'Written',
   { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' },
@@ -5392,7 +5392,7 @@ name = 'memory files the owner messages a feedback memory cites by short uuid or
 [[story.step]]
 words = ['memory']
 heard = [
-  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['5cac85ba-0000-4000-8000-0000000000a1', '2026-11-28T08:01:00Z', 'lead', 'Shall I link the docs?'], ['5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner', 'never hyperlink, always write the raw url'], ['o3', '2026-11-30T08:03:00Z', 'owner', 'yes'], ['o4', '2026-12-01T08:04:00Z', 'owner', 'Wait for mutants on the merge head.']] }, { Read = '{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/MEMORY.md', '/h/.claude/projects/-h-work/memory/ci.md', '/h/.claude/projects/-h-work/memory/urls.md', '/h/.claude/projects/-h-work/memory/kit.md', '/h/.claude/projects/-h-work/memory/vague.md', '/h/.claude/projects/-h-work/memory/notes.txt', '/h/.claude/projects/-h-work/memory/loose.md', '/h/.claude/projects/-h-work/memory/links.md'] }, 'Written'] },
+  { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', '5cac85ba-0000-4000-8000-0000000000a1', '2026-11-28T08:01:00Z', 'lead','Shall I link the docs?'], ['s', '5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner','never hyperlink, always write the raw url'], ['s', 'o3', '2026-11-30T08:03:00Z', 'owner','yes'], ['s', 'o4', '2026-12-01T08:04:00Z', 'owner','Wait for mutants on the merge head.']] }, { Read = '{"through":"2026-12-01T08:04:00Z","nodes":[{"id":1,"level":"high","under":null,"label":"meta-dev merges","quotes":["o4"]},{"id":2,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":3,"level":"feature","under":1,"label":"merge gate","quotes":["o3"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/MEMORY.md', '/h/.claude/projects/-h-work/memory/ci.md', '/h/.claude/projects/-h-work/memory/urls.md', '/h/.claude/projects/-h-work/memory/kit.md', '/h/.claude/projects/-h-work/memory/vague.md', '/h/.claude/projects/-h-work/memory/notes.txt', '/h/.claude/projects/-h-work/memory/loose.md', '/h/.claude/projects/-h-work/memory/links.md'] }, 'Written'] },
   { All = [
     { Read = "---\nname: ci\ndescription: CI gates merges\nmetadata:\n  type: feedback\n---\nOwner (deadbeef): \"Merge only when CI is green.\" and \"yes\"\n" },
     { Read = "---\nname: urls\ndescription: Raw URLs\nmetadata:\n  type: feedback\n---\nOwner 5cac85ba: write links out in full.\n" },
@@ -5408,7 +5408,7 @@ heard = [
 [[story.step]]
 words = ['memory']
 heard = [
-  { All = [{ Rows = [['5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner', 'never hyperlink, always write the raw url']] }, { Read = '{"through":"2026-11-29T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/urls.md'] }, 'Written'] },
+  { All = [{ Rows = [['s', '5cac85ba-0000-4000-8000-000000000001', '2026-11-29T08:02:00Z', 'owner','never hyperlink, always write the raw url']] }, { Read = '{"through":"2026-11-29T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }, { Listed = ['/h/.claude/projects/-h-work/memory/urls.md'] }, 'Written'] },
   { All = [{ Read = "---\nname: urls\ndescription: Raw URLs\nmetadata:\n  type: feedback\n---\nOwner 5cac85ba: write links out in full.\n" }] },
   { Succeeded = '{"subtype":"success","result":"no rulings"}' },
   { All = ['Written'] },
@@ -5426,7 +5426,7 @@ name = 'tree plants the ruling tree from every owner message into the workspace,
 [[story.step]]
 words = ['tree']
 heard = [
-  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.'], ['p1', '2026-11-28T08:01:00Z', 'lead', 'Shall I merge now?'], ['o2', '2026-11-28T08:02:00Z', 'owner', 'yes']] }, 'Written'] },
+  { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-11-28T08:01:00Z', 'lead','Shall I merge now?'], ['s', 'o2', '2026-11-28T08:02:00Z', 'owner','yes']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1, 2]}]"}' },
   'Written',
 ]
@@ -5434,7 +5434,7 @@ heard = [
 [[story.step]]
 words = ['tree']
 heard = [
-  { All = [{ Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.']] }, 'Written'] },
+  { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"no tree"}' },
 ]
 
@@ -5444,7 +5444,7 @@ heard = [
   { All = [{ Read = '''
 {"type":"assistant","uuid":"a4","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T08:00:00Z', 'owner', 'Merge only when CI is green.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"no tree"}' },
 ]
 
@@ -5459,7 +5459,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
@@ -5474,7 +5474,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
@@ -5489,7 +5489,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
@@ -5504,7 +5504,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
@@ -5519,7 +5519,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['o1', '2026-11-28T09:00:00Z', 'owner', 'Merge only when CI is green.'], ['o2', '2026-11-28T10:00:00Z', 'owner', 'Wait for mutants.']] }, 'Written'] },
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
@@ -5553,7 +5553,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 1
 injected = 2
 bearing = 2
@@ -5565,7 +5565,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
 cases = 31
 injected = 153
 bearing = 61
