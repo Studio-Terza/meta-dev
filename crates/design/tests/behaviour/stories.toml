@@ -422,6 +422,33 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 25 } }, { Listed = ['/h/tmp/sessions/work/tasks/bwriting.output'] }, 'Missing'] },
+  { All = [{ Tailed = { born = 40, text = '''
+building
+''', touched = 1 } }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { Succeeded = '4242' },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  'Written',
   { All = [{ Succeeded = '''4141
 ''' }, { Tailed = { born = 90, text = '', touched = 25 } }, { Listed = ['/h/tmp/sessions/work/tasks/bsilent.output'] }, 'Missing'] },
   { All = [{ Tailed = { born = 40, text = '''

@@ -560,7 +560,7 @@ fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one
 }
 
 #[test]
-fn a_session_whose_task_still_writes_is_never_replaced_and_no_session_is_woken_with_nothing_to_decide()
+fn a_live_session_whose_task_still_writes_is_never_replaced_an_exited_one_is_finished_whatever_it_left_behind_and_none_is_woken_with_nothing_to_decide()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let pid = Pid::new(NonZeroU32::MIN);
@@ -577,12 +577,18 @@ fn a_session_whose_task_still_writes_is_never_replaced_and_no_session_is_woken_w
     Passed::equal(
         &[
             restart(&decided, vec![pid], Working::Live),
-            restart(&decided, Vec::new(), Working::Live),
             restart(&settled, vec![pid], Working::Idle),
             restart(&settled, Vec::new(), Working::Idle),
             restart(&decided, vec![pid], Working::Idle),
+            restart(&decided, Vec::new(), Working::Live),
         ],
-        &[None, None, None, None, Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] })],
+        &[
+            None,
+            None,
+            None,
+            Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] }),
+            Some(Restart::Resume(vec![woken])),
+        ],
     )
 }
 
