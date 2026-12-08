@@ -9,7 +9,7 @@ use newtype::Wrapping;
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place};
-pub use boundary::{Halt, Output, Stopped, Task, Tasks};
+pub use boundary::{Halt, Output, Stopped, Task, Tasks, Watch};
 
 #[derive(Debug)]
 pub struct Harness;
