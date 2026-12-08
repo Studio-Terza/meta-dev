@@ -142,7 +142,7 @@ impl SystemShell {
                 let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
                 Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
             }
-            Waited::Overdue => SystemShell::killed(&mut running.child),
+            Waited::Overdue => Ok(Ran::Overdue),
         }
     }
 
@@ -157,13 +157,6 @@ impl SystemShell {
             .transpose()
             .map_err(DispatchFailure::Collect)?;
         Ok(text.unwrap_or_default())
-    }
-
-    fn killed(child: &mut Child) -> Result<Ran, DispatchFailure> {
-        Running::slain(child)
-            .and_then(|_signalled| child.wait())
-            .map(|_reaped| Ran::Overdue)
-            .map_err(DispatchFailure::Kill)
     }
 }
 

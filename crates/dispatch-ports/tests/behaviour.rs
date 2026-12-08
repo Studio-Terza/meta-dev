@@ -92,3 +92,21 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let stopped = checked("kill", &[&pid])?;
     Passed::equal(&[alive, stopped].map(|ran| ran.succeeded().is_some()), &[true; 2])
 }
+
+#[test]
+fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<ExitCode, Failed> {
+    let run = Run::root();
+    let shell = run.port(SystemShell);
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
+    let making = words(&["-c", "printf %s \"$(mktemp -d)\""]);
+    let made = shell.ask(Call::new("sh", making, here.clone(), Timeout::new(3)))?;
+    let scratch = Location::from(made.succeeded().ok_or("a scratch directory to run in")?.read());
+    let going = words(&["-c", "sleep 0.2; printf 'went on' > went-on"]);
+    let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
+    let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
+    let looked = shell.ask(Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
+    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.to_string_lossy()]), here, Timeout::new(3)))?;
+    let found = [looked.succeeded(), swept.succeeded()].map(|printing| printing.is_some());
+    Passed::equal(&(overdue, found), &(Ran::Overdue, [false, true]))
+}
