@@ -17,6 +17,7 @@ pub(crate) struct Line(usize);
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Kind {
     File,
+    Crate,
     Module,
     Type,
     Trait,
@@ -32,6 +33,12 @@ pub(crate) struct Item {
     path: Vec<Named>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Grain {
+    Whole,
+    Rooted,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Anchor {
@@ -43,6 +50,8 @@ pub(crate) enum Anchor {
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Relation {
     Declares,
+    Exports,
+    Mentions,
     Calls,
     Implements,
     Holds,
@@ -99,9 +108,18 @@ impl Item {
         Item::of(kind, krate, &under.collect::<Vec<String>>())
     }
 
-    pub(crate) fn crate_root(&self) -> Item {
-        let root = self.path.first().map_or_default(|first| vec![first.inner().clone()]);
-        Item::of(Kind::Module, self.krate.inner(), &root)
+    pub(crate) fn crated(&self, grain: Grain) -> Item {
+        match grain {
+            Grain::Whole => Item::of(Kind::Crate, self.krate.inner(), &[]),
+            Grain::Rooted => {
+                let root = self.path.first().map_or_default(|first| vec![first.inner().clone()]);
+                Item::of(Kind::Module, self.krate.inner(), &root)
+            }
+        }
+    }
+
+    pub(crate) fn sibling<'held>(&self, other: &'held Item) -> Option<&'held Item> {
+        Some(other).filter(|item| item.krate == self.krate)
     }
 
     pub(crate) fn within(&self) -> Vec<String> {
@@ -114,7 +132,13 @@ impl Relation {
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
             Relation::Names(anchor) | Relation::Binds(anchor) => Some(anchor),
-            Relation::Declares | Relation::Calls | Relation::Implements | Relation::Holds | Relation::Situates => None,
+            Relation::Declares
+            | Relation::Exports
+            | Relation::Mentions
+            | Relation::Calls
+            | Relation::Implements
+            | Relation::Holds
+            | Relation::Situates => None,
         }
     }
 }
@@ -151,6 +175,11 @@ impl Read {
 
     pub(crate) fn spelled(self) -> &'static str {
         self.into()
+    }
+
+    pub(crate) fn situating(item: &Item) -> Option<Read> {
+        let every = [Read::Shipped, Read::Tests, Read::Elsewhere];
+        every.into_iter().find(|read| item.named(read.spelled()).is_some())
     }
 }
 
@@ -194,5 +223,10 @@ pub(crate) struct Filed<'held> {
 impl Filed<'_> {
     pub(crate) fn shown(&self) -> Arc<Location> {
         Arc::new(Location::from(self.file.inner().as_str()))
+    }
+
+    pub(crate) fn situation(&self) -> Read {
+        let mut stated = self.claims.stated(Relation::Situates);
+        stated.find_map(|claim| Read::situating(&claim.object)).unwrap_or(Read::Elsewhere)
     }
 }

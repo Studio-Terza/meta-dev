@@ -59,7 +59,7 @@ pub(crate) use port_claims::{ClaimFacts, PortClaims};
 pub(crate) use port_model::{ForeignFacts, PortModel};
 pub(crate) use process_starters::ProcessStarters;
 pub(crate) use public_api_tests::PublicApiTests;
-pub(crate) use public_surface::{PublicSurface, SurfaceFacts};
+pub(crate) use public_surface::PublicSurface;
 pub(crate) use real_adapters::{AdapterFacts, RealAdapters};
 pub(crate) use store_queries::{QueryFacts, StoreQueries};
 pub(crate) use target_optouts::TargetOptouts;

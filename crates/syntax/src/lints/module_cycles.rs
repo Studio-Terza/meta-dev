@@ -5,7 +5,7 @@ use std::sync::Arc;
 use file_ports::Location;
 use newtype::Wrapping;
 
-use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
@@ -127,9 +127,15 @@ impl Naming {
     fn of(claim: &Claim, spot: Spot) -> Option<Naming> {
         let subject = claim.subject.within();
         let from = match claim.relation {
-            Relation::Names(_anchor) => Some(subject),
+            Relation::Names(_anchor) => claim.subject.kinded(Kind::Module).map(|_module| subject),
             Relation::Binds(_anchor) => subject.split_last().map(|(_name, module)| module.to_vec()),
-            Relation::Declares | Relation::Calls | Relation::Implements | Relation::Holds | Relation::Situates => None,
+            Relation::Declares
+            | Relation::Exports
+            | Relation::Mentions
+            | Relation::Calls
+            | Relation::Implements
+            | Relation::Holds
+            | Relation::Situates => None,
         };
         let anchored = claim.relation.anchor();
         from.zip(anchored).map(|(module, anchor)| Naming { from: module, named: claim.object.within(), anchor, spot })
@@ -344,15 +350,15 @@ impl Crates {
             let spot = Spot { path: Arc::clone(&shown), line: *claim.line.inner() };
             match pass {
                 Pass::Declared => claim.object.kinded(Kind::Module).map_or_default(|module| {
-                    self.0.entry(module.crate_root()).or_default().declares(module.within());
+                    self.0.entry(module.crated(Grain::Rooted)).or_default().declares(module.within());
                 }),
                 Pass::Named => Naming::of(claim, spot).map_or_default(|naming| {
-                    self.0.entry(claim.subject.crate_root()).or_default().names(naming);
+                    self.0.entry(claim.subject.crated(Grain::Rooted)).or_default().names(naming);
                 }),
                 Pass::Bound => {
                     let alias = claim.subject.within();
                     Naming::of(claim, spot).map_or_default(|naming| {
-                        self.0.entry(claim.subject.crate_root()).or_default().binds(&alias, naming);
+                        self.0.entry(claim.subject.crated(Grain::Rooted)).or_default().binds(&alias, naming);
                     });
                 }
             }
