@@ -2953,14 +2953,8 @@ file work/.claude/settings.local.json:
       }
     ]
   },
-  "env": {
-    "A": "1"
-  },
-  "permissions": {
-    "deny": [
-      "Monitor"
-    ]
-  }
+  "env": {"A":"1"},
+  "permissions": {"deny":["Monitor"]}
 }
 
 unlock placed/queue.toml
