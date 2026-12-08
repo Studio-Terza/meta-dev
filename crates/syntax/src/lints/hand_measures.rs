@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -19,13 +21,14 @@ impl Hooks for HandMeasures {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let measured = item.implemented().and_then(|path| path.names().next_back());
         let hand = measured.filter(|last| *last == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
-        self.found.extend(hand.map(|last| {
+        let found = hand.map(|last| {
             Found::at(
                 last.line(),
                 "hand-written impl Measure",
                 "declare it in pipeline::measured!; only pipeline joins std types by hand",
             )
-        }));
+        });
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 }

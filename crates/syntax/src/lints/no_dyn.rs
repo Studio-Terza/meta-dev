@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -18,7 +20,7 @@ impl NoDyn {
 
 impl Hooks for NoDyn {
     fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
-        self.found.extend(object.line().map(NoDyn::flagged));
+        self.found.joining(Vec::from_iter(object.line().map(NoDyn::flagged)));
         Descent::Into
     }
 
@@ -27,7 +29,7 @@ impl Hooks for NoDyn {
             Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
             Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
         });
-        self.found.extend(written);
+        self.found.joining(written.collect());
         Expanded::Nothing
     }
 }

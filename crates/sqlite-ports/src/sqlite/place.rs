@@ -71,10 +71,12 @@ impl<F: Files> Filed<F> {
 
     fn pruned(&self, unused: Unused) {
         let others = self.listed(&self.shelf).into_iter().filter(|other| *other != self.own);
-        others
+        let stale = others
             .filter(|other| unused.stale(&self.files, self.listed(other)).is_some())
-            .chain(unused.stale(&self.files, self.beside()).into_iter().flatten())
-            .for_each(|stale| self.files.remove(&stale).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()));
+            .chain(unused.stale(&self.files, self.beside()).into_iter().flatten());
+        let _pruned: usize = stale
+            .map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()))
+            .count();
     }
 
     fn listed(&self, folder: &Location) -> Vec<Location> {

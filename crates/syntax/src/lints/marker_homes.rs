@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
+use pipeline::Measure;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
@@ -44,7 +45,8 @@ impl MarkerHomes<'_> {
 impl Hooks for MarkerHomes<'_> {
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let marker = (item.actions() == 0).then(|| item.name().text());
-        self.facts.extend(marker.map(|name| HomeFact::Marker(self.homed(name))));
+        let fact = marker.map(|name| HomeFact::Marker(self.homed(name)));
+        self.facts.joining(Vec::from_iter(fact));
         Descent::Into
     }
 
@@ -56,7 +58,7 @@ impl Hooks for MarkerHomes<'_> {
             path: Arc::clone(self.source.shown()),
             line: opening,
         });
-        self.facts.extend(fact);
+        self.facts.joining(Vec::from_iter(fact));
         Descent::Into
     }
 }

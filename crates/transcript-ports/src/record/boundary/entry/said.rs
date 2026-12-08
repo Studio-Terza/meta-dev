@@ -65,6 +65,6 @@ impl Said {
 
 impl FromIterator<Said> for Said {
     fn from_iter<Pieces: IntoIterator<Item = Said>>(pieces: Pieces) -> Said {
-        pieces.into_iter().fold(Said::Silent, Said::joined)
+        pieces.into_iter().reduce(Said::joined).unwrap_or(Said::Silent)
     }
 }

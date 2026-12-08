@@ -1,3 +1,5 @@
+use std::mem;
+
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, Type, WherePredicate, parse_quote};
@@ -27,10 +29,10 @@ impl Ours {
         let name = &input.ident;
         let mut generics = input.generics.clone();
         let predicates = &mut generics.make_where_clause().predicates;
-        predicates.extend(
-            held.iter()
-                .map(|field| -> WherePredicate { parse_quote!(#field: ::json_ports::Provenance<Origin = #origin>) }),
-        );
+        let bounded = held
+            .iter()
+            .map(|field| -> WherePredicate { parse_quote!(#field: ::json_ports::Provenance<Origin = #origin>) });
+        *predicates = mem::take(predicates).into_iter().chain(bounded).collect();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         quote! {
             impl #implemented ::json_ports::Provenance for #name #arguments #bounds {

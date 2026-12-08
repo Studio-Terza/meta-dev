@@ -116,7 +116,7 @@ impl PublicSurface<'_> {
         });
         let facts: Vec<SurfaceFact> =
             levels.flatten().flat_map(|scope| scope.iter().flat_map(|item| self.names(crate_name, item))).collect();
-        self.facts.extend(facts);
+        self.facts.joining(facts);
     }
 
     fn names(&self, crate_name: &str, item: Item<'_>) -> Vec<SurfaceFact> {
@@ -139,7 +139,7 @@ impl PublicSurface<'_> {
     }
 
     fn holding(&mut self, name: Option<String>, members: Members) -> Descent {
-        self.holders.push(Holder { name, members });
+        self.holders.joining(vec![Holder { name, members }]);
         Descent::Into
     }
 
@@ -149,7 +149,7 @@ impl PublicSurface<'_> {
     }
 
     fn sighted(&mut self, sight: Sight) -> Descent {
-        self.sights.push(sight);
+        self.sights.joining(vec![sight]);
         Descent::Into
     }
 
@@ -177,7 +177,7 @@ impl Hooks for PublicSurface<'_> {
                 modules.chain([reached]).filter_map(|named| self.sighting(first.clone(), named)).collect::<Vec<_>>()
             })
             .collect();
-        self.facts.extend(sightings);
+        self.facts.joining(sightings);
         Descent::Over
     }
 
@@ -199,7 +199,7 @@ impl Hooks for PublicSurface<'_> {
             .filter_map(|named| self.sighting(first.clone(), Reached::Named(named.text())))
             .chain(interface)
             .collect();
-        self.facts.extend(sightings);
+        self.facts.joining(sightings);
         Descent::Into
     }
 
@@ -273,7 +273,7 @@ impl Hooks for PublicSurface<'_> {
         let named = invocation.absolutes().into_iter();
         let sightings: Vec<SurfaceFact> =
             named.filter_map(|absolute| self.sighting(Some(absolute.root), Reached::Named(absolute.leaf))).collect();
-        self.facts.extend(sightings);
+        self.facts.joining(sightings);
         Expanded::Surface
     }
 }
@@ -327,12 +327,16 @@ impl Fact for SurfaceFacts {
                 SurfaceFact::Export { .. } | SurfaceFact::Interface { .. } => None,
             })
             .collect();
-        let classes =
-            sightings.iter().fold(BTreeMap::new(), |mut classes: BTreeMap<&str, Reader>, (crate_name, _, reader)| {
-                let entry = classes.entry(crate_name).or_insert(Reader::Neither);
-                *entry = (*entry).max(reader.foreign());
-                classes
-            });
+        let reading = sightings.iter().map(|(crate_name, _reached, reader)| (*crate_name, reader.foreign()));
+        let crates: BTreeSet<&str> = reading.clone().map(|(crate_name, _reader)| crate_name).collect();
+        let classes: BTreeMap<&str, Reader> = crates
+            .into_iter()
+            .map(|crate_name| {
+                let readers = reading.clone().filter(|(named, _reader)| *named == crate_name);
+                let class = readers.map(|(_named, reader)| reader).max().unwrap_or(Reader::Neither);
+                (crate_name, class)
+            })
+            .collect();
         let counted: Vec<(&str, &Reached)> = sightings
             .iter()
             .filter_map(|(crate_name, reached, reader)| {

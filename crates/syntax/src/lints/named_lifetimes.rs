@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -17,7 +19,8 @@ impl Hooks for NamedLifetimes {
     fn lifetime(&mut self, parameter: Lifetime<'_>) -> Descent {
         let name = parameter.name();
         let short = name.text().chars().count() < NamedLifetimes::SHORTEST;
-        self.found.extend(short.then(|| Found::at(name.line(), format_args!("'{}", name.text()), NamedLifetimes::FIX)));
+        let found = short.then(|| Found::at(name.line(), format_args!("'{}", name.text()), NamedLifetimes::FIX));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

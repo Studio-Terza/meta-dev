@@ -1,7 +1,0 @@
-[package]
-name = "pipeline"
-
-[lib]
-test = false
-doctest = false
-bench = false

@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::iter;
 
 use design_messages::{Quote, Said};
 use json_ports::{Decode, Json};
@@ -201,7 +202,7 @@ impl Answers {
 
     pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
         let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        let excerpts = lines.fold(String::new(), |shown, line| format!("{shown}{line}\n"));
+        let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
         let moment: &'static str = Moment::Stopping.into();
         let asked = format!("{moment}\n{said}\n\n{}\n\n{excerpts}", Answers::JUDGING);
         self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
@@ -234,12 +235,13 @@ impl Answers {
             |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
-            let shown = lines.fold(String::new(), |shown, quote| format!("{shown}  {}\n", quote.cited()));
+            let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();
             shown.chars().next().map(|_first| format!("{titled}\n{shown}"))
         };
         let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
         let unfiled = section(None, &Heading::new(Answers::UNFILED.to_owned()));
-        Some(Shown::said(shelved.chain(unfiled).fold(heading, |shown, part| format!("{shown}{part}"))))
+        let shown = iter::once(heading).chain(shelved).chain(unfiled).collect::<Vec<String>>().concat();
+        Some(Shown::said(shown))
     }
 }
 

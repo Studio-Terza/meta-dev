@@ -1,3 +1,5 @@
+use std::iter;
+
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
@@ -54,10 +56,11 @@ enum Nesting {
 impl Nesting {
     fn nested(self, each: &[TokenStream]) -> Option<TokenStream> {
         let (last, rest) = each.split_last()?;
-        Some(rest.iter().rev().fold(last.clone(), |inner, first| match self {
+        let outward = iter::once(last.clone()).chain(rest.iter().rev().cloned());
+        outward.reduce(|inner, first| match self {
             Nesting::Typed => quote!(::machine::Both<#first, #inner>),
             Nesting::Valued => quote!(::machine::Both(#first, #inner)),
-        }))
+        })
     }
 }
 

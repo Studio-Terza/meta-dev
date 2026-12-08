@@ -105,10 +105,7 @@ impl SystemShell {
             .stderr(stderr)
             .spawn()
             .map_err(DispatchFailure::Spawn)?;
-        call.input()
-            .zip(child.stdin.take())
-            .into_iter()
-            .for_each(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
+        call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);
         Ok(Running { child, deadline: Deadline::after(Wall::now(), call.timeout()), reading, complaining })

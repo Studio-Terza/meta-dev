@@ -1,5 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::sync::Arc;
+
+use pipeline::Measure;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -87,7 +90,8 @@ impl PortClaims {
             Some(Named::Text(text)) => Some(text),
             Some(Named::Constant(_)) | None => None,
         };
-        self.constants.extend(text.map(|found| (name, found)));
+        let earlier = mem::take(&mut self.constants);
+        self.constants = earlier.into_iter().chain(text.map(|found| (name, found))).collect();
     }
 
     fn unverified<'claim>(claim: &'claim Claim, used: &BTreeSet<Used>) -> Option<&'claim Claim> {
@@ -126,20 +130,21 @@ impl Hooks for PortClaims {
                 Some((bound.or_else(|| full.last().cloned())?, full))
             })
             .collect();
-        self.used.extend(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())));
-        self.imported.extend(bindings);
+        self.used.joining(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())).collect());
+        let earlier = mem::take(&mut self.imported);
+        self.imported = earlier.into_iter().chain(bindings).collect();
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.spelled.push(path.spelled());
+        self.spelled.joining(vec![path.spelled()]);
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        self.programs.extend(Marker::PROGRAM.named(attribute));
+        self.programs.joining(Vec::from_iter(Marker::PROGRAM.named(attribute)));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
-        self.used.extend(protocol.map(Used::Protocol));
+        self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
         Descent::Into
     }
 

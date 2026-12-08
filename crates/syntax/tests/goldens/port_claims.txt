@@ -11,9 +11,6 @@ claimed/src/lib.rs:13: Status is exported but no other crate names it; export it
 claimed/src/lib.rs:17: Text is exported but no other crate names it; export it when a user appears
 named-ports/src/lib.rs:1: Spawned is exported but no other crate names it; export it when a user appears
 rival/src/lib.rs:3: Pulls is exported but no other crate names it; export it when a user appears
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
-claimed/src/lib.rs:17: Value is untyped data; parse it into typed structs through a derive
-rival/src/lib.rs:3: Value is untyped data; parse it into typed structs through a derive
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 claimed/Cargo.toml:5: claims crates serde but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:5: crates serde-json is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port

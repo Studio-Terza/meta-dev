@@ -2,6 +2,8 @@ use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::path::{self, Component, Path, PathBuf};
 
+use pipeline::{Frontier, Walk, Walked};
+
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
 pub struct Location(PathBuf);
@@ -62,8 +64,7 @@ impl Location {
             Renaming::Extension(extension) => Location(self.0.with_extension(extension)),
             Renaming::AddedExtension(extension) => Location(self.0.with_added_extension(extension)),
             Renaming::Suffix(suffix) => {
-                let mut named = self.0.clone().into_os_string();
-                named.push(suffix);
+                let named: OsString = [self.0.as_os_str(), OsStr::new(suffix)].into_iter().collect();
                 Location::from(named)
             }
         }
@@ -93,15 +94,7 @@ impl Location {
 
     #[must_use]
     pub fn normalized(&self) -> Location {
-        Location(self.0.components().fold(PathBuf::new(), |resolved, component| match component {
-            Component::ParentDir => match (resolved.file_name(), resolved.has_root()) {
-                (Some(_named), _) => resolved.parent().map(Path::to_path_buf).unwrap_or(resolved),
-                (None, true) => resolved,
-                (None, false) => resolved.join(component),
-            },
-            Component::CurDir => resolved,
-            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => resolved.join(component),
-        }))
+        Location(Walk::walked(Normalizing { resolved: PathBuf::new(), rest: self.0.components() }))
     }
 
     #[must_use]
@@ -122,6 +115,35 @@ impl Location {
     #[must_use]
     pub fn as_os_str(&self) -> &OsStr {
         self.0.as_os_str()
+    }
+}
+
+#[derive(Debug)]
+struct Normalizing<'path> {
+    resolved: PathBuf,
+    rest: path::Components<'path>,
+}
+
+impl Frontier for Normalizing<'_> {
+    type Reached = PathBuf;
+
+    fn stepped(mut self) -> Walked<Self, PathBuf> {
+        match self.rest.next() {
+            None => Walked::Reached(self.resolved),
+            Some(Component::CurDir) => Walked::Going(self),
+            Some(Component::ParentDir) => {
+                let up = match (self.resolved.file_name(), self.resolved.has_root()) {
+                    (Some(_named), _) => self.resolved.parent().map(Path::to_path_buf),
+                    (None, true) => None,
+                    (None, false) => Some(self.resolved.join(Component::ParentDir)),
+                };
+                Walked::Going(Normalizing { resolved: up.unwrap_or(self.resolved), rest: self.rest })
+            }
+            Some(named @ (Component::Prefix(_) | Component::RootDir | Component::Normal(_))) => {
+                let joined = self.resolved.join(named);
+                Walked::Going(Normalizing { resolved: joined, rest: self.rest })
+            }
+        }
     }
 }
 

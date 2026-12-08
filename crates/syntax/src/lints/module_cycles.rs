@@ -3,6 +3,7 @@ use std::iter;
 use std::sync::Arc;
 
 use file_ports::Location;
+use pipeline::Measure;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -136,14 +137,6 @@ impl Naming {
 }
 
 impl Crate {
-    fn absorb(&mut self, naming: Naming) {
-        let bound = naming.binds.clone().map(|name| Binding { module: naming.from.clone(), name });
-        bound.map_or_default(|binding| {
-            self.bindings.insert(binding, naming.clone());
-        });
-        self.namings.push(naming);
-    }
-
     fn resolved(&self, naming: &Naming) -> Option<Vec<String>> {
         let start = naming.target(&self.modules).map(|target| (naming, target));
         let steps = iter::successors(Some(start), |step| {
@@ -155,14 +148,13 @@ impl Crate {
     }
 
     fn edges(&self) -> Edges {
-        let mut edges = Edges::default();
-        self.namings.iter().for_each(|naming| {
-            let to = self.resolved(naming).filter(|target| *target != naming.from);
-            to.map_or_default(|target| {
-                edges.0.entry(Edge { from: naming.from.clone(), to: target }).or_insert_with(|| naming.spot.clone());
-            });
+        let walked = self.namings.iter().filter_map(|naming| {
+            let to = self.resolved(naming).filter(|target| *target != naming.from)?;
+            Some((Edge { from: naming.from.clone(), to }, naming.spot.clone()))
         });
-        edges
+        let mut found: Vec<(Edge, Spot)> = walked.collect();
+        found.reverse();
+        Edges(found.into_iter().collect())
     }
 
     fn found(&self) -> Vec<Finding> {
@@ -184,10 +176,7 @@ impl Crate {
 
 impl Edges {
     fn onward(&self) -> BTreeMap<&[String], Vec<&[String]>> {
-        self.0.keys().fold(BTreeMap::new(), |mut onward, edge| {
-            onward.entry(edge.from.as_slice()).or_insert_with(Vec::new).push(edge.to.as_slice());
-            onward
-        })
+        Measure::total(self.0.keys().map(|edge| BTreeMap::from([(edge.from.as_slice(), vec![edge.to.as_slice()])])))
     }
 
     fn reach<'edge>(onward: &BTreeMap<&[String], Vec<&'edge [String]>>, start: &[String]) -> BTreeSet<&'edge [String]> {
@@ -229,13 +218,12 @@ impl Hooks for ModuleCycles<'_> {
     fn module(&mut self, module: Module<'_>) -> Descent {
         let inline = module.items().map(|_| {
             let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
-            self.facts.push(ModuleFact::Declared {
-                root: Arc::clone(self.source.module().crate_root()),
-                module: child.clone(),
-            });
+            let declared =
+                ModuleFact::Declared { root: Arc::clone(self.source.module().crate_root()), module: child.clone() };
+            self.facts.joining(vec![declared]);
             child
         });
-        self.open.push(inline.unwrap_or_else(|| self.current()));
+        self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
         Descent::Into
     }
 
@@ -259,7 +247,7 @@ impl Hooks for ModuleCycles<'_> {
                 self.naming(&segments, bound.map(Name::text), line)
             })
             .collect();
-        self.facts.extend(namings);
+        self.facts.joining(namings);
         Descent::Over
     }
 
@@ -268,7 +256,7 @@ impl Hooks for ModuleCycles<'_> {
         let qualified = Some(&segments).filter(|spelled| path.rooting() == Rooting::Relative && spelled.len() > 1);
         let line = path.names().next().map_or(0, Name::line);
         let naming = qualified.and_then(|spelled| self.naming(spelled, None, line));
-        self.facts.extend(naming);
+        self.facts.joining(Vec::from_iter(naming));
         Descent::Into
     }
 
@@ -299,15 +287,26 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
 
 impl Fact for ModuleFacts {
     fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let mut crates: BTreeMap<Arc<Location>, Crate> = BTreeMap::new();
         let (declared, named): (Vec<ModuleFact>, Vec<ModuleFact>) =
             self.0.into_iter().partition(|fact| matches!(fact, ModuleFact::Declared { .. }));
-        declared.into_iter().chain(named).for_each(|fact| match fact {
-            ModuleFact::Declared { root, module } => {
-                crates.entry(root).or_default().modules.insert(module);
-            }
-            ModuleFact::Named(naming) => crates.get_mut(&naming.root).map_or_default(|known| known.absorb(naming)),
+        let modules: BTreeMap<Arc<Location>, BTreeSet<Vec<String>>> =
+            Measure::total(declared.into_iter().filter_map(|fact| match fact {
+                ModuleFact::Declared { root, module } => Some(BTreeMap::from([(root, BTreeSet::from([module]))])),
+                ModuleFact::Named(_) => None,
+            }));
+        let namings: BTreeMap<Arc<Location>, Vec<Naming>> =
+            Measure::total(named.into_iter().filter_map(|fact| match fact {
+                ModuleFact::Named(naming) => Some(BTreeMap::from([(Arc::clone(&naming.root), vec![naming])])),
+                ModuleFact::Declared { .. } => None,
+            }));
+        let crates = namings.into_iter().filter_map(|(root, inside)| {
+            let known = modules.get(&root)?;
+            let bound = inside.iter().filter_map(|naming| {
+                let binds = naming.binds.clone()?;
+                Some((Binding { module: naming.from.clone(), name: binds }, naming.clone()))
+            });
+            Some(Crate { modules: known.clone(), bindings: bound.collect(), namings: inside })
         });
-        crates.values().flat_map(Crate::found).collect()
+        crates.flat_map(|home| home.found()).collect()
     }
 }

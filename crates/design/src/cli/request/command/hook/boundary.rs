@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::ops::Not;
 
 use console_ports::Shown;
@@ -742,8 +743,9 @@ impl Queued<'_> {
         let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
         let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
         let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
-        let lines = items.chain(next).fold(format!("{}\n", Queued::HEADER), |shown, line| format!("{shown}{line}\n"));
-        Shown::said(lines)
+        let headed = iter::once(format!("{}\n", Queued::HEADER));
+        let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
+        Shown::said(lines.collect::<Vec<String>>().concat())
     }
 }
 

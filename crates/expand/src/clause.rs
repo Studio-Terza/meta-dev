@@ -28,15 +28,27 @@ impl Clauses {
 
     pub(crate) fn read(attribute: &Attribute) -> syn::Result<Clauses> {
         let clauses = attribute.parse_args_with(Punctuated::<Clause, Token![,]>::parse_terminated)?;
-        Ok(clauses.into_iter().fold(Clauses::default(), Clauses::with))
+        Ok(clauses.into_iter().map(Clauses::from).reduce(Clauses::joined).unwrap_or_default())
     }
 
-    fn with(self, clause: Clause) -> Clauses {
+    fn joined(self, later: Clauses) -> Clauses {
+        Clauses {
+            from: later.from.or(self.from),
+            on: later.on.or(self.on),
+            to: later.to.or(self.to),
+            by: later.by.or(self.by),
+        }
+    }
+}
+
+impl From<Clause> for Clauses {
+    fn from(clause: Clause) -> Clauses {
+        let empty = Clauses::default();
         match clause {
-            Clause::From(from) => Clauses { from: Some(from), ..self },
-            Clause::On(on) => Clauses { on: Some(on), ..self },
-            Clause::To(to) => Clauses { to: Some(to), ..self },
-            Clause::By(by) => Clauses { by: Some(by), ..self },
+            Clause::From(from) => Clauses { from: Some(from), ..empty },
+            Clause::On(on) => Clauses { on: Some(on), ..empty },
+            Clause::To(to) => Clauses { to: Some(to), ..empty },
+            Clause::By(by) => Clauses { by: Some(by), ..empty },
         }
     }
 }

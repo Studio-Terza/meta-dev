@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
+use pipeline::Measure;
 
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -51,7 +52,7 @@ impl Hooks for HandDisplay {
         let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
         let ty = item.ty().last().map(|segment| segment.name().text());
         let rendered = ty.filter(|_named| implemented.as_deref() == Some(HandDisplay::RENDERER));
-        self.facts.extend(rendered.map(|named| {
+        let found = rendered.map(|named| {
             let found = Found::at(
                 item.line(),
                 format_args!("hand-written Display for {named}"),
@@ -59,14 +60,15 @@ impl Hooks for HandDisplay {
                  pair to its law with test_failure::round_trips! in a test",
             );
             DisplayFact::Rendered { named, found: found.in_file(HandDisplay::HEADLINE, &self.shown) }
-        }));
+        });
+        self.facts.joining(Vec::from_iter(found));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let named = invocation.path().names().next_back().map(Name::text);
         let laws = named.filter(|name| name == HandDisplay::LAWS);
-        self.facts.extend(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
+        self.facts.joining(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
         Expanded::Nothing
     }
 }

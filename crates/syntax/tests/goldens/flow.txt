@@ -61,12 +61,8 @@ src/lib.rs:152: for loop; drive the iterator with combinators, const fns excepte
 src/lib.rs:159: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/lib.rs:160: assignment to a local; build the value in one expression or give its type an updater method
 iterators are driven by combinators, not by hand:
-src/lib.rs:49: loop that only accumulates; extend or collect from an iterator instead
-src/lib.rs:59: mutable iterator local; drive it with combinators such as format, collect, or fold
-src/lib.rs:60: mutable iterator local; drive it with combinators such as format, collect, or fold
-src/lib.rs:133: loop that only accumulates; extend or collect from an iterator instead
-src/lib.rs:143: loop that only accumulates; extend or collect from an iterator instead
-src/lib.rs:152: loop that only accumulates; extend or collect from an iterator instead
+src/lib.rs:59: mutable iterator local; drive it with combinators such as format, collect, or sum
+src/lib.rs:60: mutable iterator local; drive it with combinators such as format, collect, or sum
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Flow is exported but no other crate names it; export it when a user appears
 src/lib.rs:69: SKIPPED is exported but no other crate names it; export it when a user appears

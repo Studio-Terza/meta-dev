@@ -50,17 +50,17 @@ impl Hooks for PortModel<'_> {
             .filter_map(|first| self.foreign(first))
             .collect();
         let public = firsts.first().filter(|_| item.visibility().reach() == Reach::Exported);
-        self.leaked
-            .extend(public.map(|_| {
-                Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX)
-            }));
-        self.named.extend(firsts);
+        let leaked = public
+            .map(|_| Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX));
+        self.leaked.joining(Vec::from_iter(leaked));
+        self.named.joining(BTreeSet::from_iter(firsts));
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
         let qualified = path.names().nth(1).and(path.names().next());
-        self.named.extend(qualified.and_then(|first| self.foreign(first)));
+        let named = qualified.and_then(|first| self.foreign(first));
+        self.named.joining(BTreeSet::from_iter(named));
         Descent::Into
     }
 

@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -27,7 +29,7 @@ impl Hooks for NoFreeFns {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)
             .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
-        self.found.extend(found);
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

@@ -6,8 +6,8 @@ use file_ports::Location;
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
-use newtype::{Ours, Wrapping};
-use pipeline::Measure;
+use newtype::{Newtype, Ours, Wrapping};
+use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 
 use crate::cli::Count;
@@ -59,6 +59,20 @@ struct Sighting {
     root: Location,
     branch: Headed,
     at: Instant,
+}
+
+#[derive(Debug)]
+struct Stepped(Location);
+
+#[derive(Newtype, Debug)]
+struct Resolved(String);
+
+impl Stepping for Stepped {
+    type Item = Resolved;
+
+    fn stepped(self, step: Resolved) -> Stepped {
+        Stepped(self.0.join(step.0))
+    }
 }
 
 #[derive(Debug)]
@@ -137,10 +151,11 @@ impl Worktrees {
     pub fn directed(cwd: &Location, directory: &Directory) -> Option<Location> {
         match directory {
             Directory::Started => Some(cwd.clone()),
-            Directory::Changed(steps) => steps
-                .iter()
-                .try_fold(cwd.clone(), |base, step| Some(base.join(step.resolved(|_unset| None)?)))
-                .map(|reached| reached.normalized()),
+            Directory::Changed(steps) => {
+                let resolved: Option<Vec<String>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
+                let parts = resolved.map(|read| read.into_iter().map(Resolved));
+                parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
+            }
             Directory::Unknown => None,
         }
     }

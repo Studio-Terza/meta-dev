@@ -41,10 +41,15 @@ impl<'text> SpecLine<'text> {
 
 impl fmt::Display for SpecLine<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("spec: ")?;
-        self.cited.iter().enumerate().try_for_each(|(at, cited)| {
-            let comma = if at == 0 { "" } else { ", " };
-            write!(formatter, "{comma}{cited}{}", cited.delivery())
-        })
+        let shown: Vec<String> = self
+            .cited
+            .iter()
+            .enumerate()
+            .map(|(at, cited)| {
+                let comma = if at == 0 { "" } else { ", " };
+                format!("{comma}{cited}{}", cited.delivery())
+            })
+            .collect();
+        write!(formatter, "spec: {}", shown.concat())
     }
 }

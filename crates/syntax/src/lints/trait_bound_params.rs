@@ -91,21 +91,21 @@ impl<'name> Uses<'name> {
 impl Hooks for Uses<'_> {
     fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
         let receiver = self.of(call.receiver());
-        self.claimed.extend(receiver.map(Expr::id));
-        self.found.extend(receiver.map(|_| Some(call.method().text())));
+        self.claimed.joining(Vec::from_iter(receiver.map(Expr::id)));
+        self.found.joining(Vec::from_iter(receiver.map(|_| Some(call.method().text()))));
         Descent::Into
     }
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let unclaimed = Some(expr).filter(|path| !self.claimed.contains(&path.id()));
-        self.found.extend(unclaimed.and_then(|path| self.named(path)).map(|_| None));
+        self.found.joining(Vec::from_iter(unclaimed.and_then(|path| self.named(path)).map(|_| None)));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let (levels, name) = (invocation.tokens().levels(), self.name.text());
         let mentioned = levels.iter().flatten().find(|token| matches!(token, Token::Word(word) if *word == name));
-        self.found.extend(mentioned.map(|_| None));
+        self.found.joining(Vec::from_iter(mentioned.map(|_| None)));
         Expanded::Nothing
     }
 }
@@ -114,7 +114,7 @@ impl Hooks for TraitBoundParams<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
         let node = TraitBoundParams::named(item.ty());
-        self.impls.push(Within { node, colour });
+        self.impls.joining(vec![Within { node, colour }]);
         Descent::Into
     }
 

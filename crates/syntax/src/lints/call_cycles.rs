@@ -69,8 +69,8 @@ impl CallCycles<'_> {
         let owner = self.owners.last().cloned().flatten();
         let via = self.traits.last().cloned().flatten();
         let caller = self.callable(owner, name, via);
-        self.facts.push(CallFact { caller: caller.clone(), called: None, spot: self.spot(line) });
-        self.open.push(caller);
+        self.facts.joining(vec![CallFact { caller: caller.clone(), called: None, spot: self.spot(line) }]);
+        self.open.joining(vec![caller]);
         Descent::Into
     }
 
@@ -86,8 +86,8 @@ impl CallCycles<'_> {
 
 impl Hooks for CallCycles<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        self.owners.push(item.ty().bare().last().map(|segment| segment.name().text()));
-        self.traits.push(item.implemented().map(crate::model::Path::written));
+        self.owners.joining(vec![item.ty().bare().last().map(|segment| segment.name().text())]);
+        self.traits.joining(vec![item.implemented().map(crate::model::Path::written)]);
         Descent::Into
     }
 
@@ -100,8 +100,8 @@ impl Hooks for CallCycles<'_> {
         let name = function.signature().name();
         match function.held() {
             Held::Free => {
-                self.owners.push(None);
-                self.traits.push(None);
+                self.owners.joining(vec![None]);
+                self.traits.joining(vec![None]);
                 self.defined(name.text(), name.line())
             }
             Held::Member => self.defined(name.text(), name.line()),
@@ -129,7 +129,7 @@ impl Hooks for CallCycles<'_> {
         let via = self.traits.last().cloned().flatten();
         let method = call.method();
         let fact = on_self.then(|| self.call(owner, method.text(), method.line(), via)).flatten();
-        self.facts.extend(fact);
+        self.facts.joining(Vec::from_iter(fact));
         Descent::Into
     }
 
@@ -151,7 +151,7 @@ impl Hooks for CallCycles<'_> {
             [.., written, name] => self.call(Some(written.clone()), name.clone(), line, None),
             [] => None,
         };
-        self.facts.extend(fact);
+        self.facts.joining(Vec::from_iter(fact));
         Descent::Into
     }
 }

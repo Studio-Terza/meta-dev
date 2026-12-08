@@ -10,7 +10,7 @@ Violations
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000013","words":"macros hide code","path":"src/kinds.rs","item":"made","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data","types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml","types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000019","words":"associated types hide the type","path":"src/kinds.rs","item":"Unit","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
@@ -42,5 +42,5 @@ src/lib.rs:7: inner is exported but no other crate names it; export it when a us
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype

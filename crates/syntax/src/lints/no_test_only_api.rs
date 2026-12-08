@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use pipeline::Measure;
+
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -96,12 +98,10 @@ impl NoTestOnlyApi<'_> {
         Some(self.source).filter(|source| open && source.place() == Place::Shipped)
     }
 
-    fn hidden(&mut self, head: Head<'_>, enclosing: Option<Hidden>) {
-        let found = self
-            .shown()
+    fn hidden(&self, head: Head<'_>, enclosing: Option<Hidden>) -> Option<Found> {
+        self.shown()
             .and_then(|_shown| Hidden::of(head.attributes).or(enclosing))
-            .and_then(|hidden| hidden.found(head.visibility));
-        self.found.extend(found);
+            .and_then(|hidden| hidden.found(head.visibility))
     }
 
     fn conditional(path: crate::model::Path<'_>) -> Option<Name<'_>> {
@@ -111,12 +111,13 @@ impl NoTestOnlyApi<'_> {
 
 impl Hooks for NoTestOnlyApi<'_> {
     fn item(&mut self, item: Item<'_>) -> Descent {
-        item.head().map_or_default(|head| self.hidden(head, None));
+        let found = item.head().and_then(|head| self.hidden(head, None));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
     fn module(&mut self, module: Module<'_>) -> Descent {
-        self.gates.push(module.attributes().gate());
+        self.gates.joining(vec![module.attributes().gate()]);
         Descent::Into
     }
 
@@ -126,24 +127,27 @@ impl Hooks for NoTestOnlyApi<'_> {
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let enclosing = Hidden::of(item.attributes());
-        item.members().for_each(|member| self.hidden(member, enclosing));
+        let found: Vec<Found> = item.members().filter_map(|member| self.hidden(member, enclosing)).collect();
+        self.found.joining(found);
         Descent::Into
     }
 
     fn field(&mut self, field: Field<'_>) -> Descent {
-        self.hidden(Head { attributes: field.attributes(), visibility: field.visibility(), name: None }, None);
+        let head = Head { attributes: field.attributes(), visibility: field.visibility(), name: None };
+        let found = self.hidden(head, None);
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let conditional = NoTestOnlyApi::conditional(attribute.path()).and(attribute.listed());
-        self.found.extend(NoTestOnlyApi::features(conditional));
+        self.found.joining(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let conditional = NoTestOnlyApi::conditional(invocation.path()).map(|_| invocation.tokens());
-        self.found.extend(NoTestOnlyApi::features(conditional));
+        self.found.joining(NoTestOnlyApi::features(conditional));
         Expanded::Nothing
     }
 }

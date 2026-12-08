@@ -61,10 +61,10 @@ impl Grammar<'_> for Memory {
         let (opening, rest) = lines.split_first().ok_or(Unread)?;
         let closing = rest.iter().position(|line| line == Memory::FENCE).ok_or(Unread)?;
         let (front, below) = rest.split_at(closing);
-        let fronted = (opening == Memory::FENCE)
-            .then(|| front.iter().fold(Fronted::default(), |fronted, line| fronted.heard(line)))
-            .ok_or(Unread)?;
-        let body = below.iter().skip(1).fold(String::new(), |kept, line| format!("{kept}{line}\n"));
+        let read = front.iter().map(|line| Fronted::from(line.as_str()));
+        let fronted =
+            (opening == Memory::FENCE).then(|| read.reduce(Fronted::joined).unwrap_or_default()).ok_or(Unread)?;
+        let body = below.iter().skip(1).flat_map(|line| [line.as_str(), "\n"]).collect::<Vec<&str>>().concat();
         Ok(Memory {
             name: fronted.name.ok_or(Unread)?,
             description: fronted.description.ok_or(Unread)?,
@@ -75,12 +75,23 @@ impl Grammar<'_> for Memory {
 }
 
 impl Fronted {
-    fn heard(self, line: &str) -> Fronted {
+    fn joined(self, later: Fronted) -> Fronted {
+        Fronted {
+            name: later.name.or(self.name),
+            description: later.description.or(self.description),
+            kind: later.kind.or(self.kind),
+        }
+    }
+}
+
+impl From<&str> for Fronted {
+    fn from(line: &str) -> Fronted {
+        let empty = Fronted::default();
         match Whole::prefixed::<Key>(line).map(|prefixed| (prefixed.token, prefixed.rest.to_owned())) {
-            Some((Key::Name, name)) => Fronted { name: Some(name), ..self },
-            Some((Key::Description, description)) => Fronted { description: Some(description), ..self },
-            Some((Key::Kind, kind)) => Fronted { kind: Some(kind), ..self },
-            None => self,
+            Some((Key::Name, name)) => Fronted { name: Some(name), ..empty },
+            Some((Key::Description, description)) => Fronted { description: Some(description), ..empty },
+            Some((Key::Kind, kind)) => Fronted { kind: Some(kind), ..empty },
+            None => empty,
         }
     }
 }
@@ -90,27 +101,19 @@ impl<'text> Grammar<'text> for Citations<'text> {
 
     fn parsed(text: &'text str) -> Result<Citations<'text>, Unread> {
         let spanned = Mention::lexer(text).spanned();
-        Ok(spanned.fold(Citations::default(), |cited, (mention, span)| match mention {
-            Ok(Mention::Short) => cited.heard(Mention::Short, text.get(span)),
-            Ok(Mention::Quoted) => {
-                let inner = span.start.saturating_add(1)..span.end.saturating_sub(1);
-                cited.heard(Mention::Quoted, text.get(inner))
-            }
-            Ok(Mention::Word | Mention::Other | Mention::Break) | Err(()) => cited,
-        }))
-    }
-}
-
-impl<'text> Citations<'text> {
-    fn heard(self, mention: Mention, found: Option<&'text str>) -> Citations<'text> {
-        match (mention, found) {
-            (Mention::Short, Some(short)) => {
-                Citations { shorts: self.shorts.into_iter().chain([short]).collect(), ..self }
-            }
-            (Mention::Quoted, Some(quoted)) => {
-                Citations { quoted: self.quoted.into_iter().chain([quoted]).collect(), ..self }
-            }
-            (Mention::Short | Mention::Quoted | Mention::Word | Mention::Other | Mention::Break, _found) => self,
-        }
+        let cited: Vec<(Mention, &'text str)> = spanned
+            .filter_map(|(mention, span)| match mention {
+                Ok(Mention::Short) => text.get(span).map(|short| (Mention::Short, short)),
+                Ok(Mention::Quoted) => {
+                    let inner = span.start.saturating_add(1)..span.end.saturating_sub(1);
+                    text.get(inner).map(|quoted| (Mention::Quoted, quoted))
+                }
+                Ok(Mention::Word | Mention::Other | Mention::Break) | Err(()) => None,
+            })
+            .collect();
+        let found = |wanted: Mention| {
+            cited.iter().filter(|(mention, _found)| *mention == wanted).map(|(_mention, found)| *found).collect()
+        };
+        Ok(Citations { shorts: found(Mention::Short), quoted: found(Mention::Quoted) })
     }
 }

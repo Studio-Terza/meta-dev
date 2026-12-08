@@ -1,6 +1,6 @@
 use std::iter;
 
-use pipeline::{Frontier, Walk, Walked};
+use pipeline::{Frontier, Measure, Walk, Walked};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 use syn::Type;
 
@@ -68,11 +68,12 @@ impl Frontier for Streams {
         match pending.pop() {
             None => Walked::Reached(seen),
             Some(stream) => {
-                pending.extend(stream.clone().into_iter().filter_map(|tree| match tree {
+                let nested = stream.clone().into_iter().filter_map(|tree| match tree {
                     TokenTree::Group(group) => Some(group.stream()),
                     TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-                }));
-                seen.push(stream);
+                });
+                pending.joining(nested.collect());
+                seen.joining(vec![stream]);
                 Walked::Going(Streams { pending, seen })
             }
         }
@@ -88,7 +89,7 @@ impl<L: Fn(Vec<TokenTree>) -> Vec<Rebuilt>> Building<L> {
         let Building { mut stack, level } = self;
         match stack.last_mut() {
             Some(parent) => {
-                parent.done.extend(finished);
+                parent.done.joining(finished);
                 Walked::Going(Building { stack, level })
             }
             None => Walked::Reached(finished.into_iter().collect()),
@@ -104,23 +105,23 @@ impl<L: Fn(Vec<TokenTree>) -> Vec<Rebuilt>> Frontier for Building<L> {
         let Some(mut top) = stack.pop() else { return Walked::Reached(TokenStream::new()) };
         match top.pending.next() {
             Some(Rebuilt::Leaf(tree)) => {
-                top.done.push(tree);
-                stack.push(top);
+                top.done.joining(vec![tree]);
+                stack.joining(vec![top]);
                 Walked::Going(Building { stack, level })
             }
             Some(Rebuilt::Kept(stream)) => {
-                top.done.extend(stream);
-                stack.push(top);
+                top.done.joining(stream.into_iter().collect());
+                stack.joining(vec![top]);
                 Walked::Going(Building { stack, level })
             }
             Some(Rebuilt::Nested(delimiter, stream)) => {
                 let opened = Building::opened(&level, stream, Wrap::Group(delimiter));
-                stack.extend([top, opened]);
+                stack.joining(vec![top, opened]);
                 Walked::Going(Building { stack, level })
             }
             Some(Rebuilt::Spliced(stream)) => {
                 let opened = Building::opened(&level, stream, Wrap::Splice);
-                stack.extend([top, opened]);
+                stack.joining(vec![top, opened]);
                 Walked::Going(Building { stack, level })
             }
             None => match top.wrap {

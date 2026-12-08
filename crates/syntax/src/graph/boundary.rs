@@ -84,9 +84,7 @@ impl Indexed {
 impl Graphed {
     #[must_use]
     pub fn joined(self, cached: Graphed) -> Graphed {
-        let mut files = cached.files;
-        files.extend(self.files);
-        Graphed { files }
+        Graphed { files: cached.files.into_iter().chain(self.files).collect() }
     }
 
     #[must_use]

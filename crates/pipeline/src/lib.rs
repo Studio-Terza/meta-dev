@@ -9,4 +9,4 @@ pub use edges::Edges;
 pub use limit::{Limit, Verdict};
 pub use measure::Measure;
 pub use stages::Pipeline;
-pub use walk::{Frontier, Walk, Walked};
+pub use walk::{Frontier, Stepping, Walk, Walked};

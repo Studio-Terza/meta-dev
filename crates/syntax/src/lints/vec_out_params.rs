@@ -1,5 +1,7 @@
 use std::iter;
 
+use pipeline::Measure;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -35,7 +37,7 @@ impl Hooks for VecOutParams {
         let found: Vec<Found> = out
             .map(|parameter| Found::at(parameter.line(), format_args!("fn {}", name.text()), VecOutParams::FIX))
             .collect();
-        self.found.extend(found);
+        self.found.joining(found);
         Descent::Over
     }
 }

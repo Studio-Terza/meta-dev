@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::sync::Arc;
 
 use file_ports::Location;
+use pipeline::Measure;
 use variant_ports::Enumerated;
 
 use crate::finding::{Finding, Found};
@@ -133,7 +135,7 @@ impl Hooks for RealAdapters<'_> {
         let marked = self
             .ported()
             .filter_map(|mark| RealAdapters::marked(item, mark).map(|name| mark.fact(crate_name.clone(), name.text())));
-        self.facts.extend(marked.chain(doubled));
+        self.facts.joining(marked.chain(doubled).collect());
         Descent::Into
     }
 
@@ -144,14 +146,14 @@ impl Hooks for RealAdapters<'_> {
             .ported()
             .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))
             .map(|mark| mark.fact(crate_name.clone(), item.name().text()));
-        self.facts.extend(marked);
+        self.facts.joining(marked.collect());
         Descent::Into
     }
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let crate_name = self.source.package().crate_name();
         let port = self.source.ported().map(|_ported| AdapterFact::Port { crate_name, name: item.name().text() });
-        self.facts.extend(port);
+        self.facts.joining(Vec::from_iter(port));
         Descent::Into
     }
 
@@ -161,19 +163,20 @@ impl Hooks for RealAdapters<'_> {
             .iter()
             .filter_map(|leaf| leaf.end().original.and_then(|name| self.named(leaf.path().first().copied(), name)))
             .collect();
-        self.facts.extend(named);
+        self.facts.joining(named);
         let imported = leaves.iter().filter_map(|leaf| {
             let crate_name = leaf.path().first()?.text();
             let name = leaf.end().original?.text();
             Some((leaf.end().bound?.text(), Imported { crate_name, name }))
         });
-        self.imported.extend(imported);
+        let earlier = mem::take(&mut self.imported);
+        self.imported = earlier.into_iter().chain(imported).collect();
         Descent::Over
     }
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
         let named = path.names().nth(1).and_then(|second| self.named(path.names().next(), second));
-        self.facts.extend(named);
+        self.facts.joining(Vec::from_iter(named));
         Descent::Into
     }
 

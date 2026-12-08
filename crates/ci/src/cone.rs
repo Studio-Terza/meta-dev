@@ -9,6 +9,7 @@ use grammar::lines::{Fields, Lines};
 use json_ports::Json;
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Written};
 use newtype::{Deserialize, Display, Newtype, Wrapping};
+use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::named::{File, Row};
@@ -100,12 +101,8 @@ impl Cone {
                 .filter(|dependency| dependency.path.is_some())
                 .map(|dependency| (&dependency.name, &member.name))
         });
-        let upward: BTreeMap<&Crate, BTreeSet<&Crate>> = dependents.fold(
-            BTreeMap::new(),
-            |mut upward: BTreeMap<&Crate, BTreeSet<&Crate>>, (dependency, dependent)| {
-                upward.entry(dependency).or_default().insert(dependent);
-                upward
-            },
+        let upward: BTreeMap<&Crate, BTreeSet<&Crate>> = Measure::total(
+            dependents.map(|(dependency, dependent)| BTreeMap::from([(dependency, BTreeSet::from([dependent]))])),
         );
         let paths = Lines::from(numstat.read())
             .into_iter()

@@ -11,10 +11,10 @@ use crate::lint::{Fact, Lint};
 use crate::lints::{
     AdapterFacts, ApiFacts, BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly,
     DisjointedPipelines, DisplayFacts, EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines,
-    HandMeasures, HiddenLoops, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts,
-    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells,
-    PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries,
-    SurfaceFacts, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    HandMeasures, HiddenTypes, HomeFacts, ManualIteration, MarkerHomes, ModuleCycles, ModuleFacts, NamedLifetimes,
+    NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, OutcomeFacts, PipelineFacts, PortCells, PortClaims,
+    PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, SurfaceFacts,
+    TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -281,7 +281,6 @@ nodes!(walker {
         hand_display: HandDisplay => DisplayFacts,
         hand_machines: HandMachines => Findings,
         port_cells: PortCells => Findings,
-        hidden_loops: HiddenLoops => Findings,
         call_cycles: CallCycles<'file> => CallFacts,
         marker_homes: MarkerHomes<'file> => HomeFacts,
         port_model: PortModel<'file> => ForeignFacts,

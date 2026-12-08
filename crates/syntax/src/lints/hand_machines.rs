@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -47,16 +49,18 @@ impl Hooks for HandMachines {
         let leaves = item.leaves();
         let from_home =
             leaves.iter().filter(|leaf| leaf.path().first().is_some_and(|root| *root == HandMachines::HOME));
-        self.imported.extend(from_home.flat_map(|leaf| HandMachines::bound(leaf.end())));
+        self.imported.joining(from_home.flat_map(|leaf| HandMachines::bound(leaf.end())).collect());
         Descent::Over
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let foreign = self.package != HandMachines::HOME;
         let implemented = item.implemented().filter(|_| foreign);
-        self.qualified.extend(implemented.and_then(HandMachines::homed).map(HandMachines::found));
+        let homed = implemented.and_then(HandMachines::homed).map(HandMachines::found);
+        self.qualified.joining(Vec::from_iter(homed));
         let single = implemented.filter(|named| named.names().len() == 1).and_then(|named| named.names().next_back());
-        self.bare.extend(single.map(|name| Implemented { spelled: name.text(), found: HandMachines::found(name) }));
+        let bare = single.map(|name| Implemented { spelled: name.text(), found: HandMachines::found(name) });
+        self.bare.joining(Vec::from_iter(bare));
         Descent::Into
     }
 }

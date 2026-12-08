@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Hooks};
 use crate::lint::style;
@@ -100,7 +102,7 @@ impl Hooks for DerivedTables {
             }
             _ => (None, ""),
         };
-        self.found.extend(DerivedTables::flagged(expr, variants.as_deref(), shape));
+        self.found.joining(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
         Descent::Into
     }
 
@@ -110,7 +112,8 @@ impl Hooks for DerivedTables {
             ExprKind::Array(array) => array.iter().map(Variant::named).collect(),
             _ => None,
         };
-        self.found.extend(DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant"));
+        let listed = DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant");
+        self.found.joining(Vec::from_iter(listed));
         Descent::Into
     }
 }

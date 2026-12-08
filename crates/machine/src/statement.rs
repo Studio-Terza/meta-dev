@@ -1,4 +1,5 @@
 use newtype::{Deserialize, Newtype};
+use pipeline::Measure;
 use port_core::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
 
@@ -85,14 +86,14 @@ impl Batch for Commit {
 
 impl Fetches for Capture {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.push(Statement { sql: Sql(sql), arguments });
+        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
         Ok(Vec::new())
     }
 }
 
 impl Execute for Capture {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        self.0.push(Statement { sql: Sql(sql), arguments });
+        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
         Ok(Written::new(0))
     }
 }

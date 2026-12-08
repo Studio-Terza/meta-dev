@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -36,12 +38,13 @@ impl Hooks for PortCells {
             let segments: Vec<Name<'_>> = leaf.path().iter().copied().chain(leaf.end().original).collect();
             PortCells::celled(&segments)
         });
-        self.found.extend(celled);
+        self.found.joining(celled.collect());
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.found.extend(PortCells::celled(&path.names().collect::<Vec<Name<'_>>>()));
+        let celled = PortCells::celled(&path.names().collect::<Vec<Name<'_>>>());
+        self.found.joining(Vec::from_iter(celled));
         Descent::Into
     }
 }

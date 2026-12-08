@@ -8,6 +8,7 @@ use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use newtype::Wrapping;
+use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
@@ -16,6 +17,9 @@ use super::local::Local;
 use super::place::{Given, Place};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
+
+#[derive(Debug)]
+struct Joining(Place);
 
 #[derive(Debug)]
 pub struct Ground {
@@ -223,10 +227,19 @@ impl Ground {
         match directory {
             shell::Directory::Started => Some(cwd.clone()),
             shell::Directory::Changed(steps) => {
-                steps.iter().try_fold(cwd.clone(), |base, step| Some(base.joined(&self.expanded(step)?)))
+                let expanded: Option<Vec<Given>> = steps.iter().map(|step| self.expanded(step)).collect();
+                expanded.map(|parts| Walk::stepped(Joining(cwd.clone()), parts).0)
             }
             shell::Directory::Unknown => None,
         }
+    }
+}
+
+impl Stepping for Joining {
+    type Item = Given;
+
+    fn stepped(self, step: Given) -> Joining {
+        Joining(self.0.joined(&step))
     }
 }
 

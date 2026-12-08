@@ -1,3 +1,5 @@
+use std::mem;
+
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
@@ -78,8 +80,11 @@ impl Generated<'_> {
         let name = self.ident;
         let mut generics = self.generics.clone();
         let predicates = &mut generics.make_where_clause().predicates;
-        predicates.push(parse_quote!(Self: ::core::fmt::Debug + 'static));
-        predicates.extend(required);
+        *predicates = mem::take(predicates)
+            .into_iter()
+            .chain([parse_quote!(Self: ::core::fmt::Debug + 'static)])
+            .chain(required)
+            .collect();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         quote! {
             impl #implemented ::proptest::arbitrary::Arbitrary for #name #arguments #bounds {

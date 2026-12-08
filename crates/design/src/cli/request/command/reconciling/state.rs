@@ -233,7 +233,8 @@ impl<E, O: Outcome> Carried<E, O> {
     }
 
     fn settled(items: Vec<Carried<E, O>>, outcome: O) -> Vec<Carried<E, O>> {
-        Carried::marked(items, std::iter::repeat(outcome))
+        let answers = vec![outcome; items.len()];
+        Carried::marked(items, answers.into_iter())
     }
 
     fn marked(items: Vec<Carried<E, O>>, answers: impl Iterator<Item = O>) -> Vec<Carried<E, O>> {

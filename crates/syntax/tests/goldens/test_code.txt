@@ -75,7 +75,7 @@ src/lib.rs:92: test feature test-utils; remove the feature and test through the 
 tests/helpers/common.rs:1: test feature mock; remove the feature and test through the API every build has
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/lib.rs:91: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:27: Shown has 6 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent helper at src/lib.rs:17, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -51,7 +51,7 @@ impl Hooks for OneEdge<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().map(crate::model::Path::written);
         let node = item.ty().bare().tokens();
-        self.impls.push(Within { shown: node.text(), node, colour });
+        self.impls.joining(vec![Within { shown: node.text(), node, colour }]);
         Descent::Into
     }
 

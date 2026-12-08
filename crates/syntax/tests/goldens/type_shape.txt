@@ -77,6 +77,6 @@ src/spellings.rs:4: P is exported but no other crate names it; export it when a 
 src/variants.rs:1: Cmd is exported but no other crate names it; export it when a user appears
 tests go through public APIs:
 src/fine.rs:5: test code in src; move it to the package's tests directory and call the public API from there
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
 src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype
