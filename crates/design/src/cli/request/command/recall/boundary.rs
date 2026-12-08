@@ -59,7 +59,8 @@ impl Scored {
 }
 
 impl Record {
-    const SEARCH: [&'static str; 7] = [
+    const SEARCH: [&'static str; 8] = [
+        include_str!("../../../../../../design-messages/src/owner_said/boundary.rs"),
         include_str!("../hook/answers.rs"),
         include_str!("../hook/answers/boundary.rs"),
         include_str!("../hook/tree.rs"),

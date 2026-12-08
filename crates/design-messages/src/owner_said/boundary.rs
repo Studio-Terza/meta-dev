@@ -18,6 +18,7 @@ pub struct LastSaid(SessionId);
 
 #[derive(Debug, Columns)]
 struct SaidRow {
+    session: SessionId,
     uuid: Uuid,
     at: Instant,
     author: Authorship,
@@ -28,6 +29,7 @@ struct SaidRow {
 #[statement(
     r#"
 SELECT
+  session,
   uuid,
   at,
   author,
@@ -53,6 +55,7 @@ struct LastIn<'session> {
 #[statement(
     r#"
 SELECT
+  session,
   uuid,
   at,
   author,
@@ -66,7 +69,7 @@ struct AllSaid;
 
 #[derive(Debug, Default)]
 struct Exchanges {
-    lead: Option<Body>,
+    lead: BTreeMap<SessionId, Body>,
     owned: Vec<Said>,
 }
 
@@ -113,15 +116,16 @@ impl From<SaidRow> for Said {
 
 impl Exchanges {
     fn heard(self, row: SaidRow) -> Exchanges {
-        match row.author {
-            Authorship::Lead => Exchanges { lead: Some(row.body), ..self },
-            Authorship::Owner => {
-                let said = Said::new(row.uuid, row.at, row.body, self.lead.as_ref());
-                let mut owned = self.owned;
-                owned.push(said);
-                Exchanges { owned, ..self }
+        let Exchanges { mut lead, mut owned } = self;
+        let said = match row.author {
+            Authorship::Lead => {
+                let _earlier = lead.insert(row.session, row.body);
+                None
             }
-        }
+            Authorship::Owner => Some(Said::new(row.uuid, row.at, row.body, lead.get(&row.session))),
+        };
+        owned.extend(said);
+        Exchanges { lead, owned }
     }
 }
 
