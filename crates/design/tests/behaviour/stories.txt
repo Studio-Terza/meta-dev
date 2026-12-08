@@ -331,7 +331,7 @@ lock work/.meta/reconcile.lock
 +60 git worktree list --porcelain in work/main
 unlock work/.meta/reconcile.lock
 
-## a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read
+## a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running and a task of its own has written nothing for twenty minutes, leaves a session heard lately, waiting on a check, with a task still writing or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read
 $ reconcile < 
 {"restart":{"replaced":[],"carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
@@ -339,6 +339,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -350,19 +352,41 @@ tail sessions/work.jsonl last 0 within 10
 +0 claude -p {"decisions":[{"failed":{"pull":1,"head":"1111111111111111111111111111111111111111","workflow":"ci"}}],"pulls":[{"pull":1,"branch":"graph/one","head":"1111111111111111111111111111111111111111","runs":[{"workflow":"ci","attempt":1,"status":"failed"}]}],"checkouts":[{"checkout":"work/wt-one","branch":"graph/one","head":"1111111111111111111111111111111111111111","changes":[" M crates/one.rs"]}]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 unlock work/.meta/reconcile.lock
 $ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+lock work/.meta/reconcile.lock
++30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
+tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
+tail tmp/sessions/work/tasks/bwriting.output last 256 within 3600
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
+unlock work/.meta/reconcile.lock
+$ reconcile < 
 {"restart":{"replaced":[4141],"carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
+tail tmp/sessions/work/tasks/bsilent.output last 256 within 3600
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +30 kill -TERM -- 4141 in work
-+0 claude -p {"decisions":[],"pulls":[],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
++0 claude -p {"decisions":[{"failed":{"pull":1,"head":"1111111111111111111111111111111111111111","workflow":"ci"}}],"pulls":[{"pull":1,"branch":"graph/one","head":"1111111111111111111111111111111111111111","runs":[{"workflow":"ci","attempt":1,"status":"failed"}]}],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
 unlock work/.meta/reconcile.lock
 $ reconcile < 
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
@@ -370,6 +394,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -382,6 +408,22 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
+unlock work/.meta/reconcile.lock
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+lock work/.meta/reconcile.lock
++30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
+tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -397,11 +439,15 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +30 kill -TERM -- 4141 in work
 unlock work/.meta/reconcile.lock
 $ reconcile < 
@@ -410,6 +456,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -425,6 +473,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -440,6 +490,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -453,6 +505,8 @@ read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
 tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work

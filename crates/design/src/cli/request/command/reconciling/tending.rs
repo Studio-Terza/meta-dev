@@ -8,12 +8,13 @@ use file_ports::{Location, Size, Stamp};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
-use machine::{Boxed, Driven, Edge, Next, Refusal, Tail, Tailed};
+use machine::{Boxed, Driven, Edge, List, Next, Refusal, Tail, Tailed};
 use newtype::Wrapping;
-use reconcile::{Attempt, Decision, Observed, Restart, Session};
+use reconcile::{Attempt, Decision, Observed, Restart, Session, Working};
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
+use super::super::harness::{Halt, Harness, Output, Task, Tasks};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{BranchName, Encoded, Given, Line, Place, Sha};
 
@@ -25,6 +26,7 @@ pub struct Work {
     pub session: SessionId,
     pub transcript: Place,
     pub brief: Place,
+    pub harness: Option<Place>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,10 +164,31 @@ impl Work {
         Tail(self.transcript.file(), Size::new(Work::TAILED), Timeout::new(Work::SECONDS))
     }
 
+    pub fn folders(&self) -> Vec<List> {
+        Harness::folders(self.harness.as_ref(), &self.transcript)
+    }
+
     pub fn seen(matched: Vec<Option<Ran>>, tailed: Vec<Result<Tailed, Refusal>>) -> Option<Session> {
         let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).ignoring(Ignored::Untended))?;
         let transcript = tailed.into_iter().next()?.ignoring(Ignored::Untended)?;
-        Some(Session { running: running.pids().to_vec(), quiet: transcript.aged.since(Stamp::Touched) })
+        let quiet = transcript.aged.since(Stamp::Touched);
+        Some(Session { running: running.pids().to_vec(), quiet, working: Working::Idle })
+    }
+
+    pub fn worked(
+        session: Option<Session>,
+        outputs: Vec<Output>,
+        tailed: Vec<Result<Tailed, Refusal>>,
+    ) -> Option<Session> {
+        let read = outputs.into_iter().zip(tailed).filter_map(|(output, tail)| {
+            let Tailed { bytes, aged } = tail.ignoring(Ignored::Untended)?;
+            Task::new(output, &bytes, aged)
+        });
+        let working = match Halt::from(&read.collect::<Tasks>()) {
+            Halt::Live => Working::Live,
+            Halt::Stalled | Halt::Overrun => Working::Idle,
+        };
+        session.map(|seen| Session { working, ..seen })
     }
 }
 
@@ -230,14 +253,13 @@ impl Tender {
     {
         let Restarting { restart, state } = tends.restarting;
         let woken = match &restart {
-            Restart::Resume(decisions) => decisions.as_slice(),
-            Restart::Replace(_pids) => &[],
+            Restart::Resume(decisions) | Restart::Replace { decisions, .. } => decisions.as_slice(),
         };
         let restarting = Restarting { restart: restart.clone(), state: state.surveyed(changed).woken(woken) };
         let surveyed = Tends { restarting, ..tends };
         match restart {
             Restart::Resume(_decisions) => Surveyed::Resuming(Boxed::new(surveyed.resumed())),
-            Restart::Replace(pids) => {
+            Restart::Replace { pids, .. } => {
                 let directory = surveyed.workspace.clone();
                 let terminate = pids.into_iter().map(|pid| Terminate { pid, directory: directory.clone() });
                 Surveyed::Terminating(Boxed::new(Terminating { terminate: terminate.collect(), tends: surveyed }))
@@ -274,7 +296,7 @@ impl Restarting {
     pub fn pids(&self) -> Vec<Pid> {
         match &self.restart {
             Restart::Resume(_decisions) => Vec::new(),
-            Restart::Replace(pids) => pids.clone(),
+            Restart::Replace { pids, .. } => pids.clone(),
         }
     }
 }

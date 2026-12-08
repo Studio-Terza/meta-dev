@@ -8,7 +8,7 @@ use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Wo
 use git_ports::Branch;
 use reconcile::{
     Attempt, Cause, Checkout, Decision, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal,
-    Restart, Run, Session,
+    Restart, Run, Session, Working,
 };
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Elapsed;
@@ -204,7 +204,8 @@ impl Fixtures {
         let merged = |open: &Pull| plan.merges.iter().any(|merge| merge.pull == open.number);
         let tips = plan.merges.iter().filter_map(|merge| Lane::of(merge.pull));
         let removed = |kept: &Checkout| plan.removals.iter().any(|removal| removal.checkout == kept.path);
-        let resumed = Session { running: vec![Pid::new(NonZeroU32::MAX)], quiet: Elapsed::default() };
+        let resumed =
+            Session { running: vec![Pid::new(NonZeroU32::MAX)], quiet: Elapsed::default(), working: Working::Idle };
         Observed {
             landed: landed.into_iter().chain(lands).collect(),
             pulls: current.iter().filter(|open| !merged(open)).cloned().collect(),
@@ -322,14 +323,15 @@ fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Resu
         Drawn::<bool>::any(),
         Placed::some(),
         Placed::some(),
-        Drawn::of((Drawn::<bool>::any(), Drawn::chosen(Ran::ages()))).maybe(),
+        Drawn::of((Drawn::of((Drawn::<bool>::any(), Drawn::<bool>::any())), Drawn::chosen(Ran::ages()))).maybe(),
     ));
     Passed::always(&cases, |(openings, runs, current, landings, checkouts, work)| {
         let fixtures = Fixtures::new()?;
         let seen = fixtures.observed(&openings, &runs);
-        let session = |(live, quiet): (bool, Elapsed)| Session {
+        let session = |((live, working), quiet): ((bool, bool), Elapsed)| Session {
             running: live.then_some(Pid::new(NonZeroU32::MIN)).into_iter().collect(),
             quiet,
+            working: if working { Working::Live } else { Working::Idle },
         };
         let observed = Observed {
             installed: Some(if current { fixtures.main } else { fixtures.moved }),
@@ -541,19 +543,46 @@ fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one
         [failed.aged(minutes(5)), failed.aged(minutes(25)), failed.aged(minutes(20)), active].map(observed);
     let restarts = [Vec::new(), vec![pid]].map(|running| {
         [minutes(19), minutes(20)].map(|quiet| {
-            let session = Session { running: running.clone(), quiet };
+            let session = Session { running: running.clone(), quiet, working: Working::Idle };
             [&fresh, &heard, &spoken, &checking]
                 .map(|seen| Observed { work: Some(session.clone()), ..seen.clone() }.reconciled().restart)
         })
     });
     let woken = Decision::Failed { pull: Lane::One.number(), head: fixtures.head(Head::New), workflow: Workflow::Ci };
-    let replaced = Some(Restart::Replace(vec![pid]));
+    let replaced = Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] });
     Passed::equal(
         &restarts,
         &[
             [[None, None, None, None], [Some(Restart::Resume(vec![woken])), None, None, None]],
-            [[None, None, None, None], [replaced.clone(), replaced.clone(), replaced, None]],
+            [[None, None, None, None], [replaced, None, None, None]],
         ],
+    )
+}
+
+#[test]
+fn a_session_whose_task_still_writes_is_never_replaced_and_no_session_is_woken_with_nothing_to_decide()
+-> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::new()?;
+    let pid = Pid::new(NonZeroU32::MIN);
+    let minutes = |count| Elapsed::from(Duration::from_mins(count));
+    let opening = [Opening { head: Head::New, merge: Mergeable::Clean }];
+    let failed = Ran::first(Head::New, Workflow::Ci, Status::Failed);
+    let decided = fixtures.observed(&opening, &[failed.aged(minutes(5))]);
+    let settled = fixtures.observed(&opening, &[failed.aged(minutes(25))]);
+    let restart = |seen: &Observed, running: Vec<Pid>, working| {
+        let session = Session { running, quiet: minutes(20), working };
+        Observed { work: Some(session), ..seen.clone() }.reconciled().restart
+    };
+    let woken = Decision::Failed { pull: Lane::One.number(), head: fixtures.head(Head::New), workflow: Workflow::Ci };
+    Passed::equal(
+        &[
+            restart(&decided, vec![pid], Working::Live),
+            restart(&decided, Vec::new(), Working::Live),
+            restart(&settled, vec![pid], Working::Idle),
+            restart(&settled, Vec::new(), Working::Idle),
+            restart(&decided, vec![pid], Working::Idle),
+        ],
+        &[None, None, None, None, Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] })],
     )
 }
 
@@ -561,7 +590,7 @@ fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one
 fn a_quiet_work_session_wakes_for_a_merge_made_now_or_landed_since_it_last_spoke() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let minutes = |count| Elapsed::from(Duration::from_mins(count));
-    let quiet = Session { running: Vec::new(), quiet: minutes(20) };
+    let quiet = Session { running: Vec::new(), quiet: minutes(20), working: Working::Idle };
     let green =
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
     let merging = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &green);

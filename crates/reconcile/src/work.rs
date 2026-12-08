@@ -8,12 +8,19 @@ use timer_ports::Elapsed;
 pub struct Session {
     pub running: Vec<Pid>,
     pub quiet: Elapsed,
+    pub working: Working,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Working {
+    Live,
+    Idle,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Restart {
     Resume(Vec<Decision>),
-    Replace(Vec<Pid>),
+    Replace { pids: Vec<Pid>, decisions: Vec<Decision> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,14 +50,20 @@ impl Session {
     }
 
     #[must_use]
-    pub fn restart(&self, statuses: impl IntoIterator<Item = Status>, decisions: Vec<Decision>) -> Option<Restart> {
+    pub fn restart(&self, statuses: impl IntoIterator<Item = Status>, decisions: &[Decision]) -> Option<Restart> {
         let heard = if Duration::from(self.quiet) < Session::QUIET { Heard::Lately } else { Heard::Quiet };
         let active = statuses.into_iter().find(|status| *status == Status::Active);
         let checks = active.map_or(Checks::Settled, |_running| Checks::Running);
-        match (self.running.as_slice(), heard, checks) {
-            ([], Heard::Quiet, _) => (!decisions.is_empty()).then_some(Restart::Resume(decisions)),
-            ([_, ..], Heard::Quiet, Checks::Settled) => Some(Restart::Replace(self.running.clone())),
-            (_, Heard::Lately, _) | ([_, ..], Heard::Quiet, Checks::Running) => None,
-        }
+        let pids = self.running.clone();
+        let restart = match (pids.as_slice(), heard, checks, self.working) {
+            ([], Heard::Quiet, _, Working::Idle) => Some(Restart::Resume(decisions.to_vec())),
+            ([_, ..], Heard::Quiet, Checks::Settled, Working::Idle) => {
+                Some(Restart::Replace { pids, decisions: decisions.to_vec() })
+            }
+            (_, Heard::Lately, _, _)
+            | (_, Heard::Quiet, _, Working::Live)
+            | ([_, ..], Heard::Quiet, Checks::Running, Working::Idle) => None,
+        };
+        restart.filter(|_restart| !decisions.is_empty())
     }
 }

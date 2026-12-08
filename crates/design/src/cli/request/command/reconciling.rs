@@ -18,15 +18,17 @@ use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{
-    Answerer, Boxed, Driven, Edge, Ended, Lock, Next, Played, Read, Refusal, State, Tail, Tailed, Tape, Unlock, Written,
+    Answerer, Boxed, Driven, Edge, Ended, File, List, Lock, Next, Played, Read, Refusal, State, Tail, Tailed, Tape,
+    Unlock, Written,
 };
 use newtype::Wrapping;
-use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run, Session};
 use timer_ports::Wall;
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
 use super::emit::{Applied, Applying, Emitted as Emission, Patched};
+use super::harness::{Harness, Output};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -202,6 +204,7 @@ impl Reconciling {
             session: worker.session,
             transcript: ground.resolved(&worker.transcript),
             brief: ground.resolved(&worker.brief),
+            harness: ground.harness().cloned(),
         });
         let installs = Reconciling::taken(ground, work);
         match (configured, queued) {
@@ -273,11 +276,14 @@ where
 
     fn watched(observing: Observing<K>) -> Watching<K> {
         let work = match &observing.reconciles.installs {
-            Installs::Taken(Site { work: Some(work), workspace, .. }) => Some((work.matching(workspace), work.tail())),
+            Installs::Taken(Site { work: Some(work), workspace, .. }) => {
+                Some(((work.matching(workspace), work.tail()), work.folders()))
+            }
             Installs::Taken(Site { work: None, .. }) | Installs::Withheld => None,
         };
-        let (matching, transcript) = work.into_iter().unzip();
-        Watching { matching, transcript, observing }
+        let (watched, listed): (Vec<_>, Vec<Vec<List>>) = work.into_iter().unzip();
+        let (matching, transcript) = watched.into_iter().unzip();
+        Watching { matching, transcript, folders: listed.into_iter().flatten().collect(), observing }
     }
 
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
@@ -458,7 +464,7 @@ where
 }
 
 #[derive(State, Debug)]
-#[state(Next = Observing<K>, by = Reconciling::watching)]
+#[state(Next = Tailing<K>, by = Reconciling::watching)]
 pub struct Watching<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -467,6 +473,21 @@ where
     matching: Vec<Matching>,
     #[asks]
     transcript: Vec<Tail>,
+    #[asks]
+    folders: Vec<List>,
+    observing: Observing<K>,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Observing<K>, by = Reconciling::tailing)]
+pub struct Tailing<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    tails: Vec<Tail>,
+    outputs: Vec<Output>,
+    session: Option<Session>,
     observing: Observing<K>,
 }
 
@@ -631,12 +652,26 @@ impl Reconciling {
         state: Watching<K>,
         matched: Vec<Option<Ran>>,
         tailed: Vec<Result<Tailed, Refusal>>,
+        listed: Vec<Result<Vec<File>, Refusal>>,
+    ) -> Tailing<K>
+    where
+        K::Next: Driven,
+    {
+        let outputs = Harness::outputs(listed);
+        let tails = outputs.iter().map(Output::tail).collect();
+        let session = Work::seen(matched, tailed);
+        Tailing { tails, outputs, session, observing: state.observing }
+    }
+
+    pub fn tailing<K: Edge<Result<Reconciled, Failure>>>(
+        state: Tailing<K>,
+        tailed: Vec<Result<Tailed, Refusal>>,
     ) -> Observing<K>
     where
         K::Next: Driven,
     {
-        let observing = state.observing;
-        let heads = Heads { work: Work::seen(matched, tailed), ..Heads::default() };
+        let Tailing { outputs, session, observing, .. } = state;
+        let heads = Heads { work: Work::worked(session, outputs, tailed), ..Heads::default() };
         Observing { reconciles: Reconciles { heads, ..observing.reconciles }, ..observing }
     }
 

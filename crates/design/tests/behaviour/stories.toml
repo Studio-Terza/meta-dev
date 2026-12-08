@@ -346,7 +346,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story]]
-name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running, leaves a session heard lately, waiting on a check or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read'
+name = 'a wet reconcile restarts the work session named in local settings once its transcript is twenty minutes quiet: it resumes the session with the decision it has not heard, a check failed on a pull head or a pull merged since it last wrote and not one merged before, and the observed pulls, runs and worktree changes when no process holds it, replaces a live process when no check is running and a task of its own has written nothing for twenty minutes, leaves a session heard lately, waiting on a check, with a task still writing or with nothing to decide, fails when the old process cannot be ended or the session cannot be resumed, and restarts nothing when its processes cannot be read'
 
 [[story.step]]
 words = ['reconcile']
@@ -361,7 +361,7 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
-  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 20 } }] },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 20 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''worktree work/main
@@ -396,8 +396,43 @@ brief = "sessions/brief.md"
 ''' },
   'Written',
   { All = [{ Succeeded = '''4141
-''' }, { Tailed = { born = 90, text = '', touched = 25 } }] },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+''' }, { Tailed = { born = 90, text = '', touched = 25 } }, { Listed = ['/h/tmp/sessions/work/tasks/bwriting.output'] }, 'Missing'] },
+  { All = [{ Tailed = { born = 40, text = '''
+building
+''', touched = 1 } }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  'Written',
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 25 } }, { Listed = ['/h/tmp/sessions/work/tasks/bsilent.output'] }, 'Missing'] },
+  { All = [{ Tailed = { born = 40, text = '''
+building
+''', touched = 25 } }] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Succeeded = '' }] },
   { Succeeded = '4242' },
   'Written',
@@ -417,7 +452,7 @@ brief = "sessions/brief.md"
 ''' },
   'Written',
   { All = [{ Succeeded = '''4141
-''' }, { Tailed = { born = 90, text = '', touched = 19 } }] },
+''' }, { Tailed = { born = 90, text = '', touched = 25 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   'Written',
 ]
@@ -436,7 +471,26 @@ brief = "sessions/brief.md"
 ''' },
   'Written',
   { All = [{ Succeeded = '''4141
-''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+''' }, { Tailed = { born = 90, text = '', touched = 19 } }, 'Missing', 'Missing'] },
+  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+
+[work]
+session = "00000000-0000-4000-8000-000000000001"
+transcript = "sessions/work.jsonl"
+brief = "sessions/brief.md"
+''' },
+  'Written',
+  { All = [{ Succeeded = '''4141
+''' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
@@ -460,8 +514,13 @@ brief = "sessions/brief.md"
 ''' },
   'Written',
   { All = [{ Succeeded = '''4141
-''' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+''' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
+  { All = [{ Succeeded = '''[
+{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
   { All = [{ Failed = 'kill: 4141: Operation not permitted' }] },
   'Written',
 ]
@@ -479,7 +538,7 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
-  { All = [{ Refused = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Refused = 'pgrep: invalid option' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
@@ -502,7 +561,7 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
-  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '''[
 {"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"}
 ]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
@@ -527,7 +586,7 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
-  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
   'Written',
 ]
@@ -545,7 +604,7 @@ transcript = "sessions/work.jsonl"
 brief = "sessions/brief.md"
 ''' },
   'Written',
-  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }] },
+  { All = [{ Failed = '' }, { Tailed = { born = 90, text = '', touched = 30 } }, 'Missing', 'Missing'] },
   { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
 {"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777","mergedAt":"2026-12-01T23:50:00Z"},
 {"number":6,"headRefName":"graph/six","headRefOid":"6666666666666666666666666666666666666666","mergedAt":"2026-12-01T23:00:00Z"}
