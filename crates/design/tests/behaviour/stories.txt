@@ -369,6 +369,25 @@ tail tmp/sessions/work/tasks/bwriting.output last 256 within 3600
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 unlock work/.meta/reconcile.lock
 $ reconcile < 
+{"restart":{"replaced":[],"carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+lock work/.meta/reconcile.lock
++30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
+tail sessions/work.jsonl last 0 within 10
+list tmp/sessions/work/tasks
+list sessions/work/subagents
+tail tmp/sessions/work/tasks/bwriting.output last 256 within 3600
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++0 claude -p {"decisions":[{"failed":{"pull":1,"head":"1111111111111111111111111111111111111111","workflow":"ci"}}],"pulls":[{"pull":1,"branch":"graph/one","head":"1111111111111111111111111111111111111111","runs":[{"workflow":"ci","attempt":1,"status":"failed"}]}],"checkouts":[]} --resume 00000000-0000-4000-8000-000000000001 --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file sessions/brief.md --output-format stream-json --verbose in work
+unlock work/.meta/reconcile.lock
+$ reconcile < 
 {"restart":{"replaced":[4141],"carried":"done"}}
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
