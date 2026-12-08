@@ -1,6 +1,5 @@
 mod ignored;
 
-use proptest::prelude::Strategy;
 use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
@@ -98,7 +97,7 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
 }
 
 test_failure::round_trips! {
-    parsed Text => "(?s).{0,40}".prop_map(Text::new);
+    parsed Text => test_failure::Drawn::of("(?s).{0,40}").mapped(Text::new);
 }
 
 #[test]
@@ -128,6 +127,7 @@ fn absent_holds_nothing_and_takes_nothing() {
     assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.stamps(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.touched(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.retouch(path, SystemTime::UNIX_EPOCH), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
     assert_eq!(Absent.kind(path), Kind::Missing);
@@ -158,6 +158,17 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
     let stamped = Disk.stamps(&written)?.dated(Stamp::Touched);
     let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
     Passed::equal(&(touched > Written::after(), touched, absent.as_str()), &(true, stamped, "missing"))
+}
+
+#[test]
+fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let written = Location::from(scratch.path()).join("aged.txt");
+    Disk.write(&written, Bytes::from("aged"))?;
+    let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
+    let retouched = Disk.retouch(&written, then)?;
+    let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
+    Passed::equal(&(retouched.size(), Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
 }
 
 #[test]

@@ -86,6 +86,12 @@ impl Files for Disk {
         Ok(fs::metadata(path)?.modified()?)
     }
 
+    fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure> {
+        let file = File::options().write(true).open(path)?;
+        file.set_modified(at)?;
+        Ok(Filed::sized(path, Size::new(file.metadata()?.len())))
+    }
+
     fn remove(&self, path: &Location) -> Result<Removed, FileFailure> {
         let removed = match self.kind(path) {
             Kind::Directory => fs::remove_dir_all(path),

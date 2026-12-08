@@ -19,6 +19,7 @@ variant-ports = { path = "../variant-ports" }
 json-ports = { path = "../json-ports" }
 proptest.workspace = true
 serde.workspace = true
+test-failure = { path = "../test-failure" }
 thiserror.workspace = true
 
 [lints]

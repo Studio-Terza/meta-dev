@@ -1,15 +1,14 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::ffi::{OsStr, OsString};
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use test_failure::Failed;
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
+use file_ports::Location;
 use machine::{Answered, Asked};
 use newtype::Wrapping;
-use serde::Deserialize as Deserialized;
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
@@ -22,29 +21,28 @@ const AGENT: &str = "work/agent";
 const START: &str = "2026-12-02T00:00:00Z";
 
 mod words {
-    use std::path::PathBuf;
-
+    use file_ports::Location;
     use newtype::{Deserialize, Display, Newtype};
 
     #[derive(Newtype, Deserialize, Display, Clone, Debug, Default, PartialEq, Eq)]
     pub struct Text(pub String);
 
-    #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-    pub struct Spot(pub PathBuf);
+    #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+    pub struct Spot(pub Location);
 }
 
-#[derive(Debug, Deserialized)]
+#[derive(Debug, serde::Deserialize)]
 struct Stories {
     story: Vec<Story>,
 }
 
-#[derive(Debug, Deserialized)]
+#[derive(Debug, serde::Deserialize)]
 struct Story {
     name: Text,
     step: Vec<Step>,
 }
 
-#[derive(Debug, Deserialized)]
+#[derive(Debug, serde::Deserialize)]
 struct Step {
     words: Vec<Text>,
     #[serde(default)]
@@ -91,9 +89,7 @@ impl Home {
     }
 
     fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| {
-            Spot(AsRef::<Path>::as_ref(file.inner()).to_path_buf()).rooted().0.display().to_string()
-        };
+        let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
         Text(match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
             Asked::Said(line) => format!("say {}\n", line.read()),
@@ -117,10 +113,10 @@ impl Home {
                 .iter()
                 .map(|call| {
                     let spoken = [call.program().to_owned()].into_iter().chain(
-                        call.arguments().iter().map(|word| Spot(PathBuf::from(word)).rooted().0.display().to_string()),
+                        call.arguments().iter().map(|word| Spot(Location::new(word)).rooted().0.display().to_string()),
                     );
-                    let Spot(shown) = Spot(AsRef::<Path>::as_ref(call.directory()).to_path_buf()).rooted();
-                    let elsewhere = Some(shown).filter(|directory| *directory != Path::new(AGENT));
+                    let Spot(shown) = Spot(call.directory().clone()).rooted();
+                    let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
                     let after = call.timeout().into_inner();
@@ -134,8 +130,8 @@ impl Home {
 
 impl Spot {
     fn rooted(&self) -> Spot {
-        Spot(match self.0.strip_prefix(HOME) {
-            Ok(inside) => inside.to_path_buf(),
+        Spot(match self.0.strip_prefix(&Location::from(HOME)) {
+            Ok(inside) => inside,
             Err(_outside) => self.0.clone(),
         })
     }

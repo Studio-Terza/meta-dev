@@ -2,14 +2,12 @@
 
 use std::ffi::OsStr;
 use std::process::ExitCode;
-use test_failure::{Failed, Passed};
+use test_failure::{Drawn, Failed, Passed};
 
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use newtype::Wrapping;
-use proptest::prelude::{any, prop_assert_eq};
-use proptest::test_runner::{Config, RngSeed, TestRunner};
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
 };
@@ -116,21 +114,32 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
 
 #[test]
 fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
-    let cases = ("[a-z]{1,8}-unheard", "[a-z]{1,8}_unheard", any::<Instant>(), any::<Kind>(), any::<SessionId>());
-    let config = Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() };
-    let ran = TestRunner::new(config).run(&cases, |(kind, block, instant, named, session)| {
+    let cases = Drawn::of((
+        Drawn::of("[a-z]{1,8}-unheard"),
+        Drawn::of("[a-z]{1,8}_unheard"),
+        Drawn::<Instant>::any(),
+        Drawn::<Kind>::any(),
+        Drawn::<SessionId>::any(),
+    ));
+    Passed::always(&cases, |(kind, block, instant, named, session)| {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
-        let blocked = format!("{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n");
-        let shown = |text: String| Read::complete(text.as_bytes(), Cursor::default()).map_err(Failed::from).map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>());
-        prop_assert_eq!(shown(unknown), Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]));
-        prop_assert_eq!(shown(blocked), Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()]));
-        prop_assert_eq!(Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), Some(instant));
-        prop_assert_eq!(Kind::try_new(named.to_string()).ignoring(Ignored::Refused), Some(named));
-        prop_assert_eq!(SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), Some(session));
-        Ok(())
-    });
-    Passed::succeeded(ran)
+        let blocked = format!(
+            "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
+        );
+        let shown = |text: String| {
+            Read::complete(text.as_bytes(), Cursor::default())
+                .map_err(Failed::from)
+                .map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>())
+        };
+        Passed::all([
+            Passed::equal(&shown(unknown), &Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()])),
+            Passed::equal(&shown(blocked), &Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()])),
+            Passed::equal(&Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), &Some(instant)),
+            Passed::equal(&Kind::try_new(named.to_string()).ignoring(Ignored::Refused), &Some(named)),
+            Passed::equal(&SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), &Some(session)),
+        ])
+    })
 }
 
 #[test]

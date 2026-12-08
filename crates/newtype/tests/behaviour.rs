@@ -1,11 +1,10 @@
 use std::collections::BTreeSet;
+use std::process::ExitCode;
 
 use invariants::{Ignoring, ignored};
 use newtype::Arbitrary;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Wrapping};
-use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
-use proptest::strategy::{Strategy, ValueTree};
-use proptest::test_runner::{Config, RngSeed, TestError, TestRunner};
+use test_failure::{Drawn, Failed, Passed};
 
 ignored! {
     enum Ignored {
@@ -66,7 +65,7 @@ impl Checked for Digest {
 }
 
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
-#[newtype(strategy = proptest::strategy::Strategy::prop_map(0u32..100, |half| half * 2))]
+#[newtype(strategy = Drawn::of(0u32..100).mapped(|half| half * 2))]
 struct Even(u32);
 
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -150,8 +149,8 @@ enum Parity {
 }
 
 impl Parity {
-    fn sampled() -> impl proptest::strategy::Strategy<Value = Parity> {
-        proptest::strategy::Strategy::prop_map(any::<Count>(), Parity::from)
+    fn sampled() -> Drawn<Parity> {
+        Drawn::<Count>::any().mapped(Parity::from)
     }
 
     fn number(self) -> Count {
@@ -204,33 +203,70 @@ impl Pairs {
     const NONE: Rounds = Rounds::new(0);
 }
 
-proptest! {
-    #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
-    #[test]
-    fn newtypes_keep_write_count_and_generate_what_they_hold(number in any::<usize>(), text in any::<String>(), byte in any::<u8>(), rounds in any::<Rounds>(), word in any::<Word>(), wrapper in any::<Wrapper<u16>>(), small in any::<Small>(), digest in any::<Digest>(), even in any::<Even>(), many in any::<Many<u8>>()) {
-        prop_assert_eq!((Rounds::new(number).into_inner(), Label::new(text.clone()).into_inner(), Wrapper::new(byte).into_inner()), (number, text.clone(), byte));
-        prop_assert_eq!(Coding::read::<Rounds>(Coding::written(&rounds)), Some(rounds));
-        prop_assert_eq!(Coding::read::<Wrapper<u16>>(Coding::written(&wrapper)), Some(wrapper));
-        prop_assert_eq!(Coding::read::<Word>(Coding::written(&word)), Some(word.clone()));
-        prop_assert!(Word::checked(&word.into_inner()).is_ok());
+#[test]
+fn newtypes_keep_write_count_and_generate_what_they_hold() -> Result<ExitCode, Failed> {
+    let held = Drawn::of((
+        Drawn::<usize>::any(),
+        Drawn::<String>::any(),
+        Drawn::<u8>::any(),
+        Drawn::<Rounds>::any(),
+        Drawn::<Word>::any(),
+        Drawn::<Wrapper<u16>>::any(),
+    ));
+    let kept = Passed::always(&held, |(number, text, byte, rounds, word, wrapper)| {
         let built = Word::try_new(text.clone()).ignoring(Ignored::Refused);
         let read = built.as_ref().and_then(|made| Coding::read::<Word>(Coding::written(made)));
-        prop_assert_eq!([Coding::word(&Label::new(text)), read], [built.clone(), built]);
-        prop_assert_eq!(Coding::written(&Rounds::new(number)), Some(Encoded::new(number.to_string())));
-        prop_assert!(Small::checked(&small.into_inner()).is_ok());
-        prop_assert!(Digest::checked(&digest.into_inner()).is_ok());
-        prop_assert!(even.into_inner().is_multiple_of(2));
-        prop_assert_eq!(Many::new(many.clone().into_inner()), many);
-    }
+        Passed::all([
+            Passed::equal(
+                &(
+                    Rounds::new(number).into_inner(),
+                    Label::new(text.clone()).into_inner(),
+                    Wrapper::new(byte).into_inner(),
+                ),
+                &(number, text.clone(), byte),
+            ),
+            Passed::equal(&Coding::read::<Rounds>(Coding::written(&rounds)), &Some(rounds)),
+            Passed::equal(&Coding::read::<Wrapper<u16>>(Coding::written(&wrapper)), &Some(wrapper)),
+            Passed::equal(&Coding::read::<Word>(Coding::written(&word)), &Some(word.clone())),
+            Passed::equal(&Word::checked(&word.into_inner()).is_ok(), &true),
+            Passed::equal(&[Coding::word(&Label::new(text)), read], &[built.clone(), built]),
+            Passed::equal(&Coding::written(&Rounds::new(number)), &Some(Encoded::new(number.to_string()))),
+        ])
+    });
+    let generated =
+        Drawn::of((Drawn::<Small>::any(), Drawn::<Digest>::any(), Drawn::<Even>::any(), Drawn::<Many<u8>>::any()));
+    let shaped = Passed::always(&generated, |(small, digest, even, many)| {
+        Passed::equal(
+            &(
+                Small::checked(&small.into_inner()).is_ok(),
+                Digest::checked(&digest.into_inner()).is_ok(),
+                even.into_inner().is_multiple_of(2),
+                Many::new(many.clone().into_inner()),
+            ),
+            &(true, true, true, many),
+        )
+    });
+    Passed::all([kept, shaped])
+}
 
-    #[test]
-    fn displays_constructors_and_generators_hold_their_shape(number in any::<u32>(), tag in any::<char>(), span in any::<Span>(), ratio in any::<Ratio>(), parity in any::<Parity>()) {
-        prop_assert_eq!(Shown::new(number).to_string().parse::<u32>().ignoring(Ignored::Refused), Some(number));
-        prop_assert_eq!(Tagged::new(tag).to_string(), tag.to_string());
-        prop_assert!(span.start <= span.end);
-        prop_assert_eq!(Ratio::try_new(ratio.above, ratio.below), Ok(ratio));
-        prop_assert_eq!(Parity::from(parity.number()), parity);
-    }
+#[test]
+fn displays_constructors_and_generators_hold_their_shape() -> Result<ExitCode, Failed> {
+    let held = Drawn::of((
+        Drawn::<u32>::any(),
+        Drawn::<char>::any(),
+        Drawn::<Span>::any(),
+        Drawn::<Ratio>::any(),
+        Drawn::<Parity>::any(),
+    ));
+    Passed::always(&held, |(number, tag, span, ratio, parity)| {
+        Passed::all([
+            Passed::equal(&Shown::new(number).to_string().parse::<u32>().ignoring(Ignored::Refused), &Some(number)),
+            Passed::equal(&Tagged::new(tag).to_string(), &tag.to_string()),
+            Passed::equal(&(span.start <= span.end), &true),
+            Passed::equal(&Ratio::try_new(ratio.above, ratio.below), &Ok(ratio)),
+            Passed::equal(&Parity::from(parity.number()), &parity),
+        ])
+    })
 }
 
 #[test]
@@ -240,14 +276,12 @@ fn a_check_decides_what_is_built() {
 }
 
 #[test]
-fn derived_checked_generators_stay_under_the_rejection_bound() {
-    let bounded = || {
-        let config = Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() };
-        TestRunner::new(Config { max_local_rejects: config.cases, ..config })
-    };
-    assert!(bounded().run(&any::<Word>(), |_| Ok(())).is_ok());
-    assert!(bounded().run(&any::<Small>(), |_| Ok(())).is_ok());
-    assert!(bounded().run(&any::<Digest>(), |_| Ok(())).is_ok());
+fn derived_checked_generators_stay_under_the_rejection_bound() -> Result<ExitCode, Failed> {
+    Passed::all([
+        Passed::always(&Drawn::<Word>::any(), |word| Passed::found(Some(word))),
+        Passed::always(&Drawn::<Small>::any(), |small| Passed::found(Some(small))),
+        Passed::always(&Drawn::<Digest>::any(), |digest| Passed::found(Some(digest))),
+    ])
 }
 
 #[test]
@@ -256,15 +290,13 @@ fn derived_constructors_build_constants() {
 }
 
 #[test]
-fn an_enum_generates_every_variant() {
-    let mut runner = TestRunner::deterministic();
-    let kinds: BTreeSet<Kind> =
-        (0..64_u8).flat_map(|_| any::<Shape<char>>().new_tree(&mut runner)).map(|tree| tree.current().kind()).collect();
-    assert_eq!(kinds, BTreeSet::from([Kind::Box, Kind::Dot, Kind::Line]));
+fn an_enum_generates_every_variant() -> Result<ExitCode, Failed> {
+    let kinds: BTreeSet<Kind> = Drawn::<Shape<char>>::any().samples()?.into_iter().map(|shape| shape.kind()).collect();
+    Passed::equal(&kinds, &BTreeSet::from([Kind::Box, Kind::Dot, Kind::Line]))
 }
 
 #[test]
-fn a_constructor_that_refuses_everything_aborts_generation() {
-    let refused = TestRunner::deterministic().run(&any::<Refused>(), |_| Ok(()));
-    assert!(matches!(refused, Err(TestError::Abort(_))));
+fn a_constructor_that_refuses_everything_aborts_generation() -> Result<ExitCode, Failed> {
+    let refused = Passed::always(&Drawn::<Refused>::any(), |refused| Passed::found(Some(refused)));
+    Passed::equal(&refused.is_err(), &true)
 }
