@@ -17,7 +17,9 @@ use git_ports::{Branch, BranchDelete, Listing, WorktreeList, WorktreeRemove};
 use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, State, Tail, Tailed, Tape};
+use machine::{
+    Answerer, Boxed, Driven, Edge, Ended, Lock, Next, Played, Read, Refusal, State, Tail, Tailed, Tape, Unlock, Written,
+};
 use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
@@ -34,7 +36,7 @@ pub use installing::Begun as Installing;
 pub use state::{
     Attempted, Escalations, Followed, Installs, Ledger, Merges, Reconciled, Reconciles, Seat, Site, Unmade,
 };
-use state::{Carrying, Heads, Heard};
+use state::{Carrying, Heads, Heard, Unlocking};
 use tending::{Surveying, Tended, Tends, Work};
 
 #[derive(Debug)]
@@ -58,7 +60,7 @@ where
 {
     Ended(K::Next),
     Queueing(Boxed<Queueing<K>>),
-    Watching(Boxed<Watching<K>>),
+    Locking(Boxed<Locking<K>>),
 }
 
 #[derive(Next, Debug)]
@@ -67,6 +69,15 @@ where
     K::Next: Driven,
 {
     Ended(K::Next),
+    Locking(Boxed<Locking<K>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Seized<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    Yielded(K::Next),
     Watching(Boxed<Watching<K>>),
 }
 
@@ -75,7 +86,7 @@ pub enum Judged<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
 {
-    Done(K::Next),
+    Done(Unlocking<K>),
     Comparing(Boxed<Comparing<K>>),
     Viewing(Boxed<Viewing<K>>),
     Reading(Boxed<Reading<K>>),
@@ -183,7 +194,9 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
-        let configured = local.origin(|given| ground.resolved(given)).map(|origin| Seat { origin, now: ground.now() });
+        let lock = ground.kept(Kept::Reconcile);
+        let configured =
+            local.origin(|given| ground.resolved(given)).map(|origin| Seat { origin, now: ground.now(), lock });
         let queued = local.queue.map(|file| ground.resolved(&file));
         let work = local.work.map(|worker| Work {
             session: worker.session,
@@ -200,7 +213,7 @@ impl Reconciling {
             (Some(seat), None) => {
                 let (queue, withheld) = (Queue::default(), Escalations::Withheld);
                 let begun = Reconciles::begun(seat, queue, persistence, merges, installs, withheld, then);
-                Located::Watching(Boxed::new(Reconciles::watched(begun)))
+                Located::Locking(Boxed::new(begun))
             }
             (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
         }
@@ -223,8 +236,9 @@ where
         installs: Installs,
         escalations: Escalations,
         then: K,
-    ) -> Observing<K> {
-        let Seat { origin, now } = seat;
+    ) -> Locking<K> {
+        let Seat { origin, now, lock: place } = seat;
+        let lock = (persistence == Persistence::File).then(|| Lock(place.file()));
         let directory = origin.checkout.inner().clone();
         let repository = origin.repository.clone();
         let (main, installed, landed, worktrees) = match &installs {
@@ -238,10 +252,23 @@ where
         };
         let heads = Heads::default();
         let (unmade, missed) = (None, Vec::new());
-        let reconciles =
-            Reconciles { origin, now, queue, persistence, merges, installs, escalations, heads, unmade, missed, then };
+        let unlock = None;
+        let reconciles = Reconciles {
+            origin,
+            now,
+            unlock,
+            queue,
+            persistence,
+            merges,
+            installs,
+            escalations,
+            heads,
+            unmade,
+            missed,
+            then,
+        };
         let pulls = OpenPulls { repository, directory };
-        Observing { pulls, main, installed, closed: landed, worktrees, reconciles }
+        Locking { lock, observing: Observing { pulls, main, installed, closed: landed, worktrees, reconciles } }
     }
 
     fn watched(observing: Observing<K>) -> Watching<K> {
@@ -420,6 +447,17 @@ where
 }
 
 #[derive(State, Debug)]
+#[state(Next = Seized<K>, by = Reconciling::locking)]
+pub struct Locking<K: Edge<Result<Reconciled, Failure>>>
+where
+    K::Next: Driven,
+{
+    #[asks]
+    lock: Option<Lock>,
+    observing: Observing<K>,
+}
+
+#[derive(State, Debug)]
 #[state(Next = Observing<K>, by = Reconciling::watching)]
 pub struct Watching<K: Edge<Result<Reconciled, Failure>>>
 where
@@ -564,9 +602,28 @@ impl Reconciling {
             Ok(queue) => {
                 let escalations = Escalations::Taken(ledger);
                 let begun = Reconciles::begun(seat, queue, persistence, merges, installs, escalations, then);
-                Queued::Watching(Boxed::new(Reconciles::watched(begun)))
+                Queued::Locking(Boxed::new(begun))
             }
             Err(failure) => Queued::Ended(then.take(Err(failure))),
+        }
+    }
+
+    pub fn locking<K: Edge<Result<Reconciled, Failure>>>(
+        state: Locking<K>,
+        locked: Option<Result<Written, Refusal>>,
+    ) -> Seized<K>
+    where
+        K::Next: Driven,
+    {
+        let Locking { lock, observing } = state;
+        match locked {
+            None => Seized::Watching(Boxed::new(Reconciles::watched(observing))),
+            Some(Ok(_held)) => {
+                let reconciles = Reconciles { unlock: lock.map(|Lock(file)| Unlock(file)), ..observing.reconciles };
+                Seized::Watching(Boxed::new(Reconciles::watched(Observing { reconciles, ..observing })))
+            }
+            Some(Err(Refusal::Taken)) => Seized::Yielded(observing.reconciles.yielded()),
+            Some(Err(refused)) => Seized::Yielded(observing.reconciles.then.take(Err(Failure::Unlockable(refused)))),
         }
     }
 

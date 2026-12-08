@@ -14,7 +14,7 @@ use machine::{Boxed, Edge, Next, Read, Refusal, State};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
-    Attempted, Escalations, Followed, Installs, Ledger, Merges, Observing, Reconciled, Reconciles, Seat,
+    Attempted, Escalations, Followed, Installs, Ledger, Locking, Merges, Reconciled, Reconciles, Seat,
 };
 use super::super::cites::Cites;
 use super::super::reply::Reply;
@@ -24,7 +24,9 @@ use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Cause as Escalation, Detail, Encoded, Job, Line, Origin, Queue, Sha, Target, UnreadStep};
+use crate::cli::request::{
+    Cause as Escalation, Detail, Encoded, Job, Kept, Line, Origin, Queue, Sha, Target, UnreadStep,
+};
 use newtype::{Ours, Wrapping};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,7 +90,7 @@ pub(super) enum Polled<'ground> {
 #[derive(Next, Debug)]
 pub(super) enum Held<'ground> {
     Finished(Finished),
-    Judging(Boxed<Observing<Judging<'ground>>>),
+    Judging(Boxed<Locking<Judging<'ground>>>),
     Watching(Watching<'ground>),
 }
 
@@ -154,16 +156,17 @@ impl<'ground> Watched<'ground> {
         origin: Origin,
         pushed: Pushed,
         passed: Vec<Target>,
-    ) -> Boxed<Observing<Awaiting<'ground>>> {
+    ) -> Boxed<Locking<Awaiting<'ground>>> {
         let watched = Watched { desk, origin, pushed, passed };
         Boxed::new(watched.reconciled(Awaiting))
     }
 
-    fn reconciled<K: Edge<Result<Reconciled, Failure>>>(self, then: impl FnOnce(Watched<'ground>) -> K) -> Observing<K>
+    fn reconciled<K: Edge<Result<Reconciled, Failure>>>(self, then: impl FnOnce(Watched<'ground>) -> K) -> Locking<K>
     where
         K::Next: machine::Driven,
     {
-        let seat = Seat { origin: self.origin.clone(), now: self.desk.ground.now() };
+        let ground = self.desk.ground;
+        let seat = Seat { origin: self.origin.clone(), now: ground.now(), lock: ground.kept(Kept::Reconcile) };
         let from = self.desk.ground.rendered(&self.desk.directory);
         let escalations =
             self.desk.queue().map_or(Escalations::Withheld, |file| Escalations::Taken(Ledger { file, from }));
@@ -240,7 +243,7 @@ pub(super) struct Creating<'ground> {
 }
 
 #[derive(State, Debug)]
-#[state(Next = Then<Boxed<Observing<Awaiting<'ground>>>>, by = Opening::numbering)]
+#[state(Next = Then<Boxed<Locking<Awaiting<'ground>>>>, by = Opening::numbering)]
 pub(super) struct Numbering<'ground> {
     #[asks]
     pull: BranchPull,
@@ -353,7 +356,7 @@ impl<'ground> Opening<'ground> {
     fn numbering(
         state: Numbering<'ground>,
         answered: Result<Opened, Unanswered<JsonFailure>>,
-    ) -> Then<Boxed<Observing<Awaiting<'ground>>>> {
+    ) -> Then<Boxed<Locking<Awaiting<'ground>>>> {
         let Numbering { opening, .. } = state;
         match answered {
             Ok(opened) => {
