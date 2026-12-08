@@ -1,20 +1,15 @@
 use std::collections::BTreeSet;
-use std::fs::{self, File};
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
-use test_failure::{Failed, Passed};
+use test_failure::{Drawn, Failed, Passed};
 
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
-use file_ports::Disk;
+use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
 use machine::{Answered, Asked, Commit, Fetch, Request, Stores};
 use port_core::{Op, Port, Run};
-use proptest::option;
-use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
-use proptest::test_runner::{Config, RngSeed};
 use sqlite_ports::{Sqlite, SqliteOpener};
 use store_ports::{
     Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
@@ -103,26 +98,22 @@ impl Place {
         TempDir::new().map(|directory| Place { directory })
     }
 
-    fn store(&self) -> PathBuf {
-        self.directory.path().join(".meta").join("design.sqlite")
+    fn store(&self) -> Location {
+        Location::from(self.directory.path()).join(".meta").join("design.sqlite")
     }
 
-    fn shelved(folder: &Path) -> Result<Vec<PathBuf>, Failed> {
-        let listed: BTreeSet<PathBuf> =
-            fs::read_dir(folder)?.map(|entry| entry.map(|found| found.path())).collect::<Result<_, _>>()?;
+    fn shelved(folder: &Location) -> Result<Vec<Location>, Failed> {
+        let listed: BTreeSet<Location> = Disk.entries(folder)?.into_iter().collect();
         Ok(listed.into_iter().collect())
     }
 
-    fn aged(files: &[PathBuf], ago: Duration) -> Result<Vec<SystemTime>, Failed> {
-        let then = SystemTime::now() - ago;
-        files
-            .iter()
-            .map(|file| Ok(File::options().write(true).open(file)?.set_modified(then).map(|()| then)?))
-            .collect()
+    fn aged(files: &[Location], ago: Duration) -> Result<Vec<Filed>, Failed> {
+        let then = SystemTime::from(Wall::now()) - ago;
+        files.iter().map(|file| Ok(Disk.retouch(file, then)?)).collect()
     }
 
     fn opened<S: Schema>(&self) -> <SqliteOpener<Disk> as Opens>::Store {
-        SqliteOpener::new(Disk).file::<S>(file_ports::Location::from(self.store()))
+        SqliteOpener::new(Disk).file::<S>(self.store())
     }
 
     fn cursor(store: &Port<'_, Sqlite<Disk>>) -> Result<Cursor, Failed> {
@@ -135,17 +126,16 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
     let place = Place::new()?;
     let run = Run::root();
     let store = run.port(place.opened::<StreamSchema>());
-    assert!(place.store().metadata().is_err());
+    assert_eq!(Disk.kind(&place.store()), Kind::Missing);
     assert_eq!(store.ask(Write(Resumed))?, Written::new(1));
-    assert!(place.store().metadata().is_err());
-    let [stamped] = <[PathBuf; 1]>::try_from(Place::shelved(&place.store().with_extension(""))?)
+    assert_eq!(Disk.kind(&place.store()), Kind::Missing);
+    let [stamped] = <[Location; 1]>::try_from(Place::shelved(&place.store().renamed(Renaming::Extension("")))?)
         .map_err(|found| format!("{found:?}"))?;
-    let names: Vec<_> =
-        Place::shelved(&stamped)?.into_iter().filter_map(|file| file.file_name().map(ToOwned::to_owned)).collect();
-    Passed::equal(
-        names.as_slice(),
-        &["design.sqlite", "design.sqlite-shm", "design.sqlite-wal"].map(std::ffi::OsString::from),
-    )
+    let names: Vec<String> = Place::shelved(&stamped)?
+        .iter()
+        .filter_map(|file| file.name(Naming::Whole).map(|name| name.to_string_lossy().into_owned()))
+        .collect();
+    Passed::equal(names.as_slice(), &["design.sqlite", "design.sqlite-shm", "design.sqlite-wal"].map(String::from))
 }
 
 #[test]
@@ -167,7 +157,7 @@ fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -
     assert_eq!(altered.ask(Write(Resumed))?, Written::new(1));
     let restored = run.port(place.opened::<StreamSchema>());
     assert_eq!(Place::cursor(&restored)?, Cursor::new(Offset::try_new(7)?));
-    Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &2)
+    Passed::equal(&Place::shelved(&place.store().renamed(Renaming::Extension("")))?.len(), &2)
 }
 
 #[test]
@@ -176,22 +166,22 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened::<Altered>()).ask(Write(Resumed))?, Written::new(1));
-    let [altered] = <[PathBuf; 1]>::try_from(Place::shelved(&place.store().with_extension(""))?)
+    let [altered] = <[Location; 1]>::try_from(Place::shelved(&place.store().renamed(Renaming::Extension("")))?)
         .map_err(|found| format!("{found:?}"))?;
-    let unstamped = [place.store(), place.store().with_extension("sqlite-wal")];
-    unstamped.iter().try_for_each(|file| fs::write(file, []))?;
+    let unstamped = [place.store(), place.store().renamed(Renaming::Extension("sqlite-wal"))];
+    unstamped.iter().try_for_each(|file| Disk.write(file, Bytes::default()).map(|_filed| ()))?;
     let lately = Duration::from_hours(1);
     Place::aged(&Place::shelved(&altered)?, lately)?;
     Place::aged(&unstamped, lately)?;
     assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(1));
-    assert!(altered.metadata().is_ok() && unstamped.iter().all(|file| file.metadata().is_ok()));
+    assert!(Disk.kind(&altered) != Kind::Missing && unstamped.iter().all(|file| Disk.kind(file) != Kind::Missing));
     let unused = Duration::from_hours(48);
     Place::aged(&Place::shelved(&altered)?, unused)?;
     Place::aged(&unstamped, unused)?;
     let reopened = run.port(place.opened::<StreamSchema>());
     assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
-    assert!(altered.metadata().is_err() && unstamped.iter().all(|file| file.metadata().is_err()));
-    Passed::equal(&Place::shelved(&place.store().with_extension(""))?.len(), &1)
+    assert!(Disk.kind(&altered) == Kind::Missing && unstamped.iter().all(|file| Disk.kind(file) == Kind::Missing));
+    Passed::equal(&Place::shelved(&place.store().renamed(Renaming::Extension("")))?.len(), &1)
 }
 
 #[test]
@@ -227,20 +217,39 @@ impl Stored {
     }
 }
 
-proptest! {
-    #![proptest_config(Config { failure_persistence: None, rng_seed: RngSeed::Fixed(0), ..Config::default() })]
-    #[test]
-    fn every_column_reads_back_and_refuses_what_it_cannot_hold(uuid in any::<Uuid>(), session in any::<SessionId>(), instant in any::<Instant>(), body in any::<Body>(), offset in any::<Offset>(), optional in option::of(any::<Body>()), task in any::<TaskId>(), misspelled in "[a-z]{0,3}[A-Z ]{1,3}", negative in i64::MIN..0) {
-        prop_assert_eq!(Stored::back::<Uuid>(&uuid.raw()), Some(uuid));
-        prop_assert_eq!(Stored::back::<SessionId>(&session.raw()), Some(session));
-        prop_assert_eq!(Stored::back::<Instant>(&instant.raw()), Some(instant));
-        prop_assert_eq!(Stored::back::<Body>(&body.raw()), Some(body));
-        prop_assert_eq!(Stored::back::<Offset>(&offset.raw()), Some(offset));
-        prop_assert_eq!(Stored::back::<Option<Body>>(&optional.raw()), Some(optional));
-        prop_assert_eq!(Stored::back::<TaskId>(&task.raw()), Some(task));
-        prop_assert!(matches!(Authorship::from_raw(misspelled), Err(ColumnFailure::Misspelled(_))));
-        prop_assert!(matches!(Offset::from_raw(negative), Err(ColumnFailure::Refused(_))));
-    }
+#[test]
+fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode, Failed> {
+    let held = Drawn::of((
+        Drawn::<Uuid>::any(),
+        Drawn::<SessionId>::any(),
+        Drawn::<Instant>::any(),
+        Drawn::<Body>::any(),
+        Drawn::<Offset>::any(),
+        Drawn::<Body>::any().maybe(),
+        Drawn::<TaskId>::any(),
+    ));
+    let read = Passed::always(&held, |(uuid, session, instant, body, offset, optional, task)| {
+        Passed::all([
+            Passed::equal(&Stored::back::<Uuid>(&uuid.raw()), &Some(uuid)),
+            Passed::equal(&Stored::back::<SessionId>(&session.raw()), &Some(session)),
+            Passed::equal(&Stored::back::<Instant>(&instant.raw()), &Some(instant)),
+            Passed::equal(&Stored::back::<Body>(&body.raw()), &Some(body)),
+            Passed::equal(&Stored::back::<Offset>(&offset.raw()), &Some(offset)),
+            Passed::equal(&Stored::back::<Option<Body>>(&optional.raw()), &Some(optional)),
+            Passed::equal(&Stored::back::<TaskId>(&task.raw()), &Some(task)),
+        ])
+    });
+    let unfit = Drawn::of((Drawn::of("[a-z]{0,3}[A-Z ]{1,3}"), i64::MIN..0));
+    let refused = Passed::always(&unfit, |(misspelled, negative)| {
+        Passed::equal(
+            &(
+                matches!(Authorship::from_raw(misspelled), Err(ColumnFailure::Misspelled(_))),
+                matches!(Offset::from_raw(negative), Err(ColumnFailure::Refused(_))),
+            ),
+            &(true, true),
+        )
+    });
+    Passed::all([read, refused])
 }
 
 #[test]

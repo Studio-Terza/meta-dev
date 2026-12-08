@@ -4,16 +4,15 @@ use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShe
 use file_ports::Location;
 use json_ports::Grammar;
 use port_core::{Calls, Run};
-use serde::Deserialize;
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, serde::Deserialize)]
 struct Fixture {
     call: Vec<Spoken>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, serde::Deserialize)]
 struct Spoken {
     program: String,
     arguments: Vec<String>,
@@ -23,7 +22,7 @@ struct Spoken {
     output: Shown,
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Shown {
     #[default]
