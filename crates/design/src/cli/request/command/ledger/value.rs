@@ -172,6 +172,16 @@ impl Sighting {
     }
 }
 
+impl Featured {
+    pub fn pull(&self) -> PullId {
+        self.pull
+    }
+
+    pub fn details(&self) -> &[Laned] {
+        &self.details
+    }
+}
+
 impl Laned {
     fn each(pull: &Pull, specs: &[Spec]) -> Vec<Laned> {
         pull.details
@@ -191,8 +201,15 @@ impl Laned {
 }
 
 impl Value {
+    pub fn featured(&self) -> Option<&Featured> {
+        match self {
+            Value::Feature(featured) => Some(featured),
+            Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(_) => None,
+        }
+    }
+
     pub fn closed(&self, specs: &[Spec]) -> Option<&Featured> {
-        let Value::Feature(featured) = self else { return None };
+        let featured = self.featured()?;
         let core: Vec<&Laned> = featured.details.iter().filter(|laned| laned.lane == Laning::Core).collect();
         let done = |laned: &&Laned| {
             specs.iter().find_map(|spec| spec.entry(&laned.detail)).map(Entry::status) == Some(Status::Done)
