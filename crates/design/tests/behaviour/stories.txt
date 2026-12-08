@@ -4449,7 +4449,7 @@ read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
 
-## tree plants the ruling tree from every owner message into the workspace, a build reply that does not read as nodes plants nothing, and recall refuses to measure with no tree planted
+## tree plants the ruling tree from every owner message into the workspace, --measured plants the sapling from the messages said strictly before the cutoff, a build reply that does not read as nodes plants nothing, and recall refuses to measure with no tree planted
 $ tree < 
 planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
@@ -4468,6 +4468,24 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 file work/.meta/rulings.json:
 {"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
+$ tree --measured < 
+planted 1 rulings, 1 of them ideals
+Ok(Planted) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+make work/.meta/agents
++900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
+Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
+Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
+- ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
+- high: a project or broad area of work, holding the rulings that govern it as a whole.
+- feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
+- impl: one ruling about how a feature is built, under its feature.
+Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+
+[{"n":1,"body":"Said before the cutoff, so the measured tree holds it."}]
+
+file work/.meta/agents/recall-rulings.json:
+{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}
 $ tree < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -4533,9 +4551,10 @@ $ recall --check <
 Err("the recall record measured search 00, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record\n"
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
