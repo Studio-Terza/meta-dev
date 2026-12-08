@@ -138,8 +138,8 @@ impl SystemShell {
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
         match SystemShell::waited(&mut running.child, running.deadline)? {
             Waited::Exited(status) => {
-                let printed = Printed::new(SystemShell::collected(running.reading)?);
-                let complained = Complained::new(SystemShell::collected(running.complaining)?);
+                let printed = Printed::new(SystemShell::collected(running.reading.take())?);
+                let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
                 Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
             }
             Waited::Overdue => SystemShell::killed(&mut running.child),
@@ -160,14 +160,37 @@ impl SystemShell {
     }
 
     fn killed(child: &mut Child) -> Result<Ran, DispatchFailure> {
+        Running::slain(child)
+            .and_then(|_signalled| child.wait())
+            .map(|_reaped| Ran::Overdue)
+            .map_err(DispatchFailure::Kill)
+    }
+}
+
+impl Running {
+    fn slain(child: &Child) -> io::Result<ExitStatus> {
         Command::new(SystemShell::KILL)
             .args(SystemShell::SIGNAL)
             .arg(format!("-{}", child.id()))
             .stderr(Stdio::null())
             .status()
-            .and_then(|_signalled| child.wait())
-            .map(|_reaped| Ran::Overdue)
-            .map_err(DispatchFailure::Kill)
+    }
+
+    fn alive(&mut self) -> Option<&mut Child> {
+        match self.child.try_wait() {
+            Ok(None) => Some(&mut self.child),
+            Ok(Some(_exited)) => None,
+            Err(_unknown) => None,
+        }
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let left = self.alive().map(|child| Running::slain(child).and_then(|_signalled| child.wait()));
+        left.map_or_default(|reaped| {
+            reaped.ignoring(Ignored::Unreaped);
+        });
     }
 }
 
