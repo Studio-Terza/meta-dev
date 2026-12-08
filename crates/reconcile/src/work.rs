@@ -56,12 +56,12 @@ impl Session {
         let checks = active.map_or(Checks::Settled, |_running| Checks::Running);
         let pids = self.running.clone();
         let restart = match (pids.as_slice(), heard, checks, self.working) {
-            ([], Heard::Quiet, _, Working::Idle) => Some(Restart::Resume(decisions.to_vec())),
+            ([], Heard::Quiet, _, _) => Some(Restart::Resume(decisions.to_vec())),
             ([_, ..], Heard::Quiet, Checks::Settled, Working::Idle) => {
                 Some(Restart::Replace { pids, decisions: decisions.to_vec() })
             }
             (_, Heard::Lately, _, _)
-            | (_, Heard::Quiet, _, Working::Live)
+            | ([_, ..], Heard::Quiet, _, Working::Live)
             | ([_, ..], Heard::Quiet, Checks::Running, Working::Idle) => None,
         };
         restart.filter(|_restart| !decisions.is_empty())
