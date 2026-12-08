@@ -1,5 +1,7 @@
 mod boundary;
 
+use std::ops::Not;
+
 use claude_ports::{Long, Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
@@ -58,15 +60,27 @@ pub struct Looking<'asked> {
 }
 
 #[derive(State, Debug)]
-#[state(Next = K::Next, by = Grove::building)]
+#[state(Next = Grown<K>, by = Grove::building)]
 pub struct Building<K: Edge<Planted>>
 where
     K::Next: Driven,
 {
     #[asks]
     planting: Long,
-    history: Vec<Said>,
+    planted: Planted,
+    slice: Vec<Said>,
+    rest: Vec<Vec<Said>>,
+    scratch: Place,
     then: K,
+}
+
+#[derive(Next, Debug)]
+pub enum Grown<K: Edge<Planted>>
+where
+    K::Next: Driven,
+{
+    Planted(K::Next),
+    Building(Boxed<Building<K>>),
 }
 
 #[derive(State, Debug)]
@@ -105,15 +119,48 @@ impl Grove {
         K: Edge<Planted>,
         K::Next: Driven,
     {
-        Building { planting: Tree::building(history, scratch), history: history.to_vec(), then }
+        let planted = Planted::seeded();
+        Building {
+            planting: planted.building(history, scratch),
+            planted,
+            slice: history.to_vec(),
+            rest: Vec::new(),
+            scratch: scratch.clone(),
+            then,
+        }
     }
 
-    pub fn building<K: Edge<Planted>>(state: Building<K>, built: Result<Reply, Unanswered<Unreplied>>) -> K::Next
+    fn grown<K>(planted: Planted, rest: &[Vec<Said>], scratch: &Place, then: K) -> Grown<K>
+    where
+        K: Edge<Planted>,
+        K::Next: Driven,
+    {
+        match rest.split_first() {
+            Some((slice, later)) => Grown::Building(Boxed::new(Building {
+                planting: planted.building(slice, scratch),
+                planted,
+                slice: slice.clone(),
+                rest: later.to_vec(),
+                scratch: scratch.clone(),
+                then,
+            })),
+            None => Grown::Planted(then.take(planted)),
+        }
+    }
+
+    pub fn building<K: Edge<Planted>>(state: Building<K>, built: Result<Reply, Unanswered<Unreplied>>) -> Grown<K>
     where
         K::Next: Driven,
     {
-        let Building { history, then, .. } = state;
-        then.take(Planted::of(Tree::default(), built, &history))
+        let Building { planted, slice, rest, scratch, then, .. } = state;
+        let halves = slice.split_at_checked(slice.len() / 2).filter(|(front, _back)| front.is_empty().not());
+        match (planted.grown(&built, &slice), halves) {
+            (None, Some((front, back))) => {
+                let slices: Vec<Vec<Said>> = [front.to_vec(), back.to_vec()].into_iter().chain(rest).collect();
+                Grove::grown(planted, &slices, &scratch, then)
+            }
+            (grown, _halves) => Grove::grown(planted.kept(built, grown), &rest, &scratch, then),
+        }
     }
 
     pub fn looked<K>(asked: Looking<'_>, tree: Option<Tree>, then: K) -> Looked<K>
