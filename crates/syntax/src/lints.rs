@@ -32,7 +32,7 @@ mod trait_bound_params;
 mod type_shape;
 mod vec_out_params;
 
-pub(crate) use bare_outcomes::{BareOutcomes, OutcomeFacts};
+pub(crate) use bare_outcomes::BareOutcomes;
 pub(crate) use call_cycles::{CallCycles, CallFacts};
 pub(crate) use derived_tables::DerivedTables;
 pub(crate) use derives_only::DerivesOnly;

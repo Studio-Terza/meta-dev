@@ -56,6 +56,7 @@ pub(crate) enum Relation {
     Implements,
     Fills,
     Builds,
+    Returns,
     Holds,
     Situates,
     Names(Anchor),
@@ -141,6 +142,7 @@ impl Relation {
             | Relation::Implements
             | Relation::Fills
             | Relation::Builds
+            | Relation::Returns
             | Relation::Holds
             | Relation::Situates => None,
         }

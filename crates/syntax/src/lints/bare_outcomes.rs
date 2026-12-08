@@ -1,13 +1,15 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::iter;
+use std::slice;
 use std::sync::Arc;
 
-use file_ports::Location;
+use newtype::Wrapping;
 
-use crate::finding::{Finding, Found};
+use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
+use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::Lint;
 use crate::model::{
     Enum, Expr, ExprKind, Function, Held, Impl, LiteralKind, Name, Segment, Signature, Struct, Type, TypePath,
 };
@@ -23,14 +25,9 @@ pub(crate) struct Named {
 #[derive(Debug)]
 pub(crate) enum OutcomeFact {
     Bare(Finding),
-    Optional { failure: Named, function: String, path: Arc<Location>, line: usize },
+    Optional { failure: Named, function: String, line: usize },
     Failure(Named),
     Declared(Named),
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct OutcomeFacts(Vec<OutcomeFact>);
 }
 
 #[derive(Debug)]
@@ -123,12 +120,9 @@ impl BareOutcomes<'_> {
             Shape::Unit => {
                 Some(self.bare(name.line(), format_args!("fn {} -> Result<(), _>", name.text()), BareOutcomes::FIX))
             }
-            Shape::Optional(failure) => Some(OutcomeFact::Optional {
-                failure: self.named(failure),
-                function: name.text(),
-                path: Arc::clone(self.source.shown()),
-                line: name.line(),
-            }),
+            Shape::Optional(failure) => {
+                Some(OutcomeFact::Optional { failure: self.named(failure), function: name.text(), line: name.line() })
+            }
             Shape::Valued => None,
         }
     }
@@ -241,51 +235,84 @@ impl Hooks for BareOutcomes<'_> {
 impl<'file> Lint<'file> for BareOutcomes<'file> {
     const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure";
 
-    type Fact = OutcomeFacts;
+    type Fact = Findings;
 
     fn new(source: &'file Source) -> BareOutcomes<'file> {
         BareOutcomes { source, facts: Vec::new(), impls: Vec::new() }
     }
 
-    fn fact(self, _: &'file Source) -> OutcomeFacts {
-        OutcomeFacts(self.facts)
+    fn fact(self, _: &'file Source) -> Findings {
+        let bare = self.facts.into_iter().filter_map(|fact| match fact {
+            OutcomeFact::Bare(finding) => Some(finding),
+            OutcomeFact::Optional { .. } | OutcomeFact::Failure(_) | OutcomeFact::Declared(_) => None,
+        });
+        Findings::held(bare)
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let file = Item::file(&krate, source.shown());
+        let held = self.facts.iter().filter_map(|fact| match fact {
+            OutcomeFact::Optional { failure, function, line } => {
+                let named = Item::of(Kind::Term, &krate, slice::from_ref(function));
+                Some(Claim::new(named, Relation::Returns, failure.item(), *line))
+            }
+            OutcomeFact::Failure(named) => {
+                let mark = Item::of(Kind::Meta, &named.crate_name, &[BareOutcomes::FAILURE.to_owned()]);
+                Some(Claim::new(named.item(), Relation::Holds, mark, 0))
+            }
+            OutcomeFact::Declared(named) => Some(Claim::new(file.clone(), Relation::Declares, named.item(), 0)),
+            OutcomeFact::Bare(_) => None,
+        });
+        Claims::of(held)
+    }
+
+    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
+        BareOutcomes::judging(claimed)
     }
 }
 
-impl Fact for OutcomeFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let failures: BTreeSet<Named> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                OutcomeFact::Failure(named) => Some(named.clone()),
-                OutcomeFact::Declared(_) | OutcomeFact::Bare(_) | OutcomeFact::Optional { .. } => None,
+impl Named {
+    fn item(&self) -> Item {
+        Item::of(Kind::Type, &self.crate_name, slice::from_ref(&self.name))
+    }
+}
+
+impl BareOutcomes<'_> {
+    const FAILURE: &'static str = "failure";
+
+    fn marked<'claimed>(claimed: &'claimed Claimed, mark: &str) -> BTreeSet<&'claimed Item> {
+        let held = claimed.files().flat_map(|filed| {
+            let holds = filed.claims.stated(Relation::Holds);
+            holds.filter(|claim| claim.object.named(mark).is_some()).map(|claim| &claim.subject).collect::<Vec<_>>()
+        });
+        held.collect()
+    }
+
+    fn judging(claimed: &Claimed) -> Vec<Finding> {
+        let failures = BareOutcomes::marked(claimed, BareOutcomes::FAILURE);
+        let declared: BTreeSet<&Item> = claimed
+            .files()
+            .flat_map(|filed| {
+                let declares = filed.claims.stated(Relation::Declares);
+                declares.filter_map(|claim| claim.object.kinded(Kind::Type)).collect::<Vec<_>>()
             })
             .collect();
-        let declared: BTreeSet<Named> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                OutcomeFact::Declared(named) => Some(named.clone()),
-                OutcomeFact::Failure(_) | OutcomeFact::Bare(_) | OutcomeFact::Optional { .. } => None,
-            })
-            .collect();
-        let anywhere: BTreeSet<&str> = failures.iter().map(|named| named.name.as_str()).collect();
-        self.0
-            .into_iter()
-            .filter_map(|fact| match fact {
-                OutcomeFact::Bare(finding) => Some(finding),
-                OutcomeFact::Optional { failure, function, path, line } => {
-                    let own = Some(&failure).filter(|named| declared.contains(*named));
-                    let failing =
-                        own.map_or_else(|| anywhere.contains(failure.name.as_str()), |named| failures.contains(named));
-                    failing.then(|| {
-                        Found::at(line, format_args!("fn {function} -> Option<{}>", failure.name), BareOutcomes::FIX)
-                            .in_file(BareOutcomes::HEADLINE, &path)
-                    })
-                }
-                OutcomeFact::Failure(_) | OutcomeFact::Declared(_) => None,
-            })
-            .collect()
+        let anywhere: BTreeSet<&str> = failures.iter().map(|named| named.shown()).collect();
+        let found = claimed.files().flat_map(|filed| {
+            let shown = filed.shown();
+            let returns = filed.claims.stated(Relation::Returns);
+            returns
+                .filter(|claim| {
+                    let own = Some(&claim.object).filter(|named| declared.contains(*named));
+                    own.map_or_else(|| anywhere.contains(claim.object.shown()), |named| failures.contains(named))
+                })
+                .map(|claim| {
+                    let said = format_args!("fn {} -> Option<{}>", claim.subject.shown(), claim.object.shown());
+                    Found::at(*claim.line.inner(), said, BareOutcomes::FIX).in_file(BareOutcomes::HEADLINE, &shown)
+                })
+                .collect::<Vec<Finding>>()
+        });
+        found.collect()
     }
 }

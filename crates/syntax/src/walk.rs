@@ -15,9 +15,8 @@ use crate::lints::{
     BareOutcomes, BoundFacts, CallCycles, CallFacts, ClaimFacts, DerivedTables, DerivesOnly, DisjointedPipelines,
     EdgeFacts, ExpressionFlow, ForeignFacts, HandDisplay, HandMachines, HandMeasures, HiddenLoops, HiddenTypes,
     ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge,
-    OutcomeFacts, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
-    QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
-    VecOutParams,
+    PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts,
+    RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -279,7 +278,7 @@ nodes!(walker {
         public_surface: PublicSurface<'file> => Findings,
         public_api_tests: PublicApiTests<'file> => Findings,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
-        bare_outcomes: BareOutcomes<'file> => OutcomeFacts,
+        bare_outcomes: BareOutcomes<'file> => Findings,
         no_dyn: NoDyn => Findings,
         derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
