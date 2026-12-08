@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use proc_macro2::TokenStream;
 use syn::DeriveInput;
-use syn::parse::{Nothing, Parse, ParseStream};
+use syn::parse::{Parse, ParseStream};
 
 pub trait Expansion: Parse {
     fn expansion(self) -> syn::Result<TokenStream>;
@@ -10,11 +10,6 @@ pub trait Expansion: Parse {
     #[must_use]
     fn derived(tokens: TokenStream) -> TokenStream {
         Self::compiled(syn::parse2::<Self>(tokens))
-    }
-
-    #[must_use]
-    fn attributed(attributes: TokenStream, item: TokenStream) -> TokenStream {
-        Self::compiled(syn::parse2::<Nothing>(attributes).and_then(|Nothing| syn::parse2::<Self>(item)))
     }
 
     #[must_use]
