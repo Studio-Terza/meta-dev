@@ -7,18 +7,17 @@ use console_ports::{Argument, Complaint, Shown};
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype::{Deserialize, Newtype, Wrapping};
-use serde::Deserialize as Deserialized;
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
 
 use ports::Word;
 
-#[derive(Debug, Deserialized)]
+#[derive(Debug, serde::Deserialize)]
 struct Fixture {
     case: Vec<Case>,
 }
 
-#[derive(Debug, Deserialized)]
+#[derive(Debug, serde::Deserialize)]
 struct Case {
     arguments: Vec<Word>,
     #[serde(default)]

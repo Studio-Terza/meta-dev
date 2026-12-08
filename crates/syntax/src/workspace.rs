@@ -36,16 +36,18 @@ impl Feature {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Needed {
-    Shipped,
-    Tests,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(from = "bool")]
 pub(crate) enum Built {
+    #[default]
     Plain,
     ProcMacro,
+}
+
+impl From<bool> for Built {
+    fn from(expands: bool) -> Built {
+        if expands { Built::ProcMacro } else { Built::Plain }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,7 +56,8 @@ pub(crate) enum Charter {
     Plain,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Claimed {
     Crates,
@@ -89,8 +92,7 @@ pub(crate) enum Stage {
     Run,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(strum::VariantArray, Clone, Copy, Debug)]
 enum Requires {
     Dependencies,
     BuildDependencies,
@@ -100,17 +102,12 @@ enum Requires {
 #[derive(Debug)]
 pub(crate) struct Dependency {
     name: String,
-    needed: Needed,
     line: usize,
 }
 
 impl Dependency {
     pub(crate) fn name(&self) -> &str {
         &self.name
-    }
-
-    pub(crate) fn needed(&self) -> Needed {
-        self.needed
     }
 
     pub(crate) fn line(&self) -> usize {

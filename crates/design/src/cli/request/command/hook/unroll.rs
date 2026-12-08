@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::Shown;
 use invariants::Ignoring;
+use json_ports::{JsonFailure, Raw};
 use newtype::{Newtype, Serialize, Wrapping};
 
 use file_ports::{Kind, Location, Text};
@@ -23,19 +24,34 @@ use crate::{HookEvent, Outcome};
 use rerun::{Gate, Merging};
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(try_from = "Arrived")]
 pub struct Running {
+    cwd: Given,
+    agent: Option<AgentId>,
+    session: Option<SessionId>,
+    tool: Tool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Arrived {
     #[serde(default)]
     cwd: Given,
     #[serde(rename = "agent_id", default)]
     agent: Option<AgentId>,
     #[serde(rename = "session_id", default)]
     session: Option<SessionId>,
-    #[serde(flatten)]
-    tool: Tool,
+    tool_name: Named,
+    tool_input: Raw,
 }
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(tag = "tool_name", content = "tool_input")]
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+enum Named {
+    Bash,
+    Agent,
+    SendMessage,
+}
+
+#[derive(Debug)]
 enum Tool {
     Bash(Input),
     Agent(Brief),
@@ -134,6 +150,20 @@ enum Scope {
     Lead,
     Bounded(Bounds),
     Unbriefed,
+}
+
+impl TryFrom<Arrived> for Running {
+    type Error = JsonFailure;
+
+    fn try_from(arrived: Arrived) -> Result<Running, JsonFailure> {
+        let Arrived { cwd, agent, session, tool_name, tool_input } = arrived;
+        let tool = match tool_name {
+            Named::Bash => Tool::Bash(tool_input.decoded()?),
+            Named::Agent => Tool::Agent(tool_input.decoded()?),
+            Named::SendMessage => Tool::SendMessage(tool_input.decoded()?),
+        };
+        Ok(Running { cwd, agent, session, tool })
+    }
 }
 
 impl Hook for Running {

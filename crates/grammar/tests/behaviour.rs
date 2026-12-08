@@ -17,10 +17,9 @@ use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
-use serde::Deserialize;
 use test_failure::Failed;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, serde::Deserialize)]
 struct Texts {
     bare: Vec<String>,
     cited: Vec<String>,

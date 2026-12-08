@@ -1,11 +1,11 @@
-search = "19d744059aa9d4bab840fc6a677b049c5f2b701c0c5bcadd0799b7325fc51a8d"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 24
-injected = 311
-bearing = 192
-answered = 33
-settled = 18
+injected = 256
+bearing = 174
+answered = 18
+settled = 6
 gold = 191
-kept = 45
+kept = 46
 
 [unread]
 unrun = 0

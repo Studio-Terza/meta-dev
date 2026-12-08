@@ -4,7 +4,8 @@ use std::process::ExitCode;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
-use test_failure::{Cases, Failed, Golden, Location, Passed, Pattern, Text};
+use proptest::strategy::Strategy;
+use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 
@@ -14,9 +15,49 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
     let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
     let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
     let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
-    let numbers = Passed::parsed(0..=u8::MAX).is_ok();
-    let unequal = Passed::parsed(proptest::num::f32::QUIET_NAN).is_ok();
+    let numbers = Passed::parsed(&Drawn::of(0..=u8::MAX)).is_ok();
+    let unequal = Passed::parsed(&Drawn::chosen(vec![f32::NAN])).is_ok();
     Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
+}
+
+#[test]
+fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed> {
+    let one = |value: u8| Drawn::chosen(vec![value]);
+    let nesting = Nesting { depth: Bound::new(3), size: Bound::new(8), branch: Bound::new(2) };
+    let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(drawn.samples()?.into_iter().collect());
+    let four = one(4);
+    let lengths: BTreeSet<usize> = one(7).many(2..=3).samples()?.iter().map(Vec::len).collect();
+    let maybe: BTreeSet<Option<u8>> = one(7).maybe().samples()?.into_iter().collect();
+    let paired: BTreeSet<(u8, u8)> = Drawn::of((one(1), one(2))).samples()?.into_iter().collect();
+    let nested = seen(one(0).nested(nesting, |inner| inner.mapped(|below| below.saturating_add(1))))?;
+    Passed::all([
+        Passed::equal(&seen(Drawn::chosen(vec![1, 2]))?, &BTreeSet::from([1, 2])),
+        Passed::equal(&seen(Drawn::either(vec![one(1), one(2)]))?, &BTreeSet::from([1, 2])),
+        Passed::equal(&seen(one(3).mapped(|three| three * 2))?, &BTreeSet::from([6])),
+        Passed::equal(&[seen(four.clone())?, seen(four)?], &[BTreeSet::from([4]), BTreeSet::from([4])]),
+        Passed::equal(&lengths, &BTreeSet::from([2, 3])),
+        Passed::equal(&maybe, &BTreeSet::from([None, Some(7)])),
+        Passed::equal(&paired, &BTreeSet::from([(1, 2)])),
+        Passed::equal(
+            &(nested.first(), nested.len() > 1, nested.iter().all(|depth| *depth <= 3)),
+            &(Some(&0), true, true),
+        ),
+    ])
+}
+
+#[test]
+fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_draws()
+-> Result<ExitCode, Failed> {
+    let never = |drawn: u8| Passed::equal(&drawn, &drawn.wrapping_add(1));
+    let [unrun, run] = [0, 1].map(|runs| Drawn::<u8>::any().tried(Trials::Fresh(Runs::new(runs)), never).is_ok());
+    let failing = Passed::always(&Drawn::of(0..10_u8), |drawn| Passed::equal(&(drawn < 5), &true));
+    let rare = Drawn::of((0..u32::MAX).prop_filter("one in twenty", |drawn| drawn % 20 == 0));
+    let refused = Passed::always(&rare, |drawn| Passed::found(Some(drawn)));
+    Passed::all([
+        Passed::equal(&(unrun, run), &(true, false)),
+        Passed::equal(&(failing.is_err(), refused.is_err()), &(true, true)),
+        Passed::always(&Drawn::<u8>::any(), |drawn| Passed::found(Some(drawn))),
+    ])
 }
 
 #[test]

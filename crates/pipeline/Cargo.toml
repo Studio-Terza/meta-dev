@@ -11,7 +11,7 @@ doctest = false
 bench = false
 
 [dev-dependencies]
-proptest.workspace = true
+test-failure = { path = "../test-failure" }
 
 [lints]
 workspace = true

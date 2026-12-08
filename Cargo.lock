@@ -785,6 +785,7 @@ dependencies = [
  "json-ports",
  "proptest",
  "serde",
+ "test-failure",
  "thiserror",
  "variant-ports",
 ]
@@ -814,7 +815,7 @@ checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 name = "pipeline"
 version = "0.1.0"
 dependencies = [
- "proptest",
+ "test-failure",
 ]
 
 [[package]]
@@ -948,6 +949,7 @@ dependencies = [
  "strum",
  "test-failure",
  "timer-ports",
+ "variant-ports",
 ]
 
 [[package]]
@@ -1270,6 +1272,7 @@ name = "toml-ports"
 version = "0.1.0"
 dependencies = [
  "json-ports",
+ "serde",
  "thiserror",
  "toml",
 ]

@@ -9,12 +9,37 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
-use newtype::Newtype;
-use proptest::prelude::Strategy;
-use proptest::strategy::ValueTree;
+use newtype::{Newtype, Wrapping};
+use proptest::arbitrary::{Arbitrary, any};
+use proptest::collection::{SizeRange, vec};
+use proptest::option;
+use proptest::sample::select;
+use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union, ValueTree};
 use proptest::string::string_regex;
-use proptest::test_runner::{Config, RngSeed, TestRunner};
+use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 use toml_ports::Toml;
+
+#[derive(Debug)]
+pub struct Drawn<Value>(BoxedStrategy<Value>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trials {
+    Seeded,
+    Fresh(Runs),
+}
+
+#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Runs(u32);
+
+#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bound(u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nesting {
+    pub depth: Bound,
+    pub size: Bound,
+    pub branch: Bound,
+}
 
 #[derive(PartialEq, Eq)]
 pub struct Failed(Vec<Fault>);
@@ -91,7 +116,7 @@ macro_rules! round_trips {
         }
     };
     (@ parsed $spelled:ty, $strategy:expr) => {
-        $crate::Passed::parsed::<$spelled>($strategy)
+        $crate::Passed::parsed::<$spelled>(&$strategy)
     };
     (@ spelled $spelled:ty, $strategy:expr) => {
         $crate::Passed::spelled::<$spelled>($crate::Pattern::new($strategy))
@@ -228,12 +253,12 @@ impl Passed {
         outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
     }
 
-    pub fn parsed<Spelled>(values: impl Strategy<Value = Spelled>) -> Result<ExitCode, Failed>
+    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<ExitCode, Failed>
     where
-        Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug,
+        Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug + 'static,
         Spelled::Err: fmt::Display,
     {
-        Passed::all(Passed::drawn(&values)?.into_iter().map(|value| {
+        Passed::all(values.samples()?.into_iter().map(|value| {
             let read = value.to_string().parse::<Spelled>().map_err(|unread| unread.to_string());
             Passed::equal(&read, &Ok(value))
         }))
@@ -256,14 +281,14 @@ impl Passed {
     }
 
     pub fn samples(texts: Pattern) -> Result<Vec<Text>, Failed> {
-        Passed::drawn(&string_regex(texts.0)?.prop_map(Text::new))
+        Drawn::matching(texts)?.samples()
     }
 
-    fn drawn<Values: Strategy>(values: &Values) -> Result<Vec<Values::Value>, Failed> {
-        let mut seeded = TestRunner::new(Config { rng_seed: RngSeed::Fixed(0), ..Config::default() });
-        let cases = seeded.config().cases;
-        let draw = |_case| values.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
-        (0..cases).map(draw).collect()
+    pub fn always<Value: fmt::Debug + 'static>(
+        values: &Drawn<Value>,
+        holds: impl Fn(Value) -> Result<ExitCode, Failed>,
+    ) -> Result<ExitCode, Failed> {
+        values.tried(Trials::Seeded, holds)
     }
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
@@ -284,4 +309,94 @@ impl Passed {
 
     const NONE: &'static str = "no check ran, so nothing passed";
     const MISSING: &'static str = "the evidence the check looked for was not found";
+}
+
+impl<Value: fmt::Debug + 'static> Drawn<Value> {
+    pub fn of(values: impl Strategy<Value = Value> + 'static) -> Drawn<Value> {
+        Drawn(values.boxed())
+    }
+
+    #[must_use]
+    pub fn any() -> Drawn<Value>
+    where
+        Value: Arbitrary,
+    {
+        Drawn::of(any::<Value>())
+    }
+
+    #[must_use]
+    pub fn chosen(values: Vec<Value>) -> Drawn<Value>
+    where
+        Value: Clone,
+    {
+        Drawn::of(select(values))
+    }
+
+    #[must_use]
+    pub fn either(choices: Vec<Drawn<Value>>) -> Drawn<Value> {
+        Drawn::of(Union::new(choices.into_iter().map(|choice| choice.0)))
+    }
+
+    pub fn mapped<To: fmt::Debug + 'static>(self, map: impl Fn(Value) -> To + 'static) -> Drawn<To> {
+        Drawn::of(self.0.prop_map(map))
+    }
+
+    pub fn many(self, sizes: impl Into<SizeRange>) -> Drawn<Vec<Value>> {
+        Drawn::of(vec(self.0, sizes))
+    }
+
+    #[must_use]
+    pub fn maybe(self) -> Drawn<Option<Value>> {
+        Drawn::of(option::of(self.0))
+    }
+
+    #[must_use]
+    pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
+        let Nesting { depth, size, branch } = nesting;
+        let [deepest, largest, widest] = [depth, size, branch].map(Bound::into_inner);
+        Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
+    }
+
+    pub fn samples(&self) -> Result<Vec<Value>, Failed> {
+        let mut seeded = Trials::Seeded.runner();
+        let cases = seeded.config().cases;
+        let draw = |_case| self.0.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
+        (0..cases).map(draw).collect()
+    }
+
+    pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<ExitCode, Failed>) -> Result<ExitCode, Failed> {
+        let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
+        Passed::succeeded(trials.runner().run(&self.0, held))
+    }
+}
+
+impl Drawn<Text> {
+    pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
+        Ok(Drawn::of(string_regex(texts.into_inner())?).mapped(Text::new))
+    }
+}
+
+impl<Value> Clone for Drawn<Value> {
+    fn clone(&self) -> Drawn<Value> {
+        Drawn(self.0.clone())
+    }
+}
+
+impl<Value: fmt::Debug> Strategy for Drawn<Value> {
+    type Tree = <BoxedStrategy<Value> as Strategy>::Tree;
+    type Value = Value;
+
+    fn new_tree(&self, runner: &mut TestRunner) -> NewTree<Drawn<Value>> {
+        self.0.new_tree(runner)
+    }
+}
+
+impl Trials {
+    fn runner(self) -> TestRunner {
+        let config = Config::default();
+        TestRunner::new(match self {
+            Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
+            Trials::Fresh(runs) => Config { cases: runs.into_inner(), ..config },
+        })
+    }
 }

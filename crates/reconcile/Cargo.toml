@@ -24,6 +24,7 @@ timer-ports = { path = "../timer-ports" }
 [dev-dependencies]
 proptest.workspace = true
 test-failure = { path = "../test-failure" }
+variant-ports = { path = "../variant-ports" }
 
 [lints]
 workspace = true

@@ -33,6 +33,8 @@ pub trait Files {
 
     fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure>;
 
+    fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure>;
+
     fn remove(&self, path: &Location) -> Result<Removed, FileFailure>;
 
     fn lock(&self, path: &Location) -> Result<Locked, LockFailure>;
