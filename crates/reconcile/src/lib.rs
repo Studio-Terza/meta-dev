@@ -7,7 +7,7 @@ use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use newtype::{Newtype, Serialize, Wrapping};
 use timer_ports::Elapsed;
-pub use work::{Decision, Restart, Session};
+pub use work::{Decision, Restart, Session, Working};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {
@@ -129,7 +129,7 @@ impl Observed {
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
         let plan = settled.fold(Plan { install, removals, ..Plan::default() }, Plan::joined);
         let statuses = self.runs.iter().map(|run| run.status);
-        let restart = self.work.as_ref().and_then(|work| work.restart(statuses, self.decisions(work, &plan)));
+        let restart = self.work.as_ref().and_then(|work| work.restart(statuses, &self.decisions(work, &plan)));
         Plan { restart, ..plan }
     }
 
