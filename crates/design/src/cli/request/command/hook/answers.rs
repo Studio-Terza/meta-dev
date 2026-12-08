@@ -1,16 +1,14 @@
 mod boundary;
 
 use claude_ports::{Prompt, Reply, Unreplied};
-use design_messages::{Quote, Said};
+use design_messages::Said;
 use dispatch_ports::Unanswered;
-use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned, Next, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
 pub(crate) use boundary::Moment;
-pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
+pub use boundary::{Answers, Asked, Heading, Judged, Parts, Reading, Replied, Shelf, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>
@@ -51,11 +49,6 @@ impl Answers {
         K::Next: Driven,
     {
         let Picking { reading, then, .. } = state;
-        let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
-        let read = reading.quoted(&replies);
-        let unread = Unread::of(fanned, &read);
-        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, unread))
+        then.take(reading.read(fanned, Unread::default()))
     }
 }

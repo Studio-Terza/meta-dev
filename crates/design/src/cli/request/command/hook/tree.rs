@@ -1,7 +1,7 @@
 mod boundary;
 
 use claude_ports::{Long, Prompt, Reply, Unreplied};
-use design_messages::{Quote, Said};
+use design_messages::Said;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
@@ -184,11 +184,6 @@ impl Grove {
     {
         let Quoting { reading, unread, shelves, then, .. } = state;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
-        let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
-        let read = reading.quoted(&replies);
-        let counted = unread.joined(Unread::of(fanned, &read));
-        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, counted).shelved(shelves))
+        then.take(reading.read(fanned, unread).shelved(shelves))
     }
 }

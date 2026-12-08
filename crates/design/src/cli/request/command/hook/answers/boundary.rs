@@ -42,11 +42,40 @@ struct Picked {
     quote: Body,
 }
 
+#[derive(Debug, serde::Deserialize)]
+struct Pick {
+    asks: Option<Body>,
+    answered: Vec<Uuid>,
+    passages: Vec<Picked>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Judgement {
+    bearing: Vec<Uuid>,
+    settling: Vec<Uuid>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Judged {
+    pub bearing: Count,
+    pub answered: Count,
+    pub settled: Count,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Verdict {
+    #[default]
+    Silent,
+    Open(Body),
+    Answered(Body, BTreeSet<Uuid>),
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Answers {
     quotes: Vec<Quote>,
     unread: Unread,
     shelves: Vec<Shelf>,
+    verdict: Verdict,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,16 +107,31 @@ pipeline::measured! {
 #[derive(Clone, Copy, Debug)]
 pub struct Replied<'reply>(&'reply Reply);
 
+#[derive(Clone, Copy, Debug)]
+enum Bracket {
+    List,
+    Object,
+}
+
 impl Asked {
     const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
                                      its timestamp, its body and, when it replied to the lead, the lead's message \
                                      it answered.\nList every passage that bears on the message: an earlier answer \
                                      to anything it asks, a decision, rule, preference or instruction it should \
                                      follow, or the next step the owner set. A missed passage costs far more than \
-                                     an extra one, so when unsure, include it.\nReply with JSON only, no prose and \
-                                     no code fence: a list of {\"uuid\": the full uuid of the message, \"quote\": an \
-                                     excerpt of its body copied exactly, character for character, one or two \
-                                     sentences}. Reply [] if none bear on it.";
+                                     an extra one, so when unsure, include it.\nAlso say whether the message asks \
+                                     its reader a question or for a decision, and which earlier messages already \
+                                     settle it: a message settles it when its decision, rule, preference or \
+                                     instruction decides the answer, even when it was said before the question and \
+                                     does not name it. An unmarked answer makes the owner answer twice, so list \
+                                     every message that settles it.\nReply with JSON only, no prose and no code \
+                                     fence: one object {\"asks\": the question the message asks, copied exactly, or \
+                                     null when it asks nothing, \"answered\": the full uuids of the earlier messages \
+                                     that already settle that question, [] when none do, \"passages\": a list of \
+                                     {\"uuid\": the full uuid of the message, \"quote\": an excerpt of its body \
+                                     copied exactly, character for character, one or two sentences}}. Every \
+                                     settling message also has a passage quoting its answer. Reply {\"asks\": null, \
+                                     \"answered\": [], \"passages\": []} if it asks nothing and none bear on it.";
 
     pub fn new(said: &Body, moment: Moment) -> Asked {
         Asked { question: said.clone(), moment }
@@ -119,8 +163,45 @@ impl Reading {
         &self.prompts
     }
 
-    pub fn quoted(&self, heard: &[Option<Reply>]) -> Vec<Option<Vec<Quote>>> {
-        self.chunks.iter().zip(heard).map(|(chunk, read)| Answers::quoted(read.as_ref()?, chunk)).collect()
+    pub fn read(&self, fanned: Vec<Result<Reply, Unanswered<Unreplied>>>, unread: Unread) -> Answers {
+        let heard = fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied));
+        let read: Vec<Option<Answers>> =
+            self.chunks.iter().zip(heard).map(|(chunk, reply)| Answers::quoted(reply?, chunk)).collect();
+        let counted = unread.joined(Unread::of(fanned, &read));
+        read.into_iter().flatten().fold(Answers::found(Vec::new(), counted), Answers::joined)
+    }
+}
+
+impl Verdict {
+    fn of(asks: Option<Body>, answered: Vec<Uuid>, quotes: &[Quote]) -> Verdict {
+        let settling: BTreeSet<Uuid> = answered
+            .into_iter()
+            .filter(|uuid| quotes.iter().any(|quote| AsRef::<Uuid>::as_ref(quote) == uuid))
+            .collect();
+        match (asks, settling.first()) {
+            (None, _settling) => Verdict::Silent,
+            (Some(question), None) => Verdict::Open(question),
+            (Some(question), Some(_first)) => Verdict::Answered(question, settling),
+        }
+    }
+
+    fn by(&self) -> BTreeSet<Uuid> {
+        match self {
+            Verdict::Answered(_question, by) => by.clone(),
+            Verdict::Silent | Verdict::Open(_) => BTreeSet::new(),
+        }
+    }
+
+    fn joined(self, other: Verdict) -> Verdict {
+        match (self, other) {
+            (Verdict::Silent, rest) => rest,
+            (Verdict::Answered(question, mut by), Verdict::Answered(_again, more)) => {
+                by.extend(more);
+                Verdict::Answered(question, by)
+            }
+            (Verdict::Open(_), answered @ Verdict::Answered(..))
+            | (answered @ (Verdict::Answered(..) | Verdict::Open(_)), Verdict::Silent | Verdict::Open(_)) => answered,
+        }
     }
 }
 
@@ -151,35 +232,52 @@ impl Unread {
 }
 
 impl Replied<'_> {
-    const OPEN: char = '[';
-    const CLOSE: char = ']';
+    const LIST: [char; 2] = ['[', ']'];
+    const OBJECT: [char; 2] = ['{', '}'];
 
     pub fn new(reply: &Reply) -> Replied<'_> {
         Replied(reply)
     }
 
     pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
-        Json::read(self.braced().read()).ignoring(Ignored::Unpicked)
+        Json::read(self.braced(Bracket::List).read()).ignoring(Ignored::Unpicked)
     }
 
-    fn braced(self) -> Shown {
+    fn held<T: Decode>(self) -> Option<T> {
+        Json::read(self.braced(Bracket::Object).read()).ignoring(Ignored::Unpicked)
+    }
+
+    fn braced(self, bracket: Bracket) -> Shown {
+        let [open, close] = match bracket {
+            Bracket::List => Self::LIST,
+            Bracket::Object => Self::OBJECT,
+        };
         let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
-        let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
+        let start = letters.iter().position(|letter| *letter == open).unwrap_or(letters.len());
+        let end = letters.iter().rposition(|letter| *letter == close).map_or(start, |last| last + 1);
         Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
     }
 }
 
 impl Answers {
-    pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
-        let picked: Vec<Picked> = Replied(reply).listed()?;
-        let quoted =
-            picked.iter().filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)));
-        Some(quoted.collect())
+    fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Answers> {
+        let Pick { asks, answered, passages } = Replied(reply).held()?;
+        let quotes: Vec<Quote> = passages
+            .iter()
+            .filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)))
+            .collect();
+        let verdict = Verdict::of(asks, answered, &quotes);
+        Some(Answers { verdict, ..Answers::found(quotes, Unread::default()) })
+    }
+
+    fn joined(self, other: Answers) -> Answers {
+        let Answers { mut quotes, unread, shelves, verdict } = self;
+        quotes.extend(other.quotes);
+        Answers { quotes, unread: unread.joined(other.unread), shelves, verdict: verdict.joined(other.verdict) }
     }
 
     pub fn found(quotes: Vec<Quote>, unread: Unread) -> Answers {
-        Answers { quotes, unread, shelves: Vec::new() }
+        Answers { quotes, unread, shelves: Vec::new(), verdict: Verdict::Silent }
     }
 
     pub fn none() -> Answers {
@@ -195,9 +293,14 @@ impl Answers {
     const JUDGING: &'static str = "Below, as JSON lines, are excerpts of the owner's earlier messages that a search \
                                    showed the agent beside its message.\nJudge each excerpt on its own: does it \
                                    bear on the message, as an earlier answer to anything it asks, a decision, rule, \
-                                   preference or instruction it should follow, or the next step the owner set?\nReply \
-                                   with JSON only, no prose and no code fence: the list of the uuids of the excerpts \
-                                   that bear on it, such as [\"uuid\"]. Reply [] if none do.";
+                                   preference or instruction it should follow, or the next step the owner set?\nThen, \
+                                   if the message asks its reader a question, for a decision or for permission, judge \
+                                   which excerpts already settle it: their decision, rule, preference, instruction or \
+                                   permission decides the answer, even when said before the question and without \
+                                   naming it.\nReply with JSON only, no prose and no code fence: one object \
+                                   {\"bearing\": the uuids of the excerpts that bear on it, \"settling\": the uuids \
+                                   of the excerpts that settle its question}. Reply {\"bearing\": [], \"settling\": \
+                                   []} if none do.";
 
     pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
         let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
@@ -207,14 +310,16 @@ impl Answers {
         self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
     }
 
-    pub fn bearing(&self, reply: &Reply) -> Option<Count> {
-        self.bearers(reply).map(|bearing| Count::new(bearing.len()))
-    }
-
-    pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
-        let named: Vec<Uuid> = Replied(reply).listed()?;
+    pub fn judged(&self, reply: &Reply) -> Option<Judged> {
+        let Judgement { bearing, settling } = Replied(reply).held()?;
         let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
-        Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
+        let bearers: BTreeSet<&Uuid> = bearing.iter().filter(|uuid| shown.contains(uuid)).collect();
+        let by = self.verdict.by();
+        Some(Judged {
+            bearing: Count::new(bearers.len()),
+            answered: Count::new(by.len()),
+            settled: Count::new(by.iter().filter(|uuid| settling.contains(uuid)).count()),
+        })
     }
 }
 
@@ -222,14 +327,24 @@ impl Answers {
     const HEADING: &'static str = "Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it \
          was said and the words verbatim:";
     const UNFILED: &'static str = "unfiled";
+    const ANSWERED: &'static str = "Already answered:";
 
     #[must_use]
     pub fn shelved(self, shelves: Vec<Shelf>) -> Answers {
         Answers { shelves, ..self }
     }
 
+    fn answering(&self) -> Shown {
+        let by = self.verdict.by();
+        let answers = self.quotes.iter().filter(|quote| by.contains(AsRef::<Uuid>::as_ref(*quote)));
+        Shown::said(
+            answers.fold(String::new(), |shown, quote| format!("{shown}{} {}\n", Answers::ANSWERED, quote.cited())),
+        )
+    }
+
     pub fn shown(self) -> Option<Shown> {
-        let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
+        let answering = self.answering();
+        let heading = self.quotes.first().map(|_first| format!("{}{}\n", answering.read(), Answers::HEADING))?;
         let home =
             |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
         let section = |at: Option<usize>, titled: &Heading| {

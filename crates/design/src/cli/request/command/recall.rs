@@ -15,10 +15,9 @@ use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 use newtype::Wrapping;
 
-use super::hook::answers::{Answers, Moment, Unread};
+use super::hook::answers::{Answers, Judged, Moment, Unread};
 use super::hook::tree::{Building, Grove, Looked, Looking, Planted, Tree};
 use crate::Outcome;
-use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
@@ -225,20 +224,20 @@ impl Pending {
     fn scored(self, answers: Answers) -> Scoring {
         match answers.judge(self.stop.said(), &self.run.scratch) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
-            None => self.judged(answers, Count::new(0), Unread::default()),
+            None => self.judged(answers, None, Unread::default()),
         }
     }
 
-    fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
+    fn judged(self, answers: Answers, judged: Option<Judged>, judging: Unread) -> Scoring {
         let Pending { stop, mut run } = self;
-        run.scored.push(Scored::of(&stop, &run.history, answers, bearing, judging));
+        run.scored.push(Scored::of(&stop, &run.history, answers, judged, judging));
         run.next()
     }
 
     pub fn judging(state: Judging, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
         let Judging { answers, pending, .. } = state;
-        let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
-        let unread = Unread::heard(judge, bearing.as_ref());
-        pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
+        let judged = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.judged(reply));
+        let unread = Unread::heard(judge, judged.as_ref());
+        pending.judged(answers, judged, unread)
     }
 }

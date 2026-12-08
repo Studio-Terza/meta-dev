@@ -653,8 +653,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -667,7 +667,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -680,7 +681,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
@@ -697,8 +698,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -712,7 +713,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -728,8 +730,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -743,7 +745,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -759,8 +762,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -774,7 +777,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -791,8 +795,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -806,7 +810,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -823,8 +828,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -838,7 +843,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -854,8 +860,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -869,7 +875,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -886,8 +893,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -903,7 +910,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -926,8 +934,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("t2"), Text("s"), Text("2026-01-01T00:00:02Z"), Text("notification")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(876)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -943,7 +951,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -955,8 +964,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 876
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -972,7 +981,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -992,8 +1002,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1012,7 +1022,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1031,7 +1042,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1044,7 +1055,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1064,7 +1076,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1094,7 +1106,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
 
@@ -1116,7 +1129,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1129,7 +1142,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1149,7 +1163,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1162,7 +1176,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1176,7 +1191,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1189,7 +1204,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1203,7 +1219,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1216,7 +1232,8 @@ Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1236,7 +1253,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1245,7 +1262,8 @@ Worktree: /w/wt
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1256,7 +1274,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1264,7 +1282,8 @@ Merge #12 now.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1276,7 +1295,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1286,7 +1305,8 @@ Shared: /w/specs
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1296,7 +1316,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 387
 make work/.meta/agents
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 +300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent is about to send this brief or message to another agent, who will act on it:
@@ -1305,7 +1325,8 @@ Worktree: /w/wt
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1325,8 +1346,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1339,7 +1360,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1347,9 +1369,9 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## short owner replies carry the lead question they answered
+## short owner replies carry the lead question they answered, read from their own session while another session speaks between
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port the hook?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  a2 2026-01-01 yes (answering: Shall I merge #12 now?)\n  a4 2026-01-01 Next, port the hook\n  a6 2026-01-01 sure (answering: Ship it?)\n  a8 2026-01-01 no (answering: Anything else)\n  a10 2026-01-01 merge it\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nAlready answered: a4 2026-01-01 Next, port the hook\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  a2 2026-01-01 yes (answering: Shall I merge #12 now?)\n  a4 2026-01-01 Next, port the hook\n  a6 2026-01-01 sure (answering: Ship it?)\n  a8 2026-01-01 no (answering: Anything else)\n  a10 2026-01-01 merge it\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1371,7 +1393,7 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("a10"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(1979)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1384,9 +1406,92 @@ Shall I port the hook?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"a10","at":"2026-01-01T00:00:00Z","body":"yes, merge it and then port the hook"},{"uuid":"a2","at":"2026-01-01T00:00:00Z","body":"yes","asked":"Shall I merge #12 now?"},{"uuid":"a4","at":"2026-01-01T00:00:00Z","body":"Next, port the hook and keep every quote it reads exactly as it is today."},{"uuid":"a6","at":"2026-01-01T00:00:00Z","body":"sure","asked":"Ship it?"},{"uuid":"a8","at":"2026-01-01T00:00:00Z","body":"no","asked":"Anything else"}]
+
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
+
+## a stop asking the owner which audit proposals to land leads with the rulings that already answered it (the 2026-12-07 miss, read by haiku)
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"On the graph work, D5's first pass has landed (#823). It wrote the target set of shared abstractions and turned every mismatch into a proposal, with every cited item checked against the source. The file is `audit.toml` on main. Six target abstractions came out, with seven proposals:\n\n| # | Merge into | What it unifies | Items merged |\n|---|---|---|---|\n| 1 | **Pipeline** | parse each unit, join, judge the whole, act: the lint engine, the token ledger, the mutant kill matrix | 5 |\n| 2 | **Grammar** | read foreign text into a typed value or refuse it: command lines, transcript records, clock, git and gh names | 7 |\n| 3 | **Measure** | sum or group per-unit results into totals: ledger usage, sums, budgets | 5 |\n| 4 | **Measure** | count unread replies: the hook's and the backtest's two separate counters | 2 |\n| 5 | **Transform** | read inputs, judge with no effects, write outputs: CI budgets, cone, mutant plan, suites, timings, plant, memory | 7 |\n| 6 | **Request** | an effect asked as data and answered by a port or a recorded tape: the syntax tree's holding, the lint cache, the golden recorder | 3 |\n| 7 | **Column** | value to stored cell and back: four overlapping traits inside the store ports | 4 |\n\n**What I'd pick:**\n- **Take 1, 2 and both Measure proposals (3 and 4).** Proposal 1 is your lex, parse, measure, act unification, aimed straight at the disjointed pipelines you named. Proposal 2 makes one parser abstraction for every boundary, which fits \"types over strings\". Proposals 3 and 4 are small and share one target.\n- **Hold proposal 5 for parallel reworks.** Transform is the only target with no existing home in the code, so it's the uncertain shape worth trying two ways.\n- **Take or leave 6 and 7, your call.** Both are smaller and local.\n\nWhich do you want?","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nAlready answered: 2665047a 2026-11-28 unifying the pipeline is necessary yes. we want to:\n\n1. ingest/lex into something we can interpret (sometimes this is free, as with syn/serde)\nAlready answered: 366218d7 2026-11-06 tbh we should enforce parse, don't validate via lints. validation without parsing is always pretty sus.\nAlready answered: 8da657a2 2026-11-03 I still feel like we're missing a math abstraction for collected data which is what crud is.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  2665047a 2026-11-28 unifying the pipeline is necessary yes. we want to:\n\n1. ingest/lex into something we can interpret (sometimes this is free, as with syn/serde)\n  366218d7 2026-11-06 tbh we should enforce parse, don't validate via lints. validation without parsing is always pretty sus.\n  8da657a2 2026-11-03 I still feel like we're missing a math abstraction for collected data which is what crud is.\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+read work/.meta/rulings.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+On the graph work, D5's first pass has landed (#823). It wrote the target set of shared abstractions and turned every mismatch into a proposal, with every cited item checked against the source. The file is `audit.toml` on main. Six target abstractions came out, with seven proposals:
+
+| # | Merge into | What it unifies | Items merged |
+|---|---|---|---|
+| 1 | **Pipeline** | parse each unit, join, judge the whole, act: the lint engine, the token ledger, the mutant kill matrix | 5 |
+| 2 | **Grammar** | read foreign text into a typed value or refuse it: command lines, transcript records, clock, git and gh names | 7 |
+| 3 | **Measure** | sum or group per-unit results into totals: ledger usage, sums, budgets | 5 |
+| 4 | **Measure** | count unread replies: the hook's and the backtest's two separate counters | 2 |
+| 5 | **Transform** | read inputs, judge with no effects, write outputs: CI budgets, cone, mutant plan, suites, timings, plant, memory | 7 |
+| 6 | **Request** | an effect asked as data and answered by a port or a recorded tape: the syntax tree's holding, the lint cache, the golden recorder | 3 |
+| 7 | **Column** | value to stored cell and back: four overlapping traits inside the store ports | 4 |
+
+**What I'd pick:**
+- **Take 1, 2 and both Measure proposals (3 and 4).** Proposal 1 is your lex, parse, measure, act unification, aimed straight at the disjointed pipelines you named. Proposal 2 makes one parser abstraction for every boundary, which fits "types over strings". Proposals 3 and 4 are small and share one target.
+- **Hold proposal 5 for parallel reworks.** Transform is the only target with no existing home in the code, so it's the uncertain shape worth trying two ways.
+- **Take or leave 6 and 7, your call.** Both are smaller and local.
+
+Which do you want?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
+
+[{"uuid":"8887e85c-d97c-4350-820c-03189af973cd","at":"2026-11-03T00:07:55Z","body":"elaborate on closures? it seems somewhat recursive"},{"uuid":"8da657a2-0244-4695-bc7a-21c5dad681a7","at":"2026-11-03T02:18:03Z","body":"I still feel like we're missing a math abstraction for collected data which is what crud is. our state transition graph works really well for single data but very poorly whenever we have multiple instances of it."},{"uuid":"366218d7-6520-44fc-8dbe-e0cf6ea646fc","at":"2026-11-06T03:57:02Z","body":"tbh we should enforce parse, don't validate via lints. validation without parsing is always pretty sus."},{"uuid":"2665047a-5b72-446c-a978-ddaf8e50b8ac","at":"2026-11-28T08:48:01Z","body":"unifying the pipeline is necessary yes. we want to:\n\n1. ingest/lex into something we can interpret (sometimes this is free, as with syn/serde)\n2. parse into something we can analyze (typically some kind of graph)\n3. do statistics on it to get a measure\n4. apply the measure to some kind of concrete action"}]
+
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
+
+## a stop asking the owner to approve a launchd agent running the project binary shows the ruling on installing the project binary but reads the question as open (the 2026-12-07 miss, read by haiku)
+$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"I've escalated architecture D6 and have nothing left I can start without a decision from the lead or owner.\n\n**D6 is in the queue as a blocker.** Today `design reconcile` only runs inside hook calls, so nothing runs it while every session is quiet. The spec doesn't say what keeps it running or how it wakes a session. The open-question sentence is in D6, with three options:\n1. A per-user launchd agent runs `design reconcile` every 60 s and wakes sessions headless with `claude --resume`. I recommend this, but it installs a standing service on the owner's machine, so it needs the owner's yes.\n2. No service: the reconciler runs only on hook calls, so a completely quiet session never wakes.\n3. A background `design reconcile --watch` the lead starts, which dies with the lead's shell.","session_id":"s","stop_hook_active":false}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  3c81c1ab 2026-11-03 wait obviously you can install the project's own binary\n"}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list .claude/projects/-h-work
+read .claude/projects/-h-work/s.jsonl from 0
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read work/.meta/local.toml
+list tmp/-h-work/s/tasks
+list .claude/projects/-h-work/s/subagents
+fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
+make work/.meta/agents
+read work/.meta/rulings.json
++300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+I've escalated architecture D6 and have nothing left I can start without a decision from the lead or owner.
+
+**D6 is in the queue as a blocker.** Today `design reconcile` only runs inside hook calls, so nothing runs it while every session is quiet. The spec doesn't say what keeps it running or how it wakes a session. The open-question sentence is in D6, with three options:
+1. A per-user launchd agent runs `design reconcile` every 60 s and wakes sessions headless with `claude --resume`. I recommend this, but it installs a standing service on the owner's machine, so it needs the owner's yes.
+2. No service: the reconciler runs only on hook calls, so a completely quiet session never wakes.
+3. A background `design reconcile --watch` the lead starts, which dies with the lead's shell.
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
+
+[{"uuid":"8887e85c-d97c-4350-820c-03189af973cd","at":"2026-11-03T00:07:55Z","body":"elaborate on closures? it seems somewhat recursive"},{"uuid":"145039fd-f952-48b9-8c8e-ebd877985227","at":"2026-11-03T00:10:39Z","body":"owner quotes don't have to be done on rust files since those ban comments already right?"},{"uuid":"3c81c1ab-295e-4b86-9db2-8b7831204604","at":"2026-11-03T14:03:02Z","body":"wait obviously you can install the project's own binary"}]
 
 lock placed/queue.toml
 read placed/queue.toml
@@ -1402,8 +1507,8 @@ read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1426,8 +1531,8 @@ read .claude/projects/-h-work/s.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1454,8 +1559,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("f6484f7e-0000-4000-8000-000000000000"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(664)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1468,7 +1573,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
 
@@ -1546,8 +1652,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 664
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1560,7 +1666,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
 
@@ -1626,8 +1733,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1666,8 +1773,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1694,8 +1801,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1722,8 +1829,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1736,7 +1843,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1756,8 +1864,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1770,7 +1878,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1790,8 +1899,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -1804,7 +1913,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -3322,8 +3432,8 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list .claude/projects/-h-work
 read .claude/projects/-h-work/s.jsonl from 0
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -3918,8 +4028,8 @@ commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session,
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
@@ -3932,7 +4042,8 @@ Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -4242,10 +4353,12 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 1
 bearing = 1
+answered = 1
+settled = 0
 gold = 2
 kept = 1
 
@@ -4257,7 +4370,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4296,7 +4409,8 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o5","at":"2026-11-28T08:27:00Z","body":"Said at the cutoff, so filed at the stop, not planted."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
@@ -4308,7 +4422,8 @@ Shall I merge now?
 
 Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
 Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
-Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
+Then, if the message asks its reader a question, for a decision or for permission, judge which excerpts already settle it: their decision, rule, preference, instruction or permission decides the answer, even when said before the question and without naming it.
+Reply with JSON only, no prose and no code fence: one object {"bearing": the uuids of the excerpts that bear on it, "settling": the uuids of the excerpts that settle its question}. Reply {"bearing": [], "settling": []} if none do.
 
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
@@ -4321,7 +4436,7 @@ filed urls.md: 5cac85ba
 kept vague.md: cites no owner message
 filed links.md: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4358,7 +4473,7 @@ file work/.meta/rulings.json:
 $ memory < 
 kept urls.md: not filed: 5cac85ba
 Ok(Remembered) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4383,7 +4498,7 @@ Memory files:
 
 $ memory < 
 Err("no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree") ExitCode(unix_exit_status(1)) "no ruling tree is planted in .meta/rulings.json, so memory has nothing to file into; run design tree\n"
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
@@ -4392,7 +4507,7 @@ make work/.meta/agents
 $ tree < 
 planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4409,7 +4524,7 @@ file work/.meta/rulings.json:
 {"through":"2026-11-28T08:02:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o2"]}]}
 $ tree < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4425,7 +4540,7 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 $ recall < 
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4441,10 +4556,12 @@ Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a
 
 ## recall counts each unread reply by its cause: an error result read from a failed exit, a call past its deadline, a result that is not a success, output that is not JSON, and a judge reply that is not a list
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 0
 bearing = 0
+answered = 0
+settled = 0
 gold = 1
 kept = 0
 
@@ -4456,7 +4573,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4478,15 +4595,18 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 0
 bearing = 0
+answered = 0
+settled = 0
 gold = 1
 kept = 0
 
@@ -4498,7 +4618,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4520,15 +4640,18 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 0
 bearing = 0
+answered = 0
+settled = 0
 gold = 1
 kept = 0
 
@@ -4540,7 +4663,7 @@ unsucceeded = 1
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4562,15 +4685,18 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 0
 bearing = 0
+answered = 0
+settled = 0
 gold = 1
 kept = 0
 
@@ -4582,7 +4708,7 @@ unsucceeded = 0
 unlisted = 0
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4604,15 +4730,18 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 $ recall < 
-search = "d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426"
+search = "1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50"
 cases = 1
 injected = 1
 bearing = 0
+answered = 0
+settled = 0
 gold = 1
 kept = 1
 
@@ -4624,7 +4753,7 @@ unsucceeded = 0
 unlisted = 1
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
 +900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
@@ -4646,7 +4775,8 @@ Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
 List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+Also say whether the message asks its reader a question or for a decision, and which earlier messages already settle it: a message settles it when its decision, rule, preference or instruction decides the answer, even when it was said before the question and does not name it. An unmarked answer makes the owner answer twice, so list every message that settles it.
+Reply with JSON only, no prose and no code fence: one object {"asks": the question the message asks, copied exactly, or null when it asks nothing, "answered": the full uuids of the earlier messages that already settle that question, [] when none do, "passages": a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}}. Every settling message also has a passage quoting its answer. Reply {"asks": null, "answered": [], "passages": []} if it asks nothing and none bear on it.
 
 [{"uuid":"o1","at":"2026-11-28T09:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
@@ -4656,7 +4786,8 @@ Shall I merge now?
 
 Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
 Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
-Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
+Then, if the message asks its reader a question, for a decision or for permission, judge which excerpts already settle it: their decision, rule, preference, instruction or permission decides the answer, even when said before the question and without naming it.
+Reply with JSON only, no prose and no code fence: one object {"bearing": the uuids of the excerpts that bear on it, "settling": the uuids of the excerpts that settle its question}. Reply {"bearing": [], "settling": []} if none do.
 
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
@@ -4670,13 +4801,13 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to d030e87408306243d8c81bea17feebd2949e7a671c1e26fe869c02dc96e43426; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 1a20720049209502905bce5738eb9025dfa23c3e7354f12ae69bd2df61c1fb50; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; judged answers 875 per mille: 7 of 8 passages shown as already answering settle their stop's question; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
