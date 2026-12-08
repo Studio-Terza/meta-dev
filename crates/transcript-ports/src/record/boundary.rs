@@ -3,7 +3,6 @@ mod entry;
 use crate::lossy_text::LossyText;
 use grammar::lines::Lines;
 use invariants::Ignoring;
-use json_ports::{Document, JsonFailure};
 
 use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
@@ -45,7 +44,7 @@ impl Line {
     }
 
     fn read(line: &str) -> Entered {
-        Entry::lexed(line).ignoring(Ignored::Unparsed).map_or_else(
+        Entry::read(line).ignoring(Ignored::Unparsed).map_or_else(
             || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), steps: Vec::new() },
             |entry| {
                 let steps = entry.steps();
@@ -55,20 +54,12 @@ impl Line {
     }
 }
 
-impl Entry {
-    fn lexed(line: &str) -> Result<Entry, JsonFailure> {
-        Document::read(line).and_then(|document| Entry::read(document.object()))
-    }
-}
-
 impl From<&str> for Turn {
     fn from(tail: &str) -> Turn {
         let closing = Lines::from(tail)
             .into_iter()
             .rev()
-            .map(|line| {
-                Entry::lexed(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing())
-            })
+            .map(|line| Entry::read(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))
             .find(|closing| *closing != Closing::Trails);
         match closing {
             Some(Closing::Ends) => Turn::Ended,

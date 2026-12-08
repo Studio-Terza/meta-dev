@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
+use invariants::Ignoring;
 use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 
 use crate::provenance::{Ours, Provenance};
-use crate::{Decode, JsonFailure};
+use crate::{Decode, JsonFailure, Unread};
 
 impl Provenance for Fields {
     type Origin = Ours;
@@ -47,3 +48,14 @@ impl<Read> Lenient<Read> {
         }
     }
 }
+
+impl<Read> From<Lenient<Read>> for Result<Read, Unread> {
+    fn from(lenient: Lenient<Read>) -> Result<Read, Unread> {
+        match lenient {
+            Lenient::Read(read) => Ok(read),
+            Lenient::Unread(IgnoredAny) => Err(Unread),
+        }
+    }
+}
+
+impl<Read> Ignoring<Read, Unread> for Lenient<Read> {}
