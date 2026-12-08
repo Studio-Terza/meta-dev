@@ -6,6 +6,7 @@ use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::bound::{Bound, Envelope};
 use grammar::detail::Cited;
+use grammar::git::{Blames, Hunks};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
@@ -40,6 +41,8 @@ struct Texts {
     citations: Vec<String>,
     stamps: Vec<String>,
     shorts: Vec<String>,
+    diffs: Vec<String>,
+    blames: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -104,6 +107,13 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("citations", &texts.citations).shown(|text| format!("{:?}", Citations::read(text))))
         .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))
         .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
+        .chain(Lexed("diff", &texts.diffs).shown(|text| {
+            let hunks = Hunks::from(text);
+            let read: Vec<(&str, u32, u32)> =
+                hunks.read().iter().map(|hunk| (hunk.path(), hunk.from(), hunk.lines())).collect();
+            format!("{read:?}")
+        }))
+        .chain(Lexed("blame", &texts.blames).shown(|text| format!("{:?}", Blames::from(text).read())))
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

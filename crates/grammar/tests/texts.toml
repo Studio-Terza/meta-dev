@@ -379,3 +379,39 @@ shorts = [
     "o1",
     "",
 ]
+# Unified diffs, read for the base lines each hunk changes, which is what blame answers for. A hunk
+# before any file, one whose range does not read, and one that only adds lines name no base lines.
+diffs = [
+    """
+diff --git a/crates/one.rs b/crates/one.rs
+index 1111111..2222222 100644
+--- a/crates/one.rs
++++ b/crates/one.rs
+@@ -12,7 +12,9 @@ fn thing() {
+-was
++is
+@@ -40 +42 @@
+-was
++is
+diff --git a/crates/new.rs b/crates/new.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/new.rs
+@@ -0,0 +1,3 @@
++fresh
+""",
+    "@@ -1,2 +1,2 @@\n",
+    "--- a/crates/one.rs\n@@ -x,y +1,2 @@\n",
+    "",
+]
+# Blame, as git blame -l -s prints it: the commit that last changed each line, a boundary commit
+# marked with a caret, and lines naming no commit passed over.
+blames = [
+    """
+^1111111111111111111111111111111111111111 12) fn thing() {
+2222222222222222222222222222222222222222 13)     ran();
+nothing
+""",
+    "^^1111111111111111111111111111111111111111 1) x\n",
+    "",
+]
