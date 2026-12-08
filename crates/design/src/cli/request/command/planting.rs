@@ -3,6 +3,7 @@ use file_ports::Text;
 use json_ports::Json;
 use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Refusal, State, Write, Written};
 use newtype::Wrapping;
+use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};
 use super::hook::tree::{Building, Census, Grove, Planted};
@@ -26,10 +27,33 @@ pub struct Filing {
     file: Place,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rooting {
+    Live,
+    Measured,
+}
+
 impl Plant {
-    pub fn begun(ground: &Ground) -> Gathering {
+    const CUTOFF: &'static str = "2026-11-28T08:27:00Z";
+
+    pub fn begun(ground: &Ground, rooting: Rooting) -> Gathering {
         let place = ground.kept(Kept::Agents);
-        Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file: ground.kept(Kept::Tree) }
+        let file = match rooting {
+            Rooting::Live => ground.kept(Kept::Tree),
+            Rooting::Measured => ground.kept(Kept::Sapling),
+        };
+        Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting }
+    }
+
+    fn rooted(rooting: Rooting, history: Vec<Said>) -> Result<Vec<Said>, Failure> {
+        match rooting {
+            Rooting::Live => Ok(history),
+            Rooting::Measured => {
+                let cutoff = Instant::try_new(Plant::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
+                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
+                Ok(history.iter().filter(before).cloned().collect())
+            }
+        }
     }
 }
 
@@ -42,6 +66,7 @@ pub struct Gathering {
     scratch: Make,
     place: Place,
     file: Place,
+    rooting: Rooting,
 }
 
 #[derive(State, Debug)]
@@ -54,12 +79,13 @@ pub struct Writing {
 
 impl Plant {
     pub fn gathering(state: Gathering, owners: Result<Vec<Said>, Refusal>, made: Result<Written, Refusal>) -> Planting {
-        let Gathering { place, file, .. } = state;
-        match (owners, made) {
+        let Gathering { place, file, rooting, .. } = state;
+        match (owners.map_err(Failure::Refused).and_then(|read| Plant::rooted(rooting, read)), made) {
             (Ok(history), Ok(_made)) => {
                 Planting::Building(Boxed::new(Grove::planted(&history, &place, Filing { file })))
             }
-            (Err(refused), _) | (Ok(_), Err(refused)) => Planting::Ended(Ended(Err(Failure::Refused(refused)))),
+            (Err(failed), _) => Planting::Ended(Ended(Err(failed))),
+            (Ok(_history), Err(refused)) => Planting::Ended(Ended(Err(Failure::Refused(refused)))),
         }
     }
 

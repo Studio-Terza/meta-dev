@@ -5498,7 +5498,7 @@ heard = [
 ]
 
 [[story]]
-name = 'recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop, and records the gold its shards kept and the passages it injected, against the brute-force injection'
+name = 'recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection'
 
 [[story.step]]
 words = ['recall']
@@ -5515,9 +5515,7 @@ heard = [
 {"type":"assistant","uuid":"a5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:00:40Z","isSidechain":true,"message":{"model":"claude","content":[{"type":"text","text":"A subagent's words, never the stop's message."}]}}
 {"type":"user","uuid":"f5","parentUuid":"a5","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"}}
 {"type":"user","uuid":"u1","parentUuid":"f5","sessionId":"s1","timestamp":"2026-11-29T00:02:00Z","origin":{"kind":"human"},"message":{"role":"user","content":"A plain owner message."}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o5', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so filed at the stop, not planted.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.'], ['s', 'o4', '2026-11-29T00:01:00Z', 'owner','Said at the stop, so not before it.'], ['s', 'o3', '2026-11-30T10:00:00Z', 'owner','Later words.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o5', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so filed at the stop, not planted.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.'], ['s', 'o4', '2026-11-29T00:01:00Z', 'owner','Said at the stop, so not before it.'], ['s', 'o3', '2026-11-30T10:00:00Z', 'owner','Later words.']] }, 'Written', { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }] },
   { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' },
   { All = [{ Succeeded = '{"subtype":"success","result":"[1]"}' }, { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [2]}]"}' }] },
   { All = [{ Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' }, 'Written'] },
@@ -5559,13 +5557,21 @@ heard = [
 ]
 
 [[story]]
-name = 'tree plants the ruling tree from every owner message into the workspace, and a build reply that does not read as nodes plants nothing and ends recall unmeasured'
+name = 'tree plants the ruling tree from every owner message into the workspace, --measured plants the sapling from the messages said strictly before the cutoff, a build reply that does not read as nodes plants nothing, and recall refuses to measure with no tree planted'
 
 [[story.step]]
 words = ['tree']
 heard = [
   { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-11-28T08:01:00Z', 'lead','Shall I merge now?'], ['s', 'o2', '2026-11-28T08:02:00Z', 'owner','yes']] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1, 2]}]"}' },
+  'Written',
+]
+
+[[story.step]]
+words = ['tree', '--measured']
+heard = [
+  { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Said before the cutoff, so the measured tree holds it.'], ['s', 'o2', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so the measured tree leaves it out.'], ['s', 'o3', '2026-11-29T08:00:00Z', 'owner','Said after the cutoff, so the measured tree leaves it out.']] }, 'Written'] },
+  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
   'Written',
 ]
 
@@ -5582,8 +5588,7 @@ heard = [
   { All = [{ Read = '''
 {"type":"assistant","uuid":"a4","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"no tree"}' },
+''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.']] }, 'Written', 'Missing'] },
 ]
 
 [[story]]
@@ -5691,7 +5696,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
+search = "9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d"
 cases = 1
 injected = 2
 bearing = 2
@@ -5703,7 +5708,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "82247e431205b27ee489779a964cac71261a7882f15c7ea3eb45aeb86934f457"
+search = "9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d"
 cases = 31
 injected = 153
 bearing = 61
