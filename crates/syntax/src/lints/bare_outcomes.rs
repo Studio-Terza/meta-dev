@@ -281,7 +281,7 @@ impl Named {
 }
 
 impl BareOutcomes<'_> {
-    fn marked(resolved: &Resolved, mark: Mark) -> BTreeSet<&Item> {
+    fn marked<'held>(resolved: &Resolved<'held>, mark: Mark) -> BTreeSet<&'held Item> {
         let holds = resolved.stated(Relation::Holds);
         let held =
             holds.filter(|row| resolved.item(row.object).holds(mark).is_some()).map(|row| resolved.item(row.subject));

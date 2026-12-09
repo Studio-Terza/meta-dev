@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
+use rayon::prelude::*;
 use syn::Macro;
 use syn::visit::{self, Visit};
 
 use crate::budget::{Budget, TestBudget};
-use pipeline::Measure;
 
 use crate::claims::{Claimed, Claims, Read};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Lint};
+use crate::lint::{Fact, Judge, Lint};
 use crate::lints::{
     BareOutcomes, DerivedTables, DerivesOnly, DisjointedPipelines, ExpressionFlow, HandDisplay, HandMachines,
     HandMeasures, HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn,
@@ -76,10 +76,10 @@ impl<Walked> Pausable<Walked> {
 }
 
 impl<'file> Walker<'file> {
-    pub(crate) fn walked(source: &'file Source, file: &syn::File) -> Facts {
+    pub(crate) fn walked(source: &'file Source, file: &syn::File) -> Lineup<'file> {
         let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0 };
         walker.visit_file(file);
-        walker.lineup.facts(source)
+        walker.lineup
     }
 
     pub(crate) fn headlines() -> Vec<&'static str> {
@@ -110,7 +110,7 @@ macro_rules! lineup {
         [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
     ) => {
         #[derive(Debug)]
-        struct Lineup<$life> {
+        pub(crate) struct Lineup<$life> {
             $($lint: Pausable<$kind>,)*
             $($report: Pausable<$told>,)*
         }
@@ -138,10 +138,10 @@ macro_rules! lineup {
                 }
             }
 
-            fn facts(self, source: &$life Source) -> Facts {
+            pub(crate) fn facts(self, source: &$life Source) -> Facts {
                 let Lineup { $($lint,)* $($report,)* } = self;
                 let held = [$($lint.lint.claimed(source),)* $($report.lint.claimed(source),)*];
-                let claims = <Claims as Measure>::total(held);
+                let claims = Claims::of(held.into_iter().flat_map(Claims::into_held));
                 let read = Read::of(source.place());
                 let own = source.own_crate();
                 let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, own, claims);
@@ -179,12 +179,13 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn resolved(&self) -> Resolved {
+            pub(crate) fn resolved(&self) -> Resolved<'_> {
                 Resolved::of(&self.claimed)
             }
 
-            pub(crate) fn judged<$life>(resolved: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                [$(<$kind as Lint<$life>>::judged(resolved, packages),)*].into_iter().flatten().collect()
+            pub(crate) fn judged<$life>(resolved: &Resolved<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+                let judges = [$(Judge::of::<$kind>(),)*];
+                judges.par_iter().flat_map_iter(|judge| judge.judged(resolved, packages)).collect()
             }
 
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {

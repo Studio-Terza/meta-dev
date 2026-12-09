@@ -18,6 +18,8 @@ pub enum Stage {
     Parse,
     #[strum(serialize = "visit: walk each file's tree once through every lint and the test budget")]
     Visit,
+    #[strum(serialize = "claim: state each file's claims and facts from what the walk saw")]
+    Claim,
     #[strum(serialize = "resolve: intern every claim's identity once and index the graph by relation")]
     Resolve,
     #[strum(serialize = "judge: read the claims every graph lint states")]

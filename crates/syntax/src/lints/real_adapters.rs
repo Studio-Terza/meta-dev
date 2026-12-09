@@ -283,7 +283,7 @@ impl RealAdapters<'_> {
         Claim::new(marked, Relation::Holds, Named::marked(crate_name, mark), 0)
     }
 
-    fn held(resolved: &Resolved, mark: Marking) -> BTreeSet<&Named> {
+    fn held<'held>(resolved: &Resolved<'held>, mark: Marking) -> BTreeSet<&'held Named> {
         let held = resolved.stated(Relation::Holds);
         let marked = held
             .filter(|row| resolved.item(row.object).holds(mark).is_some())

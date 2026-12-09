@@ -216,7 +216,7 @@ struct Bound<'claimed> {
 
 #[derive(Debug)]
 struct Judging<'claimed> {
-    resolved: &'claimed Resolved,
+    resolved: &'claimed Resolved<'claimed>,
     coloured: BTreeMap<Vec<Step>, BTreeSet<Option<&'claimed Step>>>,
 }
 

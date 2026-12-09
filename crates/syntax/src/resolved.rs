@@ -4,8 +4,9 @@ use std::sync::Arc;
 use file_ports::Location;
 use newtype::{Newtype, Wrapping};
 use pipeline::{Gathered, Measure};
+use rayon::prelude::*;
 
-use crate::claims::{Claimed, Item, Line, Read, Relation};
+use crate::claims::{Claim, Claimed, Filed, Item, Line, Read, Relation};
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
@@ -28,20 +29,19 @@ pub(crate) struct Filing {
 }
 
 #[derive(Debug)]
-pub(crate) struct Resolved {
-    names: Vec<Item>,
+pub(crate) struct Resolved<'held> {
+    names: Vec<&'held Item>,
     filings: Vec<Filing>,
     rows: Vec<Row>,
     stated: BTreeMap<Relation, Vec<Id>>,
 }
 
-impl Resolved {
-    pub(crate) fn of(claimed: &Claimed) -> Resolved {
-        let mut named: Vec<Item> =
-            claimed.files().flat_map(|filed| filed.claims.held().flat_map(Item::both).collect::<Vec<Item>>()).collect();
-        named.sort();
-        named.dedup();
-        let ids: BTreeMap<Item, Id> = named.iter().enumerate().map(|(at, item)| (item.clone(), Id::new(at))).collect();
+impl<'held> Resolved<'held> {
+    pub(crate) fn of(claimed: &'held Claimed) -> Resolved<'held> {
+        let mut names: Vec<&Item> =
+            claimed.files().flat_map(|filed| filed.claims.held().flat_map(Claim::both)).collect();
+        names.par_sort_unstable();
+        names.dedup();
         let filings: Vec<Filing> = claimed
             .files()
             .map(|filed| Filing {
@@ -51,23 +51,31 @@ impl Resolved {
                 compiled: filed.compiled().cloned(),
             })
             .collect();
-        let rows: Vec<Row> = claimed
-            .files()
+        let files: Vec<Filed<'held>> = claimed.files().collect();
+        let rows: Vec<Row> = files
+            .par_iter()
             .enumerate()
-            .flat_map(|(at, filed)| {
+            .flat_map_iter(|(at, filed)| {
                 filed
                     .claims
                     .held()
                     .filter_map(|claim| {
-                        let subject = ids.get(&claim.subject).copied()?;
-                        let object = ids.get(&claim.object).copied()?;
+                        let subject = Resolved::id(&names, &claim.subject)?;
+                        let object = Resolved::id(&names, &claim.object)?;
                         Some(Row { file: Id::new(at), subject, relation: claim.relation, object, line: claim.line })
                     })
                     .collect::<Vec<Row>>()
             })
             .collect();
         let stated = Resolved::stating(&rows);
-        Resolved { names: named, filings, rows, stated }
+        Resolved { names, filings, rows, stated }
+    }
+
+    fn id(names: &[&Item], item: &Item) -> Option<Id> {
+        match names.binary_search(&item) {
+            Ok(at) => Some(Id::new(at)),
+            Err(_unknown) => None,
+        }
     }
 
     fn stating(rows: &[Row]) -> BTreeMap<Relation, Vec<Id>> {
@@ -84,8 +92,8 @@ impl Resolved {
         found.into_iter().flatten().filter_map(|at| self.rows.get(*at.inner()))
     }
 
-    pub(crate) fn item(&self, id: Id) -> &Item {
-        let known = self.names.get(*id.inner());
+    pub(crate) fn item(&self, id: Id) -> &'held Item {
+        let known = self.names.get(*id.inner()).copied();
         known.unwrap_or_else(|| unreachable!("every id names an item the graph read"))
     }
 

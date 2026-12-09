@@ -248,13 +248,11 @@ impl Relation {
     }
 }
 
-impl Item {
-    pub(crate) fn both(claim: &Claim) -> Vec<Item> {
-        vec![claim.subject.clone(), claim.object.clone()]
-    }
-}
-
 impl Claim {
+    pub(crate) fn both(&self) -> [&Item; 2] {
+        [&self.subject, &self.object]
+    }
+
     pub(crate) fn new(subject: Item, relation: Relation, object: Item, line: usize) -> Claim {
         Claim { subject, relation, object, line: Line::new(line) }
     }
@@ -304,6 +302,10 @@ impl Claims {
 
     pub(crate) fn held(&self) -> impl Iterator<Item = &Claim> {
         self.held.iter()
+    }
+
+    pub(crate) fn into_held(self) -> BTreeSet<Claim> {
+        self.held
     }
 
     pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Claim> {

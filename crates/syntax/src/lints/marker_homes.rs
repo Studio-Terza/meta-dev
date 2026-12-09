@@ -69,7 +69,7 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
 }
 
 impl MarkerHomes<'_> {
-    fn traits(resolved: &Resolved, relation: Relation) -> impl Iterator<Item = &Item> {
+    fn traits<'held>(resolved: &Resolved<'held>, relation: Relation) -> impl Iterator<Item = &'held Item> {
         let stated = resolved.stated(relation);
         stated.filter_map(move |row| resolved.item(row.object).kinded(Kind::Trait))
     }

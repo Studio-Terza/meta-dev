@@ -212,7 +212,8 @@ impl<'run> Reader<'run> {
                     module.kind,
                     text,
                 );
-                let facts = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
+                let walked = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
+                let facts = spent.timed(Stage::Claim, || walked.facts(&source));
                 Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
             Err(source) => Parsed {

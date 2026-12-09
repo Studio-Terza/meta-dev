@@ -9,6 +9,21 @@ use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Judge {
+    reads: for<'held, 'read, 'named> fn(&'read Resolved<'held>, &'named [Arc<Package>]) -> Vec<Finding>,
+}
+
+impl Judge {
+    pub(crate) fn of<'file, Read: Lint<'file>>() -> Judge {
+        Judge { reads: Read::judged }
+    }
+
+    pub(crate) fn judged(self, resolved: &Resolved<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+        (self.reads)(resolved, packages)
+    }
+}
+
 pub(crate) trait Lint<'file>: Hooks + Sized {
     const HEADLINE: &'static str;
 
