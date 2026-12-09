@@ -19,6 +19,7 @@ use crate::lints::{
     TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -178,8 +179,12 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn judged<$life>(&self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                [$(<$kind as Lint<$life>>::judged(&self.claimed, packages),)*].into_iter().flatten().collect()
+            pub(crate) fn resolved(&self) -> Resolved {
+                Resolved::of(&self.claimed)
+            }
+
+            pub(crate) fn judged<$life>(resolved: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+                [$(<$kind as Lint<$life>>::judged(resolved, packages),)*].into_iter().flatten().collect()
             }
 
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {

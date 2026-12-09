@@ -7,12 +7,13 @@ use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use newtype::Wrapping;
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Mark, Relation};
+use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
+use crate::resolved::{Resolved, Row};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -198,8 +199,8 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
         Findings::held(found)
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        PublicApiTests::judging(claimed)
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        PublicApiTests::judging(resolved)
     }
 
     fn claimed(&self, source: &'file Source) -> Claims {
@@ -221,27 +222,19 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
 }
 
 impl PublicApiTests<'_> {
-    fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let marking = |claim: &Claim| {
-            let marked = claim.object.holds(Mark::Tested);
-            marked.and_then(|_marked| claim.subject.kinded(Kind::Macro)).map(|macroed| macroed.shown().to_owned())
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let marking = |row: &Row| {
+            let marked = resolved.item(row.object).holds(Mark::Tested);
+            marked.and_then(|_marked| resolved.item(row.subject).kinded(Kind::Macro)).map(Item::shown)
         };
-        let declared = claimed
-            .files()
-            .flat_map(|filed| filed.claims.stated(Relation::Holds).filter_map(marking).collect::<Vec<String>>());
-        let emitters: BTreeSet<String> = declared.collect();
-        let called = claimed.files().flat_map(|filed| {
-            let shown = filed.shown();
-            let calling = filed.claims.stated(Relation::Calls);
-            let calls = calling.filter(|claim| {
-                claim.object.kinded(Kind::Macro).is_some_and(|called| emitters.contains(called.shown()))
-            });
-            calls
-                .map(|claim| {
-                    Found::at(*claim.line.inner(), PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)
-                        .in_file(PublicApiTests::HEADLINE, &shown)
-                })
-                .collect::<Vec<Finding>>()
+        let emitters: BTreeSet<&str> = resolved.stated(Relation::Holds).filter_map(marking).collect();
+        let calling = resolved.stated(Relation::Calls);
+        let calls = calling.filter(|row| {
+            resolved.item(row.object).kinded(Kind::Macro).is_some_and(|called| emitters.contains(called.shown()))
+        });
+        let called = calls.map(|row| {
+            let found = Found::at(*row.line.inner(), PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX);
+            found.in_file(PublicApiTests::HEADLINE, &resolved.filing(row.file).path)
         });
         called.collect()
     }

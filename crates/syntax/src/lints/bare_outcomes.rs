@@ -7,13 +7,14 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Mark, Relation};
+use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
 use crate::model::{
     Enum, Expr, ExprKind, Function, Held, Impl, LiteralKind, Name, Segment, Signature, Struct, Type, TypePath,
 };
+use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -268,8 +269,8 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
         Claims::of(held)
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        BareOutcomes::judging(claimed)
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        BareOutcomes::judging(resolved)
     }
 }
 
@@ -280,38 +281,31 @@ impl Named {
 }
 
 impl BareOutcomes<'_> {
-    fn marked(claimed: &Claimed, mark: Mark) -> BTreeSet<&Item> {
-        let held = claimed.files().flat_map(|filed| {
-            let holds = filed.claims.stated(Relation::Holds);
-            holds.filter(|claim| claim.object.holds(mark).is_some()).map(|claim| &claim.subject).collect::<Vec<_>>()
-        });
+    fn marked(resolved: &Resolved, mark: Mark) -> BTreeSet<&Item> {
+        let holds = resolved.stated(Relation::Holds);
+        let held =
+            holds.filter(|row| resolved.item(row.object).holds(mark).is_some()).map(|row| resolved.item(row.subject));
         held.collect()
     }
 
-    fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let failures = BareOutcomes::marked(claimed, Mark::Failure);
-        let declared: BTreeSet<&Item> = claimed
-            .files()
-            .flat_map(|filed| {
-                let declares = filed.claims.stated(Relation::Declares);
-                declares.filter_map(|claim| claim.object.kinded(Kind::Type)).collect::<Vec<_>>()
-            })
-            .collect();
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let failures = BareOutcomes::marked(resolved, Mark::Failure);
+        let stated = resolved.stated(Relation::Declares);
+        let declared: BTreeSet<&Item> = stated.filter_map(|row| resolved.item(row.object).kinded(Kind::Type)).collect();
         let anywhere: BTreeSet<&str> = failures.iter().map(|named| named.shown()).collect();
-        let found = claimed.files().flat_map(|filed| {
-            let shown = filed.shown();
-            let returns = filed.claims.stated(Relation::Returns);
-            returns
-                .filter(|claim| {
-                    let own = Some(&claim.object).filter(|named| declared.contains(*named));
-                    own.map_or_else(|| anywhere.contains(claim.object.shown()), |named| failures.contains(named))
-                })
-                .map(|claim| {
-                    let said = format_args!("fn {} -> Option<{}>", claim.subject.shown(), claim.object.shown());
-                    Found::at(*claim.line.inner(), said, BareOutcomes::FIX).in_file(BareOutcomes::HEADLINE, &shown)
-                })
-                .collect::<Vec<Finding>>()
-        });
+        let returns = resolved.stated(Relation::Returns);
+        let found = returns
+            .filter(|row| {
+                let returned = resolved.item(row.object);
+                let own = Some(returned).filter(|named| declared.contains(*named));
+                own.map_or_else(|| anywhere.contains(returned.shown()), |named| failures.contains(named))
+            })
+            .map(|row| {
+                let (named, returned) = (resolved.item(row.subject), resolved.item(row.object));
+                let said = format_args!("fn {} -> Option<{}>", named.shown(), returned.shown());
+                let found = Found::at(*row.line.inner(), said, BareOutcomes::FIX);
+                found.in_file(BareOutcomes::HEADLINE, &resolved.filing(row.file).path)
+            });
         found.collect()
     }
 }

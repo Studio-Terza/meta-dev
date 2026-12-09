@@ -16,6 +16,7 @@ mod pipelines;
 mod placed;
 mod pool;
 mod reading;
+mod resolved;
 mod smells;
 mod source;
 mod spent;

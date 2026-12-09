@@ -4,11 +4,12 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::Gathered;
 
-use crate::claims::{Claim, Claimed, Claims, Filed, Item, Kind, Relation};
+use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
 use crate::model::{Impl, Trait};
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -62,33 +63,29 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        MarkerHomes::judging(claimed)
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        MarkerHomes::judging(resolved)
     }
 }
 
 impl MarkerHomes<'_> {
-    fn traits(filed: &Filed<'_>, relation: Relation) -> Vec<Item> {
-        let stated = filed.claims.stated(relation);
-        stated.filter_map(|claim| claim.object.kinded(Kind::Trait)).cloned().collect()
+    fn traits(resolved: &Resolved, relation: Relation) -> impl Iterator<Item = &Item> {
+        let stated = resolved.stated(relation);
+        stated.filter_map(move |row| resolved.item(row.object).kinded(Kind::Trait))
     }
 
-    fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let declared = claimed.files().flat_map(|filed| MarkerHomes::traits(&filed, Relation::Declares));
-        let markers: BTreeSet<Item> = declared.collect();
-        let named: BTreeSet<&str> = markers.iter().map(Item::shown).collect();
-        let found = claimed.files().flat_map(|filed| {
-            let shown = filed.shown();
-            let implemented = filed.claims.stated(Relation::Implements);
-            let away = implemented.filter(|claim| {
-                let marker = claim.object.kinded(Kind::Trait);
-                marker.is_some_and(|at| named.contains(at.shown()) && !markers.contains(at))
-            });
-            away.map(|claim| {
-                Found::at(*claim.line.inner(), format_args!("impl {} by hand", claim.object.shown()), MarkerHomes::FIX)
-                    .in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &shown)
-            })
-            .collect::<Vec<Finding>>()
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let markers: BTreeSet<&Item> = MarkerHomes::traits(resolved, Relation::Declares).collect();
+        let named: BTreeSet<&str> = markers.iter().copied().map(Item::shown).collect();
+        let implemented = resolved.stated(Relation::Implements);
+        let away = implemented.filter(|row| {
+            let marker = resolved.item(row.object).kinded(Kind::Trait);
+            marker.is_some_and(|at| named.contains(at.shown()) && !markers.contains(at))
+        });
+        let found = away.map(|row| {
+            let said = format_args!("impl {} by hand", resolved.item(row.object).shown());
+            let found = Found::at(*row.line.inner(), said, MarkerHomes::FIX);
+            found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path)
         });
         found.collect()
     }

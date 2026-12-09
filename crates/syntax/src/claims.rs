@@ -214,6 +214,23 @@ impl Item {
 }
 
 impl Relation {
+    pub(crate) fn keyed(self) -> Relation {
+        match self {
+            Relation::Names(_anchor) => Relation::Names(Anchor::Rooted),
+            Relation::Binds(_anchor) => Relation::Binds(Anchor::Rooted),
+            Relation::Declares
+            | Relation::Exports
+            | Relation::Mentions
+            | Relation::Calls
+            | Relation::Implements
+            | Relation::Fills
+            | Relation::Builds
+            | Relation::Returns
+            | Relation::Holds
+            | Relation::Situates => self,
+        }
+    }
+
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
             Relation::Names(anchor) | Relation::Binds(anchor) => Some(anchor),
@@ -228,6 +245,12 @@ impl Relation {
             | Relation::Holds
             | Relation::Situates => None,
         }
+    }
+}
+
+impl Item {
+    pub(crate) fn both(claim: &Claim) -> Vec<Item> {
+        vec![claim.subject.clone(), claim.object.clone()]
     }
 }
 
@@ -277,6 +300,10 @@ impl Read {
 impl Claims {
     pub(crate) fn of(held: impl IntoIterator<Item = Claim>) -> Claims {
         Claims { held: held.into_iter().collect() }
+    }
+
+    pub(crate) fn held(&self) -> impl Iterator<Item = &Claim> {
+        self.held.iter()
     }
 
     pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Claim> {

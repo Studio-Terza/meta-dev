@@ -1,13 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::{iter, mem, slice};
+use std::{iter, slice};
 
 use file_ports::Location;
 use newtype::Wrapping;
 
 use pipeline::{Edges, Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item as Named, Kind, Read, Relation};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
@@ -15,6 +15,7 @@ use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Use,
     Visibility,
 };
+use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -325,8 +326,8 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
         Claims::of(held)
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        Surface::of(claimed).found()
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        Surface::of(resolved).found()
     }
 }
 
@@ -356,7 +357,8 @@ struct Interfaced<'held> {
 #[derive(Debug)]
 struct Exported<'held> {
     krate: Named,
-    claim: &'held Claim,
+    named: &'held Named,
+    line: Line,
     path: Arc<Location>,
 }
 
@@ -368,36 +370,29 @@ struct Surface<'held> {
 }
 
 impl<'held> Surface<'held> {
-    fn of(claimed: &'held Claimed) -> Surface<'held> {
-        let mut read: Vec<Surface<'held>> = claimed.files().map(|filed| Surface::read(&filed)).collect();
-        Surface {
-            sightings: Measure::total(read.iter_mut().map(|each| mem::take(&mut each.sightings))),
-            interface: Measure::total(read.iter_mut().map(|each| mem::take(&mut each.interface))),
-            exports: Measure::total(read.iter_mut().map(|each| mem::take(&mut each.exports))),
-        }
-    }
-
-    fn read(filed: &Filed<'held>) -> Surface<'held> {
-        let shown = filed.shown();
-        let reader = Reader::of(filed.situation());
-        let exports = filed.claims.stated(Relation::Exports).map(|claim| {
-            let krate = claim.subject.crated(Grain::Whole);
-            Exported { krate, claim, path: Arc::clone(&shown) }
+    fn of(resolved: &'held Resolved) -> Surface<'held> {
+        let exports = resolved.stated(Relation::Exports).map(|row| {
+            let krate = resolved.item(row.subject).crated(Grain::Whole);
+            let path = Arc::clone(&resolved.filing(row.file).path);
+            Exported { krate, named: resolved.item(row.object), line: row.line, path }
         });
-        let compiled = filed.compiled().cloned();
-        let sightings = filed.claims.stated(Relation::Names(Anchor::Rooted)).filter_map(|claim| {
-            let krate = claim.object.crated(Grain::Whole);
-            let vantage = match claim.subject.sibling(&claim.object) {
+        let sightings = resolved.stated(Relation::Names(Anchor::Rooted)).filter_map(|row| {
+            let filing = resolved.filing(row.file);
+            let (holder, reached) = (resolved.item(row.subject), resolved.item(row.object));
+            let krate = reached.crated(Grain::Whole);
+            let vantage = match holder.sibling(reached) {
                 Some(_own) => Vantage::Owned,
                 None => Vantage::Foreign,
             };
-            let elsewhere = Some(krate).filter(|named| Some(named) != compiled.as_ref());
-            let sighted = claim.subject.kinded(Kind::File).and(elsewhere);
-            sighted.map(|outside| Sighted { krate: outside, reached: &claim.object, reader: reader.read(vantage) })
+            let elsewhere = Some(krate).filter(|named| Some(named) != filing.compiled.as_ref());
+            let sighted = holder.kinded(Kind::File).and(elsewhere);
+            let reader = Reader::of(filing.read);
+            sighted.map(|outside| Sighted { krate: outside, reached, reader: reader.read(vantage) })
         });
-        let interface = filed.claims.stated(Relation::Mentions).filter_map(|claim| {
-            let holding = claim.subject.kinded(Kind::Type);
-            holding.map(|holder| Interfaced { krate: holder.crated(Grain::Whole), holder, held: &claim.object })
+        let interface = resolved.stated(Relation::Mentions).filter_map(|row| {
+            let holding = resolved.item(row.subject).kinded(Kind::Type);
+            let held = resolved.item(row.object);
+            holding.map(|holder| Interfaced { krate: holder.crated(Grain::Whole), holder, held })
         });
         Surface { sightings: sightings.collect(), interface: interface.collect(), exports: exports.collect() }
     }
@@ -442,11 +437,11 @@ impl<'held> Surface<'held> {
         self.exports
             .iter()
             .filter_map(|exported| {
-                let name = exported.claim.object.shown();
+                let name = exported.named.shown();
                 let unnamed = live.get(&exported.krate).filter(|names| !names.contains(name));
                 unnamed.map(|_unnamed| {
                     Found::at(
-                        *exported.claim.line.inner(),
+                        *exported.line.inner(),
                         format_args!("{name} is exported but no other crate names it"),
                         "export it when a user appears",
                     )

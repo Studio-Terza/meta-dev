@@ -3,11 +3,12 @@ use std::sync::Arc;
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
+use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::{Package, Stage};
 
@@ -91,22 +92,20 @@ impl<'file> Lint<'file> for PortModel<'file> {
         Claims::of(held)
     }
 
-    fn judged(claimed: &Claimed, packages: &[Arc<Package>]) -> Vec<Finding> {
-        PortModel::judging(claimed, packages)
+    fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+        PortModel::judging(resolved, packages)
     }
 }
 
 impl PortModel<'_> {
-    fn judging(claimed: &Claimed, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn judging(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
         let by_name: BTreeMap<String, &Arc<Package>> =
             packages.iter().map(|package| (package.crate_name(), package)).collect();
-        let named = claimed.files().flat_map(|filed| {
-            let mentions = filed.claims.stated(Relation::Mentions);
-            mentions
-                .filter(|claim| claim.subject.kinded(Kind::Crate).is_some())
-                .filter_map(|claim| claim.object.kinded(Kind::Crate))
-                .map(|foreign| ForeignFact { foreign: foreign.shown().to_owned(), package: filed.krate().to_owned() })
-                .collect::<Vec<ForeignFact>>()
+        let mentions = resolved.stated(Relation::Mentions);
+        let named = mentions.filter(|row| resolved.item(row.subject).kinded(Kind::Crate).is_some()).filter_map(|row| {
+            let foreign = resolved.item(row.object).kinded(Kind::Crate)?;
+            let package = resolved.filing(row.file).krate.clone();
+            Some(ForeignFact { foreign: foreign.shown().to_owned(), package })
         });
         let staged = named.map(|fact| {
             let stage = by_name.get(&fact.package).map_or(Stage::Run, |package| package.stage(packages));

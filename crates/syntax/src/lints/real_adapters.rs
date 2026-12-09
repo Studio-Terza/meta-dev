@@ -3,14 +3,15 @@ use std::sync::Arc;
 use std::{mem, slice};
 
 use newtype::Wrapping;
-use pipeline::Gathered;
+use pipeline::{Gathered, Measure};
 use variant_ports::Enumerated;
 
-use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item as Named, Kind, Mark as Marking, Relation};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Mark as Marking, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Impl, Macro, Name, Struct, Trait, Use};
+use crate::resolved::{Id, Resolved, Row};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
@@ -64,13 +65,17 @@ impl Admitted {
         }
     }
 
-    fn of(filed: &Filed<'_>) -> Admitted {
-        let held = filed.claims.stated(Relation::Holds);
-        let marks = held.filter(|claim| claim.subject.kinded(Kind::File).is_some());
+    fn of(resolved: &Resolved) -> BTreeMap<Id, Admitted> {
+        let held = resolved.stated(Relation::Holds);
+        let marks = held.filter(|row| resolved.item(row.subject).kinded(Kind::File).is_some());
         let every = [Admitted::Everything, Admitted::Own, Admitted::Nothing];
-        let read =
-            marks.filter_map(|claim| every.into_iter().find(|admits| claim.object.holds(admits.mark()).is_some()));
-        read.last().unwrap_or(Admitted::Nothing)
+        let read = marks.filter_map(|row| {
+            let object = resolved.item(row.object);
+            let admits = every.into_iter().find(|admits| object.holds(admits.mark()).is_some())?;
+            Some(BTreeMap::from([(row.file, Some(admits))]))
+        });
+        let last: BTreeMap<Id, Option<Admitted>> = Measure::total(read);
+        last.into_iter().filter_map(|(file, admits)| Some((file, admits?))).collect()
     }
 
     fn reading(self, own: &Named, krate: &Named) -> Allowed {
@@ -87,6 +92,13 @@ impl Admitted {
             Admitted::Everything | Admitted::Nothing => None,
         }
     }
+}
+
+#[derive(Debug)]
+struct Reaching {
+    admits: Admitted,
+    own: Named,
+    krate: Named,
 }
 
 impl Contract {
@@ -260,8 +272,8 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
         Claims::of(held.chain([marked]).chain(built))
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        RealAdapters::judging(claimed)
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        RealAdapters::judging(resolved)
     }
 }
 
@@ -271,56 +283,59 @@ impl RealAdapters<'_> {
         Claim::new(marked, Relation::Holds, Named::marked(crate_name, mark), 0)
     }
 
-    fn held(claimed: &Claimed, mark: Marking) -> BTreeSet<&Named> {
-        let marked = claimed.files().flat_map(|filed| {
-            let held = filed.claims.stated(Relation::Holds);
-            held.filter(|claim| claim.object.holds(mark).is_some())
-                .filter_map(|claim| claim.subject.kinded(Kind::Term))
-                .collect::<Vec<&Named>>()
-        });
+    fn held(resolved: &Resolved, mark: Marking) -> BTreeSet<&Named> {
+        let held = resolved.stated(Relation::Holds);
+        let marked = held
+            .filter(|row| resolved.item(row.object).holds(mark).is_some())
+            .filter_map(|row| resolved.item(row.subject).kinded(Kind::Term));
         marked.collect()
     }
 
-    fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let real = RealAdapters::held(claimed, Marking::RealAdapter);
-        let ports = RealAdapters::held(claimed, Marking::Port);
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let real = RealAdapters::held(resolved, Marking::RealAdapter);
+        let ports = RealAdapters::held(resolved, Marking::Port);
         let holders: BTreeSet<Named> = real.iter().map(|item| item.crated(Grain::Whole)).collect();
-        let found = claimed.files().flat_map(|filed| {
-            let shown = filed.shown();
-            let admitted = Admitted::of(&filed);
-            let built: BTreeSet<Named> =
-                filed.claims.stated(Relation::Builds).map(|claim| claim.object.crated(Grain::Whole)).collect();
-            let open = |claim: &Claim| {
-                let own = claim.subject.crated(Grain::Whole);
-                let krate = claim.object.crated(Grain::Whole);
-                match Contract::of(admitted.contract(&own, &built, &krate), &holders) {
-                    Contract::Open => Some((own, krate)),
-                    Contract::Held => None,
-                }
-            };
-            let naming = filed.claims.stated(Relation::Names(Anchor::Rooted));
-            let named = naming.filter(|claim| claim.subject.kinded(Kind::File).is_some()).filter_map(|claim| {
-                let shunned = open(claim).filter(|(own, krate)| admitted.reading(own, krate) == Allowed::Shunned);
-                let adapter = shunned.filter(|_shunned| real.contains(&claim.object));
-                adapter.map(|(_own, krate)| {
-                    let said = format_args!("names {}::{}, a port's real adapter", krate.shown(), claim.object.shown());
-                    Found::at(*claim.line.inner(), said, RealAdapters::FIX).in_file(RealAdapters::HEADLINE, &shown)
-                })
-            });
-            let filling = filed.claims.stated(Relation::Fills);
-            let filled = filling.filter_map(|claim| {
-                let doubled = open(claim).filter(|_open| ports.contains(&claim.object));
-                doubled.map(|(_own, krate)| {
-                    let said = format_args!(
-                        "a test fills {}::{}, a port's trait or op, outside its crate",
-                        krate.shown(),
-                        claim.object.shown()
-                    );
-                    Found::at(*claim.line.inner(), said, RealAdapters::DOUBLED).in_file(RealAdapters::HEADLINE, &shown)
-                })
-            });
-            named.chain(filled).collect::<Vec<Finding>>()
+        let admitted = Admitted::of(resolved);
+        let builds = resolved.stated(Relation::Builds).map(|row| {
+            let whole = resolved.item(row.object).crated(Grain::Whole);
+            BTreeMap::from([(row.file, BTreeSet::from([whole]))])
         });
-        found.collect()
+        let built: BTreeMap<Id, BTreeSet<Named>> = Measure::total(builds);
+        let unbuilt = BTreeSet::new();
+        let open = |row: &Row| {
+            let admits = admitted.get(&row.file).copied().unwrap_or(Admitted::Nothing);
+            let own = resolved.item(row.subject).crated(Grain::Whole);
+            let krate = resolved.item(row.object).crated(Grain::Whole);
+            let here = built.get(&row.file).unwrap_or(&unbuilt);
+            match Contract::of(admits.contract(&own, here, &krate), &holders) {
+                Contract::Open => Some(Reaching { admits, own, krate }),
+                Contract::Held => None,
+            }
+        };
+        let naming = resolved.stated(Relation::Names(Anchor::Rooted));
+        let named = naming.filter(|row| resolved.item(row.subject).kinded(Kind::File).is_some()).filter_map(|row| {
+            let reaching = open(row).filter(|at| at.admits.reading(&at.own, &at.krate) == Allowed::Shunned);
+            let adapter = reaching.filter(|_shunned| real.contains(resolved.item(row.object)));
+            adapter.map(|at| {
+                let reached = resolved.item(row.object).shown();
+                let said = format_args!("names {}::{reached}, a port's real adapter", at.krate.shown());
+                let found = Found::at(*row.line.inner(), said, RealAdapters::FIX);
+                found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path)
+            })
+        });
+        let filling = resolved.stated(Relation::Fills);
+        let filled = filling.filter_map(|row| {
+            let doubled = open(row).filter(|_open| ports.contains(resolved.item(row.object)));
+            doubled.map(|at| {
+                let said = format_args!(
+                    "a test fills {}::{}, a port's trait or op, outside its crate",
+                    at.krate.shown(),
+                    resolved.item(row.object).shown()
+                );
+                let found = Found::at(*row.line.inner(), said, RealAdapters::DOUBLED);
+                found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path)
+            })
+        });
+        named.chain(filled).collect()
     }
 }

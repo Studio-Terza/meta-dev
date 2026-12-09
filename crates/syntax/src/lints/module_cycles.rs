@@ -6,11 +6,12 @@ use file_ports::Location;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Grain, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Macro, Module, Name, Restricted, Rooting, Use};
+use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -129,10 +130,11 @@ impl ModuleCycles<'_> {
 }
 
 impl Naming {
-    fn of(claim: &Claim, spot: Spot) -> Option<Naming> {
-        let subject = claim.subject.within();
-        let from = match claim.relation {
-            Relation::Names(_anchor) => claim.subject.kinded(Kind::Module).map(|_module| subject),
+    fn of(resolved: &Resolved, row: &Row, spot: Spot) -> Option<Naming> {
+        let named = resolved.item(row.subject);
+        let subject = named.within();
+        let from = match row.relation {
+            Relation::Names(_anchor) => named.kinded(Kind::Module).map(|_module| subject),
             Relation::Binds(_anchor) => subject.split_last().map(|(_name, module)| module.to_vec()),
             Relation::Declares
             | Relation::Exports
@@ -145,8 +147,9 @@ impl Naming {
             | Relation::Holds
             | Relation::Situates => None,
         };
-        let anchored = claim.relation.anchor();
-        from.zip(anchored).map(|(module, anchor)| Naming { from: module, named: claim.object.within(), anchor, spot })
+        let anchored = row.relation.anchor();
+        let object = resolved.item(row.object).within();
+        from.zip(anchored).map(|(module, anchor)| Naming { from: module, named: object, anchor, spot })
     }
 
     fn target(&self, modules: &BTreeSet<Vec<String>>) -> Option<Vec<String>> {
@@ -318,41 +321,39 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        Crates::of(claimed).found()
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        Crates::of(resolved).found()
     }
 }
 
 impl Crates {
-    fn of(claimed: &Claimed) -> Crates {
+    fn of(resolved: &Resolved) -> Crates {
         let passes = [Pass::Declared, Pass::Named, Pass::Bound];
-        let read = passes
-            .into_iter()
-            .flat_map(|pass| claimed.files().map(move |filed| Crates::absorbed(&filed, pass)).collect::<Vec<Crates>>());
+        let read = passes.into_iter().map(|pass| Crates::absorbed(resolved, pass));
         Measure::total(read)
     }
 
-    fn absorbed(filed: &Filed<'_>, pass: Pass) -> Crates {
-        let shown = filed.shown();
-        let held = filed.claims.stated(pass.relation()).filter_map(|claim| {
-            let spot = Spot { path: Arc::clone(&shown), line: *claim.line.inner() };
+    fn absorbed(resolved: &Resolved, pass: Pass) -> Crates {
+        let held = resolved.stated(pass.relation()).filter_map(|row| {
+            let (named, object) = (resolved.item(row.subject), resolved.item(row.object));
+            let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: *row.line.inner() };
             match pass {
-                Pass::Declared => claim.object.kinded(Kind::Module).map(|module| {
+                Pass::Declared => object.kinded(Kind::Module).map(|module| {
                     let declared = Crate { modules: BTreeSet::from([module.within()]), ..Crate::default() };
                     (module.crated(Grain::Rooted), declared)
                 }),
-                Pass::Named => Naming::of(claim, spot).map(|naming| {
-                    let named = Crate { namings: Gathered::from_iter([naming]), ..Crate::default() };
-                    (claim.subject.crated(Grain::Rooted), named)
+                Pass::Named => Naming::of(resolved, row, spot).map(|naming| {
+                    let found = Crate { namings: Gathered::from_iter([naming]), ..Crate::default() };
+                    (named.crated(Grain::Rooted), found)
                 }),
                 Pass::Bound => {
-                    let alias = claim.subject.within();
-                    Naming::of(claim, spot).map(|naming| {
+                    let alias = named.within();
+                    Naming::of(resolved, row, spot).map(|naming| {
                         let bound = alias
                             .split_last()
                             .map(|(name, module)| Binding { module: module.to_vec(), name: name.clone() });
                         let bindings = bound.map_or_default(|binding| BTreeMap::from([(binding, Some(naming))]));
-                        (claim.subject.crated(Grain::Rooted), Crate { bindings, ..Crate::default() })
+                        (named.crated(Grain::Rooted), Crate { bindings, ..Crate::default() })
                     })
                 }
             }

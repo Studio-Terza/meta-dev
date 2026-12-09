@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use pipeline::Measure;
 
-use crate::claims::{Claimed, Claims};
+use crate::claims::Claims;
 use crate::finding::{Finding, Findings};
 use crate::hooks::Hooks;
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -21,7 +22,7 @@ pub(crate) trait Lint<'file>: Hooks + Sized {
         Claims::default()
     }
 
-    fn judged(_claimed: &Claimed, _packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn judged(_resolved: &Resolved, _packages: &[Arc<Package>]) -> Vec<Finding> {
         Vec::new()
     }
 }

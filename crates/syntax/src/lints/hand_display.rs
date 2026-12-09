@@ -5,11 +5,12 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::Gathered;
 
-use crate::claims::{Claim, Claimed, Claims, Filed, Item, Kind, Relation};
+use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Impl, Macro, Name, Token};
+use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -30,19 +31,14 @@ impl HandDisplay {
     const LAWS: &'static str = "round_trips";
     const KINDS: [&'static str; 3] = ["parsed", "spelled", "read"];
 
-    fn marked<'held>(claim: &'held Claim, mark: &str) -> Option<&'held Item> {
-        claim.object.named(mark)
-    }
-
-    fn found(filed: &Filed<'_>, claim: &Claim) -> Finding {
-        let shown = filed.shown();
+    fn found(resolved: &Resolved, row: &Row) -> Finding {
         let found = Found::at(
-            *claim.line.inner(),
-            format_args!("hand-written Display for {}", claim.subject.shown()),
+            *row.line.inner(),
+            format_args!("hand-written Display for {}", resolved.item(row.subject).shown()),
             "derive the output with serde through a port, or pair this renderer with its parser and hold the pair \
              to its law with test_failure::round_trips! in a test",
         );
-        found.in_file(HandDisplay::HEADLINE, &shown)
+        found.in_file(HandDisplay::HEADLINE, &resolved.filing(row.file).path)
     }
 
     fn lawful(tokens: &[Token]) -> Vec<DisplayFact> {
@@ -87,8 +83,8 @@ impl<'file> Lint<'file> for HandDisplay {
         Findings::default()
     }
 
-    fn judged(claimed: &Claimed, _: &[Arc<Package>]) -> Vec<Finding> {
-        HandDisplay::judging(claimed)
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        HandDisplay::judging(resolved)
     }
 
     fn claimed(&self, source: &'file Source) -> Claims {
@@ -105,27 +101,17 @@ impl<'file> Lint<'file> for HandDisplay {
 }
 
 impl HandDisplay {
-    fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let named = |claim: &Claim| claim.subject.shown().to_owned();
-        let holds = claimed.files().flat_map(|filed| {
-            let lawful = filed.claims.stated(Relation::Holds);
-            lawful
-                .filter(|claim| HandDisplay::marked(claim, HandDisplay::LAWS).is_some())
-                .map(named)
-                .collect::<Vec<_>>()
-        });
-        let held: BTreeSet<String> = holds.collect();
-        let written: Vec<Finding> = claimed
-            .files()
-            .flat_map(|filed| {
-                let rendered = filed.claims.stated(Relation::Implements);
-                let shown = rendered.filter(|claim| HandDisplay::marked(claim, HandDisplay::RENDERER).is_some());
-                shown
-                    .filter(|claim| !held.contains(&named(claim)))
-                    .map(|claim| HandDisplay::found(&filed, claim))
-                    .collect::<Vec<Finding>>()
-            })
-            .collect();
-        written
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let lawful = resolved.stated(Relation::Holds);
+        let holds = lawful
+            .filter(|row| resolved.item(row.object).named(HandDisplay::LAWS).is_some())
+            .map(|row| resolved.item(row.subject).shown());
+        let held: BTreeSet<&str> = holds.collect();
+        let rendered = resolved.stated(Relation::Implements);
+        let shown = rendered.filter(|row| resolved.item(row.object).named(HandDisplay::RENDERER).is_some());
+        let written = shown
+            .filter(|row| !held.contains(resolved.item(row.subject).shown()))
+            .map(|row| HandDisplay::found(resolved, row));
+        written.collect()
     }
 }

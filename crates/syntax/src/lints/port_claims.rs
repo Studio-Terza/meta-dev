@@ -4,11 +4,12 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claimed as Held, Claims, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
+use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::{Claim, Claimed, Package};
 
@@ -218,7 +219,7 @@ impl<'file> Lint<'file> for PortClaims {
         Claims::of(held)
     }
 
-    fn judged(held: &Held, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn judged(held: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
         PortClaims::judging(&Seen::of(held), packages)
     }
 }
@@ -227,15 +228,13 @@ impl<'file> Lint<'file> for PortClaims {
 struct Seen(BTreeMap<String, BTreeSet<Used>>);
 
 impl Seen {
-    fn of(held: &Held) -> Seen {
-        let named = held.files().flat_map(|filed| {
-            let names = filed.claims.stated(Relation::Names(Anchor::Rooted));
-            names
-                .filter(|claim| claim.subject.kinded(Kind::Crate).is_some())
-                .map(|claim| (claim.subject.shown().to_owned(), Used::of(&claim.object)))
-                .collect::<Vec<(String, Used)>>()
+    fn of(held: &Resolved) -> Seen {
+        let stated = held.stated(Relation::Names(Anchor::Rooted));
+        let named = stated.filter(|row| held.item(row.subject).kinded(Kind::Crate).is_some()).map(|row| {
+            let krate = held.item(row.subject).shown().to_owned();
+            BTreeMap::from([(krate, BTreeSet::from([Used::of(held.item(row.object))]))])
         });
-        Seen(Measure::total(named.map(|(krate, used)| BTreeMap::from([(krate, BTreeSet::from([used]))]))))
+        Seen(Measure::total(named))
     }
 
     fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {

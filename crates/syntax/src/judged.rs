@@ -15,7 +15,7 @@ use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Tree};
-use crate::walk::Walker;
+use crate::walk::{Facts, Walker};
 use crate::workspace::Workspace;
 
 pipeline::measured! {
@@ -80,7 +80,8 @@ impl Judged {
                     Shown::Families => facts.disjointed_pipelines.families(&packages),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let judged = spent.timed(Stage::Judge, || facts.judged(&packages));
+                let resolved = spent.timed(Stage::Resolve, || facts.resolved());
+                let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));
                 let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
                 let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());
                 let asked = match shown {
