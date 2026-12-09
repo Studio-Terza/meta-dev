@@ -8,7 +8,7 @@ use pipeline::Measure;
 
 use crate::audit::Audit;
 use crate::failure::Failure;
-use crate::finding::Findings;
+use crate::finding::{Finding, Findings};
 use crate::lints::{Families, Family, QueryFacts};
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
@@ -80,7 +80,9 @@ impl Judged {
                     Shown::Families => facts.disjointed_pipelines.families(&packages),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
+                let judged = spent.timed(Stage::Judge, || facts.judged(&packages));
+                let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
+                let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,

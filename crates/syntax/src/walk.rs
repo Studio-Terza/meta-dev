@@ -178,11 +178,14 @@ macro_rules! lineup {
         }
 
         impl Facts {
+            pub(crate) fn judged<$life>(&self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+                [$(<$kind as Lint<$life>>::judged(&self.claimed, packages),)*].into_iter().flatten().collect()
+            }
+
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                let Facts { claimed, $($lint,)* .. } = self;
-                let judged = [$(<$kind as Lint<$life>>::judged(&claimed, packages),)*];
+                let Facts { $($lint,)* .. } = self;
                 let held = [$(Fact::findings($lint, packages),)* Fact::findings(TargetOptouts::default(), packages)];
-                judged.into_iter().chain(held).flatten().collect()
+                held.into_iter().flatten().collect()
             }
         }
 
