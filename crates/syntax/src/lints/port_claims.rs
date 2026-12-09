@@ -7,7 +7,7 @@ use pipeline::{Gathered, Measure};
 use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Graph, Lint, Reads};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
 use crate::resolved::Resolved;
 use crate::source::{Place, Source};
@@ -202,6 +202,10 @@ impl<'file> Lint<'file> for PortClaims {
     fn fact(self, _source: &'file Source) -> Findings {
         Findings::default()
     }
+}
+
+impl<'file> Graph<'file> for PortClaims {
+    const READS: Reads = Reads::Names;
 
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();

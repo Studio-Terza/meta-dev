@@ -1,4 +1,5 @@
 mod bare_outcomes;
+mod bare_values;
 mod derived_tables;
 mod derives_only;
 mod disjointed_pipelines;
@@ -31,6 +32,7 @@ mod type_shape;
 mod vec_out_params;
 
 pub(crate) use bare_outcomes::BareOutcomes;
+pub(crate) use bare_values::BareValues;
 pub(crate) use derived_tables::DerivedTables;
 pub(crate) use derives_only::DerivesOnly;
 pub use disjointed_pipelines::Families;
@@ -48,7 +50,7 @@ pub(crate) use named_lifetimes::NamedLifetimes;
 pub(crate) use no_comments::NoComments;
 pub(crate) use no_dyn::NoDyn;
 pub(crate) use no_free_fns::NoFreeFns;
-pub(crate) use no_test_only_api::NoTestOnlyApi;
+pub(crate) use no_test_only_api::{NoTestOnlyApi, TestOnlyFacts};
 pub(crate) use one_edge::OneEdge;
 pub(crate) use port_cells::PortCells;
 pub(crate) use port_claims::PortClaims;

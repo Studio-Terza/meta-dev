@@ -5,11 +5,17 @@ use pipeline::{Gathered, Measure};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Fact, Lint};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
-use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
+
+pipeline::measured! {
+    #[derive(Debug)]
+    pub(crate) struct TestOnlyFacts {
+        found: Findings,
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct NoTestOnlyApi<'file> {
@@ -151,17 +157,19 @@ impl Hooks for NoTestOnlyApi<'_> {
 impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     const HEADLINE: &'static str = "shipped code has no test-only API";
 
-    type Fact = Findings;
+    type Fact = TestOnlyFacts;
 
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
         NoTestOnlyApi { source, found: Gathered::default(), gates: Vec::new() }
     }
 
-    fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found)
+    fn fact(self, source: &'file Source) -> TestOnlyFacts {
+        TestOnlyFacts { found: Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found) }
     }
+}
 
-    fn judged(_resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+impl Fact for TestOnlyFacts {
+    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
         let manifests = packages.iter().flat_map(|package| {
             Features::listed(package).iter().filter_map(|feature| {
                 NoTestOnlyApi::testing(feature.name()).map(|_word| {
@@ -174,6 +182,6 @@ impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
                 })
             })
         });
-        manifests.collect()
+        self.found.into_iter().chain(manifests).collect()
     }
 }

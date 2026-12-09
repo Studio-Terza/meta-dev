@@ -11,6 +11,10 @@ src/impls.rs:6: primitive leaf in associated; wrap it in a newtype
 src/kinds.rs:23: primitive leaf in alias; wrap it in a newtype
 src/kinds.rs:37: primitive leaf in signature; wrap it in a newtype
 src/plain.rs:1: primitive leaf in field; wrap it in a newtype
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
+src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
@@ -23,7 +27,3 @@ src/lib.rs:7: Shaped is exported but no other crate names it; export it when a u
 src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
-no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
-src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
-no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
-src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype

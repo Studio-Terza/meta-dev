@@ -10,12 +10,10 @@ use pipeline::{Gathered, Measure};
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::Lint;
-use crate::model::{
-    Enum, Expr, ExprKind, Function, Held, Impl, LiteralKind, Name, Segment, Signature, Struct, Type, TypePath,
-};
+use crate::lint::{Graph, Lint, Reads};
+use crate::model::{Enum, Function, Held, Impl, Name, Segment, Signature, Struct, Type, TypePath};
 use crate::resolved::Resolved;
-use crate::source::{Place, Source};
+use crate::source::Source;
 use crate::workspace::Package;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,13 +63,6 @@ impl<'signature> Shape<'signature> {
     const RESULT: &'static str = "Result";
     const OPTION: &'static str = "Option";
     const ERROR: &'static str = "Error";
-    const EXIT: &'static str = "ExitCode";
-    const SUCCESS: &'static str = "SUCCESS";
-    const FROM: &'static str = "from";
-    const ZERO: &'static str = "0";
-    const SOME: &'static str = "Some";
-    const THEN_SOME: &'static str = "then_some";
-
     fn of(output: Option<Type<'signature>>) -> Shape<'signature> {
         output.and_then(Type::last).map_or(Shape::Valued, Shape::shaped)
     }
@@ -99,20 +90,12 @@ impl<'signature> Shape<'signature> {
             .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.name() == outcome));
         Read { unit, named, nested }
     }
-
-    fn exit<'path>(path: crate::model::Path<'path>, last: &str) -> Option<Name<'path>> {
-        let segments: Vec<Name<'_>> = path.names().collect();
-        match segments.as_slice() {
-            [.., owner, tail] if *owner == Shape::EXIT && *tail == last => Some(*tail),
-            _ => None,
-        }
-    }
 }
 
 impl BareOutcomes<'_> {
-    const WITNESS: &'static str =
+    pub(crate) const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure";
+    pub(crate) const WITNESS: &'static str =
         "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
-    const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
 
     fn shaped(&self, signature: Signature<'_>) -> Option<OutcomeFact> {
@@ -140,10 +123,6 @@ impl BareOutcomes<'_> {
     fn declared(&mut self, ident: Name<'_>) -> Descent {
         self.facts.gathering(vec![OutcomeFact::Declared(self.named(ident))]);
         Descent::Into
-    }
-
-    fn unit(written: Expr<'_>) -> Option<Expr<'_>> {
-        Some(written).filter(|unit| matches!(unit.kind(), ExprKind::Tuple(tuple) if tuple.iter().len() == 0))
     }
 }
 
@@ -190,52 +169,13 @@ impl Hooks for BareOutcomes<'_> {
         self.declared(item.name())
     }
 
-    fn expr(&mut self, written: Expr<'_>) -> Descent {
-        let tested = Some(self.source.place()).filter(|place| *place == Place::Tests);
-        let forging = match written.kind() {
-            ExprKind::Path(constant) => Shape::exit(constant, Shape::SUCCESS),
-            ExprKind::Call(call) => {
-                let zero = call.args().next().filter(|argument| {
-                    matches!(argument.kind(), ExprKind::Lit(literal) if matches!(literal.kind(), LiteralKind::Integer(digits) if digits == Shape::ZERO))
-                });
-                match call.func().kind() {
-                    ExprKind::Path(called) => zero.and_then(|_| Shape::exit(called, Shape::FROM)),
-                    _ => None,
-                }
-            }
-            _ => None,
-        };
-        let (maker, arguments): (Option<Name<'_>>, Vec<Expr<'_>>) = match written.kind() {
-            ExprKind::Call(call) => match call.func().kind() {
-                ExprKind::Path(called) => (called.single().filter(|name| *name == Shape::SOME), call.args().collect()),
-                _ => (None, Vec::new()),
-            },
-            ExprKind::MethodCall(call) => {
-                (Some(call.method()).filter(|name| *name == Shape::THEN_SOME), call.args().collect())
-            }
-            _ => (None, Vec::new()),
-        };
-        let making = match arguments.as_slice() {
-            [only] => BareOutcomes::unit(*only).and(maker),
-            _ => None,
-        };
-        let forged = tested.and(forging).map(|ident| {
-            self.bare(ident.line(), format_args!("ExitCode::{} written in a test", ident.text()), BareOutcomes::FORGED)
-        });
-        let made = making.map(|ident| {
-            self.bare(ident.line(), format_args!("{}(()) builds an Option<()>", ident.text()), BareOutcomes::WITNESS)
-        });
-        self.facts.gathering(forged.into_iter().chain(made).collect());
-        Descent::Into
-    }
-
     fn enumeration(&mut self, item: Enum<'_>) -> Descent {
         self.declared(item.name())
     }
 }
 
 impl<'file> Lint<'file> for BareOutcomes<'file> {
-    const HEADLINE: &'static str = "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure";
+    const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
     type Fact = Findings;
 
@@ -250,6 +190,10 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
         });
         Findings::held(bare)
     }
+}
+
+impl<'file> Graph<'file> for BareOutcomes<'file> {
+    const READS: Reads = Reads::Declarations;
 
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();

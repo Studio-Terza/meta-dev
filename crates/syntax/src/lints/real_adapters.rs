@@ -9,7 +9,7 @@ use variant_ports::Enumerated;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Mark as Marking, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Graph, Lint, Reads};
 use crate::model::{Impl, Macro, Name, Struct, Trait, Use};
 use crate::resolved::{Id, Resolved, Row};
 use crate::source::{Place, Source};
@@ -246,6 +246,10 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
     fn fact(self, _: &'file Source) -> Findings {
         Findings::default()
     }
+}
+
+impl<'file> Graph<'file> for RealAdapters<'file> {
+    const READS: Reads = Reads::Names;
 
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();

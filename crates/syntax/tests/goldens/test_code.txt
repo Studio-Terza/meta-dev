@@ -18,6 +18,36 @@ src/lib.rs:91: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
+src/lib.rs:91: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
+src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
+shipped code has no test-only API:
+Cargo.toml:5: test feature testing; remove the feature and test through the API every build has
+Cargo.toml:6: test feature mocks_extra; remove the feature and test through the API every build has
+src/lib.rs:10: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:12: #[doc(hidden)] on a visible item; document it as real API, or make it private
+src/lib.rs:21: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:23: #[doc(hidden)] on a visible item; document it as real API, or make it private
+src/lib.rs:27: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:43: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:54: test feature mock; remove the feature and test through the API every build has
+src/lib.rs:55: test feature testing; remove the feature and test through the API every build has
+src/lib.rs:60: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:62: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:64: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:66: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:68: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:70: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:72: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:76: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:79: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:87: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:89: visible item gated on test; remove the gate and test through the real public API
+src/lib.rs:92: test feature test-utils; remove the feature and test through the API every build has
+tests/helpers/common.rs:1: test feature mock; remove the feature and test through the API every build has
+test budget:
+Cargo.toml:1: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 a crate exports exactly what another crate uses:
 src/lib.rs:8: Shown is exported but no other crate names it; export it when a user appears
 src/lib.rs:43: tests is exported but no other crate names it; export it when a user appears
@@ -49,35 +79,5 @@ src/lib.rs:41: test code in src; move it to the package's tests directory and ca
 src/lib.rs:43: test code in src; move it to the package's tests directory and call the public API from there
 tests/reach.rs:3: test file includes a module from src with #[path]; call the public API instead
 tests/reach.rs:8: test file includes a module from src with #[path]; call the public API instead
-shipped code has no test-only API:
-Cargo.toml:5: test feature testing; remove the feature and test through the API every build has
-Cargo.toml:6: test feature mocks_extra; remove the feature and test through the API every build has
-src/lib.rs:10: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:12: #[doc(hidden)] on a visible item; document it as real API, or make it private
-src/lib.rs:21: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:23: #[doc(hidden)] on a visible item; document it as real API, or make it private
-src/lib.rs:27: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:43: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:54: test feature mock; remove the feature and test through the API every build has
-src/lib.rs:55: test feature testing; remove the feature and test through the API every build has
-src/lib.rs:60: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:62: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:64: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:66: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:68: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:70: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:72: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:76: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:79: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:87: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:89: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:92: test feature test-utils; remove the feature and test through the API every build has
-tests/helpers/common.rs:1: test feature mock; remove the feature and test through the API every build has
-a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
-src/lib.rs:91: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
-src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:27: Shown has 6 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent helper at src/lib.rs:17, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait
-test budget:
-Cargo.toml:1: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

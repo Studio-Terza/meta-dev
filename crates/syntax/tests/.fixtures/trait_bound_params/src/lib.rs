@@ -1,74 +1,109 @@
 pub trait Shape {
-    fn area(&self) -> u32;
+    fn area(&self) -> Area;
 
-    fn sides(&self) -> u32;
+    fn sides(&self) -> Area;
 }
 
-pub struct Square(u32);
+pub trait Drawn {
+    fn drawn(&self) -> Area;
+}
+
+pub struct Area(u32);
+
+pub struct Square(Area);
+
+pub struct Boxed(Area);
+
+pub struct Both(Area);
+
+pub struct Made(Area);
 
 pub struct Report;
 
 impl Shape for Square {
-    fn area(&self) -> u32 {
-        self.0 * self.0
+    fn area(&self) -> Area {
+        Area(0)
     }
 
-    fn sides(&self) -> u32 {
-        4
+    fn sides(&self) -> Area {
+        Area(4)
     }
 }
 
-impl Square {
-    pub fn side(&self) -> u32 {
-        self.0
+impl Shape for Boxed {
+    fn area(&self) -> Area {
+        Area(0)
+    }
+
+    fn sides(&self) -> Area {
+        Area(4)
+    }
+}
+
+impl Boxed {
+    pub fn side(&self) -> Area {
+        Area(0)
+    }
+}
+
+impl Shape for Both {
+    fn area(&self) -> Area {
+        Area(0)
+    }
+
+    fn sides(&self) -> Area {
+        Area(4)
+    }
+}
+
+impl Drawn for Both {
+    fn drawn(&self) -> Area {
+        Area(0)
+    }
+}
+
+impl From<Area> for Made {
+    fn from(area: Area) -> Made {
+        Made(area)
     }
 }
 
 impl Report {
-    pub fn titled(&self) -> u32 {
-        impl Clone for Report {
-            fn clone(&self) -> Report {
-                Report
-            }
-        }
-        0
+    pub fn traited(square: &Square) -> Area {
+        square.area()
     }
 
-    pub fn traited(square: &Square) -> u32 {
-        square.area() + square.sides()
+    pub fn owned(square: Square) -> Area {
+        square.sides()
     }
 
-    pub fn inherent(square: &Square) -> u32 {
-        square.area() + square.side()
+    pub fn inherent(boxed: &Boxed) -> Area {
+        boxed.side()
     }
 
-    pub fn fielded(square: &Square) -> u32 {
-        square.area() + square.0
+    pub fn two(both: &Both) -> Area {
+        both.drawn()
     }
 
-    pub fn passed(square: &Square) -> u32 {
-        square.area() + Report::traited(square)
+    pub fn made(made: &Made) -> Area {
+        Area(0)
     }
 
-    pub fn generic(shape: &impl Shape) -> u32 {
+    pub fn generic(shape: &impl Shape) -> Area {
         shape.area()
     }
 
-    pub fn wrapped(square: &Square) -> u32 {
-        (square).area()
-    }
-
-    pub fn borrowed(square: &Square) -> u32 {
-        (&square).sides()
-    }
-
-    pub fn logged(square: &Square) -> u32 {
-        println!("{}", square.side());
+    fn hidden(square: &Square) -> Area {
         square.area()
     }
+}
 
-    pub fn checked(square: &Square) -> u32 {
-        debug_assert!(true);
-        square.area()
+impl Shape for Report {
+    fn area(&self) -> Area {
+        Area(0)
+    }
+
+    fn sides(&self) -> Area {
+        Area(0)
     }
 }

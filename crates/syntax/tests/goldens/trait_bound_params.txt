@@ -2,29 +2,22 @@ Violations
 --- out
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
-src/lib.rs:2: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:4: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:7: primitive leaf in field; wrap it in a newtype
-src/lib.rs:22: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:37: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:41: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:45: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:49: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:57: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:11: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Shape is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Square is exported but no other crate names it; export it when a user appears
-src/lib.rs:9: Report is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: Drawn is exported but no other crate names it; export it when a user appears
+src/lib.rs:11: Area is exported but no other crate names it; export it when a user appears
+src/lib.rs:13: Square is exported but no other crate names it; export it when a user appears
+src/lib.rs:15: Boxed is exported but no other crate names it; export it when a user appears
+src/lib.rs:17: Both is exported but no other crate names it; export it when a user appears
+src/lib.rs:19: Made is exported but no other crate names it; export it when a user appears
+src/lib.rs:21: Report is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:22: Square has 3 edges of one shape: inherent side at src/lib.rs:22, Shape area at src/lib.rs:12, Shape sides at src/lib.rs:16; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:61: Report has 8 edges of one shape: inherent borrowed at src/lib.rs:61, inherent checked at src/lib.rs:70, inherent fielded at src/lib.rs:45, inherent inherent at src/lib.rs:41, inherent logged at src/lib.rs:65, inherent passed at src/lib.rs:49, inherent traited at src/lib.rs:37, inherent wrapped at src/lib.rs:57; keep one method per shape: merge them, or name what differs in a type or a trait
-an edge that needs only a trait takes a generic: a parameter used only through one trait's methods is bounded by that trait:
-src/lib.rs:37: square: Square is used only through Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:57: square: Square is used only through Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:61: square: Square is used only through Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:70: square: Square is used only through Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:24: Square has 2 edges of one shape: Shape area at src/lib.rs:24, Shape sides at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:44: Boxed has 3 edges of one shape: inherent side at src/lib.rs:44, Shape area at src/lib.rs:34, Shape sides at src/lib.rs:38; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:60: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:60, Shape area at src/lib.rs:50, Shape sides at src/lib.rs:54; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:96: Report has 2 edges of one shape: inherent hidden at src/lib.rs:96, inherent traited at src/lib.rs:72; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:102: Report has 2 edges of one shape: Shape area at src/lib.rs:102, Shape sides at src/lib.rs:106; keep one method per shape: merge them, or name what differs in a type or a trait
+an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait:
+src/lib.rs:72: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:76: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait

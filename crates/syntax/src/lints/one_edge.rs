@@ -9,7 +9,7 @@ use pipeline::{Edges, Measure};
 use crate::claims::{Claim, Claims, Item, Kind, Relation, Step};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Graph, Lint, Reads};
 use crate::model::{Function, Held, Impl, Macro, Receiver, Stream};
 use crate::resolved::{Id, Resolved};
 use crate::source::Source;
@@ -100,6 +100,10 @@ impl<'file> Lint<'file> for OneEdge<'file> {
     fn fact(self, _: &'file Source) -> Findings {
         Findings::default()
     }
+}
+
+impl<'file> Graph<'file> for OneEdge<'file> {
+    const READS: Reads = Reads::Declarations;
 
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();

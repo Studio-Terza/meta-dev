@@ -10,13 +10,13 @@ use crate::claims::{Claimed, Claims, Read};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Judge, Lint};
+use crate::lint::{Fact, Graph, Judge, Lint, Reads};
 use crate::lints::{
-    BareOutcomes, DerivedTables, DerivesOnly, DisjointedPipelines, ExpressionFlow, HandDisplay, HandMachines,
-    HandMeasures, HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn,
-    NoFreeFns, NoTestOnlyApi, OneEdge, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters,
-    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestPaths, TraitBoundParams,
-    TypeShape, VecOutParams,
+    BareOutcomes, BareValues, DerivedTables, DerivesOnly, DisjointedPipelines, ExpressionFlow, HandDisplay,
+    HandMachines, HandMeasures, HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments,
+    NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters,
+    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::resolved::Resolved;
@@ -66,6 +66,11 @@ impl<Walked> Pausable<Walked> {
         self.active().map(|_awake| hook(&mut self.lint))
     }
 
+    fn barred(&mut self, depth: usize, reads: Reads) {
+        let declared = Some(reads).filter(|read| *read == Reads::Declarations);
+        self.state = declared.and(self.active()).map_or(self.state, |_awake| State::PausedAt(depth));
+    }
+
     fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
         let unwanted = match wanted {
             Some(_wanted) => None,
@@ -101,23 +106,29 @@ macro_rules! dispatched {
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
         $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
     };
+    (barred $life:lifetime $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $depth:expr) => {
+        $($lineup.$lint.barred($depth, <$kind as Graph<$life>>::READS);)*
+    };
 }
 
 macro_rules! lineup {
     (
         $life:lifetime
         [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]
+        [$($graphed:ident: $reads:ty => $stated:ty),* $(,)?]
         [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
     ) => {
         #[derive(Debug)]
         pub(crate) struct Lineup<$life> {
             $($lint: Pausable<$kind>,)*
+            $($graphed: Pausable<$reads>,)*
             $($report: Pausable<$told>,)*
         }
 
         #[derive(Clone, Copy, Debug)]
         struct Chosen {
             $($lint: Option<Expanded>,)*
+            $($graphed: Option<Expanded>,)*
             $($report: Option<Expanded>,)*
         }
 
@@ -126,6 +137,7 @@ macro_rules! lineup {
             pub(crate) struct Facts {
                 pub claimed: Claimed,
                 $(pub $lint: $fact,)*
+                $(pub $graphed: $stated,)*
                 $(pub $report: $gathered,)*
             }
         }
@@ -134,13 +146,14 @@ macro_rules! lineup {
             fn admitted(source: &$life Source) -> Lineup<$life> {
                 Lineup {
                     $($lint: Pausable::admitted(<$kind as Lint<$life>>::new(source)),)*
+                    $($graphed: Pausable::admitted(<$reads as Lint<$life>>::new(source)),)*
                     $($report: Pausable::admitted(<$told as Lint<$life>>::new(source)),)*
                 }
             }
 
             pub(crate) fn facts(self, source: &$life Source) -> Facts {
-                let Lineup { $($lint,)* $($report,)* } = self;
-                let held = [$($lint.lint.claimed(source),)* $($report.lint.claimed(source),)*];
+                let Lineup { $($lint,)* $($graphed,)* $($report,)* } = self;
+                let held = [$(Graph::claimed(&$graphed.lint, source),)*];
                 let claims = Claims::of(held.into_iter().flat_map(Claims::into_held));
                 let read = Read::of(source.place());
                 let own = source.own_crate();
@@ -148,32 +161,39 @@ macro_rules! lineup {
                 Facts {
                     claimed,
                     $($lint: $lint.lint.fact(source),)*
+                    $($graphed: $graphed.lint.fact(source),)*
                     $($report: $report.lint.fact(source),)*
                 }
             }
 
             fn headlines() -> Vec<&'static str> {
-                vec![$(<$kind as Lint<$life>>::HEADLINE),*]
+                vec![$(<$kind as Lint<$life>>::HEADLINE,)* $(<$reads as Lint<$life>>::HEADLINE),*]
             }
 
             fn awake(&self) -> Option<State> {
-                [$(self.$lint.active(),)* $(self.$report.active(),)*].into_iter().flatten().next()
+                [$(self.$lint.active(),)* $(self.$graphed.active(),)* $(self.$report.active(),)*]
+                    .into_iter()
+                    .flatten()
+                    .next()
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
                 Chosen {
                     $($lint: self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
+                    $($graphed: self.$graphed.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                     $($report: self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                 }
             }
 
             fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
                 $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
+                $(self.$graphed.held(depth, chosen.$graphed.and_then(|choice| phase.admitted(choice)));)*
                 $(self.$report.held(depth, chosen.$report.and_then(|choice| phase.admitted(choice)));)*
             }
 
             fn released(&mut self, depth: usize) {
                 $(self.$lint.left(depth, |_| {});)*
+                $(self.$graphed.left(depth, |_| {});)*
                 $(self.$report.left(depth, |_| {});)*
             }
         }
@@ -184,20 +204,28 @@ macro_rules! lineup {
             }
 
             pub(crate) fn judged<$life>(resolved: &Resolved<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                let judges = [$(Judge::of::<$kind>(),)*];
+                let judges = [$(Judge::of::<$reads>(),)*];
                 judges.par_iter().flat_map_iter(|judge| judge.judged(resolved, packages)).collect()
             }
 
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                let Facts { $($lint,)* .. } = self;
-                let held = [$(Fact::findings($lint, packages),)* Fact::findings(TargetOptouts::default(), packages)];
+                let Facts { $($lint,)* $($graphed,)* .. } = self;
+                let held = [
+                    $(Fact::findings($lint, packages),)*
+                    $(Fact::findings($graphed, packages),)*
+                    Fact::findings(TargetOptouts::default(), packages),
+                ];
                 held.into_iter().flatten().collect()
             }
         }
 
         impl Chosen {
             fn wanting(self, phase: Phase) -> Option<Expanded> {
-                [$(self.$lint.and_then(|choice| phase.admitted(choice)),)* $(self.$report.and_then(|choice| phase.admitted(choice)),)*]
+                [
+                    $(self.$lint.and_then(|choice| phase.admitted(choice)),)*
+                    $(self.$graphed.and_then(|choice| phase.admitted(choice)),)*
+                    $(self.$report.and_then(|choice| phase.admitted(choice)),)*
+                ]
                     .into_iter()
                     .flatten()
                     .next()
@@ -210,12 +238,14 @@ macro_rules! walker {
     (
         $life:lifetime;
         lints $lints:tt
+        graph $graph:tt
         reports $reports:tt
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
+        barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
-        lineup!($life $lints $reports);
+        lineup!($life $lints $graph $reports);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -232,10 +262,27 @@ macro_rules! walker {
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $hook, depth, node);
+                        dispatched!(entered walker.lineup, $graph, $hook, depth, node);
                         dispatched!(entered walker.lineup, $reports, $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $hook $left, depth, node);
+                        dispatched!(left walker.lineup, $graph, $hook $left, depth, node);
                         dispatched!(left walker.lineup, $reports, $hook $left, depth, node);
+                    });
+                }
+            )*
+
+            $(
+                fn $barred(&mut self, node: &'ast $barred_node) {
+                    self.deeper(|walker, depth| {
+                        dispatched!(entered walker.lineup, $lints, $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $graph, $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $barred_hook, depth, node);
+                        dispatched!(barred $life walker.lineup, $graph, depth);
+                        walker.lineup.awake().map_or_default(|_awake| visit::$barred(walker, node));
+                        dispatched!(left walker.lineup, $lints, $barred_hook $barred_left, depth, node);
+                        dispatched!(left walker.lineup, $graph, $barred_hook $barred_left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $barred_hook $barred_left, depth, node);
                     });
                 }
             )*
@@ -244,9 +291,11 @@ macro_rules! walker {
                 fn $gated_visit(&mut self, node: &'ast $gated_node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $gated_hook, depth, node);
+                        dispatched!(entered walker.lineup, $graph, $gated_hook, depth, node);
                         dispatched!(entered walker.lineup, $reports, $gated_hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $gated_hook $gated_left, depth, node);
+                        dispatched!(left walker.lineup, $graph, $gated_hook $gated_left, depth, node);
                         dispatched!(left walker.lineup, $reports, $gated_hook $gated_left, depth, node);
                     });
                 }
@@ -284,27 +333,30 @@ nodes!(walker {
         expression_flow: ExpressionFlow => Findings,
         manual_iteration: ManualIteration => Findings,
         process_starters: ProcessStarters => Findings,
-        public_surface: PublicSurface<'file> => Findings,
-        public_api_tests: PublicApiTests<'file> => Findings,
-        no_test_only_api: NoTestOnlyApi<'file> => Findings,
-        bare_outcomes: BareOutcomes<'file> => Findings,
+        bare_values: BareValues<'file> => Findings,
         no_dyn: NoDyn => Findings,
         derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
-        real_adapters: RealAdapters<'file> => Findings,
-        module_cycles: ModuleCycles<'file> => Findings,
+        no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
         hand_measures: HandMeasures => Findings,
-        hand_display: HandDisplay => Findings,
         hand_machines: HandMachines => Findings,
         port_cells: PortCells => Findings,
+        test_paths: TestPaths => Findings,
+        test_budget: TestBudget => Budget,
+    ]
+    graph [
+        public_surface: PublicSurface<'file> => Findings,
+        public_api_tests: PublicApiTests<'file> => Findings,
+        bare_outcomes: BareOutcomes<'file> => Findings,
+        real_adapters: RealAdapters<'file> => Findings,
+        module_cycles: ModuleCycles<'file> => Findings,
+        hand_display: HandDisplay => Findings,
         marker_homes: MarkerHomes<'file> => Findings,
         port_model: PortModel<'file> => Findings,
         port_claims: PortClaims => Findings,
         one_edge: OneEdge<'file> => Findings,
         trait_bound_params: TraitBoundParams<'file> => Findings,
-        test_paths: TestPaths => Findings,
-        test_budget: TestBudget => Budget,
     ]
     reports [
         disjointed_pipelines: DisjointedPipelines<'file> => PipelineFacts,

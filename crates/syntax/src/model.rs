@@ -947,12 +947,6 @@ impl Walkable for Generics<'_> {
     }
 }
 
-impl Walkable for Block<'_> {
-    fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor) {
-        visitor.visit_block(self.0);
-    }
-}
-
 impl Invoked {
     const RULES: &'static str = "macro_rules";
 

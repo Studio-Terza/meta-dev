@@ -11,7 +11,7 @@ use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Graph, Lint, Reads};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::resolved::{Resolved, Row};
 use crate::source::{Place, Source};
@@ -198,6 +198,10 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
         });
         Findings::held(found)
     }
+}
+
+impl<'file> Graph<'file> for PublicApiTests<'file> {
+    const READS: Reads = Reads::Names;
 
     fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         PublicApiTests::judging(resolved)

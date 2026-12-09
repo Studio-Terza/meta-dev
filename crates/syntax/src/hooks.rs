@@ -80,7 +80,6 @@ macro_rules! nodes {
                 visit_item_type(syn::ItemType) alias left_alias,
                 visit_item_use(syn::ItemUse) import left_import,
                 visit_item_macro(syn::ItemMacro) macro_item left_macro_item,
-                visit_block(syn::Block) block left_block,
                 visit_expr(syn::Expr) expr left_expr,
                 visit_expr_if(syn::ExprIf) branch left_branch,
                 visit_expr_loop(syn::ExprLoop) looped left_looped,
@@ -100,6 +99,9 @@ macro_rules! nodes {
                 visit_expr_method_call(syn::ExprMethodCall) method_call left_method_call,
                 visit_vis_restricted(syn::VisRestricted) restricted left_restricted,
             ]
+            barrier [
+                visit_block(syn::Block) block left_block,
+            ]
             gated [
                 visit_item_mod(syn::ItemMod) module left_module,
             ]
@@ -111,6 +113,7 @@ macro_rules! hooks {
     (
         hooks [$($hook:ident($view:ident) $left:ident),* $(,)?]
         nodes $nodes:tt
+        barrier $barrier:tt
         gated $gated:tt
     ) => {
         pub(crate) trait Hooks {
@@ -140,6 +143,7 @@ macro_rules! nested {
     (
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
+        barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
         impl<'ast, Walked: Hooks> Visit<'ast> for Nested<'_, Walked> {
@@ -148,6 +152,15 @@ macro_rules! nested {
                     let into = Some(Hooks::$hook(self.0, node.into())).filter(|descent| *descent == Descent::Into);
                     into.map_or_default(|_into| visit::$visit(self, node));
                     Hooks::$left(self.0, node.into());
+                }
+            )*
+
+            $(
+                fn $barred(&mut self, node: &'ast $barred_node) {
+                    let entered = Hooks::$barred_hook(self.0, node.into());
+                    let into = Some(entered).filter(|descent| *descent == Descent::Into);
+                    into.map_or_default(|_into| visit::$barred(self, node));
+                    Hooks::$barred_left(self.0, node.into());
                 }
             )*
 

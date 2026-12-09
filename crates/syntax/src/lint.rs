@@ -15,7 +15,7 @@ pub(crate) struct Judge {
 }
 
 impl Judge {
-    pub(crate) fn of<'file, Read: Lint<'file>>() -> Judge {
+    pub(crate) fn of<'file, Read: Graph<'file>>() -> Judge {
         Judge { reads: Read::judged }
     }
 
@@ -32,14 +32,20 @@ pub(crate) trait Lint<'file>: Hooks + Sized {
     fn new(source: &'file Source) -> Self;
 
     fn fact(self, source: &'file Source) -> Self::Fact;
+}
 
-    fn claimed(&self, _source: &'file Source) -> Claims {
-        Claims::default()
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reads {
+    Declarations,
+    Names,
+}
 
-    fn judged(_resolved: &Resolved, _packages: &[Arc<Package>]) -> Vec<Finding> {
-        Vec::new()
-    }
+pub(crate) trait Graph<'file>: Lint<'file> {
+    const READS: Reads;
+
+    fn claimed(&self, source: &'file Source) -> Claims;
+
+    fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding>;
 }
 
 pub(crate) trait Fact: Measure + Send {

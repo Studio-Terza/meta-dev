@@ -8,7 +8,7 @@ use pipeline::Gathered;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Graph, Lint, Reads};
 use crate::model::{Impl, Macro, Name, Token};
 use crate::resolved::{Resolved, Row};
 use crate::source::Source;
@@ -82,6 +82,10 @@ impl<'file> Lint<'file> for HandDisplay {
     fn fact(self, _: &'file Source) -> Findings {
         Findings::default()
     }
+}
+
+impl<'file> Graph<'file> for HandDisplay {
+    const READS: Reads = Reads::Declarations;
 
     fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         HandDisplay::judging(resolved)
