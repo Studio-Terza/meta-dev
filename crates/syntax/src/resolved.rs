@@ -1,9 +1,7 @@
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use file_ports::Location;
 use newtype::{Newtype, Wrapping};
-use pipeline::{Gathered, Measure};
 use rayon::prelude::*;
 
 use crate::claims::{Claim, Claimed, Filed, Item, Line, Read, Relation};
@@ -13,11 +11,20 @@ pub(crate) struct Id(usize);
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Row {
+    pub relation: Relation,
     pub file: Id,
     pub subject: Id,
-    pub relation: Relation,
     pub object: Id,
     pub line: Line,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Keyed {
+    relation: Relation,
+    file: Id,
+    subject: Id,
+    object: Id,
+    line: Line,
 }
 
 #[derive(Debug)]
@@ -33,7 +40,6 @@ pub(crate) struct Resolved<'held> {
     names: Vec<&'held Item>,
     filings: Vec<Filing>,
     rows: Vec<Row>,
-    stated: BTreeMap<Relation, Vec<Id>>,
 }
 
 impl<'held> Resolved<'held> {
@@ -62,15 +68,19 @@ impl<'held> Resolved<'held> {
                     .filter_map(|claim| {
                         let subject = Resolved::id(&names, &claim.subject)?;
                         let object = Resolved::id(&names, &claim.object)?;
-                        Some(Row { file: Id::new(at), subject, relation: claim.relation, object, line: claim.line })
+                        Some(Row { relation: claim.relation, file: Id::new(at), subject, object, line: claim.line })
                     })
                     .collect::<Vec<Row>>()
             })
             .collect();
-        rows.par_sort_unstable();
+        rows.par_sort_unstable_by_key(Resolved::keyed);
         rows.dedup();
-        let stated = Resolved::stating(&rows);
-        Resolved { names, filings, rows, stated }
+        Resolved { names, filings, rows }
+    }
+
+    fn keyed(row: &Row) -> Keyed {
+        let Row { relation, file, subject, object, line } = *row;
+        Keyed { relation: relation.keyed(), file, subject, object, line }
     }
 
     fn id(names: &[&Item], item: &Item) -> Option<Id> {
@@ -80,18 +90,11 @@ impl<'held> Resolved<'held> {
         }
     }
 
-    fn stating(rows: &[Row]) -> BTreeMap<Relation, Vec<Id>> {
-        let keyed = rows
-            .iter()
-            .enumerate()
-            .map(|(at, row)| BTreeMap::from([(row.relation.keyed(), Gathered::from_iter([Id::new(at)]))]));
-        let gathered: BTreeMap<Relation, Gathered<Id>> = Measure::total(keyed);
-        gathered.into_iter().map(|(relation, held)| (relation, held.into_iter().collect())).collect()
-    }
-
     pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Row> {
-        let found = self.stated.get(&relation.keyed());
-        found.into_iter().flatten().filter_map(|at| self.rows.get(*at.inner()))
+        let wanted = relation.keyed();
+        let first = self.rows.partition_point(|row| row.relation.keyed() < wanted);
+        let past = self.rows.partition_point(|row| row.relation.keyed() <= wanted);
+        self.rows.get(first..past).into_iter().flatten()
     }
 
     pub(crate) fn item(&self, id: Id) -> &'held Item {

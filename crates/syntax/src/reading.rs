@@ -174,7 +174,9 @@ impl<'run> Reader<'run> {
             .into_iter()
             .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
             .collect();
-        Read::total(files)
+        let mut spent = Spent::default();
+        let read = spent.timed(Stage::Gather, || Read::total(files));
+        Read { spent: read.spent.joined(spent), ..read }
     }
 
     fn walked(&self, first: Vec<Result<Module, Failure>>) -> Vec<Read> {
