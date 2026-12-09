@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::mem::discriminant;
 use std::sync::Arc;
 
@@ -102,7 +102,7 @@ pub(crate) struct Claim {
 pipeline::measured! {
     #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub(crate) struct Claims {
-        held: BTreeSet<Claim>,
+        held: Vec<Claim>,
     }
 }
 
@@ -304,7 +304,7 @@ impl Claims {
         self.held.iter()
     }
 
-    pub(crate) fn into_held(self) -> BTreeSet<Claim> {
+    pub(crate) fn into_held(self) -> Vec<Claim> {
         self.held
     }
 

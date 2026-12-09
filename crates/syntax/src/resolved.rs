@@ -11,7 +11,7 @@ use crate::claims::{Claim, Claimed, Filed, Item, Line, Read, Relation};
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Row {
     pub file: Id,
     pub subject: Id,
@@ -52,7 +52,7 @@ impl<'held> Resolved<'held> {
             })
             .collect();
         let files: Vec<Filed<'held>> = claimed.files().collect();
-        let rows: Vec<Row> = files
+        let mut rows: Vec<Row> = files
             .par_iter()
             .enumerate()
             .flat_map_iter(|(at, filed)| {
@@ -67,6 +67,8 @@ impl<'held> Resolved<'held> {
                     .collect::<Vec<Row>>()
             })
             .collect();
+        rows.par_sort_unstable();
+        rows.dedup();
         let stated = Resolved::stating(&rows);
         Resolved { names, filings, rows, stated }
     }
