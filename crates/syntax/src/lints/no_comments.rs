@@ -54,6 +54,6 @@ impl<'file> Lint<'file> for NoComments {
             })
             .flatten()
             .map(|line| Found::at(line, "comment", NoComments::FIX));
-        Findings::found(NoComments::HEADLINE, source.shown(), found.collect())
+        Findings::found(NoComments::HEADLINE, source.shown(), found.collect::<Vec<Found>>())
     }
 }

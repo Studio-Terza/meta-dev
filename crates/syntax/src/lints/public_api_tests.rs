@@ -3,6 +3,7 @@ use std::slice;
 use std::sync::Arc;
 
 use file_ports::Location;
+use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use newtype::Wrapping;
 
@@ -23,9 +24,23 @@ pub(crate) enum ApiFact {
 }
 
 #[derive(Debug)]
+struct Within(Location);
+
+#[derive(Debug)]
+struct Inline(String);
+
+impl Stepping for Within {
+    type Item = Inline;
+
+    fn stepped(self, name: Inline) -> Within {
+        Within(self.0.join(name.0))
+    }
+}
+
+#[derive(Debug)]
 pub(crate) struct PublicApiTests<'file> {
     source: &'file Source,
-    facts: Vec<ApiFact>,
+    facts: Gathered<ApiFact>,
     inline: Vec<String>,
     hidden: usize,
 }
@@ -38,7 +53,7 @@ impl<'file> PublicApiTests<'file> {
 
     fn in_source(&mut self, line: usize) {
         let fact = self.found_in_source(line);
-        self.facts.push(fact);
+        self.facts.gathering(vec![fact]);
     }
 
     fn found_in_source(&self, line: usize) -> ApiFact {
@@ -77,19 +92,20 @@ impl<'file> PublicApiTests<'file> {
     fn reached(&mut self, module: Module<'_>) {
         let directory = self.source.real().parent().unwrap_or_default();
         let source = self.source.package().directory().join(PublicApiTests::SOURCE_DIRECTORY).normalized();
-        let within = self.inline.iter().fold(Location::default(), |inside, name| inside.join(name));
+        let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned().map(Inline)).0;
         let reaching = module
             .attributes()
             .text(PublicApiTests::PATH_ATTRIBUTE)
             .filter(|path| directory.join(&within).join(&path.value).normalized().under(&source).is_some());
-        self.facts.extend(reaching.map(|_| {
+        let fact = reaching.map(|_| {
             let found = Found::at(
                 module.name().line(),
                 "test file includes a module from src with #[path]",
                 "call the public API instead",
             );
             ApiFact::Found(found.in_file(PublicApiTests::HEADLINE, self.source.shown()))
-        }));
+        });
+        self.facts.gathering(Vec::from_iter(fact));
     }
 
     fn emitter(definition: MacroItem<'_>) -> Option<ApiFact> {
@@ -106,7 +122,7 @@ impl Hooks for PublicApiTests<'_> {
         walked.map_or_default(|_walked| {
             let unshipped = Some(self.source.place()).filter(|place| *place != Place::Shipped);
             unshipped.map_or_default(|_unshipped| self.reached(module));
-            self.inline.push(module.name().text());
+            self.inline.joining(vec![module.name().text()]);
         });
         Descent::Into
     }
@@ -149,7 +165,7 @@ impl Hooks for PublicApiTests<'_> {
     }
 
     fn macro_item(&mut self, definition: MacroItem<'_>) -> Descent {
-        self.facts.extend(PublicApiTests::emitter(definition));
+        self.facts.gathering(Vec::from_iter(PublicApiTests::emitter(definition)));
         Descent::Into
     }
 
@@ -160,7 +176,7 @@ impl Hooks for PublicApiTests<'_> {
         let marked = called.and_then(|call| call.tokens().test_mark());
         let invoked = called.and(invocation.path().single()).map(|name| ApiFact::Invoked { name: name.text(), line });
         let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
-        self.facts.extend(fact);
+        self.facts.gathering(Vec::from_iter(fact));
         Expanded::Nothing
     }
 }
@@ -171,7 +187,7 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> PublicApiTests<'file> {
-        PublicApiTests { source, facts: Vec::new(), inline: Vec::new(), hidden: 0 }
+        PublicApiTests { source, facts: Gathered::default(), inline: Vec::new(), hidden: 0 }
     }
 
     fn fact(self, _source: &'file Source) -> Findings {

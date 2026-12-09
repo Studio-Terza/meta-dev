@@ -38,8 +38,11 @@ impl Spent {
 
     pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
         writeln!(out, "lint timings in microseconds, each stage summed over files and threads:")?;
-        self.0.iter().try_fold(Told::line(), |told, (stage, spent)| {
-            writeln!(out, "{:>10}  {stage}", spent.as_micros()).map(|()| told.joined(Told::line()))
-        })
+        let lines = self
+            .0
+            .iter()
+            .map(|(stage, spent)| writeln!(out, "{:>10}  {stage}", spent.as_micros()).map(|()| Told::line()))
+            .collect::<io::Result<Vec<Told>>>()?;
+        Ok(Told::total(lines.into_iter().chain([Told::line()])))
     }
 }

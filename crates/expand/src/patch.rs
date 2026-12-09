@@ -67,11 +67,16 @@ impl Expansion for Input<Patch> {
             };
             Patch::keyed(written).map_or(last, |_keyed| {
                 quote! {
-                    for (key, slot) in patch.#field {
-                        match slot {
-                            ::core::option::Option::Some(state) => { self.#field.insert(key, state); }
-                            ::core::option::Option::None => { self.#field.remove(&key); }
-                        }
+                    {
+                        let patched = patch.#field;
+                        let kept: ::std::vec::Vec<_> = ::core::mem::take(&mut self.#field)
+                            .into_iter()
+                            .filter(|(key, _state)| !patched.contains_key(key))
+                            .collect();
+                        let fresh = patched
+                            .into_iter()
+                            .filter_map(|(key, slot)| ::core::option::Option::map(slot, |state| (key, state)));
+                        self.#field = kept.into_iter().chain(fresh).collect();
                     }
                 }
             })

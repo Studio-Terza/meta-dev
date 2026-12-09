@@ -3,6 +3,7 @@ use std::slice;
 use std::sync::Arc;
 
 use newtype::Wrapping;
+use pipeline::Gathered;
 
 use crate::claims::{Claim, Claimed, Claims, Filed, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
@@ -21,7 +22,7 @@ pub(crate) enum DisplayFact {
 #[derive(Debug)]
 pub(crate) struct HandDisplay {
     krate: String,
-    facts: Vec<DisplayFact>,
+    facts: Gathered<DisplayFact>,
 }
 
 impl HandDisplay {
@@ -61,14 +62,14 @@ impl HandDisplay {
 impl Hooks for HandDisplay {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let claimed = Claim::implemented(item, &self.krate);
-        self.facts.extend(claimed.map(DisplayFact::Rendered));
+        self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let named = invocation.path().names().next_back().map(Name::text);
         let laws = named.filter(|name| name == HandDisplay::LAWS);
-        self.facts.extend(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
+        self.facts.gathering(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
         Expanded::Nothing
     }
 }
@@ -79,7 +80,7 @@ impl<'file> Lint<'file> for HandDisplay {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> HandDisplay {
-        HandDisplay { krate: source.package().crate_name(), facts: Vec::new() }
+        HandDisplay { krate: source.package().crate_name(), facts: Gathered::default() }
     }
 
     fn fact(self, _: &'file Source) -> Findings {

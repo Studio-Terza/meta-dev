@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use pipeline::{Limit, Measure, Verdict};
+use pipeline::{Gathered, Limit, Measure, Stepping, Verdict, Walk};
 use test_failure::{Drawn, Failed, Passed};
 
 #[test]
@@ -23,6 +23,82 @@ fn a_limit_passes_each_level_and_judges_only_what_lies_beyond_it() -> Result<Exi
         let judged = [warn, warn + 1, warn + gap, warn + gap + 1].map(|measured| limit.judged(&measured));
         Passed::equal(&judged, &[Verdict::Within, Verdict::Warned, Verdict::Warned, Verdict::Over])
     })
+}
+
+#[test]
+fn a_measure_totals_a_sequence_as_joining_it_from_the_left_does() -> Result<ExitCode, Failed> {
+    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Totals::held);
+    let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Totals::held);
+    let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Totals::held);
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Totals::held);
+    let chosen = Passed::always(&Drawn::<[Option<u8>; 3]>::any(), Totals::held);
+    Passed::all([counts, lists, sets, maps, chosen])
+}
+
+#[test]
+fn a_later_choice_joins_over_an_earlier_one() -> Result<ExitCode, Failed> {
+    Passed::always(&Drawn::<(Option<u8>, Option<u8>)>::any(), |(earlier, later)| {
+        let joined = earlier.joined(later);
+        Passed::equal(&joined, &later.or(earlier))
+    })
+}
+
+#[test]
+fn a_gathered_sequence_reads_as_the_chunks_it_gathered_in_order() -> Result<ExitCode, Failed> {
+    Passed::always(&Drawn::<Vec<Vec<u8>>>::any(), |chunks| {
+        let mut gathered = Gathered::default();
+        let _held: usize = chunks.iter().map(|chunk| gathered.gathering(chunk.clone())).count();
+        let read: Vec<u8> = gathered.into_iter().collect();
+        Passed::equal(&read, &chunks.into_iter().flatten().collect::<Vec<u8>>())
+    })
+}
+
+#[test]
+fn gathering_a_chunk_reads_as_joining_the_sequence_it_holds() -> Result<ExitCode, Failed> {
+    Passed::always(&Drawn::<(Vec<u8>, Vec<u8>)>::any(), |(first, second)| {
+        let mut gathering: Gathered<u8> = first.clone().into_iter().collect();
+        gathering.gathering(second.clone());
+        let held: Gathered<u8> = first.into_iter().collect();
+        let joined = held.joined(second.into_iter().collect());
+        let read: Vec<u8> = gathering.into_iter().collect();
+        Passed::equal(&read, &joined.into_iter().collect::<Vec<u8>>())
+    })
+}
+
+#[test]
+fn a_walk_steps_its_state_over_every_item_in_order() -> Result<ExitCode, Failed> {
+    Passed::always(&Drawn::<Vec<Duration>>::any(), |items| {
+        let walked = Walk::stepped(Reading::default(), items.clone());
+        Passed::equal(&walked.read, &items)
+    })
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Reading {
+    read: Vec<Duration>,
+}
+
+impl Stepping for Reading {
+    type Item = Duration;
+
+    fn stepped(self, item: Duration) -> Reading {
+        Reading { read: self.read.into_iter().chain([item]).collect() }
+    }
+}
+
+#[derive(Debug)]
+struct Totals;
+
+impl Totals {
+    fn held<Measured: Measure + Clone + PartialEq + std::fmt::Debug>(
+        [first, second, third]: [Measured; 3],
+    ) -> Result<ExitCode, Failed> {
+        let folded = first.clone().joined(second.clone()).joined(third.clone());
+        let totalled = Measured::total([first.clone(), second.clone(), third.clone()]);
+        let mut joining = first;
+        joining.joining(second.joined(third));
+        Passed::all([Passed::equal(&totalled, &folded), Passed::equal(&joining, &folded)])
+    }
 }
 
 #[derive(Debug)]

@@ -25,12 +25,10 @@ struct Entered {
 
 impl FromIterator<Entered> for Parsed {
     fn from_iter<Each: IntoIterator<Item = Entered>>(entered: Each) -> Parsed {
-        let empty = Parsed { lines: Vec::new(), steps: Vec::new() };
-        entered.into_iter().fold(empty, |mut parsed, Entered { line, steps }| {
-            parsed.lines.extend(line);
-            parsed.steps.extend(steps);
-            parsed
-        })
+        let read: Vec<Entered> = entered.into_iter().collect();
+        let lines = read.iter().filter_map(|each| each.line.clone()).collect();
+        let steps = read.into_iter().flat_map(|each| each.steps).collect();
+        Parsed { lines, steps }
     }
 }
 

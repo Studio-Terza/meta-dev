@@ -5,6 +5,7 @@ use git_ports::Branch;
 use grammar::git::Worktree;
 use grammar::shell::{Plain, Reach};
 use invariants::Ignoring;
+use json_ports::{JsonFailure, Raw};
 
 use super::super::super::Ground;
 use crate::cli::request::ignored::Ignored;
@@ -12,10 +13,15 @@ use crate::cli::request::{Given, Place, ShellLine};
 use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(try_from = "Raw")]
 pub struct Used {
     cwd: Given,
-    #[serde(flatten)]
     tool: Tool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Where {
+    cwd: Given,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -43,6 +49,15 @@ pub struct Checkout {
     path: Place,
     head: Option<CommitSha>,
     branch: Option<Branch>,
+}
+
+impl TryFrom<Raw> for Used {
+    type Error = JsonFailure;
+
+    fn try_from(raw: Raw) -> Result<Used, JsonFailure> {
+        let Where { cwd } = raw.decoded()?;
+        Ok(Used { cwd, tool: raw.decoded()? })
+    }
 }
 
 impl Used {

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pipeline::Measure;
+use pipeline::{Gathered, Measure};
 
 use crate::claims::{Claim, Claimed, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
@@ -22,7 +22,7 @@ pub(crate) struct PortModel<'file> {
     source: &'file Source,
     foreign: BTreeSet<String>,
     named: BTreeSet<String>,
-    leaked: Vec<Found>,
+    leaked: Gathered<Found>,
 }
 
 impl PortModel<'_> {
@@ -43,17 +43,17 @@ impl Hooks for PortModel<'_> {
             .filter_map(|first| self.foreign(first))
             .collect();
         let public = firsts.first().filter(|_| item.visibility().reach() == Reach::Exported);
-        self.leaked
-            .extend(public.map(|_| {
-                Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX)
-            }));
-        self.named.extend(firsts);
+        let leaked = public
+            .map(|_| Found::at(item.line(), format_args!("pub use of {}", firsts.join(", ")), PortModel::LEAK_FIX));
+        self.leaked.gathering(Vec::from_iter(leaked));
+        self.named.joining(BTreeSet::from_iter(firsts));
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
         let qualified = path.names().nth(1).and(path.names().next());
-        self.named.extend(qualified.and_then(|first| self.foreign(first)));
+        let named = qualified.and_then(|first| self.foreign(first));
+        self.named.joining(BTreeSet::from_iter(named));
         Descent::Into
     }
 
@@ -74,7 +74,7 @@ impl<'file> Lint<'file> for PortModel<'file> {
 
     fn new(source: &'file Source) -> PortModel<'file> {
         let foreign = source.package().dependencies().iter().map(|dependency| dependency.name().to_owned()).collect();
-        PortModel { source, foreign, named: BTreeSet::new(), leaked: Vec::new() }
+        PortModel { source, foreign, named: BTreeSet::new(), leaked: Gathered::default() }
     }
 
     fn fact(self, _source: &'file Source) -> Findings {

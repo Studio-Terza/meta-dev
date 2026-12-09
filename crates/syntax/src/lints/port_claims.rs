@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::slice;
 use std::sync::Arc;
+use std::{mem, slice};
+
+use pipeline::{Gathered, Measure};
 
 use crate::claims::{Anchor, Claim as Stated, Claimed as Held, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
@@ -48,9 +50,9 @@ impl Used {
 #[derive(Debug)]
 pub(crate) struct PortClaims {
     used: BTreeSet<Used>,
-    spelled: Vec<Vec<String>>,
+    spelled: Gathered<Vec<String>>,
     imported: BTreeMap<String, Vec<String>>,
-    programs: Vec<Named>,
+    programs: Gathered<Named>,
     constants: BTreeMap<String, String>,
 }
 
@@ -112,7 +114,8 @@ impl PortClaims {
             Some(Named::Text(text)) => Some(text),
             Some(Named::Constant(_)) | None => None,
         };
-        self.constants.extend(text.map(|found| (name, found)));
+        let earlier = mem::take(&mut self.constants);
+        self.constants = earlier.into_iter().chain(text.map(|found| (name, found))).collect();
     }
 
     fn unverified<'claim>(claim: &'claim Claim, used: &BTreeSet<Used>) -> Option<&'claim Claim> {
@@ -151,20 +154,21 @@ impl Hooks for PortClaims {
                 Some((bound.or_else(|| full.last().cloned())?, full))
             })
             .collect();
-        self.used.extend(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())));
-        self.imported.extend(bindings);
+        self.used.joining(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())).collect());
+        let earlier = mem::take(&mut self.imported);
+        self.imported = earlier.into_iter().chain(bindings).collect();
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.spelled.push(path.spelled());
+        self.spelled.gathering(vec![path.spelled()]);
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        self.programs.extend(Marker::PROGRAM.named(attribute));
+        self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
-        self.used.extend(protocol.map(Used::Protocol));
+        self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
         Descent::Into
     }
 
@@ -187,9 +191,9 @@ impl<'file> Lint<'file> for PortClaims {
     fn new(_: &'file Source) -> PortClaims {
         PortClaims {
             used: BTreeSet::new(),
-            spelled: Vec::new(),
+            spelled: Gathered::default(),
             imported: BTreeMap::new(),
-            programs: Vec::new(),
+            programs: Gathered::default(),
             constants: BTreeMap::new(),
         }
     }
@@ -231,10 +235,7 @@ impl Seen {
                 .map(|claim| (claim.subject.shown().to_owned(), Used::of(&claim.object)))
                 .collect::<Vec<(String, Used)>>()
         });
-        named.fold(Seen::default(), |mut seen, (krate, used)| {
-            seen.0.entry(krate).or_default().insert(used);
-            seen
-        })
+        Seen(Measure::total(named.map(|(krate, used)| BTreeMap::from([(krate, BTreeSet::from([used]))]))))
     }
 
     fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {

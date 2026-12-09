@@ -1,3 +1,5 @@
+use pipeline::Gathered;
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -6,7 +8,7 @@ use crate::source::{Ported, Source};
 
 #[derive(Debug)]
 pub(crate) struct PortCells {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     ported: Option<Ported>,
 }
 
@@ -36,12 +38,13 @@ impl Hooks for PortCells {
             let segments: Vec<Name<'_>> = leaf.path().iter().copied().chain(leaf.end().original).collect();
             PortCells::celled(&segments)
         });
-        self.found.extend(celled);
+        self.found.gathering(celled.collect());
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.found.extend(PortCells::celled(&path.names().collect::<Vec<Name<'_>>>()));
+        let celled = PortCells::celled(&path.names().collect::<Vec<Name<'_>>>());
+        self.found.gathering(Vec::from_iter(celled));
         Descent::Into
     }
 }
@@ -53,11 +56,11 @@ impl<'file> Lint<'file> for PortCells {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> PortCells {
-        PortCells { found: Vec::new(), ported: source.ported() }
+        PortCells { found: Gathered::default(), ported: source.ported() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {
         let PortCells { found, ported } = self;
-        Findings::found(PortCells::HEADLINE, source.shown(), ported.map_or(found, |_port| Vec::new()))
+        Findings::found(PortCells::HEADLINE, source.shown(), ported.map_or(found, |_port| Gathered::default()))
     }
 }

@@ -25,5 +25,5 @@ src/lib.rs:7: inner is exported but no other crate names it; export it when a us
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype

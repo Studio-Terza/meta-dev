@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
+use std::iter;
 use std::ops::Not;
 
 use claude_ports::{Prompt, Reply, Unreplied};
@@ -240,9 +241,11 @@ impl Held {
             .filter(|(_recalled, fate)| *fate != Fate::Replaced)
             .map(|(recalled, _fate)| recalled.pointer());
         let index = format!("{}{}{}", Remember::OPENING, tree.summits(&self.history).read(), Remember::FILES);
-        let listed = kept.fold(index, |shown, line| format!("{shown}{}\n", line.read()));
+        let pointers = kept.map(|line| format!("{}\n", line.read()));
+        let listed = iter::once(index).chain(pointers).collect::<Vec<String>>().concat();
         let report = fates.iter().filter_map(|(recalled, fate)| recalled.reported(*fate, &filed));
-        let shown = Shown::said(report.fold(String::new(), |shown, line| format!("{shown}{}\n", line.read())));
+        let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
+        let shown = Shown::said(told);
         let place = self.spots.folder.joined(&Given::new(Location::from(Remember::INDEX)));
         let json = grown.and_then(|planted| Json::Compact.written(planted).ignoring(Ignored::Ungrafted));
         let rewrite = json.map(|written| Write(self.spots.tree.file(), Text::new(written)));
@@ -292,7 +295,7 @@ impl Recalled {
         let shorts = |wanted: Fate| {
             let unfiled = |said: &&Said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not();
             let picked = self.cited.iter().filter(|said| unfiled(said) == (wanted == Fate::Unfiled));
-            picked.fold(String::new(), |shown, said| format!("{shown} {}", Cited::short(said.as_ref())))
+            picked.map(|said| format!(" {}", Cited::short(said.as_ref()))).collect::<Vec<String>>().concat()
         };
         let line = match fate {
             Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(Fate::Replaced))),

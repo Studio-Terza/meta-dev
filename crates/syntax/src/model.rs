@@ -248,7 +248,6 @@ views! {
 
     If(branch: syn::ExprIf) {
         line -> usize = branch.if_token.span.start().line;
-        then_block -> Block<'node> = Block(&branch.then_branch);
         otherwise -> Option<Expr<'node>> = branch.else_branch.as_ref().map(|(_, otherwise)| Expr(otherwise));
     }
 
@@ -400,7 +399,7 @@ pub(crate) enum ExprKind<'node> {
     Array(Elements<'node>),
     Struct(Built<'node>),
     Match(Match<'node>),
-    If(If<'node>),
+    If,
     Macro(Macro<'node>),
     Other,
 }
@@ -592,7 +591,7 @@ impl<'node> ExprKind<'node> {
             syn::Expr::Array(array) => ExprKind::Array(Elements(&array.elems)),
             syn::Expr::Struct(built) => ExprKind::Struct(Built(built)),
             syn::Expr::Match(matched) => ExprKind::Match(Match(matched)),
-            syn::Expr::If(branch) => ExprKind::If(If(branch)),
+            syn::Expr::If(_branch) => ExprKind::If,
             syn::Expr::Macro(invocation) => ExprKind::Macro(Macro(&invocation.mac)),
             _ => ExprKind::Other,
         }
@@ -887,7 +886,7 @@ impl<'node> From<&'node syn::ImplItemConst> for Constant<'node> {
     }
 }
 
-impl<'node> Loop<'node> {
+impl Loop<'_> {
     pub(crate) fn looping(self) -> Looping {
         match self.0 {
             Looped::Loop(_) => Looping::Loop,
@@ -903,14 +902,6 @@ impl<'node> Loop<'node> {
             Looped::While(looped) => looped.while_token.span,
         };
         keyword.start().line
-    }
-
-    pub(crate) fn body(self) -> Block<'node> {
-        match self.0 {
-            Looped::Loop(looped) => Block(&looped.body),
-            Looped::For(looped) => Block(&looped.body),
-            Looped::While(looped) => Block(&looped.body),
-        }
     }
 }
 

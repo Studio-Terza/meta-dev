@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
+use pipeline::{Gathered, Measure};
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -11,7 +13,7 @@ use crate::model::{
 
 #[derive(Debug, Default)]
 pub(crate) struct ExpressionFlow {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     scopes: Vec<Locals>,
 }
 
@@ -30,7 +32,7 @@ impl ExpressionFlow {
     fn touched(&mut self, name: Option<String>) {
         let scope = self.scopes.last_mut();
         scope.zip(name).map_or_default(|(locals, ident)| {
-            locals.touched.insert(ident);
+            locals.touched.joining(BTreeSet::from([ident]));
         });
     }
 
@@ -65,20 +67,21 @@ impl Hooks for ExpressionFlow {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let runtime = Some(function.signature().constness()).filter(|constness| *constness == Constness::Runtime);
         let scanned = function.body().and(runtime);
-        self.scopes.extend(scanned.map(|_| Locals::default()));
+        self.scopes.joining(Vec::from_iter(scanned.map(|_| Locals::default())));
         Descent::from(scanned)
     }
 
     fn left_function(&mut self, _: Function<'_>) {
         let closed = self.scopes.pop().unwrap_or_default();
         let reassigned = closed.declared.into_iter().filter(|(name, _)| !closed.touched.contains(name));
-        self.found.extend(reassigned.map(|(_, line)| {
+        let found = reassigned.map(|(_, line)| {
             Found::at(
                 line,
                 "mutable local that is only reassigned",
                 "a mutable binding is borrowed as &mut or has methods called on it",
             )
-        }));
+        });
+        self.found.gathering(found.collect());
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
@@ -89,7 +92,7 @@ impl Hooks for ExpressionFlow {
     fn block(&mut self, block: Block<'_>) -> Descent {
         let last = block.statements().len().checked_sub(1);
         let branching = block.statements().enumerate().filter(|(_, statement)| {
-            statement.expr().is_some_and(|expr| matches!(expr.kind(), ExprKind::If(_) | ExprKind::Match(_)))
+            statement.expr().is_some_and(|expr| matches!(expr.kind(), ExprKind::If | ExprKind::Match(_)))
         });
         let dropped = branching.filter(|(at, statement)| statement.ending() == Ending::Closed || Some(*at) != last);
         let found: Vec<Found> = dropped
@@ -101,18 +104,19 @@ impl Hooks for ExpressionFlow {
                 )
             })
             .collect();
-        self.found.extend(found);
+        self.found.gathering(found);
         Descent::Into
     }
 
     fn branch(&mut self, expr: If<'_>) -> Descent {
-        self.found.extend(expr.otherwise().is_none().then(|| {
+        let found = expr.otherwise().is_none().then(|| {
             Found::at(
                 expr.line(),
                 "if without else yields nothing",
                 "use then_some, filter, or an else branch that produces the value",
             )
-        }));
+        });
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -122,20 +126,21 @@ impl Hooks for ExpressionFlow {
             Looping::For => ("for loop", ExpressionFlow::FOR_FIX),
             Looping::While => ("while loop", ExpressionFlow::LOOP_FIX),
         };
-        self.found.push(Found::at(looped.line(), problem, fix));
+        self.found.gathering(vec![Found::at(looped.line(), problem, fix)]);
         Descent::Into
     }
 
     fn assign(&mut self, expr: Assign<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target());
-        self.found.extend(local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX)));
+        let found = local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
     fn binary(&mut self, expr: Binary<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target()).and(expr.compound());
-        self.found
-            .extend(local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX)));
+        let found = local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -145,10 +150,15 @@ impl Hooks for ExpressionFlow {
             PatternKind::Path(_) | PatternKind::Or(_) | PatternKind::Other => None,
         };
         let line = local.line();
-        let scope = self.scopes.last_mut();
-        scope.zip(declared).map_or_default(|(locals, name)| {
-            locals.declared.insert(name.text(), line);
+        let open = self.scopes.pop();
+        let grown = open.map(|locals| match declared {
+            Some(name) => {
+                let named = locals.declared.into_iter().chain([(name.text(), line)]).collect();
+                Locals { declared: named, ..locals }
+            }
+            None => locals,
         });
+        self.scopes.joining(Vec::from_iter(grown));
         Descent::Into
     }
 

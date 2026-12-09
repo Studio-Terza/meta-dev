@@ -1,5 +1,7 @@
 use std::iter;
 
+use pipeline::Gathered;
+
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
@@ -7,7 +9,7 @@ use crate::model::{Impl, Macro, Segment, Signature, Type};
 
 #[derive(Debug, Default)]
 pub(crate) struct VecOutParams {
-    found: Vec<Found>,
+    found: Gathered<Found>,
 }
 
 impl VecOutParams {
@@ -35,7 +37,7 @@ impl Hooks for VecOutParams {
         let found: Vec<Found> = out
             .map(|parameter| Found::at(parameter.line(), format_args!("fn {}", name.text()), VecOutParams::FIX))
             .collect();
-        self.found.extend(found);
+        self.found.gathering(found);
         Descent::Over
     }
 }

@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use newtype::Wrapping;
+use pipeline::Gathered;
 
 use crate::claims::{Claim, Claimed, Claims, Filed, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
@@ -14,7 +15,7 @@ use crate::workspace::Package;
 #[derive(Debug)]
 pub(crate) struct MarkerHomes<'file> {
     source: &'file Source,
-    claims: Vec<Claim>,
+    claims: Gathered<Claim>,
 }
 
 impl MarkerHomes<'_> {
@@ -30,14 +31,15 @@ impl Hooks for MarkerHomes<'_> {
         let marker = (item.actions() == 0).then(|| item.name().text());
         let krate = self.krate();
         let file = Item::file(&krate, self.source.shown());
-        self.claims.extend(marker.map(|name| {
+        let declared = marker.map(|name| {
             Claim::new(file, Relation::Declares, Item::of(Kind::Trait, &krate, &[name]), item.name().line())
-        }));
+        });
+        self.claims.gathering(Vec::from_iter(declared));
         Descent::Into
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        self.claims.extend(Claim::implemented(item, &self.krate()));
+        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate())));
         Descent::Into
     }
 }
@@ -49,7 +51,7 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> MarkerHomes<'file> {
-        MarkerHomes { source, claims: Vec::new() }
+        MarkerHomes { source, claims: Gathered::default() }
     }
 
     fn fact(self, _: &'file Source) -> Findings {

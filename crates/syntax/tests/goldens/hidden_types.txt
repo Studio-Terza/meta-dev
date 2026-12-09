@@ -20,21 +20,5 @@ src/untyped.rs:4: Loose is exported but no other crate names it; export it when 
 src/untyped.rs:21: After is exported but no other crate names it; export it when a user appears
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/erased.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
-src/boundary.rs:1: Value is untyped data; parse it into typed structs through a derive
-src/boundary.rs:3: Value is untyped data; parse it into typed structs through a derive
-src/erased.rs:3: Any erases a type; take a generic or name an enum of the known types
-src/erased.rs:6: TypeId erases a type; take a generic or name an enum of the known types
-src/erased.rs:7: type_id erases a type; take a generic or name an enum of the known types
-src/erased.rs:11: downcast erases a type; take a generic or name an enum of the known types
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/renamed.rs:1: type Count renames a type; name the type itself, or make the alias a newtype
-src/untyped.rs:1: Map is untyped data; parse it into typed structs through a derive
-src/untyped.rs:1: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:5: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:6: Map is untyped data; parse it into typed structs through a derive
-src/untyped.rs:6: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:7: DeTable is untyped data; parse it into typed structs through a derive
-src/untyped.rs:12: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:13: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:18: Value is untyped data; parse it into typed structs through a derive
-src/untyped.rs:21: Value is untyped data; parse it into typed structs through a derive

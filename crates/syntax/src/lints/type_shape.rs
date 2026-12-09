@@ -1,3 +1,5 @@
+use pipeline::{Gathered, Measure};
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::Lint;
@@ -10,7 +12,7 @@ use crate::workspace::Charter;
 
 #[derive(Debug)]
 pub(crate) struct TypeShape {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     implementing: Vec<Implementing>,
     charter: Charter,
 }
@@ -97,7 +99,7 @@ impl Shapes {
 
 impl Hooks for Shapes {
     fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
-        self.found.extend((tuple.width() > 0).then_some(Shape::TUPLE));
+        self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
         Descent::Into
     }
 
@@ -105,13 +107,13 @@ impl Hooks for Shapes {
         let last = path.path().last();
         let result = last.filter(|segment| segment.name() == "Result");
         let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
-        self.found.extend(error.map(|_string| Shape::STRING_ERROR));
+        self.found.joining(Vec::from_iter(error.map(|_string| Shape::STRING_ERROR)));
         let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
         let position = match self.leaves {
             Leaves::Refused(position) => Some(position),
             Leaves::Wrapped => None,
         };
-        self.primitives.extend(leaf.and(position));
+        self.primitives.joining(Vec::from_iter(leaf.and(position)));
         Descent::Into
     }
 }
@@ -121,17 +123,19 @@ impl TypeShape {
     const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
     fn take(&mut self, line: usize, shapes: Shapes) {
-        self.found.extend(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)));
+        self.found.gathering(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.charter == Charter::Plain);
-        self.found.extend(refused.map(|position| {
+        let leaves = refused.map(|position| {
             let named: &'static str = position.into();
             Found::at(line, format_args!("primitive leaf in {named}"), Shapes::FIX)
-        }));
+        });
+        self.found.gathering(leaves.collect());
     }
 
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
-        roots.for_each(|root| self.take(root.line(), Shapes::of(leaves, |shapes| shapes.walked(root))));
+        let _taken: usize =
+            roots.map(|root| self.take(root.line(), Shapes::of(leaves, |shapes| shapes.walked(root)))).count();
         Descent::Into
     }
 
@@ -144,7 +148,7 @@ impl TypeShape {
         let flags = flagged.into_iter().filter_map(|field| {
             field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
         });
-        self.found.extend(flags);
+        self.found.gathering(flags.collect());
         self.rooted(listed.into_iter().map(Field::ty), leaves)
     }
 
@@ -165,7 +169,8 @@ impl Hooks for TypeShape {
         self.rooted(arguments, Leaves::Refused(Position::TypeArgument));
         self.rooted(item.associated(), Leaves::Refused(Position::Associated));
         self.generic(item.generics());
-        self.implementing.push(item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait));
+        let implementing = item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait);
+        self.implementing.joining(vec![implementing]);
         Descent::Into
     }
 
@@ -209,7 +214,7 @@ impl<'file> Lint<'file> for TypeShape {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> TypeShape {
-        TypeShape { found: Vec::new(), implementing: Vec::new(), charter: source.package().charter() }
+        TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.package().charter() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {

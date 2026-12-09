@@ -6,6 +6,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::{TestLine, Verdict};
 use newtype::{Deserialize, Display, Newtype, Serialize};
+use pipeline::{Stepping, Walk};
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
@@ -41,6 +42,9 @@ pub(crate) struct Run {
     pub verdict: Verdict,
 }
 
+#[derive(Newtype, Debug)]
+struct Logged(String);
+
 #[derive(Debug, Default)]
 struct Reading {
     binary: Option<Binary>,
@@ -57,35 +61,36 @@ impl Test {
 
 impl Log {
     pub(crate) fn read(text: &Text) -> Log {
-        let lines = Lines::from(text.read()).into_iter();
-        let reading = lines.fold(Reading::default(), |reading, line| reading.line(TestLine::read(&line)));
+        let lines = Lines::from(text.read()).into_iter().map(Logged);
+        let reading = Walk::stepped(Reading::default(), lines);
         Log { runs: reading.runs, differed: reading.differed }
     }
 }
 
-impl Reading {
-    fn line(mut self, read: Option<TestLine<'_>>) -> Reading {
-        match read {
+impl Stepping for Reading {
+    type Item = Logged;
+
+    fn stepped(self, Logged(line): Logged) -> Reading {
+        let Reading { binary: running, failing, runs, differed } = self;
+        match TestLine::read(&line) {
             Some(TestLine::Running { package, binary }) => {
                 let found =
                     Binary { package: Package(String::from(package)), binary: BinaryName(String::from(binary)) };
-                Reading { binary: Some(found), failing: None, ..self }
+                Reading { binary: Some(found), failing: None, runs, differed }
             }
             Some(TestLine::Ran { name, verdict }) => {
-                let run =
-                    self.binary.as_ref().map(|binary| Run { test: binary.test(TestName(String::from(name))), verdict });
-                self.runs.extend(run);
-                self
+                let run = running.as_ref().map(|at| Run { test: at.test(TestName(String::from(name))), verdict });
+                Reading { binary: running, failing, runs: runs.into_iter().chain(run).collect(), differed }
             }
             Some(TestLine::Failing { name }) => {
-                let failing = self.binary.as_ref().map(|binary| binary.test(TestName(String::from(name))));
-                Reading { failing, ..self }
+                let named = running.as_ref().map(|at| at.test(TestName(String::from(name))));
+                Reading { binary: running, failing: named, runs, differed }
             }
             Some(TestLine::Differed) => {
-                self.differed.extend(self.failing.clone());
-                self
+                let marked = differed.into_iter().chain(failing.clone()).collect();
+                Reading { binary: running, failing, runs, differed: marked }
             }
-            None => self,
+            None => Reading { binary: running, failing, runs, differed },
         }
     }
 }

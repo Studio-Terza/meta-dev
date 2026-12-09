@@ -26,8 +26,8 @@ pub struct Brief {
 
 #[derive(Debug, serde::Deserialize)]
 struct Saying {
-    #[serde(flatten)]
-    said: Said,
+    prompt: Option<Body>,
+    message: Option<Lenient<Body>>,
 }
 
 #[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
@@ -58,13 +58,23 @@ impl TryFrom<Raw> for Brief {
     type Error = JsonFailure;
 
     fn try_from(raw: Raw) -> Result<Brief, JsonFailure> {
-        let Saying { said } = raw.decoded()?;
+        let saying: Saying = raw.decoded()?;
+        let said = saying.said().ok_or_else(|| JsonFailure::unread(Brief::UNSAID))?;
         let rest = raw.decoded::<Fields>()?.without((&said).into());
         Ok(Brief { said, rest })
     }
 }
 
+impl Saying {
+    fn said(self) -> Option<Said> {
+        let prompt = self.prompt.map(Said::Prompt);
+        prompt.or_else(|| self.message.map(Said::Message))
+    }
+}
+
 impl Brief {
+    const UNSAID: &'static str = "a brief says a prompt or a message";
+
     pub fn told<'brief, A: Answerer>(
         &'brief self,
         ground: &Ground,

@@ -4063,7 +4063,7 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"file_path":"placed/specs/tools-retirement.toml","new_string":"thesis","old_string":"feature"},"tool_name":"Edit","tool_response":{}}
-{"decision":"block","reason":"{\"path\":\"placed/specs/tools-retirement.toml\",\"typed\":\"spec\",\"read\":\"TOML parse error at line 4, column 1\\n  |\\n4 | [[detail]]\\n  | ^^^^^^^^^^\\nunknown field `text`, expected one of `flaw`, `evidence`, `refactor`, `bars`\\n\"}"}
+{"decision":"block","reason":"{\"path\":\"placed/specs/tools-retirement.toml\",\"typed\":\"spec\",\"read\":\"TOML parse error at line 8, column 27\\n  |\\n8 | thesis = { tier = \\\"core\\\", text = \\\"A thesis without its flaw.\\\" }\\n  |                           ^^^^\\nunknown field `text`, expected one of `flaw`, `evidence`, `refactor`, `bars`\\n\"}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/specs/tools-retirement.toml
@@ -4332,7 +4332,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d"
+search = "5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc"
 cases = 1
 injected = 1
 bearing = 1
@@ -4565,7 +4565,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 9877317bf30565412fa721986bdb845a0b762de484fd8ce06131fb74d74d240d; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

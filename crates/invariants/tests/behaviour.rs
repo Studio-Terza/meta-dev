@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use console_ports::Shown;
 use invariants::{Ignoring, Rejoined, Unpoisoned, ignored, invariant, invariants};
 use newtype::Newtype;
+use pipeline::Measure;
 
 invariants! {
     enum Invariant {
@@ -45,7 +46,8 @@ impl Caught {
         let heard: Arc<Mutex<Vec<Panicked>>> = Arc::default();
         let kept = Arc::clone(&heard);
         panic::set_hook(Box::new(move |panicked| {
-            kept.lock().unpoisoned().extend(panicked.payload_as_str().map(|said| Panicked(Shown::said(said))));
+            let said = panicked.payload_as_str().map(|said| Panicked(Shown::said(said)));
+            kept.lock().unpoisoned().joining(Vec::from_iter(said));
         }));
         Caught(heard)
     }

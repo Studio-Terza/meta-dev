@@ -40,7 +40,11 @@ pipeline::measured! {
 }
 
 impl Findings {
-    pub(crate) fn found(headline: &'static str, path: &Arc<Location>, found: Vec<Found>) -> Findings {
+    pub(crate) fn found(
+        headline: &'static str,
+        path: &Arc<Location>,
+        found: impl IntoIterator<Item = Found>,
+    ) -> Findings {
         Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
     }
 
@@ -60,16 +64,24 @@ impl Findings {
         self.0.sort_by(|earlier, later| {
             (rank(earlier), &earlier.path, earlier.found.line).cmp(&(rank(later), &later.path, later.found.line))
         });
-        self.0.chunk_by(|earlier, later| earlier.headline == later.headline).try_fold(Told::default(), |told, group| {
-            let headed = group
-                .first()
-                .map_or(Ok(Told::default()), |leading| writeln!(err, "{}:", leading.headline).map(|()| Told::line()))?;
-            group.iter().try_fold(told.joined(headed), |listed, finding| {
-                let Found { line, problem, fix } = &finding.found;
-                writeln!(err, "{}:{line}: {problem}; {fix}", finding.path.display())
-                    .map(|()| listed.joined(Told::line()))
+        let told = self
+            .0
+            .chunk_by(|earlier, later| earlier.headline == later.headline)
+            .map(|group| -> io::Result<Told> {
+                let headed = group.first().map_or(Ok(Told::default()), |leading| {
+                    writeln!(err, "{}:", leading.headline).map(|()| Told::line())
+                })?;
+                let listed = group
+                    .iter()
+                    .map(|finding| {
+                        let Found { line, problem, fix } = &finding.found;
+                        writeln!(err, "{}:{line}: {problem}; {fix}", finding.path.display()).map(|()| Told::line())
+                    })
+                    .collect::<io::Result<Vec<Told>>>()?;
+                Ok(Told::total(listed.into_iter().chain([headed])))
             })
-        })
+            .collect::<io::Result<Vec<Told>>>()?;
+        Ok(Told::total(told))
     }
 }
 

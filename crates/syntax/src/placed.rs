@@ -3,6 +3,7 @@ use std::ops::RangeInclusive;
 use file_ports::Location;
 use invariants::Ignoring;
 use newtype::Wrapping;
+use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -47,7 +48,7 @@ impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
         let span = whole.span();
         let matched = ident.filter(|named| *named == self.name.inner().as_str());
-        self.spans.extend(matched.map(|_| span.start().line..=span.end().line));
+        self.spans.joining(Vec::from_iter(matched.map(|_| span.start().line..=span.end().line)));
     }
 
     fn last(written: &Type) -> Option<&Ident> {

@@ -98,21 +98,21 @@ impl<'name> Uses<'name> {
 impl Hooks for Uses<'_> {
     fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
         let receiver = self.of(call.receiver());
-        self.claimed.extend(receiver.map(Expr::id));
-        self.found.extend(receiver.map(|_| Some(call.method().text())));
+        self.claimed.joining(Vec::from_iter(receiver.map(Expr::id)));
+        self.found.joining(Vec::from_iter(receiver.map(|_| Some(call.method().text()))));
         Descent::Into
     }
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let unclaimed = Some(expr).filter(|path| !self.claimed.contains(&path.id()));
-        self.found.extend(unclaimed.and_then(|path| self.named(path)).map(|_| None));
+        self.found.joining(Vec::from_iter(unclaimed.and_then(|path| self.named(path)).map(|_| None)));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let (levels, name) = (invocation.tokens().levels(), self.name.text());
         let mentioned = levels.iter().flatten().find(|token| matches!(token, Token::Word(word) if *word == name));
-        self.found.extend(mentioned.map(|_| None));
+        self.found.joining(Vec::from_iter(mentioned.map(|_| None)));
         Expanded::Nothing
     }
 }
@@ -121,7 +121,7 @@ impl Hooks for TraitBoundParams<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
         let node = TraitBoundParams::named(item.ty());
-        self.impls.push(Within { node, colour });
+        self.impls.joining(vec![Within { node, colour }]);
         Descent::Into
     }
 
@@ -242,13 +242,10 @@ impl TraitBoundParams<'_> {
         let found = claimed.files().flat_map(|filed| {
             let shown = filed.shown();
             let calls = filed.claims.stated(Relation::Calls);
-            let bound = calls.filter(|claim| claim.subject.kind() == Kind::Local).fold(
-                BTreeMap::new(),
-                |mut bound: BTreeMap<Bound<'_>, Vec<&Item>>, claim| {
-                    bound.entry(Bound { param: &claim.subject, line: claim.line }).or_default().push(&claim.object);
-                    bound
-                },
-            );
+            let calling = calls.filter(|claim| claim.subject.kind() == Kind::Local).map(|claim| {
+                BTreeMap::from([(Bound { param: &claim.subject, line: claim.line }, vec![&claim.object])])
+            });
+            let bound: BTreeMap<Bound<'_>, Vec<&Item>> = Measure::total(calling);
             bound
                 .into_iter()
                 .filter_map(|(param, called)| TraitBoundParams::only(claimed, &param, &called, &shown))

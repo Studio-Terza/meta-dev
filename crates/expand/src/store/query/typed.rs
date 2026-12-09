@@ -95,8 +95,10 @@ impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Typed { ident, column } = self;
         let decoded = quote!(::store_ports::FromValue);
-        tokens.extend(quote! {
+        let written = quote! {
+            #tokens
             #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
-        });
+        };
+        *tokens = written;
     }
 }

@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use file_ports::Location;
 use newtype::{Newtype, Ours, Serialize};
+use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -101,12 +103,58 @@ enum Implementing {
     Trait,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Joint {
+    #[default]
     Plain,
     Colon,
     Joined,
     Lifetime,
+}
+
+#[derive(Debug, Default)]
+struct Levelling {
+    pieces: Vec<Piece>,
+    joint: Joint,
+}
+
+impl Stepping for Levelling {
+    type Item = Token;
+
+    fn stepped(self, token: Token) -> Levelling {
+        let Levelling { mut pieces, joint } = self;
+        let last = pieces.last().cloned();
+        let held = |read: Vec<Piece>, next| Levelling { pieces: read, joint: next };
+        match (token, joint, last) {
+            (Token::Mark(DisjointedPipelines::LIFETIME), _, _) => held(pieces, Joint::Lifetime),
+            (Token::Word(_), Joint::Lifetime, _) => held(pieces, Joint::Plain),
+            (Token::Mark(DisjointedPipelines::COLON), Joint::Plain, Some(Piece::Named(_))) => {
+                held(pieces, Joint::Colon)
+            }
+            (Token::Mark(DisjointedPipelines::COLON), Joint::Colon, _) => held(pieces, Joint::Joined),
+            (Token::Word(word), Joint::Joined, Some(Piece::Named(segments))) => {
+                let _held = pieces.pop();
+                let named = Piece::Named(segments.into_iter().chain([word.text()]).collect());
+                held(pieces.into_iter().chain([named]).collect(), Joint::Plain)
+            }
+            (Token::Mark(DisjointedPipelines::CLOSE), _, Some(Piece::Mark(open)))
+                if open == DisjointedPipelines::OPEN =>
+            {
+                let _closed = pieces.pop();
+                held(pieces, Joint::Plain)
+            }
+            (Token::Word(word), _, _) => {
+                held(pieces.into_iter().chain([Piece::Named(vec![word.text()])]).collect(), Joint::Plain)
+            }
+            (Token::Mark(mark), _, _) => {
+                held(pieces.into_iter().chain([Piece::Mark(mark.to_string())]).collect(), Joint::Plain)
+            }
+            (Token::Literal(_) | Token::Group(_), _, _) => {
+                let nested = Piece::Mark(String::from(DisjointedPipelines::NESTED));
+                held(pieces.into_iter().chain([nested]).collect(), Joint::Plain)
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,7 +196,7 @@ pub(crate) struct DisjointedPipelines<'file> {
     impls: Vec<Open>,
     traits: Vec<Interface>,
     bodies: Vec<Body>,
-    written: Vec<Written>,
+    written: Gathered<Written>,
 }
 
 #[derive(Debug)]
@@ -180,40 +228,7 @@ impl DisjointedPipelines<'_> {
     }
 
     fn level(tokens: Vec<Token>) -> Vec<Piece> {
-        let (pieces, _joint) = tokens.into_iter().fold(
-            (Vec::new(), Joint::Plain),
-            |(mut pieces, joint): (Vec<Piece>, Joint), token| match (token, joint, pieces.last_mut()) {
-                (Token::Mark(DisjointedPipelines::LIFETIME), _, _) => (pieces, Joint::Lifetime),
-                (Token::Word(_), Joint::Lifetime, _) => (pieces, Joint::Plain),
-                (Token::Mark(DisjointedPipelines::COLON), Joint::Plain, Some(Piece::Named(_))) => {
-                    (pieces, Joint::Colon)
-                }
-                (Token::Mark(DisjointedPipelines::COLON), Joint::Colon, _) => (pieces, Joint::Joined),
-                (Token::Word(word), Joint::Joined, Some(Piece::Named(segments))) => {
-                    segments.push(word.text());
-                    (pieces, Joint::Plain)
-                }
-                (Token::Mark(DisjointedPipelines::CLOSE), _, Some(Piece::Mark(open)))
-                    if *open == DisjointedPipelines::OPEN =>
-                {
-                    pieces.pop();
-                    (pieces, Joint::Plain)
-                }
-                (Token::Word(word), _, _) => {
-                    pieces.push(Piece::Named(vec![word.text()]));
-                    (pieces, Joint::Plain)
-                }
-                (Token::Mark(mark), _, _) => {
-                    pieces.push(Piece::Mark(mark.to_string()));
-                    (pieces, Joint::Plain)
-                }
-                (Token::Literal(_) | Token::Group(_), _, _) => {
-                    pieces.push(Piece::Mark(String::from(DisjointedPipelines::NESTED)));
-                    (pieces, Joint::Plain)
-                }
-            },
-        );
-        pieces
+        Walk::stepped(Levelling::default(), tokens).pieces
     }
 
     fn pieces(ty: Type<'_>) -> Vec<Piece> {
@@ -226,9 +241,8 @@ impl DisjointedPipelines<'_> {
     fn written(signature: Signature<'_>) -> Vec<Piece> {
         let receiver = Piece::Mark(format!("{:?}", signature.receiver()));
         let taken = signature.parameters().flat_map(|parameter| {
-            let mut typed = DisjointedPipelines::pieces(parameter.ty());
-            typed.push(Piece::Mark(String::from(",")));
-            typed
+            let typed = DisjointedPipelines::pieces(parameter.ty());
+            typed.into_iter().chain([Piece::Mark(String::from(","))])
         });
         let output = signature.output().map_or_default(DisjointedPipelines::pieces);
         [receiver, Piece::Mark(String::from("("))]
@@ -307,7 +321,8 @@ impl Hooks for DisjointedPipelines<'_> {
             };
             Some((named, path))
         });
-        self.uses.extend(leaves);
+        let earlier = mem::take(&mut self.uses);
+        self.uses = earlier.into_iter().chain(leaves).collect();
         Descent::Into
     }
 
@@ -323,9 +338,9 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: vec![vec![Piece::Named(Path::spelled(path))]],
             site: self.site(item.line()..=item.close()),
         });
-        self.written.extend(foreign);
+        self.written.gathering(Vec::from_iter(foreign));
         let implementing = traited.map_or(Implementing::Inherent, |_trait| Implementing::Trait);
-        self.impls.push(Open { owner, implementing, generics });
+        self.impls.joining(vec![Open { owner, implementing, generics }]);
         Descent::Into
     }
 
@@ -334,11 +349,9 @@ impl Hooks for DisjointedPipelines<'_> {
     }
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        self.traits.push(Interface {
-            name: item.name().text(),
-            generics: item.generics().names(),
-            signatures: Vec::new(),
-        });
+        let interface =
+            Interface { name: item.name().text(), generics: item.generics().names(), signatures: Vec::new() };
+        self.traits.joining(vec![interface]);
         Descent::Into
     }
 
@@ -352,13 +365,13 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: interface.signatures,
             site: self.site(item.line()..=item.close()),
         });
-        self.written.extend(written);
+        self.written.gathering(Vec::from_iter(written));
     }
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let signature = function.signature();
         let lines = function.lines();
-        self.bodies.push(Body { site: self.site(lines.clone()), calls: Vec::new() });
+        self.bodies.joining(vec![Body { site: self.site(lines.clone()), calls: Vec::new() }]);
         let open = self.impls.last();
         let placed = DisjointedPipelines::placed(function);
         let implementing = open.map(|within| within.implementing);
@@ -366,10 +379,13 @@ impl Hooks for DisjointedPipelines<'_> {
             (Held::Declared, _, _, _) => {
                 let declared = DisjointedPipelines::written(signature);
                 let generics = signature.generics().names();
-                self.traits.last_mut().into_iter().for_each(|interface| {
-                    interface.generics.extend(generics.iter().cloned());
-                    interface.signatures.push(declared.clone());
+                let opened = self.traits.pop();
+                let grown = opened.map(|interface| Interface {
+                    generics: interface.generics.into_iter().chain(generics).collect(),
+                    signatures: interface.signatures.into_iter().chain([declared]).collect(),
+                    ..interface
                 });
+                self.traits.joining(Vec::from_iter(grown));
                 Descent::Into
             }
             (Held::Member, Some(Implementing::Trait), _, _)
@@ -382,14 +398,15 @@ impl Hooks for DisjointedPipelines<'_> {
                     .into_iter()
                     .chain(signature.generics().names())
                     .collect();
-                self.written.push(Written {
+                let written = Written {
                     kind: Kind::Stage,
                     unit: self.unit(owner.as_ref()),
                     owner,
                     generics,
                     signatures: vec![DisjointedPipelines::written(signature)],
                     site: self.site(lines),
-                });
+                };
+                self.written.gathering(vec![written]);
                 Descent::Into
             }
         }
@@ -417,8 +434,8 @@ impl Hooks for DisjointedPipelines<'_> {
             signatures: body.calls.into_iter().map(|call| vec![Piece::Named(call)]).collect(),
             site: body.site,
         });
-        self.written.extend(calls);
-        self.written.extend(chained);
+        self.written.gathering(calls);
+        self.written.gathering(Vec::from_iter(chained));
     }
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
@@ -432,7 +449,9 @@ impl Hooks for DisjointedPipelines<'_> {
             },
             _ => None,
         };
-        self.bodies.last_mut().into_iter().for_each(|body| body.calls.extend(called.iter().cloned()));
+        let open = self.bodies.pop();
+        let grown = open.map(|body| Body { calls: body.calls.into_iter().chain(called).collect(), ..body });
+        self.bodies.joining(Vec::from_iter(grown));
         Descent::Into
     }
 }
@@ -450,12 +469,12 @@ impl<'file> Lint<'file> for DisjointedPipelines<'file> {
             impls: Vec::new(),
             traits: Vec::new(),
             bodies: Vec::new(),
-            written: Vec::new(),
+            written: Gathered::default(),
         }
     }
 
     fn fact(self, _: &'file Source) -> PipelineFacts {
-        let written = self.written.clone();
+        let written = self.written.iter().cloned().collect::<Vec<Written>>();
         PipelineFacts(written.into_iter().map(|each| self.stage(each)).collect())
     }
 }
@@ -466,14 +485,12 @@ impl PipelineFacts {
     pub(crate) fn families(&self, packages: &[Arc<Package>]) -> Families {
         let workspace: BTreeSet<String> = packages.iter().map(|package| package.crate_name()).collect();
         let roles = Roles { workspace: &workspace };
-        let keyed: BTreeMap<(Kind, String), Vec<&Stage>> = self
+        let grouped = self
             .0
             .iter()
             .filter_map(|stage| roles.keyed(stage).map(|key| ((stage.kind, key), stage)))
-            .fold(BTreeMap::new(), |mut grouped: BTreeMap<(Kind, String), Vec<&Stage>>, (key, stage)| {
-                grouped.entry(key).or_default().push(stage);
-                grouped
-            });
+            .map(|(key, stage)| BTreeMap::from([(key, vec![stage])]));
+        let keyed: BTreeMap<(Kind, String), Vec<&Stage>> = Measure::total(grouped);
         Families(
             keyed
                 .into_iter()

@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::mem;
 
+use pipeline::Measure;
+
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
 use crate::model::{Attribute, Struct, Token};
@@ -41,7 +43,7 @@ impl Hooks for StoreQueries {
                 Token::Word(_) | Token::Mark(_) | Token::Group(_) => None,
             })
         });
-        self.queries.extend(written);
+        self.queries.joining(written.collect());
         Descent::Into
     }
 }

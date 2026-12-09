@@ -51,7 +51,7 @@ impl Hooks for OneEdge<'_> {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let colour = item.implemented().map(crate::model::Path::written);
         let node = item.ty().bare().tokens();
-        self.impls.push(Within { shown: node.text(), node, colour });
+        self.impls.joining(vec![Within { shown: node.text(), node, colour }]);
         Descent::Into
     }
 
@@ -151,15 +151,18 @@ impl OneEdge<'_> {
     }
 
     fn judging(claimed: &Claimed) -> Vec<Finding> {
-        let gathered = claimed.files().fold(BTreeMap::new(), |mut shaped: BTreeMap<&Item, Vec<Edged<'_>>>, filed| {
+        let shaping = claimed.files().flat_map(|filed| {
             let path = filed.shown();
             let holds = filed.claims.stated(Relation::Holds);
-            holds.filter(|claim| claim.object.kinded(Kind::Shape).is_some()).for_each(|claim| {
-                let edged = Edged { method: &claim.subject, path: Arc::clone(&path), line: *claim.line.inner() };
-                shaped.entry(&claim.object).or_default().push(edged);
-            });
-            shaped
+            holds
+                .filter(|claim| claim.object.kinded(Kind::Shape).is_some())
+                .map(|claim| {
+                    let edged = Edged { method: &claim.subject, path: Arc::clone(&path), line: *claim.line.inner() };
+                    BTreeMap::from([(&claim.object, vec![edged])])
+                })
+                .collect::<Vec<BTreeMap<&Item, Vec<Edged<'_>>>>>()
         });
+        let gathered: BTreeMap<&Item, Vec<Edged<'_>>> = Measure::total(shaping);
         let shaped: BTreeMap<&Item, Vec<Edged<'_>>> = gathered
             .into_iter()
             .map(|(shape, methods)| {

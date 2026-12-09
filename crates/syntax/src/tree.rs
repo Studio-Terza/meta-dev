@@ -7,6 +7,7 @@ use std::sync::Arc;
 use file_ports::{Bytes, FileFailure, Files, Kind, Location, Naming, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
+use pipeline::{Stepping, Walk};
 use syn::Attribute;
 use toml_ports::Toml;
 use variant_ports::Enumerated;
@@ -25,6 +26,33 @@ struct Level {
 pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
+}
+
+#[derive(Debug)]
+struct Reading<'files, Held> {
+    holding: Holding,
+    files: &'files Held,
+}
+
+impl<'files, Held: Files> Stepping for Reading<'files, Held> {
+    type Item = Location;
+
+    fn stepped(self, joined: Location) -> Reading<'files, Held> {
+        let Reading { holding, files } = self;
+        let found = files.canonical(&joined).map_err(|failure| io::Error::from(failure).kind());
+        let walked: Vec<Location> = match &found {
+            Ok(canonical) => {
+                let above = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
+                let rooted = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
+                let below = Tree::listed(files, canonical).into_iter().chain(rooted);
+                above.chain(below).collect()
+            }
+            Err(_unfound) => Vec::new(),
+        };
+        let Holding { texts, roots: placed } = holding.added(files, &walked);
+        let roots = placed.into_iter().chain([(joined.normalized(), found)]).collect();
+        Reading { holding: Holding { texts, roots }, files }
+    }
 }
 
 #[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,21 +102,8 @@ impl From<BTreeMap<Location, Bytes>> for Holding {
 
 impl Holding {
     pub fn read(files: &impl Files, working: &Location, roots: &[Location]) -> Holding {
-        roots.iter().fold(Holding::default(), |holding, given| {
-            let joined = working.join(given);
-            let found = files.canonical(&joined).map_err(|failure| io::Error::from(failure).kind());
-            let walked: Vec<Location> = match &found {
-                Ok(canonical) => {
-                    let above = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
-                    let rooted = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
-                    let below = Tree::listed(files, canonical).into_iter().chain(rooted);
-                    above.chain(below).collect()
-                }
-                Err(_unfound) => Vec::new(),
-            };
-            let Holding { texts, roots: placed } = holding.added(files, &walked);
-            Holding { texts, roots: placed.into_iter().chain([(joined.normalized(), found)]).collect() }
-        })
+        let given = roots.iter().map(|root| working.join(root));
+        Walk::stepped(Reading { holding: Holding::default(), files }, given).holding
     }
 
     #[must_use]
@@ -177,7 +192,7 @@ impl Tree {
         let levels = iter::successors(Some(first), |level| {
             level.directories.first().map(|_entering| {
                 let entered = level.directories.iter().map(|directory| Tree::entered(files, directory));
-                entered.fold(Level::default(), Level::joined)
+                entered.reduce(Level::joined).unwrap_or_default()
             })
         });
         levels.flat_map(|level| level.sources).collect()

@@ -8,6 +8,4 @@ pub enum DispatchFailure {
     Collect(#[source] io::Error),
     #[error("a thread exchanging input and output with the program ended abnormally")]
     Unjoined,
-    #[error("cannot kill a process group: {0}")]
-    Kill(#[source] io::Error),
 }

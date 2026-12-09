@@ -81,7 +81,12 @@ impl Expansion for Input<Keyed> {
                     }
 
                     fn placed(&mut self, key: #key, state: #state) -> #key {
-                        self.#field.insert(::core::clone::Clone::clone(&key), state);
+                        let kept: ::std::vec::Vec<_> = ::core::mem::take(&mut self.#field)
+                            .into_iter()
+                            .filter(|(held, _state)| *held != key)
+                            .collect();
+                        let placed = (::core::clone::Clone::clone(&key), state);
+                        self.#field = kept.into_iter().chain([placed]).collect();
                         key
                     }
                 }
@@ -92,8 +97,13 @@ impl Expansion for Input<Keyed> {
         let listed =
             maps.iter().map(|Map { field, variant, .. }| quote!(self.#field.values().cloned().map(Entry::#variant)));
         let fields = maps.iter().map(|Map { field, .. }| quote!(#field: ::std::collections::BTreeMap::new()));
-        let filed = maps.iter().map(|Map { field, variant, key, .. }| {
-            quote!(Entry::#variant(state) => { collection.#field.insert(<#key as ::core::convert::From<&_>>::from(&state), state); })
+        let filed = maps.iter().map(|Map { variant, key, state, .. }| {
+            quote! {
+                Entry::#variant(held) => {
+                    let key = <#key as ::core::convert::From<&_>>::from(&held);
+                    let _placed = ::machine::Keyed::<#state, _>::placed(&mut collection, key, held);
+                }
+            }
         });
         Ok(quote! {
             #(#held)*
@@ -121,11 +131,9 @@ impl Expansion for Input<Keyed> {
                     fn deserialize<Reading: ::serde::Deserializer<'arriving>>(reading: Reading) -> ::core::result::Result<#name, Reading::Error> {
                         let listed = <Listed as ::serde::Deserialize>::deserialize(reading)?;
                         let mut collection = #name { #(#fields,)* };
-                        for entry in listed.entries {
-                            match entry {
-                                #(#filed)*
-                            }
-                        }
+                        let _filed: () = listed.entries.into_iter().map(|entry| match entry {
+                            #(#filed)*
+                        }).collect();
                         ::core::result::Result::Ok(collection)
                     }
                 }

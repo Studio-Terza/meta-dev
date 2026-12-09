@@ -115,13 +115,13 @@ impl Judged {
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
         let Judged { failures, findings, families, smelled, spent, .. } = self;
         let listed = |family: &Family| Json::Compact.written(family).map_err(io::Error::other);
-        families.listed().iter().try_for_each(|family| writeln!(out, "{}", listed(family)?))?;
+        families.listed().iter().map(|family| writeln!(out, "{}", listed(family)?)).find(Result::is_err).transpose()?;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
-        said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
+        said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;
         let told = findings.written(&Walker::headlines(), err)?;
         let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
-        smelled.iter().try_for_each(|smell| writeln!(out, "{}", encoded(smell)?))?;
+        smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
         let decided = match (said.first(), told.any()) {
             (Some(_failed), _) => Verdict::Refused,
             (None, Some(_told)) => Verdict::Violations,

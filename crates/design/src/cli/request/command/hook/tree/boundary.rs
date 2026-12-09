@@ -11,7 +11,7 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
-use pipeline::Measure;
+use pipeline::{Measure, Stepping, Walk};
 
 use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
 use crate::cli::Count;
@@ -65,6 +65,12 @@ struct Grown {
     under: Option<NodeId>,
     label: Label,
     quotes: Vec<Number>,
+}
+
+#[derive(Debug)]
+struct Grafting<'said> {
+    tree: Tree,
+    messages: &'said [Said],
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -198,7 +204,7 @@ impl Tree {
         let grown = Replied::new(reply).listed::<Grown>()?;
         let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
         let through = self.through.clone().max(last);
-        let tree = grown.into_iter().fold(self, |tree, each| tree.grafted(each, messages));
+        let tree = Walk::stepped(Grafting { tree: self, messages }, grown).tree;
         Some(Tree { through, ..tree })
     }
 
@@ -224,11 +230,12 @@ impl Tree {
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed = Replied::new(reply).listed::<NodeId>()?;
         let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
-        let mut distinct: Vec<&Node> = reached.iter().fold(Vec::<&Node>::new(), |kept, node| {
-            let known = kept.iter().any(|each| each.id == node.id);
-            let fresh = known.not().then_some(*node);
-            kept.into_iter().chain(fresh).collect()
-        });
+        let mut distinct: Vec<&Node> = reached
+            .iter()
+            .enumerate()
+            .filter(|(at, node)| reached.iter().take(*at).all(|earlier| earlier.id != node.id))
+            .map(|(_at, node)| *node)
+            .collect();
         distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
         let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
@@ -252,18 +259,22 @@ impl Tree {
         let mut tops: Vec<&Node> =
             self.nodes.iter().filter(|node| matches!(node.level, Level::Ideal | Level::High)).collect();
         tops.sort_by_key(|node| node.level);
-        Shown::said(tops.into_iter().fold(String::new(), |shown, node| {
-            let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
-            let newest = history
-                .iter()
-                .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
-                .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
-            let cited = newest.map_or_else(String::new, |said| {
-                let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
-                format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
-            });
-            format!("{shown}- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
-        }))
+        let lines: Vec<String> = tops
+            .into_iter()
+            .map(|node| {
+                let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
+                let newest = history
+                    .iter()
+                    .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
+                    .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
+                let cited = newest.map_or_else(String::new, |said| {
+                    let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
+                    format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
+                });
+                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
+            })
+            .collect();
+        Shown::said(lines.concat())
     }
 
     fn subtree(&self, id: NodeId) -> Vec<&Node> {
@@ -298,6 +309,14 @@ impl Tree {
             self.nodes.into_iter().chain([node]).collect()
         };
         Tree { nodes, ..self }
+    }
+}
+
+impl<'said> Stepping for Grafting<'said> {
+    type Item = Grown;
+
+    fn stepped(self, grown: Grown) -> Grafting<'said> {
+        Grafting { tree: self.tree.grafted(grown, self.messages), messages: self.messages }
     }
 }
 
@@ -340,11 +359,10 @@ impl Planted {
 }
 
 impl Node {
-    fn gained(mut self, id: NodeId, quotes: &[Uuid]) -> Node {
+    fn gained(self, id: NodeId, quotes: &[Uuid]) -> Node {
         let fresh: Vec<Uuid> =
             quotes.iter().filter(|uuid| self.id == id && self.quotes.contains(uuid).not()).cloned().collect();
-        self.quotes.extend(fresh);
-        self
+        Node { quotes: self.quotes.into_iter().chain(fresh).collect(), ..self }
     }
 
     fn shelf(&self) -> Shelf {

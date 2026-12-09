@@ -1,3 +1,5 @@
+use pipeline::Gathered;
+
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::Lint;
@@ -6,7 +8,7 @@ use crate::source::Source;
 
 #[derive(Debug)]
 pub(crate) struct HandMeasures {
-    found: Vec<Found>,
+    found: Gathered<Found>,
     package: String,
 }
 
@@ -19,13 +21,14 @@ impl Hooks for HandMeasures {
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let measured = item.implemented().and_then(|path| path.names().next_back());
         let hand = measured.filter(|last| *last == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
-        self.found.extend(hand.map(|last| {
+        let found = hand.map(|last| {
             Found::at(
                 last.line(),
                 "hand-written impl Measure",
                 "declare it in pipeline::measured!; only pipeline joins std types by hand",
             )
-        }));
+        });
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 }
@@ -36,7 +39,7 @@ impl<'file> Lint<'file> for HandMeasures {
     type Fact = Findings;
 
     fn new(source: &'file Source) -> HandMeasures {
-        HandMeasures { found: Vec::new(), package: source.package().name().to_owned() }
+        HandMeasures { found: Gathered::default(), package: source.package().name().to_owned() }
     }
 
     fn fact(self, source: &'file Source) -> Findings {
