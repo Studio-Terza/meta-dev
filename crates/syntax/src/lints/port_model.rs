@@ -6,7 +6,7 @@ use pipeline::{Gathered, Measure};
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Name, Path, Reach, Restricted, Use};
 use crate::resolved::Resolved;
 use crate::source::Source;
@@ -84,8 +84,6 @@ impl<'file> Lint<'file> for PortModel<'file> {
 }
 
 impl<'file> Graph<'file> for PortModel<'file> {
-    const READS: Reads = Reads::Declarations;
-
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();
         let whole = Item::of(Kind::Crate, &krate, &[]);

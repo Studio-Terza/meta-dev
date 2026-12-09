@@ -43,6 +43,8 @@ tests go through public APIs:
 workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/store-ports/Cargo.toml:5: claims protocols std::process::Command but never names it; name what the port claims in its shipped code, or drop the claim
 $ design lint nowhere bad_manifest/notes
 Refused
 --- out
@@ -92,6 +94,8 @@ tests go through public APIs:
 workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
 workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/store-ports/Cargo.toml:5: claims protocols std::process::Command but never names it; name what the port claims in its shipped code, or drop the claim
 $ design lint queries
 Violations
 --- out

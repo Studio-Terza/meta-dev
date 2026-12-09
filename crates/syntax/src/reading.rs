@@ -215,7 +215,7 @@ impl<'run> Reader<'run> {
                     text,
                 );
                 let walked = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
-                let facts = spent.timed(Stage::Claim, || walked.facts(&source));
+                let facts = walked.facts(&source, &mut spent);
                 Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
             Err(source) => Parsed {

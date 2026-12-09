@@ -1,5 +1,5 @@
 use std::ffi::{OsStr, OsString};
-use std::io::{self, Stderr, Stdout};
+use std::io::{self, Stderr, Stdout, stderr, stdin, stdout};
 use std::process::ExitCode;
 
 use crate::{Answer, Argument, Environment, Heard, Inherited, Variables};
@@ -10,7 +10,7 @@ pub struct Process;
 
 impl Process {
     pub fn stream<Ended>(respond: impl FnOnce(Vec<Argument>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {
-        respond(Inherited.arguments(), &mut io::stdout(), &mut io::stderr())
+        respond(Inherited.arguments(), &mut stdout(), &mut stderr())
     }
 
     pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> ExitCode {
@@ -28,6 +28,6 @@ impl Environment for Process {
     }
 
     fn input(&self) -> io::Result<Heard> {
-        io::read_to_string(io::stdin()).map(Heard::new)
+        io::read_to_string(stdin()).map(Heard::new)
     }
 }

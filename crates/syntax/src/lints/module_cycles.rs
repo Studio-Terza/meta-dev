@@ -9,7 +9,7 @@ use pipeline::{Gathered, Measure};
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Restricted, Rooting, Use};
 use crate::resolved::{Resolved, Row};
 use crate::source::Source;
@@ -319,8 +319,6 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
 }
 
 impl<'file> Graph<'file> for ModuleCycles<'file> {
-    const READS: Reads = Reads::Declarations;
-
     fn claimed(&self, _source: &'file Source) -> Claims {
         Claims::of(self.claims.iter().cloned())
     }

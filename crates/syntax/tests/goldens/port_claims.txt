@@ -16,9 +16,10 @@ claimed/Cargo.toml:5: claims crates serde but never names it; name what the port
 claimed/Cargo.toml:5: crates serde-json is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:6: programs gh is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:7: claims protocols std::fs but never names it; name what the port claims in its shipped code, or drop the claim
+claimed/Cargo.toml:7: claims protocols std::io::stdin but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: claims protocols other-format but never names it; name what the port claims in its shipped code, or drop the claim
-claimed/Cargo.toml:7: protocols std::fs is held by claimed, named-ports; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:7: protocols std::io::stdin is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/Cargo.toml:5: crates serde_json is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/Cargo.toml:6: programs gh is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
+rival/Cargo.toml:7: claims protocols std::io but never names it; name what the port claims in its shipped code, or drop the claim
 rival/Cargo.toml:7: protocols std::io is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port

@@ -10,7 +10,7 @@ use pipeline::{Gathered, Measure};
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{Enum, Function, Held, Impl, Name, Segment, Signature, Struct, Type, TypePath};
 use crate::resolved::Resolved;
 use crate::source::Source;
@@ -193,8 +193,6 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
 }
 
 impl<'file> Graph<'file> for BareOutcomes<'file> {
-    const READS: Reads = Reads::Declarations;
-
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();
         let file = Item::file(&krate, source.shown());

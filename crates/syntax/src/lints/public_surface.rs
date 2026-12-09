@@ -10,7 +10,7 @@ use pipeline::{Edges, Gathered, Measure};
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Use,
     Visibility,
@@ -307,8 +307,6 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
 }
 
 impl<'file> Graph<'file> for PublicSurface<'file> {
-    const READS: Reads = Reads::Names;
-
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();
         let file = Named::file(&krate, source.shown());

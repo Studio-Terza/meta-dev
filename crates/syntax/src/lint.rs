@@ -34,15 +34,7 @@ pub(crate) trait Lint<'file>: Hooks + Sized {
     fn fact(self, source: &'file Source) -> Self::Fact;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Reads {
-    Declarations,
-    Names,
-}
-
 pub(crate) trait Graph<'file>: Lint<'file> {
-    const READS: Reads;
-
     fn claimed(&self, source: &'file Source) -> Claims;
 
     fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding>;

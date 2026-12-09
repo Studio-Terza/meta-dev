@@ -7,7 +7,7 @@ use pipeline::Gathered;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Trait};
 use crate::resolved::Resolved;
 use crate::source::Source;
@@ -61,8 +61,6 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
 }
 
 impl<'file> Graph<'file> for MarkerHomes<'file> {
-    const READS: Reads = Reads::Declarations;
-
     fn claimed(&self, _source: &'file Source) -> Claims {
         Claims::of(self.claims.iter().cloned())
     }

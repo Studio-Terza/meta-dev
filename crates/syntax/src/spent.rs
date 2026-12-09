@@ -20,6 +20,8 @@ pub enum Stage {
     Visit,
     #[strum(serialize = "claim: state each file's claims and facts from what the walk saw")]
     Claim,
+    #[strum(serialize = "state: build the items and claims each graph lint states about a file")]
+    State,
     #[strum(serialize = "gather: join what every file claimed into one reading")]
     Gather,
     #[strum(serialize = "resolve: intern every claim's identity once and index the graph by relation")]

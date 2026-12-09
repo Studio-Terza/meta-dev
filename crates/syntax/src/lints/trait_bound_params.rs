@@ -10,7 +10,7 @@ use pipeline::{Edges, Measure};
 use crate::claims::{Claim, Claims, Item, Kind, Line, Relation, Step};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Graph, Lint, Reads};
+use crate::lint::{Graph, Lint};
 use crate::model::{Function, Held, Impl, Macro, Name, Reach, Receiver, Type};
 use crate::resolved::{Id, Resolved};
 use crate::source::Source;
@@ -116,8 +116,6 @@ impl<'file> Lint<'file> for TraitBoundParams<'file> {
 }
 
 impl<'file> Graph<'file> for TraitBoundParams<'file> {
-    const READS: Reads = Reads::Declarations;
-
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();
         let taking = self.facts.takes.nodes().flat_map(|param| {

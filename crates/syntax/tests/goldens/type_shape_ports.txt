@@ -3,3 +3,5 @@ Violations
 --- err
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Spelled is exported but no other crate names it; export it when a user appears
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+Cargo.toml:5: claims protocols std::fs but never names it; name what the port claims in its shipped code, or drop the claim
