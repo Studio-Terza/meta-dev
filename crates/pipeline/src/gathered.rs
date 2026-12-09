@@ -46,9 +46,10 @@ impl<Item> Gathered<Item> {
 
     pub fn gathering(&mut self, chunk: Vec<Item>) {
         let held = (!chunk.is_empty()).then_some(chunk);
-        let gathered = Vec::from_iter(held);
-        let settled = Gathered::settled(mem::take(&mut self.0).into_iter().chain(gathered).collect());
-        self.0 = settled;
+        held.map_or_default(|gathered| {
+            let chunks = mem::take(&mut self.0).into_iter().chain([gathered]).collect();
+            self.0 = Gathered::settled(chunks);
+        });
     }
 
     fn settled(chunks: Vec<Vec<Item>>) -> Vec<Vec<Item>> {
