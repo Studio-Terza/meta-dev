@@ -341,14 +341,14 @@ macro_rules! walker {
             fn visit_macro(&mut self, node: &'ast Macro) {
                 let within = self.reading;
                 self.reading = Reading::Open;
-                self.emitted(node);
+                let chosen = self.lineup.chose(node);
                 self.reading = within;
+                self.emitted(node, chosen);
             }
         }
 
         impl Walker<'_> {
-            fn emitted(&mut self, node: &Macro) {
-                let chosen = self.lineup.chose(node);
+            fn emitted(&mut self, node: &Macro, chosen: Chosen) {
                 let invoked = Invoked::of(node);
                 let statements = Phase::Statements(invoked);
                 chosen.wanting(statements).map_or_default(|_wanted| {
