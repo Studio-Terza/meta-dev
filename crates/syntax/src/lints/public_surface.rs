@@ -10,7 +10,7 @@ use pipeline::{Edges, Gathered, Measure};
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Visibility,
@@ -155,108 +155,110 @@ impl PublicSurface<'_> {
     }
 }
 
-impl Hooks for PublicSurface<'_> {
-    fn file(&mut self, file: File<'_>) -> Descent {
-        let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
-        exporting.map_or_default(|crate_name| self.exports(&crate_name, file.items()));
-        Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
-    }
-
-    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-        let first = path.names().next().map(Name::text);
-        let interface: Vec<SurfaceFact> =
-            self.own_crate.clone().zip(self.holder()).map_or_default(|(crate_name, named)| {
-                path.names()
-                    .map(|held| SurfaceFact::Interface {
-                        crate_name: crate_name.clone(),
-                        holder: named.clone(),
-                        held: held.text(),
-                    })
-                    .collect()
-            });
-        let sightings: Vec<SurfaceFact> = path
-            .names()
-            .skip(1)
-            .filter_map(|named| self.sighting(first.clone(), named.text(), named.line()))
-            .chain(interface)
-            .collect();
-        self.facts.gathering(sightings);
-        Descent::Into
-    }
-
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let holder = item.ty().path().and_then(|path| path.names().next_back()).map(Name::text);
-        let members = item.implemented().map_or(Members::Marked, |_| Members::Every);
-        self.holding(holder, members)
-    }
-
-    fn left_implementation(&mut self, _: Impl<'_>) {
-        self.holders.pop();
-    }
-
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.holding(Some(item.name().text()), Members::Marked)
-    }
-
-    fn left_structure(&mut self, _: Struct<'_>) {
-        self.holders.pop();
-    }
-
-    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.holding(Some(item.name().text()), Members::Every)
-    }
-
-    fn left_enumeration(&mut self, _: Enum<'_>) {
-        self.holders.pop();
-    }
-
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        self.holding(Some(item.name().text()), Members::Every)
-    }
-
-    fn left_item_trait(&mut self, _: Trait<'_>) {
-        self.holders.pop();
-    }
-
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        match function.held() {
-            Held::Member => self.seeing(function.visibility()),
-            Held::Free | Held::Declared => Descent::Into,
+reads! {
+    impl Hooks for PublicSurface<'_> {
+        fn file(&mut self, file: File<'_>) -> Descent {
+            let exporting = self.source.module().reach().exported().and(self.own_crate.clone());
+            exporting.map_or_default(|crate_name| self.exports(&crate_name, file.items()));
+            Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
         }
-    }
 
-    fn left_function(&mut self, function: Function<'_>) {
-        match function.held() {
-            Held::Member => {
-                self.sights.pop();
+        fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+            let first = path.names().next().map(Name::text);
+            let interface: Vec<SurfaceFact> =
+                self.own_crate.clone().zip(self.holder()).map_or_default(|(crate_name, named)| {
+                    path.names()
+                        .map(|held| SurfaceFact::Interface {
+                            crate_name: crate_name.clone(),
+                            holder: named.clone(),
+                            held: held.text(),
+                        })
+                        .collect()
+                });
+            let sightings: Vec<SurfaceFact> = path
+                .names()
+                .skip(1)
+                .filter_map(|named| self.sighting(first.clone(), named.text(), named.line()))
+                .chain(interface)
+                .collect();
+            self.facts.gathering(sightings);
+            Descent::Into
+        }
+
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let holder = item.ty().path().and_then(|path| path.names().next_back()).map(Name::text);
+            let members = item.implemented().map_or(Members::Marked, |_| Members::Every);
+            self.holding(holder, members)
+        }
+
+        fn left_implementation(&mut self, _: Impl<'_>) {
+            self.holders.pop();
+        }
+
+        fn structure(&mut self, item: Struct<'_>) -> Descent {
+            self.holding(Some(item.name().text()), Members::Marked)
+        }
+
+        fn left_structure(&mut self, _: Struct<'_>) {
+            self.holders.pop();
+        }
+
+        fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+            self.holding(Some(item.name().text()), Members::Every)
+        }
+
+        fn left_enumeration(&mut self, _: Enum<'_>) {
+            self.holders.pop();
+        }
+
+        fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+            self.holding(Some(item.name().text()), Members::Every)
+        }
+
+        fn left_item_trait(&mut self, _: Trait<'_>) {
+            self.holders.pop();
+        }
+
+        fn function(&mut self, function: Function<'_>) -> Descent {
+            match function.held() {
+                Held::Member => self.seeing(function.visibility()),
+                Held::Free | Held::Declared => Descent::Into,
             }
-            Held::Free | Held::Declared => {}
         }
-    }
 
-    fn field(&mut self, field: Field<'_>) -> Descent {
-        self.seeing(field.visibility())
-    }
+        fn left_function(&mut self, function: Function<'_>) {
+            match function.held() {
+                Held::Member => {
+                    self.sights.pop();
+                }
+                Held::Free | Held::Declared => {}
+            }
+        }
 
-    fn left_field(&mut self, _: Field<'_>) {
-        self.sights.pop();
-    }
+        fn field(&mut self, field: Field<'_>) -> Descent {
+            self.seeing(field.visibility())
+        }
 
-    fn block(&mut self, _: Block<'_>) -> Descent {
-        self.sighted(Sight::Hidden)
-    }
+        fn left_field(&mut self, _: Field<'_>) {
+            self.sights.pop();
+        }
 
-    fn left_block(&mut self, _: Block<'_>) {
-        self.sights.pop();
-    }
+        fn block(&mut self, _: Block<'_>) -> Descent {
+            self.sighted(Sight::Hidden)
+        }
 
-    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let named = invocation.absolutes().into_iter();
-        let line = invocation.line();
-        let sightings: Vec<SurfaceFact> =
-            named.filter_map(|absolute| self.sighting(Some(absolute.root), absolute.leaf, line)).collect();
-        self.facts.gathering(sightings);
-        Expanded::Surface
+        fn left_block(&mut self, _: Block<'_>) {
+            self.sights.pop();
+        }
+
+        fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+            let named = invocation.absolutes().into_iter();
+            let line = invocation.line();
+            let sightings: Vec<SurfaceFact> =
+                named.filter_map(|absolute| self.sighting(Some(absolute.root), absolute.leaf, line)).collect();
+            self.facts.gathering(sightings);
+            Expanded::Surface
+        }
     }
 }
 

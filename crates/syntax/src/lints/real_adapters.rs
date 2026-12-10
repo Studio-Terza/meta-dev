@@ -9,7 +9,7 @@ use variant_ports::Enumerated;
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Mark as Marking, Relation, Written};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Struct, Trait};
 use crate::resolved::{Id, Resolved, Row};
@@ -155,37 +155,39 @@ impl RealAdapters<'_> {
     }
 }
 
-impl Hooks for RealAdapters<'_> {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let crate_name = self.source.package().crate_name();
-        let doubled = self.doubled(item);
-        let marked = self
-            .ported()
-            .filter_map(|mark| RealAdapters::marked(item, mark).map(|name| mark.fact(crate_name.clone(), name.text())));
-        self.facts.gathering(marked.chain(doubled).collect());
-        Descent::Into
-    }
+reads! {
+    impl Hooks for RealAdapters<'_> {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let crate_name = self.source.package().crate_name();
+            let doubled = self.doubled(item);
+            let marked = self.ported().filter_map(|mark| {
+                RealAdapters::marked(item, mark).map(|name| mark.fact(crate_name.clone(), name.text()))
+            });
+            self.facts.gathering(marked.chain(doubled).collect());
+            Descent::Into
+        }
 
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        let crate_name = self.source.package().crate_name();
-        let derived = item.attributes().derives(RealAdapters::DERIVE);
-        let marked = self
-            .ported()
-            .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))
-            .map(|mark| mark.fact(crate_name.clone(), item.name().text()));
-        self.facts.gathering(marked.collect());
-        Descent::Into
-    }
+        fn structure(&mut self, item: Struct<'_>) -> Descent {
+            let crate_name = self.source.package().crate_name();
+            let derived = item.attributes().derives(RealAdapters::DERIVE);
+            let marked = self
+                .ported()
+                .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))
+                .map(|mark| mark.fact(crate_name.clone(), item.name().text()));
+            self.facts.gathering(marked.collect());
+            Descent::Into
+        }
 
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        let crate_name = self.source.package().crate_name();
-        let port = self.source.ported().map(|_ported| AdapterFact::Port { crate_name, name: item.name().text() });
-        self.facts.gathering(Vec::from_iter(port));
-        Descent::Into
-    }
+        fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+            let crate_name = self.source.package().crate_name();
+            let port = self.source.ported().map(|_ported| AdapterFact::Port { crate_name, name: item.name().text() });
+            self.facts.gathering(Vec::from_iter(port));
+            Descent::Into
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Surface
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Surface
+        }
     }
 }
 

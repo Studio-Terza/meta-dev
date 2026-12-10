@@ -8,7 +8,7 @@ use pipeline::Gathered;
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Token};
 use crate::resolved::{Resolved, Row};
@@ -56,18 +56,20 @@ impl HandDisplay {
     }
 }
 
-impl Hooks for HandDisplay {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let claimed = Claim::implemented(item, &self.krate);
-        self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
-        Descent::Into
-    }
+reads! {
+    impl Hooks for HandDisplay {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let claimed = Claim::implemented(item, &self.krate);
+            self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
+            Descent::Into
+        }
 
-    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let named = invocation.path().names().next_back().map(Name::text);
-        let laws = named.filter(|name| name == HandDisplay::LAWS);
-        self.facts.gathering(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
-        Expanded::Nothing
+        fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+            let named = invocation.path().names().next_back().map(Name::text);
+            let laws = named.filter(|name| name == HandDisplay::LAWS);
+            self.facts.gathering(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
+            Expanded::Nothing
+        }
     }
 }
 

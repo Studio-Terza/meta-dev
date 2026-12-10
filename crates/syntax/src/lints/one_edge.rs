@@ -6,7 +6,7 @@ use pipeline::{Gathered, Measure};
 use crate::afforded::{Afforded, Member, Shaped};
 use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step, Writing, Written};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{Function, Held, Impl, Leaf, Macro, Module, Reach, Signature, Type};
 use crate::resolved::Id;
@@ -131,38 +131,40 @@ impl OneEdge<'_> {
     }
 }
 
-impl Hooks for OneEdge<'_> {
-    fn module(&mut self, module: Module<'_>) -> Descent {
-        let inline = module
-            .items()
-            .map(|_items| self.current().into_iter().chain([module.name().text()]).collect::<Vec<String>>());
-        self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
-        Descent::Into
-    }
+reads! {
+    impl Hooks for OneEdge<'_> {
+        fn module(&mut self, module: Module<'_>) -> Descent {
+            let inline = module
+                .items()
+                .map(|_items| self.current().into_iter().chain([module.name().text()]).collect::<Vec<String>>());
+            self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
+            Descent::Into
+        }
 
-    fn left_module(&mut self, _: Module<'_>) {
-        self.open.pop();
-    }
+        fn left_module(&mut self, _: Module<'_>) {
+            self.open.pop();
+        }
 
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let owner = self.owning(item.ty());
-        let worn = owner.as_ref().zip(item.implemented());
-        let colour = worn.map_or_default(|(held, written)| self.written(Kind::Trait, held, &written.leaves()));
-        self.within = Some(Within { owner, colour });
-        Descent::Into
-    }
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let owner = self.owning(item.ty());
+            let worn = owner.as_ref().zip(item.implemented());
+            let colour = worn.map_or_default(|(held, written)| self.written(Kind::Trait, held, &written.leaves()));
+            self.within = Some(Within { owner, colour });
+            Descent::Into
+        }
 
-    fn function(&mut self, method: Function<'_>) -> Descent {
-        let member = self.within.as_ref().filter(|_| method.held() == Held::Member);
-        let within = member.filter(|open| open.owner.is_some());
-        let shown = within.filter(|open| !open.colour.is_empty() || method.visibility().reach() == Reach::Exported);
-        let stated = shown.map_or_default(|open| self.stating(open, method.signature()));
-        self.claims.gathering(stated);
-        Descent::Into
-    }
+        fn function(&mut self, method: Function<'_>) -> Descent {
+            let member = self.within.as_ref().filter(|_| method.held() == Held::Member);
+            let within = member.filter(|open| open.owner.is_some());
+            let shown = within.filter(|open| !open.colour.is_empty() || method.visibility().reach() == Reach::Exported);
+            let stated = shown.map_or_default(|open| self.stating(open, method.signature()));
+            self.claims.gathering(stated);
+            Descent::Into
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Path
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Path
+        }
     }
 }
 

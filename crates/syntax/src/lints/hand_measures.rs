@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Hooks};
+use crate::hooks::{Descent, reads};
 use crate::lint::{Lint, Telling};
 use crate::model::Impl;
 use crate::source::Source;
@@ -17,19 +17,22 @@ impl HandMeasures {
     const HOME: &'static str = "pipeline";
 }
 
-impl Hooks for HandMeasures {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let measured = item.implemented().and_then(|path| path.names().next_back());
-        let hand = measured.filter(|last| *last == HandMeasures::TRAIT).filter(|_| self.package != HandMeasures::HOME);
-        let found = hand.map(|last| {
-            Found::at(
-                last.line(),
-                "hand-written impl Measure",
-                "declare it in pipeline::measured!; only pipeline joins std types by hand",
-            )
-        });
-        self.found.gathering(Vec::from_iter(found));
-        Descent::Into
+reads! {
+    impl Hooks for HandMeasures {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let measured = item.implemented().and_then(|path| path.names().next_back());
+            let named = measured.filter(|last| *last == HandMeasures::TRAIT);
+            let hand = named.filter(|_named| self.package != HandMeasures::HOME);
+            let found = hand.map(|last| {
+                Found::at(
+                    last.line(),
+                    "hand-written impl Measure",
+                    "declare it in pipeline::measured!; only pipeline joins std types by hand",
+                )
+            });
+            self.found.gathering(Vec::from_iter(found));
+            Descent::Into
+        }
     }
 }
 

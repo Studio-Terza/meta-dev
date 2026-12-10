@@ -10,7 +10,7 @@ use crate::budget::{Budget, TestBudget};
 use crate::claims::{Claimed, Claims, Read};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
-use crate::hooks::{Descent, Expanded, Hooks, nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
@@ -72,7 +72,7 @@ impl Reading {
     }
 }
 
-impl<Walked> Pausable<Walked> {
+impl<Walked: Hooks> Pausable<Walked> {
     fn admitted(lint: Walked) -> Pausable<Walked> {
         Pausable { lint, state: State::Awake }
     }
@@ -89,12 +89,22 @@ impl<Walked> Pausable<Walked> {
     fn left(&mut self, depth: usize, hook: impl FnOnce(&mut Walked)) {
         match self.state {
             State::Awake => hook(&mut self.lint),
-            State::PausedAt(at) => self.state = if at == depth { State::Awake } else { self.state },
+            State::PausedAt(_at) => self.woke(depth),
         }
     }
 
+    fn woke(&mut self, depth: usize) {
+        let paused = match self.state {
+            State::Awake => None,
+            State::PausedAt(at) => Some(at),
+        };
+        let same = paused.filter(|at| *at == depth);
+        self.state = same.map_or(self.state, |_same| State::Awake);
+    }
+
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        self.active().map(|_awake| hook(&mut self.lint))
+        let read = Walked::READS.reads(Node::Macro);
+        self.active().map(|_awake| read.map_or(Expanded::INHERITED, |_read| hook(&mut self.lint)))
     }
 
     fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
@@ -126,17 +136,41 @@ impl<'file> Walker<'file> {
 }
 
 macro_rules! dispatched {
-    (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
-        $($lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));)*
+    (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
+        $read:ident $hook:ident, $depth:expr, $node:expr) => {
+        let _dispatched = [(), $(
+            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+                true => $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into())),
+                false => (),
+            },
+        )*];
     };
-    (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
-        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
+    (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
+        $read:ident $left:ident, $depth:expr, $node:expr) => {
+        let _dispatched = [(), $(
+            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+                true => $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into())),
+                false => (),
+            },
+        )*];
     };
-    (stating entered $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
-        $($lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));)*
+    (stating entered $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?],
+        $read:ident $hook:ident, $depth:expr, $node:expr) => {
+        let _dispatched = [(), $(
+            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+                true => $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into())),
+                false => (),
+            },
+        )*];
     };
-    (stating left $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
-        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
+    (stating left $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?],
+        $read:ident $left:ident, $depth:expr, $node:expr) => {
+        let _dispatched = [(), $(
+            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+                true => $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into())),
+                false => (),
+            },
+        )*];
     };
 }
 
@@ -214,15 +248,11 @@ macro_rules! lineup {
             }
 
             fn awake(&self) -> Option<State> {
-                [
-                    $(self.$lint.active(),)*
-                    $(self.$graphed.active(),)*
-                    $(self.$stating.active(),)*
-                    $(self.$report.active(),)*
-                ]
-                    .into_iter()
-                    .flatten()
-                    .next()
+                None
+                    $(.or_else(|| self.$lint.active()))*
+                    $(.or_else(|| self.$graphed.active()))*
+                    $(.or_else(|| self.$stating.active()))*
+                    $(.or_else(|| self.$report.active()))*
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
@@ -242,10 +272,10 @@ macro_rules! lineup {
             }
 
             fn released(&mut self, depth: usize) {
-                $(self.$lint.left(depth, |_| {});)*
-                $(self.$graphed.left(depth, |_| {});)*
-                $(self.$stating.left(depth, |_| {});)*
-                $(self.$report.left(depth, |_| {});)*
+                $(self.$lint.woke(depth);)*
+                $(self.$graphed.woke(depth);)*
+                $(self.$stating.woke(depth);)*
+                $(self.$report.woke(depth);)*
             }
         }
 
@@ -276,15 +306,11 @@ macro_rules! lineup {
 
         impl Chosen {
             fn wanting(self, phase: Phase) -> Option<Expanded> {
-                [
-                    $(self.$lint.and_then(|choice| phase.admitted(choice)),)*
-                    $(self.$graphed.and_then(|choice| phase.admitted(choice)),)*
-                    $(self.$stating.and_then(|choice| phase.admitted(choice)),)*
-                    $(self.$report.and_then(|choice| phase.admitted(choice)),)*
-                ]
-                    .into_iter()
-                    .flatten()
-                    .next()
+                None
+                    $(.or_else(|| self.$lint.and_then(|choice| phase.admitted(choice))))*
+                    $(.or_else(|| self.$graphed.and_then(|choice| phase.admitted(choice))))*
+                    $(.or_else(|| self.$stating.and_then(|choice| phase.admitted(choice))))*
+                    $(.or_else(|| self.$report.and_then(|choice| phase.admitted(choice))))*
             }
         }
     };
@@ -299,9 +325,11 @@ macro_rules! walker {
         reports $reports:tt
         judges $judges:tt
         hooks $hooks:tt
-        nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
-        barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
-        gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
+        nodes [$($visit:ident($node:ty) $read:ident $hook:ident $left:ident),* $(,)?]
+        barrier [$($barred:ident($barred_node:ty) $barred_read:ident $barred_hook:ident $barred_left:ident),* $(,)?]
+        gated [
+            $($gated_visit:ident($gated_node:ty) $gated_read:ident $gated_hook:ident $gated_left:ident),* $(,)?
+        ]
     ) => {
         lineup!($life $lints $graph $stating $reports $judges);
 
@@ -319,19 +347,19 @@ macro_rules! walker {
             $(
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $hook, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $read $hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(entered walker.lineup, $graph, $hook, depth, node);
-                            dispatched!(stating entered walker.lineup, $stating, $hook, depth, node);
+                            dispatched!(entered walker.lineup, $graph, $read $hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $read $hook, depth, node);
                         });
-                        dispatched!(entered walker.lineup, $reports, $hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $read $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
-                        dispatched!(left walker.lineup, $lints, $hook $left, depth, node);
+                        dispatched!(left walker.lineup, $lints, $read $left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(left walker.lineup, $graph, $hook $left, depth, node);
-                            dispatched!(stating left walker.lineup, $stating, $hook $left, depth, node);
+                            dispatched!(left walker.lineup, $graph, $read $left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $read $left, depth, node);
                         });
-                        dispatched!(left walker.lineup, $reports, $hook $left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $read $left, depth, node);
                     });
                 }
             )*
@@ -339,21 +367,21 @@ macro_rules! walker {
             $(
                 fn $barred(&mut self, node: &'ast $barred_node) {
                     self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $barred_read $barred_hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(entered walker.lineup, $graph, $barred_hook, depth, node);
-                            dispatched!(stating entered walker.lineup, $stating, $barred_hook, depth, node);
+                            dispatched!(entered walker.lineup, $graph, $barred_read $barred_hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $barred_read $barred_hook, depth, node);
                         });
-                        dispatched!(entered walker.lineup, $reports, $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $barred_read $barred_hook, depth, node);
                         walker.reading = walker.reading.turned(depth, Barring::Shut);
                         walker.lineup.awake().map_or_default(|_awake| visit::$barred(walker, node));
                         walker.reading = walker.reading.turned(depth, Barring::Open);
-                        dispatched!(left walker.lineup, $lints, $barred_hook $barred_left, depth, node);
+                        dispatched!(left walker.lineup, $lints, $barred_read $barred_left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(left walker.lineup, $graph, $barred_hook $barred_left, depth, node);
-                            dispatched!(stating left walker.lineup, $stating, $barred_hook $barred_left, depth, node);
+                            dispatched!(left walker.lineup, $graph, $barred_read $barred_left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $barred_read $barred_left, depth, node);
                         });
-                        dispatched!(left walker.lineup, $reports, $barred_hook $barred_left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $barred_read $barred_left, depth, node);
                     });
                 }
             )*
@@ -361,19 +389,19 @@ macro_rules! walker {
             $(
                 fn $gated_visit(&mut self, node: &'ast $gated_node) {
                     self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $gated_hook, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $gated_read $gated_hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(entered walker.lineup, $graph, $gated_hook, depth, node);
-                            dispatched!(stating entered walker.lineup, $stating, $gated_hook, depth, node);
+                            dispatched!(entered walker.lineup, $graph, $gated_read $gated_hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $gated_read $gated_hook, depth, node);
                         });
-                        dispatched!(entered walker.lineup, $reports, $gated_hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $gated_read $gated_hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
-                        dispatched!(left walker.lineup, $lints, $gated_hook $gated_left, depth, node);
+                        dispatched!(left walker.lineup, $lints, $gated_read $gated_left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
-                            dispatched!(left walker.lineup, $graph, $gated_hook $gated_left, depth, node);
-                            dispatched!(stating left walker.lineup, $stating, $gated_hook $gated_left, depth, node);
+                            dispatched!(left walker.lineup, $graph, $gated_read $gated_left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $gated_read $gated_left, depth, node);
                         });
-                        dispatched!(left walker.lineup, $reports, $gated_hook $gated_left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $gated_read $gated_left, depth, node);
                     });
                 }
             )*

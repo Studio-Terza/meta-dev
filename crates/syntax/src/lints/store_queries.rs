@@ -3,7 +3,7 @@ use std::mem;
 
 use pipeline::Measure;
 
-use crate::hooks::{Descent, Hooks};
+use crate::hooks::{Descent, reads};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
@@ -34,17 +34,19 @@ impl QueryFacts {
     }
 }
 
-impl Hooks for StoreQueries {
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        let listed = item.attributes().named(StoreQueries::STATEMENT).filter_map(Attribute::listed);
-        let written = listed.filter_map(|tokens| {
-            tokens.trees().into_iter().find_map(|tree| match tree {
-                Token::Literal(literal) => literal.text(),
-                Token::Word(_) | Token::Mark(_) | Token::Group(_) => None,
-            })
-        });
-        self.queries.joining(written.collect());
-        Descent::Into
+reads! {
+    impl Hooks for StoreQueries {
+        fn structure(&mut self, item: Struct<'_>) -> Descent {
+            let listed = item.attributes().named(StoreQueries::STATEMENT).filter_map(Attribute::listed);
+            let written = listed.filter_map(|tokens| {
+                tokens.trees().into_iter().find_map(|tree| match tree {
+                    Token::Literal(literal) => literal.text(),
+                    Token::Word(_) | Token::Mark(_) | Token::Group(_) => None,
+                })
+            });
+            self.queries.joining(written.collect());
+            Descent::Into
+        }
     }
 }
 

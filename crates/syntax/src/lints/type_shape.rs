@@ -1,7 +1,7 @@
 use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, Hooks, reads};
 use crate::lint::{Lint, Telling};
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
@@ -97,24 +97,26 @@ impl Shapes {
     }
 }
 
-impl Hooks for Shapes {
-    fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
-        self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
-        Descent::Into
-    }
+reads! {
+    impl Hooks for Shapes {
+        fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
+            self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
+            Descent::Into
+        }
 
-    fn type_path(&mut self, path: TypePath<'_>) -> Descent {
-        let last = path.path().last();
-        let result = last.filter(|segment| segment.name() == "Result");
-        let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
-        self.found.joining(Vec::from_iter(error.map(|_string| Shape::STRING_ERROR)));
-        let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
-        let position = match self.leaves {
-            Leaves::Refused(position) => Some(position),
-            Leaves::Wrapped => None,
-        };
-        self.primitives.joining(Vec::from_iter(leaf.and(position)));
-        Descent::Into
+        fn type_path(&mut self, path: TypePath<'_>) -> Descent {
+            let last = path.path().last();
+            let result = last.filter(|segment| segment.name() == "Result");
+            let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
+            self.found.joining(Vec::from_iter(error.map(|_string| Shape::STRING_ERROR)));
+            let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
+            let position = match self.leaves {
+                Leaves::Refused(position) => Some(position),
+                Leaves::Wrapped => None,
+            };
+            self.primitives.joining(Vec::from_iter(leaf.and(position)));
+            Descent::Into
+        }
     }
 }
 
@@ -163,48 +165,50 @@ impl TypeShape {
     }
 }
 
-impl Hooks for TypeShape {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);
-        self.rooted(arguments, Leaves::Refused(Position::TypeArgument));
-        self.rooted(item.associated(), Leaves::Refused(Position::Associated));
-        self.generic(item.generics());
-        let implementing = item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait);
-        self.implementing.joining(vec![implementing]);
-        Descent::Into
-    }
+reads! {
+    impl Hooks for TypeShape {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);
+            self.rooted(arguments, Leaves::Refused(Position::TypeArgument));
+            self.rooted(item.associated(), Leaves::Refused(Position::Associated));
+            self.generic(item.generics());
+            let implementing = item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait);
+            self.implementing.joining(vec![implementing]);
+            Descent::Into
+        }
 
-    fn left_implementation(&mut self, _: Impl<'_>) {
-        self.implementing.pop();
-    }
+        fn left_implementation(&mut self, _: Impl<'_>) {
+            self.implementing.pop();
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
-    }
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Statements
+        }
 
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.generic(item.generics());
-        self.fielded(item.fields(), TypeShape::wrapping(item.attributes()))
-    }
+        fn structure(&mut self, item: Struct<'_>) -> Descent {
+            self.generic(item.generics());
+            self.fielded(item.fields(), TypeShape::wrapping(item.attributes()))
+        }
 
-    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.generic(item.generics());
-        self.fielded(item.fields(), Leaves::Refused(Position::Field))
-    }
+        fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+            self.generic(item.generics());
+            self.fielded(item.fields(), Leaves::Refused(Position::Field))
+        }
 
-    fn alias(&mut self, item: Alias<'_>) -> Descent {
-        self.rooted([item.ty()].into_iter(), Leaves::Refused(Position::Alias))
-    }
+        fn alias(&mut self, item: Alias<'_>) -> Descent {
+            self.rooted([item.ty()].into_iter(), Leaves::Refused(Position::Alias))
+        }
 
-    fn signature(&mut self, signature: Signature<'_>) -> Descent {
-        self.generic(signature.generics());
-        let inputs = signature.parameters().map(Parameter::ty);
-        let output = signature.output();
-        let position = match self.implementing.last() {
-            Some(Implementing::Trait) => Position::TraitSignature,
-            Some(Implementing::Inherent) | None => Position::Signature,
-        };
-        self.rooted(inputs.chain(output), Leaves::Refused(position))
+        fn signature(&mut self, signature: Signature<'_>) -> Descent {
+            self.generic(signature.generics());
+            let inputs = signature.parameters().map(Parameter::ty);
+            let output = signature.output();
+            let position = match self.implementing.last() {
+                Some(Implementing::Trait) => Position::TraitSignature,
+                Some(Implementing::Inherent) | None => Position::Signature,
+            };
+            self.rooted(inputs.chain(output), Leaves::Refused(position))
+        }
     }
 }
 

@@ -7,7 +7,7 @@ use pipeline::{Gathered, Measure};
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
 use crate::resolved::Resolved;
@@ -141,26 +141,28 @@ impl PortClaims {
     }
 }
 
-impl Hooks for PortClaims {
-    fn path(&mut self, path: Path<'_>) -> Descent {
-        self.spelled.gathering(vec![path.spelled()]);
-        Descent::Into
-    }
+reads! {
+    impl Hooks for PortClaims {
+        fn path(&mut self, path: Path<'_>) -> Descent {
+            self.spelled.gathering(vec![path.spelled()]);
+            Descent::Into
+        }
 
-    fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
-        let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
-        self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
-        Descent::Into
-    }
+        fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
+            self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
+            let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
+            self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
+            Descent::Into
+        }
 
-    fn constant(&mut self, constant: Constant<'_>) -> Descent {
-        self.valued(constant.name().text(), constant.value());
-        Descent::Into
-    }
+        fn constant(&mut self, constant: Constant<'_>) -> Descent {
+            self.valued(constant.name().text(), constant.value());
+            Descent::Into
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Statements
+        }
     }
 }
 

@@ -6,7 +6,7 @@ use invariants::Ignoring;
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
@@ -122,41 +122,43 @@ impl Base {
     }
 }
 
-impl Hooks for TestPaths {
-    fn expr(&mut self, expr: Expr<'_>) -> Descent {
-        let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);
-        let _argued: usize = entered.into_iter().flatten().map(|argument| self.argued(argument)).count();
-        Descent::Into
-    }
+reads! {
+    impl Hooks for TestPaths {
+        fn expr(&mut self, expr: Expr<'_>) -> Descent {
+            let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);
+            let _argued: usize = entered.into_iter().flatten().map(|argument| self.argued(argument)).count();
+            Descent::Into
+        }
 
-    fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
-        let base = self.from.attributed();
-        self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
-        Descent::Over
-    }
+        fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
+            let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
+            let base = self.from.attributed();
+            self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
+            Descent::Over
+        }
 
-    fn constant(&mut self, constant: Constant<'_>) -> Descent {
-        let text = match constant.value().kind() {
-            ExprKind::Lit(literal) => TestPaths::literal(literal.kind()),
-            _ => None,
-        };
-        let earlier = mem::take(&mut self.consts);
-        self.consts = earlier.into_iter().chain(text.map(|written| (constant.name().text(), written))).collect();
-        Descent::Into
-    }
+        fn constant(&mut self, constant: Constant<'_>) -> Descent {
+            let text = match constant.value().kind() {
+                ExprKind::Lit(literal) => TestPaths::literal(literal.kind()),
+                _ => None,
+            };
+            let earlier = mem::take(&mut self.consts);
+            self.consts = earlier.into_iter().chain(text.map(|written| (constant.name().text(), written))).collect();
+            Descent::Into
+        }
 
-    fn module(&mut self, module: Module<'_>) -> Descent {
-        self.from.inline += module.items().iter().count();
-        Descent::Into
-    }
+        fn module(&mut self, module: Module<'_>) -> Descent {
+            self.from.inline += module.items().iter().count();
+            Descent::Into
+        }
 
-    fn left_module(&mut self, module: Module<'_>) {
-        self.from.inline -= module.items().iter().count();
-    }
+        fn left_module(&mut self, module: Module<'_>) {
+            self.from.inline -= module.items().iter().count();
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Surface
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Surface
+        }
     }
 }
 

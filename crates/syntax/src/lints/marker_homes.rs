@@ -7,7 +7,7 @@ use pipeline::Gathered;
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Hooks};
+use crate::hooks::{Descent, reads};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Trait};
 use crate::resolved::Resolved;
@@ -28,21 +28,23 @@ impl MarkerHomes<'_> {
     }
 }
 
-impl Hooks for MarkerHomes<'_> {
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        let marker = (item.actions() == 0).then(|| item.name().text());
-        let krate = self.krate();
-        let file = Item::file(&krate, self.source.shown());
-        let declared = marker.map(|name| {
-            Claim::new(file, Relation::Declares, Item::of(Kind::Trait, &krate, &[name]), item.name().line())
-        });
-        self.claims.gathering(Vec::from_iter(declared));
-        Descent::Into
-    }
+reads! {
+    impl Hooks for MarkerHomes<'_> {
+        fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+            let marker = (item.actions() == 0).then(|| item.name().text());
+            let krate = self.krate();
+            let file = Item::file(&krate, self.source.shown());
+            let declared = marker.map(|name| {
+                Claim::new(file, Relation::Declares, Item::of(Kind::Trait, &krate, &[name]), item.name().line())
+            });
+            self.claims.gathering(Vec::from_iter(declared));
+            Descent::Into
+        }
 
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate())));
-        Descent::Into
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate())));
+            Descent::Into
+        }
     }
 }
 

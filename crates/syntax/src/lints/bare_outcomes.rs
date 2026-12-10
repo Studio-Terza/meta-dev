@@ -10,7 +10,7 @@ use pipeline::Gathered;
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
-use crate::hooks::{Descent, Hooks};
+use crate::hooks::{Descent, reads};
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Enum, Function, Held, Impl, Name, Segment, Signature, Struct, Type, TypePath};
 use crate::resolved::Resolved;
@@ -127,47 +127,50 @@ impl BareOutcomes<'_> {
     }
 }
 
-impl Hooks for BareOutcomes<'_> {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let implemented = item.implemented().and_then(|path| path.names().next_back());
-        let failure = implemented
-            .filter(|last| *last == Shape::ERROR)
-            .and_then(|_| item.ty().last())
-            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
-        self.facts.gathering(Vec::from_iter(failure));
-        self.signed = Some(implemented.map_or(Signed::Ours, |_| Signed::Theirs));
-        Descent::Into
-    }
+reads! {
+    impl Hooks for BareOutcomes<'_> {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            let implemented = item.implemented().and_then(|path| path.names().next_back());
+            let failure = implemented
+                .filter(|last| *last == Shape::ERROR)
+                .and_then(|_| item.ty().last())
+                .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
+            self.facts.gathering(Vec::from_iter(failure));
+            self.signed = Some(implemented.map_or(Signed::Ours, |_| Signed::Theirs));
+            Descent::Into
+        }
 
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        let enclosing = self.signed.filter(|_| function.held() == Held::Member);
-        let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
-        self.facts.gathering(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
-        Descent::Into
-    }
+        fn function(&mut self, function: Function<'_>) -> Descent {
+            let enclosing = self.signed.filter(|_| function.held() == Held::Member);
+            let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
+            self.facts.gathering(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
+            Descent::Into
+        }
 
-    fn type_path(&mut self, written: TypePath<'_>) -> Descent {
-        let last = written.path().last();
-        let arguments = || last.into_iter().flat_map(Segment::types);
-        let failure = last
-            .filter(|segment| segment.name() == Shape::RESULT)
-            .and(arguments().nth(1))
-            .and_then(Type::last)
-            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
-        let unit = arguments().next().and_then(Type::tuple).filter(|tuple| tuple.width() == 0);
-        let option = last.filter(|segment| segment.name() == Shape::OPTION).and(unit).and(last);
-        let presence = option
-            .map(|segment| self.bare(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
-        self.facts.gathering(failure.into_iter().chain(presence).collect());
-        Descent::Into
-    }
+        fn type_path(&mut self, written: TypePath<'_>) -> Descent {
+            let last = written.path().last();
+            let arguments = || last.into_iter().flat_map(Segment::types);
+            let failure = last
+                .filter(|segment| segment.name() == Shape::RESULT)
+                .and(arguments().nth(1))
+                .and_then(Type::last)
+                .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
+            let unit = arguments().next().and_then(Type::tuple).filter(|tuple| tuple.width() == 0);
+            let option = last.filter(|segment| segment.name() == Shape::OPTION).and(unit).and(last);
+            let presence = option.map(|segment| {
+                self.bare(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS)
+            });
+            self.facts.gathering(failure.into_iter().chain(presence).collect());
+            Descent::Into
+        }
 
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.declared(item.name())
-    }
+        fn structure(&mut self, item: Struct<'_>) -> Descent {
+            self.declared(item.name())
+        }
 
-    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.declared(item.name())
+        fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+            self.declared(item.name())
+        }
     }
 }
 

@@ -3,7 +3,7 @@ use std::iter;
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::style;
 use crate::model::{Impl, Macro, Segment, Signature, Type};
 
@@ -22,23 +22,25 @@ impl VecOutParams {
     }
 }
 
-impl Hooks for VecOutParams {
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
-    }
+reads! {
+    impl Hooks for VecOutParams {
+        fn implementation(&mut self, item: Impl<'_>) -> Descent {
+            item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
+        }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
-    }
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Statements
+        }
 
-    fn signature(&mut self, signature: Signature<'_>) -> Descent {
-        let name = signature.name();
-        let out = signature.parameters().filter(|parameter| VecOutParams::vec_out(parameter.ty()).is_some());
-        let found: Vec<Found> = out
-            .map(|parameter| Found::at(parameter.line(), format_args!("fn {}", name.text()), VecOutParams::FIX))
-            .collect();
-        self.found.gathering(found);
-        Descent::Over
+        fn signature(&mut self, signature: Signature<'_>) -> Descent {
+            let name = signature.name();
+            let out = signature.parameters().filter(|parameter| VecOutParams::vec_out(parameter.ty()).is_some());
+            let found: Vec<Found> = out
+                .map(|parameter| Found::at(parameter.line(), format_args!("fn {}", name.text()), VecOutParams::FIX))
+                .collect();
+            self.found.gathering(found);
+            Descent::Over
+        }
     }
 }
 

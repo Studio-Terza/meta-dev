@@ -3,7 +3,7 @@ use std::mem;
 use pipeline::Measure;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, reads};
 use crate::lint::style;
 use crate::model::{Expr, Identity, Local, Macro, MethodCall, Mutability, PatternKind};
 
@@ -62,52 +62,54 @@ impl ManualIteration {
     }
 }
 
-impl Hooks for ManualIteration {
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
-    }
+reads! {
+    impl Hooks for ManualIteration {
+        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+            Expanded::Statements
+        }
 
-    fn local(&mut self, local: Local<'_>) -> Descent {
-        let at = self.found.len();
-        let counting = ManualIteration::mutable_init(local).map(|init| Counting {
-            local: local.id(),
-            init: init.id(),
-            at,
-            calls: 0,
-            reading: Reading::Waiting,
-        });
-        self.counting.joining(Vec::from_iter(counting));
-        Descent::Into
-    }
+        fn local(&mut self, local: Local<'_>) -> Descent {
+            let at = self.found.len();
+            let counting = ManualIteration::mutable_init(local).map(|init| Counting {
+                local: local.id(),
+                init: init.id(),
+                at,
+                calls: 0,
+                reading: Reading::Waiting,
+            });
+            self.counting.joining(Vec::from_iter(counting));
+            Descent::Into
+        }
 
-    fn left_local(&mut self, local: Local<'_>) {
-        let counted = self.counting.pop_if(|counting| counting.local == local.id()).filter(|ended| ended.calls > 0);
-        counted.map_or_default(|ended| {
-            let found = Found::at(
-                local.line(),
-                "mutable iterator local",
-                "drive it with combinators such as format, collect, or sum",
-            );
-            let mut earlier = mem::take(&mut self.found);
-            let later = earlier.split_off(ended.at);
-            self.found = earlier.into_iter().chain([found]).chain(later).collect();
-        });
-    }
+        fn left_local(&mut self, local: Local<'_>) {
+            let counted = self.counting.pop_if(|counting| counting.local == local.id()).filter(|ended| ended.calls > 0);
+            counted.map_or_default(|ended| {
+                let found = Found::at(
+                    local.line(),
+                    "mutable iterator local",
+                    "drive it with combinators such as format, collect, or sum",
+                );
+                let mut earlier = mem::take(&mut self.found);
+                let later = earlier.split_off(ended.at);
+                self.found = earlier.into_iter().chain([found]).chain(later).collect();
+            });
+        }
 
-    fn expr(&mut self, expr: Expr<'_>) -> Descent {
-        self.read(expr, Reading::Inside);
-        Descent::Into
-    }
+        fn expr(&mut self, expr: Expr<'_>) -> Descent {
+            self.read(expr, Reading::Inside);
+            Descent::Into
+        }
 
-    fn left_expr(&mut self, expr: Expr<'_>) {
-        self.read(expr, Reading::Read);
-    }
+        fn left_expr(&mut self, expr: Expr<'_>) {
+            self.read(expr, Reading::Read);
+        }
 
-    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
-        let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method() == name);
-        let counting = mem::take(&mut self.counting);
-        self.counting = counting.into_iter().map(|each| each.counted(constructs)).collect();
-        Descent::Into
+        fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
+            let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method() == name);
+            let counting = mem::take(&mut self.counting);
+            self.counting = counting.into_iter().map(|each| each.counted(constructs)).collect();
+            Descent::Into
+        }
     }
 }
 
