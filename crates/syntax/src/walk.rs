@@ -402,7 +402,7 @@ nodes!(walker {
         port_model: PortModel<'file> => Findings,
         port_claims: PortClaims => Findings,
         one_edge: OneEdge<'file> => Findings,
-        trait_bound_params: TraitBoundParams<'file> => Findings,
+        trait_bound_params: TraitBoundParams => Findings,
     ]
     reports [
         disjointed_pipelines: DisjointedPipelines<'file> => PipelineFacts,

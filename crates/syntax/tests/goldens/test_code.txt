@@ -80,4 +80,4 @@ src/lib.rs:43: test code in src; move it to the package's tests directory and ca
 tests/reach.rs:3: test file includes a module from src with #[path]; call the public API instead
 tests/reach.rs:8: test file includes a module from src with #[path]; call the public API instead
 one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:27: Shown has 6 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent helper at src/lib.rs:17, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:27: Shown has 5 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait

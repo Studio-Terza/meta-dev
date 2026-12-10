@@ -5,7 +5,7 @@ use std::sync::Arc;
 use file_ports::Location;
 use newtype::{Newtype, Wrapping};
 
-use crate::model::{Attribute, Impl, Name, Type};
+use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Named(String);
@@ -47,6 +47,14 @@ pub(crate) enum Mark {
     AdmitsNothing,
     Failure,
     UsedWhole,
+    Consumed,
+    Observed,
+    Transitioned,
+    Detached,
+    Borrowed,
+    Mutated,
+    Returned,
+    Coloured,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -125,10 +133,21 @@ impl Step {
         Step::Named { kind, name: Named::new(name.to_owned()) }
     }
 
+    pub(crate) fn spot(at: usize) -> Step {
+        Step::of(Kind::Shape, &at.to_string())
+    }
+
     pub(crate) fn kind(&self) -> Kind {
         match self {
             Step::Named { kind, .. } => *kind,
             Step::Marked(_) => Kind::Meta,
+        }
+    }
+
+    pub(crate) fn mark(&self) -> Option<Mark> {
+        match self {
+            Step::Marked(held) => Some(*held),
+            Step::Named { .. } => None,
         }
     }
 
@@ -222,8 +241,21 @@ impl Item {
     }
 
     pub(crate) fn marking(&self, mark: Mark) -> Item {
-        let steps = self.path.iter().cloned().chain([Step::Marked(mark)]);
+        self.stepping([Step::Marked(mark)])
+    }
+
+    pub(crate) fn stepping(&self, deeper: impl IntoIterator<Item = Step>) -> Item {
+        let steps = self.path.iter().cloned().chain(deeper);
         Item { krate: self.krate.clone(), path: steps.collect() }
+    }
+
+    pub(crate) fn under(&self) -> Option<&Item> {
+        let rooted = self.path.first().and_then(|first| first.kinded(Kind::Module));
+        rooted.map(|_root| self)
+    }
+
+    pub(crate) fn marks(&self) -> Vec<Mark> {
+        self.path.iter().filter_map(Step::mark).collect()
     }
 
     pub(crate) fn reaching(&self, root: &str, modules: &[String], within: &[String]) -> Item {
@@ -252,8 +284,34 @@ impl Item {
 }
 
 impl Written {
+    pub(crate) const CRATE: &'static str = "crate";
+    pub(crate) const PARENT: &'static str = "super";
+    pub(crate) const OWN: &'static str = "self";
+
     pub(crate) fn of(names: Vec<String>, writing: Writing) -> Written {
         Written { names, writing }
+    }
+
+    pub(crate) fn spelling(rooting: Rooting, segments: &[String], from: &[String]) -> Option<Written> {
+        match rooting {
+            Rooting::Global => Some(Written::of(segments.to_vec(), Writing::Global)),
+            Rooting::Relative => match segments.split_first() {
+                Some((first, rest)) if first == Written::CRATE => Some(Written::of(rest.to_vec(), Writing::Rooted)),
+                Some((first, rest)) if first == Written::OWN => {
+                    Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted))
+                }
+                Some((first, _)) if first == Written::PARENT => {
+                    let climbed = segments.iter().take_while(|segment| *segment == Written::PARENT).count();
+                    from.len().checked_sub(climbed).map(|kept| {
+                        let base = from.iter().take(kept);
+                        let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
+                        Written::of(names, Writing::Rooted)
+                    })
+                }
+                Some(_) => Some(Written::of(segments.to_vec(), Writing::Below)),
+                None => None,
+            },
+        }
     }
 
     pub(crate) fn item(&self, kind: Kind, krate: &str) -> Item {
@@ -337,6 +395,26 @@ impl Claim {
         let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let ty = Item::typed(item.ty(), krate);
         Some(Claim::new(ty, Relation::Implements, Item::of(Kind::Trait, krate, &[implemented]), opening))
+    }
+}
+
+impl Receiver {
+    pub(crate) fn mark(self) -> Mark {
+        match self {
+            Receiver::Consumed => Mark::Consumed,
+            Receiver::Observed => Mark::Observed,
+            Receiver::Transitioned => Mark::Transitioned,
+            Receiver::Detached => Mark::Detached,
+        }
+    }
+}
+
+impl Mutability {
+    pub(crate) fn mark(self) -> Mark {
+        match self {
+            Mutability::Mutable => Mark::Mutated,
+            Mutability::Shared => Mark::Borrowed,
+        }
     }
 }
 

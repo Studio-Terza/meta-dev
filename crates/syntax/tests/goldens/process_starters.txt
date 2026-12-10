@@ -31,5 +31,3 @@ src/lib.rs:4: built_only is exported but no other crate names it; export it when
 src/lib.rs:5: other_command is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: ports is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: selfed is exported but no other crate names it; export it when a user appears
-one edge between two nodes: a type has at most one method of each shape:
-tests/spawns.rs:12: Spawns has 6 edges of one shape: inherent constant at tests/spawns.rs:12, inherent foreign at tests/spawns.rs:10, inherent own at tests/spawns.rs:8, inherent package at tests/spawns.rs:9, inherent program at tests/spawns.rs:11, inherent variable at tests/spawns.rs:13; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -14,4 +14,4 @@ src/lib.rs:32: hand-written Display for Count; derive the output with serde thro
 src/lib.rs:46: hand-written Display for Gauge; derive the output with serde through a port, or pair this renderer with its parser and hold the pair to its law with test_failure::round_trips! in a test
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:15: Count has 2 edges of one shape: inherent made at src/lib.rs:15, inherent new at src/lib.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:27: Count has 3 edges of one shape: inherent fmt at src/lib.rs:27, fmt :: Debug fmt at src/lib.rs:39, fmt :: Display fmt at src/lib.rs:33; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:27: Count has 3 edges of one shape: inherent fmt at src/lib.rs:27, Debug fmt at src/lib.rs:39, Display fmt at src/lib.rs:33; keep one method per shape: merge them, or name what differs in a type or a trait

@@ -97,5 +97,3 @@ beta/src/lib.rs:6: Total is exported but no other crate names it; export it when
 tests go through public APIs:
 alpha/src/lib.rs:148: test code in src; move it to the package's tests directory and call the public API from there
 beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there
-one edge between two nodes: a type has at most one method of each shape:
-beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:31, inherent sweep at beta/src/lib.rs:19; keep one method per shape: merge them, or name what differs in a type or a trait

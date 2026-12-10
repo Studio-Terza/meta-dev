@@ -16,7 +16,6 @@ one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:24: Square has 2 edges of one shape: Shape area at src/lib.rs:24, Shape sides at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:44: Boxed has 3 edges of one shape: inherent side at src/lib.rs:44, Shape area at src/lib.rs:34, Shape sides at src/lib.rs:38; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:60: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:60, Shape area at src/lib.rs:50, Shape sides at src/lib.rs:54; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:96: Report has 2 edges of one shape: inherent hidden at src/lib.rs:96, inherent traited at src/lib.rs:72; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:102: Report has 2 edges of one shape: Shape area at src/lib.rs:102, Shape sides at src/lib.rs:106; keep one method per shape: merge them, or name what differs in a type or a trait
 an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait:
 src/lib.rs:72: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait

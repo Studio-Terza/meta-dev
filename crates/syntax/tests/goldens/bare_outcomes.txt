@@ -49,5 +49,4 @@ src/lib.rs:43: Check is exported but no other crate names it; export it when a u
 tests go through public APIs:
 src/lib.rs:48: test code in src; move it to the package's tests directory and call the public API from there
 one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:10: Switch has 2 edges of one shape: inherent is_off at src/lib.rs:10, inherent is_on at src/lib.rs:9; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait

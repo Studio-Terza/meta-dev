@@ -10,7 +10,6 @@ pub(crate) struct Tokens;
 #[derive(Debug)]
 pub(crate) enum Rebuilt {
     Leaf(TokenTree),
-    Kept(TokenStream),
     Nested(Delimiter, TokenStream),
     Spliced(TokenStream),
 }
@@ -106,11 +105,6 @@ impl<L: Fn(Vec<TokenTree>) -> Vec<Rebuilt>> Frontier for Building<L> {
         match top.pending.next() {
             Some(Rebuilt::Leaf(tree)) => {
                 top.done.joining(vec![tree]);
-                stack.joining(vec![top]);
-                Walked::Going(Building { stack, level })
-            }
-            Some(Rebuilt::Kept(stream)) => {
-                top.done.joining(stream.into_iter().collect());
                 stack.joining(vec![top]);
                 Walked::Going(Building { stack, level })
             }

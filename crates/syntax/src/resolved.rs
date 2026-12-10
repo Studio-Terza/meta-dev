@@ -60,7 +60,13 @@ struct Bindings {
 }
 
 #[derive(Debug, Default)]
-struct Declared(BTreeMap<Item, BTreeSet<Vec<String>>>);
+struct Paths(BTreeMap<Item, BTreeSet<Vec<String>>>);
+
+#[derive(Debug, Default)]
+struct Declared {
+    modules: Paths,
+    named: Paths,
+}
 
 #[derive(Debug)]
 struct Resolving {
@@ -150,18 +156,37 @@ impl Bindings {
 
 impl Declared {
     fn of(claimed: &Claimed) -> Declared {
-        let held = claimed.files().flat_map(|filed| {
-            filed.claims.stated(Relation::Declares).filter_map(|claim| {
-                let module = claim.object.kinded(Kind::Module)?;
-                module.spelled(Grain::Whole).first()?;
-                Some((module.crated(Grain::Rooted), module.spelled(Grain::Rooted)))
-            })
+        let stated = claimed.files().flat_map(|filed| filed.claims.stated(Relation::Declares));
+        let held: Vec<&Claim> = stated.collect();
+        let modules = held.iter().filter_map(|claim| {
+            let module = claim.object.kinded(Kind::Module)?;
+            module.spelled(Grain::Whole).first()?;
+            Some(module)
         });
-        let known = held.map(|(rooting, module)| BTreeMap::from([(rooting, BTreeSet::from([module]))]));
-        Declared(Measure::total(known))
+        let named = held.iter().flat_map(|claim| [&claim.subject, &claim.object]).filter_map(|item| {
+            let named = item.kinded(Kind::Type).or_else(|| item.kinded(Kind::Trait))?;
+            named.under().filter(|rooted| !rooted.spelled(Grain::Rooted).is_empty())
+        });
+        Declared { modules: Paths::of(modules), named: Paths::of(named) }
     }
 
     fn modules(&self, scope: &Scope, names: &[String], floor: usize) -> Option<Vec<String>> {
+        self.modules.reaching(scope, names, floor)
+    }
+
+    fn named(&self, scope: &Scope, names: &[String], floor: usize) -> Option<Vec<String>> {
+        self.named.reaching(scope, names, floor)
+    }
+}
+
+impl Paths {
+    fn of<'held>(held: impl Iterator<Item = &'held Item>) -> Paths {
+        let known = held
+            .map(|item| BTreeMap::from([(item.crated(Grain::Rooted), BTreeSet::from([item.spelled(Grain::Rooted)]))]));
+        Paths(Measure::total(known))
+    }
+
+    fn reaching(&self, scope: &Scope, names: &[String], floor: usize) -> Option<Vec<String>> {
         let known = self.0.get(&scope.rooted)?;
         let lengths = (floor..=names.len()).rev();
         let mut prefixes = lengths.filter_map(|length| names.get(..length));
@@ -205,8 +230,11 @@ impl Resolving {
             Writing::Below => {
                 let candidate: Vec<String> = scope.modules.iter().chain(&written.names).cloned().collect();
                 let floor = scope.modules.len() + 1;
-                let inside = self.declared.modules(scope, &candidate, floor);
-                inside.map_or_else(|| foreign(&written.names), |_module| Reached::Inside(candidate))
+                let inside = self
+                    .declared
+                    .modules(scope, &candidate, floor)
+                    .or_else(|| self.declared.named(scope, &candidate, floor));
+                inside.map_or_else(|| foreign(&written.names), |_known| Reached::Inside(candidate))
             }
         }
     }
