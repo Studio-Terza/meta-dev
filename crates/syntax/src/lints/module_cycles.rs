@@ -152,7 +152,7 @@ impl Naming {
     fn of(resolved: &Resolved, row: &Row, spot: Spot) -> Option<Naming> {
         let naming = resolved.item(row.subject).kinded(Kind::Module)?;
         let reached = naming.sibling(resolved.item(row.object))?;
-        let rooted = reached.spelled(Grain::Whole).first() == naming.spelled(Grain::Whole).first();
+        let rooted = naming.crated(Grain::Rooted) == reached.crated(Grain::Rooted);
         let from = naming.spelled(Grain::Rooted);
         rooted.then(|| Naming { from, named: reached.inside(), spot })
     }

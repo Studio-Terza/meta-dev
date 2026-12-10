@@ -41,12 +41,6 @@ struct Scoping {
     name: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Rooting {
-    krate: Item,
-    root: String,
-}
-
 #[derive(Clone, Debug)]
 struct Binding {
     scope: Scope,
@@ -66,7 +60,7 @@ struct Bindings {
 }
 
 #[derive(Debug, Default)]
-struct Declared(BTreeMap<Rooting, BTreeSet<Vec<String>>>);
+struct Declared(BTreeMap<Item, BTreeSet<Vec<String>>>);
 
 #[derive(Debug)]
 struct Resolving {
@@ -82,8 +76,7 @@ enum Reached {
 
 #[derive(Clone, Debug)]
 struct Scope {
-    krate: Item,
-    root: Option<String>,
+    rooted: Item,
     modules: Vec<String>,
     file: String,
 }
@@ -106,11 +99,11 @@ pub(crate) struct Resolved {
 
 impl Crated {
     fn bound(&self, scope: &Scope, written: &Written) -> Option<Binding> {
-        let root = scope.root.clone()?;
+        let root = scope.rooted.spelled(Grain::Whole).first().cloned()?;
         let keyed: Vec<String> = [root].into_iter().chain(written.names.iter().cloned()).collect();
         let lengths = (1..=keyed.len()).rev();
         lengths.filter_map(|length| keyed.get(..length).zip(keyed.get(length..))).find_map(|(prefix, tail)| {
-            let keying = Keying { krate: scope.krate.clone(), names: prefix.to_vec() };
+            let keying = Keying { krate: scope.rooted.crated(Grain::Whole), names: prefix.to_vec() };
             self.0.get(&keying).map(|binding| binding.longer(tail))
         })
     }
@@ -160,9 +153,8 @@ impl Declared {
         let held = claimed.files().flat_map(|filed| {
             filed.claims.stated(Relation::Declares).filter_map(|claim| {
                 let module = claim.object.kinded(Kind::Module)?;
-                let root = module.spelled(Grain::Whole).first()?.clone();
-                let rooting = Rooting { krate: module.crated(Grain::Whole), root };
-                Some((rooting, module.spelled(Grain::Rooted)))
+                module.spelled(Grain::Whole).first()?;
+                Some((module.crated(Grain::Rooted), module.spelled(Grain::Rooted)))
             })
         });
         let known = held.map(|(rooting, module)| BTreeMap::from([(rooting, BTreeSet::from([module]))]));
@@ -170,8 +162,7 @@ impl Declared {
     }
 
     fn modules(&self, scope: &Scope, names: &[String], floor: usize) -> Option<Vec<String>> {
-        let rooting = Rooting { krate: scope.krate.clone(), root: scope.root.clone()? };
-        let known = self.0.get(&rooting)?;
+        let known = self.0.get(&scope.rooted)?;
         let lengths = (floor..=names.len()).rev();
         let mut prefixes = lengths.filter_map(|length| names.get(..length));
         prefixes.find(|prefix| known.contains(*prefix)).map(<[String]>::to_vec)
@@ -223,7 +214,7 @@ impl Resolving {
     fn item(&self, scope: &Scope, object: &Item, reached: &Reached) -> Option<Item> {
         match reached {
             Reached::Inside(names) => {
-                let root = scope.root.clone()?;
+                let root = scope.rooted.spelled(Grain::Whole).first().cloned()?;
                 let modules = self.declared.modules(scope, names, 0).unwrap_or_default();
                 let within = names.get(modules.len()..)?;
                 Some(object.reaching(&root, &modules, within))
@@ -260,10 +251,10 @@ impl Scope {
         let stated = filed.claims.stated(Relation::Declares);
         let held = stated.filter_map(|claim| claim.object.kinded(Kind::Module));
         let module = held.min_by_key(|module| module.spelled(Grain::Rooted).len());
-        let root = module.and_then(|owned| owned.spelled(Grain::Whole).first().cloned());
         let modules = module.map_or_default(|owned| owned.spelled(Grain::Rooted));
-        let krate = Item::of(Kind::Crate, filed.krate(), &[]);
-        Scope { krate, root, modules, file: filed.file.inner().clone() }
+        let crate_item = Item::of(Kind::Crate, filed.krate(), &[]);
+        let rooted = module.map_or(crate_item, |owned| owned.crated(Grain::Rooted));
+        Scope { rooted, modules, file: filed.file.inner().clone() }
     }
 
     fn of(&self, claim: &Claim) -> Scope {
@@ -287,8 +278,10 @@ impl Scope {
             | Relation::Situates => None,
         };
         let modules = binding.or(naming).unwrap_or_else(|| self.modules.clone());
-        let root = subject.spelled(Grain::Whole).first().cloned().or_else(|| self.root.clone());
-        Scope { krate: subject.crated(Grain::Whole), root, modules, file: self.file.clone() }
+        let stated = subject.crated(Grain::Rooted);
+        let under = Some(stated).filter(|held| *held != subject.crated(Grain::Whole));
+        let rooted = under.unwrap_or_else(|| self.rooted.clone());
+        Scope { rooted, modules, file: self.file.clone() }
     }
 }
 
