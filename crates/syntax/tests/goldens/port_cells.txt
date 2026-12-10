@@ -10,15 +10,17 @@ app/src/lib.rs:10: primitive leaf in field; wrap it in a newtype
 app/src/lib.rs:15: primitive leaf in field; wrap it in a newtype
 app/src/lib.rs:20: primitive leaf in field; wrap it in a newtype
 app/src/ports.rs:3: primitive leaf in field; wrap it in a newtype
-clock-ports/src/lib.rs:3: primitive leaf in field; wrap it in a newtype
+sheets/src/lib.rs:2: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 app/src/lib.rs:6: Tape is exported but no other crate names it; export it when a user appears
 app/src/lib.rs:19: Cursor is exported but no other crate names it; export it when a user appears
 clock-ports/src/lib.rs:3: Frozen is exported but no other crate names it; export it when a user appears
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+clock-ports/Cargo.toml:5: protocols std::cell is held by app, clock-ports; keep each foreign interface in one port crate, and have the others use that port
 a cell's hidden mutation lives only in a port crate; elsewhere the state value is the cursor:
 app/src/lib.rs:3: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
 app/src/lib.rs:3: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
 app/src/lib.rs:9: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
 app/src/ports.rs:1: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
 app/src/ports.rs:3: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
-clock-ports/src/lib.rs:1: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step
+clock-ports/tests/held.rs:1: a cell from std::cell outside a port crate; hold the value in the state that changes it, and move it with each step

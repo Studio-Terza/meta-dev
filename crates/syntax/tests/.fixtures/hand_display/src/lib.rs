@@ -26,3 +26,13 @@ impl FromStr for Token {
         Ok(Token(Words(text.to_owned())))
     }
 }
+
+pub trait Display {
+    fn shown(&self) -> Words;
+}
+
+impl Display for [Words; 2] {
+    fn shown(&self) -> Words {
+        Words(String::new())
+    }
+}

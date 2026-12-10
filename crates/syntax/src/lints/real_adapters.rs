@@ -71,10 +71,9 @@ impl Admitted {
         last.into_iter().filter_map(|(file, admits)| Some((file, admits?))).collect()
     }
 
-    fn reading(self, own: &Named, krate: &Named) -> Allowed {
+    fn reading(self) -> Allowed {
         match self {
             Admitted::Everything => Allowed::Admitted,
-            Admitted::Own if own == krate => Allowed::Admitted,
             Admitted::Own | Admitted::Nothing => Allowed::Shunned,
         }
     }
@@ -97,7 +96,6 @@ struct Sighting {
 #[derive(Debug)]
 struct Reaching {
     admits: Admitted,
-    own: Named,
     krate: Named,
 }
 
@@ -262,7 +260,7 @@ impl RealAdapters<'_> {
             let krate = resolved.item(row.object).crated(Grain::Whole);
             let here = built.get(&row.file).unwrap_or(&unbuilt);
             match Contract::of(admits.contract(&own, here, &krate), &holders) {
-                Contract::Open => Some(Reaching { admits, own, krate }),
+                Contract::Open => Some(Reaching { admits, krate }),
                 Contract::Held => None,
             }
         };
@@ -270,7 +268,7 @@ impl RealAdapters<'_> {
         let placed = naming.filter(|row| resolved.item(row.subject).plain().placed().is_some());
         let elsewhere = placed.filter(|row| resolved.item(row.subject).sibling(resolved.item(row.object)).is_none());
         let sighted = elsewhere.filter_map(|row| {
-            let reaching = open(row).filter(|at| at.admits.reading(&at.own, &at.krate) == Allowed::Shunned);
+            let reaching = open(row).filter(|at| at.admits.reading() == Allowed::Shunned);
             let adapter = reaching.filter(|_shunned| real.contains(&resolved.item(row.object).exported()));
             adapter.map(|at| {
                 let reached = resolved.item(row.object).exported();

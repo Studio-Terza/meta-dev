@@ -35,11 +35,6 @@ impl<Item> Default for Gathered<Item> {
 }
 
 impl<Item> Gathered<Item> {
-    #[must_use]
-    pub fn first(&self) -> Option<&Item> {
-        self.0.iter().flatten().next()
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = &Item> {
         self.0.iter().flatten()
     }
@@ -64,10 +59,6 @@ impl<Item> Measure for Gathered<Item> {
             (None, Some(_held)) => other,
             (Some(_held), Some(_more)) => Gathered(Gathered::settled(self.0.into_iter().chain(other.0).collect())),
         }
-    }
-
-    fn joining(&mut self, other: Gathered<Item>) {
-        *self = mem::take(self).joined(other);
     }
 
     fn total(all: impl IntoIterator<Item = Gathered<Item>>) -> Gathered<Item> {

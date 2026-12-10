@@ -5,7 +5,7 @@ use std::slice;
 use std::sync::Arc;
 
 use newtype::Wrapping;
-use pipeline::{Gathered, Measure};
+use pipeline::Gathered;
 
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
@@ -35,7 +35,7 @@ pub(crate) enum OutcomeFact {
 pub(crate) struct BareOutcomes<'file> {
     source: &'file Source,
     facts: Gathered<OutcomeFact>,
-    impls: Vec<Signed>,
+    signed: Option<Signed>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,16 +135,12 @@ impl Hooks for BareOutcomes<'_> {
             .and_then(|_| item.ty().last())
             .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
         self.facts.gathering(Vec::from_iter(failure));
-        self.impls.joining(vec![implemented.map_or(Signed::Ours, |_| Signed::Theirs)]);
+        self.signed = Some(implemented.map_or(Signed::Ours, |_| Signed::Theirs));
         Descent::Into
     }
 
-    fn left_implementation(&mut self, _: Impl<'_>) {
-        self.impls.pop();
-    }
-
     fn function(&mut self, function: Function<'_>) -> Descent {
-        let enclosing = self.impls.last().copied().filter(|_| function.held() == Held::Member);
+        let enclosing = self.signed.filter(|_| function.held() == Held::Member);
         let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
         self.facts.gathering(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
         Descent::Into
@@ -179,7 +175,7 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
     const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
     fn new(source: &'file Source) -> BareOutcomes<'file> {
-        BareOutcomes { source, facts: Gathered::default(), impls: Vec::new() }
+        BareOutcomes { source, facts: Gathered::default(), signed: None }
     }
 }
 

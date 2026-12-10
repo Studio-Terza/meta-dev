@@ -6,12 +6,24 @@ src/lib.rs:3: primitive leaf in field; wrap it in a newtype
 src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:44: primitive leaf in field; wrap it in a newtype
+src/lib.rs:59: primitive leaf in field; wrap it in a newtype
+src/lib.rs:68: primitive leaf in field; wrap it in a newtype
+src/lib.rs:77: primitive leaf in field; wrap it in a newtype
+src/lib.rs:80: primitive leaf in signature; wrap it in a newtype
+src/lib.rs:88: primitive leaf in field; wrap it in a newtype
 a crate exports exactly what another crate uses:
 src/lib.rs:3: Count is exported but no other crate names it; export it when a user appears
 src/lib.rs:44: Gauge is exported but no other crate names it; export it when a user appears
+src/lib.rs:58: grouped is exported but no other crate names it; export it when a user appears
+src/lib.rs:59: Tally is exported but no other crate names it; export it when a user appears
+src/lib.rs:68: Tally is exported but no other crate names it; export it when a user appears
+src/lib.rs:76: inner is exported but no other crate names it; export it when a user appears
+src/lib.rs:77: Held is exported but no other crate names it; export it when a user appears
+src/lib.rs:88: Keeper is exported but no other crate names it; export it when a user appears
 no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back:
 src/lib.rs:32: hand-written Display for Count; derive the output with serde through a port, or pair this renderer with its parser and hold the pair to its law with test_failure::round_trips! in a test
 src/lib.rs:46: hand-written Display for Gauge; derive the output with serde through a port, or pair this renderer with its parser and hold the pair to its law with test_failure::round_trips! in a test
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:15: Count has 2 edges of one shape: inherent made at src/lib.rs:15, inherent new at src/lib.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:27: Count has 3 edges of one shape: inherent fmt at src/lib.rs:27, Debug fmt at src/lib.rs:39, Display fmt at src/lib.rs:33; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:91: Keeper has 2 edges of one shape: inherent held at src/lib.rs:91, inherent kept at src/lib.rs:95; keep one method per shape: merge them, or name what differs in a type or a trait

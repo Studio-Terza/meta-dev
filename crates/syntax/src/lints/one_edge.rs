@@ -30,7 +30,7 @@ struct Within {
 pub(crate) struct OneEdge<'file> {
     source: &'file Source,
     open: Vec<Vec<String>>,
-    impls: Vec<Within>,
+    within: Option<Within>,
     claims: Gathered<Claim>,
 }
 
@@ -148,16 +148,12 @@ impl Hooks for OneEdge<'_> {
         let owner = self.owning(item.ty());
         let worn = owner.as_ref().zip(item.implemented());
         let colour = worn.map_or_default(|(held, written)| self.written(Kind::Trait, held, &written.leaves()));
-        self.impls.joining(vec![Within { owner, colour }]);
+        self.within = Some(Within { owner, colour });
         Descent::Into
     }
 
-    fn left_implementation(&mut self, _: Impl<'_>) {
-        self.impls.pop();
-    }
-
     fn function(&mut self, method: Function<'_>) -> Descent {
-        let member = self.impls.last().filter(|_| method.held() == Held::Member);
+        let member = self.within.as_ref().filter(|_| method.held() == Held::Member);
         let within = member.filter(|open| open.owner.is_some());
         let shown = within.filter(|open| !open.colour.is_empty() || method.visibility().reach() == Reach::Exported);
         let stated = shown.map_or_default(|open| self.stating(open, method.signature()));
@@ -175,7 +171,7 @@ impl<'file> Lint<'file> for OneEdge<'file> {
 
     fn new(source: &'file Source) -> OneEdge<'file> {
         let open = vec![source.module().names().to_vec()];
-        OneEdge { source, open, impls: Vec::new(), claims: Gathered::default() }
+        OneEdge { source, open, within: None, claims: Gathered::default() }
     }
 }
 

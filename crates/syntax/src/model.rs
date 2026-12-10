@@ -738,12 +738,6 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Name<'_> {
     }
 }
 
-impl PartialEq for Name<'_> {
-    fn eq(&self, other: &Name<'_>) -> bool {
-        self.0 == other.0
-    }
-}
-
 impl Word {
     pub(crate) fn line(&self) -> usize {
         self.0.span().start().line
