@@ -4575,3 +4575,21 @@ judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on t
 Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
+## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged
+$ reconcile < 
+{"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"barred"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
++60 gh pr view 1 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 1 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
+unlock work/.meta/reconcile.lock
+
