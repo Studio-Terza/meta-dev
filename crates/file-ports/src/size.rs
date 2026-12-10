@@ -15,8 +15,8 @@ impl Size {
     }
 
     #[must_use]
-    pub fn into_inner(self) -> u64 {
-        self.0
+    pub fn inner(&self) -> &u64 {
+        &self.0
     }
 }
 

@@ -223,7 +223,7 @@ impl Observed {
 
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
         let gating = || self.gating(pull, workflow);
-        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.into_inner().get()) {
+        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.inner().get()) {
             (Status::Active, _) => Gate::Waiting,
             (Status::Passed, 1) => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),

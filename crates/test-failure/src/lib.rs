@@ -359,7 +359,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     #[must_use]
     pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(Bound::into_inner);
+        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
         Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
     }
 
@@ -378,7 +378,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
 impl Drawn<Text> {
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.into_inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
     }
 }
 
@@ -402,7 +402,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: runs.into_inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
         })
     }
 }

@@ -476,7 +476,7 @@ impl<'ground> Identified<'ground> {
                 let place = ground.homed(Homed::Agent);
                 let agents = place.parent().map(|directory| Make(directory.file()));
                 let agent = Write(place.file(), listed);
-                let launch = Launch { agent: place.into_inner(), directory: workspace };
+                let launch = Launch { agent: place.inner().clone(), directory: workspace };
                 Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
             }
             Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
@@ -659,7 +659,7 @@ impl<'ground> Measuring<'ground> {
         match (opened, origin) {
             (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
                 Measured::Draining(Draining {
-                    listed: PullList { repository, directory: checkout.into_inner() },
+                    listed: PullList { repository, directory: checkout.inner().clone() },
                     stop,
                     held,
                     queue,

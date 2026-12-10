@@ -5,8 +5,6 @@ use kind::Validity;
 pub trait Wrapping: Sized {
     type Inner;
 
-    fn into_inner(self) -> Self::Inner;
-
     fn inner(&self) -> &Self::Inner;
 }
 

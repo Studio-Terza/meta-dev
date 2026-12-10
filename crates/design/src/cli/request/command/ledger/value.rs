@@ -93,7 +93,7 @@ impl Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
-            let number = u32::try_from(row.detail().into_inner()).ignoring(Ignored::Unclassed);
+            let number = u32::try_from(*row.detail().inner()).ignoring(Ignored::Unclassed);
             let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
             let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
             BTreeMap::from([(row.pull(), detail.into_iter().collect())])

@@ -693,7 +693,7 @@ impl Reconciling {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
                 let Origin { checkout, repository } = seen.origin.clone();
-                let directory = checkout.into_inner();
+                let directory = checkout.inner().clone();
                 let behind = open
                     .iter()
                     .map(|pull| Compare::Behind {

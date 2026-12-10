@@ -77,13 +77,13 @@ where
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
-            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
+            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
                 let read = tail(0).and_then(|stamped| {
                     let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
                     match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
-                        Due::Pending => tail(length.into_inner()),
+                        Due::Pending => tail(*length.inner()),
                         Due::Passed => Ok(stamped),
                     }
                 });

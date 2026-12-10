@@ -193,8 +193,8 @@ impl Coding {
         Coding::read(Coding::written(&Wrapper::new(label.inner().clone())))
     }
 
-    fn built(label: Label) -> Result<Label, Empty> {
-        Word::try_new(label.into_inner()).map(|word| Label::new(word.into_inner()))
+    fn built(label: &Label) -> Result<Label, Empty> {
+        Word::try_new(label.inner().clone()).map(|word| Label::new(word.inner().clone()))
     }
 }
 
@@ -218,17 +218,13 @@ fn newtypes_keep_write_count_and_generate_what_they_hold() -> Result<ExitCode, F
         let read = built.as_ref().and_then(|made| Coding::read::<Word>(Coding::written(made)));
         Passed::all([
             Passed::equal(
-                &(
-                    Rounds::new(number).into_inner(),
-                    Label::new(text.clone()).into_inner(),
-                    Wrapper::new(byte).into_inner(),
-                ),
+                &(*Rounds::new(number).inner(), Label::new(text.clone()).inner().clone(), *Wrapper::new(byte).inner()),
                 &(number, text.clone(), byte),
             ),
             Passed::equal(&Coding::read::<Rounds>(Coding::written(&rounds)), &Some(rounds)),
             Passed::equal(&Coding::read::<Wrapper<u16>>(Coding::written(&wrapper)), &Some(wrapper)),
             Passed::equal(&Coding::read::<Word>(Coding::written(&word)), &Some(word.clone())),
-            Passed::equal(&Word::checked(&word.into_inner()).is_ok(), &true),
+            Passed::equal(&Word::checked(word.inner()).is_ok(), &true),
             Passed::equal(&[Coding::word(&Label::new(text)), read], &[built.clone(), built]),
             Passed::equal(&Coding::written(&Rounds::new(number)), &Some(Encoded::new(number.to_string()))),
         ])
@@ -238,10 +234,10 @@ fn newtypes_keep_write_count_and_generate_what_they_hold() -> Result<ExitCode, F
     let shaped = Passed::always(&generated, |(small, digest, even, many)| {
         Passed::equal(
             &(
-                Small::checked(&small.into_inner()).is_ok(),
-                Digest::checked(&digest.into_inner()).is_ok(),
-                even.into_inner().is_multiple_of(2),
-                Many::new(many.clone().into_inner()),
+                Small::checked(small.inner()).is_ok(),
+                Digest::checked(digest.inner()).is_ok(),
+                even.inner().is_multiple_of(2),
+                Many::new(many.inner().clone()),
             ),
             &(true, true, true, many),
         )
@@ -271,8 +267,8 @@ fn displays_constructors_and_generators_hold_their_shape() -> Result<ExitCode, F
 
 #[test]
 fn a_check_decides_what_is_built() {
-    assert_eq!(Coding::built(Label::new(String::from("a"))), Ok(Label::new(String::from("a"))));
-    assert_eq!(Coding::built(Label::new(String::new())), Err(Empty));
+    assert_eq!(Coding::built(&Label::new(String::from("a"))), Ok(Label::new(String::from("a"))));
+    assert_eq!(Coding::built(&Label::new(String::new())), Err(Empty));
 }
 
 #[test]
@@ -286,7 +282,7 @@ fn derived_checked_generators_stay_under_the_rejection_bound() -> Result<ExitCod
 
 #[test]
 fn derived_constructors_build_constants() {
-    assert_eq!((Pairs::THREE.into_inner(), Pairs::NONE.into_inner()), (3, 0));
+    assert_eq!((*Pairs::THREE.inner(), *Pairs::NONE.inner()), (3, 0));
 }
 
 #[test]

@@ -147,11 +147,6 @@ impl Expansion for Input<Constructors> {
                 pub fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {
                     <Self as ::newtype::Guarded>::try_new(inner)
                 }
-
-                #[must_use]
-                pub fn into_inner(self) -> #inner {
-                    self.#member
-                }
             }
 
             impl #implemented ::newtype::Guarded for #name #arguments #bounds {
@@ -172,10 +167,6 @@ impl Expansion for Input<Constructors> {
 
             impl #implemented ::newtype::Wrapping for #name #arguments #bounds {
                 type Inner = #inner;
-
-                fn into_inner(self) -> Self::Inner {
-                    self.#member
-                }
 
                 fn inner(&self) -> &Self::Inner {
                     &self.#member

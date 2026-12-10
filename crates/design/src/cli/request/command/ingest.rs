@@ -336,7 +336,7 @@ impl Resumed {
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom(self.file.clone(), Size::new(self.cursor.into_inner().position()))
+        ReadFrom(self.file.clone(), Size::new(self.cursor.inner().position()))
     }
 }
 
@@ -373,7 +373,7 @@ impl Tally {
                 .iter()
                 .map(|(kind, count)| counted(Named(kind.to_string()), count))
                 .collect(),
-            written: Count::new(self.written.into_inner()),
+            written: Count::new(*self.written.inner()),
         };
         Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
     }
