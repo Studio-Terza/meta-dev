@@ -30,6 +30,7 @@ struct Spent(u128);
 struct Timed {
     stage: Named,
     micros: Spent,
+    said: Named,
 }
 
 const RUNS: [&[&str]; 4] =
@@ -122,10 +123,17 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
     let shown = String::from_utf8(ran.stdout)?;
     let timed = Json::every(&shown).collect::<Result<Vec<Timed>, JsonFailure>>()?;
     let spent: BTreeSet<String> =
-        timed.into_iter().filter(|stage| *stage.micros.inner() > 0).map(|stage| stage.stage.inner().clone()).collect();
-    let walked = ["parse", "visit", "claim", "state", "resolve", "judge"];
+        timed.iter().filter(|stage| *stage.micros.inner() > 0).map(|stage| stage.stage.inner().clone()).collect();
+    let walked = [
+        "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
+        "reduce",
+    ];
     let told: Vec<bool> = walked.iter().map(|stage| spent.contains(*stage)).collect();
-    Passed::equal(&told, &vec![true; walked.len()])
+    let parsed = timed.iter().find(|stage| stage.stage.inner() == "parse").map(|stage| stage.said.inner().clone());
+    Passed::all([
+        Passed::equal(&told, &vec![true; walked.len()]),
+        Passed::equal(&parsed, &Some("parse each file once".to_owned())),
+    ])
 }
 
 #[test]
