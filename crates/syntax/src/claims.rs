@@ -255,6 +255,10 @@ impl Item {
         Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
+    pub(crate) fn placed(&self) -> Option<&Item> {
+        self.kinded(Kind::File).or_else(|| self.kinded(Kind::Module))
+    }
+
     pub(crate) fn plain(&self) -> Item {
         let steps = self.path.iter().take_while(|step| step.mark().is_none());
         Item { krate: self.krate.clone(), path: steps.cloned().collect() }

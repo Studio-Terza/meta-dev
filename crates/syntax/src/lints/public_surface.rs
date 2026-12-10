@@ -12,8 +12,7 @@ use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{
-    Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Use,
-    Visibility,
+    Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Visibility,
 };
 use crate::resolved::Resolved;
 use crate::source::{Place, Source};
@@ -22,14 +21,8 @@ use crate::workspace::Package;
 #[derive(Debug)]
 pub(crate) enum SurfaceFact {
     Export { crate_name: String, name: String, line: usize },
-    Sighting { crate_name: String, reached: Reached, line: usize },
+    Sighting { crate_name: String, reached: String, line: usize },
     Interface { crate_name: String, holder: String, held: String },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Reached {
-    Named(String),
-    Glob,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -101,7 +94,7 @@ impl Reader {
 impl PublicSurface<'_> {
     const DERIVE: &'static str = "proc_macro_derive";
 
-    fn sighting(&self, first: Option<String>, reached: Reached, line: usize) -> Option<SurfaceFact> {
+    fn sighting(&self, first: Option<String>, reached: String, line: usize) -> Option<SurfaceFact> {
         let foreign = first.filter(|named| Some(named) != self.own_crate.as_ref());
         foreign.map(|crate_name| SurfaceFact::Sighting { crate_name, reached, line })
     }
@@ -168,24 +161,6 @@ impl Hooks for PublicSurface<'_> {
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
 
-    fn import(&mut self, item: Use<'_>) -> Descent {
-        let sightings: Vec<SurfaceFact> = item
-            .leaves()
-            .iter()
-            .flat_map(|leaf| {
-                let first = leaf.path().first().copied().map(Name::text);
-                let end = leaf.end().original;
-                let reached = end.map_or(Reached::Glob, |name| Reached::Named(name.text()));
-                let ending = end.map_or(item.line(), Name::line);
-                let modules = leaf.path().iter().skip(1).map(|module| (Reached::Named(module.text()), module.line()));
-                let every = modules.chain([(reached, ending)]);
-                every.filter_map(|(named, line)| self.sighting(first.clone(), named, line)).collect::<Vec<_>>()
-            })
-            .collect();
-        self.facts.gathering(sightings);
-        Descent::Over
-    }
-
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
         let first = path.names().next().map(Name::text);
         let interface: Vec<SurfaceFact> =
@@ -201,7 +176,7 @@ impl Hooks for PublicSurface<'_> {
         let sightings: Vec<SurfaceFact> = path
             .names()
             .skip(1)
-            .filter_map(|named| self.sighting(first.clone(), Reached::Named(named.text()), named.line()))
+            .filter_map(|named| self.sighting(first.clone(), named.text(), named.line()))
             .chain(interface)
             .collect();
         self.facts.gathering(sightings);
@@ -277,9 +252,8 @@ impl Hooks for PublicSurface<'_> {
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let named = invocation.absolutes().into_iter();
         let line = invocation.line();
-        let sightings: Vec<SurfaceFact> = named
-            .filter_map(|absolute| self.sighting(Some(absolute.root), Reached::Named(absolute.leaf), line))
-            .collect();
+        let sightings: Vec<SurfaceFact> =
+            named.filter_map(|absolute| self.sighting(Some(absolute.root), absolute.leaf, line)).collect();
         self.facts.gathering(sightings);
         Expanded::Surface
     }
@@ -317,7 +291,8 @@ impl<'file> Graph<'file> for PublicSurface<'file> {
             }
             SurfaceFact::Sighting { crate_name, reached, line } => {
                 let naming = Relation::Names(Anchor::Known);
-                Claim::new(file.clone(), naming, Reached::item(reached, crate_name), *line)
+                let seen = Named::of(Kind::Term, crate_name, slice::from_ref(reached));
+                Claim::new(file.clone(), naming, seen, *line)
             }
             SurfaceFact::Interface { crate_name, holder, held } => {
                 let holding = Named::of(Kind::Type, crate_name, slice::from_ref(holder));
@@ -330,15 +305,6 @@ impl<'file> Graph<'file> for PublicSurface<'file> {
 
     fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         Surface::of(resolved).found()
-    }
-}
-
-impl Reached {
-    fn item(&self, krate: &str) -> Named {
-        match self {
-            Reached::Named(name) => Named::of(Kind::Term, krate, slice::from_ref(name)),
-            Reached::Glob => Named::of(Kind::Crate, krate, &[]),
-        }
     }
 }
 
@@ -387,7 +353,7 @@ impl<'held> Surface<'held> {
                 None => Vantage::Foreign,
             };
             let elsewhere = Some(krate).filter(|named| Some(named) != filing.compiled.as_ref());
-            let sighted = holder.kinded(Kind::File).and(elsewhere);
+            let sighted = holder.plain().placed().and(elsewhere);
             let reader = Reader::of(filing.read);
             sighted.map(|outside| Sighted { krate: outside, reached, reader: reader.read(vantage) })
         });
@@ -420,10 +386,10 @@ impl<'held> Surface<'held> {
             .filter(|sighted| classes.get(&sighted.krate).and_then(|class| sighted.reader.counts(*class)).is_some())
             .collect();
         let named: Edges<&str, &str> = Edges::total(
-            counted
-                .iter()
-                .filter(|sighted| sighted.reached.kinded(Kind::Crate).is_none())
-                .map(|sighted| Edges::edge(sighted.krate.shown(), sighted.reached.shown())),
+            counted.iter().filter(|sighted| sighted.reached.kinded(Kind::Crate).is_none()).flat_map(|sighted| {
+                let steps = sighted.reached.steps().iter();
+                steps.map(|step| Edges::edge(sighted.krate.shown(), step.shown())).collect::<Vec<Edges<_, _>>>()
+            }),
         );
         let globbed: BTreeSet<&Named> = counted
             .iter()
