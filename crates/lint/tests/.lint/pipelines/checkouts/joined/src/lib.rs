@@ -9,3 +9,21 @@ impl Loader {
         Ledger
     }
 }
+
+pub struct Tally;
+
+pub struct First;
+
+pub struct Second;
+
+impl First {
+    pub fn counted(&self, said: &std::ffi::OsString) -> Tally {
+        Tally
+    }
+}
+
+impl Second {
+    pub fn counted(&self, said: &std::ffi::OsString) -> Tally {
+        Tally
+    }
+}

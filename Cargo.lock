@@ -712,6 +712,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "newtype",
+ "serde",
  "sqlite-ports",
  "store-ports",
  "syntax",

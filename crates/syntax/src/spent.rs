@@ -3,48 +3,86 @@ use std::io::{self, Write};
 use std::mem;
 use std::time::Duration;
 
+use json_ports::Json;
+use newtype::{Newtype, Ours, Serialize};
 use pipeline::Measure;
 use timer_ports::Wall;
+use variant_ports::Meaning;
 
 use crate::told::Told;
 
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Stage {
-    #[strum(serialize = "run: wall time of the whole run")]
+#[derive(
+    strum::IntoStaticStr,
+    strum::EnumMessage,
+    Ours,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[strum(serialize_all = "kebab-case")]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Stage {
+    #[strum(message = "the wall time of the whole run")]
     Run,
-    #[strum(serialize = "find: read the tree once and list its packages and crate roots")]
+    #[strum(message = "read the tree once and list its packages and crate roots")]
     Find,
-    #[strum(serialize = "parse: parse each file once")]
+    #[strum(message = "parse each file once")]
     Parse,
-    #[strum(serialize = "visit: walk each file's tree once through every lint and the test budget")]
+    #[strum(message = "walk each file's tree once through every lint and the test budget")]
     Visit,
-    #[strum(serialize = "claim: state each file's claims and facts from what the walk saw")]
+    #[strum(message = "state each file's claims and facts from what the walk saw")]
     Claim,
-    #[strum(serialize = "state: build the items and claims each graph lint states about a file")]
+    #[strum(message = "build the items and claims each graph lint states about a file")]
     State,
-    #[strum(serialize = "gather: join what every file claimed into one reading")]
+    #[strum(message = "join what every file claimed into one reading")]
     Gather,
-    #[strum(serialize = "read: the imports, exports and declarations every name resolves against")]
+    #[strum(message = "the imports, exports and declarations every name resolves against")]
     Read,
-    #[strum(serialize = "resolve: resolve each claim's written path to the item it reaches")]
+    #[strum(message = "resolve each claim's written path to the item it reaches")]
     Resolve,
-    #[strum(serialize = "intern: give every item one identity and index the graph by relation")]
+    #[strum(message = "give every item one identity and index the graph by relation")]
     Intern,
-    #[strum(serialize = "afford: read every type's affordances off the graph, once for every judge")]
+    #[strum(message = "read every type's affordances off the graph, once for every judge")]
     Afford,
-    #[strum(serialize = "judge: read the claims every graph lint states")]
+    #[strum(message = "read the claims every graph lint states")]
     Judge,
-    #[strum(serialize = "reduce: join the graph lints' facts")]
+    #[strum(message = "join the graph lints' facts")]
     Reduce,
+}
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Micros(u128);
+
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Said(String);
+
+#[derive(Debug, serde::Serialize, Ours)]
+pub(crate) struct Timing {
+    stage: Stage,
+    micros: Micros,
+    said: Said,
 }
 
 pipeline::measured! {
     #[derive(Debug)]
-    pub struct Spent(BTreeMap<Stage, Duration>);
+    pub(crate) struct Spent(BTreeMap<Stage, Duration>);
+}
+
+impl Timing {
+    fn of(stage: Stage, spent: Duration) -> Timing {
+        let said = Said::new(stage.meaning().to_owned());
+        Timing { stage, micros: Micros::new(spent.as_micros()), said }
+    }
 }
 
 impl Spent {
-    pub fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
+    pub(crate) fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
         let start = Wall::now();
         let made = work();
         let spent = Spent(BTreeMap::from([(stage, Duration::from(Wall::now().since(start)))]));
@@ -53,12 +91,13 @@ impl Spent {
     }
 
     pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
-        writeln!(out, "lint timings in microseconds, each stage summed over files and threads:")?;
-        let lines = self
-            .0
-            .iter()
-            .map(|(stage, spent)| writeln!(out, "{:>10}  {stage}", spent.as_micros()).map(|()| Told::line()))
+        let timings = self.0.iter().map(|(stage, spent)| Timing::of(*stage, *spent));
+        let lines = timings
+            .map(|timing| {
+                let shown = Json::Compact.written(&timing).map_err(io::Error::other)?;
+                writeln!(out, "{shown}").map(|()| Told::line())
+            })
             .collect::<io::Result<Vec<Told>>>()?;
-        Ok(Told::total(lines.into_iter().chain([Told::line()])))
+        Ok(Told::total(lines))
     }
 }
