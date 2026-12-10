@@ -264,7 +264,7 @@ impl<'file> Graph<'file> for RealAdapters<'file> {
             AdapterFact::Port { crate_name, name } => RealAdapters::marks(crate_name, name, Marking::Port),
             AdapterFact::Named { crate_name, name, line } => {
                 let reached = Named::of(Kind::Term, crate_name, slice::from_ref(name));
-                Claim::new(file.clone(), Relation::Names(Anchor::Rooted), reached, *line)
+                Claim::new(file.clone(), Relation::Names(Anchor::Known), reached, *line)
             }
             AdapterFact::Doubled { crate_name, name, line } => {
                 let filled = Named::of(Kind::Term, crate_name, slice::from_ref(name));
@@ -285,7 +285,7 @@ impl RealAdapters<'_> {
         Claim::new(marked, Relation::Holds, Named::marked(crate_name, mark), 0)
     }
 
-    fn held<'held>(resolved: &Resolved<'held>, mark: Marking) -> BTreeSet<&'held Named> {
+    fn held(resolved: &Resolved, mark: Marking) -> BTreeSet<&Named> {
         let held = resolved.stated(Relation::Holds);
         let marked = held
             .filter(|row| resolved.item(row.object).holds(mark).is_some())

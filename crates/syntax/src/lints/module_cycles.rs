@@ -6,11 +6,11 @@ use file_ports::Location;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
-use crate::model::{Macro, Module, Name, Restricted, Rooting, Use};
+use crate::model::{Macro, Module, Name, Restricted, Rooting, Taken, Use};
 use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -19,8 +19,15 @@ use crate::workspace::Package;
 struct Naming {
     from: Vec<String>,
     named: Vec<String>,
-    anchor: Anchor,
+    floor: usize,
     spot: Spot,
+}
+
+#[derive(Clone, Debug)]
+enum Binding {
+    Named(String),
+    Whole,
+    Nothing,
 }
 
 #[derive(Clone, Debug)]
@@ -35,17 +42,10 @@ struct Edge {
     to: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Binding {
-    module: Vec<String>,
-    name: String,
-}
-
 pipeline::measured! {
     #[derive(Debug)]
     struct Crate {
         modules: BTreeSet<Vec<String>>,
-        bindings: BTreeMap<Binding, Option<Naming>>,
         namings: Gathered<Naming>,
     }
 }
@@ -59,7 +59,6 @@ pipeline::measured! {
 enum Pass {
     Declared,
     Named,
-    Bound,
 }
 
 #[derive(Debug, Default)]
@@ -99,30 +98,49 @@ impl ModuleCycles<'_> {
         Claim::new(file, Relation::Declares, self.item(Kind::Module, within), line)
     }
 
-    fn naming(&self, segments: &[String], binds: Option<String>, line: usize) -> Vec<Claim> {
+    fn written(&self, rooting: Rooting, segments: &[String]) -> Option<Written> {
         let from = self.current();
-        let resolved = match segments.split_first() {
-            Some((first, rest)) if first == ModuleCycles::CRATE => Some((rest.to_vec(), Anchor::Rooted)),
-            Some((first, rest)) if first == ModuleCycles::OWN => {
-                Some((from.iter().chain(rest).cloned().collect(), Anchor::Rooted))
+        match rooting {
+            Rooting::Global => Some(Written::of(segments.to_vec(), Anchor::Known)),
+            Rooting::Relative => match segments.split_first() {
+                Some((first, rest)) if first == ModuleCycles::CRATE => Some(Written::of(rest.to_vec(), Anchor::Rooted)),
+                Some((first, rest)) if first == ModuleCycles::OWN => {
+                    Some(Written::of(from.iter().chain(rest).cloned().collect(), Anchor::Rooted))
+                }
+                Some((first, _)) if first == ModuleCycles::PARENT => {
+                    let climbed = segments.iter().take_while(|segment| *segment == ModuleCycles::PARENT).count();
+                    from.len().checked_sub(climbed).map(|kept| {
+                        let base = from.iter().take(kept);
+                        let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
+                        Written::of(names, Anchor::Rooted)
+                    })
+                }
+                Some(_) => Some(Written::of(segments.to_vec(), Anchor::Below)),
+                None => None,
+            },
+        }
+    }
+
+    fn alias(&self, binds: Binding) -> Option<Item> {
+        let from = self.current();
+        match binds {
+            Binding::Named(name) => {
+                let alias: Vec<String> = from.iter().cloned().chain([name]).collect();
+                Some(self.item(Kind::Term, &alias))
             }
-            Some((first, _)) if first == ModuleCycles::PARENT => {
-                let climbed = segments.iter().take_while(|segment| *segment == ModuleCycles::PARENT).count();
-                from.len().checked_sub(climbed).map(|kept| {
-                    let base = from.iter().take(kept);
-                    (base.chain(segments.iter().skip(climbed)).cloned().collect(), Anchor::Rooted)
-                })
-            }
-            Some(_) => Some((from.iter().chain(segments).cloned().collect(), Anchor::Below)),
-            None => None,
-        };
-        let claims = resolved.map(|(named, anchor)| {
-            let reached = self.item(Kind::Term, &named);
-            let names = Claim::new(self.item(Kind::Module, &from), Relation::Names(anchor), reached.clone(), line);
-            let bound = binds.map(|name| {
-                let alias = from.iter().cloned().chain([name]).collect::<Vec<String>>();
-                Claim::new(self.item(Kind::Term, &alias), Relation::Binds(anchor), reached, line)
-            });
+            Binding::Whole => Some(self.item(Kind::Module, &from).marking(Mark::UsedWhole)),
+            Binding::Nothing => None,
+        }
+    }
+
+    fn naming(&self, rooting: Rooting, segments: &[String], binds: Binding, line: usize) -> Vec<Claim> {
+        let from = self.current();
+        let written = self.written(rooting, segments);
+        let claims = written.map(|reach| {
+            let reached = reach.item(Kind::Term, &self.krate());
+            let names =
+                Claim::new(self.item(Kind::Module, &from), Relation::Names(reach.anchor), reached.clone(), line);
+            let bound = self.alias(binds).map(|alias| Claim::new(alias, Relation::Binds(reach.anchor), reached, line));
             [names].into_iter().chain(bound).collect::<Vec<Claim>>()
         });
         claims.unwrap_or_default()
@@ -131,58 +149,32 @@ impl ModuleCycles<'_> {
 
 impl Naming {
     fn of(resolved: &Resolved, row: &Row, spot: Spot) -> Option<Naming> {
-        let named = resolved.item(row.subject);
-        let subject = named.within();
-        let from = match row.relation {
-            Relation::Names(_anchor) => named.kinded(Kind::Module).map(|_module| subject),
-            Relation::Binds(_anchor) => subject.split_last().map(|(_name, module)| module.to_vec()),
-            Relation::Declares
-            | Relation::Exports
-            | Relation::Mentions
-            | Relation::Calls
-            | Relation::Implements
-            | Relation::Fills
-            | Relation::Builds
-            | Relation::Returns
-            | Relation::Holds
-            | Relation::Situates => None,
-        };
-        let anchored = row.relation.anchor();
-        let object = resolved.item(row.object).within();
-        from.zip(anchored).map(|(module, anchor)| Naming { from: module, named: object, anchor, spot })
+        let from = resolved.item(row.subject).kinded(Kind::Module)?.spelled(Grain::Rooted);
+        let written = resolved.item(row.object).spelled(Grain::Whole);
+        match row.relation.anchor()? {
+            Anchor::Rooted => Some(Naming { from, named: written, floor: 0, spot }),
+            Anchor::Below => {
+                let floor = from.len() + 1;
+                let named = from.iter().cloned().chain(written).collect();
+                Some(Naming { from, named, floor, spot })
+            }
+            Anchor::Known => None,
+        }
     }
 
     fn target(&self, modules: &BTreeSet<Vec<String>>) -> Option<Vec<String>> {
-        let floor = match self.anchor {
-            Anchor::Rooted => 0,
-            Anchor::Below => self.from.len() + 1,
-        };
-        (floor..=self.named.len())
+        (self.floor..=self.named.len())
             .rev()
             .filter_map(|length| self.named.get(..length))
             .find(|prefix| modules.contains(*prefix))
             .map(<[String]>::to_vec)
     }
-
-    fn item(&self, module: &[String]) -> Option<Binding> {
-        self.named.get(module.len()).map(|name| Binding { module: module.to_vec(), name: name.clone() })
-    }
 }
 
 impl Crate {
-    fn resolved(&self, naming: &Naming) -> Option<Vec<String>> {
-        let start = naming.target(&self.modules).map(|target| (naming, target));
-        let steps = iter::successors(Some(start), |step| {
-            let (current, target) = step.as_ref()?;
-            let alias = current.item(target).and_then(|item| self.bindings.get(&item)?.as_ref())?;
-            Some(alias.target(&self.modules).map(|next| (alias, next)))
-        });
-        steps.take(self.bindings.len() + 1).last().flatten().map(|(_, target)| target)
-    }
-
     fn edges(&self) -> Edges {
         let walked = self.namings.iter().filter_map(|naming| {
-            let to = self.resolved(naming).filter(|target| *target != naming.from)?;
+            let to = naming.target(&self.modules).filter(|target| *target != naming.from)?;
             Some((Edge { from: naming.from.clone(), to }, naming.spot.clone()))
         });
         let mut found: Vec<(Edge, Spot)> = walked.collect();
@@ -263,9 +255,8 @@ impl Hooks for ModuleCycles<'_> {
     }
 
     fn import(&mut self, item: Use<'_>) -> Descent {
-        let rooted = Some(item).filter(|used| used.rooting() == Rooting::Relative);
-        let leaves = rooted.map_or_default(Use::leaves);
-        let namings: Vec<Claim> = leaves
+        let namings: Vec<Claim> = item
+            .leaves()
             .iter()
             .flat_map(|leaf| {
                 let end = leaf.end().original.filter(|ident| *ident != ModuleCycles::OWN);
@@ -275,7 +266,11 @@ impl Hooks for ModuleCycles<'_> {
                 let bound = renamed.or(own.and(leaf.path().last().copied()));
                 let line = last.map_or(item.line(), Name::line);
                 let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
-                self.naming(&segments, bound.map(Name::text), line)
+                let binds = match leaf.taken() {
+                    Taken::Whole => Binding::Whole,
+                    Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
+                };
+                self.naming(item.rooting(), &segments, binds, line)
             })
             .collect();
         self.claims.gathering(namings);
@@ -284,9 +279,9 @@ impl Hooks for ModuleCycles<'_> {
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
         let segments = path.spelled();
-        let qualified = Some(&segments).filter(|spelled| path.rooting() == Rooting::Relative && spelled.len() > 1);
+        let qualified = Some(&segments).filter(|spelled| spelled.len() > 1);
         let line = path.names().next().map_or(0, Name::line);
-        let naming = qualified.map_or_default(|spelled| self.naming(spelled, None, line));
+        let naming = qualified.map_or_default(|spelled| self.naming(path.rooting(), spelled, Binding::Nothing, line));
         self.claims.gathering(naming);
         Descent::Into
     }
@@ -330,7 +325,7 @@ impl<'file> Graph<'file> for ModuleCycles<'file> {
 
 impl Crates {
     fn of(resolved: &Resolved) -> Crates {
-        let passes = [Pass::Declared, Pass::Named, Pass::Bound];
+        let passes = [Pass::Declared, Pass::Named];
         let read = passes.into_iter().map(|pass| Crates::absorbed(resolved, pass));
         Measure::total(read)
     }
@@ -341,23 +336,14 @@ impl Crates {
             let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: *row.line.inner() };
             match pass {
                 Pass::Declared => object.kinded(Kind::Module).map(|module| {
-                    let declared = Crate { modules: BTreeSet::from([module.within()]), ..Crate::default() };
+                    let declared =
+                        Crate { modules: BTreeSet::from([module.spelled(Grain::Rooted)]), ..Crate::default() };
                     (module.crated(Grain::Rooted), declared)
                 }),
                 Pass::Named => Naming::of(resolved, row, spot).map(|naming| {
                     let found = Crate { namings: Gathered::from_iter([naming]), ..Crate::default() };
                     (named.crated(Grain::Rooted), found)
                 }),
-                Pass::Bound => {
-                    let alias = named.within();
-                    Naming::of(resolved, row, spot).map(|naming| {
-                        let bound = alias
-                            .split_last()
-                            .map(|(name, module)| Binding { module: module.to_vec(), name: name.clone() });
-                        let bindings = bound.map_or_default(|binding| BTreeMap::from([(binding, Some(naming))]));
-                        (named.crated(Grain::Rooted), Crate { bindings, ..Crate::default() })
-                    })
-                }
             }
         });
         Crates(Measure::total(held.map(|(krate, inside)| BTreeMap::from([(krate, inside)]))))
@@ -373,7 +359,6 @@ impl Pass {
         match self {
             Pass::Declared => Relation::Declares,
             Pass::Named => Relation::Names(Anchor::Rooted),
-            Pass::Bound => Relation::Binds(Anchor::Rooted),
         }
     }
 }

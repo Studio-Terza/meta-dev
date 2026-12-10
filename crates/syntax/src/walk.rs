@@ -223,11 +223,11 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn resolved(&self) -> Resolved<'_> {
+            pub(crate) fn resolved(&self) -> Resolved {
                 Resolved::of(&self.claimed)
             }
 
-            pub(crate) fn judged<$life>(resolved: &Resolved<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+            pub(crate) fn judged<$life>(resolved: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
                 let judges = [$(Judge::of::<$reads>(),)*];
                 judges.par_iter().flat_map_iter(|judge| judge.judged(resolved, packages)).collect()
             }

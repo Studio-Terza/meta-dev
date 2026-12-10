@@ -316,7 +316,7 @@ impl<'file> Graph<'file> for PublicSurface<'file> {
                 Claim::new(Named::of(Kind::Crate, crate_name, &[]), Relation::Exports, exported, *line)
             }
             SurfaceFact::Sighting { crate_name, reached, line } => {
-                let naming = Relation::Names(Anchor::Rooted);
+                let naming = Relation::Names(Anchor::Known);
                 Claim::new(file.clone(), naming, Reached::item(reached, crate_name), *line)
             }
             SurfaceFact::Interface { crate_name, holder, held } => {

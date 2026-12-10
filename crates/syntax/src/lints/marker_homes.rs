@@ -71,7 +71,7 @@ impl<'file> Graph<'file> for MarkerHomes<'file> {
 }
 
 impl MarkerHomes<'_> {
-    fn traits<'held>(resolved: &Resolved<'held>, relation: Relation) -> impl Iterator<Item = &'held Item> {
+    fn traits(resolved: &Resolved, relation: Relation) -> impl Iterator<Item = &Item> {
         let stated = resolved.stated(relation);
         stated.filter_map(move |row| resolved.item(row.object).kinded(Kind::Trait))
     }

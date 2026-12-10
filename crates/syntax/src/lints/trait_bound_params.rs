@@ -159,7 +159,7 @@ struct Bound<'claimed> {
 
 #[derive(Debug)]
 struct Judging<'claimed> {
-    resolved: &'claimed Resolved<'claimed>,
+    resolved: &'claimed Resolved,
     declared: BTreeSet<Id>,
     offers: BTreeMap<Id, BTreeSet<Option<&'claimed Step>>>,
 }

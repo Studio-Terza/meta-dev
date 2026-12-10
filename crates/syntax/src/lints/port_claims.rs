@@ -4,11 +4,11 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Read, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
-use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
+use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
 use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::{Claim, Claimed, Package};
@@ -26,6 +26,13 @@ impl Used {
             Used::Spelled(segments) => Item::of(Kind::Term, krate, segments),
             Used::Program(name) => Item::of(Kind::Program, krate, slice::from_ref(name)),
             Used::Protocol(name) => Item::of(Kind::Protocol, krate, slice::from_ref(name)),
+        }
+    }
+
+    fn anchor(&self) -> Anchor {
+        match self {
+            Used::Spelled(_names) => Anchor::Below,
+            Used::Program(_named) | Used::Protocol(_named) => Anchor::Known,
         }
     }
 
@@ -52,7 +59,6 @@ impl Used {
 pub(crate) struct PortClaims {
     used: BTreeSet<Used>,
     spelled: Gathered<Vec<String>>,
-    imported: BTreeMap<String, Vec<String>>,
     programs: Gathered<Named>,
     constants: BTreeMap<String, String>,
 }
@@ -100,15 +106,8 @@ impl Named {
 }
 
 impl PortClaims {
-    const OWN: &'static str = "self";
     const FIX: &'static str = "name what the port claims in its shipped code, or drop the claim";
     const SOLE: &'static str = "keep each foreign interface in one port crate, and have the others use that port";
-
-    fn resolved(&self, spelled: &[String]) -> Vec<String> {
-        let (first, rest) = spelled.split_first().map_or((None, spelled), |(head, tail)| (Some(head), tail));
-        let expanded = first.and_then(|head| self.imported.get(head)).cloned();
-        expanded.map_or_else(|| spelled.to_vec(), |full| full.into_iter().chain(rest.iter().cloned()).collect())
-    }
 
     fn valued(&mut self, name: String, value: Expr<'_>) {
         let text = match Named::of(value) {
@@ -141,26 +140,6 @@ impl PortClaims {
 }
 
 impl Hooks for PortClaims {
-    fn import(&mut self, item: Use<'_>) -> Descent {
-        let bindings: Vec<(String, Vec<String>)> = item
-            .leaves()
-            .iter()
-            .filter_map(|leaf| {
-                let path: Vec<String> = leaf.path().iter().map(|name| name.text()).collect();
-                let end = leaf.end();
-                let original = end.original?.text();
-                let full =
-                    if original == PortClaims::OWN { path } else { path.into_iter().chain([original]).collect() };
-                let bound = end.bound.map(Name::text).filter(|name| name != PortClaims::OWN);
-                Some((bound.or_else(|| full.last().cloned())?, full))
-            })
-            .collect();
-        self.used.joining(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())).collect());
-        let earlier = mem::take(&mut self.imported);
-        self.imported = earlier.into_iter().chain(bindings).collect();
-        Descent::Over
-    }
-
     fn path(&mut self, path: Path<'_>) -> Descent {
         self.spelled.gathering(vec![path.spelled()]);
         Descent::Into
@@ -193,7 +172,6 @@ impl<'file> Lint<'file> for PortClaims {
         PortClaims {
             used: BTreeSet::new(),
             spelled: Gathered::default(),
-            imported: BTreeMap::new(),
             programs: Gathered::default(),
             constants: BTreeMap::new(),
         }
@@ -207,17 +185,17 @@ impl<'file> Lint<'file> for PortClaims {
 impl<'file> Graph<'file> for PortClaims {
     fn claimed(&self, source: &'file Source) -> Claims {
         let krate = source.package().crate_name();
-        let resolved: Vec<Used> = self.spelled.iter().map(|spelled| Used::Spelled(self.resolved(spelled))).collect();
+        let spelled: Vec<Used> = self.spelled.iter().cloned().map(Used::Spelled).collect();
         let programs: Vec<Used> =
             self.programs.iter().filter_map(|named| named.text(&self.constants)).map(Used::Program).collect();
         let used: BTreeSet<Used> = match source.place() {
-            Place::Shipped => self.used.iter().cloned().chain(resolved).chain(programs).collect(),
+            Place::Shipped => self.used.iter().cloned().chain(spelled).chain(programs).collect(),
             Place::Tests | Place::Elsewhere => BTreeSet::new(),
         };
         let whole = Item::of(Kind::Crate, &krate, &[]);
         let held = used
             .into_iter()
-            .map(|seen| Stated::new(whole.clone(), Relation::Names(Anchor::Rooted), seen.item(&krate), 0));
+            .map(|seen| Stated::new(whole.clone(), Relation::Names(seen.anchor()), seen.item(&krate), 0));
         Claims::of(held)
     }
 
@@ -236,7 +214,19 @@ impl Seen {
             let krate = held.item(row.subject).shown().to_owned();
             BTreeMap::from([(krate, BTreeSet::from([Used::of(held.item(row.object))]))])
         });
-        Seen(Measure::total(named))
+        let bound = held.stated(Relation::Binds(Anchor::Rooted)).filter_map(|row| {
+            let filing = held.filing(row.file);
+            let shipped = match filing.read {
+                Read::Shipped => Some(&filing.krate),
+                Read::Tests | Read::Elsewhere => None,
+            };
+            let foreign = match row.relation.anchor()? {
+                Anchor::Below | Anchor::Known => shipped,
+                Anchor::Rooted => None,
+            };
+            foreign.map(|krate| BTreeMap::from([(krate.clone(), BTreeSet::from([Used::of(held.item(row.object))]))]))
+        });
+        Seen(Measure::total(named.chain(bound)))
     }
 
     fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {

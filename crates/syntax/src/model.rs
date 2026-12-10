@@ -506,6 +506,13 @@ pub(crate) struct UseEnd<'tree> {
 pub(crate) struct UseLeaf<'tree> {
     path: Vec<Name<'tree>>,
     end: UseEnd<'tree>,
+    taken: Taken,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Taken {
+    Named,
+    Whole,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -983,15 +990,17 @@ impl<'tree> Under<'tree> {
     }
 
     fn leaf(self) -> Option<UseLeaf<'tree>> {
-        let end = match self.tree {
-            syn::UseTree::Name(name) => UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) },
-            syn::UseTree::Rename(rename) => {
-                UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }
+        let (end, taken) = match self.tree {
+            syn::UseTree::Name(name) => {
+                (UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) }, Taken::Named)
             }
-            syn::UseTree::Glob(_) => UseEnd::default(),
+            syn::UseTree::Rename(rename) => {
+                (UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }, Taken::Named)
+            }
+            syn::UseTree::Glob(_) => (UseEnd::default(), Taken::Whole),
             syn::UseTree::Path(_) | syn::UseTree::Group(_) => return None,
         };
-        Some(UseLeaf { path: self.path, end })
+        Some(UseLeaf { path: self.path, end, taken })
     }
 }
 
@@ -1013,6 +1022,10 @@ impl<'tree> UseLeaf<'tree> {
 
     pub(crate) fn end(&self) -> UseEnd<'tree> {
         self.end
+    }
+
+    pub(crate) fn taken(&self) -> Taken {
+        self.taken
     }
 }
 

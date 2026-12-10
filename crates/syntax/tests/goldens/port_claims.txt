@@ -6,16 +6,15 @@ named-ports/src/lib.rs:1: primitive leaf in field; wrap it in a newtype
 only ports start processes:
 named-ports/src/lib.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
-claimed/src/lib.rs:5: Auth is exported but no other crate names it; export it when a user appears
-claimed/src/lib.rs:13: Status is exported but no other crate names it; export it when a user appears
-claimed/src/lib.rs:17: Text is exported but no other crate names it; export it when a user appears
+claimed/src/lib.rs:6: Auth is exported but no other crate names it; export it when a user appears
+claimed/src/lib.rs:14: Status is exported but no other crate names it; export it when a user appears
+claimed/src/lib.rs:18: Text is exported but no other crate names it; export it when a user appears
 named-ports/src/lib.rs:1: Spawned is exported but no other crate names it; export it when a user appears
 rival/src/lib.rs:3: Pulls is exported but no other crate names it; export it when a user appears
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 claimed/Cargo.toml:5: claims crates serde but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:5: crates serde-json is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:6: programs gh is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
-claimed/Cargo.toml:7: claims protocols std::fs but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: claims protocols std::io::stdin but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: claims protocols other-format but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:7: protocols std::io::stdin is held by claimed, rival; keep each foreign interface in one port crate, and have the others use that port

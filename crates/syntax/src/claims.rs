@@ -72,6 +72,7 @@ pub(crate) enum Grain {
 pub(crate) enum Anchor {
     Rooted,
     Below,
+    Known,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -89,6 +90,12 @@ pub(crate) enum Relation {
     Situates,
     Names(Anchor),
     Binds(Anchor),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Written {
+    pub names: Vec<String>,
+    pub anchor: Anchor,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -207,9 +214,36 @@ impl Item {
         Some(other).filter(|item| item.krate == self.krate)
     }
 
-    pub(crate) fn within(&self) -> Vec<String> {
-        let steps = self.path.split_first().map_or_default(|(_root, within)| within.to_vec());
+    pub(crate) fn marking(&self, mark: Mark) -> Item {
+        let steps = self.path.iter().cloned().chain([Step::Marked(mark)]);
+        Item { krate: self.krate.clone(), path: steps.collect() }
+    }
+
+    pub(crate) fn renamed(&self, names: &[String]) -> Item {
+        Item::of(self.kind(), self.krate.inner(), names)
+    }
+
+    pub(crate) fn spelled(&self, grain: Grain) -> Vec<String> {
+        let steps = match grain {
+            Grain::Whole => self.path.clone(),
+            Grain::Rooted => self.path.split_first().map_or_default(|(_root, within)| within.to_vec()),
+        };
         steps.iter().map(|step| step.shown().to_owned()).collect()
+    }
+}
+
+impl Written {
+    pub(crate) fn of(names: Vec<String>, anchor: Anchor) -> Written {
+        Written { names, anchor }
+    }
+
+    pub(crate) fn item(&self, kind: Kind, krate: &str) -> Item {
+        Item::of(kind, krate, &self.names)
+    }
+
+    pub(crate) fn longer(&self, tail: &[String]) -> Written {
+        let names = self.names.iter().chain(tail).cloned().collect();
+        Written { names, anchor: self.anchor }
     }
 }
 
@@ -218,6 +252,23 @@ impl Relation {
         match self {
             Relation::Names(_anchor) => Relation::Names(Anchor::Rooted),
             Relation::Binds(_anchor) => Relation::Binds(Anchor::Rooted),
+            Relation::Declares
+            | Relation::Exports
+            | Relation::Mentions
+            | Relation::Calls
+            | Relation::Implements
+            | Relation::Fills
+            | Relation::Builds
+            | Relation::Returns
+            | Relation::Holds
+            | Relation::Situates => self,
+        }
+    }
+
+    pub(crate) fn anchoring(self, anchor: Anchor) -> Relation {
+        match self {
+            Relation::Names(_stated) => Relation::Names(anchor),
+            Relation::Binds(_stated) => Relation::Binds(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
@@ -249,10 +300,6 @@ impl Relation {
 }
 
 impl Claim {
-    pub(crate) fn both(&self) -> [&Item; 2] {
-        [&self.subject, &self.object]
-    }
-
     pub(crate) fn new(subject: Item, relation: Relation, object: Item, line: usize) -> Claim {
         Claim { subject, relation, object, line: Line::new(line) }
     }

@@ -11,7 +11,7 @@ use crate::workspace::Package;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Judge {
-    reads: for<'held, 'read, 'named> fn(&'read Resolved<'held>, &'named [Arc<Package>]) -> Vec<Finding>,
+    reads: for<'held, 'named> fn(&'held Resolved, &'named [Arc<Package>]) -> Vec<Finding>,
 }
 
 impl Judge {
@@ -19,7 +19,7 @@ impl Judge {
         Judge { reads: Read::judged }
     }
 
-    pub(crate) fn judged(self, resolved: &Resolved<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(self, resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
         (self.reads)(resolved, packages)
     }
 }
