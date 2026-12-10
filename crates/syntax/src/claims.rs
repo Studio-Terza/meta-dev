@@ -47,6 +47,7 @@ pub(crate) enum Mark {
     AdmitsNothing,
     Failure,
     UsedWhole,
+    Exported,
     Consumed,
     Observed,
     Transitioned,
@@ -252,6 +253,11 @@ impl Item {
     pub(crate) fn stepping(&self, deeper: impl IntoIterator<Item = Step>) -> Item {
         let steps = self.path.iter().cloned().chain(deeper);
         Item { krate: self.krate.clone(), path: steps.collect() }
+    }
+
+    pub(crate) fn plain(&self) -> Item {
+        let steps = self.path.iter().take_while(|step| step.mark().is_none());
+        Item { krate: self.krate.clone(), path: steps.cloned().collect() }
     }
 
     pub(crate) fn under(&self) -> Option<&Item> {

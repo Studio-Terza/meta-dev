@@ -6,11 +6,11 @@ use file_ports::Location;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Writing, Written};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
-use crate::model::{Macro, Module, Name, Restricted, Rooting, Taken, Use};
+use crate::model::{Macro, Module, Name, Reach, Restricted, Rooting, Taken, Use};
 use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -74,9 +74,6 @@ pub(crate) struct ModuleCycles<'file> {
 }
 
 impl ModuleCycles<'_> {
-    const CRATE: &'static str = "crate";
-    const PARENT: &'static str = "super";
-    const OWN: &'static str = "self";
     const FIX: &'static str =
         "move what they share into a module that names neither, or split the crate along the cycle";
 
@@ -97,31 +94,6 @@ impl ModuleCycles<'_> {
         Claim::new(file, Relation::Declares, self.item(Kind::Module, within), line)
     }
 
-    fn written(&self, rooting: Rooting, segments: &[String]) -> Option<Written> {
-        let from = self.current();
-        match rooting {
-            Rooting::Global => Some(Written::of(segments.to_vec(), Writing::Global)),
-            Rooting::Relative => match segments.split_first() {
-                Some((first, rest)) if first == ModuleCycles::CRATE => {
-                    Some(Written::of(rest.to_vec(), Writing::Rooted))
-                }
-                Some((first, rest)) if first == ModuleCycles::OWN => {
-                    Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted))
-                }
-                Some((first, _)) if first == ModuleCycles::PARENT => {
-                    let climbed = segments.iter().take_while(|segment| *segment == ModuleCycles::PARENT).count();
-                    from.len().checked_sub(climbed).map(|kept| {
-                        let base = from.iter().take(kept);
-                        let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
-                        Written::of(names, Writing::Rooted)
-                    })
-                }
-                Some(_) => Some(Written::of(segments.to_vec(), Writing::Below)),
-                None => None,
-            },
-        }
-    }
-
     fn alias(&self, binds: Binding) -> Option<Item> {
         let from = self.current();
         match binds {
@@ -135,14 +107,21 @@ impl ModuleCycles<'_> {
     }
 
     fn naming(&self, rooting: Rooting, segments: &[String], binds: Binding, line: usize) -> Vec<Claim> {
+        self.named(rooting, segments, binds, line, Reach::Internal)
+    }
+
+    fn named(&self, rooting: Rooting, segments: &[String], binds: Binding, line: usize, reach: Reach) -> Vec<Claim> {
         let from = self.current();
-        let written = self.written(rooting, segments);
-        let claims = written.map(|reach| {
-            let reached = reach.item(Kind::Term, &self.krate());
-            let anchor = Anchor::Written(reach.writing);
-            let names = Claim::new(self.item(Kind::Module, &from), Relation::Names(anchor), reached.clone(), line);
-            let bound = self.alias(binds).map(|alias| Claim::new(alias, Relation::Binds(anchor), reached, line));
-            [names].into_iter().chain(bound).collect::<Vec<Claim>>()
+        let written = Written::spelling(rooting, segments, &from);
+        let claims = written.map(|reached| {
+            let item = reached.item(Kind::Term, &self.krate());
+            let anchor = Anchor::Written(reached.writing);
+            let naming = |module: Item| Claim::new(module, Relation::Names(anchor), item.clone(), line);
+            let module = self.item(Kind::Module, &from);
+            let shown = Some(reach).filter(|held| *held == Reach::Exported);
+            let exported = shown.map(|_shown| naming(module.marking(Mark::Exported)));
+            let bound = self.alias(binds).map(|alias| Claim::new(alias, Relation::Binds(anchor), item.clone(), line));
+            [naming(module)].into_iter().chain(exported).chain(bound).collect::<Vec<Claim>>()
         });
         claims.unwrap_or_default()
     }
@@ -222,7 +201,7 @@ impl Edges {
 
 impl Shown<'_> {
     fn path(&self) -> String {
-        [ModuleCycles::CRATE].into_iter().chain(self.0.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
+        [Written::CRATE].into_iter().chain(self.0.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
     }
 }
 
@@ -246,10 +225,10 @@ impl Hooks for ModuleCycles<'_> {
             .leaves()
             .iter()
             .flat_map(|leaf| {
-                let end = leaf.end().original.filter(|ident| *ident != ModuleCycles::OWN);
+                let end = leaf.end().original.filter(|ident| *ident != Written::OWN);
                 let last = end.or_else(|| leaf.path().last().copied());
-                let own = leaf.end().original.filter(|ident| *ident == ModuleCycles::OWN);
-                let renamed = leaf.end().bound.filter(|ident| *ident != ModuleCycles::OWN);
+                let own = leaf.end().original.filter(|ident| *ident == Written::OWN);
+                let renamed = leaf.end().bound.filter(|ident| *ident != Written::OWN);
                 let bound = renamed.or(own.and(leaf.path().last().copied()));
                 let line = last.map_or(item.line(), Name::line);
                 let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
@@ -257,7 +236,7 @@ impl Hooks for ModuleCycles<'_> {
                     Taken::Whole => Binding::Whole,
                     Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
                 };
-                self.naming(item.rooting(), &segments, binds, line)
+                self.named(item.rooting(), &segments, binds, line, item.visibility().reach())
             })
             .collect();
         self.claims.gathering(namings);

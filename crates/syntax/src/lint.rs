@@ -15,8 +15,8 @@ pub(crate) struct Judge {
 }
 
 impl Judge {
-    pub(crate) fn of<'file, Read: Graph<'file>>() -> Judge {
-        Judge { reads: Read::judged }
+    pub(crate) fn reading(reads: fn(&Resolved, &[Arc<Package>]) -> Vec<Finding>) -> Judge {
+        Judge { reads }
     }
 
     pub(crate) fn judged(self, resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {

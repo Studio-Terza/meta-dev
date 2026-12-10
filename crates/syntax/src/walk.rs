@@ -139,6 +139,7 @@ macro_rules! lineup {
         [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]
         [$($graphed:ident: $reads:ty => $stated:ty),* $(,)?]
         [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
+        [$($judge:ty),* $(,)?]
     ) => {
         #[derive(Debug)]
         pub(crate) struct Lineup<$life> {
@@ -191,7 +192,11 @@ macro_rules! lineup {
             }
 
             fn headlines() -> Vec<&'static str> {
-                vec![$(<$kind as Lint<$life>>::HEADLINE,)* $(<$reads as Lint<$life>>::HEADLINE),*]
+                vec![
+                    $(<$kind as Lint<$life>>::HEADLINE,)*
+                    $(<$reads as Lint<$life>>::HEADLINE,)*
+                    $(<$judge>::HEADLINE,)*
+                ]
             }
 
             fn awake(&self) -> Option<State> {
@@ -228,7 +233,10 @@ macro_rules! lineup {
             }
 
             pub(crate) fn judged<$life>(resolved: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                let judges = [$(Judge::of::<$reads>(),)*];
+                let judges = [
+                    $(Judge::reading(<$reads as Graph<$life>>::judged),)*
+                    $(Judge::reading(<$judge>::judged),)*
+                ];
                 judges.par_iter().flat_map_iter(|judge| judge.judged(resolved, packages)).collect()
             }
 
@@ -264,12 +272,13 @@ macro_rules! walker {
         lints $lints:tt
         graph $graph:tt
         reports $reports:tt
+        judges $judges:tt
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
         barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
-        lineup!($life $lints $graph $reports);
+        lineup!($life $lints $graph $reports $judges);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -387,7 +396,6 @@ nodes!(walker {
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
         hand_measures: HandMeasures => Findings,
         hand_machines: HandMachines => Findings,
-        port_cells: PortCells => Findings,
         test_paths: TestPaths => Findings,
         test_budget: TestBudget => Budget,
     ]
@@ -399,12 +407,15 @@ nodes!(walker {
         module_cycles: ModuleCycles<'file> => Findings,
         hand_display: HandDisplay => Findings,
         marker_homes: MarkerHomes<'file> => Findings,
-        port_model: PortModel<'file> => Findings,
         port_claims: PortClaims => Findings,
         one_edge: OneEdge<'file> => Findings,
         trait_bound_params: TraitBoundParams => Findings,
     ]
     reports [
         store_queries: StoreQueries => QueryFacts,
+    ]
+    judges [
+        PortCells,
+        PortModel,
     ]
 });
