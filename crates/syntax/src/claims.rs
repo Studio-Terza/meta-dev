@@ -99,7 +99,7 @@ pub(crate) enum Relation {
     Mentions,
     Calls,
     Implements,
-    Fills,
+    Fills(Anchor),
     Builds,
     Returns,
     Holds,
@@ -255,6 +255,11 @@ impl Item {
         Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
+    pub(crate) fn exported(&self) -> Item {
+        let named: Vec<String> = self.path.last().map(|last| last.shown().to_owned()).into_iter().collect();
+        Item::of(self.kind(), self.krate.inner(), &named)
+    }
+
     pub(crate) fn placed(&self) -> Option<&Item> {
         self.kinded(Kind::File).or_else(|| self.kinded(Kind::Module))
     }
@@ -353,12 +358,12 @@ impl Relation {
         match self {
             Relation::Names(_anchor) => Relation::Names(Anchor::Known),
             Relation::Binds(_anchor) => Relation::Binds(Anchor::Known),
+            Relation::Fills(_anchor) => Relation::Fills(Anchor::Known),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
-            | Relation::Fills
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -370,12 +375,12 @@ impl Relation {
         match self {
             Relation::Names(_stated) => Relation::Names(anchor),
             Relation::Binds(_stated) => Relation::Binds(anchor),
+            Relation::Fills(_stated) => Relation::Fills(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
-            | Relation::Fills
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -385,13 +390,12 @@ impl Relation {
 
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
-            Relation::Names(anchor) | Relation::Binds(anchor) => Some(anchor),
+            Relation::Names(anchor) | Relation::Binds(anchor) | Relation::Fills(anchor) => Some(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
-            | Relation::Fills
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds

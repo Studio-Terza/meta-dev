@@ -392,13 +392,12 @@ impl Scope {
                 let alias = subject.spelled(Grain::Rooted);
                 alias.split_last().map(|(_name, under)| under.to_vec())
             }
-            Relation::Names(_naming) => None,
+            Relation::Names(_anchor) | Relation::Fills(_anchor) => None,
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
             | Relation::Implements
-            | Relation::Fills
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
