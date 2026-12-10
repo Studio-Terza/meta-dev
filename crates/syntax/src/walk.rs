@@ -395,7 +395,6 @@ nodes!(walker {
         hidden_types: HiddenTypes => Findings,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
         hand_measures: HandMeasures => Findings,
-        hand_machines: HandMachines => Findings,
         test_paths: TestPaths => Findings,
         test_budget: TestBudget => Budget,
     ]
@@ -417,5 +416,6 @@ nodes!(walker {
     judges [
         PortCells,
         PortModel,
+        HandMachines,
     ]
 });

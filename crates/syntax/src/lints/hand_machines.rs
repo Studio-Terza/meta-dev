@@ -1,89 +1,66 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use file_ports::Location;
 use pipeline::Measure;
 
-use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Hooks};
-use crate::lint::Lint;
-use crate::model::{Impl, Name, Path, Use, UseEnd};
-use crate::source::Source;
+use crate::afforded::Afforded;
+use crate::claims::{Grain, Item};
+use crate::finding::{Finding, Found};
+use crate::resolved::{Id, Resolved};
+use crate::workspace::Package;
 
 #[derive(Debug)]
-struct Implemented {
-    spelled: String,
-    found: Found,
-}
+pub(crate) struct HandMachines;
 
-#[derive(Debug)]
-pub(crate) struct HandMachines {
-    qualified: Vec<Found>,
-    bare: Vec<Implemented>,
-    imported: Vec<String>,
-    package: String,
+#[derive(Clone, Debug)]
+struct Written {
+    path: Arc<Location>,
+    line: usize,
 }
 
 impl HandMachines {
-    const TRAITS: [&'static str; 5] = ["Edge", "Keyed", "State", "Driven", "Request"];
-    const HOME: &'static str = "machine";
-
-    fn found(ident: Name<'_>) -> Found {
-        Found::at(
-            ident.line(),
-            format_args!("hand-written impl {}", ident.text()),
-            "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
-             branch, and Request spells a command",
-        )
-    }
-
-    fn bound(end: UseEnd<'_>) -> Vec<String> {
-        end.bound
-            .map_or_else(|| HandMachines::TRAITS.into_iter().map(str::to_owned).collect(), |bound| vec![bound.text()])
-    }
-
-    fn homed(path: Path<'_>) -> Option<Name<'_>> {
-        let root = path.names().next().filter(|root| *root == HandMachines::HOME)?;
-        path.names().next_back().filter(|last| *last != root)
-    }
-}
-
-impl Hooks for HandMachines {
-    fn import(&mut self, item: Use<'_>) -> Descent {
-        let leaves = item.leaves();
-        let from_home =
-            leaves.iter().filter(|leaf| leaf.path().first().is_some_and(|root| *root == HandMachines::HOME));
-        self.imported.joining(from_home.flat_map(|leaf| HandMachines::bound(leaf.end())).collect());
-        Descent::Over
-    }
-
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let foreign = self.package != HandMachines::HOME;
-        let implemented = item.implemented().filter(|_| foreign);
-        let homed = implemented.and_then(HandMachines::homed).map(HandMachines::found);
-        self.qualified.joining(Vec::from_iter(homed));
-        let single = implemented.filter(|named| named.names().len() == 1).and_then(|named| named.names().next_back());
-        let bare = single.map(|name| Implemented { spelled: name.text(), found: HandMachines::found(name) });
-        self.bare.joining(Vec::from_iter(bare));
-        Descent::Into
-    }
-}
-
-impl<'file> Lint<'file> for HandMachines {
-    const HEADLINE: &'static str =
+    pub(crate) const HEADLINE: &'static str =
         "a machine's edges, states and maps are derived; only the machine crate implements its traits by hand";
 
-    type Fact = Findings;
+    const HOME: &'static str = "machine";
+    const FIX: &'static str = "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
+         branch, and Request spells a command";
 
-    fn new(source: &'file Source) -> HandMachines {
-        HandMachines {
-            qualified: Vec::new(),
-            bare: Vec::new(),
-            imported: Vec::new(),
-            package: source.package().name().to_owned(),
-        }
+    pub(crate) fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        let afforded = Afforded::of(resolved);
+        let hands = afforded.owners().flat_map(|owned| {
+            let outside = HandMachines::outside(resolved, owned.owner);
+            owned
+                .members
+                .iter()
+                .filter_map(|member| {
+                    let worn = outside.and_then(|_elsewhere| afforded.shown(member.method))?;
+                    let homed = HandMachines::homed(worn)?;
+                    let written = Written { path: Arc::clone(&member.path), line: member.line };
+                    Some(BTreeMap::from([((owned.owner, homed.shown().to_owned()), vec![written])]))
+                })
+                .collect::<Vec<BTreeMap<(Id, String), Vec<Written>>>>()
+        });
+        let impls: BTreeMap<(Id, String), Vec<Written>> = Measure::total(hands);
+        impls
+            .iter()
+            .filter_map(|((_owner, worn), written)| {
+                let first = written.iter().min_by_key(|held| held.line)?;
+                let said = format_args!("hand-written impl {worn}");
+                Some(Found::at(first.line, said, HandMachines::FIX).in_file(HandMachines::HEADLINE, &first.path))
+            })
+            .collect()
     }
 
-    fn fact(self, source: &'file Source) -> Findings {
-        let HandMachines { qualified, bare, imported, .. } = self;
-        let imports = bare.into_iter().filter(|implemented| imported.contains(&implemented.spelled));
-        let found: Vec<Found> = qualified.into_iter().chain(imports.map(|implemented| implemented.found)).collect();
-        Findings::found(HandMachines::HEADLINE, source.shown(), found)
+    fn outside(resolved: &Resolved, owner: Id) -> Option<&Item> {
+        let held = resolved.item(owner);
+        let home = held.crated(Grain::Whole).shown() == HandMachines::HOME;
+        (!home).then_some(held)
+    }
+
+    fn homed(worn: &Item) -> Option<&Item> {
+        let home = worn.crated(Grain::Whole).shown() == HandMachines::HOME;
+        home.then_some(worn)
     }
 }
