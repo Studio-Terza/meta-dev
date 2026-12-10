@@ -186,10 +186,9 @@ impl Resolved {
         names.dedup();
         let mut rows: Vec<Row> = stated
             .par_iter()
-            .filter_map(|stating| {
-                let subject = Resolved::id(&names, &stating.subject)?;
-                let object = Resolved::id(&names, &stating.object)?;
-                Some(Row { relation: stating.relation, file: stating.file, subject, object, line: stating.line })
+            .map(|stating| {
+                let [subject, object] = stating.both().map(|item| Resolved::id(&names, item));
+                Row { relation: stating.relation, file: stating.file, subject, object, line: stating.line }
             })
             .collect();
         rows.par_sort_unstable();
@@ -197,10 +196,10 @@ impl Resolved {
         Resolved { names, filings, rows }
     }
 
-    fn id(names: &[Item], item: &Item) -> Option<Id> {
+    fn id(names: &[Item], item: &Item) -> Id {
         match names.binary_search(item) {
-            Ok(at) => Some(Id::new(at)),
-            Err(_unknown) => None,
+            Ok(at) => Id::new(at),
+            Err(_unknown) => unreachable!("every item a row names was interned from that row"),
         }
     }
 
