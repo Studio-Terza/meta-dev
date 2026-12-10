@@ -4,7 +4,7 @@ use std::mem;
 use pipeline::Measure;
 
 use crate::hooks::{Descent, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
 
@@ -51,11 +51,13 @@ impl Hooks for StoreQueries {
 impl<'file> Lint<'file> for StoreQueries {
     const HEADLINE: &'static str = "every store query is cached as the schema describes it";
 
-    type Fact = QueryFacts;
-
     fn new(_: &'file Source) -> StoreQueries {
         StoreQueries::default()
     }
+}
+
+impl<'file> Telling<'file> for StoreQueries {
+    type Fact = QueryFacts;
 
     fn fact(self, _: &'file Source) -> QueryFacts {
         QueryFacts { queries: self.queries }

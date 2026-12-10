@@ -8,7 +8,7 @@ use pipeline::Gathered;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::ignored::Ignored;
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
 
@@ -163,8 +163,6 @@ impl Hooks for TestPaths {
 impl<'file> Lint<'file> for TestPaths {
     const HEADLINE: &'static str = "no test reads the workspace: a test path never climbs out of its crate";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> TestPaths {
         TestPaths {
             place: source.place(),
@@ -174,6 +172,10 @@ impl<'file> Lint<'file> for TestPaths {
             found: Gathered::default(),
         }
     }
+}
+
+impl<'file> Telling<'file> for TestPaths {
+    type Fact = Findings;
 
     fn fact(mut self, source: &'file Source) -> Findings {
         let consts = &self.consts;

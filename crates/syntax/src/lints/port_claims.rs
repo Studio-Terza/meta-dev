@@ -6,7 +6,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
@@ -168,8 +168,6 @@ impl<'file> Lint<'file> for PortClaims {
     const HEADLINE: &'static str =
         "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it";
 
-    type Fact = Findings;
-
     fn new(_: &'file Source) -> PortClaims {
         PortClaims {
             used: BTreeSet::new(),
@@ -177,10 +175,6 @@ impl<'file> Lint<'file> for PortClaims {
             programs: Gathered::default(),
             constants: BTreeMap::new(),
         }
-    }
-
-    fn fact(self, _source: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

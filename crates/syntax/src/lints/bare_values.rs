@@ -2,7 +2,7 @@ use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::lints::BareOutcomes;
 use crate::model::{Expr, ExprKind, LiteralKind, Name, Path};
 use crate::source::{Place, Source};
@@ -136,11 +136,13 @@ impl Hooks for BareValues<'_> {
 impl<'file> Lint<'file> for BareValues<'file> {
     const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> BareValues<'file> {
         BareValues { source, found: Gathered::default() }
     }
+}
+
+impl<'file> Telling<'file> for BareValues<'file> {
+    type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
         Findings::found(BareValues::HEADLINE, source.shown(), self.found)

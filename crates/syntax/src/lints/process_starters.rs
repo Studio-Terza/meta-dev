@@ -2,7 +2,7 @@ use pipeline::{Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
 
@@ -205,8 +205,6 @@ impl Hooks for ProcessStarters {
 impl<'file> Lint<'file> for ProcessStarters {
     const HEADLINE: &'static str = "only ports start processes";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> ProcessStarters {
         let own = match source.place() {
             Place::Tests => source.package().binaries().to_vec(),
@@ -214,6 +212,10 @@ impl<'file> Lint<'file> for ProcessStarters {
         };
         ProcessStarters::scanning(source.ported(), own)
     }
+}
+
+impl<'file> Telling<'file> for ProcessStarters {
+    type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
         let found = self.starts().into_iter().map(|line| {

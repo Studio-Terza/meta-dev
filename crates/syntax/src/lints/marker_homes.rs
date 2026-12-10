@@ -6,7 +6,7 @@ use pipeline::Gathered;
 
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Trait};
@@ -50,14 +50,8 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
     const HEADLINE: &'static str =
         "a trait with no fns and no consts is implemented by its derive or in the crate that defines it";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> MarkerHomes<'file> {
         MarkerHomes { source, claims: Gathered::default() }
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

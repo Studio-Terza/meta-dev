@@ -12,7 +12,7 @@ use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Graph, Lint};
+use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::resolved::{Resolved, Row};
 use crate::source::{Place, Source};
@@ -186,11 +186,13 @@ impl Hooks for PublicApiTests<'_> {
 impl<'file> Lint<'file> for PublicApiTests<'file> {
     const HEADLINE: &'static str = "tests go through public APIs";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> PublicApiTests<'file> {
         PublicApiTests { source, facts: Gathered::default(), inline: Vec::new(), hidden: 0 }
     }
+}
+
+impl<'file> Telling<'file> for PublicApiTests<'file> {
+    type Fact = Findings;
 
     fn fact(self, _source: &'file Source) -> Findings {
         let found = self.facts.into_iter().filter_map(|fact| match fact {

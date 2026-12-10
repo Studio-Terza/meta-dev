@@ -2,7 +2,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
     TypePath,
@@ -211,11 +211,13 @@ impl Hooks for TypeShape {
 impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> TypeShape {
         TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.package().charter() }
     }
+}
+
+impl<'file> Telling<'file> for TypeShape {
+    type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
         Findings::found(TypeShape::HEADLINE, source.shown(), self.found)

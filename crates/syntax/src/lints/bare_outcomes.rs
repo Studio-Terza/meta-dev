@@ -11,7 +11,7 @@ use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
-use crate::lint::{Graph, Lint};
+use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Enum, Function, Held, Impl, Name, Segment, Signature, Struct, Type, TypePath};
 use crate::resolved::Resolved;
 use crate::source::Source;
@@ -178,11 +178,13 @@ impl Hooks for BareOutcomes<'_> {
 impl<'file> Lint<'file> for BareOutcomes<'file> {
     const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> BareOutcomes<'file> {
         BareOutcomes { source, facts: Gathered::default(), impls: Vec::new() }
     }
+}
+
+impl<'file> Telling<'file> for BareOutcomes<'file> {
+    type Fact = Findings;
 
     fn fact(self, _: &'file Source) -> Findings {
         let bare = self.facts.into_iter().filter_map(|fact| match fact {

@@ -5,7 +5,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::afforded::{Afforded, Member, Shaped};
 use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step, Writing, Written};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Function, Held, Impl, Leaf, Macro, Module, Reach, Signature, Type};
@@ -173,15 +173,9 @@ impl Hooks for OneEdge<'_> {
 impl<'file> Lint<'file> for OneEdge<'file> {
     const HEADLINE: &'static str = "one edge between two nodes: a type has at most one method of each shape";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> OneEdge<'file> {
         let open = vec![source.module().names().to_vec()];
         OneEdge { source, open, impls: Vec::new(), claims: Gathered::default() }
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

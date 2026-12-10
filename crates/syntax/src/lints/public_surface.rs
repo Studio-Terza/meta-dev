@@ -9,7 +9,7 @@ use pipeline::{Edges, Gathered, Measure};
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{
@@ -263,8 +263,6 @@ impl Hooks for PublicSurface<'_> {
 impl<'file> Lint<'file> for PublicSurface<'file> {
     const HEADLINE: &'static str = "a crate exports exactly what another crate uses";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> PublicSurface<'file> {
         let reader = match source.place() {
             Place::Shipped => Reader::Shipped,
@@ -274,10 +272,6 @@ impl<'file> Lint<'file> for PublicSurface<'file> {
         let own_crate = source.own_crate();
         let facts = Gathered::default();
         PublicSurface { source, reader, own_crate, facts, holders: Vec::new(), sights: Vec::new() }
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

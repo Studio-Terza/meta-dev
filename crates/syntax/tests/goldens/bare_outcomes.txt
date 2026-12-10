@@ -39,6 +39,8 @@ tests/forged.rs:6: ExitCode::SUCCESS written in a test; a test's exit code comes
 tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
 test budget:
 Cargo.toml:1: 17 of 65 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+src/lib.rs:48: test code in src; move it to the package's tests directory and call the public API from there
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Switch is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: Refusal is exported but no other crate names it; export it when a user appears
@@ -46,7 +48,5 @@ src/lib.rs:3: Reading is exported but no other crate names it; export it when a 
 src/lib.rs:4: Broke is exported but no other crate names it; export it when a user appears
 src/lib.rs:35: Marked is exported but no other crate names it; export it when a user appears
 src/lib.rs:43: Check is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-src/lib.rs:48: test code in src; move it to the package's tests directory and call the public API from there
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait

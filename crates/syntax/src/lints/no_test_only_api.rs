@@ -5,7 +5,7 @@ use pipeline::{Gathered, Measure};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
@@ -157,11 +157,13 @@ impl Hooks for NoTestOnlyApi<'_> {
 impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     const HEADLINE: &'static str = "shipped code has no test-only API";
 
-    type Fact = TestOnlyFacts;
-
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
         NoTestOnlyApi { source, found: Gathered::default(), gates: Vec::new() }
     }
+}
+
+impl<'file> Telling<'file> for NoTestOnlyApi<'file> {
+    type Fact = TestOnlyFacts;
 
     fn fact(self, source: &'file Source) -> TestOnlyFacts {
         TestOnlyFacts { found: Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found) }

@@ -11,7 +11,7 @@ use crate::claims::{Claimed, Claims, Read};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
-use crate::lint::{Fact, Graph, Judge, Lint};
+use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
     HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
@@ -132,6 +132,12 @@ macro_rules! dispatched {
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
         $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
     };
+    (stating entered $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?], $hook:ident, $depth:expr, $node:expr) => {
+        $($lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into()));)*
+    };
+    (stating left $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?], $hook:ident $left:ident, $depth:expr, $node:expr) => {
+        $($lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into()));)*
+    };
 }
 
 macro_rules! lineup {
@@ -139,6 +145,7 @@ macro_rules! lineup {
         $life:lifetime
         [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]
         [$($graphed:ident: $reads:ty => $stated:ty),* $(,)?]
+        [$($stating:ident: $states:ty),* $(,)?]
         [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
         [$($judge:ty),* $(,)?]
     ) => {
@@ -146,6 +153,7 @@ macro_rules! lineup {
         pub(crate) struct Lineup<$life> {
             $($lint: Pausable<$kind>,)*
             $($graphed: Pausable<$reads>,)*
+            $($stating: Pausable<$states>,)*
             $($report: Pausable<$told>,)*
         }
 
@@ -153,6 +161,7 @@ macro_rules! lineup {
         struct Chosen {
             $($lint: Option<Expanded>,)*
             $($graphed: Option<Expanded>,)*
+            $($stating: Option<Expanded>,)*
             $($report: Option<Expanded>,)*
         }
 
@@ -171,13 +180,16 @@ macro_rules! lineup {
                 Lineup {
                     $($lint: Pausable::admitted(<$kind as Lint<$life>>::new(source)),)*
                     $($graphed: Pausable::admitted(<$reads as Lint<$life>>::new(source)),)*
+                    $($stating: Pausable::admitted(<$states as Lint<$life>>::new(source)),)*
                     $($report: Pausable::admitted(<$told as Lint<$life>>::new(source)),)*
                 }
             }
 
             pub(crate) fn facts(self, source: &$life Source, spent: &mut Spent) -> Facts {
-                let Lineup { $($lint,)* $($graphed,)* $($report,)* } = self;
-                let held = spent.timed(Stage::State, || [$(Graph::claimed(&$graphed.lint, source),)*]);
+                let Lineup { $($lint,)* $($graphed,)* $($stating,)* $($report,)* } = self;
+                let held = spent.timed(Stage::State, || {
+                    [$(Graph::claimed(&$graphed.lint, source),)* $(Graph::claimed(&$stating.lint, source),)*]
+                });
                 spent.timed(Stage::Claim, || {
                     let claims = Claims::of(held.into_iter().flat_map(Claims::into_held));
                     let read = Read::of(source.place());
@@ -196,12 +208,18 @@ macro_rules! lineup {
                 vec![
                     $(<$kind as Lint<$life>>::HEADLINE,)*
                     $(<$reads as Lint<$life>>::HEADLINE,)*
+                    $(<$states as Lint<$life>>::HEADLINE,)*
                     $(<$judge>::HEADLINE,)*
                 ]
             }
 
             fn awake(&self) -> Option<State> {
-                [$(self.$lint.active(),)* $(self.$graphed.active(),)* $(self.$report.active(),)*]
+                [
+                    $(self.$lint.active(),)*
+                    $(self.$graphed.active(),)*
+                    $(self.$stating.active(),)*
+                    $(self.$report.active(),)*
+                ]
                     .into_iter()
                     .flatten()
                     .next()
@@ -211,6 +229,7 @@ macro_rules! lineup {
                 Chosen {
                     $($lint: self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                     $($graphed: self.$graphed.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
+                    $($stating: self.$stating.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                     $($report: self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                 }
             }
@@ -218,12 +237,14 @@ macro_rules! lineup {
             fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
                 $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
                 $(self.$graphed.held(depth, chosen.$graphed.and_then(|choice| phase.admitted(choice)));)*
+                $(self.$stating.held(depth, chosen.$stating.and_then(|choice| phase.admitted(choice)));)*
                 $(self.$report.held(depth, chosen.$report.and_then(|choice| phase.admitted(choice)));)*
             }
 
             fn released(&mut self, depth: usize) {
                 $(self.$lint.left(depth, |_| {});)*
                 $(self.$graphed.left(depth, |_| {});)*
+                $(self.$stating.left(depth, |_| {});)*
                 $(self.$report.left(depth, |_| {});)*
             }
         }
@@ -236,6 +257,7 @@ macro_rules! lineup {
             pub(crate) fn judged<$life>(afforded: &Afforded<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
                 let judges = [
                     $(Judge::reading(<$reads as Graph<$life>>::judged),)*
+                    $(Judge::reading(<$states as Graph<$life>>::judged),)*
                     $(Judge::reading(<$judge>::judged),)*
                 ];
                 judges.par_iter().flat_map_iter(|judge| judge.judged(afforded, packages)).collect()
@@ -257,6 +279,7 @@ macro_rules! lineup {
                 [
                     $(self.$lint.and_then(|choice| phase.admitted(choice)),)*
                     $(self.$graphed.and_then(|choice| phase.admitted(choice)),)*
+                    $(self.$stating.and_then(|choice| phase.admitted(choice)),)*
                     $(self.$report.and_then(|choice| phase.admitted(choice)),)*
                 ]
                     .into_iter()
@@ -272,6 +295,7 @@ macro_rules! walker {
         $life:lifetime;
         lints $lints:tt
         graph $graph:tt
+        stating $stating:tt
         reports $reports:tt
         judges $judges:tt
         hooks $hooks:tt
@@ -279,7 +303,7 @@ macro_rules! walker {
         barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
         gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
     ) => {
-        lineup!($life $lints $graph $reports $judges);
+        lineup!($life $lints $graph $stating $reports $judges);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -298,12 +322,14 @@ macro_rules! walker {
                         dispatched!(entered walker.lineup, $lints, $hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(entered walker.lineup, $graph, $hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $hook $left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(left walker.lineup, $graph, $hook $left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $hook $left, depth, node);
                         });
                         dispatched!(left walker.lineup, $reports, $hook $left, depth, node);
                     });
@@ -316,6 +342,7 @@ macro_rules! walker {
                         dispatched!(entered walker.lineup, $lints, $barred_hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(entered walker.lineup, $graph, $barred_hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $barred_hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $barred_hook, depth, node);
                         walker.reading = walker.reading.turned(depth, Barring::Shut);
@@ -324,6 +351,7 @@ macro_rules! walker {
                         dispatched!(left walker.lineup, $lints, $barred_hook $barred_left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(left walker.lineup, $graph, $barred_hook $barred_left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $barred_hook $barred_left, depth, node);
                         });
                         dispatched!(left walker.lineup, $reports, $barred_hook $barred_left, depth, node);
                     });
@@ -336,12 +364,14 @@ macro_rules! walker {
                         dispatched!(entered walker.lineup, $lints, $gated_hook, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(entered walker.lineup, $graph, $gated_hook, depth, node);
+                            dispatched!(stating entered walker.lineup, $stating, $gated_hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $gated_hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $gated_hook $gated_left, depth, node);
                         walker.reading.open().map_or_default(|_open| {
                             dispatched!(left walker.lineup, $graph, $gated_hook $gated_left, depth, node);
+                            dispatched!(stating left walker.lineup, $stating, $gated_hook $gated_left, depth, node);
                         });
                         dispatched!(left walker.lineup, $reports, $gated_hook $gated_left, depth, node);
                     });
@@ -400,16 +430,17 @@ nodes!(walker {
         test_budget: TestBudget => Budget,
     ]
     graph [
-        public_surface: PublicSurface<'file> => Findings,
         public_api_tests: PublicApiTests<'file> => Findings,
         bare_outcomes: BareOutcomes<'file> => Findings,
-        real_adapters: RealAdapters<'file> => Findings,
-        module_cycles: ModuleCycles<'file> => Findings,
-        hand_display: HandDisplay => Findings,
-        marker_homes: MarkerHomes<'file> => Findings,
-        port_claims: PortClaims => Findings,
-        one_edge: OneEdge<'file> => Findings,
-        trait_bound_params: TraitBoundParams => Findings,
+    ]
+    stating [
+        public_surface: PublicSurface<'file>,
+        real_adapters: RealAdapters<'file>,
+        module_cycles: ModuleCycles<'file>,
+        hand_display: HandDisplay,
+        marker_homes: MarkerHomes<'file>,
+        port_claims: PortClaims,
+        one_edge: OneEdge<'file>,
     ]
     reports [
         store_queries: StoreQueries => QueryFacts,
@@ -418,5 +449,6 @@ nodes!(walker {
         PortCells,
         PortModel,
         HandMachines,
+        TraitBoundParams,
     ]
 });

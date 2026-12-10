@@ -8,7 +8,7 @@ use variant_ports::Enumerated;
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Mark as Marking, Relation, Written};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Struct, Trait};
@@ -194,8 +194,6 @@ impl Hooks for RealAdapters<'_> {
 impl<'file> Lint<'file> for RealAdapters<'file> {
     const HEADLINE: &'static str = "a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> RealAdapters<'file> {
         let admitted = match (source.program_root(), source.place()) {
             (Some(_main), _) => Admitted::Everything,
@@ -203,10 +201,6 @@ impl<'file> Lint<'file> for RealAdapters<'file> {
             (None, Place::Shipped | Place::Elsewhere) => Admitted::Nothing,
         };
         RealAdapters { source, admitted, facts: Gathered::default() }
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

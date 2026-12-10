@@ -8,7 +8,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Reach, Restricted, Rooting, Taken, Use};
@@ -265,18 +265,12 @@ impl Hooks for ModuleCycles<'_> {
 impl<'file> Lint<'file> for ModuleCycles<'file> {
     const HEADLINE: &'static str = "modules inside a crate never import each other in a cycle";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> ModuleCycles<'file> {
         let module = source.module();
         let mut lint = ModuleCycles { source, open: vec![module.names().to_vec()], claims: Gathered::default() };
         let declared = lint.declared(module.names(), 0);
         lint.claims.gathering(vec![declared]);
         lint
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
     }
 }
 

@@ -17,8 +17,8 @@ corpus/tests/reads.rs:30: test path "../notes.txt" leaves its crate; a test read
 corpus/tests/reads.rs:31: test path "../shown.txt" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture
 test budget:
 corpus/Cargo.toml:1: 56 of 58 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+corpus/tests/included.rs:7: test file includes a module from src with #[path]; call the public API instead
 a crate exports exactly what another crate uses:
 corpus/src/lib.rs:1: SHIPPED is exported but no other crate names it; export it when a user appears
 other/src/lib.rs:1: Other is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-corpus/tests/included.rs:7: test file includes a module from src with #[path]; call the public API instead

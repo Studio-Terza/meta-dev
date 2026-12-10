@@ -2,43 +2,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::afforded::{Afforded, Member, Taking};
-use crate::claims::{Claims, Kind, Mark, Step};
-use crate::finding::{Finding, Findings, Found};
-use crate::hooks::Hooks;
-use crate::lint::{Graph, Lint};
+use crate::claims::{Kind, Mark, Step};
+use crate::finding::{Finding, Found};
 use crate::resolved::Id;
-use crate::source::Source;
 use crate::workspace::Package;
 
 #[derive(Debug, Default)]
 pub(crate) struct TraitBoundParams;
 
 impl TraitBoundParams {
+    pub(crate) const HEADLINE: &'static str = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait";
+
     const FIX: &'static str = "take impl Trait or T: Trait, so the edge is the trait";
-}
 
-impl Hooks for TraitBoundParams {}
-
-impl<'file> Lint<'file> for TraitBoundParams {
-    const HEADLINE: &'static str = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait";
-
-    type Fact = Findings;
-
-    fn new(_: &'file Source) -> TraitBoundParams {
-        TraitBoundParams
-    }
-
-    fn fact(self, _: &'file Source) -> Findings {
-        Findings::default()
-    }
-}
-
-impl<'file> Graph<'file> for TraitBoundParams {
-    fn claimed(&self, _source: &'file Source) -> Claims {
-        Claims::of([])
-    }
-
-    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
         Bound::of(afforded).found()
     }
 }
@@ -95,6 +72,6 @@ impl<'held> Bound<'held> {
             resolved.item(colour).shown()
         );
         let found = Found::at(taking.line, problem, TraitBoundParams::FIX);
-        found.in_file(<TraitBoundParams as Lint<'_>>::HEADLINE, &taking.path)
+        found.in_file(TraitBoundParams::HEADLINE, &taking.path)
     }
 }

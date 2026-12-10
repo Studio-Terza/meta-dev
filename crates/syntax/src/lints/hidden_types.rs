@@ -2,7 +2,7 @@ use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{Alias, Macro};
 use crate::source::Source;
 
@@ -31,11 +31,13 @@ impl<'file> Lint<'file> for HiddenTypes {
     const HEADLINE: &'static str = "no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and \
          carrying untyped data are banned paths in clippy.toml";
 
-    type Fact = Findings;
-
     fn new(_: &'file Source) -> HiddenTypes {
         HiddenTypes::default()
     }
+}
+
+impl<'file> Telling<'file> for HiddenTypes {
+    type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
         Findings::found(HiddenTypes::HEADLINE, source.shown(), self.found)
