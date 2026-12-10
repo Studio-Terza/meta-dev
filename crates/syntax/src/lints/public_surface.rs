@@ -7,6 +7,7 @@ use newtype::Wrapping;
 
 use pipeline::{Edges, Gathered, Measure};
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -303,8 +304,8 @@ impl<'file> Graph<'file> for PublicSurface<'file> {
         Claims::of(held)
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        Surface::of(resolved).found()
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        Surface::of(afforded.resolved()).found()
     }
 }
 

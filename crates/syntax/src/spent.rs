@@ -24,8 +24,14 @@ pub enum Stage {
     State,
     #[strum(serialize = "gather: join what every file claimed into one reading")]
     Gather,
-    #[strum(serialize = "resolve: intern every claim's identity once and index the graph by relation")]
+    #[strum(serialize = "read: the imports, exports and declarations every name resolves against")]
+    Read,
+    #[strum(serialize = "resolve: resolve each claim's written path to the item it reaches")]
     Resolve,
+    #[strum(serialize = "intern: give every item one identity and index the graph by relation")]
+    Intern,
+    #[strum(serialize = "afford: read every type's affordances off the graph, once for every judge")]
+    Afford,
     #[strum(serialize = "judge: read the claims every graph lint states")]
     Judge,
     #[strum(serialize = "reduce: join the graph lints' facts")]

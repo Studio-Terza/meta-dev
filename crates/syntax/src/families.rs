@@ -8,7 +8,7 @@ use pipeline::Measure;
 
 use crate::afforded::{Afforded, Shaped};
 use crate::claims::{Grain, Item, Kind, Mark, Step};
-use crate::resolved::{Id, Resolved};
+use crate::resolved::Id;
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Filed(Location);
@@ -75,9 +75,8 @@ struct Pipelines<'held> {
 }
 
 impl Families {
-    pub(crate) fn of(resolved: &Resolved) -> Families {
-        let afforded = Afforded::of(resolved);
-        Pipelines::of(&afforded).families()
+    pub(crate) fn of(afforded: &Afforded<'_>) -> Families {
+        Pipelines::of(afforded).families()
     }
 
     pub(crate) fn listed(&self) -> &[Family] {

@@ -7,6 +7,7 @@ use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::prelude::*;
 
 use crate::claims::{Anchor, Claim, Claimed, Filed, Grain, Item, Kind, Line, Mark, Read, Relation, Writing, Written};
+use crate::spent::{Spent, Stage};
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
@@ -440,9 +441,9 @@ impl Scope {
 }
 
 impl Resolved {
-    pub(crate) fn of(claimed: &Claimed) -> Resolved {
+    pub(crate) fn of(claimed: &Claimed, spent: &mut Spent) -> Resolved {
         let files: Vec<Filed<'_>> = claimed.files().collect();
-        let resolving = Resolving::of(&files);
+        let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
         let filings: Vec<Filing> = claimed
             .files()
             .map(|filed| Filing {
@@ -452,29 +453,33 @@ impl Resolved {
                 compiled: filed.compiled().cloned(),
             })
             .collect();
-        let stated: Vec<Stating> = files
-            .par_iter()
-            .enumerate()
-            .flat_map_iter(|(at, filed)| {
-                let own = Scope::own(filed);
-                let held = filed.claims.held();
-                held.map(|claim| Stating::of(&resolving, &own, Id::new(at), claim)).collect::<Vec<Stating>>()
-            })
-            .collect();
-        let mut held: Vec<&Item> = stated.par_iter().flat_map_iter(Stating::both).collect();
-        held.par_sort_unstable();
-        held.dedup();
-        let mut rows: Vec<Row> = stated
-            .par_iter()
-            .map(|stating| {
-                let [subject, object] = stating.both().map(|item| Resolved::id(&held, item));
-                Row { relation: stating.relation, file: stating.file, subject, object, line: stating.line }
-            })
-            .collect();
-        let names: Vec<Item> = held.into_iter().cloned().collect();
-        rows.par_sort_unstable();
-        rows.dedup();
-        Resolved { names, filings, rows }
+        let stated: Vec<Stating> = spent.timed(Stage::Resolve, || {
+            files
+                .par_iter()
+                .enumerate()
+                .flat_map_iter(|(at, filed)| {
+                    let own = Scope::own(filed);
+                    let held = filed.claims.held();
+                    held.map(|claim| Stating::of(&resolving, &own, Id::new(at), claim)).collect::<Vec<Stating>>()
+                })
+                .collect()
+        });
+        spent.timed(Stage::Intern, || {
+            let mut held: Vec<&Item> = stated.par_iter().flat_map_iter(Stating::both).collect();
+            held.par_sort_unstable();
+            held.dedup();
+            let mut rows: Vec<Row> = stated
+                .par_iter()
+                .map(|stating| {
+                    let [subject, object] = stating.both().map(|item| Resolved::id(&held, item));
+                    Row { relation: stating.relation, file: stating.file, subject, object, line: stating.line }
+                })
+                .collect();
+            let names: Vec<Item> = held.into_iter().cloned().collect();
+            rows.par_sort_unstable();
+            rows.dedup();
+            Resolved { names, filings, rows }
+        })
     }
 
     fn id(names: &[&Item], item: &Item) -> Id {

@@ -9,7 +9,7 @@ use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Function, Held, Impl, Leaf, Macro, Module, Reach, Signature, Type};
-use crate::resolved::{Id, Resolved};
+use crate::resolved::Id;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -190,8 +190,8 @@ impl<'file> Graph<'file> for OneEdge<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        OneEdge::judging(&Afforded::of(resolved))
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        OneEdge::judging(afforded)
     }
 }
 

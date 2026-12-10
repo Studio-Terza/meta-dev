@@ -6,6 +6,7 @@ use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 use variant_ports::Enumerated;
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Mark as Marking, Relation, Written};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -231,8 +232,8 @@ impl<'file> Graph<'file> for RealAdapters<'file> {
         Claims::of(held.chain([marked]).chain(built))
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        RealAdapters::judging(resolved)
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        RealAdapters::judging(afforded.resolved())
     }
 }
 

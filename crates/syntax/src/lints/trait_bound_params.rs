@@ -6,7 +6,7 @@ use crate::claims::{Claims, Kind, Mark, Step};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::Hooks;
 use crate::lint::{Graph, Lint};
-use crate::resolved::{Id, Resolved};
+use crate::resolved::Id;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -38,8 +38,8 @@ impl<'file> Graph<'file> for TraitBoundParams {
         Claims::of([])
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        Bound::of(&Afforded::of(resolved)).found()
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        Bound::of(afforded).found()
     }
 }
 

@@ -27,8 +27,8 @@ impl HandMachines {
     const FIX: &'static str = "derive it: Edge and State name their plain step function, Keyed writes each map, Next drives a \
          branch, and Request spells a command";
 
-    pub(crate) fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        let afforded = Afforded::of(resolved);
+    pub(crate) fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        let resolved = afforded.resolved();
         let hands = afforded.owners().flat_map(|owned| {
             let outside = HandMachines::outside(resolved, owned.owner);
             owned

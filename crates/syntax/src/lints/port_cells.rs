@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use newtype::Wrapping;
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Grain, Item, Kind, Read, Relation};
 use crate::finding::{Finding, Found};
-use crate::resolved::Resolved;
 use crate::workspace::{Charter, Package};
 
 #[derive(Debug)]
@@ -25,7 +25,8 @@ impl PortCells {
         (rooted && under).then_some(item)
     }
 
-    pub(crate) fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let resolved = afforded.resolved();
         let ported: BTreeMap<String, Charter> =
             packages.iter().map(|package| (package.crate_name(), package.charter())).collect();
         let named = resolved.stated(Relation::Names(Anchor::Known));

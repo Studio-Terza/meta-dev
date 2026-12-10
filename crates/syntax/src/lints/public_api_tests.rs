@@ -7,6 +7,7 @@ use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use newtype::Wrapping;
 
+use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
@@ -201,8 +202,8 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
 }
 
 impl<'file> Graph<'file> for PublicApiTests<'file> {
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        PublicApiTests::judging(resolved)
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        PublicApiTests::judging(afforded.resolved())
     }
 
     fn claimed(&self, source: &'file Source) -> Claims {

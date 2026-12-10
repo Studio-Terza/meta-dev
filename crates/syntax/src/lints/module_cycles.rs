@@ -6,6 +6,7 @@ use file_ports::Location;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -284,8 +285,8 @@ impl<'file> Graph<'file> for ModuleCycles<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        Crates::of(resolved).found()
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        Crates::of(afforded.resolved()).found()
     }
 }
 

@@ -109,4 +109,17 @@ impl<Key: Ord, Value: Measure> Measure for BTreeMap<Key, Value> {
             Some(_joined) => self.into_iter().chain(joined).collect(),
         }
     }
+
+    fn total(all: impl IntoIterator<Item = BTreeMap<Key, Value>>) -> BTreeMap<Key, Value> {
+        let mut held: Vec<(Key, Value)> = all.into_iter().flatten().collect();
+        held.sort_by(|one, two| one.0.cmp(&two.0));
+        let runs: Vec<usize> = held.chunk_by(|one, two| one.0 == two.0).map(<[(Key, Value)]>::len).collect();
+        let grouped = runs.into_iter().scan(held.into_iter(), |pairs, run| {
+            let mut group: Vec<(Key, Value)> = pairs.take(run).collect();
+            let (key, last) = group.pop()?;
+            let earlier: Value = Measure::total(group.into_iter().map(|pair| pair.1));
+            Some((key, earlier.joined(last)))
+        });
+        grouped.collect()
+    }
 }

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::Gathered;
 
+use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
@@ -65,8 +66,8 @@ impl<'file> Graph<'file> for MarkerHomes<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        MarkerHomes::judging(resolved)
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        MarkerHomes::judging(afforded.resolved())
     }
 }
 

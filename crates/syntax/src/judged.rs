@@ -6,6 +6,7 @@ use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
 
+use crate::afforded::Afforded;
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::families::{Families, Family};
@@ -77,12 +78,13 @@ impl Judged {
                 let Read { failures: unparsed, mut facts, spent: reading } =
                     Reader::new(&tree).read(workspace.into_roots());
                 let queries = facts.store_queries.asked();
-                let resolved = spent.timed(Stage::Resolve, || facts.resolved());
+                let resolved = facts.resolved(&mut spent);
+                let afforded = spent.timed(Stage::Afford, || Afforded::of(&resolved));
                 let families = match shown {
-                    Shown::Families => Families::of(&resolved),
+                    Shown::Families => Families::of(&afforded),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));
+                let judged = spent.timed(Stage::Judge, || Facts::judged(&afforded, &packages));
                 let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
                 let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());
                 let asked = match shown {

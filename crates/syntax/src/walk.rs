@@ -4,6 +4,7 @@ use rayon::prelude::*;
 use syn::Macro;
 use syn::visit::{self, Visit};
 
+use crate::afforded::Afforded;
 use crate::budget::{Budget, TestBudget};
 
 use crate::claims::{Claimed, Claims, Read};
@@ -228,16 +229,16 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn resolved(&self) -> Resolved {
-                Resolved::of(&self.claimed)
+            pub(crate) fn resolved(&self, spent: &mut Spent) -> Resolved {
+                Resolved::of(&self.claimed, spent)
             }
 
-            pub(crate) fn judged<$life>(resolved: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+            pub(crate) fn judged<$life>(afforded: &Afforded<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
                 let judges = [
                     $(Judge::reading(<$reads as Graph<$life>>::judged),)*
                     $(Judge::reading(<$judge>::judged),)*
                 ];
-                judges.par_iter().flat_map_iter(|judge| judge.judged(resolved, packages)).collect()
+                judges.par_iter().flat_map_iter(|judge| judge.judged(afforded, packages)).collect()
             }
 
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {

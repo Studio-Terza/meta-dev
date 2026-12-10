@@ -4,6 +4,7 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -200,8 +201,8 @@ impl<'file> Graph<'file> for PortClaims {
         Claims::of(held)
     }
 
-    fn judged(held: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
-        PortClaims::judging(&Seen::of(held), packages)
+    fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+        PortClaims::judging(&Seen::of(afforded.resolved()), packages)
     }
 }
 

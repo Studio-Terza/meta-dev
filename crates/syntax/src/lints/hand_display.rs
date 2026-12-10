@@ -5,6 +5,7 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::Gathered;
 
+use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
@@ -85,8 +86,8 @@ impl<'file> Lint<'file> for HandDisplay {
 }
 
 impl<'file> Graph<'file> for HandDisplay {
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        HandDisplay::judging(resolved)
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        HandDisplay::judging(afforded.resolved())
     }
 
     fn claimed(&self, source: &'file Source) -> Claims {

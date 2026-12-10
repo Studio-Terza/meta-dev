@@ -7,6 +7,7 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
+use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Hooks};
@@ -211,8 +212,8 @@ impl<'file> Graph<'file> for BareOutcomes<'file> {
         Claims::of(held)
     }
 
-    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        BareOutcomes::judging(resolved)
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        BareOutcomes::judging(afforded.resolved())
     }
 }
 

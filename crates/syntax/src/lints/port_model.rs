@@ -4,6 +4,7 @@ use std::sync::Arc;
 use newtype::Wrapping;
 use pipeline::Measure;
 
+use crate::afforded::Afforded;
 use crate::claims::{Anchor, Grain, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Found};
 use crate::resolved::{Resolved, Row};
@@ -32,7 +33,8 @@ impl PortModel {
     const FIX: &'static str = "confine it to one port crate that wraps it in our own types, and depend on that crate";
     const LEAK_FIX: &'static str = "wrap what callers need in the port's own types instead of re-exporting the library";
 
-    pub(crate) fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let resolved = afforded.resolved();
         let by_name: BTreeMap<String, &Arc<Package>> =
             packages.iter().map(|package| (package.crate_name(), package)).collect();
         let namings: Vec<Naming<'_>> = PortModel::namings(resolved, &by_name).collect();
