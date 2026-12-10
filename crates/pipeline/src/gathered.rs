@@ -4,29 +4,43 @@ use crate::measure::Measure;
 use crate::walk::{Frontier, Walk, Walked};
 
 #[derive(Debug)]
-struct Settling<Item>(Vec<Vec<Item>>);
-
-impl<Item> Frontier for Settling<Item> {
-    type Reached = Vec<Vec<Item>>;
-
-    fn stepped(mut self) -> Walked<Self, Vec<Vec<Item>>> {
-        let merging = match self.0.as_slice() {
-            [.., earlier, later] => later.len() >= earlier.len(),
-            [] | [_] => false,
-        };
-        if merging {
-            let later = self.0.pop().unwrap_or_default();
-            let earlier = self.0.pop().unwrap_or_default();
-            let joined = earlier.into_iter().chain(later).collect();
-            Walked::Going(Settling(self.0.into_iter().chain([joined]).collect()))
-        } else {
-            Walked::Reached(self.0)
-        }
-    }
+struct Carrying<Item> {
+    passed: Vec<Option<Vec<Item>>>,
+    ahead: Vec<Option<Vec<Item>>>,
+    carried: Vec<Item>,
 }
 
 #[derive(Debug)]
-pub struct Gathered<Item>(Vec<Vec<Item>>);
+pub struct Gathered<Item>(Vec<Option<Vec<Item>>>);
+
+impl<Item> Carrying<Item> {
+    fn of(chunks: Vec<Option<Vec<Item>>>, carried: Vec<Item>) -> Carrying<Item> {
+        Carrying { passed: Vec::new(), ahead: chunks, carried }
+    }
+
+    fn settled(self) -> Vec<Option<Vec<Item>>> {
+        let Carrying { passed, ahead, carried } = self;
+        let onward = ahead.into_iter().skip(1);
+        passed.into_iter().chain([Some(carried)]).chain(onward).collect()
+    }
+}
+
+impl<Item> Frontier for Carrying<Item> {
+    type Reached = Vec<Option<Vec<Item>>>;
+
+    fn stepped(self) -> Walked<Carrying<Item>, Vec<Option<Vec<Item>>>> {
+        let Carrying { passed, mut ahead, carried } = self;
+        match ahead.first_mut().and_then(Option::take) {
+            Some(older) => {
+                let joined = older.into_iter().chain(carried).collect();
+                let gone = passed.into_iter().chain([None]).collect();
+                let onward = ahead.into_iter().skip(1).collect();
+                Walked::Going(Carrying { passed: gone, ahead: onward, carried: joined })
+            }
+            None => Walked::Reached(Carrying { passed, ahead, carried }.settled()),
+        }
+    }
+}
 
 impl<Item> Default for Gathered<Item> {
     fn default() -> Gathered<Item> {
@@ -36,50 +50,41 @@ impl<Item> Default for Gathered<Item> {
 
 impl<Item> Gathered<Item> {
     pub fn iter(&self) -> impl Iterator<Item = &Item> {
-        self.0.iter().flatten()
+        self.0.iter().rev().flatten().flatten()
     }
 
     pub fn gathering(&mut self, chunk: Vec<Item>) {
         let held = (!chunk.is_empty()).then_some(chunk);
         held.map_or_default(|gathered| {
-            let chunks = mem::take(&mut self.0).into_iter().chain([gathered]).collect();
-            self.0 = Gathered::settled(chunks);
+            self.0 = Walk::walked(Carrying::of(mem::take(&mut self.0), gathered));
         });
-    }
-
-    fn settled(chunks: Vec<Vec<Item>>) -> Vec<Vec<Item>> {
-        Walk::walked(Settling(chunks))
     }
 }
 
 impl<Item> Measure for Gathered<Item> {
     fn joined(self, other: Gathered<Item>) -> Gathered<Item> {
-        match (self.0.first(), other.0.first()) {
-            (_, None) => self,
-            (None, Some(_held)) => other,
-            (Some(_held), Some(_more)) => Gathered(Gathered::settled(self.0.into_iter().chain(other.0).collect())),
-        }
-    }
-
-    fn total(all: impl IntoIterator<Item = Gathered<Item>>) -> Gathered<Item> {
-        Gathered(all.into_iter().flat_map(|held| held.0).collect())
+        let mut held = self;
+        let later = other.0.into_iter().rev().flatten();
+        let gathered = later.map(|chunk| held.gathering(chunk));
+        let _settled: usize = gathered.count();
+        held
     }
 }
 
 impl<Item> FromIterator<Item> for Gathered<Item> {
     fn from_iter<Items: IntoIterator<Item = Item>>(items: Items) -> Gathered<Item> {
-        let chunk: Vec<Item> = items.into_iter().collect();
-        let held = (!chunk.is_empty()).then_some(chunk);
-        Gathered(Vec::from_iter(held))
+        let mut held = Gathered::default();
+        held.gathering(items.into_iter().collect());
+        held
     }
 }
 
 impl<Item> IntoIterator for Gathered<Item> {
     type Item = Item;
 
-    type IntoIter = iter::Flatten<std::vec::IntoIter<Vec<Item>>>;
+    type IntoIter = iter::Flatten<iter::Flatten<iter::Rev<std::vec::IntoIter<Option<Vec<Item>>>>>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter().flatten()
+        self.0.into_iter().rev().flatten().flatten()
     }
 }
