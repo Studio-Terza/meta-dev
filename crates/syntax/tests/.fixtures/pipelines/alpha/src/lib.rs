@@ -159,3 +159,59 @@ fn tidy(at: &str) -> String {
     std::fs::write(at, "").ok();
     at.to_owned()
 }
+
+pub struct Entry;
+
+pub struct Record;
+
+pub struct Opened;
+
+pub struct Kept;
+
+impl Entry {
+    pub fn open(&self, at: &PathBuf) -> Opened {
+        Opened
+    }
+}
+
+impl Opened {
+    pub fn read(&self) -> Ledger {
+        Ledger::from(String::new())
+    }
+}
+
+impl Record {
+    pub fn open(&self, at: &PathBuf) -> Kept {
+        Kept
+    }
+}
+
+impl Kept {
+    pub fn read(&self) -> Ledger {
+        Ledger::from(String::new())
+    }
+}
+
+pub struct Loader<Format>(Format);
+
+pub struct Lines;
+
+pub struct Words;
+
+impl Loader<Lines> {
+    pub fn seal(&self, at: &PathBuf) -> Ledger {
+        Ledger::from(String::new())
+    }
+}
+
+impl Loader<Words> {
+    pub fn seal(&self, at: &PathBuf) -> Ledger {
+        Ledger::from(String::new())
+    }
+}
+
+impl<Format> Loader<Format> {
+    pub fn sealed(&self, many: &Amount) -> Kept {
+        Kept
+    }
+}

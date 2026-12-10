@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use toml_ports::Toml;
 
-use crate::lints::{Families, Family};
+use crate::families::{Families, Family, Shape};
 use crate::smells::Half;
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -31,9 +31,6 @@ struct Row(usize);
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Count(usize);
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Key(String);
-
 #[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(deny_unknown_fields)]
 struct Golden {
@@ -57,8 +54,8 @@ struct Member {
 #[serde(rename_all = "lowercase")]
 enum Standing {
     Missed,
-    Kept(Key),
-    Gone(Key),
+    Kept(Shape),
+    Gone(Shape),
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -106,12 +103,12 @@ impl Golden {
             .max_by_key(|(covered, family)| (*covered, std::cmp::Reverse(family.sites().len())));
         let covered = best.as_ref().map_or(0, |(covered, _family)| *covered);
         let files: BTreeSet<&str> = members.iter().map(|member| member.path.inner().as_str()).collect();
-        let found = best.map(|(_covered, family)| family.key()).filter(|_key| covered >= Family::LEAST);
+        let found = best.map(|(_covered, family)| family.key()).filter(|_shape| covered >= Family::LEAST);
         let standing = match found {
-            Some(key) if after.iter().any(|later| later.key() == key && later.within(&files) >= Family::LEAST) => {
-                Standing::Kept(Key(key))
+            Some(shape) if after.iter().any(|later| later.key() == shape && later.within(&files) >= Family::LEAST) => {
+                Standing::Kept(shape.clone())
             }
-            Some(key) => Standing::Gone(Key(key)),
+            Some(shape) => Standing::Gone(shape.clone()),
             None => Standing::Missed,
         };
         Scored { golden: self, covered: Count(covered), standing }

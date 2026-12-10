@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::Wrapping;
+use newtype::{Ours, Wrapping};
 use pipeline::Measure;
 
 use crate::claims::{Anchor, Item, Kind, Mark, Relation};
@@ -28,22 +28,29 @@ pub(crate) struct Taking {
     pub line: usize,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Leafed {
-    marks: Vec<Mark>,
-    held: BTreeSet<Id>,
+#[derive(Clone, Debug)]
+pub(crate) struct Spanned {
+    pub path: Arc<Location>,
+    pub start: usize,
+    pub end: usize,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Taken {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+pub(crate) struct Leafed<Held> {
     marks: Vec<Mark>,
-    leaves: Vec<Leafed>,
+    held: BTreeSet<Held>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Shaped {
-    borne: BTreeSet<Id>,
-    taken: Vec<Taken>,
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+pub(crate) struct Taken<Held> {
+    marks: Vec<Mark>,
+    leaves: Vec<Leafed<Held>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+pub(crate) struct Shaped<Held> {
+    borne: BTreeSet<Held>,
+    taken: Vec<Taken<Held>>,
 }
 
 pipeline::measured! {
@@ -60,6 +67,7 @@ pub(crate) struct Afforded<'held> {
     owners: BTreeMap<Id, Vec<Member>>,
     stated: BTreeMap<Id, Stated>,
     taking: BTreeMap<Id, Vec<Taking>>,
+    spans: BTreeMap<Id, Spanned>,
 }
 
 impl<'held> Afforded<'held> {
@@ -83,7 +91,21 @@ impl<'held> Afforded<'held> {
         });
         let taking: BTreeMap<Id, Vec<Taking>> = Measure::total(parameters);
         let stated = Afforded::stating(resolved, &within, &methods);
-        Afforded { resolved, owners, stated, taking }
+        let spans = Afforded::spanning(&owners, &taking);
+        Afforded { resolved, owners, stated, taking, spans }
+    }
+
+    fn spanning(owners: &BTreeMap<Id, Vec<Member>>, taking: &BTreeMap<Id, Vec<Taking>>) -> BTreeMap<Id, Spanned> {
+        let members = owners.values().flatten();
+        members
+            .map(|member| {
+                let taken = taking.get(&member.method).map_or(&[][..], Vec::as_slice);
+                let lines = || taken.iter().map(|held| held.line).chain([member.line]);
+                let start = lines().min().unwrap_or(member.line);
+                let end = lines().max().unwrap_or(member.line);
+                (member.method, Spanned { path: Arc::clone(&member.path), start, end })
+            })
+            .collect()
     }
 
     fn affording(resolved: &'held Resolved) -> impl Iterator<Item = &'held Row> {
@@ -123,7 +145,7 @@ impl<'held> Afforded<'held> {
         self.resolved.item(grown).holds(Mark::Coloured).map(|_colour| grown)
     }
 
-    pub(crate) fn shaped(&self, method: Id) -> Shaped {
+    pub(crate) fn shaped(&self, method: Id) -> Shaped<Id> {
         let stated = self.stated.get(&method);
         let taken = stated.map_or_default(|edge| {
             let shown = edge.taken.iter().filter(|(grown, _leaves)| self.worn(**grown).is_none());
@@ -135,7 +157,7 @@ impl<'held> Afforded<'held> {
                         .map(|(leaf, types)| Leafed { marks: self.resolved.item(*leaf).marks(), held: types.clone() })
                         .collect(),
                 })
-                .collect::<Vec<Taken>>()
+                .collect::<Vec<Taken<Id>>>()
         });
         let borne = stated.map_or_default(|edge| edge.borne.clone());
         Shaped { borne, taken }
@@ -166,5 +188,44 @@ impl<'held> Afforded<'held> {
         let leaves = stated.taken.get(&taken)?;
         let head = leaves.values().next()?;
         head.iter().next().copied()
+    }
+
+    pub(crate) fn giving(&self, method: Id) -> Option<Id> {
+        let stated = self.stated.get(&method)?;
+        let given = stated.taken.iter().find(|(grown, _leaves)| self.gives(**grown).is_some())?;
+        self.heading(method, *given.0)
+    }
+
+    fn gives(&self, grown: Id) -> Option<Id> {
+        self.resolved.item(grown).holds(Mark::Returned).map(|_given| grown)
+    }
+
+    pub(crate) fn spanned(&self, method: Id) -> Option<&Spanned> {
+        self.spans.get(&method)
+    }
+}
+
+impl<Held: Ord> Shaped<Held> {
+    pub(crate) fn mapped<Other: Ord>(&self, roled: &impl Fn(&Held) -> Other) -> Shaped<Other> {
+        let borne = self.borne.iter().map(roled).collect();
+        Shaped { borne, taken: self.taken.iter().map(|taken| taken.mapped(roled)).collect() }
+    }
+
+    pub(crate) fn held(&self) -> impl Iterator<Item = &Held> {
+        let leaves = self.taken.iter().flat_map(|taken| taken.leaves.iter());
+        self.borne.iter().chain(leaves.flat_map(|leaf| leaf.held.iter()))
+    }
+}
+
+impl<Held: Ord> Taken<Held> {
+    fn mapped<Other: Ord>(&self, roled: &impl Fn(&Held) -> Other) -> Taken<Other> {
+        let leaves = self.leaves.iter().map(|leaf| leaf.mapped(roled)).collect();
+        Taken { marks: self.marks.clone(), leaves }
+    }
+}
+
+impl<Held: Ord> Leafed<Held> {
+    fn mapped<Other: Ord>(&self, roled: &impl Fn(&Held) -> Other) -> Leafed<Other> {
+        Leafed { marks: self.marks.clone(), held: self.held.iter().map(roled).collect() }
     }
 }

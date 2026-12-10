@@ -1,6 +1,5 @@
 use std::iter;
 use std::marker::PhantomData;
-use std::ops::RangeInclusive;
 use std::ptr;
 
 use invariants::Ignoring;
@@ -89,14 +88,10 @@ views! {
             _ => None,
         });
         line -> usize = item.impl_token.span.start().line;
-        close -> usize = item.brace_token.span.close().start().line;
     }
 
     Trait(item: syn::ItemTrait) {
         name -> Name<'node> = Name(&item.ident);
-        generics -> Generics<'node> = Generics(&item.generics);
-        line -> usize = item.trait_token.span.start().line;
-        close -> usize = item.brace_token.span.close().start().line;
         actions -> usize = item
             .items
             .iter()
@@ -162,7 +157,6 @@ views! {
 
     Generics(generics: syn::Generics) {
         line -> usize = generics.span().start().line;
-        names -> Vec<String> = generics.type_params().map(|parameter| parameter.ident.to_string()).collect();
     }
 
     Block(block: syn::Block) {
@@ -849,21 +843,6 @@ impl<'node> Function<'node> {
             Defined::Member(function) => Some(Block(&function.block)),
             Defined::Declared(function) => function.default.as_ref().map(Block),
         }
-    }
-
-    pub(crate) fn lines(self) -> RangeInclusive<usize> {
-        let (start, end) = match self.0 {
-            Defined::Free(function) => (function.sig.fn_token.span, function.block.brace_token.span.close()),
-            Defined::Member(function) => (function.sig.fn_token.span, function.block.brace_token.span.close()),
-            Defined::Declared(function) => (
-                function.sig.fn_token.span,
-                function.default.as_ref().map_or_else(
-                    || function.semi_token.map_or(function.sig.fn_token.span, |semi| semi.span),
-                    |block| block.brace_token.span.close(),
-                ),
-            ),
-        };
-        start.start().line..=end.start().line
     }
 }
 

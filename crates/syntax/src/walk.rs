@@ -12,11 +12,11 @@ use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint};
 use crate::lints::{
-    BareOutcomes, BareValues, DerivedTables, DerivesOnly, DisjointedPipelines, ExpressionFlow, HandDisplay,
-    HandMachines, HandMeasures, HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments,
-    NoDyn, NoFreeFns, NoTestOnlyApi, OneEdge, PipelineFacts, PortCells, PortClaims, PortModel, ProcessStarters,
-    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
+    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
+    NoTestOnlyApi, OneEdge, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
+    QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
+    VecOutParams,
 };
 use crate::model::Invoked;
 use crate::resolved::Resolved;
@@ -405,7 +405,6 @@ nodes!(walker {
         trait_bound_params: TraitBoundParams => Findings,
     ]
     reports [
-        disjointed_pipelines: DisjointedPipelines<'file> => PipelineFacts,
         store_queries: StoreQueries => QueryFacts,
     ]
 });

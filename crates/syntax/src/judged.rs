@@ -8,8 +8,9 @@ use pipeline::Measure;
 
 use crate::audit::Audit;
 use crate::failure::Failure;
+use crate::families::{Families, Family};
 use crate::finding::{Finding, Findings};
-use crate::lints::{Families, Family, QueryFacts};
+use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
@@ -76,11 +77,11 @@ impl Judged {
                 let Read { failures: unparsed, mut facts, spent: reading } =
                     Reader::new(&tree).read(workspace.into_roots());
                 let queries = facts.store_queries.asked();
+                let resolved = spent.timed(Stage::Resolve, || facts.resolved());
                 let families = match shown {
-                    Shown::Families => facts.disjointed_pipelines.families(&packages),
+                    Shown::Families => Families::of(&resolved),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let resolved = spent.timed(Stage::Resolve, || facts.resolved());
                 let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));
                 let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
                 let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());

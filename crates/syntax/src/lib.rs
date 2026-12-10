@@ -5,6 +5,7 @@ mod cited;
 mod claims;
 mod expansion;
 mod failure;
+mod families;
 mod finding;
 mod gate;
 mod hooks;
@@ -27,8 +28,8 @@ mod tree;
 mod walk;
 mod workspace;
 
+pub use families::Families;
 pub use judged::{Judged, Shown, Verdict};
-pub use lints::Families;
 pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;
 pub use tree::Holding;

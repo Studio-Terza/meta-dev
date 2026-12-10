@@ -369,6 +369,10 @@ impl Resolved {
         known.unwrap_or_else(|| unreachable!("every id names an item the graph read"))
     }
 
+    pub(crate) fn read(&self) -> impl Iterator<Item = &Arc<Location>> {
+        self.filings.iter().map(|filing| &filing.path)
+    }
+
     pub(crate) fn filing(&self, file: Id) -> &Filing {
         let known = self.filings.get(*file.inner());
         known.unwrap_or_else(|| unreachable!("every row names a file the graph read"))

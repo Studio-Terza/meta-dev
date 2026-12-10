@@ -3,7 +3,7 @@ use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Newtype, Wrapping};
+use newtype::{Newtype, Ours, Wrapping};
 
 use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
 
@@ -31,7 +31,7 @@ pub(crate) enum Kind {
 }
 
 #[derive(
-    strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+    strum::IntoStaticStr, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
@@ -193,6 +193,11 @@ impl Item {
 
     pub(crate) fn holds(&self, mark: Mark) -> Option<Mark> {
         self.path.last().and_then(|last| last.marked(mark))
+    }
+
+    pub(crate) fn sole(&self) -> Option<Mark> {
+        let lone = self.path.first().filter(|_step| self.path.len() == 1)?;
+        lone.mark()
     }
 
     pub(crate) fn typed(ty: Type<'_>, krate: &str) -> Item {

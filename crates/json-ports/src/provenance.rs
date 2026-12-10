@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub trait Provenance {
     type Origin;
@@ -27,6 +27,10 @@ impl<Item: Provenance<Origin = Ours>> Provenance for Vec<Item> {
 }
 
 impl<Item: Provenance<Origin = Ours>> Provenance for Option<Item> {
+    type Origin = Ours;
+}
+
+impl<Item: Provenance<Origin = Ours>> Provenance for BTreeSet<Item> {
     type Origin = Ours;
 }
 

@@ -162,7 +162,7 @@ impl<'run> Reader<'run> {
             .into_iter()
             .map(|root| Module {
                 real: Arc::new(root.path().clone()),
-                path: ModulePath::root(Arc::new(root.path().clone())),
+                path: ModulePath::root(self.tree.shown(root.path())),
                 package: Arc::clone(root.package()),
                 kind: root.kind(),
                 nesting: Nesting::Beside,

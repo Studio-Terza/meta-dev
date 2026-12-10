@@ -203,7 +203,7 @@ impl OneEdge<'_> {
                 BTreeMap::from([((owned.owner, afforded.shaped(member.method)), vec![member.clone()])])
             })
         });
-        let shaped: BTreeMap<(Id, Shaped), Vec<Member>> = Measure::total(grouped);
+        let shaped: BTreeMap<(Id, Shaped<Id>), Vec<Member>> = Measure::total(grouped);
         let crowded = shaped.into_iter().filter(|(_shape, members)| members.len() > 1);
         let doubled = crowded.filter(|(_shape, members)| {
             let worn = members.iter().filter_map(|member| afforded.colour(member.method));
