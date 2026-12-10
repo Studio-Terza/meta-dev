@@ -4,7 +4,7 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Read, Relation};
+use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
 use crate::finding::{Finding, Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
@@ -31,13 +31,14 @@ impl Used {
 
     fn anchor(&self) -> Anchor {
         match self {
-            Used::Spelled(_names) => Anchor::Below,
+            Used::Spelled(_names) => Anchor::Written(Writing::Below),
             Used::Program(_named) | Used::Protocol(_named) => Anchor::Known,
         }
     }
 
     fn of(item: &Item) -> Used {
-        let spelled: Vec<String> = item.steps().iter().map(|step| step.shown().to_owned()).collect();
+        let named = item.crated(Grain::Whole).shown().to_owned();
+        let spelled: Vec<String> = [named].into_iter().chain(item.spelled(Grain::Whole)).collect();
         match item.kind() {
             Kind::Program => Used::Program(item.shown().to_owned()),
             Kind::Protocol => Used::Protocol(item.shown().to_owned()),
@@ -209,21 +210,19 @@ struct Seen(BTreeMap<String, BTreeSet<Used>>);
 
 impl Seen {
     fn of(held: &Resolved) -> Seen {
-        let stated = held.stated(Relation::Names(Anchor::Rooted));
+        let stated = held.stated(Relation::Names(Anchor::Known));
         let named = stated.filter(|row| held.item(row.subject).kinded(Kind::Crate).is_some()).map(|row| {
             let krate = held.item(row.subject).shown().to_owned();
             BTreeMap::from([(krate, BTreeSet::from([Used::of(held.item(row.object))]))])
         });
-        let bound = held.stated(Relation::Binds(Anchor::Rooted)).filter_map(|row| {
+        let bound = held.stated(Relation::Binds(Anchor::Known)).filter_map(|row| {
             let filing = held.filing(row.file);
             let shipped = match filing.read {
                 Read::Shipped => Some(&filing.krate),
                 Read::Tests | Read::Elsewhere => None,
             };
-            let foreign = match row.relation.anchor()? {
-                Anchor::Below | Anchor::Known => shipped,
-                Anchor::Rooted => None,
-            };
+            let reached = held.item(row.object).crated(Grain::Whole);
+            let foreign = shipped.filter(|krate| reached.named(krate).is_none());
             foreign.map(|krate| BTreeMap::from([(krate.clone(), BTreeSet::from([Used::of(held.item(row.object))]))]))
         });
         Seen(Measure::total(named.chain(bound)))

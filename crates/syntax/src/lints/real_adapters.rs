@@ -314,7 +314,7 @@ impl RealAdapters<'_> {
                 Contract::Held => None,
             }
         };
-        let naming = resolved.stated(Relation::Names(Anchor::Rooted));
+        let naming = resolved.stated(Relation::Names(Anchor::Known));
         let named = naming.filter(|row| resolved.item(row.subject).kinded(Kind::File).is_some()).filter_map(|row| {
             let reaching = open(row).filter(|at| at.admits.reading(&at.own, &at.krate) == Allowed::Shunned);
             let adapter = reaching.filter(|_shunned| real.contains(resolved.item(row.object)));

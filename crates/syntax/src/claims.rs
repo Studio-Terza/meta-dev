@@ -69,9 +69,16 @@ pub(crate) enum Grain {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Anchor {
+pub(crate) enum Writing {
     Rooted,
     Below,
+    Global,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Anchor {
+    Written(Writing),
     Known,
 }
 
@@ -95,7 +102,7 @@ pub(crate) enum Relation {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Written {
     pub names: Vec<String>,
-    pub anchor: Anchor,
+    pub writing: Writing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -219,8 +226,20 @@ impl Item {
         Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
-    pub(crate) fn renamed(&self, names: &[String]) -> Item {
-        Item::of(self.kind(), self.krate.inner(), names)
+    pub(crate) fn reaching(&self, root: &str, modules: &[String], within: &[String]) -> Item {
+        let rooted = [Step::of(Kind::Module, root)];
+        let inside = modules.iter().map(|module| Step::of(Kind::Module, module));
+        let named = within.split_last().map_or_default(|(last, earlier)| {
+            let under = earlier.iter().map(|step| Step::of(Kind::Term, step));
+            under.chain([Step::of(self.kind(), last)]).collect::<Vec<Step>>()
+        });
+        Item { krate: self.krate.clone(), path: rooted.into_iter().chain(inside).chain(named).collect() }
+    }
+
+    pub(crate) fn inside(&self) -> Vec<String> {
+        let within = self.path.split_first().map_or_default(|(_root, within)| within.to_vec());
+        let modules = within.iter().take_while(|step| step.kind() == Kind::Module);
+        modules.map(|step| step.shown().to_owned()).collect()
     }
 
     pub(crate) fn spelled(&self, grain: Grain) -> Vec<String> {
@@ -233,8 +252,8 @@ impl Item {
 }
 
 impl Written {
-    pub(crate) fn of(names: Vec<String>, anchor: Anchor) -> Written {
-        Written { names, anchor }
+    pub(crate) fn of(names: Vec<String>, writing: Writing) -> Written {
+        Written { names, writing }
     }
 
     pub(crate) fn item(&self, kind: Kind, krate: &str) -> Item {
@@ -243,15 +262,24 @@ impl Written {
 
     pub(crate) fn longer(&self, tail: &[String]) -> Written {
         let names = self.names.iter().chain(tail).cloned().collect();
-        Written { names, anchor: self.anchor }
+        Written { names, writing: self.writing }
+    }
+}
+
+impl Anchor {
+    pub(crate) fn writing(self) -> Option<Writing> {
+        match self {
+            Anchor::Written(writing) => Some(writing),
+            Anchor::Known => None,
+        }
     }
 }
 
 impl Relation {
     pub(crate) fn keyed(self) -> Relation {
         match self {
-            Relation::Names(_anchor) => Relation::Names(Anchor::Rooted),
-            Relation::Binds(_anchor) => Relation::Binds(Anchor::Rooted),
+            Relation::Names(_anchor) => Relation::Names(Anchor::Known),
+            Relation::Binds(_anchor) => Relation::Binds(Anchor::Known),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions

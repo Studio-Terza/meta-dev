@@ -378,7 +378,7 @@ impl<'held> Surface<'held> {
             let path = Arc::clone(&resolved.filing(row.file).path);
             Exported { krate, named: resolved.item(row.object), line: row.line, path }
         });
-        let sightings = resolved.stated(Relation::Names(Anchor::Rooted)).filter_map(|row| {
+        let sightings = resolved.stated(Relation::Names(Anchor::Known)).filter_map(|row| {
             let filing = resolved.filing(row.file);
             let (holder, reached) = (resolved.item(row.subject), resolved.item(row.object));
             let krate = reached.crated(Grain::Whole);
