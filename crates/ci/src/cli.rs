@@ -43,14 +43,14 @@ impl Cli {
             [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, reach, unselected, output] if name == Cli::PLAN => {
-                Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(Cli::file)))
+            [name, workspace, diff, changed, reach, base, head, unselected, output] if name == Cli::PLAN => {
+                Cli::Plan(Plan::new([workspace, diff, changed, reach, base, head, unselected, output].map(Cli::file)))
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
             }
-            [name, metadata, changed, output] if name == Cli::CONE => {
-                Cli::Cone(Cone::new([metadata, changed, output].map(Cli::file)))
+            [name, base, head, changed, output] if name == Cli::CONE => {
+                Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
             }
             [name, limits, metadata, timings] if name == Cli::BUDGETS => {
                 Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))

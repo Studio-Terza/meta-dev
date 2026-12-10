@@ -10,7 +10,9 @@ name: mutants
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
-# and carries the rest forward as killed; a change to the harness or this plan reruns every one.
+# and those in a crate whose resolved dependency closure moved since that head, and carries the rest
+# forward as killed; a change to the harness or this plan, or a base cargo metadata will not read,
+# reruns every one.
 
 on:
   workflow_dispatch:
@@ -92,7 +94,10 @@ jobs:
           git diff --numstat --no-renames "$BASE" HEAD > "$PLAN/changed"
           cargo mutants --list --json > "$PLAN/workspace.json"
           cargo mutants --list --json --in-diff "$PLAN/changed.diff" > "$PLAN/diff.json"
-          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
+          cargo metadata --locked --format-version 1 > "$PLAN/head.json"
+          mkdir -p "$PLAN/base" && git archive "$BASE" | tar -x -C "$PLAN/base"
+          cargo metadata --locked --format-version 1 --manifest-path "$PLAN/base/Cargo.toml" > "$PLAN/base.json" || true
+          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/base.json" "$PLAN/head.json" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: mutants-plan
