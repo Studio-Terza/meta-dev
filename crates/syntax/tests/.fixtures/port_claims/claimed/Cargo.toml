@@ -2,7 +2,7 @@
 name = "claimed"
 
 [package.metadata.port.owns]
-crates = ["serde", "serde-json"]
+crates = ["serde", "serde-json", "holding"]
 programs = ["gh", "git"]
 protocols = ["std::fs", "std::io::stdin", "text-format", "other-format"]
 

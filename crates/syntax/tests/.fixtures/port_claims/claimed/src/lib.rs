@@ -20,3 +20,9 @@ pub struct Text(serde_json::Value);
 impl Text {
     pub fn heard() -> Text { Text(io::stdin().bytes().count().into()) }
 }
+
+pub mod holding {
+    pub struct Kept(pub u8);
+}
+
+pub struct Keeping(holding::Kept);
