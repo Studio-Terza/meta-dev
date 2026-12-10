@@ -32,15 +32,15 @@ impl Nodes {
         Nodes(read)
     }
 
-    pub(crate) const fn reads(self, node: Node) -> Option<Node> {
+    pub(crate) const fn reads(self, node: Node) -> Option<&'static Node> {
         Nodes::looked(self.0, node)
     }
 
-    const fn looked(read: &'static [Node], node: Node) -> Option<Node> {
+    const fn looked(read: &'static [Node], node: Node) -> Option<&'static Node> {
         match read {
             [] => None,
             [first, rest @ ..] => match first.same(node) {
-                Some(found) => Some(found),
+                Some(_found) => Some(first),
                 None => Nodes::looked(rest, node),
             },
         }
@@ -226,39 +226,8 @@ macro_rules! nested {
 #[derive(Debug)]
 struct Nested<'hooks, Walked>(&'hooks mut Walked);
 
-macro_rules! reads {
-    (impl Hooks for $lint:ty { $($written:tt)* }) => {
-        crate::hooks::reads!(@read [$lint] [] [] $($written)*);
-    };
-    (@read [$lint:ty] [$($read:ident)*] [$($hooks:tt)*]
-        fn $hook:ident(&mut $me:tt, $taken:tt: $view:ident<$life:lifetime>)
-        $(-> $told:ty)? $body:block $($rest:tt)*) => {
-        crate::hooks::reads!(
-            @read [$lint] [$($read)* $view]
-            [$($hooks)* fn $hook(&mut $me, $taken: $view<$life>) $(-> $told)? $body]
-            $($rest)*
-        );
-    };
-    (@read [$lint:ty] [$($read:ident)*] [$($hooks:tt)*]
-        fn $hook:ident(&mut $me:tt, $taken:tt: crate::model::$view:ident<$life:lifetime>)
-        $(-> $told:ty)? $body:block $($rest:tt)*) => {
-        crate::hooks::reads!(
-            @read [$lint] [$($read)* $view]
-            [$($hooks)* fn $hook(&mut $me, $taken: crate::model::$view<$life>) $(-> $told)? $body]
-            $($rest)*
-        );
-    };
-    (@read [$lint:ty] [$($read:ident)*] [$($hooks:tt)*]) => {
-        impl crate::hooks::Hooks for $lint {
-            const READS: crate::hooks::Nodes = crate::hooks::Nodes::of(&[$(crate::hooks::Node::$read,)*]);
-
-            $($hooks)*
-        }
-    };
-}
+pub(crate) use nodes;
 
 nodes!(hooks {});
 
 nodes!(nested {});
-
-pub(crate) use {nodes, reads};

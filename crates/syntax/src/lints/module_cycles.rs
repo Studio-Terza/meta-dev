@@ -9,7 +9,7 @@ use pipeline::{Gathered, Measure};
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Reach, Restricted, Rooting, Taken, Use};
 use crate::resolved::{Resolved, Row};
@@ -206,62 +206,61 @@ impl Shown<'_> {
     }
 }
 
-reads! {
-    impl Hooks for ModuleCycles<'_> {
-        fn module(&mut self, module: Module<'_>) -> Descent {
-            let inline = module.items().map(|_| {
-                let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
-                self.claims.gathering(vec![self.declared(&child, module.name().line())]);
-                child
-            });
-            self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
-            Descent::Into
-        }
+impl Hooks for ModuleCycles<'_> {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Restricted, Node::Macro]);
 
-        fn left_module(&mut self, _: Module<'_>) {
-            self.open.pop();
-        }
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        let inline = module.items().map(|_| {
+            let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
+            self.claims.gathering(vec![self.declared(&child, module.name().line())]);
+            child
+        });
+        self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
+        Descent::Into
+    }
 
-        fn import(&mut self, item: Use<'_>) -> Descent {
-            let namings: Vec<Claim> = item
-                .leaves()
-                .iter()
-                .flat_map(|leaf| {
-                    let end = leaf.end().original.filter(|ident| *ident != Written::OWN);
-                    let last = end.or_else(|| leaf.path().last().copied());
-                    let own = leaf.end().original.filter(|ident| *ident == Written::OWN);
-                    let renamed = leaf.end().bound.filter(|ident| *ident != Written::OWN);
-                    let bound = renamed.or(own.and(leaf.path().last().copied()));
-                    let line = last.map_or(item.line(), Name::line);
-                    let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
-                    let binds = match leaf.taken() {
-                        Taken::Whole => Binding::Whole,
-                        Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
-                    };
-                    self.named(item.rooting(), &segments, binds, line, item.visibility().reach())
-                })
-                .collect();
-            self.claims.gathering(namings);
-            Descent::Over
-        }
+    fn left_module(&mut self, _: Module<'_>) {
+        self.open.pop();
+    }
 
-        fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-            let segments = path.spelled();
-            let qualified = Some(&segments).filter(|spelled| spelled.len() > 1);
-            let line = path.names().next().map_or(0, Name::line);
-            let naming =
-                qualified.map_or_default(|spelled| self.naming(path.rooting(), spelled, Binding::Nothing, line));
-            self.claims.gathering(naming);
-            Descent::Into
-        }
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let namings: Vec<Claim> = item
+            .leaves()
+            .iter()
+            .flat_map(|leaf| {
+                let end = leaf.end().original.filter(|ident| *ident != Written::OWN);
+                let last = end.or_else(|| leaf.path().last().copied());
+                let own = leaf.end().original.filter(|ident| *ident == Written::OWN);
+                let renamed = leaf.end().bound.filter(|ident| *ident != Written::OWN);
+                let bound = renamed.or(own.and(leaf.path().last().copied()));
+                let line = last.map_or(item.line(), Name::line);
+                let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
+                let binds = match leaf.taken() {
+                    Taken::Whole => Binding::Whole,
+                    Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
+                };
+                self.named(item.rooting(), &segments, binds, line, item.visibility().reach())
+            })
+            .collect();
+        self.claims.gathering(namings);
+        Descent::Over
+    }
 
-        fn restricted(&mut self, _: Restricted<'_>) -> Descent {
-            Descent::Over
-        }
+    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+        let segments = path.spelled();
+        let qualified = Some(&segments).filter(|spelled| spelled.len() > 1);
+        let line = path.names().next().map_or(0, Name::line);
+        let naming = qualified.map_or_default(|spelled| self.naming(path.rooting(), spelled, Binding::Nothing, line));
+        self.claims.gathering(naming);
+        Descent::Into
+    }
 
-        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-            Expanded::Surface
-        }
+    fn restricted(&mut self, _: Restricted<'_>) -> Descent {
+        Descent::Over
+    }
+
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Surface
     }
 }
 

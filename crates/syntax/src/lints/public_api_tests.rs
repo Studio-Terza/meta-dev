@@ -11,7 +11,7 @@ use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::resolved::{Resolved, Row};
@@ -118,71 +118,70 @@ impl<'file> PublicApiTests<'file> {
     }
 }
 
-reads! {
-    impl Hooks for PublicApiTests<'_> {
-        fn module(&mut self, module: Module<'_>) -> Descent {
-            let walked = self.entered(module.attributes(), module.name().line());
-            walked.map_or_default(|_walked| {
-                let unshipped = Some(self.source.place()).filter(|place| *place != Place::Shipped);
-                unshipped.map_or_default(|_unshipped| self.reached(module));
-                self.inline.joining(vec![module.name().text()]);
-            });
-            Descent::Into
-        }
+impl Hooks for PublicApiTests<'_> {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Function, Node::MacroItem, Node::Macro]);
 
-        fn left_module(&mut self, _: Module<'_>) {
-            self.left().map_or_default(|_shown| {
-                self.inline.pop();
-            });
-        }
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        let walked = self.entered(module.attributes(), module.name().line());
+        walked.map_or_default(|_walked| {
+            let unshipped = Some(self.source.place()).filter(|place| *place != Place::Shipped);
+            unshipped.map_or_default(|_unshipped| self.reached(module));
+            self.inline.joining(vec![module.name().text()]);
+        });
+        Descent::Into
+    }
 
-        fn implementation(&mut self, item: Impl<'_>) -> Descent {
-            self.entered(item.attributes(), item.line());
-            Descent::Into
-        }
+    fn left_module(&mut self, _: Module<'_>) {
+        self.left().map_or_default(|_shown| {
+            self.inline.pop();
+        });
+    }
 
-        fn left_implementation(&mut self, _: Impl<'_>) {
-            self.left();
-        }
+    fn implementation(&mut self, item: Impl<'_>) -> Descent {
+        self.entered(item.attributes(), item.line());
+        Descent::Into
+    }
 
-        fn function(&mut self, function: Function<'_>) -> Descent {
-            let line = function.signature().name().line();
-            let attributes = function.attributes();
-            let walked = match function.held() {
-                Held::Declared => None,
-                Held::Free | Held::Member => self.entered(attributes, line),
-            };
-            let free = Some(function.held()).filter(|held| *held == Held::Free);
-            let marked = walked.and(free).and(self.shipped()).and(attributes.test_mark());
-            marked.map_or_default(|_| self.in_source(line));
-            Descent::Into
-        }
+    fn left_implementation(&mut self, _: Impl<'_>) {
+        self.left();
+    }
 
-        fn left_function(&mut self, function: Function<'_>) {
-            match function.held() {
-                Held::Declared => {}
-                Held::Free | Held::Member => {
-                    self.left();
-                }
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let line = function.signature().name().line();
+        let attributes = function.attributes();
+        let walked = match function.held() {
+            Held::Declared => None,
+            Held::Free | Held::Member => self.entered(attributes, line),
+        };
+        let free = Some(function.held()).filter(|held| *held == Held::Free);
+        let marked = walked.and(free).and(self.shipped()).and(attributes.test_mark());
+        marked.map_or_default(|_| self.in_source(line));
+        Descent::Into
+    }
+
+    fn left_function(&mut self, function: Function<'_>) {
+        match function.held() {
+            Held::Declared => {}
+            Held::Free | Held::Member => {
+                self.left();
             }
         }
+    }
 
-        fn macro_item(&mut self, definition: MacroItem<'_>) -> Descent {
-            self.facts.gathering(Vec::from_iter(PublicApiTests::emitter(definition)));
-            Descent::Into
-        }
+    fn macro_item(&mut self, definition: MacroItem<'_>) -> Descent {
+        self.facts.gathering(Vec::from_iter(PublicApiTests::emitter(definition)));
+        Descent::Into
+    }
 
-        fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-            let calling = Some(invocation).filter(|call| call.invoked() == Invoked::Calling);
-            let called = self.seen().and(self.shipped()).and(calling);
-            let line = invocation.line();
-            let marked = called.and_then(|call| call.tokens().test_mark());
-            let invoked =
-                called.and(invocation.path().single()).map(|name| ApiFact::Invoked { name: name.text(), line });
-            let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
-            self.facts.gathering(Vec::from_iter(fact));
-            Expanded::Nothing
-        }
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let calling = Some(invocation).filter(|call| call.invoked() == Invoked::Calling);
+        let called = self.seen().and(self.shipped()).and(calling);
+        let line = invocation.line();
+        let marked = called.and_then(|call| call.tokens().test_mark());
+        let invoked = called.and(invocation.path().single()).map(|name| ApiFact::Invoked { name: name.text(), line });
+        let fact = marked.map_or(invoked, |_mark| Some(self.found_in_source(line)));
+        self.facts.gathering(Vec::from_iter(fact));
+        Expanded::Nothing
     }
 }
 

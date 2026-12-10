@@ -1,7 +1,7 @@
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Lint, Telling};
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
@@ -163,44 +163,44 @@ impl Stepping for Run {
     }
 }
 
-reads! {
-    impl Hooks for ProcessStarters {
-        fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
-            self.open.joining(vec![self.modules.len()]);
-            self.modules.joining(vec![Module::default()]);
-            Descent::Into
-        }
+impl Hooks for ProcessStarters {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Expr, Node::Macro]);
 
-        fn left_module(&mut self, _: crate::model::Module<'_>) {
-            self.open.pop();
-        }
+    fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
+        self.open.joining(vec![self.modules.len()]);
+        self.modules.joining(vec![Module::default()]);
+        Descent::Into
+    }
 
-        fn import(&mut self, item: Use<'_>) -> Descent {
-            let imports = item.leaves().iter().filter_map(Bound::of_leaf).collect::<Vec<Bound>>();
-            self.current().map_or_default(|module| module.imports.joining(imports));
-            Descent::Over
-        }
+    fn left_module(&mut self, _: crate::model::Module<'_>) {
+        self.open.pop();
+    }
 
-        fn path(&mut self, path: Path<'_>) -> Descent {
-            let spelled = Spelled { line: path.line(), segments: path.spelled() };
-            self.current().map_or_default(|module| module.spelled.joining(vec![spelled]));
-            Descent::Into
-        }
+    fn import(&mut self, item: Use<'_>) -> Descent {
+        let imports = item.leaves().iter().filter_map(Bound::of_leaf).collect::<Vec<Bound>>();
+        self.current().map_or_default(|module| module.imports.joining(imports));
+        Descent::Over
+    }
 
-        fn expr(&mut self, node: Expr<'_>) -> Descent {
-            let wired = match node.kind() {
-                ExprKind::Call(call) => self.own_binary(call),
-                _ => None,
-            };
-            self.wired.joining(Vec::from_iter(wired));
-            Descent::Into
-        }
+    fn path(&mut self, path: Path<'_>) -> Descent {
+        let spelled = Spelled { line: path.line(), segments: path.spelled() };
+        self.current().map_or_default(|module| module.spelled.joining(vec![spelled]));
+        Descent::Into
+    }
 
-        fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-            let spoken = Run::scanned(&invocation.tokens());
-            self.current().map_or_default(|module| module.spelled.joining(spoken));
-            Expanded::Nothing
-        }
+    fn expr(&mut self, node: Expr<'_>) -> Descent {
+        let wired = match node.kind() {
+            ExprKind::Call(call) => self.own_binary(call),
+            _ => None,
+        };
+        self.wired.joining(Vec::from_iter(wired));
+        Descent::Into
+    }
+
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let spoken = Run::scanned(&invocation.tokens());
+        self.current().map_or_default(|module| module.spelled.joining(spoken));
+        Expanded::Nothing
     }
 }
 

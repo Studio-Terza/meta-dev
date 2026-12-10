@@ -2,7 +2,7 @@ use invariants::Ignoring;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, reads};
+use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::File;
@@ -21,11 +21,11 @@ impl NoComments {
     const FIX: &'static str = "delete it and say the same in the names of the code";
 }
 
-reads! {
-    impl Hooks for NoComments {
-        fn file(&mut self, _: File<'_>) -> Descent {
-            Descent::Over
-        }
+impl Hooks for NoComments {
+    const READS: Nodes = Nodes::of(&[Node::File]);
+
+    fn file(&mut self, _: File<'_>) -> Descent {
+        Descent::Over
     }
 }
 

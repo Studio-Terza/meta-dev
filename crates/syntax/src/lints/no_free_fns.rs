@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Function, Held, Macro, Name};
 
@@ -25,18 +25,18 @@ impl NoFreeFns {
     }
 }
 
-reads! {
-    impl Hooks for NoFreeFns {
-        fn function(&mut self, function: Function<'_>) -> Descent {
-            let found = NoFreeFns::stray(function)
-                .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
-            self.found.gathering(Vec::from_iter(found));
-            Descent::Into
-        }
+impl Hooks for NoFreeFns {
+    const READS: Nodes = Nodes::of(&[Node::Function, Node::Macro]);
 
-        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-            Expanded::Statements
-        }
+    fn function(&mut self, function: Function<'_>) -> Descent {
+        let found = NoFreeFns::stray(function)
+            .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
+        self.found.gathering(Vec::from_iter(found));
+        Descent::Into
+    }
+
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Statements
     }
 }
 

@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Lint, Telling};
 use crate::model::{Alias, Macro};
 use crate::source::Source;
@@ -11,21 +11,21 @@ pub(crate) struct HiddenTypes {
     found: Gathered<Found>,
 }
 
-reads! {
-    impl Hooks for HiddenTypes {
-        fn alias(&mut self, alias: Alias<'_>) -> Descent {
-            let name = alias.name();
-            self.found.gathering(vec![Found::at(
-                name.line(),
-                format_args!("type {} renames a type", name.text()),
-                "name the type itself, or make the alias a newtype",
-            )]);
-            Descent::Into
-        }
+impl Hooks for HiddenTypes {
+    const READS: Nodes = Nodes::of(&[Node::Alias, Node::Macro]);
 
-        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-            Expanded::Statements
-        }
+    fn alias(&mut self, alias: Alias<'_>) -> Descent {
+        let name = alias.name();
+        self.found.gathering(vec![Found::at(
+            name.line(),
+            format_args!("type {} renames a type", name.text()),
+            "name the type itself, or make the alias a newtype",
+        )]);
+        Descent::Into
+    }
+
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Statements
     }
 }
 

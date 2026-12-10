@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Macro, Token, TraitObject};
 
@@ -18,21 +18,21 @@ impl NoDyn {
     }
 }
 
-reads! {
-    impl Hooks for NoDyn {
-        fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
-            self.found.gathering(Vec::from_iter(object.line().map(NoDyn::flagged)));
-            Descent::Into
-        }
+impl Hooks for NoDyn {
+    const READS: Nodes = Nodes::of(&[Node::TraitObject, Node::Macro]);
 
-        fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-            let written = invocation.tokens().levels().into_iter().flatten().filter_map(|token| match token {
-                Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
-                Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
-            });
-            self.found.gathering(written.collect());
-            Expanded::Nothing
-        }
+    fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
+        self.found.gathering(Vec::from_iter(object.line().map(NoDyn::flagged)));
+        Descent::Into
+    }
+
+    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
+        let written = invocation.tokens().levels().into_iter().flatten().filter_map(|token| match token {
+            Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
+            Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
+        });
+        self.found.gathering(written.collect());
+        Expanded::Nothing
     }
 }
 

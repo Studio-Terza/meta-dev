@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, reads};
+use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::{Lint, Telling};
 use crate::lints::BareOutcomes;
 use crate::model::{Expr, ExprKind, LiteralKind, Name, Path};
@@ -125,13 +125,13 @@ impl BareValues<'_> {
     }
 }
 
-reads! {
-    impl Hooks for BareValues<'_> {
-        fn expr(&mut self, written: Expr<'_>) -> Descent {
-            let read = Making::of(written).and_then(|making| self.told(&making));
-            self.found.gathering(Vec::from_iter(read));
-            Descent::Into
-        }
+impl Hooks for BareValues<'_> {
+    const READS: Nodes = Nodes::of(&[Node::Expr]);
+
+    fn expr(&mut self, written: Expr<'_>) -> Descent {
+        let read = Making::of(written).and_then(|making| self.told(&making));
+        self.found.gathering(Vec::from_iter(read));
+        Descent::Into
     }
 }
 

@@ -4,7 +4,7 @@ use pipeline::{Limit, Verdict};
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, reads};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
@@ -49,25 +49,25 @@ impl Fact for Budget {
     }
 }
 
-reads! {
-    impl Hooks for TestBudget {
-        fn module(&mut self, module: Module<'_>) -> Descent {
-            let skipped = module.attributes().gate().only(Gate::Skipped);
-            skipped.map_or_default(|_skipped| {
-                let outermost = (self.gated == 0).then(|| module.lines());
-                self.test_lines += outermost.unwrap_or_default();
-                self.gated += 1;
-            });
-            Descent::Into
-        }
+impl Hooks for TestBudget {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Macro]);
 
-        fn left_module(&mut self, module: Module<'_>) {
-            self.gated -= usize::from(module.attributes().gate() == Gate::Skipped);
-        }
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        let skipped = module.attributes().gate().only(Gate::Skipped);
+        skipped.map_or_default(|_skipped| {
+            let outermost = (self.gated == 0).then(|| module.lines());
+            self.test_lines += outermost.unwrap_or_default();
+            self.gated += 1;
+        });
+        Descent::Into
+    }
 
-        fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-            Expanded::Nothing
-        }
+    fn left_module(&mut self, module: Module<'_>) {
+        self.gated -= usize::from(module.attributes().gate() == Gate::Skipped);
+    }
+
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Nothing
     }
 }
 

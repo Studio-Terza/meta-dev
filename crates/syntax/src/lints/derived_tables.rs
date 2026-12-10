@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, reads};
+use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pattern, PatternKind};
 
@@ -90,36 +90,33 @@ impl DerivedTables {
     }
 }
 
-reads! {
-    impl Hooks for DerivedTables {
-        fn expr(&mut self, expr: Expr<'_>) -> Descent {
-            let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {
-                ExprKind::Array(array) => {
-                    (array.iter().map(DerivedTables::entry).collect(), "are paired with literals in a hand-kept table")
-                }
-                ExprKind::Match(matched) => {
-                    let arms: Option<Vec<Vec<Variant>>> = matched.arms().map(DerivedTables::arm).collect();
-                    (
-                        arms.map(|each| each.into_iter().flatten().collect()),
-                        "are mapped to literals by a hand-kept match",
-                    )
-                }
-                _ => (None, ""),
-            };
-            self.found.gathering(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
-            Descent::Into
-        }
+impl Hooks for DerivedTables {
+    const READS: Nodes = Nodes::of(&[Node::Expr, Node::Constant]);
 
-        fn constant(&mut self, constant: Constant<'_>) -> Descent {
-            let value = constant.value();
-            let listing: Option<Vec<Variant>> = match value.kind() {
-                ExprKind::Array(array) => array.iter().map(Variant::named).collect(),
-                _ => None,
-            };
-            let listed = DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant");
-            self.found.gathering(Vec::from_iter(listed));
-            Descent::Into
-        }
+    fn expr(&mut self, expr: Expr<'_>) -> Descent {
+        let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {
+            ExprKind::Array(array) => {
+                (array.iter().map(DerivedTables::entry).collect(), "are paired with literals in a hand-kept table")
+            }
+            ExprKind::Match(matched) => {
+                let arms: Option<Vec<Vec<Variant>>> = matched.arms().map(DerivedTables::arm).collect();
+                (arms.map(|each| each.into_iter().flatten().collect()), "are mapped to literals by a hand-kept match")
+            }
+            _ => (None, ""),
+        };
+        self.found.gathering(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
+        Descent::Into
+    }
+
+    fn constant(&mut self, constant: Constant<'_>) -> Descent {
+        let value = constant.value();
+        let listing: Option<Vec<Variant>> = match value.kind() {
+            ExprKind::Array(array) => array.iter().map(Variant::named).collect(),
+            _ => None,
+        };
+        let listed = DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant");
+        self.found.gathering(Vec::from_iter(listed));
+        Descent::Into
     }
 }
 
