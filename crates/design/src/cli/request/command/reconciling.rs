@@ -195,14 +195,14 @@ impl Reconciling {
         K::Next: Driven,
     {
         let lock = ground.kept(Kept::Reconcile);
-        let configured =
-            local.origin(|given| ground.resolved(given)).map(|origin| Seat { origin, now: ground.now(), lock });
+        let seated = local.origin(|given| ground.resolved(given));
+        let configured = seated.map(|origin| ground.made(|now| Seat { origin, now, lock }));
         let queued = local.queue.map(|file| ground.resolved(&file));
         let work = local.work.map(|worker| Work {
             session: worker.session,
             transcript: ground.resolved(&worker.transcript),
             brief: ground.resolved(&worker.brief),
-            harness: ground.harness().cloned(),
+            harness: ground.harness(),
         });
         let installs = Reconciling::taken(ground, work);
         match (configured, queued) {
@@ -221,7 +221,7 @@ impl Reconciling {
     }
 
     pub fn taken(ground: &Ground, work: Option<Work>) -> Installs {
-        Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone(), work })
+        Installs::Taken(Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace(), work })
     }
 }
 

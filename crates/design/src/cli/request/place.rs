@@ -12,6 +12,26 @@ pub struct Place(Location);
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Given(Location);
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Root(Location);
+
+impl Root {
+    #[must_use]
+    pub fn of(place: &Place) -> Root {
+        Root(place.0.clone())
+    }
+
+    #[must_use]
+    pub fn placed(&self) -> Place {
+        Place(self.0.clone())
+    }
+
+    #[must_use]
+    pub fn joined(&self, below: &Given) -> Place {
+        Place(self.0.join(&below.0))
+    }
+}
+
 impl Place {
     #[must_use]
     pub fn joined(&self, below: &Given) -> Place {

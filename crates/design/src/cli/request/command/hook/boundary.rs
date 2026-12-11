@@ -332,7 +332,7 @@ impl Settings {
 
     pub fn installed<A: Answerer>(ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         match ground.harness() {
-            Some(configured) => Settings::begun(ground, ground.rendered(configured)).driven(tape),
+            Some(configured) => Settings::begun(ground, ground.rendered(&configured)).driven(tape),
             None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
         }
     }
@@ -554,7 +554,7 @@ impl<'ground> Opening<'ground> {
                 let folders = stopping
                     .session
                     .as_ref()
-                    .map_or_default(|session| Harness::folders(ground.harness(), &ground.transcript(session)));
+                    .map_or_default(|session| Harness::folders(ground.harness().as_ref(), &ground.transcript(session)));
                 let ended = Fetch(EndedTasks);
                 let (owners, local) = (Fetch(OwnerHistory), Read(ground.kept(Kept::Local).file()));
                 Ingested::Gathering(Gathering { ended, last, owners, local, folders, stopping, ground })

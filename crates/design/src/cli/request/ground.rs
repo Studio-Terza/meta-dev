@@ -14,7 +14,7 @@ use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
-use super::place::{Given, Place};
+use super::place::{Given, Place, Root};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
@@ -23,10 +23,10 @@ struct Joining(Place);
 
 #[derive(Debug)]
 pub struct Ground {
-    home: Place,
-    transcripts: Place,
-    workspace: Place,
-    harness: Option<Place>,
+    home: Root,
+    transcripts: Root,
+    workspace: Root,
+    harness: Option<Root>,
     variables: Variables,
     now: Wall,
 }
@@ -102,17 +102,17 @@ impl Ground {
         let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
         let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
         Ok(Ground {
-            transcripts: home.joined(&Given::new(projects)),
-            workspace: root,
-            harness: harness.map(|given| home.joined(given)),
-            home,
+            transcripts: Root::of(&home.joined(&Given::new(projects))),
+            workspace: Root::of(&root),
+            harness: harness.map(|given| Root::of(&home.joined(given))),
+            home: Root::of(&home),
             variables,
             now,
         })
     }
 
-    pub fn now(&self) -> Wall {
-        self.now
+    pub fn made<Held>(&self, built: impl FnOnce(Wall) -> Held) -> Held {
+        built(self.now)
     }
 
     pub fn searched(&self) -> Option<Location> {
@@ -136,7 +136,7 @@ impl Ground {
 
     pub fn listing(&self, transcripts: Transcripts) -> machine::List {
         match transcripts {
-            Transcripts::Workspace => machine::List(self.transcripts.file()),
+            Transcripts::Workspace => machine::List(self.transcripts.placed().file()),
             Transcripts::Every => {
                 let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
                 machine::List(self.home.joined(&Given::new(projects)).file())
@@ -173,9 +173,11 @@ impl Ground {
     }
 
     pub fn own(&self, session: &SessionId) -> Vec<Place> {
-        let base = self.harness.as_ref().zip(self.transcripts.inner().name(Naming::Whole));
-        base.map_or_default(|(harness, slug)| {
+        let transcripts = self.transcripts.placed();
+        let base = self.harness.as_ref().zip(transcripts.inner().name(Naming::Whole));
+        base.map_or_default(|(root, slug)| {
             let named = session.to_string();
+            let harness = root.placed();
             [Ground::SCRATCHPAD, Ground::TASKS]
                 .into_iter()
                 .map(|own| {
@@ -190,12 +192,12 @@ impl Ground {
         self.workspace.joined(&kept.within())
     }
 
-    pub fn workspace(&self) -> &Place {
-        &self.workspace
+    pub fn workspace(&self) -> Place {
+        self.workspace.placed()
     }
 
-    pub fn harness(&self) -> Option<&Place> {
-        self.harness.as_ref()
+    pub fn harness(&self) -> Option<Place> {
+        self.harness.as_ref().map(Root::placed)
     }
 
     pub fn resolved(&self, given: &Given) -> Place {
@@ -203,7 +205,7 @@ impl Ground {
     }
 
     pub fn rendered(&self, place: &Place) -> Given {
-        place.rendered(&self.home)
+        place.rendered(&self.home.placed())
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {

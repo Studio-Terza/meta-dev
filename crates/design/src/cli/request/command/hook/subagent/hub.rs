@@ -166,7 +166,7 @@ impl<'ground> Watched<'ground> {
         K::Next: machine::Driven,
     {
         let ground = self.desk.ground;
-        let seat = Seat { origin: self.origin.clone(), now: ground.now(), lock: ground.kept(Kept::Reconcile) };
+        let seat = ground.made(|now| Seat { origin: self.origin.clone(), now, lock: ground.kept(Kept::Reconcile) });
         let from = self.desk.ground.rendered(&self.desk.directory);
         let escalations =
             self.desk.queue().map_or(Escalations::Withheld, |file| Escalations::Taken(Ledger { file, from }));
