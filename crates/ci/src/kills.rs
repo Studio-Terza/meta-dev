@@ -62,9 +62,9 @@ struct Opening {
 #[state(Next = Followed, by = Gathered::logging)]
 struct Logging {
     #[asks]
-    read: Read,
-    file: File,
-    outcome: Outcome,
+    reads: Vec<Read>,
+    files: Vec<File>,
+    outcomes: Vec<Outcome>,
     gathered: Gathered,
 }
 
@@ -91,17 +91,17 @@ impl Gathered {
     fn following(self) -> Followed {
         let Gathered { kills, outcomes, ran } = self;
         let current = kills.shards.first().cloned();
-        match (outcomes.split_first(), current) {
-            (Some((outcome, rest)), Some(directory)) => {
-                let file = outcome.log(&directory);
+        match (outcomes.is_empty(), current) {
+            (false, Some(directory)) => {
+                let files: Vec<File> = outcomes.iter().map(|outcome| outcome.log(&directory)).collect();
                 Followed::Logging(Logging {
-                    read: Read(file.asked()),
-                    file,
-                    outcome: outcome.clone(),
-                    gathered: Gathered { kills, outcomes: rest.to_vec(), ran },
+                    reads: File::reads(&files),
+                    files,
+                    outcomes,
+                    gathered: Gathered { kills, outcomes: Vec::new(), ran },
                 })
             }
-            (None, Some(directory)) => {
+            (true, Some(directory)) => {
                 let file = Shard::listing(&directory);
                 let read = Read(file.asked());
                 Followed::Opening(Opening { read, file, gathered: Gathered { kills, outcomes, ran } })
@@ -134,15 +134,17 @@ impl Gathered {
         }
     }
 
-    fn logging(state: Logging, read: Result<Text, Refusal>) -> Followed {
-        let Logging { file, outcome, gathered, .. } = state;
-        match read {
-            Ok(text) => {
-                let Gathered { kills, outcomes, ran } = gathered;
-                let logged = ran.into_iter().chain([outcome.ran(&text)]).collect();
-                Gathered { kills, outcomes: Vec::new(), ran: logged }.opened(outcomes)
+    fn logging(state: Logging, read: Vec<Result<Text, Refusal>>) -> Followed {
+        let Logging { files, outcomes, gathered, .. } = state;
+        match File::texts::<Vec<Text>>(files, read) {
+            Ok(texts) => {
+                let Gathered { kills, ran, .. } = gathered;
+                let told = outcomes.into_iter().zip(texts).map(|(outcome, text)| outcome.ran(&text));
+                let logged = ran.into_iter().chain(told).collect();
+                let shards = kills.shards.into_iter().skip(1).collect();
+                Gathered { kills: Kills { shards, ..kills }, outcomes: Vec::new(), ran: logged }.following()
             }
-            Err(said) => Followed::Ended(Ended(Err(Failure::Unreadable { path: file, said }))),
+            Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
 

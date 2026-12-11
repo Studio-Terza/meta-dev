@@ -12,17 +12,18 @@ use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
-use newtype::{Newtype, Serialize, Wrapping};
-use pipeline::Measure;
+use newtype::{Deserialize, Newtype, Serialize, Wrapping};
+use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};
 use crate::failure::Failure;
 use crate::kills::{Binary, BinaryName, Mutant, Package, Reach};
-use crate::named::{File, Row};
+use crate::named::{Count, File, Row, Word};
 
 #[derive(Debug)]
 struct Selection {
     names: Text,
+    planned: Text,
     output: Text,
     answer: Answer,
 }
@@ -36,13 +37,15 @@ pub struct Plan {
     base: File,
     head: File,
     unselected: File,
+    shards: File,
     output: File,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
-struct Listed {
+pub(crate) struct Listed {
     name: Mutant,
     file: File,
+    package: Crate,
 }
 
 pipeline::measured! {
@@ -53,11 +56,61 @@ pipeline::measured! {
     }
 }
 
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Shards(usize);
+#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Watched(BTreeSet<Crate>);
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Shard(usize);
+#[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Cone(Vec<Word>);
+
+#[derive(Ours, Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Shard {
+    cones: Vec<Cone>,
+}
+
+#[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Shards(Vec<Shard>);
+
+#[derive(Clone, Debug)]
+struct Filling {
+    cones: Vec<Cone>,
+    tally: Tally,
+}
+
+#[derive(Debug)]
+struct Packing {
+    filled: Vec<Filling>,
+}
+
+#[derive(Debug)]
+struct Piece {
+    cone: Cone,
+    tally: Tally,
+}
+
+#[derive(Newtype, Clone, Copy, Debug)]
+struct Capacity(usize);
+
+#[derive(Newtype, Clone, Copy, Debug)]
+struct Slices(usize);
+
+#[derive(Newtype, Clone, Copy, Debug)]
+struct Slice(usize);
+
+#[derive(Debug)]
+struct Sharing {
+    mutated: BTreeSet<Crate>,
+    tested: BTreeSet<Crate>,
+    tally: Tally,
+    slices: Slices,
+}
+
+pipeline::measured! {
+    #[derive(Debug)]
+    struct Holding {
+        mutated: BTreeSet<Crate>,
+        tally: Tally,
+    }
+}
 
 #[derive(Newtype, Serialize, Clone, Debug)]
 struct Tested(String);
@@ -69,8 +122,10 @@ struct Picked {
     depended: Vec<Crate>,
 }
 
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Tally(usize);
+pipeline::measured! {
+    #[derive(Newtype, Clone, Copy, Debug)]
+    pub(crate) struct Tally(usize);
+}
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Root(Location);
@@ -102,7 +157,7 @@ struct Planned<'plan> {
     selected: &'plan [Listed],
     count: Tally,
     in_diff: &'plan BTreeSet<Mutant>,
-    shards: Shards,
+    shards: &'plan Shards,
 }
 
 #[derive(State, Debug)]
@@ -114,8 +169,19 @@ struct Reading {
 }
 
 #[derive(State, Debug)]
-#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Plan::writing)]
+#[state(Next = Step<Filing, Result<Answer, Failure>>, by = Plan::writing)]
 struct Writing {
+    #[asks]
+    write: Write,
+    planned: Text,
+    append: Append,
+    plan: Plan,
+    answer: Answer,
+}
+
+#[derive(State, Debug)]
+#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Plan::filing)]
+struct Filing {
     #[asks]
     write: Write,
     append: Append,
@@ -135,8 +201,8 @@ struct Appending {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    pub(crate) fn new([workspace, diff, changed, reach, base, head, unselected, output]: [File; 8]) -> Plan {
-        Plan { workspace, diff, changed, reach, base, head, unselected, output }
+    pub(crate) fn new([workspace, diff, changed, reach, base, head, unselected, shards, output]: [File; 9]) -> Plan {
+        Plan { workspace, diff, changed, reach, base, head, unselected, shards, output }
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
@@ -165,32 +231,45 @@ impl Plan {
         let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
-        let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
+        let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
+        let shards = Shards::planned(&selected, &metadata.seers(), planning);
         let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
+        let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
-        let planned = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards };
-        let [scope, plan] = planned.annotations()?;
+        let telling = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards: &shards };
+        let [scope, plan] = telling.annotations()?;
         let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan);
-        Ok(Selection { names, output, answer })
+        Ok(Selection { names, planned, output, answer })
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Step<Writing, Result<Answer, Failure>> {
         let Reading { plan, .. } = state;
         match File::texts(plan.inputs(), read).and_then(Plan::selection) {
-            Ok(Selection { names, output, answer }) => {
+            Ok(Selection { names, planned, output, answer }) => {
                 let write = Write(plan.unselected.asked(), names);
                 let append = Append(plan.output.asked(), output);
-                Step::Next(Writing { write, append, plan, answer })
+                Step::Next(Writing { write, planned, append, plan, answer })
             }
             Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
 
-    fn writing(state: Writing, written: Result<Written, Refusal>) -> Step<Appending, Result<Answer, Failure>> {
-        let Writing { append, plan, answer, .. } = state;
+    fn writing(state: Writing, written: Result<Written, Refusal>) -> Step<Filing, Result<Answer, Failure>> {
+        let Writing { planned, append, plan, answer, .. } = state;
+        match written {
+            Ok(Written) => {
+                let write = Write(plan.shards.asked(), planned);
+                Step::Next(Filing { write, append, plan, answer })
+            }
+            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
+        }
+    }
+
+    fn filing(state: Filing, written: Result<Written, Refusal>) -> Step<Appending, Result<Answer, Failure>> {
+        let Filing { append, plan, answer, .. } = state;
         match written {
             Ok(Written) => Step::Next(Appending { append, plan, answer }),
-            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.unselected, said }))),
+            Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: plan.shards, said }))),
         }
     }
 
@@ -201,7 +280,7 @@ impl Plan {
 }
 
 impl Listed {
-    fn all(text: &Text) -> Result<Vec<Listed>, Failure> {
+    pub(crate) fn all(text: &Text) -> Result<Vec<Listed>, Failure> {
         Ok(Json::first(text.read()).unwrap_or_else(|| Ok(Vec::new()))?)
     }
 }
@@ -326,12 +405,112 @@ impl Changed<'_> {
 impl Shards {
     const OUTPUT: &'static str = "shards";
 
-    fn output(self) -> Result<StepOutput, Failure> {
-        let indices: Vec<Shard> = (0..self.0).map(Shard).collect();
+    pub(crate) fn planned(selected: &[Listed], seers: &BTreeMap<Crate, BTreeSet<Crate>>, count: Count) -> Shards {
+        let held: BTreeMap<Watched, Holding> = Measure::total(selected.iter().map(|mutant| {
+            let watched = Watched::new(seers.get(&mutant.package).cloned().unwrap_or_default());
+            let holding = Holding { mutated: BTreeSet::from([mutant.package.clone()]), tally: Tally::new(1) };
+            BTreeMap::from([(watched, holding)])
+        }));
+        let capacity = Capacity::new(selected.len().div_ceil(*count.inner().max(&1)).max(1));
+        let sharing = held.into_iter().filter_map(|(watched, holding)| Sharing::of(watched, holding, capacity));
+        Shards::packed(sharing.flat_map(|cone| cone.pieces()).collect(), count)
+    }
+
+    fn packed(pieces: Vec<Piece>, count: Count) -> Shards {
+        let mut largest = pieces;
+        largest.sort_by(|one, two| two.tally.inner().cmp(one.tally.inner()).then(one.cone.cmp(&two.cone)));
+        let empty = Packing { filled: vec![Filling::default(); *count.inner()] };
+        let Packing { filled } = Walk::stepped(empty, largest);
+        Shards(filled.into_iter().filter_map(Filling::held).collect())
+    }
+
+    pub(crate) fn tally(&self) -> Tally {
+        Tally(self.0.len())
+    }
+
+    pub(crate) fn read(text: &Text) -> Result<Shards, Failure> {
+        Json::read(text.read()).map_err(Failure::Shards)
+    }
+
+    pub(crate) fn written(&self) -> Result<Text, Failure> {
+        let listed = Json::Compact.written(self).map_err(Failure::Unserialized)?;
+        Ok(Text::new(format!("{listed}\n")))
+    }
+
+    pub(crate) fn cones(&self, shard: Count) -> Option<&[Cone]> {
+        self.0.get(*shard.inner()).map(|held| held.cones.as_slice())
+    }
+
+    pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
+        let indices: Vec<Count> = (0..self.0.len()).map(Count::new).collect();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
         let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
+    }
+}
+
+impl Default for Filling {
+    fn default() -> Filling {
+        Filling { cones: Vec::new(), tally: Tally(0) }
+    }
+}
+
+impl Stepping for Packing {
+    type Item = Piece;
+
+    fn stepped(self, piece: Piece) -> Packing {
+        let Packing { filled } = self;
+        let least = filled.iter().enumerate().min_by_key(|(_at, held)| *held.tally.inner());
+        let emptiest = least.map(|(at, _held)| at);
+        let placed = filled
+            .into_iter()
+            .enumerate()
+            .map(|(at, held)| if Some(at) == emptiest { held.joined(&piece) } else { held });
+        Packing { filled: placed.collect() }
+    }
+}
+
+impl Filling {
+    fn joined(self, piece: &Piece) -> Filling {
+        let Filling { cones, tally } = self;
+        let held = cones.into_iter().chain([piece.cone.clone()]).collect();
+        Filling { cones: held, tally: Tally(tally.inner() + piece.tally.inner()) }
+    }
+
+    fn held(self) -> Option<Shard> {
+        let Filling { cones, .. } = self;
+        (!cones.is_empty()).then_some(Shard { cones })
+    }
+}
+
+impl Sharing {
+    const FIXED: [&'static str; 3] = ["--no-shuffle", "--sharding", "round-robin"];
+    const SHARD: &'static str = "--shard";
+    const PACKAGE: &'static str = "--package";
+    const TESTED: &'static str = "--test-package";
+
+    fn of(watched: Watched, holding: Holding, capacity: Capacity) -> Option<Sharing> {
+        let Holding { mutated, tally } = holding;
+        let first = mutated.first()?;
+        let slices = Slices::new(tally.inner().div_ceil(*capacity.inner()).max(1));
+        let Watched(seen) = watched;
+        let tested = if seen.is_empty() { BTreeSet::from([first.clone()]) } else { seen };
+        Some(Sharing { mutated, tested, tally, slices })
+    }
+
+    fn pieces(&self) -> Vec<Piece> {
+        (0..*self.slices.inner()).map(Slice::new).map(|slice| self.piece(slice)).collect()
+    }
+
+    fn piece(&self, slice: Slice) -> Piece {
+        let Sharing { mutated, tested, tally, slices } = self;
+        let sharded = [String::from(Sharing::SHARD), format!("{}/{}", slice.inner(), slices.inner())];
+        let packages = mutated.iter().flat_map(|name| [String::from(Sharing::PACKAGE), name.to_string()]);
+        let testing = tested.iter().flat_map(|name| [String::from(Sharing::TESTED), name.to_string()]);
+        let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(packages).chain(testing);
+        let cone = Cone::new(said.map(Word::new).collect());
+        Piece { cone, tally: Tally(tally.inner().div_ceil(*slices.inner())) }
     }
 }
 
@@ -343,7 +522,7 @@ impl Planned<'_> {
             selected.len(),
             count.0,
             in_diff.len(),
-            shards.0
+            shards.tally().0
         );
         Ok([changed.said()?, Message::new(planned)].map(|said| Annotation::new(Level::Notice, said)))
     }

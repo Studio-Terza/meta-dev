@@ -6,7 +6,7 @@ use derive::Ours;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
-use json_ports::Json;
+use json_ports::{Json, Switch};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Written};
 use newtype::{Deserialize, Display, Newtype, Serialize, Wrapping};
 use pipeline::{Measure, Stepping, Walk};
@@ -28,6 +28,9 @@ pub(crate) struct Crate(String);
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(String);
 
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Feature(String);
+
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Unread(String);
 
@@ -45,12 +48,20 @@ struct Member {
     name: Crate,
     manifest_path: Location,
     dependencies: Vec<Dependency>,
+    targets: Vec<Target>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Dependency {
     name: Crate,
     path: Option<Location>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Target {
+    test: Switch,
+    #[serde(rename = "required-features", default)]
+    required: Vec<Feature>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -165,6 +176,18 @@ impl Metadata {
         self.membered().map(|member| member.name.clone()).collect()
     }
 
+    pub(crate) fn seers(&self) -> BTreeMap<Crate, BTreeSet<Crate>> {
+        let upward = self.upward();
+        let tested: BTreeSet<Crate> = self.membered().filter_map(Member::tested).cloned().collect();
+        self.membered()
+            .map(|member| {
+                let seen = BTreeSet::from([member.name.clone()]);
+                let reached = Walking::reached(seen, upward.clone());
+                (member.name.clone(), reached.intersection(&tested).cloned().collect())
+            })
+            .collect()
+    }
+
     pub(crate) fn manifests(&self) -> BTreeMap<Location, Crate> {
         self.membered().map(|member| (member.manifest_path.clone(), member.name.clone())).collect()
     }
@@ -245,6 +268,13 @@ impl Metadata {
                 None => Some((name, ours)),
             })
             .collect()
+    }
+}
+
+impl Member {
+    fn tested(&self) -> Option<&Crate> {
+        let runs = self.targets.iter().any(|target| target.test == Switch::On && target.required.is_empty());
+        runs.then_some(&self.name)
     }
 }
 
