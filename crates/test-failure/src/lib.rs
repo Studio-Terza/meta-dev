@@ -64,6 +64,12 @@ pub struct Tree {
     files: BTreeMap<Location, Text>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Held {
+    pub path: Location,
+    pub text: Text,
+}
+
 pub trait Embedded {
     fn tree() -> Tree;
 }
@@ -164,16 +170,15 @@ impl Tree {
         Tree { base, files }
     }
 
-    #[must_use]
-    pub fn files(&self) -> &BTreeMap<Location, Text> {
-        &self.files
+    pub fn held(&self) -> impl Iterator<Item = Held> {
+        self.files.iter().map(|(path, text)| Held { path: path.clone(), text: text.clone() })
     }
 
     #[must_use]
     pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
         let depth = directory.components().count();
         let inside = self.files.keys().filter_map(|path| path.under(directory));
-        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.as_os_str()))).collect()
+        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.spelled()))).collect()
     }
 
     #[must_use]
@@ -202,7 +207,7 @@ impl Machine {
     const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
 
     fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).components().collect()));
+        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).normalized()));
         let leaked = roots.filter(|root| root.0.parent().is_some()).find(|root| root.started(shown).is_some());
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(

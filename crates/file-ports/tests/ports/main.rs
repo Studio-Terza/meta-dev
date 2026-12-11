@@ -29,7 +29,7 @@ impl Checks {
         files.create_directories(&root.join("batch"))?;
         let at = |name: &str| contract.join(name);
         let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_eq!(note.size(), files.size(&at("note.txt"))?);
+        assert_eq!(note.holds(files.size(&at("note.txt"))?), Some(&note));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
         assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
@@ -155,9 +155,9 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
     let written = Location::from(scratch.path()).join("touched.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let touched = Disk.touched(&written)?;
-    let stamped = Disk.stamps(&written)?.dated(Stamp::Touched);
+    let stamped = Disk.stamps(&written)?.since(Stamp::Touched, touched);
     let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
-    Passed::equal(&(touched > Written::after(), touched, absent.as_str()), &(true, stamped, "missing"))
+    Passed::equal(&(touched > Written::after(), stamped, absent.as_str()), &(true, Duration::default(), "missing"))
 }
 
 #[test]
@@ -168,7 +168,8 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCo
     let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
     let retouched = Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
-    Passed::equal(&(retouched.size(), Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
+    let sized = retouched.holds(Size::new(4)).is_some();
+    Passed::equal(&(sized, Disk.touched(&written)?, absent.as_str()), &(true, then, "missing"))
 }
 
 #[test]
@@ -218,7 +219,8 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let written = Location::from(scratch.path()).join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let stamped = [Disk.stamps(&written), Disk.stamps(&Location::from(scratch.path()).join("absent.txt"))];
-    let dated = |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.dated(stamp) > Written::after());
+    let dated =
+        |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.after(stamp, Written::after()).is_some());
     Passed::equal(
         &matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
         &true,

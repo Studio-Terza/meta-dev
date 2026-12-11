@@ -140,7 +140,7 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let bytes: BTreeMap<Location, Bytes> =
-        fixtures.0.files().iter().map(|(path, text)| (path.clone(), Bytes::from(text.read()))).collect();
+        fixtures.0.held().map(|held| (held.path, Bytes::from(held.text.read()))).collect();
     let root = Root::new(Location::from(LINTED).join("queries"));
     let linted = |holding: &Holding| {
         let mut err = Vec::new();
@@ -200,7 +200,8 @@ impl Fixtures {
     }
 
     fn held(&self) -> Holding {
-        Holding::from(self.0.files().clone())
+        let texts: BTreeMap<Location, file_ports::Text> = self.0.held().map(|held| (held.path, held.text)).collect();
+        Holding::from(texts)
     }
 }
 

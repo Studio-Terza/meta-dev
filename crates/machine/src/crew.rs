@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
@@ -9,7 +10,7 @@ use newtype::Wrapping;
 use pipeline::Measure;
 use port_core::{Port, Serve};
 use store_ports::{Read, Value, Write};
-use timer_ports::{Deadline, Due, Now, Pause, Wall};
+use timer_ports::{Due, Elapsed, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
@@ -81,8 +82,8 @@ where
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
                 let read = tail(0).and_then(|stamped| {
-                    let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
-                    match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
+                    let now = SystemTime::from(self.clock.ask(Now));
+                    match Due::within(Elapsed::from(stamped.stamps.since(Stamp::Touched, now)), *bound) {
                         Due::Pending => tail(*length.inner()),
                         Due::Passed => Ok(stamped),
                     }
@@ -123,7 +124,8 @@ where
     }
 
     fn aged(&self, stamps: Stamps) -> Aged {
-        let aged = |stamp: Stamp| self.clock.ask(Now).since(Wall::from(stamps.dated(stamp)));
+        let now = SystemTime::from(self.clock.ask(Now));
+        let aged = |stamp: Stamp| Elapsed::from(stamps.since(stamp, now));
         Aged::new(aged(Stamp::Born), aged(Stamp::Touched))
     }
 

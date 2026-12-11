@@ -123,6 +123,13 @@ impl From<Pause> for Duration {
     }
 }
 
+impl Due {
+    #[must_use]
+    pub fn within(since: Elapsed, timeout: Timeout) -> Due {
+        if since < Elapsed::from(timeout) { Due::Pending } else { Due::Passed }
+    }
+}
+
 impl Deadline {
     #[must_use]
     pub fn after(start: Wall, timeout: Timeout) -> Deadline {

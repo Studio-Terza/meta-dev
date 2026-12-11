@@ -22,8 +22,8 @@ impl Filed {
     }
 
     #[must_use]
-    pub fn size(&self) -> Size {
-        self.size
+    pub fn holds(&self, size: Size) -> Option<&Filed> {
+        Some(self).filter(|filed| filed.size == size)
     }
 }
 

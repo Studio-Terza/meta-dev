@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Location, Naming};
+use file_ports::{Location, Naming, Text};
 use lint::{Holding, Lint, Root, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
@@ -33,7 +34,8 @@ struct Linted {
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
         goldens
@@ -46,7 +48,8 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
 }
@@ -55,7 +58,8 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
 fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
 }

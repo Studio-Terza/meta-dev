@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use derive::Ours;
 
 use console_ports::{Answer, Shown};
-use file_ports::{Location, Naming, Part, Text};
+use file_ports::{Location, Naming, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
@@ -271,20 +271,17 @@ impl<'cone> Changed<'cone> {
                 depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
             }
         };
-        let tests = Part::Named(OsStr::new(Changed::TESTS));
         let tested: Vec<(Root, Option<BinaryName>)> = paths
             .iter()
-            .filter(|path| path.components().any(|part| part == tests))
-            .map(|path| {
-                let root: Location = path.components().take_while(|part| *part != tests).collect();
-                let below = path.components().skip_while(|part| *part != tests).nth(1);
-                let named = below.map(|part| Location::new(part.as_os_str()));
+            .filter_map(|path| {
+                let root = path.above(Changed::TESTS)?;
+                let named = path.below(Changed::TESTS);
                 let binary = named.map(|first| {
                     let source = first.name(Naming::Extension) == Some(OsStr::new(Changed::SOURCE));
                     let stem = if source { first.name(Naming::Stem).unwrap_or_default() } else { first.as_os_str() };
                     BinaryName::new(stem.to_string_lossy().into_owned())
                 });
-                (Root(root), binary)
+                Some((Root(root), binary))
             })
             .collect();
         let binaries = tested
