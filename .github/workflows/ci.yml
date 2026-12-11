@@ -28,11 +28,11 @@ jobs:
       - run: cargo fmt --check
       - name: the timer, built apart from the stage it times
         run: cargo build --locked -q --bin ci --target-dir ../timer
-      - name: the target key, the toolchain, profiles and environment, then the registry lockfile
+      - name: the target key, the toolchain, profiles and environment, then cargo's resolve graph
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
-          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          registry=$(cargo metadata --locked --format-version 1 | jq -cS .resolve | sha256sum | cut -c1-64)
           echo "prefix=clippy-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
@@ -69,22 +69,24 @@ jobs:
       - uses: rui314/setup-mold@v1
       - name: the timer, built apart from the stage it times
         run: cargo build --locked -q --bin ci --target-dir ../timer
-      - name: the target key, the toolchain, profiles and environment, then the registry lockfile
+      - name: the target key, the toolchain, profiles and environment, then cargo's resolve graph
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
-          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          registry=$(cargo metadata --locked --format-version 1 | jq -cS .resolve | sha256sum | cut -c1-64)
           echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
       - name: test-compile starts here, before target/ is restored
         run: date +%s.%N > ../test-compile.start
-      - name: the cone, the crates the diff changes and every crate depending on them
+      - name: the cone, the crates the diff changes, those depending on them and those cargo resolves anew
         id: cone
         run: |
           git diff --numstat --no-renames HEAD^1 HEAD > ../changed
-          cargo metadata --locked --format-version 1 --no-deps > ../metadata.json
-          "$TIMER" cone ../metadata.json ../changed "$GITHUB_OUTPUT"
+          cargo metadata --locked --format-version 1 > ../metadata.json
+          mkdir -p ../base && git archive HEAD^1 | tar -x -C ../base
+          cargo metadata --locked --format-version 1 --manifest-path ../base/Cargo.toml > ../base.json || true
+          "$TIMER" cone ../base.json ../metadata.json ../changed "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: restore
         with:

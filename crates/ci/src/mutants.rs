@@ -15,6 +15,7 @@ use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Ste
 use newtype::{Newtype, Serialize, Wrapping};
 use pipeline::Measure;
 
+use crate::cone::{Crate, Metadata, Reached};
 use crate::failure::Failure;
 use crate::kills::{Binary, BinaryName, Mutant, Package, Reach};
 use crate::named::{File, Row};
@@ -32,6 +33,8 @@ pub struct Plan {
     diff: File,
     changed: File,
     reach: File,
+    base: File,
+    head: File,
     unselected: File,
     output: File,
 }
@@ -60,9 +63,10 @@ struct Shard(usize);
 struct Tested(String);
 
 #[derive(Ours, Debug, serde::Serialize)]
-struct Reaching {
+struct Picked {
     tested: Vec<Tested>,
     reaching: Vec<Binary>,
+    depended: Vec<Crate>,
 }
 
 #[derive(Newtype, Clone, Copy, Debug)]
@@ -75,16 +79,11 @@ struct Root(Location);
 struct Key(String);
 
 #[derive(Debug)]
-struct Changed {
+struct Changed<'cone> {
     tested: BTreeSet<Root>,
     binaries: BTreeSet<Binary>,
-    scope: Scope,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Scope {
-    Every,
-    Reached,
+    depended: BTreeMap<Crate, Root>,
+    cone: &'cone Reached,
 }
 
 #[derive(Debug, Default)]
@@ -93,13 +92,13 @@ struct Killers(BTreeMap<Key, BTreeSet<Binary>>);
 #[derive(Debug)]
 struct Selecting<'plan> {
     in_diff: &'plan BTreeSet<Mutant>,
-    changed: &'plan Changed,
+    changed: &'plan Changed<'plan>,
     killers: &'plan Killers,
 }
 
 #[derive(Debug)]
 struct Planned<'plan> {
-    changed: &'plan Changed,
+    changed: &'plan Changed<'plan>,
     selected: &'plan [Listed],
     count: Tally,
     in_diff: &'plan BTreeSet<Mutant>,
@@ -136,23 +135,32 @@ struct Appending {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    pub(crate) fn new([workspace, diff, changed, reach, unselected, output]: [File; 6]) -> Plan {
-        Plan { workspace, diff, changed, reach, unselected, output }
+    pub(crate) fn new([workspace, diff, changed, reach, base, head, unselected, output]: [File; 8]) -> Plan {
+        Plan { workspace, diff, changed, reach, base, head, unselected, output }
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         Reading { reads: File::reads(&self.inputs()), plan: self }.driven(tape)
     }
 
-    fn inputs(&self) -> [File; 4] {
-        [self.workspace.clone(), self.diff.clone(), self.changed.clone(), self.reach.clone()]
+    fn inputs(&self) -> [File; 6] {
+        [
+            self.workspace.clone(),
+            self.diff.clone(),
+            self.changed.clone(),
+            self.reach.clone(),
+            self.base.clone(),
+            self.head.clone(),
+        ]
     }
 
-    fn selection([listed, diff, numstat, reached]: [Text; 4]) -> Result<Selection, Failure> {
+    fn selection([listed, diff, numstat, reached, base, head]: [Text; 6]) -> Result<Selection, Failure> {
         let workspace = Listed::all(&listed)?;
         let in_diff: BTreeSet<Mutant> = Listed::all(&diff)?.into_iter().map(|mutant| mutant.name).collect();
         let killers = Killers::from(&Json::first::<Reach>(reached.read()).unwrap_or_else(|| Ok(Reach::default()))?);
-        let changed = Changed::read(&numstat, &killers)?;
+        let metadata = Metadata::read(&head)?;
+        let cone = metadata.reached(&base, &numstat)?;
+        let changed = Changed::read(&numstat, &killers, &metadata, &cone)?;
         let count = Tally(workspace.len());
         let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
         let Partition { selected, unselected } =
@@ -204,7 +212,9 @@ impl Selecting<'_> {
             Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
             None => self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some()),
         };
-        if self.changed.scope == Scope::Every || self.in_diff.contains(&mutant.name) || reached {
+        let depended = self.changed.depended.values().any(|root| mutant.file.inner().under(&root.0).is_some());
+        let blind = matches!(self.changed.cone, Reached::Every { .. });
+        if blind || self.in_diff.contains(&mutant.name) || reached || depended {
             Partition { selected: vec![mutant], unselected: Vec::new() }
         } else {
             Partition { selected: Vec::new(), unselected: vec![mutant] }
@@ -240,18 +250,16 @@ impl From<&Reach> for Killers {
     }
 }
 
-impl Changed {
+impl<'cone> Changed<'cone> {
     const TESTS: &'static str = "tests";
     const SOURCE: &'static str = "rs";
-    const HARNESS: [&'static str; 5] = [
-        ".cargo/mutants.toml",
-        ".github/workflows/mutants.yml",
-        "crates/ci/src/mutants.rs",
-        "crates/test-failure/",
-        "Cargo.lock",
-    ];
 
-    fn read(numstat: &Text, killers: &Killers) -> Result<Changed, Failure> {
+    fn read(
+        numstat: &Text,
+        killers: &Killers,
+        metadata: &Metadata,
+        cone: &'cone Reached,
+    ) -> Result<Changed<'cone>, Failure> {
         let paths: Vec<Location> = Lines::from(numstat.read())
             .into_iter()
             .map(|line| match Fields::from(line.as_str()).as_ref() {
@@ -259,10 +267,13 @@ impl Changed {
                 _ => Err(Failure::Numstat(Row::new(line))),
             })
             .collect::<Result<_, Failure>>()?;
-        let held = paths
-            .iter()
-            .any(|path| Changed::HARNESS.iter().any(|harness| path.under(&Location::from(*harness)).is_some()));
-        let scope = if held { Scope::Every } else { Scope::Reached };
+        let inside = metadata.inside();
+        let depended: BTreeMap<Crate, Root> = match cone {
+            Reached::Every { .. } => BTreeMap::new(),
+            Reached::Crates { depended, .. } => {
+                depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
+            }
+        };
         let tests = Part::Named(OsStr::new(Changed::TESTS));
         let tested: Vec<(Root, Option<BinaryName>)> = paths
             .iter()
@@ -292,19 +303,23 @@ impl Changed {
                 }
             })
             .collect();
-        Ok(Changed { tested: tested.into_iter().map(|(root, _binary)| root).collect(), binaries, scope })
+        Ok(Changed { tested: tested.into_iter().map(|(root, _binary)| root).collect(), binaries, depended, cone })
     }
 }
 
-impl Changed {
-    const EVERY: &'static str = "mutants: the test harness or the mutants plan changed, so every one reruns";
+impl Changed<'_> {
+    const UNREAD: &'static str = "mutants: the base metadata is unread, so every one reruns";
 
     fn said(&self) -> Result<Message, Failure> {
-        match self.scope {
-            Scope::Every => Ok(Message::new(String::from(Changed::EVERY))),
-            Scope::Reached => {
+        match self.cone {
+            Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
+            Reached::Crates { .. } => {
                 let tested = self.tested.iter().map(|root| Tested(root.0.display().to_string())).collect();
-                let reaching = Reaching { tested, reaching: self.binaries.iter().cloned().collect() };
+                let reaching = Picked {
+                    tested,
+                    reaching: self.binaries.iter().cloned().collect(),
+                    depended: self.depended.keys().cloned().collect(),
+                };
                 Json::Compact.written(&reaching).map(Message::new).map_err(Failure::Unserialized)
             }
         }
