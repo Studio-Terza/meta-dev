@@ -8,9 +8,10 @@ use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, Sessio
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
+use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Request, Stores};
 use port_core::{Op, Port, Run};
-use sqlite_ports::{Sqlite, SqliteOpener};
+use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_ports::{
     Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
 };
@@ -311,6 +312,19 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
         .collect();
     let continued = |session: &str| (session.to_owned(), Some("o1".to_owned()), Some(Trigger::Continued));
     Passed::equal(&opened, &vec![continued("agent-a"), continued("agent-b")])
+}
+
+#[test]
+fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares() -> Result<ExitCode, Failed> {
+    let schema = "CREATE TABLE held (counted INTEGER NOT NULL, whole INT, measured REAL, said TEXT NOT NULL, \
+                  held BLOB, anything ANY) STRICT;";
+    let queries = [
+        "SELECT counted, whole, measured, said, held, anything FROM held WHERE counted = ?1 AND said = ?2",
+        "SELECT count(*) FROM held",
+    ];
+    let described = Described::all(schema, &queries)?;
+    let shown = Json::Pretty.written(&described)?;
+    test_failure::golden!("tests/described.json").checked(shown)
 }
 
 #[test]

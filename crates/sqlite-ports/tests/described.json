@@ -1,0 +1,61 @@
+[
+  {
+    "query": "SELECT counted, whole, measured, said, held, anything FROM held WHERE counted = ?1 AND said = ?2",
+    "describe": {
+      "columns": [
+        {
+          "name": "counted",
+          "type_info": "Integer"
+        },
+        {
+          "name": "whole",
+          "type_info": "Integer"
+        },
+        {
+          "name": "measured",
+          "type_info": "Real"
+        },
+        {
+          "name": "said",
+          "type_info": "Text"
+        },
+        {
+          "name": "held",
+          "type_info": "Blob"
+        },
+        {
+          "name": "anything",
+          "type_info": "Null"
+        }
+      ],
+      "parameters": {
+        "Right": 2
+      },
+      "nullable": [
+        false,
+        true,
+        true,
+        false,
+        true,
+        true
+      ]
+    }
+  },
+  {
+    "query": "SELECT count(*) FROM held",
+    "describe": {
+      "columns": [
+        {
+          "name": "count(*)",
+          "type_info": "Null"
+        }
+      ],
+      "parameters": {
+        "Right": 0
+      },
+      "nullable": [
+        null
+      ]
+    }
+  }
+]
