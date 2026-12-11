@@ -61,9 +61,9 @@ impl Hook for Used {
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let local = Read(ground.kept(Kept::Local).file());
-        match self.tool() {
+        self.made(|tool, cwd| match tool {
             Tool::Bash(input) => {
-                let pushed = input.pushed(ground, &ground.resolved(self.directory()));
+                let pushed = input.pushed(ground, &ground.resolved(cwd));
                 let merging = Merging { pushed, ground, merged: None };
                 match input.merged(ground) {
                     Some(pull) => Opening { local, merging, pull }.driven(tape),
@@ -71,11 +71,11 @@ impl Hook for Used {
                 }
             }
             Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
-                let path = edited.file().clone();
+                let path = edited.made(Given::clone);
                 let other = Some(ground.resolved(&path)).filter(|file| *file != ground.kept(Kept::Local));
                 Rereading { local, edited: other.map(|file| Read(file.file())), ground, path }.driven(tape)
             }
-        }
+        })
     }
 }
 

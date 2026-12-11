@@ -61,12 +61,8 @@ impl TryFrom<Raw> for Used {
 }
 
 impl Used {
-    pub fn tool(&self) -> &Tool {
-        &self.tool
-    }
-
-    pub fn directory(&self) -> &Given {
-        &self.cwd
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Tool, &'held Given) -> Held) -> Held {
+        built(&self.tool, &self.cwd)
     }
 }
 
@@ -87,8 +83,8 @@ impl Input {
 }
 
 impl Edited {
-    pub fn file(&self) -> &Given {
-        &self.file_path
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Given) -> Held) -> Held {
+        built(&self.file_path)
     }
 }
 
@@ -105,13 +101,13 @@ impl Checkout {
         (self.branch.as_ref() == Some(branch)).then_some(self)
     }
 
-    pub fn head(&self) -> Option<CommitSha> {
-        self.head
+    pub fn at(&self, head: CommitSha) -> Option<&Checkout> {
+        Some(self).filter(|checkout| checkout.head == Some(head))
     }
 }
 
 impl Checkout {
-    pub fn place(&self) -> &Place {
-        &self.path
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Place, Option<CommitSha>) -> Held) -> Held {
+        built(&self.path, self.head)
     }
 }

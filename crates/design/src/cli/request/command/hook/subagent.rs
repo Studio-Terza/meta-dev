@@ -75,7 +75,7 @@ impl Hook for Finishing {
         ground: &'hook Ground,
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
-        let directory = ground.resolved(self.directory());
+        let directory = self.made(|_said, _reminder, cwd| ground.resolved(cwd));
         let desk = tape.made(|now| Desk { ground, local: Local::default(), directory, start: now });
         Opening { local: Read(ground.kept(Kept::Local).file()), finishing: self, unread: desk }.driven(tape)
     }
@@ -85,24 +85,24 @@ impl<'ground> Settling<'ground> {
     fn began(self) -> Began<'ground> {
         let Origin { checkout, repository } = self.origin.clone();
         let directory = checkout.inner().clone();
-        match self.report.at() {
+        match self.report.made(|at| at) {
             At::Pull(pushed) => Began::Heading(Heading {
-                head: PullHead { pull: pushed.pull(), repository, directory },
+                head: pushed.made(|pull, _head| PullHead { pull, repository, directory }),
                 settling: self,
             }),
             At::Branch(branched) => Began::Remote(Remote {
-                remote: RemoteHead { branch: branched.branch().clone(), repository, directory },
+                remote: branched.made(|branch, _head| RemoteHead { branch: branch.clone(), repository, directory }),
                 settling: self,
             }),
         }
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
-        self.desk.escalated(Some(self.report.at()), Escalation::Unread(step))
+        self.desk.escalated(Some(self.report.made(|at| at)), Escalation::Unread(step))
     }
 
     fn tipped(self, tip: Tip) -> Then<Seeking<'ground>> {
-        let at = self.report.at();
+        let at = self.report.made(|at| at);
         match tip.head.filter(|held| *held == at.head()) {
             Some(head) => Then::Next(Seeking {
                 worktrees: WorktreeList { directory: self.origin.checkout.inner().clone() },
@@ -189,7 +189,8 @@ impl<'ground> Settling<'ground> {
         let desk = Desk { local: Local::heard(read), ..unread };
         let resolved = desk.local.origin(|given| desk.ground.resolved(given));
         let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
-        match (finishing.said(), finishing.reminder(), resolved) {
+        let (said, reminder) = finishing.made(|said, reminder, _directory| (said, reminder));
+        match (said, reminder, resolved) {
             (Said::Typed(report), _reminder, Some(origin)) => Settling { desk, report, origin }.began(),
             (Said::Typed(Report::Blocked(at, blocker)), _reminder, None) => {
                 escalated(&desk, Some(at), Escalation::Blocker(blocker.clone()))
@@ -236,7 +237,7 @@ impl<'ground> Settling<'ground> {
         match found {
             Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
             Ok(Some(worktree)) => Sought::Probing(Probing {
-                merging: MergeHead { directory: worktree.place().inner().clone() },
+                merging: MergeHead { directory: worktree.made(|place, _head| place.inner().clone()) },
                 settling,
                 worktree,
                 head,
@@ -249,11 +250,11 @@ impl<'ground> Settling<'ground> {
         let Probing { settling, worktree, head, .. } = state;
         match merging.and_then(Ran::printed) {
             Some(_merging) => {
-                let shown = settling.desk.ground.rendered(worktree.place());
-                Then::finished(Sent::ended(settling.report.at(), Unsettled::Merging(shown)))
+                let shown = worktree.made(|place, _head| settling.desk.ground.rendered(place));
+                Then::finished(Sent::ended(settling.report.made(|at| at), Unsettled::Merging(shown)))
             }
             None => Then::Next(Surveying {
-                status: StatusShort { directory: worktree.place().inner().clone() },
+                status: StatusShort { directory: worktree.made(|place, _head| place.inner().clone()) },
                 settling,
                 worktree,
                 head,
@@ -263,13 +264,14 @@ impl<'ground> Settling<'ground> {
 
     fn surveying(state: Surveying<'ground>, status: Result<Changes, Unanswered<Infallible>>) -> Surveyed<'ground> {
         let Surveying { settling, worktree, head, .. } = state;
-        let shown = settling.desk.ground.rendered(worktree.place());
-        let at = settling.report.at();
+        let shown = worktree.made(|place, _head| settling.desk.ground.rendered(place));
+        let at = settling.report.made(|at| at);
         match status.map(Changes::dirty) {
             Err(_unrun) => Surveyed::Finished(settling.unread(UnreadStep::Status)),
             Ok(Some(dirty)) => Surveyed::Finished(Sent::ended(at, Unsettled::Dirty(shown, dirty))),
-            Ok(None) if worktree.head() != Some(head) => {
-                Surveyed::Finished(Sent::ended(at, Unsettled::Unpushed(shown, worktree.head())))
+            Ok(None) if worktree.at(head).is_none() => {
+                let unpushed = worktree.made(|_place, held| Unsettled::Unpushed(shown, held));
+                Surveyed::Finished(Sent::ended(at, unpushed))
             }
             Ok(None) => Surveyed::Landing(settling.landing()),
         }
@@ -278,13 +280,13 @@ impl<'ground> Settling<'ground> {
 
 impl From<&Pushed> for Target {
     fn from(pushed: &Pushed) -> Target {
-        Target::Pull(pushed.pull())
+        pushed.made(|pull, _head| Target::Pull(pull))
     }
 }
 
 impl From<&Branched> for Target {
     fn from(branched: &Branched) -> Target {
-        Target::Branch(BranchName::new(branched.branch().to_string()))
+        branched.made(|branch, _head| Target::Branch(BranchName::new(branch.to_string())))
     }
 }
 

@@ -102,11 +102,11 @@ pub(super) enum Concluded<'ground> {
 
 impl<'ground> Citing<'ground> {
     pub(super) fn began(desk: Desk<'ground>, origin: Origin, branched: Branched) -> Citing<'ground> {
-        let compare = Compare::Ahead {
-            head: branched.head(),
+        let compare = branched.made(|_branch, head| Compare::Ahead {
+            head,
             repository: origin.repository.clone(),
             directory: origin.checkout.inner().clone(),
-        };
+        });
         Citing { compare, opening: Opening { desk, origin, branched } }
     }
 }
@@ -114,7 +114,7 @@ impl<'ground> Citing<'ground> {
 impl<'ground> Awaiting<'ground> {
     fn awaited(self, reconciled: Result<Reconciled, Failure>) -> Then<Polling<'ground>> {
         let Awaiting(watched) = self;
-        let pull = watched.pushed.pull();
+        let pull = watched.pushed.made(|pull, _head| pull);
         let done = reconciled.ignoring(Ignored::Unreconciled);
         let refused = done.as_ref().and_then(|read| read.dispatch(pull)) == Some(Attempted::Refused);
         let escalated = done.as_ref().and_then(|read| read.escalation(pull)).is_some();
@@ -123,7 +123,7 @@ impl<'ground> Awaiting<'ground> {
             (true, _escalated, _moved) => Then::finished(watched.unread(UnreadStep::Dispatch)),
             (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
             (false, false, Some(followed)) => {
-                let head = Sha::new(watched.pushed.head().to_string());
+                let head = Sha::new(watched.pushed.made(|_pull, head| head).to_string());
                 let told = Moved { head, followed };
                 let reason = Encoded::told(&Shown::said(Moved::TOLD), [&told]);
                 Then::finished(Desk::finished(Ok(Reply::Block { reason })))
@@ -136,7 +136,7 @@ impl<'ground> Awaiting<'ground> {
 impl<'ground> Judging<'ground> {
     fn judged(self, reconciled: Result<Reconciled, Failure>) -> Concluded<'ground> {
         let Judging { watched, verdict } = self;
-        let pull = watched.pushed.pull();
+        let pull = watched.pushed.made(|pull, _head| pull);
         let done = reconciled.ignoring(Ignored::Unreconciled);
         match (done.as_ref().and_then(|read| read.escalation(pull)), verdict) {
             (Some(_raised), _verdict) => Concluded::Finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
@@ -180,7 +180,7 @@ impl<'ground> Watched<'ground> {
 
     fn listed(&self) -> ChecksList {
         ChecksList {
-            pull: self.pushed.pull(),
+            pull: self.pushed.made(|pull, _head| pull),
             repository: self.origin.repository.clone(),
             directory: self.origin.checkout.inner().clone(),
         }
@@ -188,7 +188,7 @@ impl<'ground> Watched<'ground> {
 
     fn head(&self) -> PullHead {
         PullHead {
-            pull: self.pushed.pull(),
+            pull: self.pushed.made(|pull, _head| pull),
             repository: self.origin.repository.clone(),
             directory: self.origin.checkout.inner().clone(),
         }
@@ -200,7 +200,7 @@ impl<'ground> Watched<'ground> {
     }
 
     fn logging(self, jobs: Vec<FailedJob>, excerpts: Vec<Excerpt>) -> Concluded<'ground> {
-        if let Some(job) = jobs.first().map(FailedJob::job) {
+        if let Some(job) = jobs.first().map(|failed| failed.made(|_check, job| job)) {
             let log = JobLog {
                 job,
                 repository: self.origin.repository.clone(),
@@ -208,8 +208,11 @@ impl<'ground> Watched<'ground> {
             };
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self })
         } else {
-            let head = Sha::new(self.pushed.head().to_string());
-            let logged = Logged { failed: self.pushed.pull(), head, jobs: excerpts };
+            let logged = self.pushed.made(|pull, head| Logged {
+                failed: pull,
+                head: Sha::new(head.to_string()),
+                jobs: excerpts,
+            });
             let reason = Encoded::told(&Shown::said(Logged::TOLD), [&logged]);
             Concluded::Finished(Desk::finished(Ok(Reply::Block { reason })))
         }
@@ -326,7 +329,7 @@ impl<'ground> Opening<'ground> {
         match titled {
             Ok(title) => {
                 let create = PullCreate {
-                    branch: opening.branched.branch().clone(),
+                    branch: opening.branched.made(|branch, _head| branch.clone()),
                     title: title.to_string(),
                     body: PullBody::generated(&body.line()).inner().clone(),
                     repository: opening.origin.repository.clone(),
@@ -343,7 +346,7 @@ impl<'ground> Opening<'ground> {
         match created.and_then(Ran::printed) {
             Some(_printed) => {
                 let pull = BranchPull {
-                    branch: opening.branched.branch().clone(),
+                    branch: opening.branched.made(|branch, _head| branch.clone()),
                     repository: opening.origin.repository.clone(),
                     directory: opening.origin.checkout.inner().clone(),
                 };
@@ -361,7 +364,7 @@ impl<'ground> Opening<'ground> {
         match answered {
             Ok(opened) => {
                 let Opening { desk, origin, branched } = opening;
-                let pushed = Pushed::new(Opened::pull(opened), branched.head());
+                let pushed = branched.made(|_branch, head| Pushed::new(Opened::pull(opened), head));
                 let passed = vec![Target::from(&pushed), Target::from(&branched)];
                 Then::Next(Watched::began(desk, origin, pushed, passed))
             }
@@ -384,12 +387,12 @@ impl<'ground> Opening<'ground> {
     fn holding(state: Holding<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Held<'ground> {
         let Holding { watched, verdict, deadline, .. } = state;
         match (viewed.map(|head| head.made(|_branch, sha| sha)), verdict) {
-            (Ok(held), Some(read)) if held == watched.pushed.head() => {
+            (Ok(held), Some(read)) if held == watched.pushed.made(|_pull, head| head) => {
                 Held::Judging(Boxed::new(watched.reconciled(|judged| Judging { watched: judged, verdict: read })))
             }
-            (Ok(held), None) if held == watched.pushed.head() => {
+            (Ok(held), None) if held == watched.pushed.made(|_pull, head| head) => {
                 let watch = ChecksWatch {
-                    pull: watched.pushed.pull(),
+                    pull: watched.pushed.made(|pull, _head| pull),
                     repository: watched.origin.repository.clone(),
                     directory: watched.origin.checkout.inner().clone(),
                 };
@@ -455,8 +458,8 @@ impl Excerpt {
         let skipped = whole.len().saturating_sub(Excerpt::LINES);
         let lines = if missed.is_empty() { whole.into_iter().skip(skipped).collect() } else { missed };
         Excerpt {
-            check: failed.check().clone(),
-            job: Job::new(failed.job().to_string()),
+            check: failed.made(|check, _job| check.clone()),
+            job: failed.made(|_check, job| Job::new(job.to_string())),
             lines: lines.into_iter().map(Line::new).collect(),
         }
     }
