@@ -251,7 +251,8 @@ impl Spending {
     fn cited(listed: &Listed) -> Vec<PullDetail> {
         let summary = listed.summary();
         let line = summary.as_deref().and_then(SpecLine::read);
-        let details: Vec<Detail> = line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect());
+        let details: Vec<Detail> =
+            line.map_or_default(|read| read.cited().iter().copied().map(|cited| cited.made()).collect());
         details
             .iter()
             .map(|detail| {

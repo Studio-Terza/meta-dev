@@ -93,11 +93,11 @@ impl Edited {
 
 impl Checkout {
     pub fn new(listed: &Worktree<'_>, ground: &Ground) -> Checkout {
-        Checkout {
-            path: ground.resolved(&Given::new(Location::from(listed.path()))),
-            head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
-            branch: listed.branch().map(Branch::from),
-        }
+        listed.made(|path, head, branch| Checkout {
+            path: ground.resolved(&Given::new(Location::from(path))),
+            head: head.and_then(|sha| sha.parse().ignoring(Ignored::Unheaded)),
+            branch: branch.map(Branch::from),
+        })
     }
 
     pub fn on(self, branch: &Branch) -> Option<Checkout> {

@@ -88,12 +88,11 @@ impl<'text> From<&'text str> for Prose<'text> {
 
 impl<'text> Prose<'text> {
     #[must_use]
-    pub fn words(&self) -> usize {
-        self.words
+    pub fn shorter(&self, than: usize) -> Option<&Prose<'text>> {
+        Some(self).filter(|prose| prose.words < than)
     }
 
-    #[must_use]
-    pub fn answered(&self) -> Option<&'text str> {
-        self.answered
+    pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Option<Held> {
+        self.answered.map(built)
     }
 }

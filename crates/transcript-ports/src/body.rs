@@ -30,9 +30,9 @@ impl Body {
     }
 
     pub fn answered(&self, lead: Option<&Body>) -> Result<Option<Body>, Malformed> {
-        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).words() < Body::SHORT);
-        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered());
-        sentence.map(|answered| Body::try_new(String::from(answered))).transpose()
+        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).shorter(Body::SHORT).is_some());
+        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).made(String::from));
+        sentence.map(Body::try_new).transpose()
     }
 }
 

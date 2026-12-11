@@ -180,8 +180,10 @@ impl Reconciling {
     fn checkouts(listing: &Listing) -> Vec<Checkout> {
         let worktrees = listing.worktrees();
         let checkout = |listed: &Worktree<'_>| -> Option<Checkout> {
-            let head = listed.head()?.parse().ignoring(Ignored::Unheaded)?;
-            Some(Checkout { path: Location::from(listed.path()), branch: Branch::from(listed.branch()?), head })
+            listed.made(|path, sha, branch| {
+                let head = sha?.parse().ignoring(Ignored::Unheaded)?;
+                Some(Checkout { path: Location::from(path), branch: Branch::from(branch?), head })
+            })
         };
         worktrees.listed().iter().filter_map(checkout).collect()
     }

@@ -58,7 +58,7 @@ impl Repository {
 
     #[must_use]
     pub fn remote(url: &str) -> Option<Repository> {
-        Remote::read(url).map(|remote| Repository::from(remote.slug()))
+        Remote::read(url).map(|remote| remote.made(Repository::from))
     }
 }
 

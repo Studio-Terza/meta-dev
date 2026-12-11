@@ -561,6 +561,7 @@ dependencies = [
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]

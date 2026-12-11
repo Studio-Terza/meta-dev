@@ -307,7 +307,7 @@ impl Queue {
             let question = Cause::Blocker(Blocker::Question(detail));
             self.escalations.values().any(|escalated| escalated.cause == question)
         };
-        line.cited().iter().copied().map(Detail::from).any(asked).then_some(open.number())
+        line.cited().iter().copied().map(|cited| cited.made()).any(asked).then_some(open.number())
     }
 
     #[must_use]
@@ -538,8 +538,8 @@ impl Detail {
         let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
         let first = merged.and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
-        let kept = |cited: &&Cited<'_>| deliveries.contains(&cited.delivery());
-        line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(Detail::from).collect())
+        let kept = |cited: &&Cited<'_>| cited.delivered(deliveries).is_some();
+        line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(|cited| cited.made()).collect())
     }
 }
 
@@ -583,7 +583,7 @@ impl From<grammar::report::Cause<'_>> for Blocker {
             grammar::report::Cause::Design(function) => Blocker::Design(Function(
                 function.segments().into_iter().map(|named| Segment(named.to_owned())).collect(),
             )),
-            grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
+            grammar::report::Cause::Question(cited) => Blocker::Question(cited.made()),
             grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
         }
     }

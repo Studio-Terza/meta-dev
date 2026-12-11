@@ -41,8 +41,8 @@ impl Barred {
         let green = checks.iter().filter(|check| check.state() == Bucket::Passed);
         let passed = green.map(|check| check.name().clone()).collect();
         let first = Lines::from(viewed.body().inner().as_str()).into_iter().next().unwrap_or_default();
-        let cited =
-            SpecLine::read(&first).map_or_default(|line| line.cited().iter().copied().map(Detail::from).collect());
+        let cited = SpecLine::read(&first)
+            .map_or_default(|line| line.cited().iter().copied().map(|cited| cited.made()).collect());
         Barred { pull, viewed, passed, cited }
     }
 

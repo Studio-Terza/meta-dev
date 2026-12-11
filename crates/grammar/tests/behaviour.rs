@@ -57,15 +57,12 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
-            let each: Vec<String> = Cited::each(text)
-                .iter()
-                .map(|cited| format!("{} {} {:?}", cited.project(), cited.detail(), cited.delivery()))
-                .collect();
+            let each: Vec<String> = Cited::each(text).iter().map(ToString::to_string).collect();
             format!("{each:?}")
         }))
         .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
         .chain(Lexed("envelope", &texts.envelopes).shown(|text| format!("{:?}", Envelope::read(text))))
-        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
+        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::timeout))))
         .chain(Lexed("spec line", &texts.spec_lines).shown(|text| {
             let cited =
                 SpecLine::read(text).map(|line| line.cited().iter().map(ToString::to_string).collect::<Vec<_>>());
@@ -80,7 +77,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         }))
         .chain(
             Lexed("notice", &texts.notices)
-                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.task()))),
+                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.made(str::to_owned)))),
         )
         .chain(Lexed("stem", &texts.stems).shown(|text| format!("{:?}", TaskFile::read(text).map(|file| file.ids()))))
         .chain(Lexed("served", &texts.served).shown(|text| format!("{:?}", Served::read(text))))
@@ -88,18 +85,15 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Compound))))
         .chain(Lexed("line", &texts.logs).shown(|text| format!("{:?}", TestLine::read(text))))
         .chain(Lexed("trailers", &texts.trailers).shown(|text| {
-            let each: Vec<&str> = SpecTrailer::each(text).iter().map(SpecTrailer::value).collect();
-            format!("{each:?} {:?}", SpecTrailer::read(text).map(|last| last.value()))
+            let each: Vec<String> =
+                SpecTrailer::each(text).iter().flat_map(SpecTrailer::cited).map(|cited| cited.to_string()).collect();
+            format!("{each:?} {:?}", SpecTrailer::read(text))
         }))
         .chain(
             Lexed("slug", &texts.slugs)
                 .shown(|text| format!("{:?}", Slug::read(text).map(|slug| (slug.owner, slug.name)))),
         )
-        .chain(
-            Lexed("remote", &texts.remotes).shown(|text| {
-                format!("{:?}", Remote::read(text).map(|remote| (remote.slug().owner, remote.slug().name)))
-            }),
-        )
+        .chain(Lexed("remote", &texts.remotes).shown(|text| format!("{:?}", Remote::read(text))))
         .chain(Lexed("memory", &texts.memories).shown(|text| format!("{:?}", Memory::read(text))))
         .chain(Lexed("citations", &texts.citations).shown(|text| format!("{:?}", Citations::read(text))))
         .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))

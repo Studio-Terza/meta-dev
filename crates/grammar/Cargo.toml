@@ -25,6 +25,7 @@ logos.workspace = true
 pipeline = { path = "../pipeline" }
 strum.workspace = true
 thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 proptest.workspace = true

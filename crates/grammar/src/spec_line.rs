@@ -47,7 +47,7 @@ impl fmt::Display for SpecLine<'_> {
             .enumerate()
             .map(|(at, cited)| {
                 let comma = if at == 0 { "" } else { ", " };
-                format!("{comma}{cited}{}", cited.delivery())
+                format!("{comma}{cited}")
             })
             .collect();
         write!(formatter, "spec: {}", shown.concat())

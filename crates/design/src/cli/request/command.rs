@@ -14,7 +14,7 @@ use grammar::Grammar;
 use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 use newtype::Enumerated;
-use timer_ports::{Timeout, Wall};
+use timer_ports::Wall;
 
 use super::Ground;
 use super::persistence::Persistence;
@@ -109,7 +109,7 @@ impl Command {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Span::read).map(Span::timeout);
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),

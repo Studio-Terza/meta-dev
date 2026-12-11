@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use grammar::detail::{Cited, Delivery};
+use grammar::detail::{Cited, Citing, Delivery};
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -46,9 +46,9 @@ impl Detail {
     }
 }
 
-impl From<Cited<'_>> for Detail {
-    fn from(cited: Cited<'_>) -> Detail {
-        Detail { project: Project(cited.project().to_owned()), detail: DetailNumber(cited.detail()) }
+impl Citing<'_> for Detail {
+    fn cited(project: &str, detail: NonZeroU32, _delivery: Delivery) -> Detail {
+        Detail { project: Project(project.to_owned()), detail: DetailNumber(detail) }
     }
 }
 

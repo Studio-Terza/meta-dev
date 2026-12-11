@@ -5,15 +5,15 @@ bare "a b": None
 bare "-a": None
 bare "": None
 bare "abc\n": None
-cited "process-rebuild#D1": ["process-rebuild 1 Complete"]
-cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild 1 Complete", "process-rebuild 2 Complete"]
-cited "a#D1,b#D2 c": ["a 1 Complete", "b 2 Complete"]
+cited "process-rebuild#D1": ["process-rebuild#D1"]
+cited "process-rebuild#D1, process-rebuild#D2": ["process-rebuild#D1", "process-rebuild#D2"]
+cited "a#D1,b#D2 c": ["a#D1", "b#D2"]
 cited "none": []
 cited "": []
-cited "graph#D6 (part)": ["graph 6 Partial"]
-cited "graph#D6 (part), graph#D7": ["graph 6 Partial", "graph 7 Complete"]
-cited "(part) graph#D6": ["graph 6 Complete"]
-cited "graph#D6 (whole)": ["graph 6 Complete"]
+cited "graph#D6 (part)": ["graph#D6 (part)"]
+cited "graph#D6 (part), graph#D7": ["graph#D6 (part)", "graph#D7"]
+cited "(part) graph#D6": ["graph#D6"]
+cited "graph#D6 (whole)": ["graph#D6"]
 bound "Worktree: /w/wt-store": Some(Worktree("/w/wt-store"))
 bound "Shared: /w/specs": Some(Shared("/w/specs"))
 bound "Worktree /w/wt-store, branch b": None
@@ -29,16 +29,16 @@ envelope "<teammate-message teammate_id=\"team-lead\">\\n</teammate-message>": N
 envelope "<teammate-message>": None
 envelope "said <teammate-message teammate_id=\"team-lead\">": None
 envelope "": None
-span "90s": Some(90)
-span "45m": Some(2700)
-span "2h": Some(7200)
-span "1h30m": Some(5400)
-span "0s": Some(0)
+span "90s": Some(Timeout(90))
+span "45m": Some(Timeout(2700))
+span "2h": Some(Timeout(7200))
+span "1h30m": Some(Timeout(5400))
+span "0s": Some(Timeout(0))
 span "5": None
 span "m": None
 span "1d": None
 span "": None
-span "4294967295s": Some(4294967295)
+span "4294967295s": Some(Timeout(4294967295))
 span "4294967295h": None
 span "1h 5m": None
 spec line "spec: tools-retirement#D1, tools-retirement#D2": Some(["tools-retirement#D1", "tools-retirement#D2"])
@@ -525,8 +525,8 @@ line "golden-differs": Some(Differed)
 line "Error: golden-differs": Some(Differed)
 line "Error: golden-differs tests/cases.txt": None
 line "Error: \"golden-differs\"": None
-trailers "Title\n\nBody.\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: C <c@x>": ["a#D1", "b#D2 (part)"] Some("b#D2 (part)")
-trailers "Title\n\nSpec: a#D1, b#D2": ["a#D1, b#D2"] Some("a#D1, b#D2")
+trailers "Title\n\nBody.\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: C <c@x>": ["a#D1", "b#D2 (part)"] Some(SpecTrailer("b#D2 (part)"))
+trailers "Title\n\nSpec: a#D1, b#D2": ["a#D1", "b#D2"] Some(SpecTrailer("a#D1, b#D2"))
 trailers "Spec:a#D1\nthe Spec: b#D2": [] None
 trailers "": [] None
 slug "Studio-Terza/basho": Some(("Studio-Terza", "basho"))
@@ -540,10 +540,10 @@ slug "/r": None
 slug "o/": None
 slug "o/r\n": None
 slug "": None
-remote "https://github.com/Studio-Terza/basho.git\n": Some(("Studio-Terza", "basho"))
-remote "https://github.com/Studio-Terza/basho": Some(("Studio-Terza", "basho"))
-remote "git@github.com:Studio-Terza/meta-dev.git": Some(("Studio-Terza", "meta-dev"))
-remote "git@github.com:owner/name.github.io.git\n": Some(("owner", "name.github.io"))
+remote "https://github.com/Studio-Terza/basho.git\n": Some(Remote(Slug { owner: "Studio-Terza", name: "basho" }))
+remote "https://github.com/Studio-Terza/basho": Some(Remote(Slug { owner: "Studio-Terza", name: "basho" }))
+remote "git@github.com:Studio-Terza/meta-dev.git": Some(Remote(Slug { owner: "Studio-Terza", name: "meta-dev" }))
+remote "git@github.com:owner/name.github.io.git\n": Some(Remote(Slug { owner: "owner", name: "name.github.io" }))
 remote "https://gitlab.com/Studio-Terza/basho.git": None
 remote "Studio-Terza/basho": None
 remote "https://github.com/Studio-Terza/basho.git/extra": None
