@@ -13,7 +13,7 @@ name: mutants
 # and those in a crate whose resolved dependency closure moved since that head, and carries the rest
 # forward as killed; a base cargo metadata that will not read reruns every one. The harness and this
 # plan are code like any other, reaching the crates that hold them and their dependents, and the
-# whole workspace is swept on main after merge by kill-matrix, fix-forward (architecture D9).
+# whole workspace is swept on main weekly by kill-matrix, fix-forward (architecture D9).
 
 on:
   workflow_dispatch:
