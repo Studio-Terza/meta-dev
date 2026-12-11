@@ -103,7 +103,7 @@ impl Budgets {
         let named: Vec<(StageName, Took)> =
             spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
         let judged = named.iter().map(|(stage, took)| {
-            let within = measured.within().and_then(|parent| stages.get(&parent));
+            let within = stages.get(&measured.within());
             match stages.get(stage).or(within) {
                 Some(limit) => {
                     let verdict = limit.judged(*took)?;
@@ -132,17 +132,18 @@ impl Budgets {
 }
 
 impl Measured {
-    const RUN: &'static str = "test-run";
+    const COMPILING: &'static str = "test-compile";
+    const RUNNING: &'static str = "test-run";
 
     pub(crate) fn stage(self, name: &Crate) -> StageName {
         let measured: &'static str = self.into();
         StageName::new(format!("{measured} {name}"))
     }
 
-    fn within(self) -> Option<StageName> {
-        match self {
-            Measured::Test => Some(StageName::new(String::from(Measured::RUN))),
-            Measured::Compile => None,
-        }
+    fn within(self) -> StageName {
+        StageName::new(String::from(match self {
+            Measured::Compile => Measured::COMPILING,
+            Measured::Test => Measured::RUNNING,
+        }))
     }
 }
