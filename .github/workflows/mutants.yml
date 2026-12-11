@@ -8,14 +8,15 @@ name: mutants
 # The run reports itself as the commit status `mutants` on the head it checks: pending when it
 # starts, then its verdict. Branch protection and the hook's check poll both read that status.
 #
-# A mutant runs under the tests of its cone, the crates whose tests can see it, read from the
-# dependency graph; the plan cuts each cone into pieces of at most its mutants a shard and packs the
-# pieces, largest first, into the shards the plan holds, so the shard count is what it always was and
-# a shard runs cargo mutants once for each cone it carries (architecture D10). A plan that selects no
-# mutant plans no shard, so no shard runs and the head passes on the plan alone: a pull request that
-# reaches no mutant holds no runner. A shard tests one mutant at a time: two at once, measured over
-# the same fifty shards and cap, ran 5,309 mutants against 5,250, because a cargo build already fills
-# the runner's cores.
+# A crate's own tests kill its own mutants, so a mutant builds and tests its own crate and no other
+# (architecture D10): the plan cuts each crate into pieces of at most its mutants a shard and packs
+# the pieces, largest first, into the shards the plan holds, so the shard count is what it always was
+# and a shard runs cargo mutants once for each crate it carries. A mutant only a dependent's test
+# kills is a survivor of its own crate, and that crate gains the test. A plan that selects no mutant
+# plans no shard, so no shard runs and the head passes on the plan alone: a pull request that reaches
+# no mutant holds no runner. A shard tests one mutant at a time: two at once, measured over the same
+# fifty shards and cap, ran 5,309 mutants against 5,250, because a cargo build already fills the
+# runner's cores.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
@@ -138,7 +139,7 @@ jobs:
           path: ${{ runner.temp }}/plan
       - name: the runner, which leaves the shard's dependencies built for the mutants to reuse
         run: cargo build --locked -q --bin ci
-      - name: every selected mutant of each cone the shard holds, the unselected carried as caught
+      - name: every selected mutant of each crate the shard holds, the unselected carried as caught
         run: target/debug/ci mutants-shard gate "$RUNNER_TEMP/plan/shards.json" "${{ matrix.shard }}" "$RUNNER_TEMP/plan/unselected.txt" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
         if: always()

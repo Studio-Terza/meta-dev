@@ -6,7 +6,6 @@ use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
 use newtype::Wrapping;
 
-use crate::cone::Metadata;
 use crate::failure::Failure;
 use crate::mutants::{Listed, Shards};
 use crate::named::{Count, File};
@@ -14,7 +13,6 @@ use crate::named::{Count, File};
 #[derive(Clone, Debug)]
 pub struct Sweep {
     workspace: File,
-    head: File,
     count: Count,
     carried: File,
     shards: File,
@@ -68,22 +66,21 @@ struct Telling {
 impl Sweep {
     const SWEPT: &'static str = "mutants: every one of the workspace swept";
 
-    pub(crate) fn new([workspace, head]: [File; 2], count: Count, [carried, shards, output]: [File; 3]) -> Sweep {
-        Sweep { workspace, head, count, carried, shards, output }
+    pub(crate) fn new(workspace: File, count: Count, [carried, shards, output]: [File; 3]) -> Sweep {
+        Sweep { workspace, count, carried, shards, output }
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         Listing { reads: File::reads(&self.inputs()), sweep: self }.driven(tape)
     }
 
-    fn inputs(&self) -> [File; 2] {
-        [self.workspace.clone(), self.head.clone()]
+    fn inputs(&self) -> [File; 1] {
+        [self.workspace.clone()]
     }
 
-    fn swept([listed, head]: [Text; 2], count: Count) -> Result<Swept, Failure> {
+    fn swept([listed]: [Text; 1], count: Count) -> Result<Swept, Failure> {
         let workspace = Listed::all(&listed)?;
-        let metadata = Metadata::read(&head)?;
-        let shards = Shards::planned(&workspace, &metadata.seers(), count);
+        let shards = Shards::planned(&workspace, count);
         let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally().inner());

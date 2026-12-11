@@ -53,16 +53,12 @@ impl Cli {
                 let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
                 Cli::Plan(Plan::new(files.map(Cli::file)))
             }
-            [name, workspace, head, count, unselected, shards, output] if name == Cli::SWEEP => {
-                match Cli::count(count) {
-                    Some(holding) => Cli::Sweep(Sweep::new(
-                        [workspace, head].map(Cli::file),
-                        holding,
-                        [unselected, shards, output].map(Cli::file),
-                    )),
-                    None => Cli::Usage,
+            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
+                Some(holding) => {
+                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
                 }
-            }
+                None => Cli::Usage,
+            },
             [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
                 match (Bearing::read(bearing), Cli::count(held)) {
                     (Some(borne), Some(holding)) => {
