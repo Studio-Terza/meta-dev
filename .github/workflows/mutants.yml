@@ -11,8 +11,9 @@ name: mutants
 # Each shard holds the mutants of one cone: the crates whose tests can see them, read from the
 # dependency graph, are the only packages it builds and tests, and the plan names them in the shard's
 # arguments (architecture D10). A shard holds at most the plan's mutants per shard, as it always has.
-# A plan that selects no mutant plans no shard, and the head passes on the plan alone. A shard tests
-# two mutants at once, so the runner's cores are not idle while one cargo build links.
+# A plan that selects no mutant plans no shard, so no shard runs and the head passes on the plan
+# alone: a pull request that reaches no mutant holds no runner. A shard tests two mutants at once, so
+# the runner's cores are not idle while one cargo build links.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
@@ -113,6 +114,7 @@ jobs:
   mutants-shard:
     name: mutants-shard (${{ matrix.shard.name }})
     needs: mutants-plan
+    if: ${{ needs.mutants-plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

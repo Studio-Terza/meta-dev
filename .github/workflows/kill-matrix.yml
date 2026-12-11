@@ -60,6 +60,7 @@ jobs:
   shard:
     name: shard (${{ matrix.shard.name }})
     needs: plan
+    if: ${{ needs.plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
