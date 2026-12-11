@@ -369,6 +369,50 @@ stamps = [
     "2026-12-07T08:27:00Zjunk",
     "",
 ]
+# Porcelain worktree listings, read for each checkout, its head and its branch.
+worktrees = [
+    """
+worktree /w/wt-tests
+HEAD 0123456789abcdef0123456789abcdef01234567
+branch refs/heads/architecture/own-tests
+
+worktree /w/wt-spill
+HEAD 89abcdef0123456789abcdef0123456789abcdef
+detached
+""",
+    "worktree /w\n",
+    "HEAD 0123456789abcdef0123456789abcdef01234567\n",
+    "worktree /w\nHEAD not-a-sha\nbranch refs/heads/main\n",
+    "",
+]
+# Owner replies and lead messages, read for their word count and the sentence a reply answers.
+prose = [
+    "The sweep is green. Shall I merge it now?",
+    "The sweep is green. I will hold.",
+    "yes do it",
+    "one two three four five six seven eight",
+    "Merge it?\nOr hold?",
+    "",
+]
+# Agent report lines, read for what ended, what it aimed at and the head it left.
+reports = [
+    "DONE #851 0123456789abcdef0123456789abcdef01234567",
+    "DONE architecture/own-tests 0123456789abcdef0123456789abcdef01234567",
+    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 ci",
+    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 design Cone::words",
+    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 question architecture#D10",
+    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567",
+    "DONE #851",
+    "",
+]
+# Check links, read for the job that logged the check.
+links = [
+    "https://github.com/Studio-Terza/meta-dev/actions/runs/4242/job/8484",
+    "https://github.com/o/n/actions/runs/1/job/2?pr=3",
+    "/job/0",
+    "https://github.com/o/n/actions/runs/4242",
+    "",
+]
 # Message uuids, read for the eight hex digits a reader looks one up by.
 shorts = [
     "5cac85ba-9070-4428-8bf1-c7b62215cee6",

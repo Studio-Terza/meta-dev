@@ -6,13 +6,16 @@ use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::bound::{Bound, Envelope};
 use grammar::detail::Cited;
+use grammar::git::{Worktree, Worktrees};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
 use grammar::notice::{TaskFile, TaskNotice};
+use grammar::prose::Prose;
+use grammar::report::{AgentReport, Cause, Ended, JobLink, Target as ReportTarget};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
-use grammar::shell::{Plain, Reach};
+use grammar::shell::{Plain, Ran, Reach, Target};
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
@@ -40,6 +43,57 @@ struct Texts {
     citations: Vec<String>,
     stamps: Vec<String>,
     shorts: Vec<String>,
+    worktrees: Vec<String>,
+    prose: Vec<String>,
+    reports: Vec<String>,
+    links: Vec<String>,
+}
+
+#[derive(Debug)]
+struct Said;
+
+impl Said {
+    fn plain(plain: &Plain) -> String {
+        let spoken: Vec<String> = plain.ran().iter().map(Said::ran).collect();
+        let pushed: Vec<String> = plain.pushes().iter().map(|pushed| format!("{:?}", pushed.directory())).collect();
+        let branched: Vec<String> = plain
+            .branched()
+            .iter()
+            .map(|branched| format!("{} {:?}", branched.branch(), branched.directory()))
+            .collect();
+        let edits: Vec<String> =
+            plain.edits().iter().map(|edited| format!("{:?} {:?}", edited.edit(), edited.directory())).collect();
+        let named: Vec<&str> = plain.named().iter().map(Target::text).collect();
+        format!(
+            "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {:?} {:?} {:?} {:?}",
+            plain.ended(),
+            plain.unruled().len(),
+            plain.interpreted().len(),
+            plain.merges().len()
+        )
+    }
+
+    fn ran(ran: &Ran) -> String {
+        format!("{} {:?}", ran.program(), ran.spoken())
+    }
+
+    fn worktree(worktree: &Worktree<'_>) -> String {
+        format!("{} {:?} {:?}", worktree.path(), worktree.head(), worktree.branch().map(|named| named.to_string()))
+    }
+
+    fn report(report: &AgentReport<'_>) -> String {
+        let named = match report.target() {
+            ReportTarget::Pull(pull) => format!("pull {pull}"),
+            ReportTarget::Branch(branch) => format!("branch {branch}"),
+        };
+        let blocked = match report.ended() {
+            Ended::Done => String::from("done"),
+            Ended::Blocked(Cause::Infrastructure) => String::from("blocked on infrastructure"),
+            Ended::Blocked(Cause::Design(function)) => format!("blocked on {:?}", function.segments()),
+            Ended::Blocked(Cause::Question(cited)) => format!("blocked asking {}", cited.detail()),
+        };
+        format!("{named} {} {blocked}", report.head())
+    }
 }
 
 #[derive(Debug)]
@@ -104,6 +158,30 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("citations", &texts.citations).shown(|text| format!("{:?}", Citations::read(text))))
         .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))
         .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
+        .chain(
+            Lexed("verb", &texts.served)
+                .shown(|text| format!("{:?}", Served::read(text).map(|served| served.verb().to_owned()))),
+        )
+        .chain(
+            Lexed("plain parts", &texts.shell)
+                .shown(|text| format!("{:?}", Plain::read(text, Reach::Plain).as_ref().map(Said::plain))),
+        )
+        .chain(Lexed("worktrees", &texts.worktrees).shown(|text| {
+            let listed: Vec<String> = Worktrees::from(text).listed().iter().map(Said::worktree).collect();
+            format!("{listed:?}")
+        }))
+        .chain(Lexed("prose", &texts.prose).shown(|text| {
+            let read = Prose::from(text);
+            format!("{} {:?}", read.words(), read.answered())
+        }))
+        .chain(
+            Lexed("report", &texts.reports)
+                .shown(|text| format!("{:?}", AgentReport::read(text).as_ref().map(Said::report))),
+        )
+        .chain(
+            Lexed("link", &texts.links)
+                .shown(|text| format!("{:?}", JobLink::read(text).map(|linked| linked.job().to_string()))),
+        )
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }
