@@ -340,8 +340,41 @@ out = """
 ::notice::{"tested":[],"reaching":[],"depended":[]}
 ::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
 """
-written = { "unselected.txt" = "" }
 appended = { "output" = "shards=[0]\n" }
+[case.written]
+"unselected.txt" = ""
+"shards.json" = '''
+[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
+'''
+
+# A crate whose own targets cargo test never runs is still seen by the tests of the crates that
+# depend on it, and those are its cone: k holds no test of its own, j's tests reach it.
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
+heard = [
+  { All = [
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
+    { Read = "" },
+    { Read = "" },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+  ] },
+  "Written",
+  "Written",
+  "Written",
+]
+code = 0
+out = """
+::notice::{"tested":[],"reaching":[],"depended":[]}
+::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
+"""
+appended = { "output" = "shards=[0]\n" }
+[case.written]
+"unselected.txt" = ""
+"shards.json" = '''
+[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j"]]}]
+'''
 
 # The sweep plans every mutant of the workspace into the shards it is told to hold, packing the cones
 # as a pull request's plan does, selecting none and carrying none forward, so main's weekly run and a
@@ -368,6 +401,11 @@ appended = { "output" = "shards=[0,1]\n" }
 
 [[case]]
 arguments = ["mutants-sweep", "workspace.json", "head.json", "unselected.txt", "shards.json", "output"]
+code = 1
+err = "usage: ci timed "
+
+[[case]]
+arguments = ["mutants-swept", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
 code = 1
 err = "usage: ci timed "
 
