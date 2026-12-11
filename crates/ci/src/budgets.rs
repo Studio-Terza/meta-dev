@@ -102,18 +102,21 @@ impl Budgets {
     ) -> Result<Answer, Failure> {
         let named: Vec<(StageName, Took)> =
             spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
-        let judged = named.iter().map(|(stage, took)| match stages.get(stage) {
-            Some(limit) => {
-                let verdict = limit.judged(*took)?;
-                Ok((verdict, Judged::new(stage, limit, verdict, *took).annotation()))
+        let judged = named.iter().map(|(stage, took)| {
+            let within = measured.within().and_then(|parent| stages.get(&parent));
+            match stages.get(stage).or(within) {
+                Some(limit) => {
+                    let verdict = limit.judged(*took)?;
+                    Ok((verdict, Judged::new(stage, limit, verdict, *took).annotation()))
+                }
+                None => Ok((
+                    Verdict::Over,
+                    Annotation::new(
+                        Level::Error,
+                        Message::new(format!("{stage}: the limits hold no budget for it, took {} s", took.seconds())),
+                    ),
+                )),
             }
-            None => Ok((
-                Verdict::Over,
-                Annotation::new(
-                    Level::Error,
-                    Message::new(format!("{stage}: the limits hold no budget for it, took {} s", took.seconds())),
-                ),
-            )),
         });
         let annotated = judged.collect::<Result<Vec<(Verdict, Annotation)>, Failure>>()?;
         let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
@@ -129,8 +132,17 @@ impl Budgets {
 }
 
 impl Measured {
+    const RUN: &'static str = "test-run";
+
     pub(crate) fn stage(self, name: &Crate) -> StageName {
         let measured: &'static str = self.into();
         StageName::new(format!("{measured} {name}"))
+    }
+
+    fn within(self) -> Option<StageName> {
+        match self {
+            Measured::Test => Some(StageName::new(String::from(Measured::RUN))),
+            Measured::Compile => None,
+        }
     }
 }

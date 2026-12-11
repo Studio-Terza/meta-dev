@@ -133,4 +133,9 @@ impl Deadline {
     pub fn due(self, now: Wall) -> Due {
         if now < self.0 { Due::Pending } else { Due::Passed }
     }
+
+    #[must_use]
+    pub fn left(self, now: Wall) -> Elapsed {
+        self.0.since(now)
+    }
 }
