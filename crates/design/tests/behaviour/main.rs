@@ -4,7 +4,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 use test_failure::Failed;
 
-use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
+use console_ports::{Argument, Heard, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Asked};
@@ -81,13 +81,14 @@ impl Home {
             .map(|word| Argument::new(OsString::from(word)));
         let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
-        let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
         let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
-        let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
-        let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
-        let complaint: &Complaint = answer.as_ref();
-        Text(format!("{}{ended:?} {:?} {:?}\n{calls}", shown.read(), answer.code(), complaint.read()))
+        uttered.made(|shown, outcome| {
+            let ended = outcome.map_err(|failure: Failure| failure.to_string());
+            let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
+            let told = answer.made(|_shown, complaint, code| format!("{code:?} {:?}", complaint.read()));
+            Text(format!("{}{ended:?} {told}\n{calls}", shown.read()))
+        })
     }
 
     fn placed(at: &Location) -> String {
@@ -117,7 +118,9 @@ impl Home {
                 statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
             }
             Asked::All(_flattened) => String::new(),
-            Asked::Ran(calls) => calls.iter().map(|call| call.shown(Home::placed)).collect::<Vec<String>>().concat(),
+            Asked::Ran(calls) => {
+                calls.iter().map(|call| call.shown(Home::placed).to_string()).collect::<Vec<String>>().concat()
+            }
         })
     }
 }

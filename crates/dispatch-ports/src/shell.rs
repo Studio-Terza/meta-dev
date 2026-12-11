@@ -37,6 +37,9 @@ pub struct Printed(String);
 #[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Complained(String);
 
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+pub struct Spoken(String);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ran {
     Succeeded(Printed),
@@ -91,14 +94,14 @@ impl Call {
     }
 
     #[must_use]
-    pub fn shown(&self, placed: impl Fn(&Location) -> String) -> String {
+    pub fn shown(&self, placed: impl Fn(&Location) -> String) -> Spoken {
         let words = self.arguments.iter().map(|word| placed(&Location::new(word.as_str())));
         let spoken = [self.program.clone()].into_iter().chain(words);
         let shown = placed(&self.directory);
         let within = Some(shown).filter(|directory| !directory.is_empty());
         let place = within.map_or_else(String::new, |directory| format!(" in {directory}"));
         let fed = self.fed.as_deref().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-        format!("+{} {}{place}{fed}\n", self.timeout, spoken.collect::<Vec<String>>().join(" "))
+        Spoken(format!("+{} {}{place}{fed}\n", self.timeout, spoken.collect::<Vec<String>>().join(" ")))
     }
 }
 

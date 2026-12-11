@@ -51,25 +51,17 @@ impl Answer {
         Answer { shown: Shown::default(), complaint: Complaint(complaint.to_string()), code }
     }
 
-    pub fn code(&self) -> ExitCode {
-        self.code
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held Shown, &'held Complaint, ExitCode) -> Held,
+    ) -> Held {
+        built(&self.shown, &self.complaint, self.code)
     }
 
-    pub fn written(&self, out: &mut impl Write, err: &mut impl Write) -> ExitCode {
+    #[must_use]
+    pub fn written(self, out: &mut impl Write, err: &mut impl Write) -> Answer {
         let written = out.write_all(self.shown.0.as_bytes()).and_then(|()| err.write_all(self.complaint.0.as_bytes()));
-        written.ignoring(Ignored::Unwritable).map_or(ExitCode::FAILURE, |()| self.code)
-    }
-}
-
-impl AsRef<Shown> for Answer {
-    fn as_ref(&self) -> &Shown {
-        &self.shown
-    }
-}
-
-impl AsRef<Complaint> for Answer {
-    fn as_ref(&self) -> &Complaint {
-        &self.complaint
+        written.ignoring(Ignored::Unwritable).map_or_else(|| Answer::new(ExitCode::FAILURE), |()| self)
     }
 }
 

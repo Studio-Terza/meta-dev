@@ -72,7 +72,7 @@ impl Statement {
             },
         )?;
         let name = &input.ident;
-        let fields = bounds.iter().map(Bound::name);
+        let fields = bounds.iter().map(Bound::bound);
         let (implemented, arguments, clause) = input.generics.split_for_impl();
         Ok(quote! {
             impl #implemented ::store_ports::Statement for #name #arguments #clause {

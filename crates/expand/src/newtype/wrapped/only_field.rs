@@ -25,12 +25,8 @@ impl OnlyField {
         Error::new_spanned(input, Self::REFUSED)
     }
 
-    pub fn member(&self) -> &Member {
-        &self.member
-    }
-
-    pub fn inner(&self) -> &Type {
-        &self.inner
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Member, &'held Type) -> Held) -> Held {
+        built(&self.member, &self.inner)
     }
 
     fn among(fields: Fields) -> Result<OnlyField, Fields> {

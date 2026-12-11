@@ -88,7 +88,7 @@ impl Deserializing {
         built: &TokenStream,
     ) -> TokenStream {
         let Wrapped { ident, generics, field, .. } = wrapped;
-        let inner = field.inner();
+        let inner = field.made(|_member, inner| inner.clone());
         let (_, arguments, _) = generics.split_for_impl();
         let named = quote!(#ident #arguments);
         let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
@@ -119,8 +119,7 @@ impl Expansion for Input<Constructors> {
         let wrapped = Wrapped::try_from(self)?;
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let member = wrapped.field.member();
-        let inner = wrapped.field.inner();
+        let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
         let marked = Marked::new(name, &wrapped.generics);
         let opened_store = marked.stored(&quote!(::newtype::Inner));
         let guarded_store = marked.stored(&quote!(::newtype::Validated));
@@ -156,8 +155,8 @@ impl Expansion for Input<Constructors> {
                 }
             }
         };
-        let entry = Constructors::chosen(wrapped.settings.checking(), opened, guarded);
-        let kind = Constructors::kind(wrapped.settings.checking());
+        let entry = wrapped.settings.made(|checking| Constructors::chosen(checking, opened, guarded));
+        let kind = wrapped.settings.made(Constructors::kind);
         Ok(quote! {
             #entry
 
@@ -180,14 +179,14 @@ impl Expansion for Input<Strategy> {
     fn expansion(self) -> syn::Result<TokenStream> {
         let mut wrapped = Wrapped::try_from(self)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
-        let required = wrapped.settings.required(inner);
+        let inner = wrapped.field.made(|_member, inner| inner.clone());
+        let required = wrapped.settings.required(&inner);
         let predicates = &mut wrapped.generics.make_where_clause().predicates;
         *predicates = mem::take(predicates).into_iter().chain(required).collect();
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let mapped = Strategy::mapped(wrapped.settings.checking());
-        let parameters = wrapped.settings.parameters(inner);
-        let source = wrapped.settings.source(inner);
+        let mapped = wrapped.settings.made(Strategy::mapped);
+        let parameters = wrapped.settings.parameters(&inner);
+        let source = wrapped.settings.source(&inner);
         Ok(quote! {
             impl #implemented ::proptest::arbitrary::Arbitrary for #name #arguments #bounds {
                 type Parameters = #parameters;
@@ -206,8 +205,7 @@ impl Expansion for Input<Formatting> {
     fn expansion(self) -> syn::Result<TokenStream> {
         let wrapped = Wrapped::try_from(self)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
-        let member = wrapped.field.member();
+        let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
         let mut generics = wrapped.generics;
         let predicates = &mut generics.make_where_clause().predicates;
         *predicates = mem::take(predicates).into_iter().chain([parse_quote!(#inner: ::core::fmt::Display)]).collect();
@@ -253,8 +251,7 @@ impl Expansion for Input<Serializing> {
     fn expansion(self) -> syn::Result<TokenStream> {
         let wrapped = Wrapped::try_from(self)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
-        let member = wrapped.field.member();
+        let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
         let written = wrapped.generics.clone();
         let mut generics = wrapped.generics;
         let predicates = &mut generics.make_where_clause().predicates;

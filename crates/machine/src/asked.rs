@@ -196,8 +196,7 @@ impl Answered {
         self.spawned().first().into_iter().flatten().next()
     }
 
-    #[must_use]
-    pub fn took(&self) -> Elapsed {
+    pub(crate) fn took(&self) -> Elapsed {
         match self {
             Answered::Ran(took, _) | Answered::Waited(took) => *took,
             Answered::All(each) => Elapsed::total(each.iter().map(Answered::took)),
@@ -225,8 +224,7 @@ impl Answered {
         refused.clone()
     }
 
-    #[must_use]
-    pub fn split(&self, asked: &[Asked]) -> Vec<Answered> {
+    pub(crate) fn split(&self, asked: &[Asked]) -> Vec<Answered> {
         let Answered::All(leaves) = self else { return vec![self.clone()] };
         let split = asked.iter().scan(leaves.as_slice(), |rest, child| {
             let width = if let Asked::All(each) = child { each.len() } else { 1 };
@@ -253,8 +251,16 @@ impl Aged {
         Aged::new(aged(born), aged(touched))
     }
 
+    pub fn made<Held>(self, built: impl FnOnce(Elapsed, Elapsed) -> Held) -> Held {
+        built(self.born, self.touched)
+    }
+
     #[must_use]
-    pub fn since(self, stamp: Stamp) -> Elapsed {
+    pub fn within(self, stamp: Stamp, limit: Elapsed) -> Option<Stamp> {
+        Some(stamp).filter(|held| self.since(*held) < limit)
+    }
+
+    fn since(self, stamp: Stamp) -> Elapsed {
         match stamp {
             Stamp::Born => self.born,
             Stamp::Touched => self.touched,
@@ -288,8 +294,7 @@ impl From<file_ports::LockFailure> for Refusal {
 }
 
 impl Asked {
-    #[must_use]
-    pub fn calls(self) -> Vec<Call> {
+    pub(crate) fn calls(self) -> Vec<Call> {
         match self {
             Asked::Ran(calls) => calls,
             Asked::All(asked) => asked.into_iter().flat_map(Asked::calls).collect(),
@@ -394,10 +399,9 @@ impl Asked {
         Asked::All(each.into_iter().flat_map(Asked::leaves).collect())
     }
 
-    #[must_use]
-    pub fn leaves(self) -> Vec<Asked> {
-        let Asked::All(each) = self else { return vec![self] };
-        each
+    pub fn leaves(self) -> impl Iterator<Item = Asked> {
+        let Asked::All(each) = self else { return vec![self].into_iter() };
+        each.into_iter()
     }
 }
 

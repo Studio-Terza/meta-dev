@@ -40,19 +40,13 @@ impl Uttered<Said> {
 }
 
 impl<State> Uttered<State> {
-    pub fn ended(self) -> Result<Outcome, Failure> {
-        self.ended
+    pub fn made<Held>(self, built: impl FnOnce(Shown, Result<Outcome, Failure>) -> Held) -> Held {
+        built(self.shown, self.ended)
     }
 }
 
 impl<State> AsRef<[Asked]> for Uttered<State> {
     fn as_ref(&self) -> &[Asked] {
         &self.asked
-    }
-}
-
-impl<State> AsRef<Shown> for Uttered<State> {
-    fn as_ref(&self) -> &Shown {
-        &self.shown
     }
 }

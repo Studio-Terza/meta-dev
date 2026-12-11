@@ -20,8 +20,9 @@ impl Bound {
         Ok(Bound { name, column })
     }
 
-    pub fn name(&self) -> &Ident {
-        &self.name
+    pub fn bound(&self) -> TokenStream {
+        let name = &self.name;
+        quote!(#name)
     }
 
     pub fn encoded(&self) -> TokenStream {

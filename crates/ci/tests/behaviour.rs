@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 use ci::Cli;
-use console_ports::{Argument, Complaint, Shown};
+use console_ports::{Argument, Shown};
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype::{Deserialize, Newtype, Wrapping};
@@ -103,19 +103,17 @@ impl Case {
         let Some(answer) = ended else {
             return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
         };
-        let out = AsRef::<Shown>::as_ref(&answer).read();
-        let err = AsRef::<Complaint>::as_ref(&answer).read();
+        let (out, err, code) =
+            answer.made(|shown, complaint, code| (shown.read().to_owned(), complaint.read().to_owned(), code));
         let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
             expected.iter().all(|(path, text)| seen.get(path) == Some(text))
         };
-        let held = answer.code() == ExitCode::from(self.code.0)
+        let held = code == ExitCode::from(self.code.0)
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && kept(&self.written, &written)
             && kept(&self.appended, &appended);
-        let drift = || {
-            Shown::said(format!("{:?}: exit {:?}\n{out}{err}{written:?}{appended:?}", self.arguments, answer.code()))
-        };
+        let drift = || Shown::said(format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}", self.arguments));
         (!held).then(drift)
     }
 }

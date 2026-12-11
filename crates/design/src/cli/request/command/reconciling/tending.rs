@@ -4,7 +4,7 @@ use std::num::ParseIntError;
 use claude_ports::Resume;
 use claude_ports::running::{Matching, Running, Terminate};
 use dispatch_ports::{Pid, Ran, Started, Unanswered};
-use file_ports::{Location, Size, Stamp};
+use file_ports::{Location, Size};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
@@ -178,7 +178,7 @@ impl Work {
     pub fn seen(matched: Vec<Option<Ran>>, tailed: Vec<Result<Tailed, Refusal>>) -> Option<Session> {
         let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).ignoring(Ignored::Untended))?;
         let transcript = tailed.into_iter().next()?.ignoring(Ignored::Untended)?;
-        let quiet = transcript.aged.since(Stamp::Touched);
+        let quiet = transcript.aged.made(|_born, touched| touched);
         Some(Session { running: running.pids().to_vec(), quiet, working: Working::Idle })
     }
 

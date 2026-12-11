@@ -47,7 +47,7 @@ struct Waited {
 
 impl Waiting {
     pub fn waited<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let start = tape.now();
+        let start = tape.made(|now| now);
         let deadline = match self {
             Waiting::Until(wall) => Deadline::new(wall),
             Waiting::For(span) => Deadline::after(start, span),

@@ -14,7 +14,7 @@ impl Process {
     }
 
     pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> ExitCode {
-        Process::stream(|arguments, out, err| parse(arguments).written(out, err))
+        Process::stream(|arguments, out, err| parse(arguments).written(out, err).made(|_shown, _complaint, code| code))
     }
 }
 

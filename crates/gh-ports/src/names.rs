@@ -46,14 +46,8 @@ pub struct Named(String);
 pub struct Unowned;
 
 impl Repository {
-    #[must_use]
-    pub fn owner(&self) -> &Owner {
-        &self.owner
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &Named {
-        &self.name
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Owner, &'held Named) -> Held) -> Held {
+        built(&self.owner, &self.name)
     }
 
     #[must_use]

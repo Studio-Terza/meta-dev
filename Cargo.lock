@@ -555,6 +555,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "logos",
+ "newtype",
  "pipeline",
  "proptest",
  "serde",

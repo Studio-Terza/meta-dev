@@ -76,7 +76,7 @@ impl Hook for Finishing {
         tape: Tape<A>,
     ) -> Played<Result<Reply<'hook>, Failure>> {
         let directory = ground.resolved(self.directory());
-        let desk = Desk { ground, local: Local::default(), directory, start: tape.now() };
+        let desk = tape.made(|now| Desk { ground, local: Local::default(), directory, start: now });
         Opening { local: Read(ground.kept(Kept::Local).file()), finishing: self, unread: desk }.driven(tape)
     }
 }

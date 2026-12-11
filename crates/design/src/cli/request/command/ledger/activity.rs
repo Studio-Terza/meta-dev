@@ -451,7 +451,7 @@ impl Activity {
 
     fn ran(ran: &Ran) -> Option<Activity> {
         let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
-        let said = ran.shown();
+        let said = ran.shown().to_string();
         let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
         match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
             Some(Program::Builds) => Some(Activity::Verify),
