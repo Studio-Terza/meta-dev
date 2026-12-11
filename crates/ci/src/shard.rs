@@ -125,8 +125,8 @@ impl Shard {
     fn following(self, cones: &[Cone], carried: Text, done: Vec<Ran>) -> Followed {
         match cones.split_first() {
             Some((first, rest)) => {
-                let made = self.under(&done).joined(&File::new(Location::from(Shard::WITHIN)));
-                let make = Make(made.asked());
+                let within = self.under(&done).joined(&File::new(Location::from(Shard::WITHIN)));
+                let make = Make(within.asked());
                 let cone = first.clone();
                 let running = Running { shard: self, cones: rest.to_vec(), carried, done };
                 Followed::Making(Making { make, cone, running })
