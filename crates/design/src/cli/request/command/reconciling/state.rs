@@ -519,9 +519,10 @@ impl From<InstallStep> for Unmade {
 }
 
 impl Followed {
-    pub fn pull(self) -> PullNumber {
+    pub fn is(&self, pull: PullNumber) -> Option<&Followed> {
         match self {
-            Followed::Updated(pull) | Followed::Behind(pull) => pull,
+            Followed::Updated(held) | Followed::Behind(held) => Some(held).filter(|number| **number == pull),
         }
+        .map(|_held| self)
     }
 }

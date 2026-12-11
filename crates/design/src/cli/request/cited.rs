@@ -33,12 +33,8 @@ impl Detail {
         Detail { project, detail }
     }
 
-    pub fn project(&self) -> &Project {
-        &self.project
-    }
-
-    pub fn number(&self) -> DetailNumber {
-        self.detail
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Project, DetailNumber) -> Held) -> Held {
+        built(&self.project, self.detail)
     }
 
     pub fn cited(&self, delivery: Delivery) -> Option<Cited<'_>> {

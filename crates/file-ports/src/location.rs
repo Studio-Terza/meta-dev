@@ -26,6 +26,12 @@ impl Part<'_> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Above,
+    Below,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Naming {
     Whole,
     Stem,
@@ -80,17 +86,18 @@ impl Location {
     }
 
     #[must_use]
-    pub fn above(&self, named: &str) -> Option<Location> {
+    pub fn sided(&self, named: &str, side: Side) -> Option<Location> {
         let part = Component::Normal(OsStr::new(named));
-        let held = self.0.components().any(|found| found == part);
-        held.then(|| Location(self.0.components().take_while(|found| *found != part).collect()))
-    }
-
-    #[must_use]
-    pub fn below(&self, named: &str) -> Option<Location> {
-        let part = Component::Normal(OsStr::new(named));
-        let after = self.0.components().skip_while(|found| *found != part).nth(1);
-        after.map(|found| Location(PathBuf::from(found.as_os_str())))
+        match side {
+            Side::Above => {
+                let held = self.0.components().any(|found| found == part);
+                held.then(|| Location(self.0.components().take_while(|found| *found != part).collect()))
+            }
+            Side::Below => {
+                let after = self.0.components().skip_while(|found| *found != part).nth(1);
+                after.map(|found| Location(PathBuf::from(found.as_os_str())))
+            }
+        }
     }
 
     pub fn ancestors(&self) -> impl Iterator<Item = Location> {

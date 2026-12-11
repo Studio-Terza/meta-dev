@@ -99,9 +99,8 @@ impl Plant {
 
 impl Filing {
     fn filed(self, planted: Planted) -> Planting {
-        match *planted.unread().summed().inner() {
+        planted.made(|tree, unread| match *unread.summed().inner() {
             0 => {
-                let tree = planted.tree();
                 let census = tree.census();
                 match Json::Compact.written(&tree) {
                     Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),
@@ -109,6 +108,6 @@ impl Filing {
                 }
             }
             _failed => Planting::Ended(Ended(Err(Failure::Unbuilt))),
-        }
+        })
     }
 }

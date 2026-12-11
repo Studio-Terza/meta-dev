@@ -348,12 +348,8 @@ impl Planted {
         Planted { tree: grown.unwrap_or(tree), unread }
     }
 
-    pub fn tree(self) -> Tree {
-        self.tree
-    }
-
-    pub fn unread(&self) -> Unread {
-        self.unread
+    pub fn made<Held>(self, built: impl FnOnce(Tree, Unread) -> Held) -> Held {
+        built(self.tree, self.unread)
     }
 }
 

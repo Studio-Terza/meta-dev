@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use derive::Ours;
 
 use console_ports::{Answer, Shown};
-use file_ports::{Location, Naming, Text};
+use file_ports::{Location, Naming, Side, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
@@ -274,8 +274,8 @@ impl<'cone> Changed<'cone> {
         let tested: Vec<(Root, Option<BinaryName>)> = paths
             .iter()
             .filter_map(|path| {
-                let root = path.above(Changed::TESTS)?;
-                let named = path.below(Changed::TESTS);
+                let root = path.sided(Changed::TESTS, Side::Above)?;
+                let named = path.sided(Changed::TESTS, Side::Below);
                 let binary = named.map(|first| {
                     let source = first.name(Naming::Extension) == Some(OsStr::new(Changed::SOURCE));
                     let stem = if source { first.name(Naming::Stem).unwrap_or_default() } else { first.as_os_str() };

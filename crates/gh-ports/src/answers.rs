@@ -42,6 +42,12 @@ pub enum Mergeability {
     Unknown,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Landing {
+    Merged,
+    Settled,
+}
+
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum PullState {
@@ -325,13 +331,11 @@ impl Listed {
     }
 
     #[must_use]
-    pub fn merged(&self) -> Option<&Listed> {
-        Some(self).filter(|listed| listed.state == PullState::Merged)
-    }
-
-    #[must_use]
-    pub fn settled(&self) -> Option<&Listed> {
-        Some(self).filter(|listed| listed.state != PullState::Open)
+    pub fn landed(&self, landing: Landing) -> Option<&Listed> {
+        match landing {
+            Landing::Merged => Some(self).filter(|listed| listed.state == PullState::Merged),
+            Landing::Settled => Some(self).filter(|listed| listed.state != PullState::Open),
+        }
     }
 
     #[must_use]

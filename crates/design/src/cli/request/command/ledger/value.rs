@@ -121,9 +121,9 @@ impl Worktrees {
     }
 
     pub fn projects(&self) -> Vec<Given> {
-        let projects: BTreeSet<&Project> =
-            self.pulls.values().flat_map(|pull| pull.details.iter().map(Detail::project)).collect();
-        projects.into_iter().map(|project| Given::default().spec(project)).collect()
+        let named = self.pulls.values().flat_map(|pull| pull.details.iter());
+        let projects: BTreeSet<Project> = named.map(|detail| detail.made(|project, _number| project.clone())).collect();
+        projects.into_iter().map(|project| Given::default().spec(&project)).collect()
     }
 
     pub fn valued(&self, place: Option<&Location>, at: &Instant, trigger: Option<Trigger>, specs: &[Spec]) -> Value {
@@ -197,8 +197,8 @@ impl Sighting {
 }
 
 impl Featured {
-    pub fn pull(&self) -> PullId {
-        self.pull
+    pub fn made<Held>(&self, built: impl FnOnce(PullId) -> Held) -> Held {
+        built(self.pull)
     }
 
     pub fn details(&self) -> &[Laned] {
@@ -236,7 +236,8 @@ impl Value {
         let featured = self.featured()?;
         let core: Vec<&Laned> = featured.details.iter().filter(|laned| laned.lane == Laning::Core).collect();
         let done = |laned: &&Laned| {
-            specs.iter().find_map(|spec| spec.entry(&laned.detail)).map(Entry::status) == Some(Status::Done)
+            let entry = specs.iter().find_map(|spec| spec.entry(&laned.detail));
+            entry.map(|held| held.made(|_title, status| status)) == Some(Status::Done)
         };
         (!core.is_empty() && core.iter().all(done)).then_some(featured)
     }

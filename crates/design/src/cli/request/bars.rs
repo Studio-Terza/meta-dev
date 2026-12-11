@@ -44,12 +44,12 @@ impl Barred {
         Barred { pull, viewed, passed, cited }
     }
 
-    pub fn pull(&self) -> PullNumber {
-        self.pull
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber) -> Held) -> Held {
+        built(self.pull)
     }
 
     pub fn files(&self) -> BTreeSet<Given> {
-        self.cited.iter().map(|detail| Given::default().spec(detail.project())).collect()
+        self.cited.iter().map(|detail| detail.made(|project, _number| Given::default().spec(project))).collect()
     }
 
     pub fn judged(&self, specs: &[Spec]) -> Judgment {

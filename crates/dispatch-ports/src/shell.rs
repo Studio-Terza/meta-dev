@@ -1,3 +1,4 @@
+use std::ops::Not;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
@@ -94,12 +95,12 @@ impl Call {
     }
 
     #[must_use]
-    pub fn shown(&self, placed: impl Fn(&Location) -> String) -> Spoken {
-        let words = self.arguments.iter().map(|word| placed(&Location::new(word.as_str())));
+    pub fn shown(&self, placed: impl Fn(&Location) -> Location) -> Spoken {
+        let words = self.arguments.iter().map(|word| placed(&Location::new(word.as_str())).display().to_string());
         let spoken = [self.program.clone()].into_iter().chain(words);
         let shown = placed(&self.directory);
-        let within = Some(shown).filter(|directory| !directory.is_empty());
-        let place = within.map_or_else(String::new, |directory| format!(" in {directory}"));
+        let within = Some(shown).filter(|directory| directory.as_os_str().is_empty().not());
+        let place = within.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
         let fed = self.fed.as_deref().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
         Spoken(format!("+{} {}{place}{fed}\n", self.timeout, spoken.collect::<Vec<String>>().join(" ")))
     }

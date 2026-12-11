@@ -10,7 +10,7 @@ use syn::{DeriveInput, Error, Fields, LitStr, Token, Type};
 use file_ports::Files;
 
 use crate::store::cache::{Entry, Unexpanded};
-use bound::Bound;
+use bound::{Bound, Quoted};
 use typed::{ColumnName, Typed};
 
 #[derive(Debug)]
@@ -48,7 +48,8 @@ impl Statement {
         let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
-        let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
+        let quoted: Vec<Quoted> = bounds.iter().map(Bound::quoted).collect();
+        let encoded = quoted.iter().map(|held| &held.encoded);
         let values = quote!(::std::vec![#(#encoded),*]);
         let returned = row.as_ref().map_or_else(|| quote!(()), ToTokens::to_token_stream);
         let prepared = row.map_or_else(
@@ -72,7 +73,7 @@ impl Statement {
             },
         )?;
         let name = &input.ident;
-        let fields = bounds.iter().map(Bound::bound);
+        let fields = quoted.iter().map(|held| &held.bound);
         let (implemented, arguments, clause) = input.generics.split_for_impl();
         Ok(quote! {
             impl #implemented ::store_ports::Statement for #name #arguments #clause {

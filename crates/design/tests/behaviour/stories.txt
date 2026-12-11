@@ -4332,7 +4332,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442"
+search = "9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b"
 cases = 1
 injected = 1
 bearing = 1
@@ -4565,13 +4565,14 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to 19e5187e9f3eeef4cb774f8a714c1014492104e045cd73da9c0c8ca22eb4e442; run design recall on the held-out slice and commit its record\n"
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged

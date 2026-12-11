@@ -49,7 +49,10 @@ impl Scored {
     }
 }
 
-impl Record {
+#[derive(Debug)]
+pub struct Search;
+
+impl Search {
     const SEARCH: [&'static str; 8] = [
         include_str!("../../../../../../design-messages/src/owner_said/boundary.rs"),
         include_str!("../hook/answers.rs"),
@@ -62,13 +65,15 @@ impl Record {
     ];
 
     pub fn digest() -> Sought {
-        Sought::new(Digested::of(Record::SEARCH.concat().as_bytes()).shown())
+        Sought::new(Digested::of(Search::SEARCH.concat().as_bytes()).shown())
     }
+}
 
+impl Record {
     pub fn of(scored: &[Scored]) -> Record {
         let sum = |part: fn(&Scored) -> Count| Count::total(scored.iter().map(part));
         Record {
-            search: Record::digest(),
+            search: Search::digest(),
             cases: Count::new(scored.len()),
             injected: sum(|each| each.injected),
             bearing: sum(|each| each.bearing),
@@ -90,7 +95,7 @@ impl Record {
 
     pub fn judged(&self) -> Verdict {
         let unread = self.unread.summed();
-        match (self.search == Record::digest(), *unread.inner() == 0) {
+        match (self.search == Search::digest(), *unread.inner() == 0) {
             (false, _read) => Verdict::Stale(self.search.clone()),
             (true, false) => Verdict::Unread(unread),
             (true, true) => Verdict::Held,

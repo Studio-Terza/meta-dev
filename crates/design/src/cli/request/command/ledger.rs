@@ -236,7 +236,7 @@ impl Spending {
         let Spent { calls, tools, worktrees, runs } = state.spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
-        Ended(Ok(Uttered::new(shown, ledger.ended())))
+        Ended(Ok(ledger.made(|ended| Uttered::new(shown, ended))))
     }
 
     fn row(listed: &Listed) -> PullRow {
@@ -258,8 +258,10 @@ impl Spending {
         details
             .iter()
             .map(|detail| {
-                let number = DetailId::new(i64::from(detail.number().inner().get()));
-                PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)
+                detail.made(|project, held| {
+                    let number = DetailId::new(i64::from(held.inner().get()));
+                    PullDetail::new(Spending::numbered(listed), ProjectName::new(project.to_string()), number)
+                })
             })
             .collect()
     }

@@ -251,7 +251,7 @@ impl Scenario {
         let said = (self.2)(&port);
         drop(port);
         let snapshot: Snapshot = run.finish();
-        let counted: Vec<String> = snapshot.iter().map(|counted: Counted| counted.shown()).collect();
+        let counted: Vec<String> = snapshot.iter().map(|counted: Counted| counted.shown().to_string()).collect();
         let sessions: Calls = snapshot.calls::<Sessions>();
         Said(format!("{}: {}; {sessions} sessions in [{}]\n", self.0.0, said.0, counted.join(", ")))
     }

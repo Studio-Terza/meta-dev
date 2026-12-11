@@ -118,7 +118,7 @@ impl<'ground> Awaiting<'ground> {
         let done = reconciled.ignoring(Ignored::Unreconciled);
         let refused = done.as_ref().and_then(|read| read.dispatch(pull)) == Some(Attempted::Refused);
         let escalated = done.as_ref().and_then(|read| read.escalation(pull)).is_some();
-        let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.pull() == pull));
+        let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.is(pull).is_some()));
         match (refused, escalated, moved) {
             (true, _escalated, _moved) => Then::finished(watched.unread(UnreadStep::Dispatch)),
             (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
@@ -314,7 +314,8 @@ impl<'ground> Opening<'ground> {
         let titling = cites.and_then(|read| {
             let specs = opening.desk.local.specs.as_ref().ok_or(UnreadStep::NoSpecs)?;
             let detail = read.first().ok_or(UnreadStep::Spec)?.clone();
-            let spec = Read(opening.desk.ground.resolved(&specs.spec(detail.project())).file());
+            let named = detail.made(|project, _number| specs.spec(project));
+            let spec = Read(opening.desk.ground.resolved(&named).file());
             Ok((spec, read, detail))
         });
         match titling {

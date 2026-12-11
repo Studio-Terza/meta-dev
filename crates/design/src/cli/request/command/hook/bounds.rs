@@ -82,8 +82,8 @@ impl Bounds {
         self.roots.iter().find_map(|root| place.under(root)).map_or(Some(place), |_inside| None)
     }
 
-    pub fn worktree(&self) -> &Place {
-        &self.worktree
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Place) -> Held) -> Held {
+        built(&self.worktree)
     }
 }
 

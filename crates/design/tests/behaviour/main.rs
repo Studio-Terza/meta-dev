@@ -91,10 +91,10 @@ impl Home {
         })
     }
 
-    fn placed(at: &Location) -> String {
+    fn placed(at: &Location) -> Location {
         let Spot(shown) = Spot(at.clone()).rooted();
         let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
-        elsewhere.map_or_else(String::new, |directory| directory.display().to_string())
+        elsewhere.unwrap_or_default()
     }
 
     fn leaf(asked: &Asked) -> Text {

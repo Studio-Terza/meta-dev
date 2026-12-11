@@ -339,7 +339,8 @@ where
     }
 
     fn judging(self, planned: Carrying, barred: &[Barred], specs: &[Spec]) -> Judged<K> {
-        let judged: Vec<(PullNumber, Judgment)> = barred.iter().map(|bars| (bars.pull(), bars.judged(specs))).collect();
+        let judged: Vec<(PullNumber, Judgment)> =
+            barred.iter().map(|bars| bars.made(|pull| (pull, bars.judged(specs)))).collect();
         let refusing = judged.iter().filter(|(_pull, judgment)| matches!(judgment, Judgment::Refused(_)));
         let refused: Vec<PullNumber> = refusing.map(|(pull, _judgment)| *pull).collect();
         let fresh = judged.into_iter().filter_map(|(pull, judgment)| match judgment {

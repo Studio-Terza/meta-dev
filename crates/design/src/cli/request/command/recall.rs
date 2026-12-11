@@ -6,7 +6,7 @@ use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
 use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, State, Written};
 use toml_ports::Toml;
-use transcript_ports::{Instant, SessionId};
+use transcript_ports::{Body, Instant, SessionId};
 
 use super::super::{Given, Ground, Kept, Place};
 use claude_ports::{Prompt, Reply, Unreplied};
@@ -20,7 +20,7 @@ use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use boundary::{Record, Scored, Verdict};
+use boundary::{Record, Scored, Search, Verdict};
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,7 +139,7 @@ impl Recall {
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
                 Some(_rooted) => {
-                    let mut rest = Log::read(&text).held_out(&cutoff);
+                    let mut rest: Vec<Stop> = Log::read(&text).held_out(&cutoff).collect();
                     rest.reverse();
                     let run = Run { rest, history, scored: Vec::new(), scratch: place, file };
                     run.next()
@@ -162,7 +162,7 @@ impl Recall {
                 let shown = Shown::said(format!("{}\n", measured.measures().read()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
-            Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Record::digest() }),
+            Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Search::digest() }),
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),
         }))
     }
@@ -184,7 +184,7 @@ impl Pending {
     pub fn seeing(state: Seeing, planted: Result<Text, Refusal>) -> Scoring {
         let pending = state.pending;
         let among = pending.stop.before(&pending.run.history);
-        let said = pending.stop.said().clone();
+        let said = pending.stop.made(Body::clone);
         let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
         let looking =
             Looking { scratch: &scratch, said: &said, moment: Moment::Stopping, history: &among, file: &file };
@@ -192,7 +192,7 @@ impl Pending {
     }
 
     fn scored(self, answers: Answers) -> Scoring {
-        match answers.judge(self.stop.said(), &self.run.scratch) {
+        match self.stop.made(|said| answers.judge(said, &self.run.scratch)) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
             None => self.judged(answers, Count::new(0), Unread::default()),
         }

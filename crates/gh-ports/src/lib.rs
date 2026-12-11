@@ -5,8 +5,8 @@ mod names;
 mod requests;
 
 pub use answers::{
-    Attempted, Check, Closed, CommitMessage, Compared, Described, Found, Head, HeadName, JobId, Listed, Mergeability,
-    Open, Opened, PullBody, PullState, Run, RunStatus, State, Viewed, Workflow, Workflowed,
+    Attempted, Check, Closed, CommitMessage, Compared, Described, Found, Head, HeadName, JobId, Landing, Listed,
+    Mergeability, Open, Opened, PullBody, PullState, Run, RunStatus, State, Viewed, Workflow, Workflowed,
 };
 pub use names::{CheckName, CommitSha, Named, Owner, PullNumber, Repository, RunId, Unhexed, Unnamed, Unowned};
 pub use requests::{

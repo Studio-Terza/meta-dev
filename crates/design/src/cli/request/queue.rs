@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{Listed, Open as OpenPull, PullNumber, Workflow};
+use gh_ports::{Landing, Listed, Open as OpenPull, PullNumber, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
@@ -258,7 +258,8 @@ impl Queue {
     }
 
     pub fn specs(&self, folder: &Given) -> Vec<Given> {
-        let files: BTreeSet<Given> = self.specs.keys().map(|cited| folder.spec(cited.project())).collect();
+        let named = self.specs.keys().map(|cited| cited.made(|project, _number| folder.spec(project)));
+        let files: BTreeSet<Given> = named.collect();
         files.into_iter().collect()
     }
 
@@ -274,7 +275,7 @@ impl Queue {
 
     #[must_use]
     pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
-        let settled: Vec<&Listed> = landed.iter().filter_map(|listed| listed.settled()).collect();
+        let settled: Vec<&Listed> = landed.iter().filter_map(|listed| listed.landed(Landing::Settled)).collect();
         let citing: Vec<Citation> = settled
             .iter()
             .flat_map(|listed| {
@@ -325,7 +326,7 @@ impl Queue {
 
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
         let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
-        let merged = landed.iter().filter_map(|listed| listed.merged());
+        let merged = landed.iter().filter_map(|listed| listed.landed(Landing::Merged));
         let last = merged.max_by_key(|listed| listed.made(|number, _state, _branch| number)).and_then(|listed| {
             Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
         });
@@ -333,7 +334,7 @@ impl Queue {
             .specs
             .keys()
             .filter_map(|detail| {
-                let spec = specs.iter().find(|spec| spec.project() == detail.project())?;
+                let spec = specs.iter().find_map(|spec| spec.of(detail))?;
                 let entry = spec.entry(detail)?.ready(spec)?;
                 Some((detail, entry.lane()))
             })
@@ -537,7 +538,7 @@ impl From<&Uninstalled> for PullNumber {
 
 impl Detail {
     fn delivered(listed: &Listed, deliveries: &[Delivery]) -> Vec<Detail> {
-        let first = listed.merged().and_then(Listed::summary);
+        let first = listed.landed(Landing::Merged).and_then(Listed::summary);
         let line = first.as_deref().and_then(SpecLine::read);
         let kept = |cited: &&Cited<'_>| cited.delivered(deliveries).is_some();
         line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(|cited| cited.made()).collect())
@@ -568,7 +569,8 @@ impl Detail {
     pub fn titled(&self, spec: &Text) -> Result<Heading, UnreadStep> {
         let read = Toml::read::<Spec>(spec.read()).ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec)?;
         let entry = read.entry(self).ok_or(UnreadStep::Detail)?;
-        entry.open().map(|open| open.title().clone()).ok_or(UnreadStep::Unscheduled)
+        let titled = entry.open().map(|open| open.made(|title, _status| title.clone()));
+        titled.ok_or(UnreadStep::Unscheduled)
     }
 
     fn entry<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Entry> {
@@ -576,7 +578,7 @@ impl Detail {
     }
 
     pub fn heading<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Heading> {
-        self.entry(specs).map(Entry::title)
+        self.entry(specs).map(|entry| entry.made(|title, _status| title))
     }
 }
 

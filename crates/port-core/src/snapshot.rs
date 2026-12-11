@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::mem;
 
+use newtype::{Display, Newtype};
 use pipeline::Measure;
 
 use super::calls::Calls;
@@ -17,10 +18,13 @@ pub struct Counted {
     calls: Calls,
 }
 
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+pub struct Shown(String);
+
 impl Counted {
     #[must_use]
-    pub fn shown(&self) -> String {
-        format!("{} {}", self.name, self.calls)
+    pub fn shown(&self) -> Shown {
+        Shown(format!("{} {}", self.name, self.calls))
     }
 }
 

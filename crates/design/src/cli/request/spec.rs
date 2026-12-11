@@ -189,13 +189,13 @@ pub(crate) enum Lane {
 }
 
 impl Spec {
-    pub fn project(&self) -> &Project {
-        &self.project
+    pub fn of(&self, detail: &Detail) -> Option<&Spec> {
+        detail.made(|project, _number| Some(self).filter(|spec| spec.project == *project))
     }
 
     pub fn entry(&self, detail: &Detail) -> Option<&Entry> {
-        let ours = *detail.project() == self.project;
-        self.details.iter().find(|entry| ours && entry.id == detail.number())
+        let ours = self.of(detail).is_some();
+        detail.made(|_project, number| self.details.iter().find(|entry| ours && entry.id == number))
     }
 
     fn finished(&self, id: DetailNumber) -> Option<&Entry> {
@@ -218,8 +218,8 @@ impl TryFrom<Spelled> for Entry {
 }
 
 impl Entry {
-    pub fn title(&self) -> &Heading {
-        &self.title
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Heading, Status) -> Held) -> Held {
+        built(&self.title, self.status)
     }
 
     pub fn lane(&self) -> Lane {
@@ -228,10 +228,6 @@ impl Entry {
             Kind::Feature(Feature { tier: Tier::Secondary, .. }) => Lane::Secondary,
             Kind::Thesis(_) => Lane::Thesis,
         }
-    }
-
-    pub fn status(&self) -> Status {
-        self.status
     }
 
     pub fn open(&self) -> Option<&Entry> {

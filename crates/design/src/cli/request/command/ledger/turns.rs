@@ -230,18 +230,19 @@ impl Ledger {
                 Charged { call, activity: Activity::of(tooled), located }
             })
             .collect();
-        let turns = charged.chunk_by(|earlier, later| Ledger::same(earlier.call, later.call));
+        let turns = charged.chunk_by(|earlier, later| Ledger::same(earlier.call, later.call).is_some());
         Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
     }
 
-    fn same(earlier: &CallSpent, later: &CallSpent) -> bool {
+    fn same<'call>(earlier: &'call CallSpent, later: &CallSpent) -> Option<&'call CallSpent> {
         let session = |call: &CallSpent| call.made(|_message, session, _at, _model| session.clone());
         let opening = |call: &CallSpent| call.placed(|_place, opening, _trigger, _elapsed| opening.cloned());
-        session(earlier) == session(later) && opening(earlier) == opening(later)
+        let turned = session(earlier) == session(later) && opening(earlier) == opening(later);
+        turned.then_some(earlier)
     }
 
-    pub fn ended(self) -> Result<Outcome, Failure> {
-        self.judged
+    pub fn made<Held>(self, built: impl FnOnce(Result<Outcome, Failure>) -> Held) -> Held {
+        built(self.judged)
     }
 
     pub fn shown(&self) -> Shown {
@@ -488,7 +489,7 @@ impl Totals {
             .into_iter()
             .map(|(details, cited)| FeatureTotal {
                 details,
-                pulls: cited.iter().map(|part| part.feature.pull()).collect(),
+                pulls: cited.iter().map(|part| part.feature.made(|pull| pull)).collect(),
                 turns: Count::new(cited.iter().map(|part| *part.total.turns.inner()).sum()),
                 calls: Count::new(cited.iter().map(|part| *part.total.calls.inner()).sum()),
                 usage: Usage::total(cited.iter().map(|part| part.total.usage)),

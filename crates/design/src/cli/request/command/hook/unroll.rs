@@ -306,7 +306,7 @@ impl<'ground> Judging<'ground> {
     }
 
     fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Denial> {
-        let worktree = || self.ground.rendered(bounds.worktree());
+        let worktree = || bounds.made(|place| self.ground.rendered(place));
         named.iter().find_map(|written| match self.expanded(written) {
             Some(given) => {
                 let absolute = given.absolute()?.normalised();

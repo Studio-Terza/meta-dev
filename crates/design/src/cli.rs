@@ -107,7 +107,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
     fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
         let ground = request.ground(self.environment.variables(), now)?;
-        let heard = request.command().heard(self.environment)?;
+        let heard = request.made(|command| command.clone().heard(self.environment))?;
         Ok(Invoked { request, ground, heard, built: self.built })
     }
 }
@@ -115,7 +115,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 impl Invoked {
     fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let Invoked { request, ground, heard, built } = self;
-        request.command().written(heard.as_ref(), ground, *built, tape)
+        request.made(|command| command.clone().written(heard.as_ref(), ground, *built, tape))
     }
 
     fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {

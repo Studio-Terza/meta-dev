@@ -31,10 +31,10 @@ impl Log {
         Walk::stepped(Log::default(), read.into_iter().flatten())
     }
 
-    pub fn held_out(self, after: &Instant) -> Vec<Stop> {
+    pub fn held_out(self, after: &Instant) -> impl Iterator<Item = Stop> {
         let placed = self.stops.into_iter().filter(|stop| stop.at > *after);
         let chosen = placed.enumerate().filter(|(index, _stop)| index.checked_rem(Log::EVERY) == Some(Log::OFFSET));
-        chosen.map(|(_index, stop)| stop).collect()
+        chosen.map(|(_index, stop)| stop)
     }
 
     fn injected(self, fed: &Fed) -> Log {
@@ -66,8 +66,8 @@ impl Stepping for Log {
 }
 
 impl Stop {
-    pub fn said(&self) -> &Body {
-        &self.said
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Body) -> Held) -> Held {
+        built(&self.said)
     }
 
     pub fn before(&self, history: &[Said]) -> Vec<Said> {
