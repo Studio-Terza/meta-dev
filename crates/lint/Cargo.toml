@@ -33,6 +33,7 @@ thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
+serde.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

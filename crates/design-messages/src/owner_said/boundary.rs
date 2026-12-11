@@ -4,6 +4,7 @@ use grammar::Grammar;
 use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
 use newtype::{Display, Newtype, Ours, Serialize, Wrapping};
+use pipeline::{Stepping, Walk};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
@@ -114,18 +115,21 @@ impl From<SaidRow> for Said {
     }
 }
 
-impl Exchanges {
-    fn heard(self, row: SaidRow) -> Exchanges {
-        let Exchanges { mut lead, mut owned } = self;
-        let said = match row.author {
+impl Stepping for Exchanges {
+    type Item = SaidRow;
+
+    fn stepped(self, row: SaidRow) -> Exchanges {
+        let Exchanges { lead, owned } = self;
+        match row.author {
             Authorship::Lead => {
-                let _earlier = lead.insert(row.session, row.body);
-                None
+                let heard = lead.into_iter().chain([(row.session, row.body)]).collect();
+                Exchanges { lead: heard, owned }
             }
-            Authorship::Owner => Some(Said::new(row.uuid, row.at, row.body, lead.get(&row.session))),
-        };
-        owned.extend(said);
-        Exchanges { lead, owned }
+            Authorship::Owner => {
+                let said = Said::new(row.uuid, row.at, row.body, lead.get(&row.session));
+                Exchanges { owned: owned.into_iter().chain([said]).collect(), lead }
+            }
+        }
     }
 }
 
@@ -141,7 +145,7 @@ impl SaidRow {
     fn owned(statements: &mut impl Fetches) -> Result<Vec<Said>, StoreFailure> {
         let ordered: BTreeMap<(Instant, Uuid), SaidRow> =
             SaidRow::all(statements)?.into_iter().map(|row| ((row.at.clone(), row.uuid.clone()), row)).collect();
-        Ok(ordered.into_values().fold(Exchanges::default(), Exchanges::heard).owned)
+        Ok(Walk::stepped(Exchanges::default(), ordered.into_values()).owned)
     }
 
     fn all(statements: &mut impl Fetches) -> Result<Vec<SaidRow>, StoreFailure> {

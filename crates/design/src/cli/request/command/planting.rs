@@ -99,7 +99,7 @@ impl Plant {
 
 impl Filing {
     fn filed(self, planted: Planted) -> Planting {
-        match planted.unread().summed().into_inner() {
+        match *planted.unread().summed().inner() {
             0 => {
                 let tree = planted.tree();
                 let census = tree.census();

@@ -50,10 +50,15 @@ impl Records {
     }
 
     pub fn written(&self, files: &impl Files) -> Result<Recorded, FileFailure> {
-        self.0.iter().try_for_each(|record| {
-            let Record { path: Destination(path), text: Written(text) } = record;
-            files.write(&Location::from(path.as_str()), Bytes::new(text.clone().into_bytes())).map(|_filed| ())
-        })?;
+        let refused = self
+            .0
+            .iter()
+            .map(|record| {
+                let Record { path: Destination(path), text: Written(text) } = record;
+                files.write(&Location::from(path.as_str()), Bytes::new(text.clone().into_bytes())).map(|_filed| ())
+            })
+            .find(Result::is_err);
+        refused.transpose()?;
         Ok(Recorded(self.0.len()))
     }
 }

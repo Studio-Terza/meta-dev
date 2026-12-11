@@ -162,7 +162,7 @@ impl Respelled {
             Some(respelled) => {
                 let edit = BodyEdit {
                     pull: described.number(),
-                    body: respelled.into_inner(),
+                    body: respelled.inner().clone(),
                     repository: origin.repository.clone(),
                     directory: origin.checkout.inner().clone(),
                 };

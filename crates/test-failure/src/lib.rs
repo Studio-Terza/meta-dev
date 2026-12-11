@@ -142,14 +142,19 @@ impl Failed {
 
 impl fmt::Debug for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().try_for_each(|fault| match fault {
-            Fault::Said(Reason(shown)) => writeln!(formatter, "{}", shown.read()),
-            Fault::Differed(Reason(shown)) => writeln!(formatter, "{}\n{}", TestLine::DIFFERED, shown.read()),
-            Fault::Recorded(record) => {
-                let line = record.marked().map_err(|_unwritten| fmt::Error)?;
-                writeln!(formatter, "{}", line.read())
-            }
-        })
+        let shown = self
+            .0
+            .iter()
+            .map(|fault| match fault {
+                Fault::Said(Reason(shown)) => Ok(format!("{}\n", shown.read())),
+                Fault::Differed(Reason(shown)) => Ok(format!("{}\n{}\n", TestLine::DIFFERED, shown.read())),
+                Fault::Recorded(record) => {
+                    let line = record.marked().map_err(|_unwritten| fmt::Error)?;
+                    Ok(format!("{}\n", line.read()))
+                }
+            })
+            .collect::<Result<String, fmt::Error>>()?;
+        formatter.write_str(&shown)
     }
 }
 
@@ -292,14 +297,15 @@ impl Passed {
     }
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
-        let (ran, faults) = checks.into_iter().fold((0_usize, Vec::new()), |(ran, mut faults), check| {
-            let more = match check {
+        let checked: Vec<Vec<Fault>> = checks
+            .into_iter()
+            .map(|check| match check {
                 Ok(_passed) => Vec::new(),
                 Err(Failed(more)) => more,
-            };
-            faults.extend(more);
-            (ran.saturating_add(1), faults)
-        });
+            })
+            .collect();
+        let ran = checked.len();
+        let faults: Vec<Fault> = checked.into_iter().flatten().collect();
         match (ran, faults.first()) {
             (0, _) => Err(Failed::said(Passed::NONE)),
             (_, Some(_fault)) => Err(Failed(faults)),
@@ -353,7 +359,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     #[must_use]
     pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(Bound::into_inner);
+        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
         Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
     }
 
@@ -372,7 +378,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
 impl Drawn<Text> {
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.into_inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
     }
 }
 
@@ -396,7 +402,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: runs.into_inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
         })
     }
 }

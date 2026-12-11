@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
-use std::iter;
+use std::{iter, mem};
 
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
+use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::ignored::Ignored;
-use crate::lint::Lint;
+use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
 
@@ -16,8 +17,8 @@ pub(crate) struct TestPaths {
     place: Place,
     from: Base,
     consts: BTreeMap<String, Text>,
-    named: Vec<String>,
-    found: Vec<Found>,
+    named: Gathered<String>,
+    found: Gathered<Found>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,12 +38,17 @@ impl TestPaths {
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
 
     fn landed(base: usize, written: &str) -> Option<usize> {
-        Location::from(written).components().try_fold(base, |depth, step| match step {
-            Part::Up => depth.checked_sub(1),
-            Part::Named(_) => depth.checked_add(1),
-            Part::Current => Some(depth),
-            Part::Root => None,
-        })
+        let path = Location::from(written);
+        let stepped = path.components().scan(Some(base), |depth, step| {
+            *depth = depth.and_then(|at| match step {
+                Part::Up => at.checked_sub(1),
+                Part::Named(_) => at.checked_add(1),
+                Part::Current => Some(at),
+                Part::Root => None,
+            });
+            Some(*depth)
+        });
+        stepped.last().unwrap_or(Some(base))
     }
 
     fn leaving(base: usize, text: &Text) -> Option<Found> {
@@ -59,9 +65,12 @@ impl TestPaths {
         });
         match peeled.last().map(Expr::kind) {
             Some(ExprKind::Lit(literal)) => {
-                self.found.extend(TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text)));
+                let found = TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text));
+                self.found.gathering(Vec::from_iter(found));
             }
-            Some(ExprKind::Path(path)) => self.named.extend(path.names().next_back().map(Name::text)),
+            Some(ExprKind::Path(path)) => {
+                self.named.gathering(Vec::from_iter(path.names().next_back().map(Name::text)));
+            }
             _ => {}
         }
     }
@@ -114,16 +123,18 @@ impl Base {
 }
 
 impl Hooks for TestPaths {
+    const READS: Nodes = Nodes::of(&[Node::Expr, Node::Attribute, Node::Constant, Node::Module, Node::Macro]);
+
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);
-        entered.into_iter().flatten().for_each(|argument| self.argued(argument));
+        let _argued: usize = entered.into_iter().flatten().map(|argument| self.argued(argument)).count();
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
         let base = self.from.attributed();
-        self.found.extend(tested.and_then(|text| TestPaths::leaving(base, &text)));
+        self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
         Descent::Over
     }
 
@@ -132,7 +143,8 @@ impl Hooks for TestPaths {
             ExprKind::Lit(literal) => TestPaths::literal(literal.kind()),
             _ => None,
         };
-        self.consts.extend(text.map(|written| (constant.name().text(), written)));
+        let earlier = mem::take(&mut self.consts);
+        self.consts = earlier.into_iter().chain(text.map(|written| (constant.name().text(), written))).collect();
         Descent::Into
     }
 
@@ -153,23 +165,25 @@ impl Hooks for TestPaths {
 impl<'file> Lint<'file> for TestPaths {
     const HEADLINE: &'static str = "no test reads the workspace: a test path never climbs out of its crate";
 
-    type Fact = Findings;
-
     fn new(source: &'file Source) -> TestPaths {
         TestPaths {
             place: source.place(),
             from: Base::of(source),
             consts: BTreeMap::new(),
-            named: Vec::new(),
-            found: Vec::new(),
+            named: Gathered::default(),
+            found: Gathered::default(),
         }
     }
+}
+
+impl<'file> Telling<'file> for TestPaths {
+    type Fact = Findings;
 
     fn fact(mut self, source: &'file Source) -> Findings {
         let consts = &self.consts;
         let named = self.named.iter().filter_map(|name| consts.get(name));
         let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(0, text)).collect();
-        self.found.extend(leaving);
+        self.found.gathering(leaving);
         Findings::found(TestPaths::HEADLINE, source.shown(), self.found)
     }
 }

@@ -10,6 +10,13 @@ pub enum Json {
 #[error(transparent)]
 pub struct JsonFailure(#[from] serde_json::Error);
 
+impl JsonFailure {
+    #[must_use]
+    pub fn unread(said: &'static str) -> JsonFailure {
+        JsonFailure(<serde_json::Error as serde::de::Error>::custom(said))
+    }
+}
+
 impl Json {
     pub fn read<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
         Ok(serde_json::from_str(text)?)
@@ -17,7 +24,11 @@ impl Json {
 
     #[must_use]
     pub fn first<Read: Decode>(text: &str) -> Option<Result<Read, JsonFailure>> {
-        serde_json::Deserializer::from_str(text).into_iter().next().map(|read| read.map_err(JsonFailure::from))
+        Json::every(text).next()
+    }
+
+    pub fn every<Read: Decode>(text: &str) -> impl Iterator<Item = Result<Read, JsonFailure>> {
+        serde_json::Deserializer::from_str(text).into_iter().map(|read| read.map_err(JsonFailure::from))
     }
 
     pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<String, JsonFailure> {

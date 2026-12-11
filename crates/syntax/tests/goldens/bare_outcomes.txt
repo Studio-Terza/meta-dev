@@ -19,15 +19,6 @@ src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:32: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:44: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
-a crate exports exactly what another crate uses:
-src/lib.rs:1: Switch is exported but no other crate names it; export it when a user appears
-src/lib.rs:2: Refusal is exported but no other crate names it; export it when a user appears
-src/lib.rs:3: Reading is exported but no other crate names it; export it when a user appears
-src/lib.rs:4: Broke is exported but no other crate names it; export it when a user appears
-src/lib.rs:35: Marked is exported but no other crate names it; export it when a user appears
-src/lib.rs:43: Check is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-src/lib.rs:48: test code in src; move it to the package's tests directory and call the public API from there
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/lib.rs:9: fn is_on -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:10: fn is_off -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
@@ -37,8 +28,8 @@ src/lib.rs:13: fn nested -> Result<(), _>; return what the check established or 
 src/lib.rs:14: fn flagged -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:15: fn refusal -> Option<Refusal>; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:16: fn broke -> Option<Broke>; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-src/lib.rs:20: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:20: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+src/lib.rs:20: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:21: then_some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:32: fn after -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:36: Option<()>, a bool in disguise; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
@@ -46,8 +37,16 @@ src/lib.rs:44: fn passes -> bool; return what the check established or a receipt
 src/lib.rs:48: fn tested -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 tests/forged.rs:6: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
 tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:10: Switch has 2 edges of one shape: inherent is_off at src/lib.rs:10, inherent is_on at src/lib.rs:9; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait
 test budget:
 Cargo.toml:1: 17 of 65 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+src/lib.rs:48: test code in src; move it to the package's tests directory and call the public API from there
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Switch is exported but no other crate names it; export it when a user appears
+src/lib.rs:2: Refusal is exported but no other crate names it; export it when a user appears
+src/lib.rs:3: Reading is exported but no other crate names it; export it when a user appears
+src/lib.rs:4: Broke is exported but no other crate names it; export it when a user appears
+src/lib.rs:35: Marked is exported but no other crate names it; export it when a user appears
+src/lib.rs:43: Check is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait

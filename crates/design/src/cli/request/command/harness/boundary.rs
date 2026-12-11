@@ -208,7 +208,7 @@ impl Halt {
 
 impl From<&Tasks> for Halt {
     fn from(tasks: &Tasks) -> Halt {
-        NonZeroUsize::new(tasks.running().into_inner()).map_or(Halt::Stalled, |_running| Halt::Live)
+        NonZeroUsize::new(*tasks.running().inner()).map_or(Halt::Stalled, |_running| Halt::Live)
     }
 }
 

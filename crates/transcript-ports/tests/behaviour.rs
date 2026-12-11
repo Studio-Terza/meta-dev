@@ -105,7 +105,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     let text = lines.concat();
     Passed::all((0..=text.len()).map(|cut| {
         let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
-        let resumed = usize::try_from(first.cursor().into_inner().position())?;
+        let resumed = usize::try_from(first.cursor().inner().position())?;
         let second = Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), first.cursor())?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))

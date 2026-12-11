@@ -162,11 +162,14 @@ impl Spending {
         let Spending { day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: origin
-                    .clone()
-                    .map(|Origin { checkout, repository }| PullList { repository, directory: checkout.into_inner() }),
-                runs: origin
-                    .map(|Origin { checkout, repository }| RecentRuns { repository, directory: checkout.into_inner() }),
+                listed: origin.clone().map(|Origin { checkout, repository }| PullList {
+                    repository,
+                    directory: checkout.inner().clone(),
+                }),
+                runs: origin.map(|Origin { checkout, repository }| RecentRuns {
+                    repository,
+                    directory: checkout.inner().clone(),
+                }),
                 day,
                 specs,
             }),
@@ -252,13 +255,13 @@ impl Spending {
         details
             .iter()
             .map(|detail| {
-                let number = DetailId::new(i64::from(detail.number().into_inner().get()));
+                let number = DetailId::new(i64::from(detail.number().inner().get()));
                 PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)
             })
             .collect()
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        PullId::new(i64::from(listed.number().into_inner().get()))
+        PullId::new(i64::from(listed.number().inner().get()))
     }
 }

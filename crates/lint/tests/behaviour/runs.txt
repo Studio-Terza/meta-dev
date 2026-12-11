@@ -32,17 +32,19 @@ workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators, const 
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
 only ports start processes:
 workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
-a crate exports exactly what another crate uses:
-workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
-workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
-workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
-workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:
 workspace/app/Cargo.toml:1: 36 of 80 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
+a crate exports exactly what another crate uses:
+workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
+workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/store-ports/Cargo.toml:5: claims protocols std::process::Command but never names it; name what the port claims in its shipped code, or drop the claim
 $ design lint nowhere bad_manifest/notes
 Refused
 --- out
@@ -81,17 +83,19 @@ workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators, const 
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
 only ports start processes:
 workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
-a crate exports exactly what another crate uses:
-workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
-workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
-workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
-workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:
 workspace/app/Cargo.toml:1: 36 of 72 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+workspace/app/src/checks.rs:3: test code in src; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:11: test code in src; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:14: test code in src; move it to the package's tests directory and call the public API from there
+a crate exports exactly what another crate uses:
+workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
+workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/store-ports/Cargo.toml:5: claims protocols std::process::Command but never names it; name what the port claims in its shipped code, or drop the claim
 $ design lint queries
 Violations
 --- out

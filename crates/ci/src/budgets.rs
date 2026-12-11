@@ -8,7 +8,7 @@ use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, State, Tape};
-use pipeline::{Measure, Verdict};
+use pipeline::{Measure, Stepping, Verdict, Walk};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
@@ -21,6 +21,17 @@ pub struct Budgets {
     limits: File,
     metadata: File,
     timings: File,
+}
+
+#[derive(Debug)]
+struct Showing(Answer);
+
+impl Stepping for Showing {
+    type Item = Annotation;
+
+    fn stepped(self, annotation: Annotation) -> Showing {
+        Showing(self.0.showing(annotation))
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -108,7 +119,7 @@ impl Budgets {
         let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
         let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
         let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
-        Ok(shown.fold(Answer::new(code), Answer::showing))
+        Ok(Walk::stepped(Showing(Answer::new(code)), shown).0)
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Answer, Failure>> {

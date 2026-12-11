@@ -4,8 +4,8 @@ use pipeline::{Limit, Verdict};
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
@@ -50,6 +50,8 @@ impl Fact for Budget {
 }
 
 impl Hooks for TestBudget {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Macro]);
+
     fn module(&mut self, module: Module<'_>) -> Descent {
         let skipped = module.attributes().gate().only(Gate::Skipped);
         skipped.map_or_default(|_skipped| {
@@ -72,11 +74,13 @@ impl Hooks for TestBudget {
 impl<'file> Lint<'file> for TestBudget {
     const HEADLINE: &'static str = "test budget";
 
-    type Fact = Budget;
-
     fn new(_: &'file Source) -> TestBudget {
         TestBudget::default()
     }
+}
+
+impl<'file> Telling<'file> for TestBudget {
+    type Fact = Budget;
 
     fn fact(self, source: &'file Source) -> Budget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();

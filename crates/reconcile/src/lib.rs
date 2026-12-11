@@ -1,5 +1,6 @@
 mod work;
 
+use std::iter;
 use std::num::NonZeroU32;
 
 use file_ports::Location;
@@ -128,7 +129,8 @@ impl Observed {
         let install = self.main.filter(|main| self.installed != Some(*main));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
-        let plan = settled.fold(Plan { install, removals, ..Plan::default() }, Plan::joined);
+        let started = iter::once(Plan { install, removals, ..Plan::default() });
+        let plan = started.chain(settled).reduce(Plan::joined).unwrap_or_default();
         let statuses = self.runs.iter().map(|run| run.status);
         let restart = self.work.as_ref().and_then(|work| work.restart(statuses, &self.decisions(work, &plan)));
         Plan { restart, ..plan }
@@ -221,7 +223,7 @@ impl Observed {
 
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
         let gating = || self.gating(pull, workflow);
-        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.into_inner().get()) {
+        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.inner().get()) {
             (Status::Active, _) => Gate::Waiting,
             (Status::Passed, 1) => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),

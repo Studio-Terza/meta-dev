@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use file_ports::{Location, Part};
 use json_ports::Switch;
+use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
 use variant_ports::Enumerated;
 
@@ -210,22 +211,41 @@ impl Members {
     }
 
     fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
+        let first = Matching { positions: BTreeSet::from([0]), pattern }.widened();
+        let reached = Walk::stepped(first, text.iter().copied());
+        reached.positions.contains(&pattern.len()).then_some(text)
+    }
+}
+
+#[derive(Debug)]
+struct Matching<'pattern> {
+    positions: BTreeSet<usize>,
+    pattern: &'pattern [char],
+}
+
+impl<'pattern> Matching<'pattern> {
+    fn widened(self) -> Matching<'pattern> {
+        let Matching { positions, pattern } = self;
         let starred = |at: &usize| pattern.get(*at) == Some(&Members::ANY);
-        let widened = |positions: BTreeSet<usize>| -> BTreeSet<usize> {
-            let skips = positions
-                .iter()
-                .flat_map(|at| (*at..pattern.len()).take_while(|next| starred(next)).map(|star| star + 1));
-            positions.iter().copied().chain(skips.collect::<Vec<usize>>()).collect()
-        };
-        let reached = text.iter().fold(widened(BTreeSet::from([0])), |positions, letter| {
-            let stepped = positions.iter().filter_map(|at| match pattern.get(*at) {
-                Some(&Members::ANY) => Some(*at),
-                Some(expected) if expected == letter => Some(at + 1),
-                Some(_) | None => None,
-            });
-            widened(stepped.collect())
+        let skips: Vec<usize> = positions
+            .iter()
+            .flat_map(|at| (*at..pattern.len()).take_while(|next| starred(next)).map(|star| star + 1))
+            .collect();
+        Matching { positions: positions.iter().copied().chain(skips).collect(), pattern }
+    }
+}
+
+impl<'pattern> Stepping for Matching<'pattern> {
+    type Item = char;
+
+    fn stepped(self, letter: char) -> Matching<'pattern> {
+        let Matching { positions, pattern } = self;
+        let stepped = positions.iter().filter_map(|at| match pattern.get(*at) {
+            Some(&Members::ANY) => Some(*at),
+            Some(expected) if *expected == letter => Some(at + 1),
+            Some(_) | None => None,
         });
-        reached.contains(&pattern.len()).then_some(text)
+        Matching { positions: stepped.collect(), pattern }.widened()
     }
 }
 

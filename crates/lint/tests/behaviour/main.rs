@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -6,8 +6,9 @@ use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
 use file_ports::{Bytes, Location};
+use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
-use newtype::{Display, Newtype};
+use newtype::{Deserialize, Display, Newtype, Wrapping};
 use test_failure::{Embedded, Failed, Passed, Tree};
 
 const WORKSPACE: &str = "work";
@@ -18,6 +19,19 @@ struct Text(String);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Spot(PathBuf);
+
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct Named(String);
+
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Spent(u128);
+
+#[derive(Debug, serde::Deserialize)]
+struct Timed {
+    stage: Named,
+    micros: Spent,
+    said: Named,
+}
 
 const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
@@ -101,6 +115,28 @@ fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_chec
 }
 
 #[test]
+fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode, Failed> {
+    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let home = Spot(manifest.0.join("tests/.home"));
+    let arguments = [Text("lint".to_owned()), Text("--timings".to_owned()), Text("tests/.lint/workspace".to_owned())];
+    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
+    let shown = String::from_utf8(ran.stdout)?;
+    let timed = Json::every(&shown).collect::<Result<Vec<Timed>, JsonFailure>>()?;
+    let spent: BTreeSet<String> =
+        timed.iter().filter(|stage| *stage.micros.inner() > 0).map(|stage| stage.stage.inner().clone()).collect();
+    let walked = [
+        "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
+        "reduce",
+    ];
+    let told: Vec<bool> = walked.iter().map(|stage| spent.contains(*stage)).collect();
+    let parsed = timed.iter().find(|stage| stage.stage.inner() == "parse").map(|stage| stage.said.inner().clone());
+    Passed::all([
+        Passed::equal(&told, &vec![true; walked.len()]),
+        Passed::equal(&parsed, &Some("parse each file once".to_owned())),
+    ])
+}
+
+#[test]
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let bytes: BTreeMap<Location, Bytes> =
@@ -134,12 +170,13 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
     let clean = Root::new(Location::from(LINTED).join("clean"));
     let timings = [Argument::new(OsString::from("--timings"))];
     let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
+    let staged = |told: &str| Json::every(told).collect::<Result<Vec<Timed>, JsonFailure>>();
+    let [whole, refused] = [staged(&timed.0)?, staged(&failed.0)?];
+    let ran = whole.iter().find(|stage| stage.stage.inner() == "run").map(|stage| *stage.micros.inner() > 0);
+    let found = refused.iter().any(|stage| stage.stage.inner() == "find");
     Passed::all([
         golden,
-        Passed::equal(
-            &[timed.0.contains("run:"), timed.0.contains(" 0  run:"), failed.0.contains("find:")],
-            &[true, false, true],
-        ),
+        Passed::equal(&(ran, found), &(Some(true), true)),
         Passed::equal(&(timing.verdict, timing.err), &(untimed.verdict, untimed.err)),
         Passed::equal(
             &(unwritten, String::from_utf8(err)?),

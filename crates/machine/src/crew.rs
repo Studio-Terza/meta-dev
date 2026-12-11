@@ -6,6 +6,7 @@ use dispatch_ports::{Call, DispatchFailure, Fan};
 use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
+use pipeline::Measure;
 use port_core::{Port, Serve};
 use store_ports::{Read, Value, Write};
 use timer_ports::{Deadline, Due, Now, Pause, Wall};
@@ -22,7 +23,7 @@ pub struct Crew<'ports, C, G, T, F, D = Unstored> {
     console: &'ports Port<'ports, T>,
     files: &'ports F,
     store: &'ports D,
-    held: Mutex<BTreeMap<File, Locked>>,
+    held: Mutex<BTreeMap<File, Option<Locked>>>,
 }
 
 pub trait Stores {
@@ -76,13 +77,13 @@ where
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
-            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
+            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
                 let read = tail(0).and_then(|stamped| {
                     let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
                     match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
-                        Due::Pending => tail(length.into_inner()),
+                        Due::Pending => tail(*length.inner()),
                         Due::Passed => Ok(stamped),
                     }
                 });
@@ -104,12 +105,13 @@ where
             Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
             Asked::Locked(file) => {
                 Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::from).map(|locked| {
-                    let _replaced = self.held.lock().unpoisoned().insert(file.clone(), locked);
+                    self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
                     Bytes::default()
                 }))
             }
             Asked::Unlocked(file) => {
-                let unlocked = self.held.lock().unpoisoned().remove(file).ok_or(Refusal::Unrecorded);
+                let held = self.held.lock().unpoisoned().remove(file).flatten();
+                let unlocked = held.ok_or(Refusal::Unrecorded);
                 Answered::Filed(
                     unlocked
                         .and_then(|locked| locked.unlock().map_err(Refusal::said))

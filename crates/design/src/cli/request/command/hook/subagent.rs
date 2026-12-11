@@ -84,7 +84,7 @@ impl Hook for Finishing {
 impl<'ground> Settling<'ground> {
     fn began(self) -> Began<'ground> {
         let Origin { checkout, repository } = self.origin.clone();
-        let directory = checkout.into_inner();
+        let directory = checkout.inner().clone();
         match self.report.at() {
             At::Pull(pushed) => Began::Heading(Heading {
                 head: PullHead { pull: pushed.pull(), repository, directory },

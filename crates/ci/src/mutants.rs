@@ -243,10 +243,7 @@ impl From<&Reach> for Killers {
             let binary = row.test().binary();
             row.killed().iter().map(move |mutant| (Killers::key(mutant), binary.clone()))
         });
-        Killers(edges.fold(BTreeMap::new(), |mut killers: BTreeMap<Key, BTreeSet<Binary>>, (key, binary)| {
-            killers.entry(key).or_default().insert(binary);
-            killers
-        }))
+        Killers(Measure::total(edges.map(|(key, binary)| BTreeMap::from([(key, BTreeSet::from([binary]))]))))
     }
 }
 

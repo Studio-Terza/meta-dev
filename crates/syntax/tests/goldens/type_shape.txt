@@ -54,6 +54,11 @@ src/variants.rs:3: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: Result with a String error; errors are an enum with thiserror
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
+src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
+src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype
+tests go through public APIs:
+src/fine.rs:5: test code in src; move it to the package's tests directory and call the public API from there
 a crate exports exactly what another crate uses:
 src/lib.rs:1: fields is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: tuples is exported but no other crate names it; export it when a user appears
@@ -75,8 +80,3 @@ src/spellings.rs:2: A is exported but no other crate names it; export it when a 
 src/spellings.rs:3: R is exported but no other crate names it; export it when a user appears
 src/spellings.rs:4: P is exported but no other crate names it; export it when a user appears
 src/variants.rs:1: Cmd is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-src/fine.rs:5: test code in src; move it to the package's tests directory and call the public API from there
-no hidden types: a type stays in the compiler's view, never erased to Any, renamed by an alias or carried as untyped data:
-src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
-src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype

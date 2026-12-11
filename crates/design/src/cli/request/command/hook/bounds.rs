@@ -6,6 +6,7 @@ use grammar::bound::{Bound, Envelope};
 use grammar::lines::Lines;
 use invariants::Ignoring;
 use json_ports::{Json, Lenient};
+use pipeline::{Stepping, Walk};
 use transcript_ports::{SessionId, Uuid};
 
 use super::super::Ground;
@@ -49,6 +50,12 @@ enum Voice {
 
 #[derive(Debug)]
 struct Relayed(Vec<Line>);
+
+#[derive(Debug)]
+struct Relaying {
+    voice: Voice,
+    lead: Vec<Line>,
+}
 
 #[derive(Debug, Default)]
 pub struct Briefed {
@@ -98,21 +105,30 @@ impl Voice {
 
 impl From<&Body> for Relayed {
     fn from(body: &Body) -> Relayed {
-        let (_voice, lead) =
-            Lines::from(body.read()).into_iter().fold((Voice::Outside, Vec::new()), |(voice, lead), line| {
-                match (voice, Envelope::read(&line)) {
-                    (Voice::Outside, Some(Envelope::Opens(sender))) => {
-                        (if sender == Voice::LEAD { Voice::Lead } else { Voice::Teammate }, lead)
-                    }
-                    (Voice::Lead | Voice::Teammate, Some(Envelope::Closes)) => (Voice::Outside, lead),
-                    (Voice::Lead, Some(Envelope::Opens(_)) | None) => {
-                        (voice, lead.into_iter().chain([Line::new(line)]).collect())
-                    }
-                    (Voice::Teammate, Some(Envelope::Opens(_)) | None)
-                    | (Voice::Outside, Some(Envelope::Closes) | None) => (voice, lead),
-                }
-            });
-        Relayed(lead)
+        let started = Relaying { voice: Voice::Outside, lead: Vec::new() };
+        let said = Lines::from(body.read()).into_iter().map(Line::new);
+        Relayed(Walk::stepped(started, said).lead)
+    }
+}
+
+impl Stepping for Relaying {
+    type Item = Line;
+
+    fn stepped(self, line: Line) -> Relaying {
+        let Relaying { voice, lead } = self;
+        match (voice, Envelope::read(line.inner())) {
+            (Voice::Outside, Some(Envelope::Opens(sender))) => {
+                let heard = if sender == Voice::LEAD { Voice::Lead } else { Voice::Teammate };
+                Relaying { voice: heard, lead }
+            }
+            (Voice::Lead | Voice::Teammate, Some(Envelope::Closes)) => Relaying { voice: Voice::Outside, lead },
+            (Voice::Lead, Some(Envelope::Opens(_)) | None) => {
+                Relaying { voice, lead: lead.into_iter().chain([line]).collect() }
+            }
+            (Voice::Teammate, Some(Envelope::Opens(_)) | None) | (Voice::Outside, Some(Envelope::Closes) | None) => {
+                Relaying { voice, lead }
+            }
+        }
     }
 }
 
@@ -131,14 +147,22 @@ impl Briefed {
     }
 
     fn heard(lines: impl IntoIterator<Item = Line>) -> Option<Briefed> {
-        let briefed = lines.into_iter().fold(Briefed::default(), |briefed, line| match Bound::read(line.inner()) {
-            Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(Location::from(path))), ..briefed },
-            Some(Bound::Shared(path)) => {
-                let shared = briefed.shared.into_iter().chain([Place::new(Location::from(path))]).collect();
-                Briefed { shared, ..briefed }
-            }
-            None => briefed,
-        });
+        let briefed = Walk::stepped(Briefed::default(), lines);
         briefed.worktree.is_some().then_some(briefed)
+    }
+}
+
+impl Stepping for Briefed {
+    type Item = Line;
+
+    fn stepped(self, line: Line) -> Briefed {
+        match Bound::read(line.inner()) {
+            Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(Location::from(path))), ..self },
+            Some(Bound::Shared(path)) => {
+                let shared = self.shared.into_iter().chain([Place::new(Location::from(path))]).collect();
+                Briefed { shared, ..self }
+            }
+            None => self,
+        }
     }
 }

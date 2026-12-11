@@ -90,7 +90,7 @@ impl Record {
 
     pub fn judged(&self) -> Verdict {
         let unread = self.unread.summed();
-        match (self.search == Record::digest(), unread.into_inner() == 0) {
+        match (self.search == Record::digest(), *unread.inner() == 0) {
             (false, _read) => Verdict::Stale(self.search.clone()),
             (true, false) => Verdict::Unread(unread),
             (true, true) => Verdict::Held,

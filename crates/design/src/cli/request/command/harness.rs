@@ -32,6 +32,6 @@ impl Harness {
 
     pub fn outputs(listed: Vec<Result<Vec<File>, Refusal>>) -> Vec<Output> {
         let files = listed.into_iter().flat_map(|folder| folder.ignoring(Ignored::Untasked).unwrap_or_default());
-        files.filter_map(|file| Output::listed(&Place::new(file.into_inner()))).collect()
+        files.filter_map(|file| Output::listed(&Place::new(file.inner().clone()))).collect()
     }
 }

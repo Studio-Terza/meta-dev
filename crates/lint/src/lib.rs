@@ -129,10 +129,11 @@ impl Lint {
                     .iter()
                     .map(|each| Json::Compact.written(each))
                     .chain([Json::Compact.written(&tally)])
-                    .try_for_each(|line| writeln!(out, "{}", line.map_err(io::Error::other)?));
+                    .map(|line| writeln!(out, "{}", line.map_err(io::Error::other)?))
+                    .find(Result::is_err);
                 match written {
-                    Ok(()) => Verdict::Clean,
-                    Err(failure) => Lint::refused(failure, err),
+                    Some(Err(failure)) => Lint::refused(failure, err),
+                    Some(Ok(())) | None => Verdict::Clean,
                 }
             }
             Err(failure) => Lint::refused(failure, err),
@@ -167,7 +168,8 @@ impl Lint {
 
     fn ruled(&self, judged: Judged, drifts: &[Drift], out: &mut impl Write, err: &mut impl Write) -> Verdict {
         let written = judged.written(self.shown, out, err).and_then(|verdict| {
-            drifts.iter().try_for_each(|drift| writeln!(err, "{drift}"))?;
+            let drifted = drifts.iter().map(|drift| writeln!(err, "{drift}")).find(Result::is_err);
+            drifted.transpose()?;
             Ok(match (verdict, drifts.first()) {
                 (Verdict::Clean, Some(_drifted)) => Verdict::Violations,
                 (decided, _) => decided,

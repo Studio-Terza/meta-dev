@@ -9,8 +9,7 @@ publish.workspace = true
 shared = ["proc-macro2", "quote"]
 
 [package.metadata.port.owns]
-crates = ["syn", "scip", "protobuf"]
-programs = ["rust-analyzer"]
+crates = ["syn"]
 
 [lib]
 test = false
@@ -19,19 +18,15 @@ bench = false
 
 [dependencies]
 derive = { path = "../derive" }
-dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
-machine = { path = "../machine" }
 newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
 quote.workspace = true
-protobuf = "3.7.1"
 rayon = "1.12.0"
 rustc_lexer.workspace = true
-scip = "0.5.2"
 serde.workspace = true
 strum.workspace = true
 syn.workspace = true
@@ -44,8 +39,6 @@ variant-ports = { path = "../variant-ports" }
 console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
 lint = { path = "../lint" }
-protobuf = "3.7.1"
-scip = "0.5.2"
 test-failure = { path = "../test-failure" }
 
 [lints]

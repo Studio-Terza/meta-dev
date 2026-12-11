@@ -69,7 +69,7 @@ impl From<&Record> for MessageRow {
 
 impl CursorRow {
     pub(crate) fn reached(session: &SessionId, cursor: Cursor) -> CursorRow {
-        CursorRow { session: session.clone(), read_to: cursor.into_inner() }
+        CursorRow { session: session.clone(), read_to: *cursor.inner() }
     }
 
     pub(crate) fn all(statements: &mut impl Fetches) -> Result<Vec<CursorRow>, StoreFailure> {

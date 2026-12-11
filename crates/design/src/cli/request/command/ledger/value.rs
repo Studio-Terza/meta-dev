@@ -6,8 +6,8 @@ use file_ports::Location;
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
-use newtype::{Ours, Wrapping};
-use pipeline::Measure;
+use newtype::{Newtype, Ours, Wrapping};
+use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 
 use crate::cli::Count;
@@ -62,6 +62,20 @@ struct Sighting {
 }
 
 #[derive(Debug)]
+struct Stepped(Location);
+
+#[derive(Newtype, Debug)]
+struct Resolved(String);
+
+impl Stepping for Stepped {
+    type Item = Resolved;
+
+    fn stepped(self, step: Resolved) -> Stepped {
+        Stepped(self.0.join(step.0))
+    }
+}
+
+#[derive(Debug)]
 struct Pull {
     number: PullId,
     state: Standing,
@@ -79,7 +93,7 @@ impl Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
-            let number = u32::try_from(row.detail().into_inner()).ignoring(Ignored::Unclassed);
+            let number = u32::try_from(*row.detail().inner()).ignoring(Ignored::Unclassed);
             let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
             let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
             BTreeMap::from([(row.pull(), detail.into_iter().collect())])
@@ -137,10 +151,11 @@ impl Worktrees {
     pub fn directed(cwd: &Location, directory: &Directory) -> Option<Location> {
         match directory {
             Directory::Started => Some(cwd.clone()),
-            Directory::Changed(steps) => steps
-                .iter()
-                .try_fold(cwd.clone(), |base, step| Some(base.join(step.resolved(|_unset| None)?)))
-                .map(|reached| reached.normalized()),
+            Directory::Changed(steps) => {
+                let resolved: Option<Vec<String>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
+                let parts = resolved.map(|read| read.into_iter().map(Resolved));
+                parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
+            }
             Directory::Unknown => None,
         }
     }

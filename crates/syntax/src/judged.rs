@@ -6,16 +6,18 @@ use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
 
+use crate::afforded::Afforded;
 use crate::audit::Audit;
 use crate::failure::Failure;
-use crate::finding::Findings;
-use crate::lints::{Families, Family, QueryFacts};
+use crate::families::{Families, Family};
+use crate::finding::{Finding, Findings};
+use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Tree};
-use crate::walk::Walker;
+use crate::walk::{Facts, Walker};
 use crate::workspace::Workspace;
 
 pipeline::measured! {
@@ -76,11 +78,15 @@ impl Judged {
                 let Read { failures: unparsed, mut facts, spent: reading } =
                     Reader::new(&tree).read(workspace.into_roots());
                 let queries = facts.store_queries.asked();
+                let resolved = facts.resolved(&mut spent);
+                let afforded = spent.timed(Stage::Afford, || Afforded::of(&resolved));
                 let families = match shown {
-                    Shown::Families => facts.disjointed_pipelines.families(&packages),
+                    Shown::Families => Families::of(&afforded),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let findings = spent.timed(Stage::Reduce, || Findings::from(facts.findings(&packages)));
+                let judged = spent.timed(Stage::Judge, || Facts::judged(&afforded, &packages));
+                let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
+                let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,
@@ -115,13 +121,13 @@ impl Judged {
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
         let Judged { failures, findings, families, smelled, spent, .. } = self;
         let listed = |family: &Family| Json::Compact.written(family).map_err(io::Error::other);
-        families.listed().iter().try_for_each(|family| writeln!(out, "{}", listed(family)?))?;
+        families.listed().iter().map(|family| writeln!(out, "{}", listed(family)?)).find(Result::is_err).transpose()?;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
-        said.iter().try_for_each(|failure| writeln!(err, "{failure}"))?;
+        said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;
         let told = findings.written(&Walker::headlines(), err)?;
         let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
-        smelled.iter().try_for_each(|smell| writeln!(out, "{}", encoded(smell)?))?;
+        smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
         let decided = match (said.first(), told.any()) {
             (Some(_failed), _) => Verdict::Refused,
             (None, Some(_told)) => Verdict::Violations,

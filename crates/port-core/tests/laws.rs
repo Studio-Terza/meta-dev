@@ -248,10 +248,10 @@ impl Scenario {
         let snapshot: Snapshot = run.finish();
         let counted: Vec<String> = snapshot
             .iter()
-            .map(|counted: Counted| format!("{} {}", counted.name().inner(), counted.calls().into_inner()))
+            .map(|counted: Counted| format!("{} {}", counted.name().inner(), counted.calls().inner()))
             .collect();
         let sessions: Calls = snapshot.calls::<Sessions>();
-        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.into_inner(), counted.join(", ")))
+        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.inner(), counted.join(", ")))
     }
 }
 

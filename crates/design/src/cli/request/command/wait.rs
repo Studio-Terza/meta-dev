@@ -85,7 +85,7 @@ impl Watch {
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
-                let left = self.deadline.into_inner().since(now);
+                let left = self.deadline.inner().since(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 match Deadline::new(self.told).due(now) {

@@ -1,11 +1,13 @@
+use pipeline::Gathered;
+
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Function, Held, Macro, Name};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoFreeFns {
-    found: Vec<Found>,
+    found: Gathered<Found>,
 }
 
 impl NoFreeFns {
@@ -24,10 +26,12 @@ impl NoFreeFns {
 }
 
 impl Hooks for NoFreeFns {
+    const READS: Nodes = Nodes::of(&[Node::Function, Node::Macro]);
+
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)
             .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
-        self.found.extend(found);
+        self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 

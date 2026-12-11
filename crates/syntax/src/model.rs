@@ -1,11 +1,11 @@
 use std::iter;
 use std::marker::PhantomData;
-use std::ops::RangeInclusive;
 use std::ptr;
 
 use invariants::Ignoring;
+use pipeline::Measure;
 use proc_macro2::{Ident, TokenStream, TokenTree};
-use quote::{ToTokens, quote};
+use quote::ToTokens;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
@@ -13,7 +13,7 @@ use syn::{LitStr, Token};
 
 use crate::gate::{Gate, TestMark};
 use crate::ignored::Ignored;
-use crate::tokens::{Rebuilt, Tokens};
+use crate::tokens::Tokens;
 
 macro_rules! views {
     ($life:lifetime; $($view:ident($node:ident: $syn:ty) { $($read:ident -> $returned:ty = $body:expr;)* })*) => {
@@ -88,14 +88,10 @@ views! {
             _ => None,
         });
         line -> usize = item.impl_token.span.start().line;
-        close -> usize = item.brace_token.span.close().start().line;
     }
 
     Trait(item: syn::ItemTrait) {
         name -> Name<'node> = Name(&item.ident);
-        generics -> Generics<'node> = Generics(&item.generics);
-        line -> usize = item.trait_token.span.start().line;
-        close -> usize = item.brace_token.span.close().start().line;
         actions -> usize = item
             .items
             .iter()
@@ -148,14 +144,6 @@ views! {
             syn::ReturnType::Default => None,
         };
         generics -> Generics<'node> = Generics(&signature.generics);
-        shape -> Stream = {
-            let taken = signature.inputs.iter().filter_map(|input| match input {
-                syn::FnArg::Typed(typed) => Some(&typed.ty),
-                syn::FnArg::Receiver(_) => None,
-            });
-            let output = &signature.output;
-            Stream(quote!(#(#taken),* #output))
-        };
     }
 
     Parameter(parameter: syn::PatType) {
@@ -169,7 +157,6 @@ views! {
 
     Generics(generics: syn::Generics) {
         line -> usize = generics.span().start().line;
-        names -> Vec<String> = generics.type_params().map(|parameter| parameter.ident.to_string()).collect();
     }
 
     Block(block: syn::Block) {
@@ -248,7 +235,6 @@ views! {
 
     If(branch: syn::ExprIf) {
         line -> usize = branch.if_token.span.start().line;
-        then_block -> Block<'node> = Block(&branch.then_branch);
         otherwise -> Option<Expr<'node>> = branch.else_branch.as_ref().map(|(_, otherwise)| Expr(otherwise));
     }
 
@@ -327,6 +313,7 @@ views! {
             syn::Type::Reference(reference) => reference.mutability.map(|_mutable| Type(&reference.elem)),
             _ => None,
         };
+        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_type(ty));
         line -> usize = ty.span().start().line;
         tokens -> Stream = Stream(ty.to_token_stream());
     }
@@ -338,7 +325,7 @@ views! {
         last -> Option<Segment<'node>> = path.segments.last().map(Segment);
         single -> Option<Name<'node>> = path.get_ident().map(Name);
         spelled -> Vec<String> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-        written -> String = path.to_token_stream().to_string();
+        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_path(path));
         line -> usize = path.span().start().line;
         rooting -> Rooting = Rooting::of(path.leading_colon);
     }
@@ -400,7 +387,7 @@ pub(crate) enum ExprKind<'node> {
     Array(Elements<'node>),
     Struct(Built<'node>),
     Match(Match<'node>),
-    If(If<'node>),
+    If,
     Macro(Macro<'node>),
     Other,
 }
@@ -428,7 +415,8 @@ pub(crate) enum Visibility {
     Private,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[strum(serialize_all = "kebab-case")]
 pub(crate) enum Receiver {
     Consumed,
     Observed,
@@ -454,6 +442,12 @@ pub(crate) enum Looping {
 pub(crate) enum Mutability {
     Mutable,
     Shared,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Leaf<'node> {
+    borrows: Vec<Mutability>,
+    path: Path<'node>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -506,6 +500,13 @@ pub(crate) struct UseEnd<'tree> {
 pub(crate) struct UseLeaf<'tree> {
     path: Vec<Name<'tree>>,
     end: UseEnd<'tree>,
+    taken: Taken,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Taken {
+    Named,
+    Whole,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -591,7 +592,7 @@ impl<'node> ExprKind<'node> {
             syn::Expr::Array(array) => ExprKind::Array(Elements(&array.elems)),
             syn::Expr::Struct(built) => ExprKind::Struct(Built(built)),
             syn::Expr::Match(matched) => ExprKind::Match(Match(matched)),
-            syn::Expr::If(branch) => ExprKind::If(If(branch)),
+            syn::Expr::If(_branch) => ExprKind::If,
             syn::Expr::Macro(invocation) => ExprKind::Macro(Macro(&invocation.mac)),
             _ => ExprKind::Other,
         }
@@ -666,6 +667,43 @@ impl Receiver {
     }
 }
 
+#[derive(Debug, Default)]
+struct Pathing<'node> {
+    borrows: Vec<Mutability>,
+    found: Vec<Leaf<'node>>,
+}
+
+impl<'node> Pathing<'node> {
+    fn of(walk: impl FnOnce(&mut Pathing<'node>)) -> Vec<Leaf<'node>> {
+        let mut written = Pathing::default();
+        walk(&mut written);
+        written.found
+    }
+}
+
+impl<'node> Visit<'node> for Pathing<'node> {
+    fn visit_type_reference(&mut self, borrowed: &'node syn::TypeReference) {
+        self.borrows.joining(vec![Mutability::of(borrowed.mutability)]);
+        syn::visit::visit_type_reference(self, borrowed);
+        self.borrows.pop();
+    }
+
+    fn visit_path(&mut self, written: &'node syn::Path) {
+        self.found.joining(vec![Leaf { borrows: self.borrows.clone(), path: Path(written) }]);
+        syn::visit::visit_path(self, written);
+    }
+}
+
+impl<'node> Leaf<'node> {
+    pub(crate) fn borrows(&self) -> &[Mutability] {
+        &self.borrows
+    }
+
+    pub(crate) fn path(&self) -> Path<'node> {
+        self.path
+    }
+}
+
 impl Mutability {
     fn of(mutability: Option<Token![mut]>) -> Mutability {
         mutability.map_or(Mutability::Shared, |_mutable| Mutability::Mutable)
@@ -697,12 +735,6 @@ impl Name<'_> {
 impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Name<'_> {
     fn eq(&self, other: &Spelled) -> bool {
         self.0 == other
-    }
-}
-
-impl PartialEq for Name<'_> {
-    fn eq(&self, other: &Name<'_>) -> bool {
-        self.0 == other.0
     }
 }
 
@@ -739,19 +771,6 @@ impl Stream {
 
     pub(crate) fn levels(&self) -> Vec<Vec<Token>> {
         Tokens::streams(self.0.clone()).into_iter().map(|stream| stream.into_iter().map(Token::of).collect()).collect()
-    }
-
-    pub(crate) fn replaced(&self, word: &str, with: &Stream) -> Stream {
-        Stream(Tokens::rebuilt(self.0.clone(), |trees| {
-            trees
-                .into_iter()
-                .map(|tree| match tree {
-                    TokenTree::Ident(ident) if ident == word => Rebuilt::Kept(with.0.clone()),
-                    TokenTree::Group(group) => Rebuilt::Nested(group.delimiter(), group.stream()),
-                    TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree),
-                })
-                .collect()
-        }))
     }
 
     pub(crate) fn test_mark(&self) -> Option<TestMark> {
@@ -819,21 +838,6 @@ impl<'node> Function<'node> {
             Defined::Declared(function) => function.default.as_ref().map(Block),
         }
     }
-
-    pub(crate) fn lines(self) -> RangeInclusive<usize> {
-        let (start, end) = match self.0 {
-            Defined::Free(function) => (function.sig.fn_token.span, function.block.brace_token.span.close()),
-            Defined::Member(function) => (function.sig.fn_token.span, function.block.brace_token.span.close()),
-            Defined::Declared(function) => (
-                function.sig.fn_token.span,
-                function.default.as_ref().map_or_else(
-                    || function.semi_token.map_or(function.sig.fn_token.span, |semi| semi.span),
-                    |block| block.brace_token.span.close(),
-                ),
-            ),
-        };
-        start.start().line..=end.start().line
-    }
 }
 
 impl<'node> From<&'node syn::ItemFn> for Function<'node> {
@@ -882,7 +886,7 @@ impl<'node> From<&'node syn::ImplItemConst> for Constant<'node> {
     }
 }
 
-impl<'node> Loop<'node> {
+impl Loop<'_> {
     pub(crate) fn looping(self) -> Looping {
         match self.0 {
             Looped::Loop(_) => Looping::Loop,
@@ -898,14 +902,6 @@ impl<'node> Loop<'node> {
             Looped::While(looped) => looped.while_token.span,
         };
         keyword.start().line
-    }
-
-    pub(crate) fn body(self) -> Block<'node> {
-        match self.0 {
-            Looped::Loop(looped) => Block(&looped.body),
-            Looped::For(looped) => Block(&looped.body),
-            Looped::While(looped) => Block(&looped.body),
-        }
     }
 }
 
@@ -951,12 +947,6 @@ impl Walkable for Generics<'_> {
     }
 }
 
-impl Walkable for Block<'_> {
-    fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor) {
-        visitor.visit_block(self.0);
-    }
-}
-
 impl Invoked {
     const RULES: &'static str = "macro_rules";
 
@@ -993,15 +983,17 @@ impl<'tree> Under<'tree> {
     }
 
     fn leaf(self) -> Option<UseLeaf<'tree>> {
-        let end = match self.tree {
-            syn::UseTree::Name(name) => UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) },
-            syn::UseTree::Rename(rename) => {
-                UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }
+        let (end, taken) = match self.tree {
+            syn::UseTree::Name(name) => {
+                (UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) }, Taken::Named)
             }
-            syn::UseTree::Glob(_) => UseEnd::default(),
+            syn::UseTree::Rename(rename) => {
+                (UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }, Taken::Named)
+            }
+            syn::UseTree::Glob(_) => (UseEnd::default(), Taken::Whole),
             syn::UseTree::Path(_) | syn::UseTree::Group(_) => return None,
         };
-        Some(UseLeaf { path: self.path, end })
+        Some(UseLeaf { path: self.path, end, taken })
     }
 }
 
@@ -1023,6 +1015,10 @@ impl<'tree> UseLeaf<'tree> {
 
     pub(crate) fn end(&self) -> UseEnd<'tree> {
         self.end
+    }
+
+    pub(crate) fn taken(&self) -> Taken {
+        self.taken
     }
 }
 

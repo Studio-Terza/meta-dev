@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::io;
-use std::iter;
 use std::sync::{Arc, Mutex};
+use std::{iter, mem};
 
 use file_ports::{FileFailure, Location, Naming};
 use invariants::Unpoisoned;
-use pipeline::{Frontier, Measure, Walk, Walked};
+use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
 
@@ -57,6 +57,20 @@ struct Declared {
     gate: Gate,
     reach: Reach,
 }
+
+#[derive(Debug)]
+struct Nested(Location);
+
+impl Stepping for Nested {
+    type Item = Named;
+
+    fn stepped(self, name: Named) -> Nested {
+        Nested(self.0.join(name.0))
+    }
+}
+
+#[derive(Debug)]
+struct Named(String);
 
 #[derive(Debug, Default)]
 struct Parsed {
@@ -148,7 +162,7 @@ impl<'run> Reader<'run> {
             .into_iter()
             .map(|root| Module {
                 real: Arc::new(root.path().clone()),
-                path: ModulePath::root(Arc::new(root.path().clone())),
+                path: ModulePath::root(self.tree.shown(root.path())),
                 package: Arc::clone(root.package()),
                 kind: root.kind(),
                 nesting: Nesting::Beside,
@@ -160,7 +174,9 @@ impl<'run> Reader<'run> {
             .into_iter()
             .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
             .collect();
-        files.into_par_iter().reduce(Read::default, Read::joined)
+        let mut spent = Spent::default();
+        let read = spent.timed(Stage::Gather, || Read::total(files));
+        Read { spent: read.spent.joined(spent), ..read }
     }
 
     fn walked(&self, first: Vec<Result<Module, Failure>>) -> Vec<Read> {
@@ -170,7 +186,10 @@ impl<'run> Reader<'run> {
     fn visited(&self, child: Result<Module, Failure>) -> Parsed {
         match child {
             Ok(found) => {
-                let fresh = self.seen.lock().unpoisoned().insert(Arc::clone(&found.real));
+                let mut seen = self.seen.lock().unpoisoned();
+                let fresh = !seen.contains(&found.real);
+                *seen = mem::take(&mut *seen).into_iter().chain([Arc::clone(&found.real)]).collect();
+                drop(seen);
                 if fresh { self.parsed(&found) } else { Parsed::default() }
             }
             Err(failure) => Parsed { read: Read::failed(failure), children: Vec::new() },
@@ -195,7 +214,8 @@ impl<'run> Reader<'run> {
                     module.kind,
                     text,
                 );
-                let facts = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
+                let walked = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
+                let facts = walked.facts(&source, &mut spent);
                 Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
             Err(source) => Parsed {
@@ -228,7 +248,7 @@ impl<'run> Reader<'run> {
             Nesting::Beside => directory.clone(),
             Nesting::Below => directory.join(real.name(Naming::Stem).unwrap_or_default()),
         };
-        let nested = declared.inline.iter().fold(own, |inside, name| inside.join(name));
+        let nested = Walk::stepped(Nested(own), declared.inline.iter().cloned().map(Named)).0;
         let candidates: Vec<Location> = match &declared.path {
             Some(path) if declared.inline.is_empty() => vec![directory.join(path)],
             Some(path) => vec![nested.join(path)],

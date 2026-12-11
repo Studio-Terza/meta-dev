@@ -169,7 +169,8 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
     let [altered] = <[Location; 1]>::try_from(Place::shelved(&place.store().renamed(Renaming::Extension("")))?)
         .map_err(|found| format!("{found:?}"))?;
     let unstamped = [place.store(), place.store().renamed(Renaming::Extension("sqlite-wal"))];
-    unstamped.iter().try_for_each(|file| Disk.write(file, Bytes::default()).map(|_filed| ()))?;
+    let written = unstamped.iter().map(|file| Disk.write(file, Bytes::default())).find(Result::is_err);
+    written.transpose()?;
     let lately = Duration::from_hours(1);
     Place::aged(&Place::shelved(&altered)?, lately)?;
     Place::aged(&unstamped, lately)?;

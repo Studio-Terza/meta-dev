@@ -50,7 +50,7 @@ impl Expansion {
     }
 
     pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
-        self.0.iter().for_each(|statement| visitor.visit_stmt(statement));
+        let _walked: usize = self.0.iter().map(|statement| visitor.visit_stmt(statement)).count();
     }
 
     fn transcribers(rules: TokenStream) -> Vec<TokenStream> {

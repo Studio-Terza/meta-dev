@@ -46,7 +46,8 @@ impl<Name: Decode> Entry<Name> {
 
     #[must_use]
     pub fn columns(self) -> Vec<Described<Name>> {
-        let nullable = self.describe.nullable.into_iter().chain(std::iter::repeat(Nullable::Possible));
-        self.describe.columns.into_iter().zip(nullable).map(|(column, null)| column.described(null)).collect()
+        let nullable = self.describe.nullable;
+        let columns = self.describe.columns.into_iter().enumerate();
+        columns.map(|(at, column)| column.described(nullable.get(at).copied().unwrap_or(Nullable::Possible))).collect()
     }
 }

@@ -1,11 +1,13 @@
+use pipeline::Gathered;
+
 use crate::finding::Found;
-use crate::hooks::{Descent, Hooks};
+use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pattern, PatternKind};
 
 #[derive(Debug, Default)]
 pub(crate) struct DerivedTables {
-    found: Vec<Found>,
+    found: Gathered<Found>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +91,8 @@ impl DerivedTables {
 }
 
 impl Hooks for DerivedTables {
+    const READS: Nodes = Nodes::of(&[Node::Expr, Node::Constant]);
+
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {
             ExprKind::Array(array) => {
@@ -100,7 +104,7 @@ impl Hooks for DerivedTables {
             }
             _ => (None, ""),
         };
-        self.found.extend(DerivedTables::flagged(expr, variants.as_deref(), shape));
+        self.found.gathering(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
         Descent::Into
     }
 
@@ -110,7 +114,8 @@ impl Hooks for DerivedTables {
             ExprKind::Array(array) => array.iter().map(Variant::named).collect(),
             _ => None,
         };
-        self.found.extend(DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant"));
+        let listed = DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant");
+        self.found.gathering(Vec::from_iter(listed));
         Descent::Into
     }
 }

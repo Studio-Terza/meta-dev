@@ -13,7 +13,7 @@ use crate::{HookEvent, Outcome};
 
 pub trait Hook: Decode {
     fn heard(heard: Heard) -> Result<Self, Failure> {
-        Json::read(&heard.into_inner()).map_err(Failure::Unheard)
+        Json::read(heard.inner()).map_err(Failure::Unheard)
     }
 
     fn answered<'hook, A: Answerer>(

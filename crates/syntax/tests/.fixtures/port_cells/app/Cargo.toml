@@ -1,6 +1,9 @@
 [package]
 name = "app"
 
+[dependencies]
+sheets = { path = "../sheets" }
+
 [lib]
 test = false
 doctest = false

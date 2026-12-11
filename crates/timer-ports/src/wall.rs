@@ -35,9 +35,11 @@ pub enum Due {
 }
 
 impl Wall {
+    const CLOCK: fn() -> SystemTime = SystemTime::now;
+
     #[must_use]
     pub fn now() -> Wall {
-        Wall::from(SystemTime::now())
+        Wall::from(Wall::CLOCK())
     }
 
     #[must_use]

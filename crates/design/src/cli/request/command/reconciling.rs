@@ -693,7 +693,7 @@ impl Reconciling {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
                 let Origin { checkout, repository } = seen.origin.clone();
-                let directory = checkout.into_inner();
+                let directory = checkout.inner().clone();
                 let behind = open
                     .iter()
                     .map(|pull| Compare::Behind {
@@ -739,14 +739,19 @@ impl Reconciling {
         K::Next: Driven,
     {
         let Viewing { reconciles, planned, merging, folder, .. } = state;
-        let added = |items: Vec<_>, item| items.into_iter().chain([item]).collect::<Vec<_>>();
-        let answered = merging.iter().zip(viewed.into_iter().zip(listed));
-        let (barred, unread) =
-            answered.fold((Vec::new(), Vec::new()), |(barred, unread), (pull, answers)| match answers {
-                (Ok(view), Ok(checks)) => (added(barred, Barred::new(*pull, view, &checks)), unread),
-                (Err(_unviewed), _) => (barred, unread.into_iter().chain([*pull]).collect()),
-                (_, Err(_unlisted)) => (barred, unread.into_iter().chain([*pull]).collect()),
-            });
+        let answered: Vec<_> = merging.iter().zip(viewed.into_iter().zip(listed)).collect();
+        let unread: Vec<_> = answered
+            .iter()
+            .filter(|(_pull, (view, checks))| view.is_err() || checks.is_err())
+            .map(|(pull, _answers)| **pull)
+            .collect();
+        let barred: Vec<_> = answered
+            .into_iter()
+            .filter_map(|(pull, answers)| match answers {
+                (Ok(view), Ok(checks)) => Some(Barred::new(*pull, view, &checks)),
+                (Err(_unanswered), _) | (_, Err(_unanswered)) => None,
+            })
+            .collect();
         let files: BTreeSet<Given> = barred.iter().flat_map(Barred::files).collect();
         let specs = files.iter().map(|file| Read(folder.joined(file).file())).collect();
         let held = planned.barred(&unread);
