@@ -1167,6 +1167,8 @@ dependencies = [
  "pipeline",
  "port-core",
  "proptest",
+ "strum",
+ "test-failure",
  "thiserror",
 ]
 

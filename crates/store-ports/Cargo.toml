@@ -23,5 +23,9 @@ port-core = { path = "../port-core" }
 proptest.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+strum.workspace = true
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true
