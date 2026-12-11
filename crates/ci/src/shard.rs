@@ -80,7 +80,7 @@ struct Mutating {
 
 impl Shard {
     const PROGRAM: &'static str = "cargo";
-    const FIXED: [&'static str; 5] = ["mutants", "--jobs", "2", "--colors", "never"];
+    const FIXED: [&'static str; 3] = ["mutants", "--colors", "never"];
     const GATING: [&'static str; 1] = ["--iterate"];
     const SWEEPING: [&'static str; 2] = ["--", "--no-fail-fast"];
     const OUTPUT: &'static str = "--output";

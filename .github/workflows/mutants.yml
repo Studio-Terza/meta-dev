@@ -13,8 +13,9 @@ name: mutants
 # pieces, largest first, into the shards the plan holds, so the shard count is what it always was and
 # a shard runs cargo mutants once for each cone it carries (architecture D10). A plan that selects no
 # mutant plans no shard, so no shard runs and the head passes on the plan alone: a pull request that
-# reaches no mutant holds no runner. A shard tests two mutants at once, so the runner's cores are not
-# idle while one cargo build links.
+# reaches no mutant holds no runner. A shard tests one mutant at a time: two at once, measured over
+# the same fifty shards and cap, ran 5,309 mutants against 5,250, because a cargo build already fills
+# the runner's cores.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
