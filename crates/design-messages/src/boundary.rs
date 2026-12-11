@@ -56,14 +56,14 @@ struct AllCursors;
 
 impl From<&Record> for MessageRow {
     fn from(record: &Record) -> MessageRow {
-        MessageRow {
-            uuid: record.uuid().clone(),
-            session: record.session().clone(),
-            parent: record.parent().cloned(),
-            at: record.stamp().clone(),
-            author: record.author(),
-            body: record.text().clone(),
-        }
+        record.made(|uuid, parent, session, at, author, text| MessageRow {
+            uuid: uuid.clone(),
+            session: session.clone(),
+            parent: parent.cloned(),
+            at: at.clone(),
+            author,
+            body: text.clone(),
+        })
     }
 }
 
@@ -87,8 +87,8 @@ impl From<&CursorRow> for Cursor {
     }
 }
 
-impl AsRef<Authorship> for MessageRow {
-    fn as_ref(&self) -> &Authorship {
-        &self.author
+impl MessageRow {
+    pub fn made<Held>(&self, built: impl FnOnce(Authorship) -> Held) -> Held {
+        built(self.author)
     }
 }

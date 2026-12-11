@@ -12,18 +12,10 @@ impl Fed {
         Fed { placed, at, text }
     }
 
-    #[must_use]
-    pub fn placed(&self) -> &Skipped {
-        &self.placed
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn text(&self) -> &Body {
-        &self.text
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held Skipped, &'held Instant, &'held Body) -> Held,
+    ) -> Held {
+        built(&self.placed, &self.at, &self.text)
     }
 }

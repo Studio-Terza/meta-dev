@@ -173,7 +173,7 @@ impl Entry {
         messages
             .iter()
             .zip(1..)
-            .map(|(said, n)| Entry { n: Number(n), body: AsRef::<Body>::as_ref(said).clone() })
+            .map(|(said, n)| Entry { n: Number(n), body: said.made(|_uuid, _at, body| body.clone()) })
             .collect()
     }
 }
@@ -202,7 +202,7 @@ impl Tree {
     #[must_use]
     pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
         let grown = Replied::new(reply).listed::<Grown>()?;
-        let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
+        let last = messages.last().map(|said| said.made(|_uuid, at, _body| at.clone()));
         let through = self.through.clone().max(last);
         let tree = Walk::stepped(Grafting { tree: self, messages }, grown).tree;
         Some(Tree { through, ..tree })
@@ -215,15 +215,15 @@ impl Tree {
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
         let fresh =
-            |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
+            |said: &&Said| said.made(|_uuid, at, _body| self.through.as_ref().is_none_or(|through| at > through));
         history.iter().filter(fresh).cloned().collect()
     }
 
     pub fn among(picked: Vec<Said>, fresh: &[Said]) -> Vec<Said> {
-        let named: BTreeSet<Uuid> = picked.iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
-        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not()).cloned();
+        let named: BTreeSet<Uuid> = picked.iter().map(|said| said.made(|uuid, _at, _body| uuid.clone())).collect();
+        let unfiled = fresh.iter().filter(|said| said.made(|uuid, _at, _body| named.contains(uuid).not())).cloned();
         let mut read: Vec<Said> = picked.into_iter().chain(unfiled).collect();
-        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
+        read.sort_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
         read
     }
 
@@ -238,7 +238,7 @@ impl Tree {
             .collect();
         distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
-        let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
+        let said = history.iter().filter(|said| said.made(|uuid, _at, _body| filed.contains(uuid))).cloned().collect();
         Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
     }
 
@@ -265,11 +265,10 @@ impl Tree {
                 let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
                 let newest = history
                     .iter()
-                    .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
-                    .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
+                    .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
+                    .max_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
                 let cited = newest.map_or_else(String::new, |said| {
-                    let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
-                    format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
+                    said.made(|uuid, at, _body| format!(" ({}, {})", Cited::short(uuid), Cited::day(at)))
                 });
                 format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
             })
@@ -300,7 +299,7 @@ impl Tree {
 
     fn grafted(self, grown: Grown, messages: &[Said]) -> Tree {
         let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
-        let quotes: Vec<Uuid> = named.map(|said| AsRef::<Uuid>::as_ref(said).clone()).collect();
+        let quotes: Vec<Uuid> = named.map(|said| said.made(|uuid, _at, _body| uuid.clone())).collect();
         let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
             self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()
         } else {

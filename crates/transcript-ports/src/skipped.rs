@@ -12,13 +12,7 @@ impl Skipped {
         Skipped { uuid, parent }
     }
 
-    #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Uuid, Option<&'held Uuid>) -> Held) -> Held {
+        built(&self.uuid, self.parent.as_ref())
     }
 }

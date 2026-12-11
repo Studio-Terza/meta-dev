@@ -188,7 +188,8 @@ impl Answers {
     }
 
     pub fn parts(self) -> Parts {
-        Parts { kept: self.quotes.iter().map(AsRef::<Uuid>::as_ref).cloned().collect(), unread: self.unread }
+        let kept = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
+        Parts { kept, unread: self.unread }
     }
 }
 
@@ -214,7 +215,7 @@ impl Answers {
 
     pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
         let named: Vec<Uuid> = Replied(reply).listed()?;
-        let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
+        let shown: BTreeSet<Uuid> = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
         Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
 }
@@ -232,7 +233,7 @@ impl Answers {
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
         let home =
-            |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
+            |quote: &Quote| quote.made(|uuid, _at| self.shelves.iter().position(|shelf| shelf.quotes.contains(uuid)));
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
             let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();

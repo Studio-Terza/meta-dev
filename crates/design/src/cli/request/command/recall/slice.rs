@@ -38,11 +38,13 @@ impl Log {
     }
 
     fn injected(self, fed: &Fed) -> Log {
-        let injected = Some(fed.text()).filter(|said| said.read().contains(Log::INJECTED));
-        let stop = self.last.clone().zip(injected).map(|(said, quotes)| Stop {
-            said,
-            at: fed.at().clone(),
-            injected: quotes.clone(),
+        let stop = fed.made(|_placed, at, text| {
+            let injected = Some(text).filter(|said| said.read().contains(Log::INJECTED));
+            self.last.clone().zip(injected).map(|(said, quotes)| Stop {
+                said,
+                at: at.clone(),
+                injected: quotes.clone(),
+            })
         });
         Log { stops: self.stops.into_iter().chain(stop).collect(), ..self }
     }
@@ -53,10 +55,10 @@ impl Stepping for Log {
 
     fn stepped(self, line: Line) -> Log {
         match line {
-            Line::Said(record) => match record.author() {
-                Authorship::Lead => Log { last: Some(record.text().clone()), ..self },
+            Line::Said(record) => record.made(|_uuid, _parent, _session, _at, author, text| match author {
+                Authorship::Lead => Log { last: Some(text.clone()), ..self },
                 Authorship::Owner => self,
-            },
+            }),
             Line::Fed(fed) => self.injected(&fed),
             Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => self,
         }
@@ -69,14 +71,11 @@ impl Stop {
     }
 
     pub fn before(&self, history: &[Said]) -> Vec<Said> {
-        history.iter().filter(|said| AsRef::<Instant>::as_ref(*said) < &self.at).cloned().collect()
+        history.iter().filter(|said| said.made(|_uuid, at, _body| at < &self.at)).cloned().collect()
     }
 
     pub fn gold<'history>(&self, history: &'history [Said]) -> BTreeSet<&'history Uuid> {
-        history
-            .iter()
-            .map(AsRef::<Uuid>::as_ref)
-            .filter(|uuid| self.injected.read().contains(&format!("\n{uuid} ")))
-            .collect()
+        let named = history.iter().map(|said| said.made(|uuid, _at, _body| uuid));
+        named.filter(|uuid| self.injected.read().contains(&format!("\n{uuid} "))).collect()
     }
 }

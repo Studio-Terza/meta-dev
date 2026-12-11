@@ -39,12 +39,12 @@ impl SessionRecords {
         SessionRecords {
             lifted,
             ledger: Ledger::total(read.steps().iter().map(Ledger::from)).filed(session),
-            cursor: CursorRow::reached(session, read.cursor()),
+            cursor: read.reached(|cursor| CursorRow::reached(session, cursor)),
         }
     }
 
     pub fn authors(&self) -> impl Iterator<Item = Authorship> + '_ {
-        self.lifted.messages.iter().map(|message| *AsRef::<Authorship>::as_ref(message))
+        self.lifted.messages.iter().map(|message| message.made(|author| author))
     }
 
     #[must_use]
@@ -58,7 +58,9 @@ impl From<&Line> for Lifted {
         match line {
             Line::Said(record) => Lifted { messages: vec![MessageRow::from(record)], ..Lifted::default() },
             Line::Ended(task) => Lifted { ended: vec![EndedRow::new(task.clone())], ..Lifted::default() },
-            Line::Unrecognised(unread) => Lifted { unrecognised: vec![unread.kind().clone()], ..Lifted::default() },
+            Line::Unrecognised(unread) => {
+                Lifted { unrecognised: unread.made(|kind| vec![kind.clone()]), ..Lifted::default() }
+            }
             Line::Fed(_) | Line::Skipped(_) => Lifted::default(),
         }
     }

@@ -50,7 +50,7 @@ impl Plant {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
                 let cutoff = Instant::try_new(Plant::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
-                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
+                let before = |said: &&Said| said.made(|_uuid, at, _body| at < &cutoff);
                 Ok(history.iter().filter(before).cloned().collect())
             }
         }

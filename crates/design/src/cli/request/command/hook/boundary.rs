@@ -18,7 +18,7 @@ use machine::{
 };
 use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
 use toml_ports::Toml;
-use transcript_ports::{Body, SessionId, TaskId, Uuid};
+use transcript_ports::{Body, SessionId, TaskId};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
@@ -726,12 +726,11 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
         let prefix = message.inner();
-        let said = self.owners.iter().find(|said| {
-            let uuid = AsRef::<Uuid>::as_ref(*said).to_string();
-            uuid.get(..prefix.len()) == Some(prefix.as_str())
-        })?;
-        let body: &Body = said.as_ref();
-        Lines::from(body.read()).into_iter().next().map(Line::new)
+        let said = self
+            .owners
+            .iter()
+            .find(|said| said.made(|uuid, _at, _body| uuid.to_string().get(..prefix.len()) == Some(prefix.as_str())))?;
+        said.made(|_uuid, _at, body| Lines::from(body.read()).into_iter().next().map(Line::new))
     }
 }
 

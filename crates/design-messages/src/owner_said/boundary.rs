@@ -185,33 +185,18 @@ impl Said {
     }
 }
 
-impl AsRef<Uuid> for Said {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
+impl Said {
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held Uuid, &'held Instant, &'held Body) -> Held,
+    ) -> Held {
+        built(&self.uuid, &self.at, &self.body)
     }
 }
 
-impl AsRef<Instant> for Said {
-    fn as_ref(&self) -> &Instant {
-        &self.at
-    }
-}
-
-impl AsRef<Body> for Said {
-    fn as_ref(&self) -> &Body {
-        &self.body
-    }
-}
-
-impl AsRef<Uuid> for Quote {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
-    }
-}
-
-impl AsRef<Instant> for Quote {
-    fn as_ref(&self) -> &Instant {
-        &self.at
+impl Quote {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Uuid, &'held Instant) -> Held) -> Held {
+        built(&self.uuid, &self.at)
     }
 }
 

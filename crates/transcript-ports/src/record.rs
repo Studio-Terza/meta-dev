@@ -13,40 +13,24 @@ pub struct Record {
 }
 
 impl Record {
-    #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn stamp(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn author(&self) -> Authorship {
-        self.author
-    }
-
-    #[must_use]
-    pub fn text(&self) -> &Body {
-        &self.text
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(
+            &'held Uuid,
+            Option<&'held Uuid>,
+            &'held SessionId,
+            &'held Instant,
+            Authorship,
+            &'held Body,
+        ) -> Held,
+    ) -> Held {
+        built(&self.uuid, self.parent.as_ref(), &self.session, &self.at, self.author, &self.text)
     }
 }
 
 impl Skipped {
     #[must_use]
     pub fn said(&self, session: SessionId, at: Instant, author: Authorship, text: Body) -> Record {
-        Record { uuid: self.uuid().clone(), parent: self.parent().cloned(), session, at, author, text }
+        self.made(|uuid, parent| Record { uuid: uuid.clone(), parent: parent.cloned(), session, at, author, text })
     }
 }

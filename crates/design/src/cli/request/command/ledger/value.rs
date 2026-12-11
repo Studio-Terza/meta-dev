@@ -92,15 +92,19 @@ impl Worktrees {
     pub fn of(branchings: &[Branching], pulls: &[PullRow], details: &[PullDetail]) -> Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
-            let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
-            let number = u32::try_from(*row.detail().inner()).ignoring(Ignored::Unclassed);
-            let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
-            let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
-            BTreeMap::from([(row.pull(), detail.into_iter().collect())])
+            row.made(|pull, project, number| {
+                let named = Project::try_new(project.inner().clone()).ignoring(Ignored::Unclassed);
+                let counted = u32::try_from(*number.inner()).ignoring(Ignored::Unclassed);
+                let id = counted.and_then(NonZeroU32::new).map(DetailNumber::new);
+                let detail = named.zip(id).map(|(held, numbered)| Detail::new(held, numbered));
+                BTreeMap::from([(pull, detail.into_iter().collect())])
+            })
         }));
         let pulled = pulls.iter().map(|row| {
-            let named = cited.get(&row.number()).cloned().unwrap_or_default();
-            (row.branch().clone(), Pull { number: row.number(), state: row.state(), details: named })
+            row.made(|number, branch, state| {
+                let named = cited.get(&number).cloned().unwrap_or_default();
+                (branch.clone(), Pull { number, state, details: named })
+            })
         });
         Worktrees { sightings, pulls: pulled.collect() }
     }
@@ -176,16 +180,18 @@ impl Worktrees {
 
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
-        let cwd = Location::from(row.place().inner().as_str());
-        let plain = Plain::read(row.target().read(), Reach::Compound).ignoring(Ignored::Unclassed);
-        plain.map_or_default(|read| {
-            read.branched()
-                .iter()
-                .filter_map(|made| {
-                    let root = made.made(|directory| Worktrees::directed(&cwd, directory))?;
-                    Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: row.at().clone() })
-                })
-                .collect()
+        row.made(|place, at, target| {
+            let cwd = Location::from(place.inner().as_str());
+            let plain = Plain::read(target.read(), Reach::Compound).ignoring(Ignored::Unclassed);
+            plain.map_or_default(|read| {
+                read.branched()
+                    .iter()
+                    .filter_map(|made| {
+                        let root = made.made(|directory| Worktrees::directed(&cwd, directory))?;
+                        Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: at.clone() })
+                    })
+                    .collect()
+            })
         })
     }
 }
