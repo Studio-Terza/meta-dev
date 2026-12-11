@@ -307,7 +307,10 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
     let calls = fetch.heard(&Answered::Rows(store.fetched(statement)), at)?;
     let opened: Vec<(String, Option<String>, Option<Trigger>)> = calls
         .iter()
-        .map(|call| (call.session().to_string(), call.opening().map(ToString::to_string), call.trigger()))
+        .map(|call| {
+            let session = call.made(|_message, session, _at, _model| session.to_string());
+            call.placed(|_place, opening, trigger, _elapsed| (session, opening.map(ToString::to_string), trigger))
+        })
         .collect();
     let continued = |session: &str| (session.to_owned(), Some("o1".to_owned()), Some(Trigger::Continued));
     Passed::equal(&opened, &vec![continued("agent-a"), continued("agent-b")])

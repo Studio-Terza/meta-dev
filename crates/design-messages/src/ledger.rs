@@ -1,7 +1,7 @@
 use store_ports::{Prepared, Statement};
 use transcript_ports::{
-    Body, Call, Instant, MessageId, ModelName, Opening, SessionId, Spend, Step, Tokens, Tool, ToolName, ToolUseId,
-    Trigger, Uuid, WorkingDirectory,
+    Body, Call, Instant, MessageId, ModelName, Opening, SessionId, Step, Tokens, Tool, ToolName, ToolUseId, Trigger,
+    Uuid, WorkingDirectory,
 };
 
 #[derive(Debug, Statement)]
@@ -79,7 +79,9 @@ impl From<&Step> for Ledger {
             Step::Opened(opening) => Ledger { openings: vec![OpeningRow::from(opening)], ..Ledger::default() },
             Step::Called(call) => Ledger {
                 calls: vec![CallRow::from(call)],
-                tools: call.tools().iter().map(|tool| ToolRow::of(call.message(), tool)).collect(),
+                tools: call.made(|message, _session, _at, _model, _usage, _place| {
+                    call.tools().iter().map(|tool| ToolRow::of(message, tool)).collect()
+                }),
                 ..Ledger::default()
             },
         }
@@ -103,39 +105,40 @@ impl Ledger {
 
 impl From<&Call> for CallRow {
     fn from(call: &Call) -> CallRow {
-        let usage = call.usage();
-        CallRow {
-            message: call.message().clone(),
-            session: call.session().clone(),
-            at: call.at().clone(),
-            model: call.model().clone(),
-            fresh: usage.spent(Spend::Fresh),
-            written: usage.spent(Spend::Written),
-            read: usage.spent(Spend::Read),
-            output: usage.spent(Spend::Output),
-            place: call.place().cloned(),
-        }
+        call.made(|message, session, at, model, usage, place| {
+            usage.made(|fresh, written, read, output| CallRow {
+                message: message.clone(),
+                session: session.clone(),
+                at: at.clone(),
+                model: model.clone(),
+                fresh,
+                written,
+                read,
+                output,
+                place: place.cloned(),
+            })
+        })
     }
 }
 
 impl ToolRow {
     fn of(message: &MessageId, tool: &Tool) -> ToolRow {
-        ToolRow {
-            id: tool.id().clone(),
+        tool.made(|id, name, target| ToolRow {
+            id: id.clone(),
             message: message.clone(),
-            name: tool.name().clone(),
-            target: tool.target().cloned(),
-        }
+            name: name.clone(),
+            target: target.cloned(),
+        })
     }
 }
 
 impl From<&Opening> for OpeningRow {
     fn from(opening: &Opening) -> OpeningRow {
-        OpeningRow {
-            uuid: opening.uuid().clone(),
-            session: opening.session().clone(),
-            at: opening.at().clone(),
-            trigger: opening.trigger(),
-        }
+        opening.made(|uuid, session, at, trigger| OpeningRow {
+            uuid: uuid.clone(),
+            session: session.clone(),
+            at: at.clone(),
+            trigger,
+        })
     }
 }

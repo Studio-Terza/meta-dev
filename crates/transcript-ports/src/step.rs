@@ -25,14 +25,6 @@ pub struct Tokens(i64);
 #[error("a count of tokens is never negative, not {0}")]
 pub struct Overdrawn(i64);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Spend {
-    Fresh,
-    Written,
-    Read,
-    Output,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ours)]
 pub struct Usage {
     #[serde(rename = "input_tokens", default)]
@@ -139,14 +131,8 @@ impl Checked for Tokens {
 }
 
 impl Usage {
-    #[must_use]
-    pub fn spent(&self, spend: Spend) -> Tokens {
-        match spend {
-            Spend::Fresh => self.fresh,
-            Spend::Written => self.written,
-            Spend::Read => self.read,
-            Spend::Output => self.output,
-        }
+    pub fn made<Held>(&self, built: impl FnOnce(Tokens, Tokens, Tokens, Tokens) -> Held) -> Held {
+        built(self.fresh, self.written, self.read, self.output)
     }
 }
 
@@ -155,77 +141,27 @@ impl Tool {
         Tool { id, name, target }
     }
 
-    #[must_use]
-    pub fn id(&self) -> &ToolUseId {
-        &self.id
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &ToolName {
-        &self.name
-    }
-
-    #[must_use]
-    pub fn target(&self) -> Option<&Body> {
-        self.target.as_ref()
+    pub fn made<Held>(&self, built: impl FnOnce(&ToolUseId, &ToolName, Option<&Body>) -> Held) -> Held {
+        built(&self.id, &self.name, self.target.as_ref())
     }
 }
 
 impl Call {
-    #[must_use]
-    pub fn message(&self) -> &MessageId {
-        &self.message
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn model(&self) -> &ModelName {
-        &self.model
-    }
-
-    #[must_use]
-    pub fn usage(&self) -> Usage {
-        self.usage
+    pub fn made<Held>(
+        &self,
+        built: impl FnOnce(&MessageId, &SessionId, &Instant, &ModelName, Usage, Option<&WorkingDirectory>) -> Held,
+    ) -> Held {
+        built(&self.message, &self.session, &self.at, &self.model, self.usage, self.place.as_ref())
     }
 
     #[must_use]
     pub fn tools(&self) -> &[Tool] {
         &self.tools
     }
-
-    #[must_use]
-    pub fn place(&self) -> Option<&WorkingDirectory> {
-        self.place.as_ref()
-    }
 }
 
 impl Opening {
-    #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn trigger(&self) -> Trigger {
-        self.trigger
+    pub fn made<Held>(&self, built: impl FnOnce(&Uuid, &SessionId, &Instant, Trigger) -> Held) -> Held {
+        built(&self.uuid, &self.session, &self.at, self.trigger)
     }
 }

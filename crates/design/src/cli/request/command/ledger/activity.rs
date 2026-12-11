@@ -399,15 +399,14 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        let name = tool.name();
-        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
+        tool.made(|_message, name, target| match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
             Some(Tool::Directed) => vec![Activity::Coordinate],
-            Some(Tool::Shell) => Activity::shell(tool.target()),
+            Some(Tool::Shell) => Activity::shell(target),
             None => vec![Activity::served(name)],
-        }
+        })
     }
 
     fn served(name: &ToolName) -> Activity {
@@ -421,8 +420,12 @@ impl Activity {
     }
 
     pub fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
-        let target = tool.target()?.read();
-        match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
+        tool.made(|_message, name, target| Activity::locating(name, target?, cwd))
+    }
+
+    fn locating(name: &ToolName, said: &Body, cwd: &Location) -> Option<Location> {
+        let target = said.read();
+        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
                 let read = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
