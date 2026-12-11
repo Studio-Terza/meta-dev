@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use design_messages::{Overran, Overruns};
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use machine::{
@@ -11,13 +10,13 @@ use machine::{
     Written,
 };
 use newtype::{Newtype, Wrapping};
-use store_ports::Value;
+use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
-use transcript_ports::Body;
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
+const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
 #[derive(Debug, serde::Deserialize)]
 struct Answers {
@@ -72,6 +71,10 @@ impl Answers {
     fn ran(printed: Vec<Printed>) -> Answered {
         let each = printed.into_iter().map(|said| Ok(Ran::Succeeded(said))).collect();
         Answered::Ran(Elapsed::default(), each)
+    }
+
+    fn written() -> Commit {
+        Commit::of(Prepared::written(WRITES, vec![Argument::Text(String::from(TASK))]))
     }
 }
 
@@ -134,11 +137,12 @@ impl State for Reading {
 #[test]
 fn without_a_store_every_fetch_and_commit_is_refused_as_unrecorded() -> Result<ExitCode, Failed> {
     let at = Answers::at()?;
-    let task = Body::try_new(TASK.to_owned())?;
-    let Asked::Fetched(statement) = Fetch(Overruns).asked(at) else {
+    let written = Answers::written();
+    let statement = written.statements().first().cloned().ok_or("a batch asks for one statement")?;
+    let Asked::Fetched(asked) = Fetch(statement).asked(at) else {
         return Err("a fetch asks the store for rows".into());
     };
-    let refused = (Unstored.fetched(statement), Unstored.committed(Commit::of(Overran::from(vec![task]))));
+    let refused = (Unstored.fetched(asked), Unstored.committed(written));
     Passed::equal(&refused, &(Err(Refusal::Unrecorded), Err(Refusal::Unrecorded)))
 }
 
@@ -257,17 +261,22 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
 fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
-    let task = Body::try_new(TASK.to_owned())?;
-    let commit = Commit::of(Overran::from(vec![task.clone()]));
+    let commit = Answers::written();
+    let statement = commit.statements().first().cloned().ok_or("a batch asks for one statement")?;
     let rows = vec![vec![Value::Text(TASK.to_owned())]];
     let Asked::Committed(statements) = commit.asked(at) else {
         return Err("a commit asks the store to write its statements".into());
     };
+    let Asked::Fetched(asked) = Fetch(statement.clone()).asked(at) else {
+        return Err("a fetch asks the store for rows".into());
+    };
     Passed::all([
         Passed::equal(&commit.statements().len(), &1),
         Passed::equal(&statements, &commit.statements().to_vec()),
-        Passed::equal(&Fetch(Overruns).heard(&Answered::Rows(Ok(rows)), at), &Ok(vec![task])),
-        Passed::equal(&Fetch(Overruns).heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
+        Passed::equal(&asked, &statement),
+        Passed::equal(&Commit::of(Commit::from(statements)).statements().len(), &1),
+        Passed::equal(&Fetch(statement.clone()).heard(&Answered::Rows(Ok(rows.clone())), at), &Ok(rows)),
+        Passed::equal(&Fetch(statement).heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
         Passed::equal(&commit.heard(&answers.committed, at), &Ok(store_ports::Written::new(2))),
         Passed::equal(&Commit::from(Vec::new()).statements().len(), &0),
     ])

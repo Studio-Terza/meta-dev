@@ -27,8 +27,5 @@ strum.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
-[dev-dependencies]
-test-failure = { path = "../test-failure" }
-
 [lints]
 workspace = true

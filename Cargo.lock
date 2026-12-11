@@ -272,6 +272,7 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "grammar",
  "invariants",
  "json-ports",
@@ -282,7 +283,6 @@ dependencies = [
  "serde",
  "store-ports",
  "strum",
- "test-failure",
  "thiserror",
  "timer-ports",
  "transcript-ports",
@@ -506,7 +506,6 @@ dependencies = [
  "newtype",
  "serde",
  "strum",
- "test-failure",
  "thiserror",
  "timer-ports",
 ]
@@ -775,7 +774,6 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
- "design-messages",
  "dispatch-ports",
  "file-ports",
  "invariants",
@@ -787,7 +785,6 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
- "transcript-ports",
 ]
 
 [[package]]
@@ -1172,7 +1169,6 @@ dependencies = [
  "port-core",
  "proptest",
  "strum",
- "test-failure",
  "thiserror",
 ]
 

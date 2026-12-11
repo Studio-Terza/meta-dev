@@ -1,5 +1,4 @@
 use std::mem;
-use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
@@ -8,7 +7,6 @@ use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
     Prepared, StoreFailure, StoreLock, Value, Values, Written,
 };
-use test_failure::{Failed, Passed};
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
 const INSERT: &str = "INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
@@ -38,6 +36,14 @@ enum Gate {
 #[derive(Debug, thiserror::Error)]
 #[error("an area is one word of letters")]
 struct Unareaed;
+
+#[derive(Debug, thiserror::Error)]
+enum Unheld {
+    #[error(transparent)]
+    Column(#[from] ColumnFailure),
+    #[error(transparent)]
+    Area(#[from] Unareaed),
+}
 
 #[derive(Columns, Clone, Debug, PartialEq, Eq)]
 struct Held {
@@ -131,7 +137,7 @@ impl Execute for Store {
 }
 
 impl Held {
-    fn said() -> Result<Held, Failed> {
+    fn said() -> Result<Held, Unheld> {
         Ok(Held {
             name: Name::new(String::from("the gate of a pull")),
             tally: Tally::new(7),
@@ -167,132 +173,137 @@ impl Held {
 }
 
 #[test]
-fn every_column_is_bound_as_the_storage_type_its_newtype_is_stored_as() -> Result<ExitCode, Failed> {
-    let held = Held::said()?;
-    let bare = Held { spare: None, ..held.clone() };
-    let bound = vec![
-        Argument::Text(String::from("the gate of a pull")),
-        Argument::Integer(7),
-        Argument::Integer(3),
-        Argument::Text(String::from("architecture")),
-        Argument::Text(String::from("Structural")),
-        Argument::Text(String::from("a spare name")),
-    ];
-    let unspared: Vec<Argument> = bound.iter().take(5).cloned().chain([Argument::Null]).collect::<Vec<Argument>>();
-    Passed::all([
-        Passed::equal(&held.arguments(), &bound),
-        Passed::equal(&bare.arguments(), &unspared),
-        Passed::equal(&Binding::values(bound), &Binding::values(held.arguments())),
-    ])
-}
-
-#[test]
-fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() -> Result<ExitCode, Failed> {
-    let held = Held::said()?;
-    let bare = Held { spare: None, ..held.clone() };
-    let stored = |row: &Held| Binding::values(row.arguments());
-    let mut store = Store::holding(vec![stored(&held), stored(&bare)]);
-    let mut empty = Store::holding(Vec::new());
-    let read = store.rows(Prepared::read(SELECT, held.arguments(), Held::decoded));
-    let none = empty.rows(Prepared::read(SELECT, Vec::new(), Held::decoded));
-    Passed::all([
-        Passed::equal(&read.map_err(|unread| unread.to_string()), &Ok(vec![held.clone(), bare])),
-        Passed::equal(store.asked(), [Asked::said(SELECT, held.arguments())].as_slice()),
-        Passed::equal(&none.map_err(|unread| unread.to_string()), &Ok(Vec::new())),
-    ])
-}
-
-#[test]
-fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason() -> Result<ExitCode, Failed> {
-    let held = Held::said()?;
-    let sound = Binding::values(held.arguments());
-    let swapped = |at: usize, value: &Value| -> Vec<Vec<Value>> {
-        let row: Vec<Value> = sound
-            .iter()
-            .enumerate()
-            .map(|(index, stored)| if index == at { value.clone() } else { stored.clone() })
-            .collect();
-        vec![row]
+fn every_column_is_bound_as_the_storage_type_its_newtype_is_stored_as() {
+    let checked = || -> Result<(), Unheld> {
+        let held = Held::said()?;
+        let bare = Held { spare: None, ..held.clone() };
+        let bound = vec![
+            Argument::Text(String::from("the gate of a pull")),
+            Argument::Integer(7),
+            Argument::Integer(3),
+            Argument::Text(String::from("architecture")),
+            Argument::Text(String::from("Structural")),
+            Argument::Text(String::from("a spare name")),
+        ];
+        let unspared: Vec<Argument> = bound.iter().take(5).cloned().chain([Argument::Null]).collect::<Vec<Argument>>();
+        assert_eq!(held.arguments(), bound);
+        assert_eq!(bare.arguments(), unspared);
+        assert_eq!(Binding::values(bound), Binding::values(held.arguments()));
+        Ok(())
     };
-    let short = vec![sound.iter().take(3).cloned().collect::<Vec<Value>>()];
-    let read = |stored: Vec<Vec<Value>>| {
-        let mut store = Store::holding(stored);
-        store.rows(Prepared::read(SELECT, Vec::new(), Held::decoded)).map_err(|unread| unread.to_string())
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
+    let checked = || -> Result<(), Unheld> {
+        let held = Held::said()?;
+        let bare = Held { spare: None, ..held.clone() };
+        let stored = |row: &Held| Binding::values(row.arguments());
+        let mut store = Store::holding(vec![stored(&held), stored(&bare)]);
+        let mut empty = Store::holding(Vec::new());
+        let read = store.rows(Prepared::read(SELECT, held.arguments(), Held::decoded));
+        let none = empty.rows(Prepared::read(SELECT, Vec::new(), Held::decoded));
+        assert_eq!(read.map_err(|unread| unread.to_string()), Ok(vec![held.clone(), bare]));
+        assert_eq!(store.asked(), [Asked::said(SELECT, held.arguments())].as_slice());
+        assert_eq!(none.map_err(|unread| unread.to_string()), Ok(Vec::new()));
+        Ok(())
     };
-    let unread = |why: &str| Err(format!("a stored column does not read back as its type: {why}"));
-    let mistyped = "a stored value is not of its column's storage type";
-    let absent = "a stored column its row needs is null";
-    Passed::all([
-        Passed::equal(&read(swapped(0, &Value::Integer(1))), &unread(mistyped)),
-        Passed::equal(&read(swapped(1, &Value::Text(String::from("seven")))), &unread(mistyped)),
-        Passed::equal(&read(swapped(0, &Value::Null)), &unread(absent)),
-        Passed::equal(&read(short), &unread(absent)),
-        Passed::equal(
-            &read(swapped(2, &Value::Integer(0))),
-            &unread("a stored number does not fit its column's type: number would be zero for non-zero type"),
-        ),
-        Passed::equal(
-            &read(swapped(2, &Value::Integer(-3))),
-            &unread("a stored number does not fit its column's type: number too small to fit in target type"),
-        ),
-        Passed::equal(
-            &read(swapped(3, &Value::Text(String::from("not one word")))),
-            &unread("a stored value fails its column type's check: an area is one word of letters"),
-        ),
-        Passed::equal(
-            &read(swapped(4, &Value::Text(String::from("Unheard")))),
-            &unread("a stored spelling names nothing of its column's type: Matching variant not found"),
-        ),
-    ])
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
-fn a_batch_of_writes_says_how_many_rows_the_store_changed() -> Result<ExitCode, Failed> {
-    let held = Held::said()?;
-    let mut store = Store::holding(Vec::new());
-    let batches = [Prepared::written(INSERT, held.arguments()), Prepared::written(INSERT, Vec::new())];
-    let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
-    let asked = [Asked::said(INSERT, held.arguments()), Asked::said(INSERT, Vec::new())];
-    Passed::all([Passed::equal(&written, &Ok(Written::new(2))), Passed::equal(store.asked(), asked.as_slice())])
+fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason() {
+    let checked = || -> Result<(), Unheld> {
+        let held = Held::said()?;
+        let sound = Binding::values(held.arguments());
+        let swapped = |at: usize, value: &Value| -> Vec<Vec<Value>> {
+            let row: Vec<Value> = sound
+                .iter()
+                .enumerate()
+                .map(|(index, stored)| if index == at { value.clone() } else { stored.clone() })
+                .collect();
+            vec![row]
+        };
+        let short = vec![sound.iter().take(3).cloned().collect::<Vec<Value>>()];
+        let read = |stored: Vec<Vec<Value>>| {
+            let mut store = Store::holding(stored);
+            store.rows(Prepared::read(SELECT, Vec::new(), Held::decoded)).map_err(|unread| unread.to_string())
+        };
+        let unread = |why: &str| Err(format!("a stored column does not read back as its type: {why}"));
+        let mistyped = "a stored value is not of its column's storage type";
+        let absent = "a stored column its row needs is null";
+        assert_eq!(read(swapped(0, &Value::Integer(1))), unread(mistyped));
+        assert_eq!(read(swapped(1, &Value::Text(String::from("seven")))), unread(mistyped));
+        assert_eq!(read(swapped(0, &Value::Null)), unread(absent));
+        assert_eq!(read(short), unread(absent));
+        assert_eq!(
+            read(swapped(2, &Value::Integer(0))),
+            unread("a stored number does not fit its column's type: number would be zero for non-zero type")
+        );
+        assert_eq!(
+            read(swapped(2, &Value::Integer(-3))),
+            unread("a stored number does not fit its column's type: number too small to fit in target type")
+        );
+        assert_eq!(
+            read(swapped(3, &Value::Text(String::from("not one word")))),
+            unread("a stored value fails its column type's check: an area is one word of letters")
+        );
+        assert_eq!(
+            read(swapped(4, &Value::Text(String::from("Unheard")))),
+            unread("a stored spelling names nothing of its column's type: Matching variant not found")
+        );
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
-fn a_failure_the_store_told_is_shown_as_the_store_told_it() -> Result<ExitCode, Failed> {
+fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
+    let checked = || -> Result<(), Unheld> {
+        let held = Held::said()?;
+        let mut store = Store::holding(Vec::new());
+        let batches = [Prepared::written(INSERT, held.arguments()), Prepared::written(INSERT, Vec::new())];
+        let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
+        let asked = [Asked::said(INSERT, held.arguments()), Asked::said(INSERT, Vec::new())];
+        assert_eq!(written, Ok(Written::new(2)));
+        assert_eq!(store.asked(), asked.as_slice());
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_failure_the_store_told_is_shown_as_the_store_told_it() {
     let told = Cause::told(&Unareaed);
     let failure = StoreFailure::Statement(Cause::told(&Unareaed));
-    Passed::all([
-        Passed::equal(&told.to_string(), &String::from("an area is one word of letters")),
-        Passed::equal(&failure.to_string(), &String::from("a store statement failed: an area is one word of letters")),
-    ])
+    assert_eq!(told.to_string(), "an area is one word of letters");
+    assert_eq!(failure.to_string(), "a store statement failed: an area is one word of letters");
 }
 
 #[test]
-fn an_in_memory_store_is_claimed_by_one_holder_at_a_time() -> Result<ExitCode, Failed> {
+fn an_in_memory_store_is_claimed_by_one_holder_at_a_time() {
     let claim = Arc::new(Mutex::new(Claim::Free));
     let held = StoreLock::claimed(&claim).map_err(|busy| busy.to_string());
     let again = StoreLock::claimed(&claim).map_err(|busy| busy.to_string());
-    Passed::all([
-        Passed::equal(&held.is_ok(), &true),
-        Passed::equal(
-            &again.map(|_taken| ()),
-            &Err(String::from("the in-memory store is locked by another holder; end that hold first")),
-        ),
-    ])
+    assert!(held.is_ok());
+    assert_eq!(
+        again.map(|_taken| ()),
+        Err(String::from("the in-memory store is locked by another holder; end that hold first"))
+    );
 }
 
 #[test]
-fn a_store_lock_file_another_ingest_holds_or_cannot_open_says_which() -> Result<ExitCode, Failed> {
+fn a_store_lock_file_another_ingest_holds_or_cannot_open_says_which() {
     let lock = Location::from("store.lock");
     let taken = StoreLock::filed(lock.clone(), |_path| Err(LockFailure::Taken));
     let unopened = StoreLock::filed(lock, |path| Absent.lock(path));
     let said = |opened: Result<StoreLock, Busy>| opened.map(|_held| ()).map_err(|busy| busy.to_string());
-    Passed::all([
-        Passed::equal(
-            &said(taken),
-            &Err(String::from(
-                "the store lock Location(\"store.lock\") is held by another ingest; wait for it to finish, then run again",
-            )),
-        ),
-        Passed::equal(&said(unopened).is_err(), &true),
-    ])
+    assert_eq!(
+        said(taken),
+        Err(String::from(
+            "the store lock Location(\"store.lock\") is held by another ingest; wait for it to finish, then run again"
+        ))
+    );
+    assert!(said(unopened).is_err());
 }
