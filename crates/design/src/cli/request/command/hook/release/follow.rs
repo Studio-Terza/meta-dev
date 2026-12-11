@@ -138,11 +138,11 @@ impl Respelled {
         let Describing { pushes, origin, .. } = state;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
-                let ahead = Compare::Ahead {
-                    head: described.head(),
+                let ahead = described.made(|_number, head, _body| Compare::Ahead {
+                    head,
                     repository: origin.repository.clone(),
                     directory: origin.checkout.inner().clone(),
-                };
+                });
                 Pushing::Respelling(Respelling { ahead, pushes, origin, described })
             }
             None => pushes.next(),
@@ -158,16 +158,17 @@ impl Respelled {
     {
         let Respelling { pushes, origin, described, .. } = state;
         let read = compared.ignoring(Ignored::Unrespelled);
-        match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
-            Some(respelled) => {
-                let edit = BodyEdit {
-                    pull: described.number(),
-                    body: respelled.inner().clone(),
-                    repository: origin.repository.clone(),
-                    directory: origin.checkout.inner().clone(),
-                };
-                Pushing::Spelling(Spelling { edit, pushes })
-            }
+        let edit = described.made(|number, _head, body| {
+            let respelled = read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(body))?;
+            Some(BodyEdit {
+                pull: number,
+                body: respelled.inner().clone(),
+                repository: origin.repository.clone(),
+                directory: origin.checkout.inner().clone(),
+            })
+        });
+        match edit {
+            Some(spelled) => Pushing::Spelling(Spelling { edit: spelled, pushes }),
             None => pushes.next(),
         }
     }

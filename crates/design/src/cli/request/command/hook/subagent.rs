@@ -209,7 +209,7 @@ impl<'ground> Settling<'ground> {
     fn heading(state: Heading<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Then<Seeking<'ground>> {
         let Heading { settling, .. } = state;
         match viewed {
-            Ok(head) => settling.tipped(Tip { branch: head.branch().clone(), head: Some(head.head()) }),
+            Ok(head) => settling.tipped(head.made(|branch, sha| Tip { branch: branch.clone(), head: Some(sha) })),
             Err(_unread) => Then::finished(settling.unread(UnreadStep::Head)),
         }
     }

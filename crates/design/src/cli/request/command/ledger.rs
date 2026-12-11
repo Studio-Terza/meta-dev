@@ -240,12 +240,14 @@ impl Spending {
     }
 
     fn row(listed: &Listed) -> PullRow {
-        let standing = match listed.state() {
-            PullState::Open => Standing::Open,
-            PullState::Merged => Standing::Merged,
-            PullState::Closed => Standing::Closed,
-        };
-        PullRow::new(Spending::numbered(listed), Headed::new(listed.headed().as_ref().to_owned()), standing)
+        listed.made(|_number, state, headed| {
+            let standing = match state {
+                PullState::Open => Standing::Open,
+                PullState::Merged => Standing::Merged,
+                PullState::Closed => Standing::Closed,
+            };
+            PullRow::new(Spending::numbered(listed), Headed::new(headed.as_ref().to_owned()), standing)
+        })
     }
 
     fn cited(listed: &Listed) -> Vec<PullDetail> {
@@ -263,6 +265,6 @@ impl Spending {
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        PullId::new(i64::from(listed.number().inner().get()))
+        listed.made(|number, _state, _headed| PullId::new(i64::from(number.inner().get())))
     }
 }

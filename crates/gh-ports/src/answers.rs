@@ -290,14 +290,13 @@ enum Conclusion {
 }
 
 impl Viewed {
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
+    pub fn made<Held>(&self, built: impl FnOnce(CommitSha, &PullBody) -> Held) -> Held {
+        built(self.head, &self.body)
     }
 
     #[must_use]
-    pub fn body(&self) -> &PullBody {
-        &self.body
+    pub fn summary(&self) -> Option<String> {
+        Lines::from(self.body.0.as_str()).into_iter().next()
     }
 
     #[must_use]
@@ -308,14 +307,8 @@ impl Viewed {
 }
 
 impl Head {
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(self) -> CommitSha {
-        self.head
+    pub fn made<Held>(&self, built: impl FnOnce(&Branch, CommitSha) -> Held) -> Held {
+        built(&self.branch, self.head)
     }
 }
 
@@ -327,24 +320,28 @@ impl Opened {
 }
 
 impl Listed {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, PullState, &HeadName) -> Held) -> Held {
+        built(self.number, self.state, &self.branch)
     }
 
     #[must_use]
-    pub fn state(&self) -> PullState {
-        self.state
+    pub fn merged(&self) -> Option<&Listed> {
+        Some(self).filter(|listed| listed.state == PullState::Merged)
+    }
+
+    #[must_use]
+    pub fn settled(&self) -> Option<&Listed> {
+        Some(self).filter(|listed| listed.state != PullState::Open)
+    }
+
+    #[must_use]
+    pub fn is(&self, pull: PullNumber) -> Option<&Listed> {
+        Some(self).filter(|listed| listed.number == pull)
     }
 
     #[must_use]
     pub fn title(&self) -> &str {
         &self.title
-    }
-
-    #[must_use]
-    pub fn headed(&self) -> &HeadName {
-        &self.branch
     }
 
     #[must_use]
@@ -354,24 +351,8 @@ impl Listed {
 }
 
 impl Open {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn mergeable(&self) -> Mergeability {
-        self.mergeable
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, CommitSha, &Branch, Mergeability) -> Held) -> Held {
+        built(self.number, self.head, &self.branch, self.mergeable)
     }
 
     #[must_use]
@@ -381,56 +362,17 @@ impl Open {
 }
 
 impl Closed {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &HeadName {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn merged(&self) -> Option<Wall> {
-        self.merged
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, &HeadName, CommitSha, Option<Wall>) -> Held) -> Held {
+        built(self.number, &self.branch, self.head, self.merged)
     }
 }
 
 impl Workflowed {
-    #[must_use]
-    pub fn id(&self) -> RunId {
-        self.id
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &HeadName {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn workflow(&self) -> Workflow {
-        self.workflow
-    }
-
-    #[must_use]
-    pub fn attempt(&self) -> NonZeroU32 {
-        self.attempt
-    }
-
-    #[must_use]
-    pub fn updated(&self) -> Wall {
-        self.updated
+    pub fn made<Held>(
+        &self,
+        built: impl FnOnce(RunId, &HeadName, CommitSha, Workflow, NonZeroU32, Wall, RunStatus) -> Held,
+    ) -> Held {
+        built(self.id, &self.branch, self.head, self.workflow, self.attempt, self.updated, self.status())
     }
 
     #[must_use]
@@ -453,19 +395,8 @@ impl Workflowed {
 }
 
 impl Described {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn body(&self) -> &PullBody {
-        &self.body
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, CommitSha, &PullBody) -> Held) -> Held {
+        built(self.number, self.head, &self.body)
     }
 }
 
@@ -489,9 +420,8 @@ impl Compared {
 }
 
 impl Check {
-    #[must_use]
-    pub fn name(&self) -> &CheckName {
-        &self.name
+    pub fn made<Held>(&self, built: impl FnOnce(&CheckName) -> Held) -> Held {
+        built(&self.name)
     }
 
     #[must_use]

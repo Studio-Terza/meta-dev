@@ -106,10 +106,13 @@ impl Worktrees {
     }
 
     pub fn ran(&self, runs: &[Workflowed]) -> BTreeMap<PullId, Count> {
-        BTreeMap::total(runs.iter().filter(|run| run.workflow() == Workflow::Ci).filter_map(|run| {
-            let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
-            let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
-            Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
+        BTreeMap::total(runs.iter().filter_map(|run| {
+            run.made(|_id, branch, _head, workflow, attempt, _updated, _status| {
+                Some(workflow).filter(|ran| *ran == Workflow::Ci)?;
+                let pull = self.pulls.get(&Headed::new(branch.as_ref().to_owned()))?;
+                let attempts = usize::try_from(attempt.get()).ignoring(Ignored::Unsized)?;
+                Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
+            })
         }))
     }
 

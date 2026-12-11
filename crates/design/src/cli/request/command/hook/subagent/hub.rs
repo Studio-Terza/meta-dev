@@ -383,7 +383,7 @@ impl<'ground> Opening<'ground> {
 
     fn holding(state: Holding<'ground>, viewed: Result<Head, Unanswered<JsonFailure>>) -> Held<'ground> {
         let Holding { watched, verdict, deadline, .. } = state;
-        match (viewed.map(Head::head), verdict) {
+        match (viewed.map(|head| head.made(|_branch, sha| sha)), verdict) {
             (Ok(held), Some(read)) if held == watched.pushed.head() => {
                 Held::Judging(Boxed::new(watched.reconciled(|judged| Judging { watched: judged, verdict: read })))
             }
@@ -428,14 +428,14 @@ impl Verdict {
     const GATE: &'static str = "mutants";
 
     fn gate(checks: &[Check]) -> Option<&Check> {
-        checks.iter().find(|check| check.name().to_string() == Verdict::GATE)
+        checks.iter().find(|check| check.made(|name| name.to_string() == Verdict::GATE))
     }
 
     fn read(checks: &[Check]) -> Result<Option<Verdict>, UnreadStep> {
         let failed = checks
             .iter()
             .filter(|check| check.state() == Bucket::Failed)
-            .map(|check| check.job().map(|job| FailedJob::new(check.name().clone(), job)))
+            .map(|check| check.job().map(|job| FailedJob::new(check.made(CheckName::clone), job)))
             .collect::<Option<Vec<FailedJob>>>()
             .ok_or(UnreadStep::Checks)?;
         let settled = Verdict::gate(checks).is_some() && checks.iter().all(|check| check.state() == Bucket::Passed);

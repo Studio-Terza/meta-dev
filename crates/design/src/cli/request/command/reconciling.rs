@@ -151,30 +151,26 @@ impl Reconciling {
 
     fn mergeable(open: &Open, compared: Result<Compared, Unanswered<JsonFailure>>) -> Mergeable {
         let behind = compared.ignoring(Ignored::Uncompared).and_then(Compared::behind);
-        match (open.mergeable(), behind) {
+        open.made(|_number, _head, _branch, mergeable| match (mergeable, behind) {
             (Mergeability::Conflicting, _behind) => Mergeable::Conflicting,
             (Mergeability::Clean | Mergeability::Unknown, Some(_lacking)) => Mergeable::Behind,
             (Mergeability::Clean | Mergeability::Unknown, None) => Mergeable::Clean,
-        }
+        })
     }
 
     fn run(listed: &Workflowed, now: Wall) -> Option<Run> {
-        let branch = Branch::try_from(listed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
-        Some(Run {
-            id: listed.id(),
-            branch,
-            head: listed.head(),
-            workflow: listed.workflow(),
-            attempt: Attempt::new(listed.attempt()),
-            status: listed.status(),
-            since: now.since(listed.updated()),
+        listed.made(|id, headed, head, workflow, attempt, updated, status| {
+            let branch = Branch::try_from(headed.as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+            let since = now.since(updated);
+            Some(Run { id, branch, head, workflow, attempt: Attempt::new(attempt), status, since })
         })
     }
 
     fn landed(closed: &Closed, now: Wall) -> Option<Landed> {
-        let branch = Branch::try_from(closed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
-        let merged = closed.merged().map(|at| now.since(at));
-        Some(Landed { number: closed.number(), branch, head: closed.head(), merged })
+        closed.made(|number, headed, head, merged| {
+            let branch = Branch::try_from(headed.as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+            Some(Landed { number, branch, head, merged: merged.map(|at| now.since(at)) })
+        })
     }
 
     fn checkouts(listing: &Listing) -> Vec<Checkout> {
@@ -698,10 +694,12 @@ impl Reconciling {
                 let directory = checkout.inner().clone();
                 let behind = open
                     .iter()
-                    .map(|pull| Compare::Behind {
-                        head: pull.head(),
-                        repository: repository.clone(),
-                        directory: directory.clone(),
+                    .map(|pull| {
+                        pull.made(|_number, head, _branch, _mergeable| Compare::Behind {
+                            head,
+                            repository: repository.clone(),
+                            directory: directory.clone(),
+                        })
                     })
                     .collect();
                 let runs = RecentRuns { repository, directory };
@@ -721,11 +719,9 @@ impl Reconciling {
     {
         let Comparing { reconciles, open, .. } = state;
         let Ok(listed) = ran else { return Judged::Done(reconciles.ended(Err(Failure::Unobserved))) };
-        let pulls = open.iter().zip(compared).map(|(pull, behind)| Pull {
-            number: pull.number(),
-            branch: pull.branch().clone(),
-            head: pull.head(),
-            merge: Reconciling::mergeable(pull, behind),
+        let pulls = open.iter().zip(compared).map(|(pull, behind)| {
+            let merge = Reconciling::mergeable(pull, behind);
+            pull.made(|number, head, branch, _mergeable| Pull { number, branch: branch.clone(), head, merge })
         });
         let held = open.iter().filter_map(|pull| reconciles.queue.holding(pull)).collect();
         let runs = listed.iter().filter_map(|run| Reconciling::run(run, reconciles.now)).collect();
