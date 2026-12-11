@@ -503,6 +503,7 @@ heard = [
   "total_mutants": 1
 }
 ''' },
+  { All = [
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test every_case_as_recorded ... ok
@@ -517,12 +518,14 @@ test every_case_as_recorded ... FAILED
 Error: golden-differs
 test a_lint_pins ... FAILED
 ''' },
+  ] },
   "Written",
 ]
 code = 0
 out = '{"caught":1,"unattributed":0,"missed":0,"unviable":0,"tests":2,"golden":0,'
 
-# The kill matrix reads each shard's outcomes, then each outcome's log, then writes its report: m1 is
+# The kill matrix reads each shard's outcomes, then every log that shard holds in one ask, so a sweep
+# of thousands of mutants costs two asks a shard rather than two a mutant, then writes its report: m1 is
 # caught by the golden test and two twins, so all three are redundant; m2 by a test no golden test
 # notices; m3 times out with no named test failing, m4 is missed and m5 is unviable. A test that fails
 # before any binary is named is nobody's kill. The shard is read twice, as one mutant in two shards'
@@ -543,6 +546,7 @@ heard = [
   "total_mutants": 5
 }
 ''' },
+  { All = [
   { Read = '''
 test orphan ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
@@ -594,6 +598,7 @@ test twin_one ... ok
 test never_kills ... ok
 ''' },
   { Read = "error[E0308]: mismatched types\n" },
+  ] },
   { Read = '''
 {
   "outcomes": [
@@ -601,6 +606,7 @@ test never_kills ... ok
   ]
 }
 ''' },
+  { All = [
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test every_case_as_recorded ... FAILED
@@ -618,6 +624,7 @@ test twin_one ... FAILED
 test twin_two ... FAILED
 test never_kills ... ok
 ''' },
+  ] },
   "Written",
 ]
 code = 0
@@ -766,6 +773,7 @@ heard = [
   ]
 }
 ''' },
+  { All = [
   { Read = '''
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test only_in_the_baseline ... ok
@@ -778,6 +786,7 @@ test only_past_a_missed_mutant ... ok
      Running `/t/target/debug/build/ci/0123456789abcdef/out/behaviour-0123456789abcdef`
 test only_past_an_unviable_mutant ... ok
 ''' },
+  ] },
   "Written",
 ]
 code = 0
