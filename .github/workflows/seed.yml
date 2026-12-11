@@ -36,7 +36,7 @@ jobs:
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
-          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          registry=$(cargo metadata --locked --format-version 1 | jq -cS .resolve | sha256sum | cut -c1-64)
           echo "prefix=clippy-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=clippy-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=clippy-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
@@ -57,7 +57,7 @@ jobs:
         id: target
         run: |
           build=$({ cat rust-toolchain.toml; awk '/^\[/ { profile = /^\[profile/ } profile' Cargo.toml; env | grep -E '^(RUSTFLAGS|RUSTC_WRAPPER|CARGO_[A-Z_]+)=' | grep -v '^CARGO_INCREMENTAL=' | sort; } | sha256sum | cut -c1-64)
-          registry=$(grep -B2 '^source = ' Cargo.lock | sha256sum | cut -c1-64)
+          registry=$(cargo metadata --locked --format-version 1 | jq -cS .resolve | sha256sum | cut -c1-64)
           echo "prefix=target-${{ runner.os }}-$build-" >> "$GITHUB_OUTPUT"
           echo "near=target-${{ runner.os }}-$build-$registry-" >> "$GITHUB_OUTPUT"
           echo "key=target-${{ runner.os }}-$build-$registry-${{ github.sha }}" >> "$GITHUB_OUTPUT"
