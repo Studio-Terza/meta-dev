@@ -543,6 +543,7 @@ dependencies = [
  "json-ports",
  "newtype",
  "serde",
+ "tempfile",
  "test-failure",
 ]
 
@@ -718,9 +719,11 @@ dependencies = [
  "sqlite-ports",
  "store-ports",
  "syntax",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]

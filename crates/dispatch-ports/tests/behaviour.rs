@@ -58,6 +58,11 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         let shell = run.port(SystemShell);
         let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
         let first = calls.first().cloned().ok_or("no calls")?;
+        let named: Vec<(String, Option<String>)> =
+            calls.iter().map(|call| (call.program().to_owned(), call.input().map(str::to_owned))).collect();
+        let asked: Vec<(String, Option<String>)> =
+            cases.call.iter().map(|case| (case.program.clone(), case.fed.clone())).collect();
+        assert_eq!(named, asked);
         let fanned: Vec<Result<Ran, DispatchFailure>> = shell.ask(Fan::new(calls));
         let alone = shell.ask(first)?;
         let ran: Vec<String> = fanned

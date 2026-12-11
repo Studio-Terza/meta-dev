@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
@@ -10,6 +11,7 @@ use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype::{Deserialize, Display, Newtype};
 use test_failure::{Embedded, Failed, Passed, Tree};
+use transcript_ports::ProjectSlug;
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
@@ -58,6 +60,16 @@ struct Ran {
 
 #[derive(Debug)]
 struct Unwritable;
+
+#[derive(Debug)]
+struct Placed {
+    home: Spot,
+    at: Spot,
+    transcripts: Location,
+    record: Location,
+    planted: Location,
+    recalled: Location,
+}
 
 #[derive(Debug)]
 struct Design;
@@ -183,6 +195,78 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
             &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),
         ),
     ])
+}
+
+#[test]
+fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let Placed { home, at, transcripts, .. } = Placed::made(&Location::from(scratch.path()))?;
+    let session = "11111111-2222-3333-4444-555555555555";
+    let said = |uuid: &str| {
+        format!(
+            "{{\"type\":\"user\",\"uuid\":\"{uuid}\",\"parentUuid\":null,\"sessionId\":\"{session}\",\"timestamp\":\"2026-01-01T00:00:0{uuid}Z\",\"origin\":{{\"kind\":\"human\"}},\"message\":{{\"model\":\"claude\",\"content\":\"words\"}}}}\n"
+        )
+    };
+    let transcript = transcripts.join(format!("{session}.jsonl"));
+    let [opened, grown]: [String; 2] =
+        ["12", "123"].map(|uuids| uuids.chars().map(|uuid| said(&uuid.to_string())).collect());
+    let ingested = |written: &String| -> Result<String, Failed> {
+        fs::write(&transcript, written)?;
+        let asked = ["--workspace", WORKSPACE, "ingest"].map(|word| Text(word.to_owned()));
+        Ok(String::from_utf8(Design::fed(&home, &at, &asked, &Text::default())?.stdout)?)
+    };
+    let read_to = |written: &String| format!("\"read_to\":\"{}\"", written.len());
+    let [first, second] = [ingested(&opened)?, ingested(&grown)?];
+    Passed::equal(&[first.contains(&read_to(&opened)), second.contains(&read_to(&grown))], &[true; 2])
+}
+
+#[test]
+fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and_says_what_it_measured()
+-> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let Placed { home, at, record, planted, recalled, .. } = Placed::made(&Location::from(scratch.path()))?;
+    fs::write(&planted, "{\"through\":null,\"nodes\":[]}")?;
+    fs::write(&recalled, "")?;
+    let ran = |word: &str| {
+        let asked: Vec<Text> = ["--workspace", WORKSPACE, "recall", word]
+            .iter()
+            .filter(|said| !said.is_empty())
+            .map(|said| Text((*said).to_owned()))
+            .collect();
+        Design::fed(&home, &at, &asked, &Text::default())
+    };
+    let measured = ran("")?;
+    fs::write(&record, &measured.stdout)?;
+    let held = ran("--check")?;
+    let shown = String::from_utf8(held.stdout)?;
+    Passed::equal(
+        &(measured.status.code(), held.status.code(), shown.contains("judged precision 0 per mille")),
+        &(Some(0_i32), Some(0_i32), true),
+    )
+}
+
+impl Placed {
+    const RECALLED: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl";
+
+    fn made(scratch: &Location) -> Result<Placed, Failed> {
+        let at = Spot(PathBuf::from(scratch.as_os_str()));
+        let home = Spot(at.0.join("home"));
+        let workspace = Location::from(at.0.join(WORKSPACE));
+        let slug = ProjectSlug::of(&workspace.to_string_lossy());
+        let transcripts = Location::from(home.0.join(".claude/projects")).join(AsRef::<OsStr>::as_ref(&slug));
+        let placed = Placed {
+            home,
+            at,
+            record: workspace.join("crates/design/recall.toml"),
+            planted: workspace.join(".meta/agents/recall-rulings.json"),
+            recalled: transcripts.join(Placed::RECALLED),
+            transcripts,
+        };
+        let made = [placed.transcripts.clone(), workspace.join(".meta/agents"), workspace.join("crates/design")];
+        let refused = made.iter().map(fs::create_dir_all).find(Result::is_err);
+        refused.transpose()?;
+        Ok(placed)
+    }
 }
 
 impl Fixtures {

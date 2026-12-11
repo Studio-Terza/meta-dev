@@ -38,7 +38,16 @@ fn a_deadline_is_pending_before_its_timeout_and_passed_from_it_on() {
     let deadline = Deadline::after(start, Timeout::new(60));
     let at = [59, 60, 61].map(|seconds| deadline.due(Wall::new((100 + seconds) * SECOND)));
     assert_eq!(at, [Due::Pending, Due::Passed, Due::Passed]);
+    let left = [59, 60, 61].map(|seconds| deadline.left(Wall::new((100 + seconds) * SECOND)));
+    assert_eq!(left.map(Duration::from), [1000, 0, 0].map(Duration::from_millis));
     assert_eq!(start.after(Elapsed::from(Duration::MAX)), Wall::new(i64::MAX));
+}
+
+#[test]
+fn a_span_is_within_its_timeout_until_the_timeout_is_reached_and_passed_from_it_on() {
+    let timeout = Timeout::new(60);
+    let spent = [59, 60, 61].map(|seconds| Elapsed::from(Duration::from_secs(seconds)));
+    assert_eq!(spent.map(|since| Due::within(since, timeout)), [Due::Pending, Due::Passed, Due::Passed]);
 }
 
 #[test]

@@ -155,9 +155,14 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
     let written = Location::from(scratch.path()).join("touched.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let touched = Disk.touched(&written)?;
-    let stamped = Disk.stamps(&written)?.since(Stamp::Touched, touched);
+    let stamps = Disk.stamps(&written)?;
+    let gap = Duration::from_secs(90);
+    let since = [touched, touched + gap, touched - gap].map(|now| stamps.since(Stamp::Touched, now));
     let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
-    Passed::equal(&(touched > Written::after(), stamped, absent.as_str()), &(true, Duration::default(), "missing"))
+    Passed::equal(
+        &(touched > Written::after(), since, absent.as_str()),
+        &(true, [Duration::default(), gap, Duration::default()], "missing"),
+    )
 }
 
 #[test]
@@ -221,9 +226,27 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let stamped = [Disk.stamps(&written), Disk.stamps(&Location::from(scratch.path()).join("absent.txt"))];
     let dated =
         |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.after(stamp, Written::after()).is_some());
+    let missing = matches!(stamped.get(1), Some(Err(FileFailure::Missing(_))));
+    let held = match stamped.first() {
+        Some(Ok(stamps)) => Some(dated(stamps)),
+        Some(Err(_unstamped)) => None,
+        None => None,
+    };
+    Passed::equal(&(held, missing), &(Some([true, true]), true))
+}
+
+#[test]
+fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_never_negative()
+-> Result<ExitCode, Failed> {
+    let born = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
+    let touched = born + Duration::from_hours(12);
+    let stamps = Stamps::new(born, touched);
+    let after = [born, touched, touched + Duration::from_secs(1)]
+        .map(|earlier| stamps.after(Stamp::Touched, earlier).is_some());
+    let since = [touched, touched + Duration::from_hours(3), born].map(|now| stamps.since(Stamp::Touched, now));
     Passed::equal(
-        &matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
-        &true,
+        &(after, since),
+        &([true, false, false], [Duration::default(), Duration::from_hours(3), Duration::default()]),
     )
 }
 
