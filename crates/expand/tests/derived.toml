@@ -7,6 +7,32 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+resource = ["struct StoreLock { hold: Hold }", "struct Held<T>(T);"]
+newtype = [
+    "struct Offset(i64);",
+    "#[newtype(checked)] struct Body(String);",
+    "struct Named { said: String }",
+    "struct Pair(u8, u8);",
+    "enum Branches { One }",
+    "#[newtype(unheard)] struct Unknown(String);",
+]
+arbitrary = [
+    "struct Offset(i64);",
+    "#[newtype(strategy = \"[a-z]{1,8}\")] struct Uuid(String);",
+    "#[newtype(checked, strategy = 0..=i64::MAX)] struct Counted(i64);",
+    "enum Branches { One }",
+]
+display = ["struct Offset(i64);", "struct Named { said: String }", "enum Branches { One }"]
+deserialize = ["struct Offset(i64);", "struct Wrapped<T>(T);"]
+checked_deserialize = ["#[newtype(checked)] struct Body(String);", "struct Offset(i64);"]
+serialize = ["struct Offset(i64);", "struct Wrapped<T>(T);"]
+parsed = ["struct Day(String);", "struct Lent<'text>(&'text str);"]
+spelled = ["struct Authorship(String);", "struct Marked<T>(T);"]
+columns = [
+    "pub struct Held { name: Name, spare: Option<Name> }",
+    "struct Tupled(Name);",
+    "enum Branches { One }",
+]
 ask = [
     "#[ask(Answer = Wall)] struct Now;",
     "#[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);",

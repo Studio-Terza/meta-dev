@@ -130,3 +130,59 @@ request #[request(program = "gh", words("pr"), retries = 2, answer = ran)] struc
   :: core :: compile_error ! { "a request setting is program, words, fed, detached, timeout, answer or failed" }
 request #[request(program = "gh", words("pr"), timeout = 60, answer = ran)] union Merged { directory: u8 }
   :: core :: compile_error ! { "a request's fields are named" }
+resource struct StoreLock { hold: Hold }
+  impl :: port_core :: Resource for StoreLock { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::StoreLock")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::StoreLock::release")) ; }
+resource struct Held<T>(T);
+  impl < T > :: port_core :: Resource for Held < T > { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held::release")) ; }
+newtype struct Offset(i64);
+  impl :: newtype :: Stored for Offset { type Kind = :: newtype :: Inner ; } impl Offset { # [must_use] pub const fn new (inner : i64) -> Self { Self { 0 : inner } } } impl :: newtype :: Newtype for Offset { fn new (inner : Self :: Inner) -> Self { Self { 0 : inner } } } impl :: newtype :: kind :: Validity for Offset { type Kind = :: newtype :: kind :: Unchecked ; } impl :: newtype :: Wrapping for Offset { type Inner = i64 ; fn inner (& self) -> & Self :: Inner { & self . 0 } }
+newtype #[newtype(checked)] struct Body(String);
+  impl :: newtype :: Stored for Body { type Kind = :: newtype :: Validated ; } impl Body { pub fn try_new (inner : String) -> :: core :: result :: Result < Self , < Self as :: newtype :: Checked > :: Error > { < Self as :: newtype :: Guarded > :: try_new (inner) } } impl :: newtype :: Guarded for Body { fn try_new (inner : String) -> :: core :: result :: Result < Self , < Self as :: newtype :: Checked > :: Error > { < Self as :: newtype :: Checked > :: checked (& inner) ? ; :: core :: result :: Result :: Ok (Self { 0 : inner }) } } impl :: newtype :: kind :: Validity for Body { type Kind = :: newtype :: kind :: Checked ; } impl :: newtype :: Wrapping for Body { type Inner = String ; fn inner (& self) -> & Self :: Inner { & self . 0 } }
+newtype struct Named { said: String }
+  impl :: newtype :: Stored for Named { type Kind = :: newtype :: Inner ; } impl Named { # [must_use] pub const fn new (inner : String) -> Self { Self { said : inner } } } impl :: newtype :: Newtype for Named { fn new (inner : Self :: Inner) -> Self { Self { said : inner } } } impl :: newtype :: kind :: Validity for Named { type Kind = :: newtype :: kind :: Unchecked ; } impl :: newtype :: Wrapping for Named { type Inner = String ; fn inner (& self) -> & Self :: Inner { & self . said } }
+newtype struct Pair(u8, u8);
+  :: core :: compile_error ! { "a newtype is a struct with exactly one field" }
+newtype enum Branches { One }
+  :: core :: compile_error ! { "a newtype is a struct with exactly one field" }
+newtype #[newtype(unheard)] struct Unknown(String);
+  :: core :: compile_error ! { "expected one of: `checked`, `strategy`, `from`, `generate`" }
+arbitrary struct Offset(i64);
+  impl :: proptest :: arbitrary :: Arbitrary for Offset where Self : :: core :: fmt :: Debug , i64 : :: proptest :: arbitrary :: Arbitrary + 'static , < i64 as :: proptest :: arbitrary :: Arbitrary > :: Strategy : 'static { type Parameters = < i64 as :: proptest :: arbitrary :: Arbitrary > :: Parameters ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (parameters : Self :: Parameters) -> Self :: Strategy { let inner = :: proptest :: arbitrary :: any_with :: < i64 > (parameters) ; :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_map (inner , < Self as :: newtype :: Newtype > :: new)) } }
+arbitrary #[newtype(strategy = "[a-z]{1,8}")] struct Uuid(String);
+  impl :: proptest :: arbitrary :: Arbitrary for Uuid where Self : :: core :: fmt :: Debug , Self : 'static { type Parameters = () ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (parameters : Self :: Parameters) -> Self :: Strategy { let _ = parameters ; let inner = "[a-z]{1,8}" ; :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_map (inner , < Self as :: newtype :: Newtype > :: new)) } }
+arbitrary #[newtype(checked, strategy = 0..=i64::MAX)] struct Counted(i64);
+  impl :: proptest :: arbitrary :: Arbitrary for Counted where Self : :: core :: fmt :: Debug , Self : 'static { type Parameters = () ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (parameters : Self :: Parameters) -> Self :: Strategy { let _ = parameters ; let inner = 0 ..= i64 :: MAX ; :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_filter_map (inner , "the check refuses this value" , | value | :: newtype :: Ignoring :: ignoring (Self :: try_new (value) , :: newtype :: Ignored :: Refused) ,)) } }
+arbitrary enum Branches { One }
+  impl :: proptest :: arbitrary :: Arbitrary for Branches where Self : :: core :: fmt :: Debug + 'static { type Parameters = () ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (() : Self :: Parameters) -> Self :: Strategy { :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Union :: new ([:: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_filter_map (:: proptest :: strategy :: Just (()) , "the constructor refuses this value" , | () | :: core :: option :: Option :: Some (Self :: One { }) ,))])) } }
+display struct Offset(i64);
+  impl :: core :: fmt :: Display for Offset where i64 : :: core :: fmt :: Display { fn fmt (& self , formatter : & mut :: core :: fmt :: Formatter < '_ >) -> :: core :: fmt :: Result { :: core :: fmt :: Display :: fmt (& self . 0 , formatter) } }
+display struct Named { said: String }
+  impl :: core :: fmt :: Display for Named where String : :: core :: fmt :: Display { fn fmt (& self , formatter : & mut :: core :: fmt :: Formatter < '_ >) -> :: core :: fmt :: Result { :: core :: fmt :: Display :: fmt (& self . said , formatter) } }
+display enum Branches { One }
+  :: core :: compile_error ! { "a newtype is a struct with exactly one field" }
+deserialize struct Offset(i64);
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Offset where i64 : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < i64 as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
+deserialize struct Wrapped<T>(T);
+  impl < 'newtype , T > :: serde :: Deserialize < 'newtype > for Wrapped < T > where T : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < T as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
+checked_deserialize #[newtype(checked)] struct Body(String);
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Body where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
+checked_deserialize struct Offset(i64);
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Offset where i64 : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < i64 as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
+serialize struct Offset(i64);
+  impl :: json_ports :: Provenance for Offset { type Origin = :: json_ports :: Ours ; } impl :: serde :: Serialize for Offset where i64 : :: serde :: Serialize { fn serialize < Leaving : :: serde :: Serializer > (& self , leaving : Leaving ,) -> :: core :: result :: Result < Leaving :: Ok , Leaving :: Error > { :: serde :: Serialize :: serialize (& self . 0 , leaving) } }
+serialize struct Wrapped<T>(T);
+  impl < T > :: json_ports :: Provenance for Wrapped < T > { type Origin = :: json_ports :: Ours ; } impl < T > :: serde :: Serialize for Wrapped < T > where T : :: serde :: Serialize { fn serialize < Leaving : :: serde :: Serializer > (& self , leaving : Leaving ,) -> :: core :: result :: Result < Leaving :: Ok , Leaving :: Error > { :: serde :: Serialize :: serialize (& self . 0 , leaving) } }
+parsed struct Day(String);
+  impl < 'arriving > :: serde :: Deserialize < 'arriving > for Day { fn deserialize < Arriving : :: serde :: Deserializer < 'arriving >> (arriving : Arriving ,) -> :: core :: result :: Result < Day , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize > :: deserialize (arriving) ? ; < Day as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
+parsed struct Lent<'text>(&'text str);
+  :: core :: compile_error ! { "a Parsed type reads from text and has no parameters" }
+spelled struct Authorship(String);
+  impl :: newtype :: Stored for Authorship { type Kind = :: newtype :: Spelled ; }
+spelled struct Marked<T>(T);
+  impl < T > :: newtype :: Stored for Marked < T > { type Kind = :: newtype :: Spelled ; }
+columns pub struct Held { name: Name, spare: Option<Name> }
+  # [derive (Debug)] pub struct HeldRaw { name : < Name as :: store_ports :: Column > :: Raw , spare : < Option < Name > as :: store_ports :: Column > :: Raw , } impl :: store_ports :: Columns for Held { type Raw = HeldRaw ; fn from_raw (raw : HeldRaw) -> :: core :: result :: Result < Held , :: store_ports :: ColumnFailure > { :: core :: result :: Result :: Ok (Held { name : < Name as :: store_ports :: Column > :: from_raw (raw . name) ? , spare : < Option < Name > as :: store_ports :: Column > :: from_raw (raw . spare) ? , }) } }
+columns struct Tupled(Name);
+  :: core :: compile_error ! { "a row of columns is a struct with named fields" }
+columns enum Branches { One }
+  :: core :: compile_error ! { "a row of columns is a struct with named fields" }
