@@ -11,9 +11,9 @@ use claude_ports::{Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
-use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::{Count, Missed};
 use invariants::Ignoring;
 
 #[derive(Debug)]
@@ -146,7 +146,15 @@ impl Unread {
         }
     }
 
-    pub fn summed(self) -> Count {
+    pub fn whole(&self) -> Option<&Unread> {
+        Some(self).filter(|unread| *unread.summed().inner() == 0)
+    }
+
+    pub fn missed(&self) -> Option<Missed> {
+        self.whole().map_or_else(|| Some(Missed::new(self.summed())), |_whole| None)
+    }
+
+    fn summed(&self) -> Count {
         Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted])
     }
 }

@@ -8,7 +8,6 @@ use console_ports::{Argument, Heard, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Asked};
-use newtype::Wrapping;
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
@@ -98,14 +97,14 @@ impl Home {
     }
 
     fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
+        let rooted = |file: &machine::File| file.placed(|at| Spot(at.clone()).rooted().0).read().to_owned();
         Text(match asked {
-            Asked::Paused(pause) => format!("pause {}\n", pause.inner()),
+            Asked::Paused(pause) => format!("pause {pause}\n"),
             Asked::Said(line) => format!("say {}\n", line.read()),
             Asked::Read(file) => format!("read {}\n", rooted(file)),
-            Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.inner()),
+            Asked::ReadFrom(file, from) => format!("read {} from {from:?}\n", rooted(file)),
             Asked::Tailed(file, length, bound) => {
-                format!("tail {} last {} within {}\n", rooted(file), length.inner(), bound.inner())
+                format!("tail {} last {length:?} within {bound}\n", rooted(file))
             }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
             Asked::Listed(file) => format!("list {}\n", rooted(file)),

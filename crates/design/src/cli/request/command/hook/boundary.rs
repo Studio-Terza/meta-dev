@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::ops::Not;
 
@@ -611,8 +611,11 @@ impl<'ground> Measuring<'ground> {
             });
             read.collect::<Tasks>().unstopped(&stopped)
         });
-        let fresh: Vec<Body> =
-            tasks.iter().flat_map(Tasks::hung).filter(|task| reported.contains(task).not()).cloned().collect();
+        let fresh: Vec<Body> = tasks
+            .iter()
+            .flat_map(|held| held.made(BTreeSet::clone))
+            .filter(|task| reported.contains(task).not())
+            .collect();
         let halt = fresh
             .first()
             .map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun)

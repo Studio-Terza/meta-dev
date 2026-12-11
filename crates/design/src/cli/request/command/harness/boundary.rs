@@ -208,7 +208,7 @@ impl Halt {
 
 impl From<&Tasks> for Halt {
     fn from(tasks: &Tasks) -> Halt {
-        NonZeroUsize::new(*tasks.running().inner()).map_or(Halt::Stalled, |_running| Halt::Live)
+        tasks.halted()
     }
 }
 
@@ -236,12 +236,12 @@ impl Tasks {
     }
 
     #[must_use]
-    pub fn running(&self) -> Count {
-        self.shells.joined(self.agents)
+    pub fn halted(&self) -> Halt {
+        let running = self.shells.joined(self.agents);
+        NonZeroUsize::new(*running.inner()).map_or(Halt::Stalled, |_running| Halt::Live)
     }
 
-    #[must_use]
-    pub fn hung(&self) -> &BTreeSet<Body> {
-        &self.hung
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held BTreeSet<Body>) -> Held) -> Held {
+        built(&self.hung)
     }
 }

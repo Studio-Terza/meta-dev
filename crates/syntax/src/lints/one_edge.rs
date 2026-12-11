@@ -195,7 +195,7 @@ impl Hooks for OneEdge<'_> {
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Path
+        Expanded::Statements
     }
 }
 

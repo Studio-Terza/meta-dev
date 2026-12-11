@@ -116,8 +116,8 @@ fn absent_holds_nothing_and_takes_nothing() {
     let path = &Location::from("a.txt");
     assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.read_text(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.read_from(path, 0), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.tail(path, 0), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.read_from(path, Size::new(0)), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.tail(path, Size::new(0)), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.write(path, Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.append(path, &Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.create_directories(path), Err(FileFailure::Missing(_))));
@@ -230,7 +230,7 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
 struct Tails;
 
 impl Tails {
-    fn of(files: &impl Files, root: &Location, offset: u64) -> Option<Bytes> {
+    fn of(files: &impl Files, root: &Location, offset: Size) -> Option<Bytes> {
         let path = root.join("tail.txt");
         files
             .write(&path, Bytes::from("0123456789"))
@@ -242,7 +242,8 @@ impl Tails {
 #[test]
 fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &Location::from(scratch.path()), at)).collect();
+    let tails: Vec<Option<Bytes>> =
+        (0..16).map(|at| Tails::of(&Disk, &Location::from(scratch.path()), Size::new(at))).collect();
     let wanted: Vec<Option<Bytes>> =
         (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
     Passed::equal(&tails, &wanted)
@@ -253,10 +254,10 @@ fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Re
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails =
-        [3, 10, 16].map(|length| Disk.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
-    let stamps = Disk.tail(&path, 0)?.stamps;
-    let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), 1));
+    let tailed = |length: u64| Disk.tail(&path, Size::new(length));
+    let tails = [3, 10, 16].map(|length| tailed(length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
+    let stamps = tailed(0)?.stamps;
+    let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), Size::new(1)));
     Passed::all([
         Passed::equal(
             &tails,

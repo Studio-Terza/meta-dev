@@ -1,12 +1,12 @@
 use console_ports::Shown;
 use design_messages::Said;
 use digest_ports::Digested;
-use newtype::{Ours, Wrapping};
+use newtype::Ours;
 use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
-use crate::cli::{Count, Permille, Sought};
+use crate::cli::{Count, Missed, Permille, Sought};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Scored {
@@ -32,7 +32,7 @@ pub struct Record {
 pub enum Verdict {
     Held,
     Stale(Sought),
-    Unread(Count),
+    Unread(Missed),
 }
 
 impl Scored {
@@ -94,11 +94,10 @@ impl Record {
     }
 
     pub fn judged(&self) -> Verdict {
-        let unread = self.unread.summed();
-        match (self.search == Search::digest(), *unread.inner() == 0) {
+        match (self.search == Search::digest(), self.unread.missed()) {
             (false, _read) => Verdict::Stale(self.search.clone()),
-            (true, false) => Verdict::Unread(unread),
-            (true, true) => Verdict::Held,
+            (true, Some(missed)) => Verdict::Unread(missed),
+            (true, None) => Verdict::Held,
         }
     }
 }

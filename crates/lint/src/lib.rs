@@ -120,7 +120,8 @@ impl Lint {
                         let working = checkouts.inner().join(commit);
                         let roots = [Location::from(Lint::CURRENT)];
                         let holding = Holding::read(files, &working, &roots);
-                        (commit, Judged::read(&holding, &working, &roots, Shown::Families).families())
+                        let judged = Judged::read(&holding, &working, &roots, Shown::Families);
+                        judged.made(|families| (commit, families))
                     })
                     .collect();
                 let scored = mined.scored(half, &flagged);

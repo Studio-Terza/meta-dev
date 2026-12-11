@@ -2,7 +2,6 @@ use design_messages::{OwnerHistory, Said};
 use file_ports::Text;
 use json_ports::Json;
 use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Refusal, State, Write, Written};
-use newtype::Wrapping;
 use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};
@@ -99,8 +98,8 @@ impl Plant {
 
 impl Filing {
     fn filed(self, planted: Planted) -> Planting {
-        planted.made(|tree, unread| match *unread.summed().inner() {
-            0 => {
+        planted.made(|tree, unread| match unread.whole() {
+            Some(_whole) => {
                 let census = tree.census();
                 match Json::Compact.written(&tree) {
                     Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),

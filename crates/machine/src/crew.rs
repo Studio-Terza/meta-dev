@@ -4,9 +4,8 @@ use std::time::SystemTime;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
-use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
+use file_ports::{Bytes, FileFailure, Files, Locked, Size, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
-use newtype::Wrapping;
 use pipeline::Measure;
 use port_core::{Port, Serve};
 use store_ports::{Read, Value, Write};
@@ -77,39 +76,37 @@ where
                 let _said = self.console.ask(line.clone()).ignoring(Ignored::Unsaid);
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
-            Asked::Read(file) => filed(self.files.read(file.inner())),
-            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
+            Asked::Read(file) => filed(file.read(self.files)),
+            Asked::ReadFrom(file, from) => filed(file.read_from(self.files, *from)),
             Asked::Tailed(file, length, bound) => {
-                let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
-                let read = tail(0).and_then(|stamped| {
+                let tail = |last: Size| file.tail(self.files, last).map_err(Refusal::from);
+                let read = tail(Size::new(0)).and_then(|stamped| {
                     let now = SystemTime::from(self.clock.ask(Now));
                     match Due::within(Elapsed::from(stamped.stamps.since(Stamp::Touched, now)), *bound) {
-                        Due::Pending => tail(*length.inner()),
+                        Due::Pending => tail(*length),
                         Due::Passed => Ok(stamped),
                     }
                 });
                 Answered::Tailed(read.map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }))
             }
-            Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
+            Asked::Statted(file) => Answered::Kind(file.kind(self.files)),
             Asked::Listed(file) => {
-                let listed = self.files.entries(file.inner()).map_err(Refusal::from);
+                let listed = file.entries(self.files).map_err(Refusal::from);
                 Answered::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
             }
-            Asked::Made(file) => filed(self.files.create_directories(file.inner()).map(|_made| Bytes::default())),
+            Asked::Made(file) => filed(file.made(self.files).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
-                filed(self.files.write(file.inner(), Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                filed(file.written(self.files, Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
             Asked::Appended(file, text) => {
-                filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                filed(file.appended(self.files, &Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
             Asked::Fetched(statement) => Answered::Rows(self.store.fetched(statement.clone())),
             Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
-            Asked::Locked(file) => {
-                Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::from).map(|locked| {
-                    self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
-                    Bytes::default()
-                }))
-            }
+            Asked::Locked(file) => Answered::Filed(file.locked(self.files).map_err(Refusal::from).map(|locked| {
+                self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
+                Bytes::default()
+            })),
             Asked::Unlocked(file) => {
                 let held = self.held.lock().unpoisoned().remove(file).flatten();
                 let unlocked = held.ok_or(Refusal::Unrecorded);

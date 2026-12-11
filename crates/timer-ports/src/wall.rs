@@ -17,7 +17,7 @@ pub struct Wall(i64);
 #[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Newtype, Arbitrary, Deserialize, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Display, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Wall)]
 pub struct Pause(u32);
 

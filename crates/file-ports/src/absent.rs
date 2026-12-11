@@ -24,11 +24,11 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn read_from(&self, _path: &Location, _position: u64) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, _path: &Location, _position: Size) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
-    fn tail(&self, _path: &Location, _length: u64) -> Result<Trailing, FileFailure> {
+    fn tail(&self, _path: &Location, _length: Size) -> Result<Trailing, FileFailure> {
         Err(Self::missing())
     }
 
