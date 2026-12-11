@@ -91,12 +91,15 @@ impl Judged {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,
                 };
-                let (smelled, unread) =
-                    match asked.map(|half| tree.rooted(holding, Rooted::Smells).map(|smells| (half, smells))) {
-                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &findings), None),
-                        Some(Err(failure)) => (Vec::new(), Some(failure)),
-                        None => (Vec::new(), None),
-                    };
+                let smelling = asked.map(|half| {
+                    let read: Result<Smells, Failure> = tree.rooted(holding, Rooted::Smells);
+                    read.and_then(|smells| Smells::judged(smells, half, &tree, &findings))
+                });
+                let (smelled, unread) = match smelling {
+                    Some(Ok(smelled)) => (smelled, None),
+                    Some(Err(failure)) => (Vec::new(), Some(failure)),
+                    None => (Vec::new(), None),
+                };
                 let audited = match tree.rooted::<Audit>(holding, Rooted::Audit) {
                     Ok(audit) => audit.unplaced(&tree),
                     Err(failure) => vec![failure],

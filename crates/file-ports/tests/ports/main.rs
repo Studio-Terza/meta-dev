@@ -134,6 +134,18 @@ fn absent_holds_nothing_and_takes_nothing() {
 }
 
 #[test]
+fn inside_names_the_part_below_a_base_and_nothing_for_a_path_outside_it() -> Result<ExitCode, Failed> {
+    let base = Location::from("/home/one");
+    let below = Location::from("/home/one/two/three.txt");
+    Passed::all([
+        Passed::equal(&below.inside(&base), &Some(Location::from("two/three.txt"))),
+        Passed::equal(&base.inside(&base), &Some(Location::default())),
+        Passed::equal(&below.inside(&Location::from("/home/other")), &None),
+        Passed::equal(&base.inside(&below), &None),
+    ])
+}
+
+#[test]
 fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let at = |name: &str| Location::from(scratch.path()).join(name);

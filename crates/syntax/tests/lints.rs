@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Location, Naming};
+use file_ports::{Bytes, Location, Naming};
 use lint::{Holding, Lint, Root, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
@@ -13,6 +14,9 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+const MANIFEST: &str = "Cargo.toml";
+const SMELLS_FILE: &str = "smells.toml";
+const UNREADABLE: [u8; 2] = [0xff, 0xfe];
 
 #[derive(Embedded)]
 #[embedded(".fixtures")]
@@ -27,6 +31,13 @@ struct Linted {
     verdict: Verdict,
     out: String,
     err: String,
+}
+
+#[derive(Debug)]
+struct Run {
+    root: Location,
+    unread: Location,
+    shown: Location,
 }
 
 #[test]
@@ -58,6 +69,31 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
+}
+
+#[test]
+fn a_file_the_lint_cannot_read_refuses_the_run_instead_of_reading_as_absent() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::tree();
+    let unreadable = |path: &Location| {
+        let held = fixtures.files().iter().map(|(at, text)| (at.clone(), Bytes::from(text.read())));
+        let bytes: BTreeMap<Location, Bytes> = held.chain([(path.clone(), Bytes::new(UNREADABLE.to_vec()))]).collect();
+        Holding::from(bytes)
+    };
+    let workspace = Location::from(FIXTURES).join(PIPELINES);
+    let smelled = Location::from(FIXTURES).join(SMELLED);
+    let runs = [
+        Run { root: workspace.join("alpha"), unread: workspace.join(MANIFEST), shown: workspace.join(MANIFEST) },
+        Run { root: smelled.clone(), unread: smelled.join(SMELLS_FILE), shown: Location::from(SMELLS_FILE) },
+    ];
+    let refused = runs
+        .iter()
+        .map(|run| {
+            let linted = Linted::of(&unreadable(&run.unread), &run.root, SMELLS)?;
+            Ok((linted.verdict, linted.err))
+        })
+        .collect::<Result<Vec<(Verdict, String)>, Failed>>()?;
+    let told = |run: &Run| (Verdict::Refused, format!("cannot read {}: invalid data\n", run.shown.display()));
+    Passed::equal(&refused, &runs.iter().map(told).collect::<Vec<(Verdict, String)>>())
 }
 
 impl Linted {

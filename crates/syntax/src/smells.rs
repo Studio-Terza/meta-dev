@@ -4,6 +4,7 @@ use file_ports::Location;
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 
 use crate::cited::{Named, Placed};
+use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::placed::Spans;
 use crate::tree::Tree;
@@ -62,11 +63,11 @@ pub(crate) struct Smelled {
 }
 
 impl Smells {
-    pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
+    pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Result<Vec<Smelled>, Failure> {
         let judged = |smell: Smell| {
             let real = smell.path.real(tree);
             let shown = tree.shown(&real);
-            let placed = smell.item.as_ref().map(|named| named.placed(tree, &real));
+            let placed = smell.item.as_ref().map(|named| named.placed(tree, &real)).transpose()?;
             let standing = match (smell.fixed, tree.below(&real).next(), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, None, _) => Standing::Gone,
@@ -76,7 +77,7 @@ impl Smells {
                     Standing::Flagged(flagging.into_iter().map(Headline).collect())
                 }
             };
-            Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing }
+            Ok(Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing })
         };
         self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
     }

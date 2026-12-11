@@ -2,7 +2,6 @@ use std::iter;
 use std::marker::PhantomData;
 use std::ptr;
 
-use invariants::Ignoring;
 use pipeline::Measure;
 use proc_macro2::{Ident, TokenStream, TokenTree};
 use quote::ToTokens;
@@ -12,7 +11,6 @@ use syn::visit::Visit;
 use syn::{LitStr, Token};
 
 use crate::gate::{Gate, TestMark};
-use crate::ignored::Ignored;
 use crate::tokens::Tokens;
 
 macro_rules! views {
@@ -356,12 +354,12 @@ views! {
             syn::Meta::List(list) => Some(Stream(list.tokens.clone())),
             syn::Meta::Path(_) | syn::Meta::NameValue(_) => None,
         };
-        names -> Vec<Word> = attribute
-            .parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated)
-            .ignoring(Ignored::Unparsed)
-            .map_or_default(|metas| {
+        names -> Vec<Word> = match attribute.parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated) {
+            Ok(metas) => {
                 metas.iter().filter_map(|meta| meta.path().segments.last()).map(|last| Word(last.ident.clone())).collect()
-            });
+            }
+            Err(_unnamed) => Vec::new(),
+        };
         line -> usize = attribute.span().start().line;
     }
 
@@ -1024,8 +1022,10 @@ impl<'tree> UseLeaf<'tree> {
 
 impl Path<'_> {
     pub(crate) fn parsed(written: &str) -> Option<Vec<String>> {
-        let path = syn::parse_str::<syn::Path>(written).ignoring(Ignored::Unparsed)?;
-        Some(Path(&path).spelled())
+        match syn::parse_str::<syn::Path>(written) {
+            Ok(path) => Some(Path(&path).spelled()),
+            Err(_unpathed) => None,
+        }
     }
 }
 
@@ -1056,8 +1056,10 @@ impl Attribute<'_> {
     }
 
     pub(crate) fn assigned<Read>(self, key: &str, read: impl FnMut(Expr<'_>) -> Option<Read>) -> Option<Read> {
-        let metas =
-            self.0.parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
+        let metas = match self.0.parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated) {
+            Ok(metas) => metas,
+            Err(_unassigned) => Punctuated::new(),
+        };
         let values = metas.iter().filter_map(|meta| match meta {
             syn::Meta::NameValue(pair) if pair.path.is_ident(key) => Some(Expr(&pair.value)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
@@ -1068,13 +1070,18 @@ impl Attribute<'_> {
 
 impl Macro<'_> {
     pub(crate) fn arguments<Read>(self, read: impl FnOnce(Vec<Expr<'_>>) -> Option<Read>) -> Option<Read> {
-        let parsed =
-            self.0.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
+        let parsed = match self.0.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated) {
+            Ok(parsed) => parsed,
+            Err(_unargued) => Punctuated::new(),
+        };
         read(parsed.iter().map(Expr).collect())
     }
 
     pub(crate) fn text(self) -> Option<String> {
-        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
+        match self.0.parse_body::<LitStr>() {
+            Ok(literal) => Some(literal.value()),
+            Err(_untexted) => None,
+        }
     }
 
     pub(crate) fn absolutes(self) -> Vec<Absolute> {

@@ -2,7 +2,10 @@ use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::path::{self, Component, Path, PathBuf};
 
+use invariants::Ignoring;
 use pipeline::{Frontier, Walk, Walked};
+
+use crate::ignored::Ignored;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
@@ -85,6 +88,11 @@ impl Location {
     #[must_use]
     pub fn under(&self, base: &Location) -> Option<&Location> {
         Some(self).filter(|path| path.0.starts_with(&base.0))
+    }
+
+    #[must_use]
+    pub fn inside(&self, base: &Location) -> Option<Location> {
+        self.strip_prefix(base).ignoring(Ignored::Outside)
     }
 
     #[must_use]

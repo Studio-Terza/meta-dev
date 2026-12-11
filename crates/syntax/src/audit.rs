@@ -53,7 +53,10 @@ impl Audit {
             let real = cited.path().real(tree);
             let unplaced =
                 || Failure::Unplaced { path: Location::clone(&tree.shown(&real)), item: cited.item().clone() };
-            cited.item().placed(tree, &real).lines().is_empty().then(unplaced)
+            match cited.item().placed(tree, &real) {
+                Ok(spans) => spans.lines().is_empty().then(unplaced),
+                Err(unparsed) => Some(unparsed),
+            }
         });
         let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
             Target::Covered => None,
