@@ -5,7 +5,6 @@ use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, Next, Refusal, State, Written};
-use newtype::Wrapping;
 
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
 use crate::cli::failure::Failure;
@@ -57,7 +56,8 @@ impl Installer {
         match ran {
             Some(Ran::Succeeded(printed)) => Ok(printed),
             Some(Ran::Failed(_printed, complained)) => {
-                let said = Some(complained.inner().clone()).filter(|text| !text.is_empty()).map(Complaint::new);
+                let read = Some(complained.read()).filter(|text| !text.is_empty());
+                let said = read.map(|text| Complaint::new(text.to_owned()));
                 Err(Unmade::said(step, said))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),
@@ -72,7 +72,7 @@ where
     pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
         let Site { scratch, workspace, .. } = site;
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
-        let fetch = Fetch { directory: reconciles.origin.checkout.inner().clone() };
+        let fetch = reconciles.origin.checkout.at(|directory| Fetch { directory });
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }
     }
 }
@@ -85,8 +85,8 @@ where
         Boxed::new(self.reconciles.installed(self.planned, Err(unmade)))
     }
 
-    fn repository(&self) -> Location {
-        self.reconciles.origin.checkout.inner().clone()
+    fn worktree<Held>(&self, built: impl FnOnce(Location, Location) -> Held) -> Held {
+        self.checkout.at(|checkout| self.reconciles.origin.checkout.at(|at| built(checkout, at)))
     }
 }
 
@@ -161,7 +161,7 @@ impl Installer {
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Installer::ran(fetched, InstallStep::Fetch)) {
             Ok(_printed) => {
-                let add = WorktreeAdd { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
+                let add = steps.worktree(|checkout, directory| WorktreeAdd { checkout, directory });
                 Fetched::Adding(Boxed::new(Adding { add, steps }))
             }
             Err(unmade) => Fetched::Done(steps.failed(unmade)),
@@ -176,7 +176,7 @@ impl Installer {
         match Installer::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let package = Location::from(Installer::PACKAGE);
-                let install = Install { package, head: steps.head, directory: steps.checkout.inner().clone() };
+                let install = steps.checkout.at(|directory| Install { package, head: steps.head, directory });
                 Added::Building(Boxed::new(Building { install, steps }))
             }
             Err(unmade) => Added::Done(steps.failed(unmade)),
@@ -188,8 +188,7 @@ impl Installer {
         K::Next: Driven,
     {
         let steps = state.steps;
-        let removal =
-            WorktreeRemove::Forced { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
+        let removal = steps.worktree(|checkout, directory| WorktreeRemove::Forced { checkout, directory });
         Cleaning { removal, built: Installer::ran(built, InstallStep::Build), steps }
     }
 
@@ -200,7 +199,7 @@ impl Installer {
         let Cleaning { built, steps, .. } = state;
         match built.and(Installer::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
-                let hooks = HookInstall { directory: steps.workspace.inner().clone() };
+                let hooks = steps.workspace.at(|directory| HookInstall { directory });
                 Cleaned::Hooking(Boxed::new(Hooking { hooks, steps }))
             }
             Err(unmade) => Cleaned::Done(steps.failed(unmade)),

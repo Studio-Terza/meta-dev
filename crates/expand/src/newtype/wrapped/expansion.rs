@@ -166,9 +166,11 @@ impl Expansion for Input<Constructors> {
 
             impl #implemented ::newtype::Wrapping for #name #arguments #bounds {
                 type Inner = #inner;
+            }
 
-                fn inner(&self) -> &Self::Inner {
-                    &self.#member
+            impl #implemented ::newtype::Taken for #name #arguments #bounds {
+                fn taken(self) -> Self::Inner {
+                    self.#member
                 }
             }
         })

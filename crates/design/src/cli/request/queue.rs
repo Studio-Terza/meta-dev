@@ -8,7 +8,7 @@ use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
-use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Newtype, Ours, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Raised;
 use toml_ports::Toml;
@@ -269,7 +269,7 @@ impl Queue {
 
     #[must_use]
     pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Given) -> Queue {
-        let escalated = Escalated { at, cause, from: WorkDirectory(from.inner().clone()) };
+        let escalated = Escalated { at, cause, from: from.at(WorkDirectory) };
         self.opened(Scope::from(&escalated), escalated)
     }
 

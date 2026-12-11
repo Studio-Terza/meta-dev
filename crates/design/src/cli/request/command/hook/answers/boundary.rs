@@ -2,8 +2,9 @@ use std::collections::BTreeSet;
 use std::iter;
 
 use design_messages::{Quote, Said};
+use file_ports::Location;
 use json_ports::{Decode, Json};
-use newtype::{Display, Newtype, Ours, Wrapping};
+use newtype::{Display, Newtype, Ours};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 
@@ -99,8 +100,10 @@ impl Asked {
         let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
-        let prompts =
-            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, scratch.inner())).collect();
+        let asked = |at: Location| {
+            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, &at)).collect()
+        };
+        let prompts = scratch.at(asked);
         Reading { chunks, prompts }
     }
 
@@ -147,7 +150,7 @@ impl Unread {
     }
 
     pub fn whole(&self) -> Option<&Unread> {
-        Some(self).filter(|unread| *unread.summed().inner() == 0)
+        Some(self).filter(|unread| unread.summed() == Count::new(0))
     }
 
     pub fn missed(&self) -> Option<Missed> {
@@ -214,7 +217,7 @@ impl Answers {
         let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
         let moment: &'static str = Moment::Stopping.into();
         let asked = format!("{moment}\n{said}\n\n{}\n\n{excerpts}", Answers::JUDGING);
-        self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
+        self.quotes.first().map(|_first| scratch.at(|at| Prompt::new(&asked, Model::Opus, &at)))
     }
 
     pub fn bearing(&self, reply: &Reply) -> Option<Count> {

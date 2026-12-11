@@ -7,7 +7,7 @@ use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 use transcript_ports::{Body, ToolName};
 
 use super::value::Worktrees;
@@ -399,7 +399,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        tool.made(|_message, name, target| match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
+        tool.made(|_message, name, target| match name.named(Tool::from_str).ignoring(Ignored::Unclassed) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -410,7 +410,7 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        let served = Served::read(name.inner());
+        let served = name.named(Served::read);
         let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).ignoring(Ignored::Unclassed));
         match verb {
             Some(ServedVerb::Looks) => Activity::Read,
@@ -425,7 +425,7 @@ impl Activity {
 
     fn locating(name: &ToolName, said: &Body, cwd: &Location) -> Option<Location> {
         let target = said.read();
-        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed)? {
+        match name.named(Tool::from_str).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
                 let read = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?;

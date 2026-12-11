@@ -10,7 +10,6 @@ use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
-use newtype::Wrapping;
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
@@ -80,7 +79,8 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let console = run.port(agents.console);
         let uttered = match self.invoked(arguments, clock.ask(Now)) {
             Ok(invoked) => {
-                let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).inner().clone());
+                let kept = invoked.ground.kept(Kept::Store);
+                let opened = kept.at(|at| agents.opener.file::<StreamSchema>(at));
                 let store = run.port(opened);
                 let crew = Crew::new(&clock, &shell, &console, &agents.files).stored(&store);
                 Invoked::uttered(crew.played(|tape| invoked.played(tape)))

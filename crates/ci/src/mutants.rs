@@ -12,7 +12,7 @@ use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
-use newtype::{Newtype, Serialize, Wrapping};
+use newtype::{Newtype, Serialize};
 use pipeline::Measure;
 
 use crate::cone::{Crate, Metadata, Reached};
@@ -166,7 +166,8 @@ impl Plan {
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let shards = Shards(selected.len().div_ceil(Plan::PER_SHARD).max(1));
-        let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
+        let lines = unselected.iter().map(|mutant| format!("{}\n", mutant.name));
+        let names = Text::new(lines.collect::<String>());
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
         let planned = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards };
         let [scope, plan] = planned.annotations()?;
@@ -210,9 +211,9 @@ impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
         let reached = match self.killers.of(&mutant.name) {
             Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
-            None => self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some()),
+            None => self.changed.tested.iter().any(|root| mutant.file.under(&root.0).is_some()),
         };
-        let depended = self.changed.depended.values().any(|root| mutant.file.inner().under(&root.0).is_some());
+        let depended = self.changed.depended.values().any(|root| mutant.file.under(&root.0).is_some());
         let blind = matches!(self.changed.cone, Reached::Every { .. });
         if blind || self.in_diff.contains(&mutant.name) || reached || depended {
             Partition { selected: vec![mutant], unselected: Vec::new() }
@@ -224,8 +225,9 @@ impl Selecting<'_> {
 
 impl Killers {
     fn key(name: &Mutant) -> Key {
-        let read = MutantName::read(name.inner());
-        Key(read.map_or_else(|| name.inner().clone(), |placed| [placed.file, ":", placed.said].concat()))
+        let said = name.to_string();
+        let read = MutantName::read(&said);
+        Key(read.map_or_else(|| said.clone(), |placed| [placed.file, ":", placed.said].concat()))
     }
 
     fn of(&self, name: &Mutant) -> Option<&BTreeSet<Binary>> {

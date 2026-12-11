@@ -3,7 +3,8 @@ use std::time::Duration;
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Size, Stamp, Text, Trailing,
+    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Naming, Size, Stamp, Text,
+    Trailing,
 };
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
@@ -72,6 +73,16 @@ pub struct File(Location);
 impl File {
     pub fn placed(&self, placed: impl Fn(&Location) -> Location) -> Shown {
         Shown::said(placed(&self.0).display())
+    }
+
+    pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
+        built(self.0.clone())
+    }
+
+    #[must_use]
+    pub fn folder(&self, named: &Location) -> Option<List> {
+        let folded = self.0.name(Naming::Extension).is_none();
+        folded.then(|| List(File::new(self.0.join(named.as_os_str()))))
     }
 
     pub(crate) fn read(&self, files: &impl Files) -> Result<Bytes, FileFailure> {

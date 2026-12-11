@@ -8,7 +8,7 @@ use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
-use newtype::{Deserialize, Display, Newtype, Wrapping};
+use newtype::{Deserialize, Display, Newtype};
 use test_failure::{Embedded, Failed, Passed, Tree};
 
 const WORKSPACE: &str = "work";
@@ -123,13 +123,13 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
     let shown = String::from_utf8(ran.stdout)?;
     let timed = Json::every(&shown).collect::<Result<Vec<Timed>, JsonFailure>>()?;
     let spent: BTreeSet<String> =
-        timed.iter().filter(|stage| *stage.micros.inner() > 0).map(|stage| stage.stage.inner().clone()).collect();
+        timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| stage.stage.0.clone()).collect();
     let walked = [
         "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
         "reduce",
     ];
     let told: Vec<bool> = walked.iter().map(|stage| spent.contains(*stage)).collect();
-    let parsed = timed.iter().find(|stage| stage.stage.inner() == "parse").map(|stage| stage.said.inner().clone());
+    let parsed = timed.iter().find(|stage| stage.stage.0 == "parse").map(|stage| stage.said.0.clone());
     Passed::all([
         Passed::equal(&told, &vec![true; walked.len()]),
         Passed::equal(&parsed, &Some("parse each file once".to_owned())),
@@ -172,8 +172,8 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
     let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
     let staged = |told: &str| Json::every(told).collect::<Result<Vec<Timed>, JsonFailure>>();
     let [whole, refused] = [staged(&timed.0)?, staged(&failed.0)?];
-    let ran = whole.iter().find(|stage| stage.stage.inner() == "run").map(|stage| *stage.micros.inner() > 0);
-    let found = refused.iter().any(|stage| stage.stage.inner() == "find");
+    let ran = whole.iter().find(|stage| stage.stage.0 == "run").map(|stage| stage.micros.0 > 0);
+    let found = refused.iter().any(|stage| stage.stage.0 == "find");
     Passed::all([
         golden,
         Passed::equal(&(ran, found), &(Some(true), true)),

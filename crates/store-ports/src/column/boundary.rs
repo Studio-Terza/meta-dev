@@ -3,7 +3,7 @@ use std::fmt::Display;
 use std::num::{NonZeroU32, TryFromIntError};
 use std::str::FromStr;
 
-use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated};
+use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Taken, Validated};
 
 use crate::Cause;
 
@@ -37,11 +37,11 @@ pub trait Primitive: Sized {
     fn from_raw(raw: Self::Raw) -> Result<Self, ColumnFailure>;
 }
 
-impl<Value: Newtype<Inner: Primitive + Clone>> Encoding<Value> for Inner {
+impl<Value: Newtype<Inner: Primitive> + Taken + Clone> Encoding<Value> for Inner {
     type Raw = <Value::Inner as Primitive>::Raw;
 
     fn raw(value: &Value) -> Self::Raw {
-        value.inner().clone().into_raw()
+        Clone::clone(value).taken().into_raw()
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {
@@ -51,12 +51,12 @@ impl<Value: Newtype<Inner: Primitive + Clone>> Encoding<Value> for Inner {
 
 impl<Value> Encoding<Value> for Validated
 where
-    Value: Guarded<Inner: Primitive + Clone, Error: Error + Send + Sync + 'static>,
+    Value: Guarded<Inner: Primitive, Error: Error + Send + Sync + 'static> + Taken + Clone,
 {
     type Raw = <Value::Inner as Primitive>::Raw;
 
     fn raw(value: &Value) -> Self::Raw {
-        value.inner().clone().into_raw()
+        Clone::clone(value).taken().into_raw()
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {

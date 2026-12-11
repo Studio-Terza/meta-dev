@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype::{Newtype, Serialize, Wrapping};
+use newtype::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
@@ -249,13 +249,13 @@ impl<'ground> Judging<'ground> {
         let specs = local.specs.map(|given| ground.resolved(&given));
         let queue = local.queue.map(|given| ground.resolved(&given));
         let from = ground.rendered(&checkout);
-        Gate::begun(Merging { pull, repository, directory: checkout.inner().clone(), specs, queue, from })
+        Gate::begun(checkout.at(|directory| Merging { pull, repository, directory, specs, queue, from }))
     }
 
     const REPOSITORY: &'static str = ".git";
 
     fn plain(input: &Input) -> Option<Plain> {
-        Plain::read(input.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unprobed)
+        input.command.as_ref()?.plain(Reach::Plain).ignoring(Ignored::Unprobed)
     }
 
     fn markers(&self, plain: &Plain) -> Vec<Place> {
@@ -278,8 +278,7 @@ impl<'ground> Judging<'ground> {
 
     fn judged(&self, input: &Input) -> Verdict {
         let line = input.command.clone().unwrap_or_default();
-        let command = line.inner().as_str();
-        let plain = match Plain::read(command, Reach::Plain) {
+        let plain = match line.plain(Reach::Plain) {
             Ok(plain) => plain,
             Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
         };

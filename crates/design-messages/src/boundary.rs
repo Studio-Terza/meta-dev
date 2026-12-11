@@ -1,6 +1,5 @@
 pub(crate) mod ignored;
 
-use newtype::Wrapping;
 use store_ports::{Columns, Fetches, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
 
@@ -69,7 +68,7 @@ impl From<&Record> for MessageRow {
 
 impl CursorRow {
     pub(crate) fn reached(session: &SessionId, cursor: Cursor) -> CursorRow {
-        CursorRow { session: session.clone(), read_to: *cursor.inner() }
+        cursor.at(|read_to| CursorRow { session: session.clone(), read_to })
     }
 
     pub(crate) fn all(statements: &mut impl Fetches) -> Result<Vec<CursorRow>, StoreFailure> {

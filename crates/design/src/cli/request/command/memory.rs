@@ -5,7 +5,7 @@ use std::ops::Not;
 
 use claude_ports::{Prompt, Reply, Unreplied};
 use console_ports::Shown;
-use design_messages::{Cited, OwnerHistory, Said};
+use design_messages::{Citation, Cited, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
 use file_ports::{Location, Naming, Text};
 use grammar::Grammar;
@@ -13,7 +13,7 @@ use grammar::memory::{Citations, Memory};
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write, Written};
-use newtype::{Display, Newtype, Wrapping};
+use newtype::{Display, Newtype};
 use transcript_ports::Uuid;
 
 use super::super::{Given, Ground, Homed, Kept, Place};
@@ -91,21 +91,23 @@ impl Remember {
     }
 
     fn remembered(file: &File) -> Option<FileName> {
-        let location = file.inner();
-        let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
-        named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+        let remembered = |location: Location| {
+            let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
+            let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
+            named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+        };
+        file.at(remembered)
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
         let citations = Citations::read(&memory.body).unwrap_or_default();
-        let shorts: BTreeSet<&str> = citations.shorts.into_iter().collect();
+        let cited = citations.shorts.into_iter().map(|short| Citation::new(short.to_owned()));
+        let shorts: BTreeSet<Citation> = cited.collect();
         let quoted: Vec<&str> =
             citations.quoted.into_iter().filter(|passage| passage.chars().count() >= Remember::QUOTED).collect();
         let named = |said: &&Said| {
             said.made(|uuid, _at, body| {
-                shorts.contains(Cited::short(uuid).inner().as_str())
-                    || quoted.iter().any(|passage| body.read().contains(passage))
+                shorts.contains(&Cited::short(uuid)) || quoted.iter().any(|passage| body.read().contains(passage))
             })
         };
         history.iter().filter(named).cloned().collect()

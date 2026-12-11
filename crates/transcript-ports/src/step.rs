@@ -1,3 +1,4 @@
+use file_ports::Location;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Newtype, Ours, Serialize, Spelled};
 
 use crate::{Body, Instant, SessionId, Uuid};
@@ -133,6 +134,32 @@ impl Checked for Tokens {
 impl Usage {
     pub fn made<Held>(&self, built: impl FnOnce(Tokens, Tokens, Tokens, Tokens) -> Held) -> Held {
         built(self.fresh, self.written, self.read, self.output)
+    }
+}
+
+impl Tokens {
+    pub fn counted<Held>(self, built: impl FnOnce(i64) -> Held) -> Held {
+        built(self.0)
+    }
+}
+
+impl ModelName {
+    #[must_use]
+    pub fn family(&self, named: &str) -> Option<&ModelName> {
+        self.0.contains(named).then_some(self)
+    }
+}
+
+impl ToolName {
+    pub fn named<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
+        built(&self.0)
+    }
+}
+
+impl WorkingDirectory {
+    #[must_use]
+    pub fn located(&self) -> Location {
+        Location::from(self.0.as_str())
     }
 }
 

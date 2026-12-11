@@ -6,7 +6,7 @@ use file_ports::Location;
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Wrapping};
+use newtype::{Newtype, Ours};
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 
@@ -93,9 +93,9 @@ impl Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             row.made(|pull, project, number| {
-                let named = Project::try_new(project.inner().clone()).ignoring(Ignored::Unclassed);
-                let counted = u32::try_from(*number.inner()).ignoring(Ignored::Unclassed);
-                let id = counted.and_then(NonZeroU32::new).map(DetailNumber::new);
+                let named = Project::try_new(project.to_string()).ignoring(Ignored::Unclassed);
+                let counted = number.to_string().parse::<NonZeroU32>().ignoring(Ignored::Unclassed);
+                let id = counted.map(DetailNumber::new);
                 let detail = named.zip(id).map(|(held, numbered)| Detail::new(held, numbered));
                 BTreeMap::from([(pull, detail.into_iter().collect())])
             })
@@ -181,7 +181,7 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         row.made(|place, at, target| {
-            let cwd = Location::from(place.inner().as_str());
+            let cwd = place.located();
             let plain = Plain::read(target.read(), Reach::Compound).ignoring(Ignored::Unclassed);
             plain.map_or_default(|read| {
                 read.branched()

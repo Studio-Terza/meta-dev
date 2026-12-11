@@ -6,6 +6,12 @@ use crate::blank::Blank;
 #[newtype(checked)]
 pub struct Instant(String);
 
+impl Instant {
+    pub fn said<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
+        built(&self.0)
+    }
+}
+
 impl Checked for Instant {
     type Error = Blank;
 

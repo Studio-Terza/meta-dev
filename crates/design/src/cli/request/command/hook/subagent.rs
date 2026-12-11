@@ -12,7 +12,6 @@ use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, State, Tape};
-use newtype::Wrapping;
 
 use super::super::Ground;
 use super::super::reconciling::Locking;
@@ -84,8 +83,7 @@ impl Hook for Finishing {
 impl<'ground> Settling<'ground> {
     fn began(self) -> Began<'ground> {
         let Origin { checkout, repository } = self.origin.clone();
-        let directory = checkout.inner().clone();
-        match self.report.made(|at| at) {
+        checkout.at(|directory| match self.report.made(|at| at) {
             At::Pull(pushed) => Began::Heading(Heading {
                 head: pushed.made(|pull, _head| PullHead { pull, repository, directory }),
                 settling: self,
@@ -94,7 +92,7 @@ impl<'ground> Settling<'ground> {
                 remote: branched.made(|branch, _head| RemoteHead { branch: branch.clone(), repository, directory }),
                 settling: self,
             }),
-        }
+        })
     }
 
     fn unread(&self, step: UnreadStep) -> Finished {
@@ -103,13 +101,9 @@ impl<'ground> Settling<'ground> {
 
     fn tipped(self, tip: Tip) -> Then<Seeking<'ground>> {
         let at = self.report.made(|at| at);
+        let worktrees = self.origin.checkout.at(|directory| WorktreeList { directory });
         match tip.head.filter(|held| *held == at.head()) {
-            Some(head) => Then::Next(Seeking {
-                worktrees: WorktreeList { directory: self.origin.checkout.inner().clone() },
-                settling: self,
-                branch: tip.branch,
-                head,
-            }),
+            Some(head) => Then::Next(Seeking { worktrees, settling: self, branch: tip.branch, head }),
             None => Then::finished(Sent::ended(at, Unsettled::Unheld(tip.head))),
         }
     }
@@ -237,7 +231,7 @@ impl<'ground> Settling<'ground> {
         match found {
             Err(_unlisted) => Sought::Finished(settling.unread(UnreadStep::Worktrees)),
             Ok(Some(worktree)) => Sought::Probing(Probing {
-                merging: MergeHead { directory: worktree.made(|place, _head| place.inner().clone()) },
+                merging: worktree.made(|place, _head| place.at(|directory| MergeHead { directory })),
                 settling,
                 worktree,
                 head,
@@ -254,7 +248,7 @@ impl<'ground> Settling<'ground> {
                 Then::finished(Sent::ended(settling.report.made(|at| at), Unsettled::Merging(shown)))
             }
             None => Then::Next(Surveying {
-                status: StatusShort { directory: worktree.made(|place, _head| place.inner().clone()) },
+                status: worktree.made(|place, _head| place.at(|directory| StatusShort { directory })),
                 settling,
                 worktree,
                 head,

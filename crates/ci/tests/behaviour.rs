@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::process::ExitCode;
 
 use ci::Cli;
 use console_ports::{Argument, Shown};
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
-use newtype::{Deserialize, Newtype, Wrapping};
+use newtype::{Deserialize, Newtype};
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
 
@@ -65,9 +64,11 @@ fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> 
 }
 
 mod ports {
+    use std::ffi::OsString;
     use std::io;
     use std::process::{Command, Output};
 
+    use console_ports::Argument;
     use newtype::{Deserialize, Newtype};
 
     #[derive(Debug)]
@@ -75,6 +76,12 @@ mod ports {
 
     #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
+
+    impl Word {
+        pub(crate) fn argument(&self) -> Argument {
+            Argument::new(OsString::from(self.0.clone()))
+        }
+    }
 
     impl Binary {
         pub(crate) fn ran(arguments: &[Word]) -> io::Result<Output> {
@@ -85,15 +92,14 @@ mod ports {
 
 impl Case {
     fn drifted(&self, start: Wall) -> Option<Shown> {
-        let arguments: Vec<Argument> =
-            self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
+        let arguments: Vec<Argument> = self.arguments.iter().map(Word::argument).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
         let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
             asked
                 .iter()
                 .filter_map(|ask| match (ask, filing) {
                     (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((Named(path.inner().clone()), Contents(text.read().to_owned())))
+                        Some((path.at(Named), Contents(text.read().to_owned())))
                     }
                     _ => None,
                 })

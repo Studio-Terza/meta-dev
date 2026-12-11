@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use invariants::{Ignoring, ignored};
 use newtype::Arbitrary;
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Wrapping};
+use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 use test_failure::{Drawn, Failed, Passed};
 
 ignored! {
@@ -162,7 +162,7 @@ impl Parity {
 
 impl From<Count> for Parity {
     fn from(number: Count) -> Parity {
-        Some(number).filter(|candidate| candidate.inner().is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
+        Some(number).filter(|candidate| candidate.0.is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
     }
 }
 
@@ -190,11 +190,11 @@ impl Coding {
     }
 
     fn word(label: &Label) -> Option<Word> {
-        Coding::read(Coding::written(&Wrapper::new(label.inner().clone())))
+        Coding::read(Coding::written(&Wrapper::new(label.text.clone())))
     }
 
     fn built(label: &Label) -> Result<Label, Empty> {
-        Word::try_new(label.inner().clone()).map(|word| Label::new(word.inner().clone()))
+        Word::try_new(label.text.clone()).map(|word| Label::new(word.0))
     }
 }
 
@@ -218,13 +218,13 @@ fn newtypes_keep_write_count_and_generate_what_they_hold() -> Result<ExitCode, F
         let read = built.as_ref().and_then(|made| Coding::read::<Word>(Coding::written(made)));
         Passed::all([
             Passed::equal(
-                &(*Rounds::new(number).inner(), Label::new(text.clone()).inner().clone(), *Wrapper::new(byte).inner()),
+                &(Rounds::new(number).0, Label::new(text.clone()).text, Wrapper::new(byte).0),
                 &(number, text.clone(), byte),
             ),
             Passed::equal(&Coding::read::<Rounds>(Coding::written(&rounds)), &Some(rounds)),
             Passed::equal(&Coding::read::<Wrapper<u16>>(Coding::written(&wrapper)), &Some(wrapper)),
             Passed::equal(&Coding::read::<Word>(Coding::written(&word)), &Some(word.clone())),
-            Passed::equal(&Word::checked(word.inner()).is_ok(), &true),
+            Passed::equal(&Word::checked(&word.0).is_ok(), &true),
             Passed::equal(&[Coding::word(&Label::new(text)), read], &[built.clone(), built]),
             Passed::equal(&Coding::written(&Rounds::new(number)), &Some(Encoded::new(number.to_string()))),
         ])
@@ -234,10 +234,10 @@ fn newtypes_keep_write_count_and_generate_what_they_hold() -> Result<ExitCode, F
     let shaped = Passed::always(&generated, |(small, digest, even, many)| {
         Passed::equal(
             &(
-                Small::checked(small.inner()).is_ok(),
-                Digest::checked(digest.inner()).is_ok(),
-                even.inner().is_multiple_of(2),
-                Many::new(many.inner().clone()),
+                Small::checked(&small.0).is_ok(),
+                Digest::checked(&digest.0).is_ok(),
+                even.0.is_multiple_of(2),
+                Many::new(many.0.clone()),
             ),
             &(true, true, true, many),
         )
@@ -282,7 +282,7 @@ fn derived_checked_generators_stay_under_the_rejection_bound() -> Result<ExitCod
 
 #[test]
 fn derived_constructors_build_constants() {
-    assert_eq!((*Pairs::THREE.inner(), *Pairs::NONE.inner()), (3, 0));
+    assert_eq!((Pairs::THREE.0, Pairs::NONE.0), (3, 0));
 }
 
 #[test]

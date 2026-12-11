@@ -16,7 +16,7 @@ use machine::{
     Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
     State, Tail, Tailed, Tape, Write, Written,
 };
-use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Enumerated, Newtype, Ours, Serialize};
 use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, TaskId};
 
@@ -331,9 +331,10 @@ impl Settings {
     const HARNESS: &'static str = "claude-";
 
     pub fn installed<A: Answerer>(ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
+        let user = ground.workspace().at(|directory| UserId { directory });
         match ground.harness() {
             Some(configured) => Settings::begun(ground, ground.rendered(&configured)).driven(tape),
-            None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
+            None => Identifying { user, ground }.driven(tape),
         }
     }
 
@@ -369,7 +370,7 @@ impl Settings {
             kind: Handling::Command,
             command: Command(format!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
-                harness.inner().display()
+                harness.shown().read()
             )),
             timeout: Settings::seconds(event, matcher),
         }
@@ -461,26 +462,27 @@ impl<'ground> Identified<'ground> {
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
-        let workspace = ground.workspace().inner().clone();
-        let rendered = before.and_then(|queue| {
-            let fields = configured?;
-            let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
-            let path = ground.searched().ok_or(Failure::Pathless)?;
-            let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
-            Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
-        });
-        match rendered {
-            Ok((queue, written, listed)) => {
-                let folder = file.parent().map(|directory| Make(directory.file()));
-                let settings = Write(file.file(), Text::new(format!("{written}\n")));
-                let place = ground.homed(Homed::Agent);
-                let agents = place.parent().map(|directory| Make(directory.file()));
-                let agent = Write(place.file(), listed);
-                let launch = Launch { agent: place.inner().clone(), directory: workspace };
-                Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
+        ground.workspace().at(|workspace| {
+            let rendered = before.and_then(|queue| {
+                let fields = configured?;
+                let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
+                let path = ground.searched().ok_or(Failure::Pathless)?;
+                let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
+                Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
+            });
+            match rendered {
+                Ok((queue, written, listed)) => {
+                    let folder = file.parent().map(|directory| Make(directory.file()));
+                    let settings = Write(file.file(), Text::new(format!("{written}\n")));
+                    let place = ground.homed(Homed::Agent);
+                    let agents = place.parent().map(|directory| Make(directory.file()));
+                    let agent = Write(place.file(), listed);
+                    let launch = place.at(|at| Launch { agent: at, directory: workspace });
+                    Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
+                }
+                Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
             }
-            Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
-        }
+        })
     }
 
     fn identifying(
@@ -661,12 +663,8 @@ impl<'ground> Measuring<'ground> {
         let origin = stop.local.origin(|given| stop.ground.resolved(given));
         match (opened, origin) {
             (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
-                Measured::Draining(Draining {
-                    listed: PullList { repository, directory: checkout.inner().clone() },
-                    stop,
-                    held,
-                    queue,
-                })
+                let listed = checkout.at(|directory| PullList { repository, directory });
+                Measured::Draining(Draining { listed, stop, held, queue })
             }
             (Ok(queue), None) => Measured::Settling(stop.settling(held, queue, Vec::new())),
             (Err(unread), _) => {
@@ -728,11 +726,8 @@ impl Named for Naming<'_> {
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
-        let prefix = message.inner();
-        let said = self
-            .owners
-            .iter()
-            .find(|said| said.made(|uuid, _at, _body| uuid.to_string().get(..prefix.len()) == Some(prefix.as_str())))?;
+        let found = |said: &&Said| said.made(|uuid, _at, _body| message.prefixes(uuid).is_some());
+        let said = self.owners.iter().find(found)?;
         said.made(|_uuid, _at, body| Lines::from(body.read()).into_iter().next().map(Line::new))
     }
 }

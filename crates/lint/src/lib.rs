@@ -10,7 +10,6 @@ use console_ports::Argument;
 use file_ports::{Filed, Files, Location};
 use invariants::Ignoring;
 use json_ports::Json;
-use newtype::Wrapping;
 use syntax::{Families, Gold, Half, Judged, Scored, Shown};
 
 use cache::{Cache, Compared, Drift, Recording};
@@ -109,7 +108,7 @@ impl Lint {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let loaded = files.read_text(gold.inner()).map_err(|failure| failure.to_string());
+        let loaded = gold.at(|at| files.read_text(at)).map_err(|failure| failure.to_string());
         let read = loaded.and_then(|text| Gold::read(text.read()).map_err(|failure| failure.to_string()));
         match read {
             Ok(mined) => {
@@ -117,7 +116,7 @@ impl Lint {
                 let flagged: BTreeMap<&str, Families> = commits
                     .into_iter()
                     .map(|commit| {
-                        let working = checkouts.inner().join(commit);
+                        let working = checkouts.at(|at| at.join(commit));
                         let roots = [Location::from(Lint::CURRENT)];
                         let holding = Holding::read(files, &working, &roots);
                         let judged = Judged::read(&holding, &working, &roots, Shown::Families);
@@ -148,9 +147,9 @@ impl Lint {
 
     #[must_use]
     pub fn gathered(&self, files: &impl Files, working: &Root) -> Holding {
-        let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
+        let roots: Vec<Location> = self.roots.iter().map(|root| root.at(Location::clone)).collect();
         let cached: Vec<Location> = self.roots.iter().flat_map(|root| Cache::new(working, root).named(files)).collect();
-        Holding::read(files, working.inner(), &roots).added(files, &cached)
+        working.at(|at| Holding::read(files, at, &roots)).added(files, &cached)
     }
 
     pub fn verdict(&self, holding: &Holding, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
@@ -160,8 +159,8 @@ impl Lint {
     }
 
     fn compared<'run>(&self, holding: &Holding, working: &'run Root) -> Judging<'run> {
-        let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
-        let judged = Judged::read(holding, working.inner(), &roots, self.shown);
+        let roots: Vec<Location> = self.roots.iter().map(|root| root.at(Location::clone)).collect();
+        let judged = working.at(|at| Judged::read(holding, at, &roots, self.shown));
         let caches = self.roots.iter().map(|root| Cache::new(working, root));
         let compared = caches.map(|cache| cache.compared(holding, &judged, self.recording)).collect();
         Judging { judged, compared }

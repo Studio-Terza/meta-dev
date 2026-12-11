@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::prelude::*;
 
@@ -11,6 +11,12 @@ use crate::spent::{Spent, Stage};
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
+
+impl Id {
+    pub(crate) fn at(self) -> usize {
+        self.0
+    }
+}
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Row {
@@ -410,7 +416,7 @@ impl Scope {
         let modules = module.map_or_default(|owned| owned.spelled(Grain::Rooted));
         let crate_item = Item::of(Kind::Crate, filed.krate(), &[]);
         let rooted = module.map_or(crate_item, |owned| owned.crated(Grain::Rooted));
-        Scope { rooted, modules, file: filed.file.inner().clone() }
+        Scope { rooted, modules, file: filed.file.read().to_owned() }
     }
 
     fn of(&self, claim: &Claim) -> Scope {
@@ -497,7 +503,7 @@ impl Resolved {
     }
 
     pub(crate) fn item(&self, id: Id) -> &Item {
-        let known = self.names.get(*id.inner());
+        let known = self.names.get(id.at());
         known.unwrap_or_else(|| unreachable!("every id names an item the graph read"))
     }
 
@@ -506,7 +512,7 @@ impl Resolved {
     }
 
     pub(crate) fn filing(&self, file: Id) -> &Filing {
-        let known = self.filings.get(*file.inner());
+        let known = self.filings.get(file.at());
         known.unwrap_or_else(|| unreachable!("every row names a file the graph read"))
     }
 }

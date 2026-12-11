@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use gh_ports::{CheckName, Viewed};
-use newtype::{Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
 
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::place::Given;
@@ -256,7 +256,7 @@ impl Bar {
             }
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
-                let within = |path: &str| under.iter().any(|given| Location::from(path).under(given.inner()).is_some());
+                let within = |path: &str| under.iter().any(|given| given.holds(&Location::from(path)).is_some());
                 let measured = Delta(viewed.net(within));
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }

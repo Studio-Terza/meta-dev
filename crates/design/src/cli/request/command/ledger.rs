@@ -3,8 +3,8 @@ mod turns;
 mod value;
 
 use design_messages::{
-    Branching, Branchings, CallSpent, Day, DayCalls, DayTools, DetailId, Headed, ProjectName, PullDetail, PullDetails,
-    PullId, PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
+    Branching, Branchings, CallSpent, Day, DayCalls, DayTools, Headed, ProjectName, PullDetail, PullDetails, PullId,
+    PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
 };
 use dispatch_ports::Unanswered;
 use file_ports::Text;
@@ -13,7 +13,6 @@ use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
 use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, State};
-use newtype::Wrapping;
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
@@ -162,13 +161,11 @@ impl Spending {
         let Spending { day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: origin.clone().map(|Origin { checkout, repository }| PullList {
-                    repository,
-                    directory: checkout.inner().clone(),
-                }),
-                runs: origin.map(|Origin { checkout, repository }| RecentRuns {
-                    repository,
-                    directory: checkout.inner().clone(),
+                listed: origin
+                    .clone()
+                    .map(|Origin { checkout, repository }| checkout.at(|directory| PullList { repository, directory })),
+                runs: origin.map(|Origin { checkout, repository }| {
+                    checkout.at(|directory| RecentRuns { repository, directory })
                 }),
                 day,
                 specs,
@@ -259,14 +256,14 @@ impl Spending {
             .iter()
             .map(|detail| {
                 detail.made(|project, held| {
-                    let number = DetailId::new(i64::from(held.inner().get()));
-                    PullDetail::new(Spending::numbered(listed), ProjectName::new(project.to_string()), number)
+                    let named = ProjectName::new(project.to_string());
+                    PullDetail::new(Spending::numbered(listed), named, held.id())
                 })
             })
             .collect()
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        listed.made(|number, _state, _headed| PullId::new(i64::from(number.inner().get())))
+        listed.made(|number, _state, _headed| number.counted(|held| PullId::new(i64::from(held.get()))))
     }
 }

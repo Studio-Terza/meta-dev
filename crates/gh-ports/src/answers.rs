@@ -159,7 +159,7 @@ pub struct Described {
     body: PullBody,
 }
 
-#[derive(Newtype, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Newtype, Display, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct PullBody(String);
 

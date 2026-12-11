@@ -27,7 +27,7 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{
     Cause as Escalation, Detail, Encoded, Job, Kept, Line, Origin, Queue, Sha, Target, UnreadStep,
 };
-use newtype::{Ours, Wrapping};
+use newtype::Ours;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Verdict {
@@ -102,11 +102,10 @@ pub(super) enum Concluded<'ground> {
 
 impl<'ground> Citing<'ground> {
     pub(super) fn began(desk: Desk<'ground>, origin: Origin, branched: Branched) -> Citing<'ground> {
-        let compare = branched.made(|_branch, head| Compare::Ahead {
-            head,
-            repository: origin.repository.clone(),
-            directory: origin.checkout.inner().clone(),
-        });
+        let repository = origin.repository.clone();
+        let compare = origin
+            .checkout
+            .at(|directory| branched.made(|_branch, head| Compare::Ahead { head, repository, directory }));
         Citing { compare, opening: Opening { desk, origin, branched } }
     }
 }
@@ -179,19 +178,15 @@ impl<'ground> Watched<'ground> {
     }
 
     fn listed(&self) -> ChecksList {
-        ChecksList {
-            pull: self.pushed.made(|pull, _head| pull),
-            repository: self.origin.repository.clone(),
-            directory: self.origin.checkout.inner().clone(),
-        }
+        let pull = self.pushed.made(|pull, _head| pull);
+        let repository = self.origin.repository.clone();
+        self.origin.checkout.at(|directory| ChecksList { pull, repository, directory })
     }
 
     fn head(&self) -> PullHead {
-        PullHead {
-            pull: self.pushed.made(|pull, _head| pull),
-            repository: self.origin.repository.clone(),
-            directory: self.origin.checkout.inner().clone(),
-        }
+        let pull = self.pushed.made(|pull, _head| pull);
+        let repository = self.origin.repository.clone();
+        self.origin.checkout.at(|directory| PullHead { pull, repository, directory })
     }
 
     fn polling(self) -> Polling<'ground> {
@@ -201,11 +196,8 @@ impl<'ground> Watched<'ground> {
 
     fn logging(self, jobs: Vec<FailedJob>, excerpts: Vec<Excerpt>) -> Concluded<'ground> {
         if let Some(job) = jobs.first().map(|failed| failed.made(|_check, job| job)) {
-            let log = JobLog {
-                job,
-                repository: self.origin.repository.clone(),
-                directory: self.origin.checkout.inner().clone(),
-            };
+            let repository = self.origin.repository.clone();
+            let log = self.origin.checkout.at(|directory| JobLog { job, repository, directory });
             Concluded::Logging(Logging { log, jobs, excerpts, watched: self })
         } else {
             let logged = self.pushed.made(|pull, head| Logged {
@@ -329,13 +321,13 @@ impl<'ground> Opening<'ground> {
         let titled = read.ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec).and_then(|spec| detail.titled(&spec));
         match titled {
             Ok(title) => {
-                let create = PullCreate {
+                let create = opening.origin.checkout.at(|directory| PullCreate {
                     branch: opening.branched.made(|branch, _head| branch.clone()),
                     title: title.to_string(),
-                    body: PullBody::generated(&body.line()).inner().clone(),
+                    body: PullBody::generated(&body.line()),
                     repository: opening.origin.repository.clone(),
-                    directory: opening.origin.checkout.inner().clone(),
-                };
+                    directory,
+                });
                 Then::Next(Creating { create, opening })
             }
             Err(step) => Then::finished(opening.unread(step)),
@@ -346,11 +338,11 @@ impl<'ground> Opening<'ground> {
         let Creating { opening, .. } = state;
         match created.and_then(Ran::printed) {
             Some(_printed) => {
-                let pull = BranchPull {
+                let pull = opening.origin.checkout.at(|directory| BranchPull {
                     branch: opening.branched.made(|branch, _head| branch.clone()),
                     repository: opening.origin.repository.clone(),
-                    directory: opening.origin.checkout.inner().clone(),
-                };
+                    directory,
+                });
                 Then::Next(Numbering { pull, opening })
             }
             None => Then::finished(opening.unread(UnreadStep::Open)),
@@ -392,11 +384,11 @@ impl<'ground> Opening<'ground> {
                 Held::Judging(Boxed::new(watched.reconciled(|judged| Judging { watched: judged, verdict: read })))
             }
             (Ok(held), None) if held == watched.pushed.made(|_pull, head| head) => {
-                let watch = ChecksWatch {
+                let watch = watched.origin.checkout.at(|directory| ChecksWatch {
                     pull: watched.pushed.made(|pull, _head| pull),
                     repository: watched.origin.repository.clone(),
-                    directory: watched.origin.checkout.inner().clone(),
-                };
+                    directory,
+                });
                 Held::Watching(Watching { watch, watched, deadline })
             }
             (Ok(moved), _verdict) => {

@@ -1,5 +1,6 @@
 use std::fmt;
 
+use console_ports::Shown;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
 use newtype::{Deserialize, Newtype, Serialize};
@@ -49,6 +50,11 @@ impl Place {
     }
 
     #[must_use]
+    pub fn named(&self, naming: Naming) -> Option<Given> {
+        self.0.name(naming).map(|part| Given(Location::new(part)))
+    }
+
+    #[must_use]
     pub fn spec_file(&self) -> Option<&Place> {
         self.0.name(Naming::Extension).filter(|extension| *extension == Given::SPEC).map(|_spec| self)
     }
@@ -65,6 +71,10 @@ impl Place {
 }
 
 impl Place {
+    pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
+        built(self.0.clone())
+    }
+
     #[must_use]
     pub fn file(&self) -> machine::File {
         machine::File::new(self.0.clone())
@@ -78,6 +88,20 @@ impl Place {
 
 impl Given {
     const SPEC: &'static str = "toml";
+
+    pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
+        built(self.0.clone())
+    }
+
+    #[must_use]
+    pub fn shown(&self) -> Shown {
+        Shown::said(self.0.display())
+    }
+
+    #[must_use]
+    pub fn holds(&self, path: &Location) -> Option<&Given> {
+        path.under(&self.0).map(|_under| self)
+    }
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {

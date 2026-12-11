@@ -17,6 +17,18 @@ pub(crate) struct Cited {
     item: Named,
 }
 
+impl Named {
+    pub(crate) fn read(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Placed {
+    pub(crate) fn under(&self, root: &Location) -> Location {
+        root.join(self.0.as_os_str())
+    }
+}
+
 impl Cited {
     pub(crate) fn path(&self) -> &Placed {
         &self.path

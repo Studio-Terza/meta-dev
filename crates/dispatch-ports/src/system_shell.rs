@@ -4,7 +4,6 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
-use newtype::Wrapping;
 use pipeline::{Frontier, Walk, Walked};
 use port_core::{Pass, Real, Serve};
 use timer_ports::{Deadline, Due, Timeout, Wall};
@@ -183,6 +182,6 @@ impl Serve<Call> for SystemShell {
 
 impl Serve<Fan> for SystemShell {
     fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(fan.inner().iter().map(SystemShell::launched).collect())
+        SystemShell::awaited(fan.calls().iter().map(SystemShell::launched).collect())
     }
 }

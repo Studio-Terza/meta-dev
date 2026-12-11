@@ -124,6 +124,13 @@ impl Ran {
     }
 }
 
+impl Fan {
+    #[must_use]
+    pub fn calls(&self) -> &[Call] {
+        &self.0
+    }
+}
+
 impl Printed {
     #[must_use]
     pub fn read(&self) -> &str {

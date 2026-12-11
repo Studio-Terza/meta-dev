@@ -15,8 +15,10 @@ pub struct Day(String);
 #[error("a day is written YYYY-MM-DD")]
 pub struct Undated;
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Millis(i64);
+pipeline::measured! {
+    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct Millis(i64);
+}
 
 #[derive(Clone, Debug, Op, Statement)]
 #[statement(
@@ -157,6 +159,14 @@ impl CallSpent {
         built: impl FnOnce(Option<&'held WorkingDirectory>, Option<&'held Uuid>, Option<Trigger>, Option<Millis>) -> Held,
     ) -> Held {
         built(self.place.as_ref(), self.opening.as_ref(), self.trigger, self.elapsed)
+    }
+}
+
+impl Millis {
+    #[must_use]
+    pub fn after(self, before: &[Millis]) -> Millis {
+        let latest = before.iter().copied().max().unwrap_or_default();
+        Millis(self.0.saturating_sub(latest.0).max(0))
     }
 }
 

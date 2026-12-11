@@ -5,7 +5,8 @@ use git_ports::Branch;
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, Run, Viewed, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, PullBody, Run, Viewed,
+    Workflowed,
 };
 use crate::names::{CommitSha, PullNumber, Repository, RunId};
 
@@ -89,7 +90,7 @@ pub struct PullList {
 pub struct PullCreate {
     pub branch: Branch,
     pub title: String,
-    pub body: String,
+    pub body: PullBody,
     pub repository: Repository,
     pub directory: Location,
 }
@@ -231,7 +232,7 @@ pub struct CheckedOutPull {
 )]
 pub struct BodyEdit {
     pub pull: PullNumber,
-    pub body: String,
+    pub body: PullBody,
     pub repository: Repository,
     pub directory: Location,
 }

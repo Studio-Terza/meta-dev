@@ -6,7 +6,6 @@ use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge, Next, State};
-use newtype::Wrapping;
 
 use super::super::cites::Cites;
 use crate::cli::request::ignored::Ignored;
@@ -46,8 +45,8 @@ where
         let Pushes { places, respelled, then } = self;
         match places.split_first() {
             Some((place, rest)) => {
-                let branch = CurrentBranch { directory: place.inner().clone() };
-                let remote = OriginRemote { directory: place.inner().clone() };
+                let branch = place.at(|directory| CurrentBranch { directory });
+                let remote = place.at(|directory| OriginRemote { directory });
                 let pushes = Pushes { places: rest.to_vec(), respelled, then };
                 Pushing::Locating(Locating { branch, remote, pushes, place: place.clone() })
             }
@@ -119,8 +118,8 @@ impl Respelled {
         let owned = remote.ignoring(Ignored::Unrespelled).and_then(|read| Repository::remote(read.url()));
         match (current.ignoring(Ignored::Unrespelled), owned) {
             (Some(branch), Some(repository)) => {
-                let viewed =
-                    CheckedOutPull { branch, repository: repository.clone(), directory: place.inner().clone() };
+                let held = repository.clone();
+                let viewed = place.at(|directory| CheckedOutPull { branch, repository: held, directory });
                 let origin = Origin { checkout: place, repository };
                 Pushing::Describing(Describing { viewed, pushes, origin })
             }
@@ -138,10 +137,9 @@ impl Respelled {
         let Describing { pushes, origin, .. } = state;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
-                let ahead = described.made(|_number, head, _body| Compare::Ahead {
-                    head,
-                    repository: origin.repository.clone(),
-                    directory: origin.checkout.inner().clone(),
+                let repository = origin.repository.clone();
+                let ahead = origin.checkout.at(|directory| {
+                    described.made(|_number, head, _body| Compare::Ahead { head, repository, directory })
                 });
                 Pushing::Respelling(Respelling { ahead, pushes, origin, described })
             }
@@ -160,12 +158,8 @@ impl Respelled {
         let read = compared.ignoring(Ignored::Unrespelled);
         let edit = described.made(|number, _head, body| {
             let respelled = read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(body))?;
-            Some(BodyEdit {
-                pull: number,
-                body: respelled.inner().clone(),
-                repository: origin.repository.clone(),
-                directory: origin.checkout.inner().clone(),
-            })
+            let repository = origin.repository.clone();
+            Some(origin.checkout.at(|directory| BodyEdit { pull: number, body: respelled, repository, directory }))
         });
         match edit {
             Some(spelled) => Pushing::Spelling(Spelling { edit: spelled, pushes }),

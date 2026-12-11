@@ -10,7 +10,6 @@ use json_ports::{JsonFailure, Raw};
 use super::super::super::Ground;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
-use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Raw")]
@@ -78,7 +77,7 @@ impl Input {
     }
 
     fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
+        self.command.as_ref()?.plain(Reach::Plain).ignoring(Ignored::Unplain)
     }
 }
 

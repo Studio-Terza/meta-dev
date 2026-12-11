@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Ours, Wrapping};
+use newtype::Ours;
 use pipeline::Measure;
 
 use crate::claims::{Anchor, Item, Kind, Mark, Relation};
@@ -75,7 +75,7 @@ impl<'held> Afforded<'held> {
     pub(crate) fn of(resolved: &'held Resolved) -> Afforded<'held> {
         let members = Afforded::affording(resolved).map(|row| {
             let path = Arc::clone(&resolved.filing(row.file).path);
-            let held = Member { method: row.object, path, line: *row.line.inner() };
+            let held = Member { method: row.object, path, line: row.line.number() };
             BTreeMap::from([(row.subject, vec![held])])
         });
         let owners: BTreeMap<Id, Vec<Member>> = Measure::total(members);
@@ -87,7 +87,7 @@ impl<'held> Afforded<'held> {
         let parameters = held.iter().filter(|row| methods.contains(&row.subject)).filter_map(|row| {
             let unmarked = resolved.item(row.object).marks().is_empty().then_some(row.object)?;
             let path = Arc::clone(&resolved.filing(row.file).path);
-            let taking = Taking { taken: unmarked, path, line: *row.line.inner() };
+            let taking = Taking { taken: unmarked, path, line: row.line.number() };
             Some(BTreeMap::from([(row.subject, vec![taking])]))
         });
         let taking: BTreeMap<Id, Vec<Taking>> = Measure::total(parameters);

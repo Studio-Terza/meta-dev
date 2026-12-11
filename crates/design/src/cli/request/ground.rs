@@ -7,7 +7,6 @@ use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
-use newtype::Wrapping;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{AgentId, ProjectSlug, SessionId};
@@ -99,7 +98,8 @@ impl Ground {
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalised();
-        let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
+        let slugged = |at: Location| at.to_str().map(ProjectSlug::of);
+        let slug = root.at(slugged).ok_or(Failure::Unreadable)?;
         let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
         Ok(Ground {
             transcripts: Root::of(&home.joined(&Given::new(projects))),
@@ -145,11 +145,7 @@ impl Ground {
     }
 
     pub fn subagents(entry: &machine::File) -> Option<machine::List> {
-        let session = entry.inner();
-        session
-            .name(Naming::Extension)
-            .is_none()
-            .then(|| machine::List(machine::File::new(session.join(Ground::SUBAGENTS))))
+        entry.folder(&Location::from(Ground::SUBAGENTS))
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
@@ -174,14 +170,15 @@ impl Ground {
 
     pub fn own(&self, session: &SessionId) -> Vec<Place> {
         let transcripts = self.transcripts.placed();
-        let base = self.harness.as_ref().zip(transcripts.inner().name(Naming::Whole));
+        let base = self.harness.as_ref().zip(transcripts.named(Naming::Whole).map(|named| named.shown()));
         base.map_or_default(|(root, slug)| {
             let named = session.to_string();
             let harness = root.placed();
             [Ground::SCRATCHPAD, Ground::TASKS]
                 .into_iter()
                 .map(|own| {
-                    let within = [slug, OsStr::new(&named), OsStr::new(own)].iter().collect::<Location>();
+                    let parts = [OsStr::new(slug.read()), OsStr::new(&named), OsStr::new(own)];
+                    let within = parts.iter().collect::<Location>();
                     harness.joined(&Given::new(within))
                 })
                 .collect()
@@ -209,13 +206,13 @@ impl Ground {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let written = self.expanded(merged.pull.as_ref()?)?;
-        written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        let written = self.expanded(merged.pull.as_ref()?)?.shown();
+        written.read().parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {
-        let written = self.expanded(merged.repository.as_ref()?)?;
-        written.inner().to_str()?.parse::<Repository>().ignoring(Ignored::Unowned)
+        let written = self.expanded(merged.repository.as_ref()?)?.shown();
+        written.read().parse::<Repository>().ignoring(Ignored::Unowned)
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {

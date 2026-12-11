@@ -45,6 +45,12 @@ pub struct Named(String);
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
 pub struct Unowned;
 
+impl PullNumber {
+    pub fn counted<Held>(self, built: impl FnOnce(NonZeroU32) -> Held) -> Held {
+        built(self.0)
+    }
+}
+
 impl Repository {
     pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Owner, &'held Named) -> Held) -> Held {
         built(&self.owner, &self.name)

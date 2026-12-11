@@ -21,7 +21,6 @@ use machine::{
     Answerer, Boxed, Driven, Edge, Ended, File, List, Lock, Next, Played, Read, Refusal, State, Tail, Tailed, Tape,
     Unlock, Written,
 };
-use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Queued as Waiting, Raised, Run, Session};
 use timer_ports::Wall;
 
@@ -240,36 +239,38 @@ where
     ) -> Locking<K> {
         let Seat { origin, now, lock: place } = seat;
         let lock = (persistence == Persistence::File).then(|| Lock(place.file()));
-        let directory = origin.checkout.inner().clone();
         let repository = origin.repository.clone();
-        let (main, installed, landed, worktrees) = match &installs {
-            Installs::Withheld => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
-            Installs::Taken(site) => (
-                vec![MainHead { repository: repository.clone(), directory: directory.clone() }],
-                vec![InstalledHead { directory: site.workspace.inner().clone() }],
-                vec![ClosedPulls { repository: repository.clone(), directory: directory.clone() }],
-                vec![WorktreeList { directory: directory.clone() }],
-            ),
-        };
-        let heads = Heads::default();
-        let (unmade, missed) = (None, Vec::new());
-        let unlock = None;
-        let reconciles = Reconciles {
-            origin,
-            now,
-            unlock,
-            queue,
-            persistence,
-            merges,
-            installs,
-            escalations,
-            heads,
-            unmade,
-            missed,
-            then,
-        };
-        let pulls = OpenPulls { repository, directory };
-        Locking { lock, observing: Observing { pulls, main, installed, closed: landed, worktrees, reconciles } }
+        let checkout = origin.checkout.clone();
+        checkout.at(|directory| {
+            let (main, installed, landed, worktrees) = match &installs {
+                Installs::Withheld => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+                Installs::Taken(site) => (
+                    vec![MainHead { repository: repository.clone(), directory: directory.clone() }],
+                    site.workspace.at(|workspace| vec![InstalledHead { directory: workspace }]),
+                    vec![ClosedPulls { repository: repository.clone(), directory: directory.clone() }],
+                    vec![WorktreeList { directory: directory.clone() }],
+                ),
+            };
+            let heads = Heads::default();
+            let (unmade, missed) = (None, Vec::new());
+            let unlock = None;
+            let reconciles = Reconciles {
+                origin,
+                now,
+                unlock,
+                queue,
+                persistence,
+                merges,
+                installs,
+                escalations,
+                heads,
+                unmade,
+                missed,
+                then,
+            };
+            let pulls = OpenPulls { repository, directory };
+            Locking { lock, observing: Observing { pulls, main, installed, closed: landed, worktrees, reconciles } }
+        })
     }
 
     fn watched(observing: Observing<K>) -> Watching<K> {
@@ -315,22 +316,26 @@ where
         match (&self.merges, merging.is_empty()) {
             (Merges::Taken { specs: Some(specs) }, false) => {
                 let Origin { checkout, repository } = &self.origin;
-                let views = merging
-                    .iter()
-                    .map(|pull| PullFiles {
-                        pull: *pull,
-                        repository: repository.clone(),
-                        directory: checkout.inner().clone(),
-                    })
-                    .collect();
-                let checks = merging
-                    .iter()
-                    .map(|pull| ChecksList {
-                        pull: *pull,
-                        repository: repository.clone(),
-                        directory: checkout.inner().clone(),
-                    })
-                    .collect();
+                let viewed = |directory: Location| {
+                    let views = merging
+                        .iter()
+                        .map(|pull| PullFiles {
+                            pull: *pull,
+                            repository: repository.clone(),
+                            directory: directory.clone(),
+                        })
+                        .collect();
+                    let checks = merging
+                        .iter()
+                        .map(|pull| ChecksList {
+                            pull: *pull,
+                            repository: repository.clone(),
+                            directory: directory.clone(),
+                        })
+                        .collect();
+                    (views, checks)
+                };
+                let (views, checks) = checkout.at(viewed);
                 let folder = specs.clone();
                 Judged::Viewing(Boxed::new(Viewing { views, checks, reconciles: self, planned, merging, folder }))
             }
@@ -354,37 +359,40 @@ where
     fn advanced(self, planned: Carrying) -> Judged<K> {
         let carrying = self.persistence == Persistence::File;
         let Origin { checkout, repository } = &self.origin;
-        let at = checkout.inner();
-        let cancels: Vec<RunCancel> = planned
-            .cancels()
-            .filter(|_run| carrying)
-            .map(|run| RunCancel { run: *run, repository: repository.clone(), directory: at.clone() })
-            .collect();
-        let updates: Vec<BranchUpdate> = planned
-            .updates()
-            .filter(|_pull| carrying)
-            .map(|pull| BranchUpdate { pull: *pull, repository: repository.clone(), directory: at.clone() })
-            .collect();
-        let merges: Vec<PullMerge> = planned
-            .merges()
-            .filter(|_merge| carrying)
-            .map(|merge| PullMerge {
-                pull: merge.pull,
-                head: merge.head,
-                repository: repository.clone(),
-                directory: at.clone(),
-            })
-            .collect();
-        let dispatches: Vec<MutantsDispatch> = planned
-            .dispatches()
-            .filter(|_dispatch| carrying)
-            .map(|dispatch| MutantsDispatch {
-                branch: dispatch.branch.clone(),
-                pull: dispatch.pull,
-                repository: repository.clone(),
-                directory: at.clone(),
-            })
-            .collect();
+        let asked = |at: Location| {
+            let cancels: Vec<RunCancel> = planned
+                .cancels()
+                .filter(|_run| carrying)
+                .map(|run| RunCancel { run: *run, repository: repository.clone(), directory: at.clone() })
+                .collect();
+            let updates: Vec<BranchUpdate> = planned
+                .updates()
+                .filter(|_pull| carrying)
+                .map(|pull| BranchUpdate { pull: *pull, repository: repository.clone(), directory: at.clone() })
+                .collect();
+            let merges: Vec<PullMerge> = planned
+                .merges()
+                .filter(|_merge| carrying)
+                .map(|merge| PullMerge {
+                    pull: merge.pull,
+                    head: merge.head,
+                    repository: repository.clone(),
+                    directory: at.clone(),
+                })
+                .collect();
+            let dispatches: Vec<MutantsDispatch> = planned
+                .dispatches()
+                .filter(|_dispatch| carrying)
+                .map(|dispatch| MutantsDispatch {
+                    branch: dispatch.branch.clone(),
+                    pull: dispatch.pull,
+                    repository: repository.clone(),
+                    directory: at.clone(),
+                })
+                .collect();
+            (cancels, updates, merges, dispatches)
+        };
+        let (cancels, updates, merges, dispatches) = checkout.at(asked);
         let raised: Vec<Raised> = planned.escalations().filter(|_raised| carrying).cloned().collect();
         let (removals, branches): (Vec<WorktreeRemove>, Vec<Branch>) = planned
             .removals()
@@ -692,18 +700,20 @@ impl Reconciling {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
                 let Origin { checkout, repository } = seen.origin.clone();
-                let directory = checkout.inner().clone();
-                let behind = open
-                    .iter()
-                    .map(|pull| {
-                        pull.made(|_number, head, _branch, _mergeable| Compare::Behind {
-                            head,
-                            repository: repository.clone(),
-                            directory: directory.clone(),
+                let asked = |directory: Location| {
+                    let behind = open
+                        .iter()
+                        .map(|pull| {
+                            pull.made(|_number, head, _branch, _mergeable| Compare::Behind {
+                                head,
+                                repository: repository.clone(),
+                                directory: directory.clone(),
+                            })
                         })
-                    })
-                    .collect();
-                let runs = RecentRuns { repository, directory };
+                        .collect();
+                    (behind, RecentRuns { repository, directory })
+                };
+                let (behind, runs) = checkout.at(asked);
                 Judged::Comparing(Boxed::new(Comparing { runs, behind, reconciles: seen, open }))
             }
             Err(_unobserved) => Judged::Done(seen.ended(Err(Failure::Unobserved))),
@@ -799,8 +809,10 @@ impl Reconciling {
         let Removing { reconciles, planned, branches, .. } = state;
         let gone =
             branches.into_iter().zip(&removed).filter(|(_branch, ran)| ran.as_ref().and_then(Ran::succeeded).is_some());
-        let directory = reconciles.origin.checkout.inner().clone();
-        let deletions = gone.map(|(branch, _ran)| BranchDelete { branch, directory: directory.clone() }).collect();
+        let deleted = |directory: Location| {
+            gone.map(|(branch, _ran)| BranchDelete { branch, directory: directory.clone() }).collect()
+        };
+        let deletions = reconciles.origin.checkout.at(deleted);
         Deleting { deletions, reconciles, planned, removed }
     }
 

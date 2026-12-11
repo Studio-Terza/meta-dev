@@ -9,7 +9,7 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
 use proptest::option;
@@ -364,7 +364,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     #[must_use]
     pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
+        let [deepest, largest, widest] = [depth, size, branch].map(|bound| bound.0);
         Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
     }
 
@@ -383,7 +383,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
 impl Drawn<Text> {
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
     }
 }
 
@@ -407,7 +407,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: runs.0, ..config },
         })
     }
 }

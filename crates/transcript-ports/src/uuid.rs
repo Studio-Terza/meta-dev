@@ -12,6 +12,12 @@ pub struct Unbare(String);
 #[newtype(checked, strategy = "[A-Za-z0-9_][A-Za-z0-9_-]{0,36}")]
 pub struct Uuid(String);
 
+impl Uuid {
+    pub fn said<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
+        built(&self.0)
+    }
+}
+
 impl Checked for Uuid {
     type Error = Unbare;
 

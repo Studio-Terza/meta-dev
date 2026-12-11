@@ -3,7 +3,7 @@ use std::ops::Not;
 
 use design_messages::{Cited, Said};
 use json_ports::{Encode, Json};
-use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 
 use claude_ports::{Long, Model, Prompt, Reply, Unreplied};
@@ -22,7 +22,7 @@ use invariants::Ignoring;
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
@@ -180,23 +180,26 @@ impl Entry {
 
 impl Tree {
     pub fn building(history: &[Said], scratch: &Place) -> Long {
-        Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
+        let asked = Task::Building.said(&Entry::numbered(history));
+        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
     }
 
     pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
+        let asked = Task::Attaching.said(&attaching);
+        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
     }
 
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
+        let asked = Task::Attaching.said(&attaching);
+        scratch.at(|at| Prompt::new(&asked.read(), Model::Haiku, &at))
     }
 
     pub fn searching(&self, said: &Body, moment: Moment, scratch: &Place) -> Prompt {
         let opening: &'static str = moment.into();
         let asked = format!("{opening}\n{said}\n\n{}", Task::Searching.said(&self.outline()).read());
-        Prompt::new(&asked, Model::Haiku, scratch.inner())
+        scratch.at(|at| Prompt::new(&asked, Model::Haiku, &at))
     }
 
     #[must_use]
@@ -270,7 +273,7 @@ impl Tree {
                 let cited = newest.map_or_else(String::new, |said| {
                     said.made(|uuid, at, _body| format!(" ({}, {})", Cited::short(uuid), Cited::day(at)))
                 });
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
+                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
             })
             .collect();
         Shown::said(lines.concat())
@@ -361,7 +364,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label.inner()));
+        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
         Shelf::new(heading, self.quotes.clone())
     }
 

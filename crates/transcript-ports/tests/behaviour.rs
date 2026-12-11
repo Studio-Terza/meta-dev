@@ -7,7 +7,6 @@ use test_failure::{Drawn, Failed, Passed};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use newtype::Wrapping;
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
 };
@@ -102,7 +101,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     let text = lines.concat();
     Passed::all((0..=text.len()).map(|cut| {
         let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
-        let resumed = first.reached(|cursor| usize::try_from(cursor.inner().position()))?;
+        let resumed = first.reached(|cursor| usize::try_from(cursor.position()))?;
         let second =
             first.reached(|cursor| Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), cursor))?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
