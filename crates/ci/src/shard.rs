@@ -4,7 +4,9 @@ use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape, Write, Written};
+use machine::{
+    Answerer, Driven, Ended, Make, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape, Write, Written,
+};
 use newtype::Wrapping;
 
 use crate::failure::Failure;
@@ -36,9 +38,19 @@ struct Running {
 
 #[derive(Next, Debug)]
 enum Followed {
+    Making(Making),
     Filing(Filing),
     Mutating(Mutating),
     Ended(Ended<Result<Answer, Failure>>),
+}
+
+#[derive(State, Debug)]
+#[state(Next = Followed, by = Shard::making)]
+struct Making {
+    #[asks]
+    make: Make,
+    cone: Cone,
+    running: Running,
 }
 
 #[derive(State, Debug)]
@@ -73,6 +85,7 @@ impl Shard {
     const SWEEPING: [&'static str; 2] = ["--", "--no-fail-fast"];
     const OUTPUT: &'static str = "--output";
     const CURRENT: &'static str = ".";
+    const WITHIN: &'static str = "mutants.out";
     const CAUGHT: &'static str = "mutants.out/caught.txt";
     const BORNE: &'static str = "mutants: the shard ran";
 
@@ -112,13 +125,29 @@ impl Shard {
     fn following(self, cones: &[Cone], carried: Text, done: Vec<Ran>) -> Followed {
         match cones.split_first() {
             Some((first, rest)) => {
-                let caught = self.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
-                let write = Write(caught.asked(), carried.clone());
+                let made = self.under(&done).joined(&File::new(Location::from(Shard::WITHIN)));
+                let make = Make(made.asked());
                 let cone = first.clone();
                 let running = Running { shard: self, cones: rest.to_vec(), carried, done };
-                Followed::Filing(Filing { write, cone, running })
+                Followed::Making(Making { make, cone, running })
             }
             None => Followed::Ended(Ended(Ok(self.borne(&done)))),
+        }
+    }
+
+    fn making(state: Making, made: Result<Written, Refusal>) -> Followed {
+        let Making { cone, running, .. } = state;
+        let Running { shard, cones, carried, done } = running;
+        match made {
+            Ok(Written) => {
+                let caught = shard.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
+                let write = Write(caught.asked(), carried.clone());
+                Followed::Filing(Filing { write, cone, running: Running { shard, cones, carried, done } })
+            }
+            Err(said) => {
+                let path = shard.under(&done);
+                Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
+            }
         }
     }
 

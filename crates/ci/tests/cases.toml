@@ -383,7 +383,9 @@ heard = [
     { Read = "k/src/x.rs:1:1: k\n" },
   ] },
   "Written",
+  "Written",
   { Succeeded = "" },
+  "Written",
   "Written",
   { Succeeded = "" },
 ]
@@ -401,6 +403,7 @@ heard = [
     { Read = "" },
   ] },
   "Written",
+  "Written",
   { Failed = "" },
 ]
 code = 1
@@ -413,6 +416,7 @@ heard = [
     { Read = '[{"cones":[["--shard","0/1","--package","k"]]}]' },
     { Read = "" },
   ] },
+  "Written",
   "Written",
   { Failed = "" },
 ]
