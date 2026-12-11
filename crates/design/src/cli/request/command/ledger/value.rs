@@ -179,7 +179,7 @@ impl Sighting {
             read.branched()
                 .iter()
                 .filter_map(|made| {
-                    let root = Worktrees::directed(&cwd, made.directory())?;
+                    let root = made.made(|directory| Worktrees::directed(&cwd, directory))?;
                     Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: row.at().clone() })
                 })
                 .collect()

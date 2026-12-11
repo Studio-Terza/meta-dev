@@ -261,12 +261,16 @@ impl<'ground> Judging<'ground> {
     fn markers(&self, plain: &Plain) -> Vec<Place> {
         let marker = Given::new(Location::from(Self::REPOSITORY));
         let written = plain.edits().iter().flat_map(|edited| {
-            let targets = match edited.edit() {
-                Edit::InPlace(_) => Vec::new(),
-                Edit::Wrote(written) => vec![written],
-                Edit::Moved { sources, destination } => sources.iter().chain([destination]).collect(),
-            };
-            targets.into_iter().filter_map(|target| self.resolved(target, edited.directory()))
+            edited.made(|edit, directory| {
+                let targets = match edit {
+                    Edit::InPlace(_) => Vec::new(),
+                    Edit::Wrote(written) => vec![written],
+                    Edit::Moved { sources, destination } => sources.iter().chain([destination]).collect(),
+                };
+                let placed: Vec<Place> =
+                    targets.into_iter().filter_map(|target| self.resolved(target, directory)).collect();
+                placed
+            })
         });
         let ancestors = written.flat_map(|path| path.ancestors()).map(|directory| directory.joined(&marker));
         ancestors.collect::<BTreeSet<Place>>().into_iter().collect()
@@ -315,29 +319,32 @@ impl<'ground> Judging<'ground> {
     }
 
     fn refusal(&self, edited: &Edited) -> Option<Denial> {
-        let directory = edited.directory();
-        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
-        match edited.edit() {
-            Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
-            Edit::Wrote(written) => match self.resolved(written, directory) {
-                Some(path) => self.repository(&path).map(|repository| Denial::Wrote(self.placed(&path, &repository))),
-                None => Some(unresolved(written)),
-            },
-            Edit::Moved { sources, destination } => {
-                let blind = sources
-                    .iter()
-                    .chain([destination])
-                    .find(|written| self.resolved(written, directory).is_none())
-                    .map(unresolved);
-                let landing = self.resolved(destination, directory).and_then(|path| self.repository(&path));
-                blind.or_else(|| {
-                    sources.iter().filter_map(|source| self.resolved(source, directory)).find_map(|path| {
-                        let repository = self.repository(&path).filter(|held| landing.as_ref() != Some(held))?;
-                        Some(Denial::Moved(self.placed(&path, &repository)))
+        edited.made(|edit, directory| {
+            let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
+            match edit {
+                Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
+                Edit::Wrote(written) => match self.resolved(written, directory) {
+                    Some(path) => {
+                        self.repository(&path).map(|repository| Denial::Wrote(self.placed(&path, &repository)))
+                    }
+                    None => Some(unresolved(written)),
+                },
+                Edit::Moved { sources, destination } => {
+                    let blind = sources
+                        .iter()
+                        .chain([destination])
+                        .find(|written| self.resolved(written, directory).is_none())
+                        .map(unresolved);
+                    let landing = self.resolved(destination, directory).and_then(|path| self.repository(&path));
+                    blind.or_else(|| {
+                        sources.iter().filter_map(|source| self.resolved(source, directory)).find_map(|path| {
+                            let repository = self.repository(&path).filter(|held| landing.as_ref() != Some(held))?;
+                            Some(Denial::Moved(self.placed(&path, &repository)))
+                        })
                     })
-                })
+                }
             }
-        }
+        })
     }
 
     fn resolved(&self, written: &Target, directory: &Directory) -> Option<Place> {

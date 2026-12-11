@@ -247,19 +247,8 @@ impl<'text> Grammar<'text> for AgentReport<'text> {
 }
 
 impl<'text> AgentReport<'text> {
-    #[must_use]
-    pub fn ended(&self) -> Ended<'text> {
-        self.ended
-    }
-
-    #[must_use]
-    pub fn target(&self) -> Target<'text> {
-        self.target
-    }
-
-    #[must_use]
-    pub fn head(&self) -> &'text str {
-        self.head
+    pub fn made<Held>(&self, built: impl FnOnce(Ended<'text>, Target<'text>, &'text str) -> Held) -> Held {
+        built(self.ended, self.target, self.head)
     }
 }
 
@@ -279,9 +268,8 @@ impl Grammar<'_> for JobLink {
 }
 
 impl JobLink {
-    #[must_use]
-    pub fn job(self) -> NonZeroU64 {
-        self.0
+    pub fn made<Held>(self, built: impl FnOnce(NonZeroU64) -> Held) -> Held {
+        built(self.0)
     }
 }
 

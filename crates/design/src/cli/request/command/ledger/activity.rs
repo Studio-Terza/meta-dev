@@ -425,11 +425,11 @@ impl Activity {
         match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?.ended().clone();
-                match ended {
+                let read = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
+                read.ending(|ended| match ended {
                     Directory::Started => None,
-                    Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
-                }
+                    Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, ended),
+                })
             }
             Tool::Waited | Tool::Directed => None,
         }
@@ -448,8 +448,7 @@ impl Activity {
 
     fn ran(ran: &Ran) -> Option<Activity> {
         let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
-        let said =
-            ran.spoken().first().map_or_else(|| ran.program().to_owned(), |verb| format!("{} {verb}", ran.program()));
+        let said = ran.shown();
         let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
         match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
             Some(Program::Builds) => Some(Activity::Verify),
@@ -458,18 +457,18 @@ impl Activity {
             Some(Program::Directs) => Some(Activity::Coordinate),
             Some(Program::Reads) => Some(Activity::Read),
             Some(Program::Writes) => Some(Activity::Write),
-            Some(Program::Git) => Some(match Activity::spoken::<GitVerb>(ran) {
+            Some(Program::Git) => Some(match ran.verbed::<GitVerb>() {
                 Some(GitVerb::Looks) => Activity::Read,
                 Some(GitVerb::Changes) => Activity::Coordinate,
                 None => unknown(),
             }),
-            Some(Program::Gh) => Some(match Activity::spoken::<GhVerb>(ran) {
+            Some(Program::Gh) => Some(match ran.verbed::<GhVerb>() {
                 Some(GhVerb::Watches) => Activity::Wait,
                 Some(GhVerb::Looks) => Activity::Read,
                 Some(GhVerb::Changes) => Activity::Coordinate,
                 None => unknown(),
             }),
-            Some(Program::Design) => Some(match Activity::spoken::<DesignVerb>(ran) {
+            Some(Program::Design) => Some(match ran.verbed::<DesignVerb>() {
                 Some(DesignVerb::Lint) => Activity::Verify,
                 Some(DesignVerb::Wait) => Activity::Wait,
                 Some(DesignVerb::Ledger) => Activity::Read,
@@ -478,11 +477,5 @@ impl Activity {
             }),
             None => Some(program()),
         }
-    }
-
-    fn spoken<Verb: FromStr>(ran: &Ran) -> Option<Verb> {
-        let spoken = ran.spoken();
-        let both = Verb::from_str(&spoken.join(" ")).ignoring(Ignored::Unclassed);
-        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Ignored::Unclassed)))
     }
 }

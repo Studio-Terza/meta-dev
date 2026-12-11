@@ -77,7 +77,8 @@ impl Input {
 
     pub fn pushed(&self, ground: &Ground, cwd: &Place) -> Vec<Place> {
         let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
-        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalised()).collect()
+        let directed = pushes.iter().filter_map(|pushed| pushed.made(|directory| ground.directed(cwd, directory)));
+        directed.map(|at| at.normalised()).collect()
     }
 
     fn plain(&self) -> Option<Plain> {

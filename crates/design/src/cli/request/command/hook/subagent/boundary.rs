@@ -98,15 +98,17 @@ impl From<Option<Body>> for Said {
 
 impl Report {
     fn typed(read: AgentReport<'_>) -> Option<Report> {
-        let head = read.head().parse::<CommitSha>().ignoring(Ignored::Untyped)?;
-        let at = match read.target() {
-            Target::Pull(pull) => At::Pull(Pushed::new(PullNumber::new(pull), head)),
-            Target::Branch(branch) => At::Branch(Branched { branch: Branch::from(branch), head }),
-        };
-        match read.ended() {
-            Ended::Done => Some(Report::Done(at)),
-            Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
-        }
+        read.made(|ended, target, sha| {
+            let head = sha.parse::<CommitSha>().ignoring(Ignored::Untyped)?;
+            let at = match target {
+                Target::Pull(pull) => At::Pull(Pushed::new(PullNumber::new(pull), head)),
+                Target::Branch(branch) => At::Branch(Branched { branch: Branch::from(branch), head }),
+            };
+            match ended {
+                Ended::Done => Some(Report::Done(at)),
+                Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
+            }
+        })
     }
 
     pub fn at(&self) -> &At {

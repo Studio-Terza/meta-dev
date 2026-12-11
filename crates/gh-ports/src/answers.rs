@@ -511,7 +511,7 @@ impl Check {
 
 impl From<String> for Link {
     fn from(link: String) -> Link {
-        Link(JobLink::read(&link).map(|linked| JobId::new(linked.job())))
+        Link(JobLink::read(&link).map(|linked| linked.made(JobId::new)))
     }
 }
 
