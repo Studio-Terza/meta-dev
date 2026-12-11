@@ -130,7 +130,7 @@ err = "no answer is recorded for the call it made next"
 # column), or, when the matrix does not hold it, when its crate's tests changed. A test file that names
 # no binary the matrix holds reaches every binary of its package. The rest carry forward as killed.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -142,6 +142,7 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
@@ -149,10 +150,10 @@ out = """
 ::notice::mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -164,6 +165,7 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
@@ -171,10 +173,10 @@ out = """
 ::notice::mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs","package":"k"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs","package":"k"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs","package":"k"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs","package":"k"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -186,6 +188,7 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
@@ -193,10 +196,10 @@ out = """
 ::notice::mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
+appended = { "output" = "shards=[0]\n" }
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -208,6 +211,7 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
@@ -217,7 +221,7 @@ out = """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\n" }
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -227,6 +231,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@1"]},{"id":"j","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@2"]},{"id":"j","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
+  "Written",
   "Written",
   "Written",
 ]
@@ -239,7 +244,7 @@ written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
 
 # A base the plan cannot read leaves it blind to what the dependencies did, so every mutant reruns.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -251,6 +256,7 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
@@ -260,7 +266,7 @@ written = { "unselected.txt" = "" }
 # The test harness and this plan are code like any other: a change to a path no crate holds reaches
 # no mutant of its own, and a change inside a crate reaches that crate's mutants through the cone.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -270,6 +276,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
+  "Written",
   "Written",
   "Written",
 ]
@@ -284,7 +291,7 @@ written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
 # every crate whose tests reach it through the dependency graph, which is the only scope it builds and
 # tests. j's tests see k's mutants because j depends on k; k's tests do not see j's.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
@@ -294,22 +301,27 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
+  "Written",
   "Written",
   "Written",
 ]
 code = 0
 out = """
 ::notice::{"tested":[],"reaching":[],"depended":[]}
-::notice::mutants: 2 of 2 selected, 2 in the diff, the rest carried forward as killed; in 2 shards
+::notice::mutants: 2 of 2 selected, 2 in the diff, the rest carried forward as killed; in 1 shards
 """
-written = { "unselected.txt" = "" }
-appended = { "output" = "shards=[{\"name\":\"j 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package j --test-package j\"},{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package j --test-package k\"}]\n" }
+appended = { "output" = "shards=[0]\n" }
+[case.written]
+"unselected.txt" = ""
+"shards.json" = '''
+[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"],["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j","--test-package","k"]]}]
+'''
 
 # A test target that cargo test does not run, because the package holds none or because its own
 # features gate it, is no crate's seer, and a crate no test can see is tested by itself, so its
 # mutants run and survive as a finding rather than going untested.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
@@ -319,6 +331,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
+  "Written",
   "Written",
   "Written",
 ]
@@ -328,46 +341,124 @@ out = """
 ::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "" }
-appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
+appended = { "output" = "shards=[0]\n" }
 
-# The sweep plans every mutant of the workspace in the same shards of one cone each, selecting none
-# and carrying none forward, so main's weekly run and a pull request's run shard alike.
+# The sweep plans every mutant of the workspace into the shards it is told to hold, packing the cones
+# as a pull request's plan does, selecting none and carrying none forward, so main's weekly run and a
+# pull request's run shard alike. Two cones in two shards take one each; in one shard they share it.
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json", "output"]
+arguments = ["mutants-sweep", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
   "Written",
+  "Written",
+  "Written",
 ]
 code = 0
 out = "::notice::mutants: every one of the workspace swept: 2 in 2 shards\n"
-appended = { "output" = "shards=[{\"name\":\"j 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package j --test-package j\"},{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package j --test-package k\"}]\n" }
+appended = { "output" = "shards=[0,1]\n" }
+[case.written]
+"unselected.txt" = ""
+"shards.json" = '''
+[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j","--test-package","k"]]}]
+'''
 
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json"]
+arguments = ["mutants-sweep", "workspace.json", "head.json", "unselected.txt", "shards.json", "output"]
+code = 1
+err = "usage: ci timed "
+
+# A shard runs cargo mutants once for each cone the plan packed into it, each in its own output
+# directory under the shard's, each carrying the plan's unselected mutants as caught, and each
+# tested by its cone alone. The gate bears a cone's failure, a survivor or a timeout among it; the
+# sweep reports it as a finding and goes on to the next cone.
+[[case]]
+arguments = ["mutants-shard", "gate", "shards.json", "0", "unselected.txt", "out"]
+heard = [
+  { All = [
+    { Read = '[{"cones":[["--shard","0/1","--package","k","--test-package","k"],["--shard","0/1","--package","j","--test-package","j"]]}]' },
+    { Read = "k/src/x.rs:1:1: k\n" },
+  ] },
+  "Written",
+  { Succeeded = "" },
+  "Written",
+  { Succeeded = "" },
+]
+code = 0
+out = "::notice::mutants: the shard ran: 2 of 2 cones as asked\n"
+[case.written]
+"out/0/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
+"out/1/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
+
+[[case]]
+arguments = ["mutants-shard", "gate", "shards.json", "1", "unselected.txt", "out"]
+heard = [
+  { All = [
+    { Read = '[{"cones":[["--shard","0/1","--package","k"]]},{"cones":[["--shard","0/1","--package","j"]]}]' },
+    { Read = "" },
+  ] },
+  "Written",
+  { Failed = "" },
+]
+code = 1
+out = "::error::mutants: the shard ran: 0 of 1 cones as asked\n"
+
+[[case]]
+arguments = ["mutants-shard", "sweep", "shards.json", "0", "unselected.txt", "out"]
+heard = [
+  { All = [
+    { Read = '[{"cones":[["--shard","0/1","--package","k"]]}]' },
+    { Read = "" },
+  ] },
+  "Written",
+  { Failed = "" },
+]
+code = 0
+out = "::warning::mutants: the shard ran: 0 of 1 cones as asked\n"
+
+[[case]]
+arguments = ["mutants-shard", "gate", "shards.json", "7", "unselected.txt", "out"]
+heard = [{ All = [{ Read = "[]" }, { Read = "" }] }]
+code = 1
+err = "the plan holds no shard 7"
+
+[[case]]
+arguments = ["mutants-shard", "watch", "shards.json", "0", "unselected.txt", "out"]
 code = 1
 err = "usage: ci timed "
 
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json", "output"]
+arguments = ["mutants-shard", "gate", "shards.json", "none", "unselected.txt", "out"]
+code = 1
+err = "usage: ci timed "
+
+[[case]]
+arguments = ["mutants-shard", "gate", "shards.json", "0", "unselected.txt", "out"]
+heard = [{ All = [{ Read = "{" }, { Read = "" }] }]
+code = 1
+err = "cannot read the planned shards: "
+
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
 heard = [{ All = [{ Read = "[]" }, { Read = "" }] }]
 code = 1
 err = "cannot read the cargo metadata: "
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output", "extra"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output", "extra"]
 code = 1
 err = "usage: ci timed "
 
 [[case]]
-arguments = ["mutants-planned", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-planned", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 code = 1
 err = "usage: ci timed "
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "" },
@@ -377,6 +468,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
+  "Written",
   "Written",
   "Written",
 ]
@@ -389,7 +481,7 @@ written = { "unselected.txt" = "" }
 appended = { "output" = "shards=[]\n" }
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "[]" },
@@ -404,7 +496,7 @@ code = 1
 err = "a numstat row is not added, deleted and path separated by tabs: 1 a.rs\n"
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "{" },
@@ -419,7 +511,7 @@ code = 1
 err = "cannot read the mutants: "
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "[]" },
@@ -434,7 +526,7 @@ code = 1
 err = "cannot read diff.json: No such file or directory"
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "[]" },
@@ -450,7 +542,7 @@ code = 1
 err = "cannot write unselected.txt: Read-only file system"
 
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = "[]" },
@@ -461,6 +553,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
   "Written",
+  "Written",
   { Unwritable = "Read-only file system (os error 30)" },
 ]
 code = 1
@@ -469,7 +562,7 @@ err = "cannot write output: Read-only file system"
 # A crate whose resolved dependency closure moved reruns every mutant of that crate, and more than a
 # shard's worth of mutants splits into as many shards as it takes, 120 to a shard.
 [[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"m.rs:0:1: m","file":"m.rs","package":"m"},{"name":"m.rs:1:1: m","file":"m.rs","package":"m"},{"name":"m.rs:2:1: m","file":"m.rs","package":"m"},{"name":"m.rs:3:1: m","file":"m.rs","package":"m"},{"name":"m.rs:4:1: m","file":"m.rs","package":"m"},{"name":"m.rs:5:1: m","file":"m.rs","package":"m"},{"name":"m.rs:6:1: m","file":"m.rs","package":"m"},{"name":"m.rs:7:1: m","file":"m.rs","package":"m"},{"name":"m.rs:8:1: m","file":"m.rs","package":"m"},{"name":"m.rs:9:1: m","file":"m.rs","package":"m"},{"name":"m.rs:10:1: m","file":"m.rs","package":"m"},{"name":"m.rs:11:1: m","file":"m.rs","package":"m"},{"name":"m.rs:12:1: m","file":"m.rs","package":"m"},{"name":"m.rs:13:1: m","file":"m.rs","package":"m"},{"name":"m.rs:14:1: m","file":"m.rs","package":"m"},{"name":"m.rs:15:1: m","file":"m.rs","package":"m"},{"name":"m.rs:16:1: m","file":"m.rs","package":"m"},{"name":"m.rs:17:1: m","file":"m.rs","package":"m"},{"name":"m.rs:18:1: m","file":"m.rs","package":"m"},{"name":"m.rs:19:1: m","file":"m.rs","package":"m"},{"name":"m.rs:20:1: m","file":"m.rs","package":"m"},{"name":"m.rs:21:1: m","file":"m.rs","package":"m"},{"name":"m.rs:22:1: m","file":"m.rs","package":"m"},{"name":"m.rs:23:1: m","file":"m.rs","package":"m"},{"name":"m.rs:24:1: m","file":"m.rs","package":"m"},{"name":"m.rs:25:1: m","file":"m.rs","package":"m"},{"name":"m.rs:26:1: m","file":"m.rs","package":"m"},{"name":"m.rs:27:1: m","file":"m.rs","package":"m"},{"name":"m.rs:28:1: m","file":"m.rs","package":"m"},{"name":"m.rs:29:1: m","file":"m.rs","package":"m"},{"name":"m.rs:30:1: m","file":"m.rs","package":"m"},{"name":"m.rs:31:1: m","file":"m.rs","package":"m"},{"name":"m.rs:32:1: m","file":"m.rs","package":"m"},{"name":"m.rs:33:1: m","file":"m.rs","package":"m"},{"name":"m.rs:34:1: m","file":"m.rs","package":"m"},{"name":"m.rs:35:1: m","file":"m.rs","package":"m"},{"name":"m.rs:36:1: m","file":"m.rs","package":"m"},{"name":"m.rs:37:1: m","file":"m.rs","package":"m"},{"name":"m.rs:38:1: m","file":"m.rs","package":"m"},{"name":"m.rs:39:1: m","file":"m.rs","package":"m"},{"name":"m.rs:40:1: m","file":"m.rs","package":"m"},{"name":"m.rs:41:1: m","file":"m.rs","package":"m"},{"name":"m.rs:42:1: m","file":"m.rs","package":"m"},{"name":"m.rs:43:1: m","file":"m.rs","package":"m"},{"name":"m.rs:44:1: m","file":"m.rs","package":"m"},{"name":"m.rs:45:1: m","file":"m.rs","package":"m"},{"name":"m.rs:46:1: m","file":"m.rs","package":"m"},{"name":"m.rs:47:1: m","file":"m.rs","package":"m"},{"name":"m.rs:48:1: m","file":"m.rs","package":"m"},{"name":"m.rs:49:1: m","file":"m.rs","package":"m"},{"name":"m.rs:50:1: m","file":"m.rs","package":"m"},{"name":"m.rs:51:1: m","file":"m.rs","package":"m"},{"name":"m.rs:52:1: m","file":"m.rs","package":"m"},{"name":"m.rs:53:1: m","file":"m.rs","package":"m"},{"name":"m.rs:54:1: m","file":"m.rs","package":"m"},{"name":"m.rs:55:1: m","file":"m.rs","package":"m"},{"name":"m.rs:56:1: m","file":"m.rs","package":"m"},{"name":"m.rs:57:1: m","file":"m.rs","package":"m"},{"name":"m.rs:58:1: m","file":"m.rs","package":"m"},{"name":"m.rs:59:1: m","file":"m.rs","package":"m"},{"name":"m.rs:60:1: m","file":"m.rs","package":"m"},{"name":"m.rs:61:1: m","file":"m.rs","package":"m"},{"name":"m.rs:62:1: m","file":"m.rs","package":"m"},{"name":"m.rs:63:1: m","file":"m.rs","package":"m"},{"name":"m.rs:64:1: m","file":"m.rs","package":"m"},{"name":"m.rs:65:1: m","file":"m.rs","package":"m"},{"name":"m.rs:66:1: m","file":"m.rs","package":"m"},{"name":"m.rs:67:1: m","file":"m.rs","package":"m"},{"name":"m.rs:68:1: m","file":"m.rs","package":"m"},{"name":"m.rs:69:1: m","file":"m.rs","package":"m"},{"name":"m.rs:70:1: m","file":"m.rs","package":"m"},{"name":"m.rs:71:1: m","file":"m.rs","package":"m"},{"name":"m.rs:72:1: m","file":"m.rs","package":"m"},{"name":"m.rs:73:1: m","file":"m.rs","package":"m"},{"name":"m.rs:74:1: m","file":"m.rs","package":"m"},{"name":"m.rs:75:1: m","file":"m.rs","package":"m"},{"name":"m.rs:76:1: m","file":"m.rs","package":"m"},{"name":"m.rs:77:1: m","file":"m.rs","package":"m"},{"name":"m.rs:78:1: m","file":"m.rs","package":"m"},{"name":"m.rs:79:1: m","file":"m.rs","package":"m"},{"name":"m.rs:80:1: m","file":"m.rs","package":"m"},{"name":"m.rs:81:1: m","file":"m.rs","package":"m"},{"name":"m.rs:82:1: m","file":"m.rs","package":"m"},{"name":"m.rs:83:1: m","file":"m.rs","package":"m"},{"name":"m.rs:84:1: m","file":"m.rs","package":"m"},{"name":"m.rs:85:1: m","file":"m.rs","package":"m"},{"name":"m.rs:86:1: m","file":"m.rs","package":"m"},{"name":"m.rs:87:1: m","file":"m.rs","package":"m"},{"name":"m.rs:88:1: m","file":"m.rs","package":"m"},{"name":"m.rs:89:1: m","file":"m.rs","package":"m"},{"name":"m.rs:90:1: m","file":"m.rs","package":"m"},{"name":"m.rs:91:1: m","file":"m.rs","package":"m"},{"name":"m.rs:92:1: m","file":"m.rs","package":"m"},{"name":"m.rs:93:1: m","file":"m.rs","package":"m"},{"name":"m.rs:94:1: m","file":"m.rs","package":"m"},{"name":"m.rs:95:1: m","file":"m.rs","package":"m"},{"name":"m.rs:96:1: m","file":"m.rs","package":"m"},{"name":"m.rs:97:1: m","file":"m.rs","package":"m"},{"name":"m.rs:98:1: m","file":"m.rs","package":"m"},{"name":"m.rs:99:1: m","file":"m.rs","package":"m"},{"name":"m.rs:100:1: m","file":"m.rs","package":"m"},{"name":"m.rs:101:1: m","file":"m.rs","package":"m"},{"name":"m.rs:102:1: m","file":"m.rs","package":"m"},{"name":"m.rs:103:1: m","file":"m.rs","package":"m"},{"name":"m.rs:104:1: m","file":"m.rs","package":"m"},{"name":"m.rs:105:1: m","file":"m.rs","package":"m"},{"name":"m.rs:106:1: m","file":"m.rs","package":"m"},{"name":"m.rs:107:1: m","file":"m.rs","package":"m"},{"name":"m.rs:108:1: m","file":"m.rs","package":"m"},{"name":"m.rs:109:1: m","file":"m.rs","package":"m"},{"name":"m.rs:110:1: m","file":"m.rs","package":"m"},{"name":"m.rs:111:1: m","file":"m.rs","package":"m"},{"name":"m.rs:112:1: m","file":"m.rs","package":"m"},{"name":"m.rs:113:1: m","file":"m.rs","package":"m"},{"name":"m.rs:114:1: m","file":"m.rs","package":"m"},{"name":"m.rs:115:1: m","file":"m.rs","package":"m"},{"name":"m.rs:116:1: m","file":"m.rs","package":"m"},{"name":"m.rs:117:1: m","file":"m.rs","package":"m"},{"name":"m.rs:118:1: m","file":"m.rs","package":"m"},{"name":"m.rs:119:1: m","file":"m.rs","package":"m"},{"name":"m.rs:120:1: m","file":"m.rs","package":"m"},{"name":"m.rs:121:1: m","file":"m.rs","package":"m"},{"name":"m.rs:122:1: m","file":"m.rs","package":"m"},{"name":"m.rs:123:1: m","file":"m.rs","package":"m"},{"name":"m.rs:124:1: m","file":"m.rs","package":"m"},{"name":"m.rs:125:1: m","file":"m.rs","package":"m"},{"name":"m.rs:126:1: m","file":"m.rs","package":"m"},{"name":"m.rs:127:1: m","file":"m.rs","package":"m"},{"name":"m.rs:128:1: m","file":"m.rs","package":"m"},{"name":"m.rs:129:1: m","file":"m.rs","package":"m"},{"name":"m.rs:130:1: m","file":"m.rs","package":"m"},{"name":"m.rs:131:1: m","file":"m.rs","package":"m"},{"name":"m.rs:132:1: m","file":"m.rs","package":"m"},{"name":"m.rs:133:1: m","file":"m.rs","package":"m"},{"name":"m.rs:134:1: m","file":"m.rs","package":"m"},{"name":"m.rs:135:1: m","file":"m.rs","package":"m"},{"name":"m.rs:136:1: m","file":"m.rs","package":"m"},{"name":"m.rs:137:1: m","file":"m.rs","package":"m"},{"name":"m.rs:138:1: m","file":"m.rs","package":"m"},{"name":"m.rs:139:1: m","file":"m.rs","package":"m"},{"name":"m.rs:140:1: m","file":"m.rs","package":"m"},{"name":"m.rs:141:1: m","file":"m.rs","package":"m"},{"name":"m.rs:142:1: m","file":"m.rs","package":"m"},{"name":"m.rs:143:1: m","file":"m.rs","package":"m"},{"name":"m.rs:144:1: m","file":"m.rs","package":"m"},{"name":"m.rs:145:1: m","file":"m.rs","package":"m"},{"name":"m.rs:146:1: m","file":"m.rs","package":"m"},{"name":"m.rs:147:1: m","file":"m.rs","package":"m"},{"name":"m.rs:148:1: m","file":"m.rs","package":"m"},{"name":"m.rs:149:1: m","file":"m.rs","package":"m"},{"name":"m.rs:150:1: m","file":"m.rs","package":"m"},{"name":"m.rs:151:1: m","file":"m.rs","package":"m"},{"name":"m.rs:152:1: m","file":"m.rs","package":"m"},{"name":"m.rs:153:1: m","file":"m.rs","package":"m"},{"name":"m.rs:154:1: m","file":"m.rs","package":"m"},{"name":"m.rs:155:1: m","file":"m.rs","package":"m"},{"name":"m.rs:156:1: m","file":"m.rs","package":"m"},{"name":"m.rs:157:1: m","file":"m.rs","package":"m"},{"name":"m.rs:158:1: m","file":"m.rs","package":"m"},{"name":"m.rs:159:1: m","file":"m.rs","package":"m"},{"name":"m.rs:160:1: m","file":"m.rs","package":"m"},{"name":"m.rs:161:1: m","file":"m.rs","package":"m"},{"name":"m.rs:162:1: m","file":"m.rs","package":"m"},{"name":"m.rs:163:1: m","file":"m.rs","package":"m"},{"name":"m.rs:164:1: m","file":"m.rs","package":"m"},{"name":"m.rs:165:1: m","file":"m.rs","package":"m"},{"name":"m.rs:166:1: m","file":"m.rs","package":"m"},{"name":"m.rs:167:1: m","file":"m.rs","package":"m"},{"name":"m.rs:168:1: m","file":"m.rs","package":"m"},{"name":"m.rs:169:1: m","file":"m.rs","package":"m"},{"name":"m.rs:170:1: m","file":"m.rs","package":"m"},{"name":"m.rs:171:1: m","file":"m.rs","package":"m"},{"name":"m.rs:172:1: m","file":"m.rs","package":"m"},{"name":"m.rs:173:1: m","file":"m.rs","package":"m"},{"name":"m.rs:174:1: m","file":"m.rs","package":"m"},{"name":"m.rs:175:1: m","file":"m.rs","package":"m"},{"name":"m.rs:176:1: m","file":"m.rs","package":"m"},{"name":"m.rs:177:1: m","file":"m.rs","package":"m"},{"name":"m.rs:178:1: m","file":"m.rs","package":"m"},{"name":"m.rs:179:1: m","file":"m.rs","package":"m"},{"name":"m.rs:180:1: m","file":"m.rs","package":"m"},{"name":"m.rs:181:1: m","file":"m.rs","package":"m"},{"name":"m.rs:182:1: m","file":"m.rs","package":"m"},{"name":"m.rs:183:1: m","file":"m.rs","package":"m"},{"name":"m.rs:184:1: m","file":"m.rs","package":"m"},{"name":"m.rs:185:1: m","file":"m.rs","package":"m"},{"name":"m.rs:186:1: m","file":"m.rs","package":"m"},{"name":"m.rs:187:1: m","file":"m.rs","package":"m"},{"name":"m.rs:188:1: m","file":"m.rs","package":"m"},{"name":"m.rs:189:1: m","file":"m.rs","package":"m"},{"name":"m.rs:190:1: m","file":"m.rs","package":"m"},{"name":"m.rs:191:1: m","file":"m.rs","package":"m"},{"name":"m.rs:192:1: m","file":"m.rs","package":"m"},{"name":"m.rs:193:1: m","file":"m.rs","package":"m"},{"name":"m.rs:194:1: m","file":"m.rs","package":"m"},{"name":"m.rs:195:1: m","file":"m.rs","package":"m"},{"name":"m.rs:196:1: m","file":"m.rs","package":"m"},{"name":"m.rs:197:1: m","file":"m.rs","package":"m"},{"name":"m.rs:198:1: m","file":"m.rs","package":"m"},{"name":"m.rs:199:1: m","file":"m.rs","package":"m"},{"name":"m.rs:200:1: m","file":"m.rs","package":"m"},{"name":"m.rs:201:1: m","file":"m.rs","package":"m"},{"name":"m.rs:202:1: m","file":"m.rs","package":"m"},{"name":"m.rs:203:1: m","file":"m.rs","package":"m"},{"name":"m.rs:204:1: m","file":"m.rs","package":"m"},{"name":"m.rs:205:1: m","file":"m.rs","package":"m"},{"name":"m.rs:206:1: m","file":"m.rs","package":"m"},{"name":"m.rs:207:1: m","file":"m.rs","package":"m"},{"name":"m.rs:208:1: m","file":"m.rs","package":"m"},{"name":"m.rs:209:1: m","file":"m.rs","package":"m"},{"name":"m.rs:210:1: m","file":"m.rs","package":"m"},{"name":"m.rs:211:1: m","file":"m.rs","package":"m"},{"name":"m.rs:212:1: m","file":"m.rs","package":"m"},{"name":"m.rs:213:1: m","file":"m.rs","package":"m"},{"name":"m.rs:214:1: m","file":"m.rs","package":"m"},{"name":"m.rs:215:1: m","file":"m.rs","package":"m"},{"name":"m.rs:216:1: m","file":"m.rs","package":"m"},{"name":"m.rs:217:1: m","file":"m.rs","package":"m"},{"name":"m.rs:218:1: m","file":"m.rs","package":"m"},{"name":"m.rs:219:1: m","file":"m.rs","package":"m"},{"name":"m.rs:220:1: m","file":"m.rs","package":"m"},{"name":"m.rs:221:1: m","file":"m.rs","package":"m"},{"name":"m.rs:222:1: m","file":"m.rs","package":"m"},{"name":"m.rs:223:1: m","file":"m.rs","package":"m"},{"name":"m.rs:224:1: m","file":"m.rs","package":"m"},{"name":"m.rs:225:1: m","file":"m.rs","package":"m"},{"name":"m.rs:226:1: m","file":"m.rs","package":"m"},{"name":"m.rs:227:1: m","file":"m.rs","package":"m"},{"name":"m.rs:228:1: m","file":"m.rs","package":"m"},{"name":"m.rs:229:1: m","file":"m.rs","package":"m"},{"name":"m.rs:230:1: m","file":"m.rs","package":"m"},{"name":"m.rs:231:1: m","file":"m.rs","package":"m"},{"name":"m.rs:232:1: m","file":"m.rs","package":"m"},{"name":"m.rs:233:1: m","file":"m.rs","package":"m"},{"name":"m.rs:234:1: m","file":"m.rs","package":"m"},{"name":"m.rs:235:1: m","file":"m.rs","package":"m"},{"name":"m.rs:236:1: m","file":"m.rs","package":"m"},{"name":"m.rs:237:1: m","file":"m.rs","package":"m"},{"name":"m.rs:238:1: m","file":"m.rs","package":"m"},{"name":"m.rs:239:1: m","file":"m.rs","package":"m"},{"name":"m.rs:240:1: m","file":"m.rs","package":"m"}]' },
@@ -481,13 +574,18 @@ heard = [
   ] },
   "Written",
   "Written",
+  "Written",
 ]
 code = 0
 out = """
 ::notice::{"tested":[],"reaching":[],"depended":["m"]}
 ::notice::mutants: 241 of 241 selected, 0 in the diff, the rest carried forward as killed; in 3 shards
 """
-appended = { "output" = "shards=[{\"name\":\"m 0/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/3 --package m --test-package m\"},{\"name\":\"m 1/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 1/3 --package m --test-package m\"},{\"name\":\"m 2/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 2/3 --package m --test-package m\"}]\n" }
+appended = { "output" = "shards=[0,1,2]\n" }
+[case.written]
+"shards.json" = '''
+[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/3","--package","m","--test-package","m"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","1/3","--package","m","--test-package","m"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","2/3","--package","m","--test-package","m"]]}]
+'''
 
 # A golden difference belongs to the binary that reports it: a test that failed in the binary before
 # is not golden because a later binary's golden test differed.

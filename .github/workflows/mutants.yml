@@ -8,12 +8,13 @@ name: mutants
 # The run reports itself as the commit status `mutants` on the head it checks: pending when it
 # starts, then its verdict. Branch protection and the hook's check poll both read that status.
 #
-# Each shard holds the mutants of one cone: the crates whose tests can see them, read from the
-# dependency graph, are the only packages it builds and tests, and the plan names them in the shard's
-# arguments (architecture D10). A shard holds at most the plan's mutants per shard, as it always has.
-# A plan that selects no mutant plans no shard, so no shard runs and the head passes on the plan
-# alone: a pull request that reaches no mutant holds no runner. A shard tests two mutants at once, so
-# the runner's cores are not idle while one cargo build links.
+# A mutant runs under the tests of its cone, the crates whose tests can see it, read from the
+# dependency graph; the plan cuts each cone into pieces of at most its mutants a shard and packs the
+# pieces, largest first, into the shards the plan holds, so the shard count is what it always was and
+# a shard runs cargo mutants once for each cone it carries (architecture D10). A plan that selects no
+# mutant plans no shard, so no shard runs and the head passes on the plan alone: a pull request that
+# reaches no mutant holds no runner. A shard tests two mutants at once, so the runner's cores are not
+# idle while one cargo build links.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
@@ -105,14 +106,16 @@ jobs:
           cargo metadata --locked --format-version 1 > "$PLAN/head.json"
           mkdir -p "$PLAN/base" && git archive "$BASE" | tar -x -C "$PLAN/base"
           cargo metadata --locked --format-version 1 --manifest-path "$PLAN/base/Cargo.toml" > "$PLAN/base.json" || true
-          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/base.json" "$PLAN/head.json" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
+          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/base.json" "$PLAN/head.json" "$PLAN/unselected.txt" "$PLAN/shards.json" "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: mutants-plan
-          path: ${{ runner.temp }}/plan/unselected.txt
+          path: |
+            ${{ runner.temp }}/plan/unselected.txt
+            ${{ runner.temp }}/plan/shards.json
 
   mutants-shard:
-    name: mutants-shard (${{ matrix.shard.name }})
+    name: mutants-shard (${{ matrix.shard }})
     needs: mutants-plan
     if: ${{ needs.mutants-plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
@@ -132,17 +135,15 @@ jobs:
         with:
           name: mutants-plan
           path: ${{ runner.temp }}/plan
-      - name: every selected mutant of the shard's cone, the unselected passed to --iterate as caught
-        run: |
-          PLAN=$RUNNER_TEMP/plan OUT=$RUNNER_TEMP/out
-          mkdir -p "$OUT/mutants.out"
-          cp "$PLAN/unselected.txt" "$OUT/mutants.out/caught.txt"
-          cargo mutants --jobs 2 --iterate --output "$OUT" ${{ matrix.shard.args }}
+      - name: the runner, which leaves the shard's dependencies built for the mutants to reuse
+        run: cargo build --locked -q --bin ci
+      - name: every selected mutant of each cone the shard holds, the unselected carried as caught
+        run: target/debug/ci mutants-shard gate "$RUNNER_TEMP/plan/shards.json" "${{ matrix.shard }}" "$RUNNER_TEMP/plan/unselected.txt" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mutants-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/out/mutants.out/outcomes.json
+          name: mutants-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/*/mutants.out/outcomes.json
           if-no-files-found: ignore
 
   mutants:
