@@ -10,14 +10,18 @@ use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::File;
+use crate::named::{Count, File};
+use crate::shard::{Bearing, Shard};
 use crate::suites::Suites;
+use crate::sweep::Sweep;
 use crate::timed::Timed;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
     Timed(Timed),
     Plan(Plan),
+    Sweep(Sweep),
+    Shard(Shard),
     Kills(Kills),
     Cone(Cone),
     Budgets(Budgets),
@@ -28,6 +32,8 @@ pub enum Cli {
 impl Cli {
     const TIMED: &'static str = "timed";
     const PLAN: &'static str = "mutants-plan";
+    const SWEEP: &'static str = "mutants-sweep";
+    const SHARD: &'static str = "mutants-shard";
     const KILLS: &'static str = "kill-matrix";
     const CONE: &'static str = "cone";
     const BUDGETS: &'static str = "crate-budgets";
@@ -43,8 +49,27 @@ impl Cli {
             [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, reach, base, head, unselected, output] if name == Cli::PLAN => {
-                Cli::Plan(Plan::new([workspace, diff, changed, reach, base, head, unselected, output].map(Cli::file)))
+            [name, workspace, diff, changed, reach, base, head, unselected, shards, output] if name == Cli::PLAN => {
+                let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
+                Cli::Plan(Plan::new(files.map(Cli::file)))
+            }
+            [name, workspace, head, count, unselected, shards, output] if name == Cli::SWEEP => {
+                match Cli::count(count) {
+                    Some(holding) => Cli::Sweep(Sweep::new(
+                        [workspace, head].map(Cli::file),
+                        holding,
+                        [unselected, shards, output].map(Cli::file),
+                    )),
+                    None => Cli::Usage,
+                }
+            }
+            [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
+                match (Bearing::read(bearing), Cli::count(held)) {
+                    (Some(borne), Some(holding)) => {
+                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
+                    }
+                    _unread => Cli::Usage,
+                }
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
@@ -65,6 +90,13 @@ impl Cli {
 
     fn file(argument: &Argument) -> File {
         File::new(argument.path())
+    }
+
+    fn count(argument: &Argument) -> Option<Count> {
+        match argument.lossy().parse() {
+            Ok(held) => Some(Count::new(held)),
+            Err(_unread) => None,
+        }
     }
 
     pub fn answer(
@@ -92,6 +124,8 @@ impl Cli {
         match self {
             Cli::Timed(timed) => timed.played(tape),
             Cli::Plan(plan) => plan.played(tape),
+            Cli::Sweep(sweep) => sweep.played(tape),
+            Cli::Shard(shard) => shard.played(tape),
             Cli::Kills(kills) => kills.played(tape),
             Cli::Cone(cone) => cone.played(tape),
             Cli::Budgets(budgets) => budgets.played(tape),
