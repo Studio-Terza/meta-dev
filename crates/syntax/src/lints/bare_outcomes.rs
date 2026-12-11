@@ -4,7 +4,6 @@ use std::iter;
 use std::slice;
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
@@ -246,7 +245,7 @@ impl BareOutcomes<'_> {
             .map(|row| {
                 let (named, returned) = (resolved.item(row.subject), resolved.item(row.object));
                 let said = format_args!("fn {} -> Option<{}>", named.shown(), returned.shown());
-                let found = Found::at(*row.line.inner(), said, BareOutcomes::FIX);
+                let found = row.line.found(said, BareOutcomes::FIX);
                 found.in_file(BareOutcomes::HEADLINE, &resolved.filing(row.file).path)
             });
         found.collect()

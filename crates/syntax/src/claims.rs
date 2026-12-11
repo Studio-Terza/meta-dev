@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
 use newtype::{Newtype, Ours, Wrapping};
 
+use crate::finding::Found;
 use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -127,6 +129,12 @@ pipeline::measured! {
     #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub(crate) struct Claims {
         held: Vec<Claim>,
+    }
+}
+
+impl Line {
+    pub(crate) fn found(self, problem: impl fmt::Display, fix: &'static str) -> Found {
+        Found::at(self.0, problem, fix)
     }
 }
 
