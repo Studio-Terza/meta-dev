@@ -503,6 +503,7 @@ dependencies = [
  "newtype",
  "serde",
  "strum",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]
