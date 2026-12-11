@@ -4,11 +4,21 @@ name: kill-matrix
 # runs its mutants with --no-fail-fast, so every test binary runs under every mutant and each log
 # names every test that failed. The reduce job reads the logs into a typed report. It runs on main
 # only, and its findings are queued work, never a gate (lint-rebuild D4).
+#
+# It is also main's whole-workspace sweep: it runs after every merge, where a slow check is fine, and
+# a survivor or a timeout it finds is fixed forward, never a gate on a pull request (architecture D9).
+# A newer merge supersedes the sweep of the head it replaced.
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:
+
+concurrency:
+  group: kill-matrix
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: never

@@ -11,8 +11,9 @@ name: mutants
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
 # and those in a crate whose resolved dependency closure moved since that head, and carries the rest
-# forward as killed; a change to the harness or this plan, or a base cargo metadata will not read,
-# reruns every one.
+# forward as killed; a base cargo metadata that will not read reruns every one. The harness and this
+# plan are code like any other, reaching the crates that hold them and their dependents, and the
+# whole workspace is swept on main after merge by kill-matrix, fix-forward (architecture D9).
 
 on:
   workflow_dispatch:

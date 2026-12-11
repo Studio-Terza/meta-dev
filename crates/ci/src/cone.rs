@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
@@ -80,6 +79,7 @@ struct Reaching {
 struct Frontier<Walked: Ord> {
     seen: BTreeSet<Walked>,
     next: BTreeSet<Walked>,
+    edges: BTreeMap<Walked, BTreeSet<Walked>>,
 }
 
 #[derive(State, Debug)]
@@ -201,8 +201,7 @@ impl Metadata {
     }
 
     fn risen(&self, changed: BTreeSet<Crate>) -> BTreeSet<Crate> {
-        let upward = self.upward();
-        Frontier::reached(changed, |name| upward.get(name).cloned().unwrap_or_default())
+        Frontier::reached(changed, self.upward())
     }
 
     fn upward(&self) -> BTreeMap<Crate, BTreeSet<Crate>> {
@@ -220,13 +219,11 @@ impl Metadata {
     }
 
     fn closures(&self) -> BTreeMap<Crate, BTreeSet<Id>> {
-        let edges: BTreeMap<&Id, &BTreeSet<Id>> =
-            self.resolve.nodes.iter().map(|node| (&node.id, &node.dependencies)).collect();
+        let edges: BTreeMap<Id, BTreeSet<Id>> =
+            self.resolve.nodes.iter().map(|node| (node.id.clone(), node.dependencies.clone())).collect();
         self.membered()
             .map(|member| {
-                let resolved = Frontier::reached(BTreeSet::from([member.id.clone()]), |id| {
-                    edges.get(id).into_iter().flat_map(|dependencies| dependencies.iter().cloned()).collect()
-                });
+                let resolved = Frontier::reached(BTreeSet::from([member.id.clone()]), edges.clone());
                 let outside = resolved.into_iter().filter(|id| !self.workspace_members.contains(id)).collect();
                 (member.name.clone(), outside)
             })
@@ -249,15 +246,16 @@ impl Metadata {
 }
 
 impl<Walked: Clone + Ord> Frontier<Walked> {
-    fn reached(start: BTreeSet<Walked>, step: impl Fn(&Walked) -> BTreeSet<Walked>) -> BTreeSet<Walked> {
-        let first = Frontier { seen: start.clone(), next: start };
-        let levels = iter::successors(Some(first), |frontier| {
-            let next: BTreeSet<Walked> =
-                frontier.next.iter().flat_map(&step).filter(|item| !frontier.seen.contains(item)).collect();
-            let seen = frontier.seen.union(&next).cloned().collect();
-            Some(Frontier { seen, next }).filter(|grown| !grown.next.is_empty())
-        });
-        levels.last().map_or_default(|frontier| frontier.seen)
+    fn reached(start: BTreeSet<Walked>, edges: BTreeMap<Walked, BTreeSet<Walked>>) -> BTreeSet<Walked> {
+        let levels = 0..edges.len();
+        let first = Frontier { seen: start.clone(), next: start, edges };
+        levels.fold(first, |frontier, _level| frontier.grown()).seen
+    }
+
+    fn grown(mut self) -> Frontier<Walked> {
+        let next: BTreeSet<Walked> = self.next.iter().filter_map(|item| self.edges.remove(item)).flatten().collect();
+        self.seen.extend(next.iter().cloned());
+        Frontier { seen: self.seen, next, edges: self.edges }
     }
 }
 
