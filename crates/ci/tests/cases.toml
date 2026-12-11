@@ -133,8 +133,8 @@ err = "no answer is recorded for the call it made next"
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
-    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]' },
+    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
+    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"}]' },
     { Read = "" },
     { Read = "" },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
@@ -149,14 +149,14 @@ out = """
 ::notice::mutants: 5 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[0]\n" }
+appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
-    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs"},{"name":"b.rs:1:1: y","file":"b.rs"},{"name":"b.rs:2:1: z","file":"b.rs"},{"name":"c.rs:1:1: v","file":"c.rs"},{"name":"d.rs:1:1: n","file":"d.rs"}]' },
+    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"},{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
+    { Read = '[{"name":"a.rs:1:1: x","file":"a.rs","package":"k"},{"name":"b.rs:1:1: y","file":"b.rs","package":"k"},{"name":"b.rs:2:1: z","file":"b.rs","package":"k"},{"name":"c.rs:1:1: v","file":"c.rs","package":"k"},{"name":"d.rs:1:1: n","file":"d.rs","package":"k"}]' },
     { Read = "2\t0\tk/tests/t.rs\n0\t0\tj/src/y.rs\n" },
     { Read = "" },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
@@ -171,13 +171,13 @@ out = """
 ::notice::mutants: 6 of 7 selected, 5 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[0]\n" }
+appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"k/src/x.rs:2:1: q","file":"k/src/x.rs","package":"k"},{"name":"k/src/v.rs:1:1: q","file":"k/src/v.rs","package":"k"},{"name":"k/src/z.rs:1:1: z","file":"k/src/z.rs","package":"k"},{"name":"k/src/u.rs:1:1: u","file":"k/src/u.rs","package":"k"},{"name":"k/src/w.rs:1:1: w","file":"k/src/w.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "[]" },
     { Read = "2\t0\tk/tests/t.rs\n" },
     { Read = '{"caught":2,"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:9:9: k","k/src/v.rs:1:1: q"]},{"test":{"package":"k","binary":"u","name":"c"},"killed":["k/src/u.rs:1:1: u"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j","k/src/z.rs:1:1: z","k/src/x.rs:7:3: q"]}]}' },
@@ -193,13 +193,13 @@ out = """
 ::notice::mutants: 3 of 7 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:2:1: q\nk/src/z.rs:1:1: z\nk/src/u.rs:1:1: u\nj/src/y.rs:1:1: j\n" }
-appended = { "output" = "shards=[0]\n" }
+appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "[]" },
     { Read = "1\t0\tj/tests/goldens/g.txt\n" },
     { Read = '{"kills":[{"test":{"package":"k","binary":"t","name":"a"},"killed":["k/src/x.rs:1:1: k"]},{"test":{"package":"j","binary":"other","name":"b"},"killed":["j/src/y.rs:1:1: j"]}]}' },
@@ -220,12 +220,12 @@ written = { "unselected.txt" = "k/src/x.rs:1:1: k\n" }
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "[]" },
     { Read = "1\t1\tCargo.lock\n" },
     { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@1"]},{"id":"j","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@2"]},{"id":"j","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@1"]},{"id":"j","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@2"]},{"id":"j","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
   "Written",
   "Written",
@@ -242,12 +242,12 @@ written = { "unselected.txt" = "j/src/y.rs:1:1: j\n" }
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "[]" },
     { Read = "1\t1\tCargo.lock\n" },
     { Read = "" },
     { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
   "Written",
   "Written",
@@ -263,12 +263,12 @@ written = { "unselected.txt" = "" }
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "[]" },
-    { Read = "1\t1\t.cargo/mutants.toml\n" },
+    { Read = "1\t1\trustfmt.toml\n" },
     { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
   "Written",
   "Written",
@@ -276,9 +276,85 @@ heard = [
 code = 0
 out = """
 ::notice::{"tested":[],"reaching":[],"depended":[]}
-::notice::mutants: 0 of 2 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: 0 of 2 selected, 0 in the diff, the rest carried forward as killed; in 0 shards
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
+
+# A shard holds the mutants of one cone and names the crates that can see them: the crate itself and
+# every crate whose tests reach it through the dependency graph, which is the only scope it builds and
+# tests. j's tests see k's mutants because j depends on k; k's tests do not see j's.
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+heard = [
+  { All = [
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
+    { Read = "" },
+    { Read = "" },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+  ] },
+  "Written",
+  "Written",
+]
+code = 0
+out = """
+::notice::{"tested":[],"reaching":[],"depended":[]}
+::notice::mutants: 2 of 2 selected, 2 in the diff, the rest carried forward as killed; in 2 shards
+"""
+written = { "unselected.txt" = "" }
+appended = { "output" = "shards=[{\"name\":\"j 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package j --test-package j\"},{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package j --test-package k\"}]\n" }
+
+# A test target that cargo test does not run, because the package holds none or because its own
+# features gate it, is no crate's seer, and a crate no test can see is tested by itself, so its
+# mutants run and survive as a finding rather than going untested.
+[[case]]
+arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
+heard = [
+  { All = [
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
+    { Read = "" },
+    { Read = "" },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+  ] },
+  "Written",
+  "Written",
+]
+code = 0
+out = """
+::notice::{"tested":[],"reaching":[],"depended":[]}
+::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
+"""
+written = { "unselected.txt" = "" }
+appended = { "output" = "shards=[{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package k\"}]\n" }
+
+# The sweep plans every mutant of the workspace in the same shards of one cone each, selecting none
+# and carrying none forward, so main's weekly run and a pull request's run shard alike.
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "head.json", "output"]
+heard = [
+  { All = [
+    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+  ] },
+  "Written",
+]
+code = 0
+out = "::notice::mutants: every one of the workspace swept: 2 in 2 shards\n"
+appended = { "output" = "shards=[{\"name\":\"j 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package j --test-package j\"},{\"name\":\"k 0/1\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/1 --package k --test-package j --test-package k\"}]\n" }
+
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "head.json"]
+code = 1
+err = "usage: ci timed "
+
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "head.json", "output"]
+heard = [{ All = [{ Read = "[]" }, { Read = "" }] }]
+code = 1
+err = "cannot read the cargo metadata: "
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output", "extra"]
@@ -307,10 +383,10 @@ heard = [
 code = 0
 out = """
 ::notice::{"tested":[],"reaching":[],"depended":[]}
-::notice::mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 1 shards
+::notice::mutants: 0 of 0 selected, 0 in the diff, the rest carried forward as killed; in 0 shards
 """
 written = { "unselected.txt" = "" }
-appended = { "output" = "shards=[0]\n" }
+appended = { "output" = "shards=[]\n" }
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
@@ -396,12 +472,12 @@ err = "cannot write output: Read-only file system"
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "output"]
 heard = [
   { All = [
-    { Read = '[{"name":"m.rs:0:1: m","file":"m.rs"},{"name":"m.rs:1:1: m","file":"m.rs"},{"name":"m.rs:2:1: m","file":"m.rs"},{"name":"m.rs:3:1: m","file":"m.rs"},{"name":"m.rs:4:1: m","file":"m.rs"},{"name":"m.rs:5:1: m","file":"m.rs"},{"name":"m.rs:6:1: m","file":"m.rs"},{"name":"m.rs:7:1: m","file":"m.rs"},{"name":"m.rs:8:1: m","file":"m.rs"},{"name":"m.rs:9:1: m","file":"m.rs"},{"name":"m.rs:10:1: m","file":"m.rs"},{"name":"m.rs:11:1: m","file":"m.rs"},{"name":"m.rs:12:1: m","file":"m.rs"},{"name":"m.rs:13:1: m","file":"m.rs"},{"name":"m.rs:14:1: m","file":"m.rs"},{"name":"m.rs:15:1: m","file":"m.rs"},{"name":"m.rs:16:1: m","file":"m.rs"},{"name":"m.rs:17:1: m","file":"m.rs"},{"name":"m.rs:18:1: m","file":"m.rs"},{"name":"m.rs:19:1: m","file":"m.rs"},{"name":"m.rs:20:1: m","file":"m.rs"},{"name":"m.rs:21:1: m","file":"m.rs"},{"name":"m.rs:22:1: m","file":"m.rs"},{"name":"m.rs:23:1: m","file":"m.rs"},{"name":"m.rs:24:1: m","file":"m.rs"},{"name":"m.rs:25:1: m","file":"m.rs"},{"name":"m.rs:26:1: m","file":"m.rs"},{"name":"m.rs:27:1: m","file":"m.rs"},{"name":"m.rs:28:1: m","file":"m.rs"},{"name":"m.rs:29:1: m","file":"m.rs"},{"name":"m.rs:30:1: m","file":"m.rs"},{"name":"m.rs:31:1: m","file":"m.rs"},{"name":"m.rs:32:1: m","file":"m.rs"},{"name":"m.rs:33:1: m","file":"m.rs"},{"name":"m.rs:34:1: m","file":"m.rs"},{"name":"m.rs:35:1: m","file":"m.rs"},{"name":"m.rs:36:1: m","file":"m.rs"},{"name":"m.rs:37:1: m","file":"m.rs"},{"name":"m.rs:38:1: m","file":"m.rs"},{"name":"m.rs:39:1: m","file":"m.rs"},{"name":"m.rs:40:1: m","file":"m.rs"},{"name":"m.rs:41:1: m","file":"m.rs"},{"name":"m.rs:42:1: m","file":"m.rs"},{"name":"m.rs:43:1: m","file":"m.rs"},{"name":"m.rs:44:1: m","file":"m.rs"},{"name":"m.rs:45:1: m","file":"m.rs"},{"name":"m.rs:46:1: m","file":"m.rs"},{"name":"m.rs:47:1: m","file":"m.rs"},{"name":"m.rs:48:1: m","file":"m.rs"},{"name":"m.rs:49:1: m","file":"m.rs"},{"name":"m.rs:50:1: m","file":"m.rs"},{"name":"m.rs:51:1: m","file":"m.rs"},{"name":"m.rs:52:1: m","file":"m.rs"},{"name":"m.rs:53:1: m","file":"m.rs"},{"name":"m.rs:54:1: m","file":"m.rs"},{"name":"m.rs:55:1: m","file":"m.rs"},{"name":"m.rs:56:1: m","file":"m.rs"},{"name":"m.rs:57:1: m","file":"m.rs"},{"name":"m.rs:58:1: m","file":"m.rs"},{"name":"m.rs:59:1: m","file":"m.rs"},{"name":"m.rs:60:1: m","file":"m.rs"},{"name":"m.rs:61:1: m","file":"m.rs"},{"name":"m.rs:62:1: m","file":"m.rs"},{"name":"m.rs:63:1: m","file":"m.rs"},{"name":"m.rs:64:1: m","file":"m.rs"},{"name":"m.rs:65:1: m","file":"m.rs"},{"name":"m.rs:66:1: m","file":"m.rs"},{"name":"m.rs:67:1: m","file":"m.rs"},{"name":"m.rs:68:1: m","file":"m.rs"},{"name":"m.rs:69:1: m","file":"m.rs"},{"name":"m.rs:70:1: m","file":"m.rs"},{"name":"m.rs:71:1: m","file":"m.rs"},{"name":"m.rs:72:1: m","file":"m.rs"},{"name":"m.rs:73:1: m","file":"m.rs"},{"name":"m.rs:74:1: m","file":"m.rs"},{"name":"m.rs:75:1: m","file":"m.rs"},{"name":"m.rs:76:1: m","file":"m.rs"},{"name":"m.rs:77:1: m","file":"m.rs"},{"name":"m.rs:78:1: m","file":"m.rs"},{"name":"m.rs:79:1: m","file":"m.rs"},{"name":"m.rs:80:1: m","file":"m.rs"},{"name":"m.rs:81:1: m","file":"m.rs"},{"name":"m.rs:82:1: m","file":"m.rs"},{"name":"m.rs:83:1: m","file":"m.rs"},{"name":"m.rs:84:1: m","file":"m.rs"},{"name":"m.rs:85:1: m","file":"m.rs"},{"name":"m.rs:86:1: m","file":"m.rs"},{"name":"m.rs:87:1: m","file":"m.rs"},{"name":"m.rs:88:1: m","file":"m.rs"},{"name":"m.rs:89:1: m","file":"m.rs"},{"name":"m.rs:90:1: m","file":"m.rs"},{"name":"m.rs:91:1: m","file":"m.rs"},{"name":"m.rs:92:1: m","file":"m.rs"},{"name":"m.rs:93:1: m","file":"m.rs"},{"name":"m.rs:94:1: m","file":"m.rs"},{"name":"m.rs:95:1: m","file":"m.rs"},{"name":"m.rs:96:1: m","file":"m.rs"},{"name":"m.rs:97:1: m","file":"m.rs"},{"name":"m.rs:98:1: m","file":"m.rs"},{"name":"m.rs:99:1: m","file":"m.rs"},{"name":"m.rs:100:1: m","file":"m.rs"},{"name":"m.rs:101:1: m","file":"m.rs"},{"name":"m.rs:102:1: m","file":"m.rs"},{"name":"m.rs:103:1: m","file":"m.rs"},{"name":"m.rs:104:1: m","file":"m.rs"},{"name":"m.rs:105:1: m","file":"m.rs"},{"name":"m.rs:106:1: m","file":"m.rs"},{"name":"m.rs:107:1: m","file":"m.rs"},{"name":"m.rs:108:1: m","file":"m.rs"},{"name":"m.rs:109:1: m","file":"m.rs"},{"name":"m.rs:110:1: m","file":"m.rs"},{"name":"m.rs:111:1: m","file":"m.rs"},{"name":"m.rs:112:1: m","file":"m.rs"},{"name":"m.rs:113:1: m","file":"m.rs"},{"name":"m.rs:114:1: m","file":"m.rs"},{"name":"m.rs:115:1: m","file":"m.rs"},{"name":"m.rs:116:1: m","file":"m.rs"},{"name":"m.rs:117:1: m","file":"m.rs"},{"name":"m.rs:118:1: m","file":"m.rs"},{"name":"m.rs:119:1: m","file":"m.rs"},{"name":"m.rs:120:1: m","file":"m.rs"},{"name":"m.rs:121:1: m","file":"m.rs"},{"name":"m.rs:122:1: m","file":"m.rs"},{"name":"m.rs:123:1: m","file":"m.rs"},{"name":"m.rs:124:1: m","file":"m.rs"},{"name":"m.rs:125:1: m","file":"m.rs"},{"name":"m.rs:126:1: m","file":"m.rs"},{"name":"m.rs:127:1: m","file":"m.rs"},{"name":"m.rs:128:1: m","file":"m.rs"},{"name":"m.rs:129:1: m","file":"m.rs"},{"name":"m.rs:130:1: m","file":"m.rs"},{"name":"m.rs:131:1: m","file":"m.rs"},{"name":"m.rs:132:1: m","file":"m.rs"},{"name":"m.rs:133:1: m","file":"m.rs"},{"name":"m.rs:134:1: m","file":"m.rs"},{"name":"m.rs:135:1: m","file":"m.rs"},{"name":"m.rs:136:1: m","file":"m.rs"},{"name":"m.rs:137:1: m","file":"m.rs"},{"name":"m.rs:138:1: m","file":"m.rs"},{"name":"m.rs:139:1: m","file":"m.rs"},{"name":"m.rs:140:1: m","file":"m.rs"},{"name":"m.rs:141:1: m","file":"m.rs"},{"name":"m.rs:142:1: m","file":"m.rs"},{"name":"m.rs:143:1: m","file":"m.rs"},{"name":"m.rs:144:1: m","file":"m.rs"},{"name":"m.rs:145:1: m","file":"m.rs"},{"name":"m.rs:146:1: m","file":"m.rs"},{"name":"m.rs:147:1: m","file":"m.rs"},{"name":"m.rs:148:1: m","file":"m.rs"},{"name":"m.rs:149:1: m","file":"m.rs"},{"name":"m.rs:150:1: m","file":"m.rs"},{"name":"m.rs:151:1: m","file":"m.rs"},{"name":"m.rs:152:1: m","file":"m.rs"},{"name":"m.rs:153:1: m","file":"m.rs"},{"name":"m.rs:154:1: m","file":"m.rs"},{"name":"m.rs:155:1: m","file":"m.rs"},{"name":"m.rs:156:1: m","file":"m.rs"},{"name":"m.rs:157:1: m","file":"m.rs"},{"name":"m.rs:158:1: m","file":"m.rs"},{"name":"m.rs:159:1: m","file":"m.rs"},{"name":"m.rs:160:1: m","file":"m.rs"},{"name":"m.rs:161:1: m","file":"m.rs"},{"name":"m.rs:162:1: m","file":"m.rs"},{"name":"m.rs:163:1: m","file":"m.rs"},{"name":"m.rs:164:1: m","file":"m.rs"},{"name":"m.rs:165:1: m","file":"m.rs"},{"name":"m.rs:166:1: m","file":"m.rs"},{"name":"m.rs:167:1: m","file":"m.rs"},{"name":"m.rs:168:1: m","file":"m.rs"},{"name":"m.rs:169:1: m","file":"m.rs"},{"name":"m.rs:170:1: m","file":"m.rs"},{"name":"m.rs:171:1: m","file":"m.rs"},{"name":"m.rs:172:1: m","file":"m.rs"},{"name":"m.rs:173:1: m","file":"m.rs"},{"name":"m.rs:174:1: m","file":"m.rs"},{"name":"m.rs:175:1: m","file":"m.rs"},{"name":"m.rs:176:1: m","file":"m.rs"},{"name":"m.rs:177:1: m","file":"m.rs"},{"name":"m.rs:178:1: m","file":"m.rs"},{"name":"m.rs:179:1: m","file":"m.rs"},{"name":"m.rs:180:1: m","file":"m.rs"},{"name":"m.rs:181:1: m","file":"m.rs"},{"name":"m.rs:182:1: m","file":"m.rs"},{"name":"m.rs:183:1: m","file":"m.rs"},{"name":"m.rs:184:1: m","file":"m.rs"},{"name":"m.rs:185:1: m","file":"m.rs"},{"name":"m.rs:186:1: m","file":"m.rs"},{"name":"m.rs:187:1: m","file":"m.rs"},{"name":"m.rs:188:1: m","file":"m.rs"},{"name":"m.rs:189:1: m","file":"m.rs"},{"name":"m.rs:190:1: m","file":"m.rs"},{"name":"m.rs:191:1: m","file":"m.rs"},{"name":"m.rs:192:1: m","file":"m.rs"},{"name":"m.rs:193:1: m","file":"m.rs"},{"name":"m.rs:194:1: m","file":"m.rs"},{"name":"m.rs:195:1: m","file":"m.rs"},{"name":"m.rs:196:1: m","file":"m.rs"},{"name":"m.rs:197:1: m","file":"m.rs"},{"name":"m.rs:198:1: m","file":"m.rs"},{"name":"m.rs:199:1: m","file":"m.rs"},{"name":"m.rs:200:1: m","file":"m.rs"},{"name":"m.rs:201:1: m","file":"m.rs"},{"name":"m.rs:202:1: m","file":"m.rs"},{"name":"m.rs:203:1: m","file":"m.rs"},{"name":"m.rs:204:1: m","file":"m.rs"},{"name":"m.rs:205:1: m","file":"m.rs"},{"name":"m.rs:206:1: m","file":"m.rs"},{"name":"m.rs:207:1: m","file":"m.rs"},{"name":"m.rs:208:1: m","file":"m.rs"},{"name":"m.rs:209:1: m","file":"m.rs"},{"name":"m.rs:210:1: m","file":"m.rs"},{"name":"m.rs:211:1: m","file":"m.rs"},{"name":"m.rs:212:1: m","file":"m.rs"},{"name":"m.rs:213:1: m","file":"m.rs"},{"name":"m.rs:214:1: m","file":"m.rs"},{"name":"m.rs:215:1: m","file":"m.rs"},{"name":"m.rs:216:1: m","file":"m.rs"},{"name":"m.rs:217:1: m","file":"m.rs"},{"name":"m.rs:218:1: m","file":"m.rs"},{"name":"m.rs:219:1: m","file":"m.rs"},{"name":"m.rs:220:1: m","file":"m.rs"},{"name":"m.rs:221:1: m","file":"m.rs"},{"name":"m.rs:222:1: m","file":"m.rs"},{"name":"m.rs:223:1: m","file":"m.rs"},{"name":"m.rs:224:1: m","file":"m.rs"},{"name":"m.rs:225:1: m","file":"m.rs"},{"name":"m.rs:226:1: m","file":"m.rs"},{"name":"m.rs:227:1: m","file":"m.rs"},{"name":"m.rs:228:1: m","file":"m.rs"},{"name":"m.rs:229:1: m","file":"m.rs"},{"name":"m.rs:230:1: m","file":"m.rs"},{"name":"m.rs:231:1: m","file":"m.rs"},{"name":"m.rs:232:1: m","file":"m.rs"},{"name":"m.rs:233:1: m","file":"m.rs"},{"name":"m.rs:234:1: m","file":"m.rs"},{"name":"m.rs:235:1: m","file":"m.rs"},{"name":"m.rs:236:1: m","file":"m.rs"},{"name":"m.rs:237:1: m","file":"m.rs"},{"name":"m.rs:238:1: m","file":"m.rs"},{"name":"m.rs:239:1: m","file":"m.rs"},{"name":"m.rs:240:1: m","file":"m.rs"}]' },
+    { Read = '[{"name":"m.rs:0:1: m","file":"m.rs","package":"m"},{"name":"m.rs:1:1: m","file":"m.rs","package":"m"},{"name":"m.rs:2:1: m","file":"m.rs","package":"m"},{"name":"m.rs:3:1: m","file":"m.rs","package":"m"},{"name":"m.rs:4:1: m","file":"m.rs","package":"m"},{"name":"m.rs:5:1: m","file":"m.rs","package":"m"},{"name":"m.rs:6:1: m","file":"m.rs","package":"m"},{"name":"m.rs:7:1: m","file":"m.rs","package":"m"},{"name":"m.rs:8:1: m","file":"m.rs","package":"m"},{"name":"m.rs:9:1: m","file":"m.rs","package":"m"},{"name":"m.rs:10:1: m","file":"m.rs","package":"m"},{"name":"m.rs:11:1: m","file":"m.rs","package":"m"},{"name":"m.rs:12:1: m","file":"m.rs","package":"m"},{"name":"m.rs:13:1: m","file":"m.rs","package":"m"},{"name":"m.rs:14:1: m","file":"m.rs","package":"m"},{"name":"m.rs:15:1: m","file":"m.rs","package":"m"},{"name":"m.rs:16:1: m","file":"m.rs","package":"m"},{"name":"m.rs:17:1: m","file":"m.rs","package":"m"},{"name":"m.rs:18:1: m","file":"m.rs","package":"m"},{"name":"m.rs:19:1: m","file":"m.rs","package":"m"},{"name":"m.rs:20:1: m","file":"m.rs","package":"m"},{"name":"m.rs:21:1: m","file":"m.rs","package":"m"},{"name":"m.rs:22:1: m","file":"m.rs","package":"m"},{"name":"m.rs:23:1: m","file":"m.rs","package":"m"},{"name":"m.rs:24:1: m","file":"m.rs","package":"m"},{"name":"m.rs:25:1: m","file":"m.rs","package":"m"},{"name":"m.rs:26:1: m","file":"m.rs","package":"m"},{"name":"m.rs:27:1: m","file":"m.rs","package":"m"},{"name":"m.rs:28:1: m","file":"m.rs","package":"m"},{"name":"m.rs:29:1: m","file":"m.rs","package":"m"},{"name":"m.rs:30:1: m","file":"m.rs","package":"m"},{"name":"m.rs:31:1: m","file":"m.rs","package":"m"},{"name":"m.rs:32:1: m","file":"m.rs","package":"m"},{"name":"m.rs:33:1: m","file":"m.rs","package":"m"},{"name":"m.rs:34:1: m","file":"m.rs","package":"m"},{"name":"m.rs:35:1: m","file":"m.rs","package":"m"},{"name":"m.rs:36:1: m","file":"m.rs","package":"m"},{"name":"m.rs:37:1: m","file":"m.rs","package":"m"},{"name":"m.rs:38:1: m","file":"m.rs","package":"m"},{"name":"m.rs:39:1: m","file":"m.rs","package":"m"},{"name":"m.rs:40:1: m","file":"m.rs","package":"m"},{"name":"m.rs:41:1: m","file":"m.rs","package":"m"},{"name":"m.rs:42:1: m","file":"m.rs","package":"m"},{"name":"m.rs:43:1: m","file":"m.rs","package":"m"},{"name":"m.rs:44:1: m","file":"m.rs","package":"m"},{"name":"m.rs:45:1: m","file":"m.rs","package":"m"},{"name":"m.rs:46:1: m","file":"m.rs","package":"m"},{"name":"m.rs:47:1: m","file":"m.rs","package":"m"},{"name":"m.rs:48:1: m","file":"m.rs","package":"m"},{"name":"m.rs:49:1: m","file":"m.rs","package":"m"},{"name":"m.rs:50:1: m","file":"m.rs","package":"m"},{"name":"m.rs:51:1: m","file":"m.rs","package":"m"},{"name":"m.rs:52:1: m","file":"m.rs","package":"m"},{"name":"m.rs:53:1: m","file":"m.rs","package":"m"},{"name":"m.rs:54:1: m","file":"m.rs","package":"m"},{"name":"m.rs:55:1: m","file":"m.rs","package":"m"},{"name":"m.rs:56:1: m","file":"m.rs","package":"m"},{"name":"m.rs:57:1: m","file":"m.rs","package":"m"},{"name":"m.rs:58:1: m","file":"m.rs","package":"m"},{"name":"m.rs:59:1: m","file":"m.rs","package":"m"},{"name":"m.rs:60:1: m","file":"m.rs","package":"m"},{"name":"m.rs:61:1: m","file":"m.rs","package":"m"},{"name":"m.rs:62:1: m","file":"m.rs","package":"m"},{"name":"m.rs:63:1: m","file":"m.rs","package":"m"},{"name":"m.rs:64:1: m","file":"m.rs","package":"m"},{"name":"m.rs:65:1: m","file":"m.rs","package":"m"},{"name":"m.rs:66:1: m","file":"m.rs","package":"m"},{"name":"m.rs:67:1: m","file":"m.rs","package":"m"},{"name":"m.rs:68:1: m","file":"m.rs","package":"m"},{"name":"m.rs:69:1: m","file":"m.rs","package":"m"},{"name":"m.rs:70:1: m","file":"m.rs","package":"m"},{"name":"m.rs:71:1: m","file":"m.rs","package":"m"},{"name":"m.rs:72:1: m","file":"m.rs","package":"m"},{"name":"m.rs:73:1: m","file":"m.rs","package":"m"},{"name":"m.rs:74:1: m","file":"m.rs","package":"m"},{"name":"m.rs:75:1: m","file":"m.rs","package":"m"},{"name":"m.rs:76:1: m","file":"m.rs","package":"m"},{"name":"m.rs:77:1: m","file":"m.rs","package":"m"},{"name":"m.rs:78:1: m","file":"m.rs","package":"m"},{"name":"m.rs:79:1: m","file":"m.rs","package":"m"},{"name":"m.rs:80:1: m","file":"m.rs","package":"m"},{"name":"m.rs:81:1: m","file":"m.rs","package":"m"},{"name":"m.rs:82:1: m","file":"m.rs","package":"m"},{"name":"m.rs:83:1: m","file":"m.rs","package":"m"},{"name":"m.rs:84:1: m","file":"m.rs","package":"m"},{"name":"m.rs:85:1: m","file":"m.rs","package":"m"},{"name":"m.rs:86:1: m","file":"m.rs","package":"m"},{"name":"m.rs:87:1: m","file":"m.rs","package":"m"},{"name":"m.rs:88:1: m","file":"m.rs","package":"m"},{"name":"m.rs:89:1: m","file":"m.rs","package":"m"},{"name":"m.rs:90:1: m","file":"m.rs","package":"m"},{"name":"m.rs:91:1: m","file":"m.rs","package":"m"},{"name":"m.rs:92:1: m","file":"m.rs","package":"m"},{"name":"m.rs:93:1: m","file":"m.rs","package":"m"},{"name":"m.rs:94:1: m","file":"m.rs","package":"m"},{"name":"m.rs:95:1: m","file":"m.rs","package":"m"},{"name":"m.rs:96:1: m","file":"m.rs","package":"m"},{"name":"m.rs:97:1: m","file":"m.rs","package":"m"},{"name":"m.rs:98:1: m","file":"m.rs","package":"m"},{"name":"m.rs:99:1: m","file":"m.rs","package":"m"},{"name":"m.rs:100:1: m","file":"m.rs","package":"m"},{"name":"m.rs:101:1: m","file":"m.rs","package":"m"},{"name":"m.rs:102:1: m","file":"m.rs","package":"m"},{"name":"m.rs:103:1: m","file":"m.rs","package":"m"},{"name":"m.rs:104:1: m","file":"m.rs","package":"m"},{"name":"m.rs:105:1: m","file":"m.rs","package":"m"},{"name":"m.rs:106:1: m","file":"m.rs","package":"m"},{"name":"m.rs:107:1: m","file":"m.rs","package":"m"},{"name":"m.rs:108:1: m","file":"m.rs","package":"m"},{"name":"m.rs:109:1: m","file":"m.rs","package":"m"},{"name":"m.rs:110:1: m","file":"m.rs","package":"m"},{"name":"m.rs:111:1: m","file":"m.rs","package":"m"},{"name":"m.rs:112:1: m","file":"m.rs","package":"m"},{"name":"m.rs:113:1: m","file":"m.rs","package":"m"},{"name":"m.rs:114:1: m","file":"m.rs","package":"m"},{"name":"m.rs:115:1: m","file":"m.rs","package":"m"},{"name":"m.rs:116:1: m","file":"m.rs","package":"m"},{"name":"m.rs:117:1: m","file":"m.rs","package":"m"},{"name":"m.rs:118:1: m","file":"m.rs","package":"m"},{"name":"m.rs:119:1: m","file":"m.rs","package":"m"},{"name":"m.rs:120:1: m","file":"m.rs","package":"m"},{"name":"m.rs:121:1: m","file":"m.rs","package":"m"},{"name":"m.rs:122:1: m","file":"m.rs","package":"m"},{"name":"m.rs:123:1: m","file":"m.rs","package":"m"},{"name":"m.rs:124:1: m","file":"m.rs","package":"m"},{"name":"m.rs:125:1: m","file":"m.rs","package":"m"},{"name":"m.rs:126:1: m","file":"m.rs","package":"m"},{"name":"m.rs:127:1: m","file":"m.rs","package":"m"},{"name":"m.rs:128:1: m","file":"m.rs","package":"m"},{"name":"m.rs:129:1: m","file":"m.rs","package":"m"},{"name":"m.rs:130:1: m","file":"m.rs","package":"m"},{"name":"m.rs:131:1: m","file":"m.rs","package":"m"},{"name":"m.rs:132:1: m","file":"m.rs","package":"m"},{"name":"m.rs:133:1: m","file":"m.rs","package":"m"},{"name":"m.rs:134:1: m","file":"m.rs","package":"m"},{"name":"m.rs:135:1: m","file":"m.rs","package":"m"},{"name":"m.rs:136:1: m","file":"m.rs","package":"m"},{"name":"m.rs:137:1: m","file":"m.rs","package":"m"},{"name":"m.rs:138:1: m","file":"m.rs","package":"m"},{"name":"m.rs:139:1: m","file":"m.rs","package":"m"},{"name":"m.rs:140:1: m","file":"m.rs","package":"m"},{"name":"m.rs:141:1: m","file":"m.rs","package":"m"},{"name":"m.rs:142:1: m","file":"m.rs","package":"m"},{"name":"m.rs:143:1: m","file":"m.rs","package":"m"},{"name":"m.rs:144:1: m","file":"m.rs","package":"m"},{"name":"m.rs:145:1: m","file":"m.rs","package":"m"},{"name":"m.rs:146:1: m","file":"m.rs","package":"m"},{"name":"m.rs:147:1: m","file":"m.rs","package":"m"},{"name":"m.rs:148:1: m","file":"m.rs","package":"m"},{"name":"m.rs:149:1: m","file":"m.rs","package":"m"},{"name":"m.rs:150:1: m","file":"m.rs","package":"m"},{"name":"m.rs:151:1: m","file":"m.rs","package":"m"},{"name":"m.rs:152:1: m","file":"m.rs","package":"m"},{"name":"m.rs:153:1: m","file":"m.rs","package":"m"},{"name":"m.rs:154:1: m","file":"m.rs","package":"m"},{"name":"m.rs:155:1: m","file":"m.rs","package":"m"},{"name":"m.rs:156:1: m","file":"m.rs","package":"m"},{"name":"m.rs:157:1: m","file":"m.rs","package":"m"},{"name":"m.rs:158:1: m","file":"m.rs","package":"m"},{"name":"m.rs:159:1: m","file":"m.rs","package":"m"},{"name":"m.rs:160:1: m","file":"m.rs","package":"m"},{"name":"m.rs:161:1: m","file":"m.rs","package":"m"},{"name":"m.rs:162:1: m","file":"m.rs","package":"m"},{"name":"m.rs:163:1: m","file":"m.rs","package":"m"},{"name":"m.rs:164:1: m","file":"m.rs","package":"m"},{"name":"m.rs:165:1: m","file":"m.rs","package":"m"},{"name":"m.rs:166:1: m","file":"m.rs","package":"m"},{"name":"m.rs:167:1: m","file":"m.rs","package":"m"},{"name":"m.rs:168:1: m","file":"m.rs","package":"m"},{"name":"m.rs:169:1: m","file":"m.rs","package":"m"},{"name":"m.rs:170:1: m","file":"m.rs","package":"m"},{"name":"m.rs:171:1: m","file":"m.rs","package":"m"},{"name":"m.rs:172:1: m","file":"m.rs","package":"m"},{"name":"m.rs:173:1: m","file":"m.rs","package":"m"},{"name":"m.rs:174:1: m","file":"m.rs","package":"m"},{"name":"m.rs:175:1: m","file":"m.rs","package":"m"},{"name":"m.rs:176:1: m","file":"m.rs","package":"m"},{"name":"m.rs:177:1: m","file":"m.rs","package":"m"},{"name":"m.rs:178:1: m","file":"m.rs","package":"m"},{"name":"m.rs:179:1: m","file":"m.rs","package":"m"},{"name":"m.rs:180:1: m","file":"m.rs","package":"m"},{"name":"m.rs:181:1: m","file":"m.rs","package":"m"},{"name":"m.rs:182:1: m","file":"m.rs","package":"m"},{"name":"m.rs:183:1: m","file":"m.rs","package":"m"},{"name":"m.rs:184:1: m","file":"m.rs","package":"m"},{"name":"m.rs:185:1: m","file":"m.rs","package":"m"},{"name":"m.rs:186:1: m","file":"m.rs","package":"m"},{"name":"m.rs:187:1: m","file":"m.rs","package":"m"},{"name":"m.rs:188:1: m","file":"m.rs","package":"m"},{"name":"m.rs:189:1: m","file":"m.rs","package":"m"},{"name":"m.rs:190:1: m","file":"m.rs","package":"m"},{"name":"m.rs:191:1: m","file":"m.rs","package":"m"},{"name":"m.rs:192:1: m","file":"m.rs","package":"m"},{"name":"m.rs:193:1: m","file":"m.rs","package":"m"},{"name":"m.rs:194:1: m","file":"m.rs","package":"m"},{"name":"m.rs:195:1: m","file":"m.rs","package":"m"},{"name":"m.rs:196:1: m","file":"m.rs","package":"m"},{"name":"m.rs:197:1: m","file":"m.rs","package":"m"},{"name":"m.rs:198:1: m","file":"m.rs","package":"m"},{"name":"m.rs:199:1: m","file":"m.rs","package":"m"},{"name":"m.rs:200:1: m","file":"m.rs","package":"m"},{"name":"m.rs:201:1: m","file":"m.rs","package":"m"},{"name":"m.rs:202:1: m","file":"m.rs","package":"m"},{"name":"m.rs:203:1: m","file":"m.rs","package":"m"},{"name":"m.rs:204:1: m","file":"m.rs","package":"m"},{"name":"m.rs:205:1: m","file":"m.rs","package":"m"},{"name":"m.rs:206:1: m","file":"m.rs","package":"m"},{"name":"m.rs:207:1: m","file":"m.rs","package":"m"},{"name":"m.rs:208:1: m","file":"m.rs","package":"m"},{"name":"m.rs:209:1: m","file":"m.rs","package":"m"},{"name":"m.rs:210:1: m","file":"m.rs","package":"m"},{"name":"m.rs:211:1: m","file":"m.rs","package":"m"},{"name":"m.rs:212:1: m","file":"m.rs","package":"m"},{"name":"m.rs:213:1: m","file":"m.rs","package":"m"},{"name":"m.rs:214:1: m","file":"m.rs","package":"m"},{"name":"m.rs:215:1: m","file":"m.rs","package":"m"},{"name":"m.rs:216:1: m","file":"m.rs","package":"m"},{"name":"m.rs:217:1: m","file":"m.rs","package":"m"},{"name":"m.rs:218:1: m","file":"m.rs","package":"m"},{"name":"m.rs:219:1: m","file":"m.rs","package":"m"},{"name":"m.rs:220:1: m","file":"m.rs","package":"m"},{"name":"m.rs:221:1: m","file":"m.rs","package":"m"},{"name":"m.rs:222:1: m","file":"m.rs","package":"m"},{"name":"m.rs:223:1: m","file":"m.rs","package":"m"},{"name":"m.rs:224:1: m","file":"m.rs","package":"m"},{"name":"m.rs:225:1: m","file":"m.rs","package":"m"},{"name":"m.rs:226:1: m","file":"m.rs","package":"m"},{"name":"m.rs:227:1: m","file":"m.rs","package":"m"},{"name":"m.rs:228:1: m","file":"m.rs","package":"m"},{"name":"m.rs:229:1: m","file":"m.rs","package":"m"},{"name":"m.rs:230:1: m","file":"m.rs","package":"m"},{"name":"m.rs:231:1: m","file":"m.rs","package":"m"},{"name":"m.rs:232:1: m","file":"m.rs","package":"m"},{"name":"m.rs:233:1: m","file":"m.rs","package":"m"},{"name":"m.rs:234:1: m","file":"m.rs","package":"m"},{"name":"m.rs:235:1: m","file":"m.rs","package":"m"},{"name":"m.rs:236:1: m","file":"m.rs","package":"m"},{"name":"m.rs:237:1: m","file":"m.rs","package":"m"},{"name":"m.rs:238:1: m","file":"m.rs","package":"m"},{"name":"m.rs:239:1: m","file":"m.rs","package":"m"},{"name":"m.rs:240:1: m","file":"m.rs","package":"m"}]' },
     { Read = "" },
     { Read = "1\t1\tCargo.lock\n" },
     { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@1"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@2"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@1"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@2"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
   "Written",
   "Written",
@@ -411,7 +487,7 @@ out = """
 ::notice::{"tested":[],"reaching":[],"depended":["m"]}
 ::notice::mutants: 241 of 241 selected, 0 in the diff, the rest carried forward as killed; in 3 shards
 """
-appended = { "output" = "shards=[0,1,2]\n" }
+appended = { "output" = "shards=[{\"name\":\"m 0/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 0/3 --package m --test-package m\"},{\"name\":\"m 1/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 1/3 --package m --test-package m\"},{\"name\":\"m 2/3\",\"args\":\"--no-shuffle --sharding round-robin --shard 2/3 --package m --test-package m\"}]\n" }
 
 # A golden difference belongs to the binary that reports it: a test that failed in the binary before
 # is not golden because a later binary's golden test differed.
@@ -742,8 +818,8 @@ err = "cannot write absent/report.json: No such file or directory"
 arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [
   { All = [
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c","d","e"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[{"name":"c","path":"/w/c"},{"name":"serde"}]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[{"name":"a","path":"/w/a"}]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","dependencies":[{"name":"b","path":"/w/b"}]},{"id":"d","name":"d","manifest_path":"/w/d/Cargo.toml","dependencies":[{"name":"serde"}]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c","d","e"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[{"name":"c","path":"/w/c"},{"name":"serde"}]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[{"name":"a","path":"/w/a"}]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","dependencies":[{"name":"b","path":"/w/b"}]},{"id":"d","name":"d","manifest_path":"/w/d/Cargo.toml","dependencies":[{"name":"serde"}]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c","d","e"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"c","path":"/w/c"},{"name":"serde"}]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"a","path":"/w/a"}]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"b","path":"/w/b"}]},{"id":"d","name":"d","manifest_path":"/w/d/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"serde"}]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c","d","e"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"c","path":"/w/c"},{"name":"serde"}]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"a","path":"/w/a"}]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"b","path":"/w/b"}]},{"id":"d","name":"d","manifest_path":"/w/d/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"serde"}]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "2\t0\ta/src/x.rs\n" },
   ] },
   "Written",
@@ -756,8 +832,8 @@ appended = { "output" = "crates=a b c\n" }
 arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [
   { All = [
-    { Read = '{"workspace_root":"/w","workspace_members":["a","e","f"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","dependencies":[]},{"id":"f","name":"f","manifest_path":"/w/f/Cargo.toml","dependencies":[{"name":"e","path":"/w/a/e"}]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","e","f"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","dependencies":[]},{"id":"f","name":"f","manifest_path":"/w/f/Cargo.toml","dependencies":[{"name":"e","path":"/w/a/e"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","e","f"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"f","name":"f","manifest_path":"/w/f/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"e","path":"/w/a/e"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","e","f"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"f","name":"f","manifest_path":"/w/f/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"e","path":"/w/a/e"}]}]}' },
     { Read = "1\t1\ta/e/src/y.rs\n" },
   ] },
   "Written",
@@ -770,8 +846,8 @@ appended = { "output" = "crates=e f\n" }
 arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [
   { All = [
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[{"id":"a","dependencies":["serde@1"]},{"id":"b","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[{"id":"a","dependencies":["serde@2"]},{"id":"b","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[{"id":"a","dependencies":["serde@1"]},{"id":"b","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[{"id":"a","dependencies":["serde@2"]},{"id":"b","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "1\t1\tCargo.lock\n" },
   ] },
   "Written",
@@ -785,7 +861,7 @@ arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [
   { All = [
     { Read = "{" },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "1\t1\tCargo.lock\n" },
   ] },
   "Written",
@@ -798,8 +874,8 @@ appended = { "output" = "crates=a b\n" }
 arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [
   { All = [
-    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "a/src/x.rs\n" },
   ] },
 ]
@@ -817,7 +893,7 @@ arguments = ["crate-budgets", "limits.toml", "metadata.json", "cargo-timing.html
 heard = [
   { All = [
     { Read = "[\"compile a\"]\nwarn = 1\nblock = 2\n\n[\"compile b\"]\nwarn = 1\nblock = 2\n\n[\"compile c\"]\nwarn = 1\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b","c"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "<html>\nconst UNIT_DATA = [\n  {\"name\": \"a\", \"target\": \"\", \"duration\": 0.5},\n  {\"name\": \"a\", \"target\": \" (test)\", \"duration\": 0.3},\n  {\"name\": \"b\", \"target\": \"\", \"duration\": 1.5},\n  {\"name\": \"c\", \"target\": \"\", \"duration\": 3.0},\n  {\"name\": \"serde\", \"target\": \"\", \"duration\": 9.0}\n];\nconst CONCURRENCY_DATA = [\n];\n" },
   ] },
 ]
@@ -833,7 +909,7 @@ arguments = ["crate-budgets", "limits.toml", "metadata.json", "cargo-timing.html
 heard = [
   { All = [
     { Read = "[\"compile b\"]\nwarn = 1\nblock = 2\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["b","c"],"resolve":{"nodes":[]},"packages":[{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["b","c"],"resolve":{"nodes":[]},"packages":[{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "const UNIT_DATA = [\n  {\"name\": \"b\", \"duration\": 2.5},\n  {\"name\": \"c\", \"duration\": 0.2}\n];\n" },
   ] },
 ]
@@ -850,14 +926,14 @@ arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "a
 heard = [
   { All = [
     { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n\n[\"test b\"]\nwarn = 1\nblock = 2\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = """
-{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":null,"profile":{"test":false}}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"executable":null,"profile":{"test":false}}
 {"reason":"build-script-executed","package_id":"a"}
-{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-1","profile":{"test":true}}
-{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}
-{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b","profile":{"test":false}}
-{"reason":"compiler-artifact","manifest_path":"/elsewhere/Cargo.toml","executable":"/w/target/x-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/a-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/b-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/b","profile":{"test":false}}
+{"reason":"compiler-artifact","manifest_path":"/elsewhere/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/x-1","profile":{"test":true}}
 {"reason":"build-finished","success":true}
 """ },
   ] },
@@ -872,8 +948,8 @@ arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "b
 heard = [
   { All = [
     { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["b"],"resolve":{"nodes":[]},"packages":[{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
-    { Read = '{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["b"],"resolve":{"nodes":[]},"packages":[{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/b-1","profile":{"test":true}}' },
   ] },
   { Succeeded = "" },
 ]
@@ -886,10 +962,10 @@ arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "a
 heard = [
   { All = [
     { Read = "[\"test a\"]\nwarn = 2\nblock = 4\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = """
-{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-1","profile":{"test":true}}
-{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-2","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/a-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/a-2","profile":{"test":true}}
 """ },
   ] },
   { SucceededAfter = 1 },
@@ -904,10 +980,10 @@ arguments = ["crate-tests", "limits.toml", "metadata.json", "artifacts.json", "b
 heard = [
   { All = [
     { Read = "[\"test a\"]\nwarn = 1\nblock = 2\n\n[\"test b\"]\nwarn = 1\nblock = 2\n" },
-    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = """
-{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","executable":"/w/target/a-1","profile":{"test":true}}
-{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","executable":"/w/target/b-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/a-1","profile":{"test":true}}
+{"reason":"compiler-artifact","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"executable":"/w/target/b-1","profile":{"test":true}}
 """ },
   ] },
   { SucceededAfter = 1 },

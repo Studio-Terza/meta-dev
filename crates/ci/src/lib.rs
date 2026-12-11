@@ -8,6 +8,7 @@ mod limits;
 mod mutants;
 mod named;
 mod suites;
+mod sweep;
 mod timed;
 
 pub use budgets::Budgets;
@@ -16,4 +17,5 @@ pub use cone::Cone;
 pub use kills::Kills;
 pub use mutants::Plan;
 pub use suites::Suites;
+pub use sweep::Sweep;
 pub use timed::Timed;

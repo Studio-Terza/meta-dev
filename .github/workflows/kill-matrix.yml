@@ -1,9 +1,15 @@
 name: kill-matrix
 
-# Which tests kill which mutants, over every mutant in the workspace (lint-rebuild D3). Each shard
-# runs its mutants with --no-fail-fast, so every test binary runs under every mutant and each log
+# Which tests kill which mutants, over every mutant in the workspace (lint-rebuild D3). The plan job
+# shards every mutant by its cone, the crates whose tests can see it, read from the dependency graph,
+# so a shard builds and tests those crates and no others (architecture D10). Each shard runs its
+# mutants with --no-fail-fast, so every test binary of the cone runs under every mutant and each log
 # names every test that failed. The reduce job reads the logs into a typed report. It runs on main
 # only, and its findings are queued work, never a gate (lint-rebuild D4).
+#
+# A survivor or a timeout is one of those findings, so a shard reports it and carries on: the shard
+# step bears its own exit, every shard files the outcomes it reached, cancelled at the cap included,
+# and the reduce job always runs and writes the matrix of what the shards covered.
 #
 # It is also main's whole-workspace sweep: it runs weekly and on demand, never on a push, so a sweep
 # of main never holds a pull request's runners (architecture D9). A survivor or a timeout it finds is
@@ -30,14 +36,34 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolchain
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: every mutant of the workspace, in shards of one cone each
+        id: plan
+        run: |
+          PLAN=$RUNNER_TEMP/plan
+          mkdir -p "$PLAN"
+          cargo mutants --list --json > "$PLAN/workspace.json"
+          cargo metadata --locked --format-version 1 > "$PLAN/head.json"
+          cargo run --locked -q --bin ci -- mutants-sweep "$PLAN/workspace.json" "$PLAN/head.json" "$GITHUB_OUTPUT"
+
   shard:
-    name: shard (${{ matrix.shard }})
+    name: shard (${{ matrix.shard.name }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
@@ -45,16 +71,17 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
-      - name: every mutant of the shard, every test binary under each
-        run: cargo mutants --no-shuffle --output "$RUNNER_TEMP/out" --sharding round-robin --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -- --no-fail-fast
+      - name: every mutant of the shard, every test binary of its cone under each
+        continue-on-error: true
+        run: cargo mutants --output "$RUNNER_TEMP/out" ${{ matrix.shard.args }} -- --no-fail-fast
       - uses: actions/upload-artifact@v4
-        if: success() || failure()
+        if: always()
         with:
-          name: kill-shard-${{ matrix.shard }}
+          name: kill-shard-${{ strategy.job-index }}
           path: |
             ${{ runner.temp }}/out/mutants.out/outcomes.json
             ${{ runner.temp }}/out/mutants.out/log/
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   reduce:
     if: always()

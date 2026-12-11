@@ -12,12 +12,14 @@ use crate::kills::Kills;
 use crate::mutants::Plan;
 use crate::named::File;
 use crate::suites::Suites;
+use crate::sweep::Sweep;
 use crate::timed::Timed;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
     Timed(Timed),
     Plan(Plan),
+    Sweep(Sweep),
     Kills(Kills),
     Cone(Cone),
     Budgets(Budgets),
@@ -28,6 +30,7 @@ pub enum Cli {
 impl Cli {
     const TIMED: &'static str = "timed";
     const PLAN: &'static str = "mutants-plan";
+    const SWEEP: &'static str = "mutants-sweep";
     const KILLS: &'static str = "kill-matrix";
     const CONE: &'static str = "cone";
     const BUDGETS: &'static str = "crate-budgets";
@@ -45,6 +48,9 @@ impl Cli {
             }
             [name, workspace, diff, changed, reach, base, head, unselected, output] if name == Cli::PLAN => {
                 Cli::Plan(Plan::new([workspace, diff, changed, reach, base, head, unselected, output].map(Cli::file)))
+            }
+            [name, workspace, head, output] if name == Cli::SWEEP => {
+                Cli::Sweep(Sweep::new([workspace, head, output].map(Cli::file)))
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
@@ -92,6 +98,7 @@ impl Cli {
         match self {
             Cli::Timed(timed) => timed.played(tape),
             Cli::Plan(plan) => plan.played(tape),
+            Cli::Sweep(sweep) => sweep.played(tape),
             Cli::Kills(kills) => kills.played(tape),
             Cli::Cone(cone) => cone.played(tape),
             Cli::Budgets(budgets) => budgets.played(tape),
