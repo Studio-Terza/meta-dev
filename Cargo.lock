@@ -275,13 +275,16 @@ dependencies = [
  "grammar",
  "invariants",
  "json-ports",
+ "machine",
  "newtype",
  "pipeline",
  "port-core",
  "serde",
  "store-ports",
  "strum",
+ "test-failure",
  "thiserror",
+ "timer-ports",
  "transcript-ports",
 ]
 
