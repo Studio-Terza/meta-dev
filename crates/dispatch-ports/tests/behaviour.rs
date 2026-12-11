@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
+use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_ports::Grammar;
 use port_core::{Calls, Run};
@@ -61,12 +61,25 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         let fanned: Vec<Result<Ran, DispatchFailure>> = shell.ask(Fan::new(calls));
         let alone = shell.ask(first)?;
         let ran: Vec<String> = fanned
-            .into_iter()
+            .iter()
             .zip(&cases.call)
-            .map(|(ran, spoken)| {
-                format!("{:?} {:?} -> {:?}\n", spoken.arguments, spoken.fed, ran.map_err(|failed| failed.to_string()))
+            .map(|(answered, spoken)| {
+                let told = answered.as_ref().map_err(ToString::to_string);
+                format!("{:?} {:?} -> {told:?}\n", spoken.arguments, spoken.fed)
             })
             .collect();
+        let complained: Vec<String> = fanned
+            .iter()
+            .filter_map(|answered| match answered {
+                Ok(Ran::Failed(_printed, complained)) => Some(complained.read().to_owned()),
+                Ok(Ran::Succeeded(..) | Ran::Overdue) | Err(..) => None,
+            })
+            .collect();
+        let handed: Vec<Option<Printed>> =
+            fanned.into_iter().filter_map(|answered| answered.into_iter().next()).map(Ran::printed).collect();
+        let read: Vec<Option<&str>> = handed.iter().map(|printed| printed.as_ref().map(Printed::read)).collect();
+        assert_eq!(complained, ["complained"]);
+        assert_eq!(read, [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None]);
         format!("{}alone {alone:?}\n", ran.concat())
     };
     let snapshot = run.finish();
