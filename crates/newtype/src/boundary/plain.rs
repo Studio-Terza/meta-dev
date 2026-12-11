@@ -4,9 +4,7 @@ use kind::Validity;
 
 pub trait Wrapping: Sized {
     type Inner;
-}
 
-pub trait Taken: Wrapping {
     fn taken(self) -> Self::Inner;
 }
 

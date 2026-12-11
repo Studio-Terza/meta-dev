@@ -2,7 +2,7 @@ mod boundary;
 mod ignored;
 mod stored;
 
-pub use boundary::{Checked, Guarded, Newtype, Taken, Wrapping, kind};
+pub use boundary::{Checked, Guarded, Newtype, Wrapping, kind};
 pub use derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Parsed, Serialize, Spelled};
 pub use ignored::Ignored;
 pub use invariants::Ignoring;
