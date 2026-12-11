@@ -11,7 +11,8 @@ name: mutants
 # Each shard holds the mutants of one cone: the crates whose tests can see them, read from the
 # dependency graph, are the only packages it builds and tests, and the plan names them in the shard's
 # arguments (architecture D10). A shard holds at most the plan's mutants per shard, as it always has.
-# A plan that selects no mutant plans no shard, and the head passes on the plan alone.
+# A plan that selects no mutant plans no shard, and the head passes on the plan alone. A shard tests
+# two mutants at once, so the runner's cores are not idle while one cargo build links.
 #
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
@@ -134,7 +135,7 @@ jobs:
           PLAN=$RUNNER_TEMP/plan OUT=$RUNNER_TEMP/out
           mkdir -p "$OUT/mutants.out"
           cp "$PLAN/unselected.txt" "$OUT/mutants.out/caught.txt"
-          cargo mutants --iterate --output "$OUT" ${{ matrix.shard.args }}
+          cargo mutants --jobs 2 --iterate --output "$OUT" ${{ matrix.shard.args }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
