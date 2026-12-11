@@ -1,0 +1,9 @@
+read = { Read = "said plainly" }
+missing = "Missing"
+tailed = { Tailed = { text = "the tail", born = 3, touched = 1 } }
+listed = { Listed = ["/w/a.txt", "/w/b.txt"] }
+kinded = { Kind = "directory" }
+written = "Written"
+after = { SucceededAfter = 5 }
+committed = { Committed = 2 }
+gathered = { All = [{ Read = "first" }, { Read = "second" }] }
