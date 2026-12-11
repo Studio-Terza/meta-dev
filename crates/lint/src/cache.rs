@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use digest_ports::{Digested, Hex};
+use digest_ports::Digested;
 use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
@@ -108,7 +108,7 @@ impl<'run> Cache<'run> {
             .iter()
             .zip(&described)
             .map(|(query, entry)| {
-                let name = format!("query-{}.json", Hex::encoded(Digested::of(query.as_bytes()).bytes()));
+                let name = format!("query-{}.json", Digested::of(query.as_bytes()).shown());
                 Ok((Cached(directory.join(name)), Text::new(format!("{}\n", Json::Pretty.written(entry)?))))
             })
             .collect()

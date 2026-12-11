@@ -85,7 +85,7 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
     let started = shell.ask(sleeping)?;
     let printed = started.succeeded().ok_or("a detached call answers that it started")?;
-    let pid = Started::parsed(printed.read())?.pid().to_string();
+    let pid = Started::parsed(printed.read())?.shown();
     let checked =
         |program: &str, said: &[&str]| shell.ask(Call::new(program, words(said), here.clone(), Timeout::new(3)));
     let alive = checked("kill", &["-0", &pid])?;

@@ -90,6 +90,12 @@ impl Home {
         Text(format!("{}{ended:?} {:?} {:?}\n{calls}", shown.read(), answer.code(), complaint.read()))
     }
 
+    fn placed(at: &Location) -> String {
+        let Spot(shown) = Spot(at.clone()).rooted();
+        let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
+        elsewhere.map_or_else(String::new, |directory| directory.display().to_string())
+    }
+
     fn leaf(asked: &Asked) -> Text {
         let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
         Text(match asked {
@@ -111,21 +117,7 @@ impl Home {
                 statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
             }
             Asked::All(_flattened) => String::new(),
-            Asked::Ran(calls) => calls
-                .iter()
-                .map(|call| {
-                    let spoken = [call.program().to_owned()].into_iter().chain(
-                        call.arguments().iter().map(|word| Spot(Location::new(word)).rooted().0.display().to_string()),
-                    );
-                    let Spot(shown) = Spot(call.directory().clone()).rooted();
-                    let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
-                    let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
-                    let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = *call.timeout().inner();
-                    format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
-                })
-                .collect::<Vec<String>>()
-                .concat(),
+            Asked::Ran(calls) => calls.iter().map(|call| call.shown(Home::placed)).collect::<Vec<String>>().concat(),
         })
     }
 }

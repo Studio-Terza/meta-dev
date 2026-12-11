@@ -14,8 +14,8 @@ pub struct Started {
 
 impl Started {
     #[must_use]
-    pub fn pid(self) -> Pid {
-        self.pid
+    pub fn shown(self) -> String {
+        self.pid.to_string()
     }
 }
 

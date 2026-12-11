@@ -1,4 +1,5 @@
 use console_ports::Shown;
+use design_ports::Versioned;
 use dispatch_ports::{Pid, Ran};
 use gh_ports::{CommitSha, PullNumber, RunId};
 use invariants::Ignoring;
@@ -49,7 +50,7 @@ pub struct Site {
 #[derive(Clone, Debug, Default)]
 pub struct Heads {
     pub main: Option<CommitSha>,
-    pub installed: Option<CommitSha>,
+    pub installed: Option<Versioned>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
     pub work: Option<Session>,

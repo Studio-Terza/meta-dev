@@ -22,8 +22,7 @@ pub(super) struct Stamped {
 
 impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
-        let [first, second, third, fourth, ..] = Digested::of(S::SQL.as_bytes()).bytes();
-        Stamped { sql: S::SQL, stamp: i32::from_be_bytes([first, second, third, fourth]) }
+        Stamped { sql: S::SQL, stamp: Digested::of(S::SQL.as_bytes()).leading() }
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {

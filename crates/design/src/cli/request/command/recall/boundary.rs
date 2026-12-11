@@ -1,6 +1,6 @@
 use console_ports::Shown;
 use design_messages::Said;
-use digest_ports::{Digested, Hex};
+use digest_ports::Digested;
 use newtype::{Ours, Wrapping};
 use pipeline::Measure;
 
@@ -62,7 +62,7 @@ impl Record {
     ];
 
     pub fn digest() -> Sought {
-        Sought::new(Hex::encoded(Digested::of(Record::SEARCH.concat().as_bytes()).bytes()))
+        Sought::new(Digested::of(Record::SEARCH.concat().as_bytes()).shown())
     }
 
     pub fn of(scored: &[Scored]) -> Record {

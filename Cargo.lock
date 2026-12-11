@@ -988,10 +988,12 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "design-ports",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
  "git-ports",
+ "grammar",
  "json-ports",
  "newtype",
  "proptest",

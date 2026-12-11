@@ -297,7 +297,7 @@ where
                 Ok(found) => found.head(),
                 Err(_unread) => None,
             }),
-            installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
+            installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)),
             landed: closed.filter_map(|landed| Reconciling::landed(&landed, self.now)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
             work,

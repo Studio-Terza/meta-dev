@@ -1,4 +1,4 @@
-use digest_ports::{Digested, Hex};
+use digest_ports::Digested;
 use file_ports::{FileFailure, Location};
 use json_ports::JsonFailure;
 
@@ -22,7 +22,7 @@ pub enum Unexpanded {
 
 impl From<&str> for CacheFile {
     fn from(sql: &str) -> CacheFile {
-        CacheFile(Hex::encoded(Digested::of(sql.as_bytes()).bytes()))
+        CacheFile(Digested::of(sql.as_bytes()).shown())
     }
 }
 

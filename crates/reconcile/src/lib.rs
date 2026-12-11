@@ -3,6 +3,7 @@ mod work;
 use std::iter;
 use std::num::NonZeroU32;
 
+use design_ports::Versioned;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
@@ -17,7 +18,7 @@ pub struct Observed {
     pub escalated: Vec<PullNumber>,
     pub held: Vec<PullNumber>,
     pub main: Option<CommitSha>,
-    pub installed: Option<CommitSha>,
+    pub installed: Option<Versioned>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
     pub work: Option<Session>,
@@ -126,7 +127,7 @@ enum Gate {
 impl Observed {
     #[must_use]
     pub fn reconciled(&self) -> Plan {
-        let install = self.main.filter(|main| self.installed != Some(*main));
+        let install = self.main.filter(|main| self.installed.is_none_or(|held| held.is(*main).is_none()));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
         let started = iter::once(Plan { install, removals, ..Plan::default() });

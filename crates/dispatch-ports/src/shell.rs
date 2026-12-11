@@ -1,8 +1,11 @@
+use std::os::unix::process::CommandExt;
+use std::process::Command;
+
 use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype};
 use port_core::{Ask, Op};
 
-use timer_ports::Timeout;
+use timer_ports::{Deadline, Timeout, Wall};
 
 use crate::DispatchFailure;
 
@@ -42,6 +45,8 @@ pub enum Ran {
 }
 
 impl Call {
+    const CURRENT: &'static str = "PWD";
+
     #[must_use]
     pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, timeout: Timeout) -> Call {
         Call { program: program.into(), arguments, directory, timeout, fed: None, output: Output::Captured }
@@ -67,23 +72,33 @@ impl Call {
     }
 
     #[must_use]
-    pub fn arguments(&self) -> &[String] {
-        &self.arguments
-    }
-
-    #[must_use]
-    pub fn directory(&self) -> &Location {
-        &self.directory
-    }
-
-    #[must_use]
-    pub fn timeout(&self) -> Timeout {
-        self.timeout
-    }
-
-    #[must_use]
     pub fn input(&self) -> Option<&str> {
         self.fed.as_deref()
+    }
+
+    pub(crate) fn commanded(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .args(&self.arguments)
+            .current_dir(&self.directory)
+            .env(Call::CURRENT, self.directory.as_os_str())
+            .process_group(0);
+        command
+    }
+
+    pub(crate) fn deadline(&self, start: Wall) -> Deadline {
+        Deadline::after(start, self.timeout)
+    }
+
+    #[must_use]
+    pub fn shown(&self, placed: impl Fn(&Location) -> String) -> String {
+        let words = self.arguments.iter().map(|word| placed(&Location::new(word.as_str())));
+        let spoken = [self.program.clone()].into_iter().chain(words);
+        let shown = placed(&self.directory);
+        let within = Some(shown).filter(|directory| !directory.is_empty());
+        let place = within.map_or_else(String::new, |directory| format!(" in {directory}"));
+        let fed = self.fed.as_deref().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
+        format!("+{} {}{place}{fed}\n", self.timeout, spoken.collect::<Vec<String>>().join(" "))
     }
 }
 
