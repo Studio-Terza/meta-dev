@@ -56,6 +56,7 @@ pub(crate) enum Mark {
     Mutated,
     Returned,
     Coloured,
+    Held,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -267,6 +268,12 @@ impl Item {
     pub(crate) fn plain(&self) -> Item {
         let steps = self.path.iter().take_while(|step| step.mark().is_none());
         Item { krate: self.krate.clone(), path: steps.cloned().collect() }
+    }
+
+    pub(crate) fn declared(&self) -> Item {
+        let modules = self.path.iter().take_while(|step| step.kind() == Kind::Module).count();
+        let steps = self.path.iter().take(modules + 1).cloned();
+        Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
     pub(crate) fn under(&self) -> Option<&Item> {

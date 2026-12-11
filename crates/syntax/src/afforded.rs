@@ -68,6 +68,7 @@ pub(crate) struct Afforded<'held> {
     stated: BTreeMap<Id, Stated>,
     taking: BTreeMap<Id, Vec<Taking>>,
     spans: BTreeMap<Id, Spanned>,
+    fields: BTreeMap<Item, BTreeSet<BTreeSet<Id>>>,
 }
 
 impl<'held> Afforded<'held> {
@@ -92,7 +93,28 @@ impl<'held> Afforded<'held> {
         let taking: BTreeMap<Id, Vec<Taking>> = Measure::total(parameters);
         let stated = Afforded::stating(resolved, &within, &methods);
         let spans = Afforded::spanning(&owners, &taking);
-        Afforded { resolved, owners, stated, taking, spans }
+        let fields = Afforded::holding(resolved);
+        Afforded { resolved, owners, stated, taking, spans, fields }
+    }
+
+    fn holding(resolved: &'held Resolved) -> BTreeMap<Item, BTreeSet<BTreeSet<Id>>> {
+        let declares = resolved.stated(Relation::Declares);
+        let held = declares
+            .filter_map(|row| resolved.item(row.object).holds(Mark::Held).map(|_held| (row.object, row.subject)));
+        let spots: BTreeMap<Id, Id> = held.collect();
+        let grown = resolved.stated(Relation::Declares).filter(|row| spots.contains_key(&row.subject));
+        let leaves: BTreeMap<Id, Id> = grown.map(|row| (row.object, row.subject)).collect();
+        let names = resolved.stated(Relation::Names(Anchor::Known));
+        let written = names.filter_map(|row| {
+            let spot = leaves.get(&row.subject)?;
+            Some(BTreeMap::from([(*spot, BTreeSet::from([row.object]))]))
+        });
+        let typed: BTreeMap<Id, BTreeSet<Id>> = Measure::total(written);
+        let owned = typed.into_iter().filter_map(|(spot, types)| {
+            let owner = spots.get(&spot)?;
+            Some(BTreeMap::from([(resolved.item(*owner).declared(), BTreeSet::from([types]))]))
+        });
+        Measure::total(owned)
     }
 
     fn spanning(owners: &BTreeMap<Id, Vec<Member>>, taking: &BTreeMap<Id, Vec<Taking>>) -> BTreeMap<Id, Spanned> {
@@ -135,6 +157,16 @@ impl<'held> Afforded<'held> {
 
     pub(crate) fn resolved(&self) -> &'held Resolved {
         self.resolved
+    }
+
+    pub(crate) fn held(&self, owner: Id) -> impl Iterator<Item = &BTreeSet<Id>> {
+        self.fields.get(&self.resolved.item(owner).declared()).into_iter().flatten()
+    }
+
+    pub(crate) fn given(&self, method: Id) -> Option<BTreeSet<Id>> {
+        let stated = self.stated.get(&method)?;
+        let given = stated.taken.iter().find(|(grown, _leaves)| self.gives(**grown).is_some())?;
+        Some(given.1.values().flatten().copied().collect())
     }
 
     pub(crate) fn owners(&self) -> impl Iterator<Item = Owned<'_>> {
