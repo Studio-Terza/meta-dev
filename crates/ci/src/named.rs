@@ -1,3 +1,4 @@
+use console_ports::Argument;
 use file_ports::Location;
 use newtype::{Deserialize, Display, Newtype, Serialize};
 
@@ -20,6 +21,10 @@ pub(crate) struct Count(usize);
 pub(crate) struct Row(String);
 
 impl File {
+    pub(crate) fn argued(argument: &Argument) -> File {
+        File(Location::new(argument.as_os_str()))
+    }
+
     pub(crate) fn joined(&self, below: &File) -> File {
         File(self.0.join(&below.0))
     }

@@ -93,7 +93,8 @@ impl Command {
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
             ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
-                let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
+                let dated =
+                    day.as_os_str().to_str().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
                 dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
@@ -105,11 +106,15 @@ impl Command {
             ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
             ([Some(Word::Version)], _) => Ok(Command::Version),
-            ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
-                at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
-            }
+            ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => at
+                .as_os_str()
+                .to_str()
+                .and_then(Wall::read)
+                .map(Waiting::Until)
+                .map(Command::Wait)
+                .ok_or(Failure::Usage),
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.as_os_str().to_str().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
@@ -158,7 +163,7 @@ impl Command {
 
 impl Word {
     fn heard(spoken: &Argument) -> Option<Word> {
-        Word::VARIANTS.iter().find(|known| spoken == <&str>::from(**known)).copied()
+        Word::VARIANTS.iter().find(|known| spoken.as_os_str() == <&str>::from(**known)).copied()
     }
 }
 
@@ -166,7 +171,7 @@ impl Hooked {
     fn named(event: &Argument) -> Result<Hooked, Failure> {
         HookEvent::VARIANTS
             .iter()
-            .find(|known| event == <&str>::from(**known))
+            .find(|known| event.as_os_str() == <&str>::from(**known))
             .map(|known| Hooked::On(*known))
             .ok_or(Failure::Usage)
     }

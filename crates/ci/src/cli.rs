@@ -43,54 +43,55 @@ impl Cli {
 
     #[must_use]
     pub fn from_args(arguments: &[Argument]) -> Cli {
-        match arguments {
-            [name, limits, stage, flag, mark, program, rest @ ..] if name == Cli::TIMED && flag == Cli::SINCE => {
+        let named = arguments.split_first().map(|(name, given)| (name.as_os_str().to_str(), given));
+        match named {
+            Some((Some(Cli::TIMED), [limits, stage, flag, mark, program, rest @ ..]))
+                if flag.as_os_str() == Cli::SINCE =>
+            {
                 Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
             }
-            [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
+            Some((Some(Cli::TIMED), [limits, stage, program, rest @ ..])) => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, reach, base, head, unselected, shards, output] if name == Cli::PLAN => {
+            Some((Some(Cli::PLAN), [workspace, diff, changed, reach, base, head, unselected, shards, output])) => {
                 let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
-                Cli::Plan(Plan::new(files.map(Cli::file)))
+                Cli::Plan(Plan::new(files.map(File::argued)))
             }
-            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
-                Some(holding) => {
-                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
-                }
+            Some((Some(Cli::SWEEP), [workspace, count, unselected, shards, output])) => match Cli::count(count) {
+                Some(holding) => Cli::Sweep(Sweep::new(
+                    File::argued(workspace),
+                    holding,
+                    [unselected, shards, output].map(File::argued),
+                )),
                 None => Cli::Usage,
             },
-            [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
+            Some((Some(Cli::SHARD), [bearing, shards, held, carried, output])) => {
                 match (Bearing::read(bearing), Cli::count(held)) {
                     (Some(borne), Some(holding)) => {
-                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
+                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(File::argued), holding))
                     }
                     _unread => Cli::Usage,
                 }
             }
-            [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
-                Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
+            Some((Some(Cli::KILLS), [report, shards @ ..])) if !shards.is_empty() => {
+                Cli::Kills(Kills::new(File::argued(report), shards.iter().map(File::argued).collect()))
             }
-            [name, base, head, changed, output] if name == Cli::CONE => {
-                Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
+            Some((Some(Cli::CONE), [base, head, changed, output])) => {
+                Cli::Cone(Cone::new([base, head, changed, output].map(File::argued)))
             }
-            [name, limits, metadata, timings] if name == Cli::BUDGETS => {
-                Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
+            Some((Some(Cli::BUDGETS), [limits, metadata, timings])) => {
+                Cli::Budgets(Budgets::new([limits, metadata, timings].map(File::argued)))
             }
-            [name, limits, metadata, artifacts, cone @ ..] if name == Cli::SUITES => Cli::Suites(Suites::new(
-                [limits, metadata, artifacts].map(Cli::file),
-                cone.iter().map(|named| Crate::new(named.lossy())).collect(),
+            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Cli::Suites(Suites::new(
+                [limits, metadata, artifacts].map(File::argued),
+                cone.iter().map(|member| Crate::new(member.as_os_str().to_string_lossy().into_owned())).collect(),
             )),
             _ => Cli::Usage,
         }
     }
 
-    fn file(argument: &Argument) -> File {
-        File::new(argument.path())
-    }
-
     fn count(argument: &Argument) -> Option<Count> {
-        match argument.lossy().parse() {
+        match argument.as_os_str().to_string_lossy().parse() {
             Ok(held) => Some(Count::new(held)),
             Err(_unread) => None,
         }

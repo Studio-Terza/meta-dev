@@ -79,11 +79,14 @@ impl Timed {
         arguments: &[Argument],
     ) -> Timed {
         Timed {
-            limits: File::new(limits.path()),
-            stage: StageName::new(stage.lossy()),
-            since: since.map(|mark| File::new(mark.path())),
-            program: Program::new(program.lossy()),
-            arguments: arguments.iter().map(|argument| Word::new(argument.lossy())).collect(),
+            limits: File::argued(limits),
+            stage: StageName::new(stage.as_os_str().to_string_lossy().into_owned()),
+            since: since.map(File::argued),
+            program: Program::new(program.as_os_str().to_string_lossy().into_owned()),
+            arguments: arguments
+                .iter()
+                .map(|word| Word::new(word.as_os_str().to_string_lossy().into_owned()))
+                .collect(),
         }
     }
 
