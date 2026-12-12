@@ -15,6 +15,7 @@ use crate::shard::{Bearing, Shard};
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
+use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
