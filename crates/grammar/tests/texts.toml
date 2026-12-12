@@ -11,20 +11,6 @@ cited = [
     "(part) graph#D6",
     "graph#D6 (whole)",
 ]
-# Brief lines bounding where a subagent's commands may reach.
-bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
-# Lines opening and closing a teammate message as the harness delivers it to a subagent.
-envelopes = [
-    '<teammate-message teammate_id="team-lead" summary="Fix D13">',
-    '<teammate-message teammate_id="queuehooks">',
-    '<teammate-message teammate_id="">',
-    "</teammate-message>",
-    '<teammate-message teammate_id="team-lead"> Worktree: /w/x',
-    '<teammate-message teammate_id="team-lead">\n</teammate-message>',
-    "<teammate-message>",
-    "said <teammate-message teammate_id=\"team-lead\">",
-    "",
-]
 # Durations for design wait --for.
 spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 # First lines of pull request bodies: only a spec line closes the spec items it cites.
@@ -395,17 +381,6 @@ prose = [
     "yes\nmerge it",
     "one two three four five six seven eight",
     "Merge it?\nOr hold?",
-    "",
-]
-# Agent report lines, read for what ended, what it aimed at and the head it left.
-reports = [
-    "DONE #851 0123456789abcdef0123456789abcdef01234567",
-    "DONE architecture/own-tests 0123456789abcdef0123456789abcdef01234567",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 ci",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 design Cone::words",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 question architecture#D10",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567",
-    "DONE #851",
     "",
 ]
 # Check links, read for the job that logged the check.

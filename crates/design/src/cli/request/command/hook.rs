@@ -1,11 +1,8 @@
 pub(super) mod answers;
 mod boundary;
-mod bounds;
-mod brief;
 mod cites;
 mod release;
 mod reply;
-mod subagent;
 pub(super) mod tree;
 mod unroll;
 
@@ -19,7 +16,6 @@ use crate::cli::uttered::Uttered;
 use boundary::{Settings, Stopping};
 use release::Used;
 use reply::Hook;
-use subagent::Finishing;
 use unroll::Running;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +35,6 @@ impl Hooked {
         match self {
             Hooked::Install => Settings::installed(ground, tape),
             Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
-            Hooked::On(HookEvent::SubagentStop) => Hooked::replied::<Finishing, A>(input, ground, tape),
             Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, A>(input, ground, tape),
             Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
         }

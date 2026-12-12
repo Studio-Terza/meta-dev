@@ -1,6 +1,5 @@
 use claude_ports::Reply;
-use claude_ports::running::Running;
-use dispatch_ports::{Complained, Printed, Ran, Started};
+use dispatch_ports::Started;
 use json_ports::Grammar;
 
 const RESULT: &str = r#"{"subtype":"success","result":"the reply claude printed"}"#;
@@ -24,33 +23,6 @@ fn a_run_that_errored_said_nothing_or_printed_no_result_replies_with_why() {
     assert_eq!(unread(r#"{"subtype":"error_during_execution","result":"said"}"#), unsucceeded);
     assert_eq!(unread("not the result json"), Err(String::from("claude's output is not its JSON result")));
     assert_eq!(unread(RESULT), Ok(String::from("the reply claude printed")));
-}
-
-#[test]
-fn the_processes_running_are_the_ones_pgrep_printed_a_line_for() {
-    let spelled = |ran: Option<Ran>| {
-        Running::seen(ran)
-            .map(|running| running.pids().iter().map(ToString::to_string).collect::<Vec<String>>())
-            .map_err(|unseen| unseen.to_string())
-    };
-    let printed = |said: &str| Some(Ran::Succeeded(Printed::new(String::from(said))));
-    assert_eq!(spelled(printed("11\n12\n")), Ok(vec![String::from("11"), String::from("12")]));
-    assert_eq!(spelled(printed("11")), Ok(vec![String::from("11")]));
-    assert_eq!(spelled(printed("")), Ok(Vec::new()));
-    assert!(spelled(printed("not a process id")).is_err());
-}
-
-#[test]
-fn a_pgrep_that_matched_nothing_sees_no_process_and_one_that_failed_says_why() {
-    let failed = |printed: &str, complained: &str| {
-        let said = Ran::Failed(Printed::new(String::from(printed)), Complained::new(String::from(complained)));
-        Running::seen(Some(said)).map(|running| running.pids().len()).map_err(|unseen| unseen.to_string())
-    };
-    let unrun = |ran| Running::seen(ran).map(|running| running.pids().len()).map_err(|unseen| unseen.to_string());
-    assert_eq!(failed("", ""), Ok(0));
-    assert_eq!(failed("said", "badly"), Err(String::from("pgrep failed: saidbadly")));
-    assert_eq!(unrun(Some(Ran::Overdue)), Err(String::from("pgrep did not answer")));
-    assert_eq!(unrun(None), Err(String::from("pgrep did not answer")));
 }
 
 #[test]

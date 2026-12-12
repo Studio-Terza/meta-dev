@@ -13,7 +13,7 @@ use file_ports::Text;
 use machine::Refusal;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
+use super::super::answers::{Asked, Heading, Replied, Shelf, Unread};
 use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
@@ -193,9 +193,8 @@ impl Tree {
         Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
     }
 
-    pub fn searching(&self, said: &Body, moment: Moment, scratch: &Place) -> Prompt {
-        let opening: &'static str = moment.into();
-        let asked = format!("{opening}\n{said}\n\n{}", Task::Searching.said(&self.outline()).read());
+    pub fn searching(&self, said: &Body, scratch: &Place) -> Prompt {
+        let asked = format!("{}\n{said}\n\n{}", Asked::STOPPED, Task::Searching.said(&self.outline()).read());
         Prompt::new(&asked, Model::Haiku, scratch.inner())
     }
 

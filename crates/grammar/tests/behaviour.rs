@@ -5,7 +5,6 @@ use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::bare::Bare;
-use grammar::bound::{Bound, Envelope};
 use grammar::detail::{Cited, Delivery};
 use grammar::git::{Blames, Hunks, Range, Worktree, Worktrees};
 use grammar::github::{Remote, Slug};
@@ -13,7 +12,7 @@ use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::prose::Prose;
-use grammar::report::{AgentReport, BranchName, Cause, Ended, JobLink, Target as ReportTarget};
+use grammar::report::{BranchName, JobLink};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
 use grammar::shell::{Plain, Ran, Reach, Target, Unreadable};
@@ -54,8 +53,6 @@ struct Texts {
     bare: Vec<String>,
     cited: Vec<String>,
     spans: Vec<String>,
-    bounds: Vec<String>,
-    envelopes: Vec<String>,
     spec_lines: Vec<String>,
     lines: Vec<String>,
     notices: Vec<String>,
@@ -74,7 +71,6 @@ struct Texts {
     blames: Vec<String>,
     worktrees: Vec<String>,
     prose: Vec<String>,
-    reports: Vec<String>,
     links: Vec<String>,
 }
 
@@ -109,20 +105,6 @@ impl Said {
     fn worktree(worktree: &Worktree<'_>) -> String {
         format!("{} {:?} {:?}", worktree.path(), worktree.head(), worktree.branch().map(|named| named.to_string()))
     }
-
-    fn report(report: &AgentReport<'_>) -> String {
-        let named = match report.target() {
-            ReportTarget::Pull(pull) => format!("pull {pull}"),
-            ReportTarget::Branch(branch) => format!("branch {branch}"),
-        };
-        let blocked = match report.ended() {
-            Ended::Done => String::from("done"),
-            Ended::Blocked(Cause::Infrastructure) => String::from("blocked on infrastructure"),
-            Ended::Blocked(Cause::Design(function)) => format!("blocked on {:?}", function.segments()),
-            Ended::Blocked(Cause::Question(cited)) => format!("blocked asking {}", cited.detail()),
-        };
-        format!("{named} {} {blocked}", report.head())
-    }
 }
 
 #[derive(Debug)]
@@ -146,8 +128,6 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
                 .collect();
             format!("{each:?}")
         }))
-        .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
-        .chain(Lexed("envelope", &texts.envelopes).shown(|text| format!("{:?}", Envelope::read(text))))
         .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
         .chain(Lexed("spec line", &texts.spec_lines).shown(|text| {
             let cited =
@@ -210,10 +190,6 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             let read = Prose::from(text);
             format!("{} {:?}", read.words(), read.answered())
         }))
-        .chain(
-            Lexed("report", &texts.reports)
-                .shown(|text| format!("{:?}", AgentReport::read(text).as_ref().map(Said::report))),
-        )
         .chain(
             Lexed("link", &texts.links)
                 .shown(|text| format!("{:?}", JobLink::read(text).map(|linked| linked.job().to_string()))),

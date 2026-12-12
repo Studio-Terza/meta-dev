@@ -14,21 +14,6 @@ cited "graph#D6 (part)": ["graph 6 Partial"]
 cited "graph#D6 (part), graph#D7": ["graph 6 Partial", "graph 7 Complete"]
 cited "(part) graph#D6": ["graph 6 Complete"]
 cited "graph#D6 (whole)": ["graph 6 Complete"]
-bound "Worktree: /w/wt-store": Some(Worktree("/w/wt-store"))
-bound "Shared: /w/specs": Some(Shared("/w/specs"))
-bound "Worktree /w/wt-store, branch b": None
-bound "Worktree: w/rel": None
-bound "Shared: /a\n/b": None
-bound "": None
-envelope "<teammate-message teammate_id=\"team-lead\" summary=\"Fix D13\">": Some(Opens("team-lead"))
-envelope "<teammate-message teammate_id=\"queuehooks\">": Some(Opens("queuehooks"))
-envelope "<teammate-message teammate_id=\"\">": Some(Opens(""))
-envelope "</teammate-message>": Some(Closes)
-envelope "<teammate-message teammate_id=\"team-lead\"> Worktree: /w/x": None
-envelope "<teammate-message teammate_id=\"team-lead\">\\n</teammate-message>": None
-envelope "<teammate-message>": None
-envelope "said <teammate-message teammate_id=\"team-lead\">": None
-envelope "": None
 span "90s": Some(90)
 span "45m": Some(2700)
 span "2h": Some(7200)
@@ -814,14 +799,6 @@ prose "yes\nmerge it": 3 Some("merge it")
 prose "one two three four five six seven eight": 8 Some("one two three four five six seven eight")
 prose "Merge it?\nOr hold?": 4 Some("Or hold?")
 prose "": 0 None
-report "DONE #851 0123456789abcdef0123456789abcdef01234567": Some("pull 851 0123456789abcdef0123456789abcdef01234567 done")
-report "DONE architecture/own-tests 0123456789abcdef0123456789abcdef01234567": Some("branch architecture/own-tests 0123456789abcdef0123456789abcdef01234567 done")
-report "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 ci": Some("pull 851 0123456789abcdef0123456789abcdef01234567 blocked on infrastructure")
-report "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 design Cone::words": Some("pull 851 0123456789abcdef0123456789abcdef01234567 blocked on [\"Cone\", \"words\"]")
-report "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 question architecture#D10": Some("pull 851 0123456789abcdef0123456789abcdef01234567 blocked asking 10")
-report "BLOCKED #851 0123456789abcdef0123456789abcdef01234567": None
-report "DONE #851": None
-report "": None
 link "https://github.com/Studio-Terza/meta-dev/actions/runs/4242/job/8484": Some("8484")
 link "https://github.com/o/n/actions/runs/1/job/2?pr=3": Some("2")
 link "/job/0": None
