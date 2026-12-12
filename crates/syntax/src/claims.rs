@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Newtype, Ours, Wrapping};
+use newtype::{Newtype, Ours};
 
+use crate::finding::Found;
 use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -56,6 +58,7 @@ pub(crate) enum Mark {
     Mutated,
     Returned,
     Coloured,
+    Held,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -129,6 +132,22 @@ pipeline::measured! {
     }
 }
 
+impl Named {
+    pub(crate) fn read(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Line {
+    pub(crate) fn found(self, problem: impl fmt::Display, fix: &'static str) -> Found {
+        Found::at(self.0, problem, fix)
+    }
+
+    pub(crate) fn number(self) -> usize {
+        self.0
+    }
+}
+
 impl Step {
     pub(crate) fn of(kind: Kind, name: &str) -> Step {
         Step::Named { kind, name: Named::new(name.to_owned()) }
@@ -165,7 +184,7 @@ impl Step {
 
     pub(crate) fn shown(&self) -> &str {
         match self {
-            Step::Named { name, .. } => name.inner(),
+            Step::Named { name, .. } => name.read(),
             Step::Marked(mark) => (*mark).into(),
         }
     }
@@ -220,7 +239,7 @@ impl Item {
     }
 
     pub(crate) fn shown(&self) -> &str {
-        self.path.last().map_or_else(|| self.krate.inner().as_str(), Step::shown)
+        self.path.last().map_or_else(|| self.krate.read(), Step::shown)
     }
 
     pub(crate) fn steps(&self) -> &[Step] {
@@ -234,10 +253,10 @@ impl Item {
 
     pub(crate) fn crated(&self, grain: Grain) -> Item {
         match grain {
-            Grain::Whole => Item::stepped(self.krate.inner(), Vec::new()),
+            Grain::Whole => Item::stepped(self.krate.read(), Vec::new()),
             Grain::Rooted => {
                 let root = self.path.first().map_or_default(|first| vec![first.clone()]);
-                Item::stepped(self.krate.inner(), root)
+                Item::stepped(self.krate.read(), root)
             }
         }
     }
@@ -257,7 +276,7 @@ impl Item {
 
     pub(crate) fn exported(&self) -> Item {
         let named: Vec<String> = self.path.last().map(|last| last.shown().to_owned()).into_iter().collect();
-        Item::of(self.kind(), self.krate.inner(), &named)
+        Item::of(self.kind(), self.krate.read(), &named)
     }
 
     pub(crate) fn placed(&self) -> Option<&Item> {
@@ -267,6 +286,12 @@ impl Item {
     pub(crate) fn plain(&self) -> Item {
         let steps = self.path.iter().take_while(|step| step.mark().is_none());
         Item { krate: self.krate.clone(), path: steps.cloned().collect() }
+    }
+
+    pub(crate) fn declared(&self) -> Item {
+        let modules = self.path.iter().take_while(|step| step.kind() == Kind::Module).count();
+        let steps = self.path.iter().take(modules + 1).cloned();
+        Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
     pub(crate) fn under(&self) -> Option<&Item> {
@@ -517,7 +542,7 @@ pub(crate) struct Filed<'held> {
 
 impl Filed<'_> {
     pub(crate) fn shown(&self) -> Arc<Location> {
-        Arc::new(Location::from(self.file.inner().as_str()))
+        Arc::new(Location::from(self.file.read()))
     }
 
     pub(crate) fn situation(&self) -> Read {
@@ -527,7 +552,7 @@ impl Filed<'_> {
 
     pub(crate) fn krate(&self) -> &str {
         let mut stated = self.claims.stated(Relation::Situates);
-        stated.find_map(|claim| claim.subject.kinded(Kind::File)).map_or("", |file| file.krate.inner().as_str())
+        stated.find_map(|claim| claim.subject.kinded(Kind::File)).map_or("", |file| file.krate.read())
     }
 
     pub(crate) fn compiled(&self) -> Option<&Item> {

@@ -2,7 +2,7 @@ use console_ports::{Heard, Shown};
 use invariants::Ignoring;
 use json_ports::{Decode, Fields, Json};
 use machine::{Answerer, Edge, Ended, Played, Tape};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 
 use super::super::Ground;
 use super::super::emit::Applied;
@@ -13,7 +13,7 @@ use crate::{HookEvent, Outcome};
 
 pub trait Hook: Decode {
     fn heard(heard: Heard) -> Result<Self, Failure> {
-        Json::read(heard.inner()).map_err(Failure::Unheard)
+        heard.read().map_err(Failure::Unheard)
     }
 
     fn answered<'hook, A: Answerer>(

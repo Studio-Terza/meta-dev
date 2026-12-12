@@ -3,8 +3,8 @@ mod turns;
 mod value;
 
 use design_messages::{
-    Branching, Branchings, CallSpent, Day, DayCalls, DayTools, DetailId, Headed, ProjectName, PullDetail, PullDetails,
-    PullId, PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
+    Branching, Branchings, CallSpent, Day, DayCalls, DayTools, Headed, ProjectName, PullDetail, PullDetails, PullId,
+    PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
 };
 use dispatch_ports::Unanswered;
 use file_ports::Text;
@@ -13,7 +13,6 @@ use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
 use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, State};
-use newtype::Wrapping;
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
@@ -162,13 +161,11 @@ impl Spending {
         let Spending { day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: origin.clone().map(|Origin { checkout, repository }| PullList {
-                    repository,
-                    directory: checkout.inner().clone(),
-                }),
-                runs: origin.map(|Origin { checkout, repository }| RecentRuns {
-                    repository,
-                    directory: checkout.inner().clone(),
+                listed: origin
+                    .clone()
+                    .map(|Origin { checkout, repository }| checkout.at(|directory| PullList { repository, directory })),
+                runs: origin.map(|Origin { checkout, repository }| {
+                    checkout.at(|directory| RecentRuns { repository, directory })
                 }),
                 day,
                 specs,
@@ -236,32 +233,37 @@ impl Spending {
         let Spent { calls, tools, worktrees, runs } = state.spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
-        Ended(Ok(Uttered::new(shown, ledger.ended())))
+        Ended(Ok(ledger.made(|ended| Uttered::new(shown, ended))))
     }
 
     fn row(listed: &Listed) -> PullRow {
-        let standing = match listed.state() {
-            PullState::Open => Standing::Open,
-            PullState::Merged => Standing::Merged,
-            PullState::Closed => Standing::Closed,
-        };
-        PullRow::new(Spending::numbered(listed), Headed::new(listed.headed().as_ref().to_owned()), standing)
+        listed.made(|_number, state, headed| {
+            let standing = match state {
+                PullState::Open => Standing::Open,
+                PullState::Merged => Standing::Merged,
+                PullState::Closed => Standing::Closed,
+            };
+            PullRow::new(Spending::numbered(listed), Headed::new(headed.as_ref().to_owned()), standing)
+        })
     }
 
     fn cited(listed: &Listed) -> Vec<PullDetail> {
         let summary = listed.summary();
         let line = summary.as_deref().and_then(SpecLine::read);
-        let details: Vec<Detail> = line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect());
+        let details: Vec<Detail> =
+            line.map_or_default(|read| read.cited().iter().copied().map(|cited| cited.made()).collect());
         details
             .iter()
             .map(|detail| {
-                let number = DetailId::new(i64::from(detail.number().inner().get()));
-                PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)
+                detail.made(|project, held| {
+                    let named = ProjectName::new(project.to_string());
+                    PullDetail::new(Spending::numbered(listed), named, held.id())
+                })
             })
             .collect()
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        PullId::new(i64::from(listed.number().inner().get()))
+        listed.made(|number, _state, _headed| number.counted(|held| PullId::new(i64::from(held.get()))))
     }
 }

@@ -3,8 +3,14 @@ mod reading;
 mod spelled;
 mod walk;
 
+use std::str::FromStr;
+
 use file_ports::Location;
+use invariants::Ignoring;
+use newtype::{Display, Newtype};
 use pipeline::{Stepping, Walk};
+
+use crate::Unlexed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plain {
@@ -30,6 +36,9 @@ pub struct Ran {
     program: String,
     spoken: Vec<String>,
 }
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Spoken(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
@@ -184,9 +193,8 @@ impl Plain {
         &self.branched
     }
 
-    #[must_use]
-    pub fn ended(&self) -> &Directory {
-        &self.ended
+    pub fn ending<Held>(&self, built: impl FnOnce(&Directory) -> Held) -> Held {
+        built(&self.ended)
     }
 
     #[must_use]
@@ -207,15 +215,21 @@ impl Ran {
     }
 
     #[must_use]
-    pub fn spoken(&self) -> &[String] {
-        &self.spoken
+    pub fn shown(&self) -> Spoken {
+        let said = self.spoken.first().map_or_else(|| self.program.clone(), |verb| format!("{} {verb}", self.program));
+        Spoken(said)
+    }
+
+    #[must_use]
+    pub fn verbed<Verb: FromStr>(&self) -> Option<Verb> {
+        let both = Verb::from_str(&self.spoken.join(" ")).ignoring(Unlexed::NotThisGrammar);
+        both.or_else(|| self.spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Unlexed::NotThisGrammar)))
     }
 }
 
 impl Pushed {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
+    pub fn made<Held>(&self, built: impl FnOnce(&Directory) -> Held) -> Held {
+        built(&self.directory)
     }
 
     fn beneath(self, outer: &Directory) -> Pushed {
@@ -224,9 +238,8 @@ impl Pushed {
 }
 
 impl Branched {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
+    pub fn made<Held>(&self, built: impl FnOnce(&Directory) -> Held) -> Held {
+        built(&self.directory)
     }
 
     #[must_use]
@@ -247,14 +260,8 @@ impl Unreadable {
 }
 
 impl Edited {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
-    }
-
-    #[must_use]
-    pub fn edit(&self) -> &Edit {
-        &self.edit
+    pub fn made<Held>(&self, built: impl FnOnce(&Edit, &Directory) -> Held) -> Held {
+        built(&self.edit, &self.directory)
     }
 
     fn beneath(self, outer: &Directory) -> Edited {

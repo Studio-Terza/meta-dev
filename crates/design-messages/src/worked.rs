@@ -1,18 +1,18 @@
-use newtype::{Newtype, Serialize, Spelled};
+use newtype::{Display, Newtype, Serialize, Spelled};
 use port_core::Op;
 use store_ports::{Batch, Columns, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, WorkingDirectory};
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Headed(String);
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PullId(i64);
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProjectName(String);
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DetailId(i64);
 
 #[derive(
@@ -148,19 +148,11 @@ impl Worked {
 }
 
 impl Branching {
-    #[must_use]
-    pub fn place(&self) -> &WorkingDirectory {
-        &self.place
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn target(&self) -> &Body {
-        &self.target
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held WorkingDirectory, &'held Instant, &'held Body) -> Held,
+    ) -> Held {
+        built(&self.place, &self.at, &self.target)
     }
 }
 
@@ -170,19 +162,8 @@ impl PullRow {
         PullRow { number, branch, state }
     }
 
-    #[must_use]
-    pub fn number(&self) -> PullId {
-        self.number
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &Headed {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn state(&self) -> Standing {
-        self.state
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(PullId, &'held Headed, Standing) -> Held) -> Held {
+        built(self.number, &self.branch, self.state)
     }
 }
 
@@ -192,19 +173,8 @@ impl PullDetail {
         PullDetail { pull, project, detail }
     }
 
-    #[must_use]
-    pub fn pull(&self) -> PullId {
-        self.pull
-    }
-
-    #[must_use]
-    pub fn project(&self) -> &ProjectName {
-        &self.project
-    }
-
-    #[must_use]
-    pub fn detail(&self) -> DetailId {
-        self.detail
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(PullId, &'held ProjectName, DetailId) -> Held) -> Held {
+        built(self.pull, &self.project, self.detail)
     }
 }
 

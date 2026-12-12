@@ -1,12 +1,10 @@
 use std::io::{self, Read, Write};
-use std::os::unix::process::CommandExt;
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
-use newtype::Wrapping;
 use port_core::{Pass, Real, Serve};
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
@@ -41,7 +39,6 @@ enum Waited {
 impl SystemShell {
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
-    const CURRENT: &'static str = "PWD";
 
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
         match call.output() {
@@ -53,18 +50,9 @@ impl SystemShell {
         }
     }
 
-    fn command(call: &Call) -> Command {
-        let mut command = Command::new(call.program());
-        command
-            .args(call.arguments())
-            .current_dir(call.directory())
-            .env(SystemShell::CURRENT, call.directory().as_os_str())
-            .process_group(0);
-        command
-    }
-
     fn detached(call: &Call) -> Result<Ran, DispatchFailure> {
-        let child = SystemShell::command(call)
+        let child = call
+            .commanded()
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -75,19 +63,15 @@ impl SystemShell {
 
     fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
         let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
-        let mut child = SystemShell::command(call)
-            .stdin(input)
-            .stdout(stdout)
-            .stderr(stderr)
-            .spawn()
-            .map_err(DispatchFailure::Spawn)?;
+        let mut child =
+            call.commanded().stdin(input).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
         call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);
         let pid = child.id();
         let (sending, waiting) = mpsc::channel();
         thread::spawn(move || sending.send(child.wait()).ignoring(Ignored::Unsent));
-        let deadline = Deadline::after(Wall::now(), call.timeout());
+        let deadline = call.deadline(Wall::now());
         Ok(Running { pid, waiting, deadline, reading, complaining })
     }
 
@@ -176,6 +160,6 @@ impl Serve<Call> for SystemShell {
 
 impl Serve<Fan> for SystemShell {
     fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(fan.inner().iter().map(SystemShell::launched).collect())
+        SystemShell::awaited(fan.calls().iter().map(SystemShell::launched).collect())
     }
 }

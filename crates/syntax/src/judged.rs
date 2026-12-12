@@ -113,9 +113,8 @@ impl Judged {
         self.queries.queries()
     }
 
-    #[must_use]
-    pub fn families(self) -> Families {
-        self.families
+    pub fn made<Held>(self, built: impl FnOnce(Families) -> Held) -> Held {
+        built(self.families)
     }
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {

@@ -3,7 +3,6 @@ use std::time::TryFromFloatSecsError;
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
 use machine::Refusal;
-use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
 use crate::named::{Count, File, Program, Row, StageName};
@@ -14,9 +13,9 @@ pub(crate) enum Failure {
         "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <base> <head> <unselected> <shards> <output>\n       ci mutants-sweep <workspace> <shards-held> <unselected> <shards> <output>\n       ci mutants-shard (gate | sweep) <shards> <shard> <unselected> <output>\n       ci kill-matrix <report> <shard>...\n       ci cone <base> <head> <changed> <output>\n       ci crate-budgets <limits> <metadata> <timings>\n       ci crate-tests <limits> <metadata> <artifacts> [<crate>...]"
     )]
     Usage,
-    #[error("cannot read {}: {said}", .path.inner().display())]
+    #[error("cannot read {}: {said}", .path.shown().read())]
     Unreadable { path: File, said: Refusal },
-    #[error("cannot write {}: {said}", .path.inner().display())]
+    #[error("cannot write {}: {said}", .path.shown().read())]
     Unwritable { path: File, said: Refusal },
     #[error("cannot read the limits: {0}")]
     Limits(#[from] TomlFailure),
@@ -30,7 +29,7 @@ pub(crate) enum Failure {
     Overspent(StageName),
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
-    #[error("{} does not hold a start time in seconds since 1970, before now", .0.inner().display())]
+    #[error("{} does not hold a start time in seconds since 1970, before now", .0.shown().read())]
     Unmarked(File),
     #[error("cannot start {program}: {said}")]
     Unstarted { program: Program, said: Refusal },
@@ -40,7 +39,7 @@ pub(crate) enum Failure {
     Shards(JsonFailure),
     #[error("the plan holds no shard {0}")]
     Unplanned(Count),
-    #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
+    #[error("cannot read the outcomes in {}: {source}", .path.shown().read())]
     Outcomes { path: File, source: JsonFailure },
     #[error("cannot read the cargo metadata: {0}")]
     Metadata(JsonFailure),

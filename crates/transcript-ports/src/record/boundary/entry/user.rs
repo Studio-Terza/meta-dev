@@ -91,7 +91,7 @@ impl User {
 
     pub fn step(&self) -> Option<Step> {
         let opening = self.content.opening()?;
-        let rooted = self.stamp.parent().is_none();
+        let rooted = self.stamp.rooted().is_some();
         let trigger = match (self.compacted.0, Harnessed::read(opening), self.turn) {
             (Some(Injected), _, _) => Trigger::Compacted,
             (None, Some(Harnessed::Continuation), _) => Trigger::Restarted,
@@ -111,11 +111,11 @@ impl User {
     }
 
     fn fallen(&self) -> Trigger {
-        match (&self.origin, self.meta.0, self.stamp.parent()) {
+        match (&self.origin, self.meta.0, self.stamp.rooted()) {
             (Some(origin), _, _) => origin.trigger(),
             (None, Some(Injected), _) => Trigger::Tick,
-            (None, None, None) => Trigger::Spawned,
-            (None, None, Some(_)) => Trigger::Owner,
+            (None, None, Some(_rooted)) => Trigger::Spawned,
+            (None, None, None) => Trigger::Owner,
         }
     }
 }

@@ -8,10 +8,9 @@ use file_ports::Location;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use newtype::Wrapping;
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
-    Skipped, Spend, Step, TaskId, Turn, Unrecognised,
+    Skipped, Step, TaskId, Turn, Unrecognised,
 };
 
 ignored! {
@@ -27,52 +26,50 @@ struct Transcript;
 
 impl Transcript {
     fn shown(line: Line) -> Vec<String> {
-        let edge = |skipped: &Skipped| skipped.parent().map(|above| format!("{} after {above}", skipped.uuid()));
+        let edge = |skipped: &Skipped| skipped.made(|uuid, parent| parent.map(|above| format!("{uuid} after {above}")));
         match line {
             Line::Said(record) => vec![Transcript::said(&record)],
-            Line::Fed(fed) => {
-                let placed = edge(fed.placed()).map_or_else(String::new, |after| format!(" [{after}]"));
-                vec![format!("fed at {}{placed}: {}", fed.at(), fed.text())]
-            }
+            Line::Fed(fed) => fed.made(|placed, at, text| {
+                let shown = edge(placed).map_or_else(String::new, |after| format!(" [{after}]"));
+                vec![format!("fed at {at}{shown}: {text}")]
+            }),
             Line::Ended(task) => vec![format!("ended {task}")],
             Line::Skipped(skipped) => edge(&skipped).into_iter().collect(),
             Line::Unrecognised(unrecognised) => {
                 let unknown: &Unrecognised = &unrecognised;
                 let passing = unknown.passing().as_ref().and_then(edge);
-                [format!("unrecognised {}", unknown.kind())].into_iter().chain(passing).collect()
+                unknown.made(|kind| [format!("unrecognised {kind}")].into_iter().chain(passing).collect())
             }
         }
     }
 
     fn said(record: &Record) -> String {
-        let parent = record.parent().map(ToString::to_string);
-        format!(
-            "{:?} {} [{} in {} after {parent:?} at {}]",
-            record.author(),
-            record.text(),
-            record.uuid(),
-            record.session(),
-            record.stamp()
-        )
+        record.made(|uuid, parent, session, at, author, text| {
+            let above = parent.map(ToString::to_string);
+            format!("{author:?} {text} [{uuid} in {session} after {above:?} at {at}]")
+        })
     }
 
     fn called(call: &Call) -> String {
-        let spent =
-            [Spend::Fresh, Spend::Written, Spend::Read, Spend::Output].map(|spend| *call.usage().spent(spend).inner());
         let tools: Vec<String> = call
             .tools()
             .iter()
-            .map(|tool| {
-                format!("{} {} {:?}", tool.id().inner(), tool.name().inner(), tool.target().map(ToString::to_string))
-            })
+            .map(|tool| tool.made(|id, name, target| format!("{id} {name} {:?}", target.map(ToString::to_string))))
             .collect();
-        format!("{} {spent:?} {tools:?} {:?}", call.message().inner(), call.place().map(|place| place.inner().clone()))
+        call.made(|message, _session, _at, _model, usage, place| {
+            let spent = usage.made(|fresh, written, read, output| {
+                [fresh, written, read, output].map(|held| held.to_string()).join(", ")
+            });
+            format!("{message} [{spent}] {tools:?} {:?}", place.map(ToString::to_string))
+        })
     }
 
     fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<String> {
         read.into_iter()
             .filter_map(|line| match line {
-                Line::Said(record) => Some(record.uuid().to_string()),
+                Line::Said(record) => {
+                    Some(record.made(|uuid, _parent, _session, _at, _author, _text| uuid.to_string()))
+                }
                 Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
             })
             .collect()
@@ -203,16 +200,16 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 
 #[test]
 fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
-    let made = |count: i64| Offset::try_new(count).map(|offset| *offset.inner()).map_err(|why| why.to_string());
+    let made = |count: i64| Offset::try_new(count).map(|held| held.to_string()).map_err(|why| why.to_string());
     Passed::all([
-        Passed::equal(&made(7), &Ok(7)),
-        Passed::equal(&made(0), &Ok(0)),
+        Passed::equal(&made(7), &Ok(String::from("7"))),
+        Passed::equal(&made(0), &Ok(String::from("0"))),
         Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
         Passed::equal(
             &Offset::try_new(7)
-                .map(|offset| offset.advanced(5).map(|ahead| *ahead.inner()))
+                .map(|offset| offset.advanced(5).map(|held| held.to_string()))
                 .map_err(|why| why.to_string()),
-            &Ok(Some(12)),
+            &Ok(Some(String::from("12"))),
         ),
     ])
 }
@@ -236,8 +233,9 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     let text = lines.concat();
     Passed::all((0..=text.len()).map(|cut| {
         let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
-        let resumed = usize::try_from(first.cursor().inner().position())?;
-        let second = Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), first.cursor())?;
+        let resumed = first.reached(|cursor| usize::try_from(cursor.position()))?;
+        let second =
+            first.reached(|cursor| Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), cursor))?;
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))

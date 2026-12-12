@@ -1,12 +1,12 @@
 use console_ports::Shown;
 use design_messages::Said;
-use digest_ports::{Digested, Hex};
-use newtype::{Ours, Wrapping};
+use digest_ports::Digested;
+use newtype::Ours;
 use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
-use crate::cli::{Count, Permille, Sought};
+use crate::cli::{Count, Missed, Permille, Sought};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Scored {
@@ -32,7 +32,7 @@ pub struct Record {
 pub enum Verdict {
     Held,
     Stale(Sought),
-    Unread(Count),
+    Unread(Missed),
 }
 
 impl Scored {
@@ -49,7 +49,10 @@ impl Scored {
     }
 }
 
-impl Record {
+#[derive(Debug)]
+pub struct Search;
+
+impl Search {
     const SEARCH: [&'static str; 8] = [
         include_str!("../../../../../../design-messages/src/owner_said/boundary.rs"),
         include_str!("../hook/answers.rs"),
@@ -62,13 +65,15 @@ impl Record {
     ];
 
     pub fn digest() -> Sought {
-        Sought::new(Hex::encoded(Digested::of(Record::SEARCH.concat().as_bytes()).bytes()))
+        Sought::new(Digested::of(Search::SEARCH.concat().as_bytes()).shown())
     }
+}
 
+impl Record {
     pub fn of(scored: &[Scored]) -> Record {
         let sum = |part: fn(&Scored) -> Count| Count::total(scored.iter().map(part));
         Record {
-            search: Record::digest(),
+            search: Search::digest(),
             cases: Count::new(scored.len()),
             injected: sum(|each| each.injected),
             bearing: sum(|each| each.bearing),
@@ -89,11 +94,10 @@ impl Record {
     }
 
     pub fn judged(&self) -> Verdict {
-        let unread = self.unread.summed();
-        match (self.search == Record::digest(), *unread.inner() == 0) {
+        match (self.search == Search::digest(), self.unread.missed()) {
             (false, _read) => Verdict::Stale(self.search.clone()),
-            (true, false) => Verdict::Unread(unread),
-            (true, true) => Verdict::Held,
+            (true, Some(missed)) => Verdict::Unread(missed),
+            (true, None) => Verdict::Held,
         }
     }
 }

@@ -3,7 +3,7 @@ use std::time::Duration;
 use console_ports::Shown;
 use invariants::Ignoring;
 use machine::{Answerer, Driven, Ended, Next, Played, Say, State, Tape};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::Outcome;
@@ -47,7 +47,7 @@ struct Waited {
 
 impl Waiting {
     pub fn waited<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let start = tape.now();
+        let start = tape.made(|now| now);
         let deadline = match self {
             Waiting::Until(wall) => Deadline::new(wall),
             Waiting::For(span) => Deadline::after(start, span),
@@ -85,7 +85,7 @@ impl Watch {
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
-                let left = self.deadline.inner().since(now);
+                let left = self.deadline.left(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 match Deadline::new(self.told).due(now) {

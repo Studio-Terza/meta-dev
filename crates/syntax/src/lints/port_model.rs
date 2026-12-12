@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::Measure;
 
 use crate::afforded::Afforded;
@@ -42,7 +41,7 @@ impl PortModel {
         let leaked = namings.iter().filter_map(|naming| PortModel::exported(resolved, naming.row).map(|_| naming)).map(
             |naming| {
                 let said = format_args!("pub use of {}", naming.foreign.shown());
-                let found = Found::at(*naming.row.line.inner(), said, PortModel::LEAK_FIX);
+                let found = naming.row.line.found(said, PortModel::LEAK_FIX);
                 found.in_file(PortModel::HEADLINE, &resolved.filing(naming.row.file).path)
             },
         );

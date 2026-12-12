@@ -2,6 +2,7 @@ use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
 
+use crate::detail::Cited;
 use crate::{Grammar, Unlexed, Unread};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,7 +39,7 @@ impl<'text> SpecTrailer<'text> {
     }
 
     #[must_use]
-    pub fn value(&self) -> &'text str {
-        self.0
+    pub fn cited(&self) -> Vec<Cited<'text>> {
+        Cited::each(self.0)
     }
 }

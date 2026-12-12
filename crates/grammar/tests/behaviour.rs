@@ -30,6 +30,20 @@ test_failure::round_trips! {
 }
 
 #[test]
+fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<ExitCode, Failed> {
+    let verbed = |line: &str| match Plain::read(line, Reach::Plain) {
+        Ok(plain) => plain.ran().first().and_then(Ran::verbed::<NonZeroU32>),
+        Err(_unreadable) => None,
+    };
+    Passed::all([
+        Passed::equal(&verbed("git 5"), &NonZeroU32::new(5)),
+        Passed::equal(&verbed("git 7 now"), &NonZeroU32::new(7)),
+        Passed::equal(&verbed("git now 7"), &None),
+        Passed::equal(&verbed("git"), &None),
+    ])
+}
+
+#[test]
 fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode, Failed> {
     let names = Drawn::of("[a-z0-9-]{1,12}");
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|");
@@ -81,44 +95,47 @@ struct Said;
 impl Said {
     fn plain(plain: &Plain) -> String {
         let spoken: Vec<String> = plain.ran().iter().map(Said::ran).collect();
-        let pushed: Vec<String> = plain.pushes().iter().map(|pushed| format!("{:?}", pushed.directory())).collect();
+        let pushed: Vec<String> = plain.pushes().iter().map(|pushed| pushed.made(|at| format!("{at:?}"))).collect();
         let branched: Vec<String> = plain
             .branched()
             .iter()
-            .map(|branched| format!("{} {:?}", branched.branch(), branched.directory()))
+            .map(|branched| branched.made(|at| format!("{} {at:?}", branched.branch())))
             .collect();
         let edits: Vec<String> =
-            plain.edits().iter().map(|edited| format!("{:?} {:?}", edited.edit(), edited.directory())).collect();
+            plain.edits().iter().map(|edited| edited.made(|edit, at| format!("{edit:?} {at:?}"))).collect();
         let named: Vec<&str> = plain.named().iter().map(Target::text).collect();
-        format!(
-            "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {:?} {:?} {:?} {:?}",
-            plain.ended(),
-            plain.unruled().len(),
-            plain.interpreted().len(),
-            plain.merges().len()
-        )
+        plain.ending(|ended| {
+            format!(
+                "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended:?} {:?} {:?} {:?}",
+                plain.unruled().len(),
+                plain.interpreted().len(),
+                plain.merges().len()
+            )
+        })
     }
 
     fn ran(ran: &Ran) -> String {
-        format!("{} {:?}", ran.program(), ran.spoken())
+        format!("{} {:?}", ran.program(), ran.shown())
     }
 
     fn worktree(worktree: &Worktree<'_>) -> String {
-        format!("{} {:?} {:?}", worktree.path(), worktree.head(), worktree.branch().map(|named| named.to_string()))
+        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(|named| named.to_string())))
     }
 
     fn report(report: &AgentReport<'_>) -> String {
-        let named = match report.target() {
-            ReportTarget::Pull(pull) => format!("pull {pull}"),
-            ReportTarget::Branch(branch) => format!("branch {branch}"),
-        };
-        let blocked = match report.ended() {
-            Ended::Done => String::from("done"),
-            Ended::Blocked(Cause::Infrastructure) => String::from("blocked on infrastructure"),
-            Ended::Blocked(Cause::Design(function)) => format!("blocked on {:?}", function.segments()),
-            Ended::Blocked(Cause::Question(cited)) => format!("blocked asking {}", cited.detail()),
-        };
-        format!("{named} {} {blocked}", report.head())
+        report.made(|ended, target, head| {
+            let named = match target {
+                ReportTarget::Pull(pull) => format!("pull {pull}"),
+                ReportTarget::Branch(branch) => format!("branch {branch}"),
+            };
+            let blocked = match ended {
+                Ended::Done => String::from("done"),
+                Ended::Blocked(Cause::Infrastructure) => String::from("blocked on infrastructure"),
+                Ended::Blocked(Cause::Design(function)) => format!("blocked on {:?}", function.segments()),
+                Ended::Blocked(Cause::Question(cited)) => format!("blocked asking {cited}"),
+            };
+            format!("{named} {head} {blocked}")
+        })
     }
 }
 
@@ -137,15 +154,12 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
-            let each: Vec<String> = Cited::each(text)
-                .iter()
-                .map(|cited| format!("{} {} {:?}", cited.project(), cited.detail(), cited.delivery()))
-                .collect();
+            let each: Vec<String> = Cited::each(text).iter().map(ToString::to_string).collect();
             format!("{each:?}")
         }))
         .chain(Lexed("bound", &texts.bounds).shown(|text| format!("{:?}", Bound::read(text))))
         .chain(Lexed("envelope", &texts.envelopes).shown(|text| format!("{:?}", Envelope::read(text))))
-        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::seconds))))
+        .chain(Lexed("span", &texts.spans).shown(|text| format!("{:?}", Span::read(text).map(Span::timeout))))
         .chain(Lexed("spec line", &texts.spec_lines).shown(|text| {
             let cited =
                 SpecLine::read(text).map(|line| line.cited().iter().map(ToString::to_string).collect::<Vec<_>>());
@@ -160,7 +174,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         }))
         .chain(
             Lexed("notice", &texts.notices)
-                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.task()))),
+                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.made(str::to_owned)))),
         )
         .chain(Lexed("stem", &texts.stems).shown(|text| format!("{:?}", TaskFile::read(text).map(|file| file.ids()))))
         .chain(Lexed("served", &texts.served).shown(|text| format!("{:?}", Served::read(text))))
@@ -168,18 +182,15 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Compound))))
         .chain(Lexed("line", &texts.logs).shown(|text| format!("{:?}", TestLine::read(text))))
         .chain(Lexed("trailers", &texts.trailers).shown(|text| {
-            let each: Vec<&str> = SpecTrailer::each(text).iter().map(SpecTrailer::value).collect();
-            format!("{each:?} {:?}", SpecTrailer::read(text).map(|last| last.value()))
+            let each: Vec<String> =
+                SpecTrailer::each(text).iter().flat_map(SpecTrailer::cited).map(|cited| cited.to_string()).collect();
+            format!("{each:?} {:?}", SpecTrailer::read(text))
         }))
         .chain(
             Lexed("slug", &texts.slugs)
                 .shown(|text| format!("{:?}", Slug::read(text).map(|slug| (slug.owner, slug.name)))),
         )
-        .chain(
-            Lexed("remote", &texts.remotes).shown(|text| {
-                format!("{:?}", Remote::read(text).map(|remote| (remote.slug().owner, remote.slug().name)))
-            }),
-        )
+        .chain(Lexed("remote", &texts.remotes).shown(|text| format!("{:?}", Remote::read(text))))
         .chain(Lexed("memory", &texts.memories).shown(|text| format!("{:?}", Memory::read(text))))
         .chain(Lexed("citations", &texts.citations).shown(|text| format!("{:?}", Citations::read(text))))
         .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))
@@ -198,7 +209,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         }))
         .chain(Lexed("prose", &texts.prose).shown(|text| {
             let read = Prose::from(text);
-            format!("{} {:?}", read.words(), read.answered())
+            let brief = [1, 5, 20].map(|than| read.shorter(than).is_some());
+            format!("{brief:?} {:?}", read.made(str::to_owned))
         }))
         .chain(
             Lexed("report", &texts.reports)
@@ -206,7 +218,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         )
         .chain(
             Lexed("link", &texts.links)
-                .shown(|text| format!("{:?}", JobLink::read(text).map(|linked| linked.job().to_string()))),
+                .shown(|text| format!("{:?}", JobLink::read(text).map(|linked| linked.made(|job| job.to_string())))),
         )
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))

@@ -1,7 +1,6 @@
 use file_ports::Location;
 
 use file_ports::Text;
-use grammar::Grammar;
 use grammar::bound::{Bound, Envelope};
 use grammar::lines::Lines;
 use invariants::Ignoring;
@@ -13,7 +12,6 @@ use super::super::Ground;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Line, Place};
 use json_ports::Switch;
-use newtype::Wrapping;
 use transcript_ports::Body;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,8 +80,8 @@ impl Bounds {
         self.roots.iter().find_map(|root| place.under(root)).map_or(Some(place), |_inside| None)
     }
 
-    pub fn worktree(&self) -> &Place {
-        &self.worktree
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Place) -> Held) -> Held {
+        built(&self.worktree)
     }
 }
 
@@ -116,7 +114,7 @@ impl Stepping for Relaying {
 
     fn stepped(self, line: Line) -> Relaying {
         let Relaying { voice, lead } = self;
-        match (voice, Envelope::read(line.inner())) {
+        match (voice, line.reads::<Envelope>()) {
             (Voice::Outside, Some(Envelope::Opens(sender))) => {
                 let heard = if sender == Voice::LEAD { Voice::Lead } else { Voice::Teammate };
                 Relaying { voice: heard, lead }
@@ -156,7 +154,7 @@ impl Stepping for Briefed {
     type Item = Line;
 
     fn stepped(self, line: Line) -> Briefed {
-        match Bound::read(line.inner()) {
+        match line.reads::<Bound>() {
             Some(Bound::Worktree(path)) => Briefed { worktree: Some(Place::new(Location::from(path))), ..self },
             Some(Bound::Shared(path)) => {
                 let shared = self.shared.into_iter().chain([Place::new(Location::from(path))]).collect();

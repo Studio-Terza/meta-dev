@@ -3,7 +3,7 @@ use std::ops::Not;
 
 use design_messages::{Cited, Said};
 use json_ports::{Encode, Json};
-use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 
 use claude_ports::{Long, Model, Prompt, Reply, Unreplied};
@@ -22,7 +22,7 @@ use invariants::Ignoring;
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
@@ -173,36 +173,39 @@ impl Entry {
         messages
             .iter()
             .zip(1..)
-            .map(|(said, n)| Entry { n: Number(n), body: AsRef::<Body>::as_ref(said).clone() })
+            .map(|(said, n)| Entry { n: Number(n), body: said.made(|_uuid, _at, body| body.clone()) })
             .collect()
     }
 }
 
 impl Tree {
     pub fn building(history: &[Said], scratch: &Place) -> Long {
-        Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
+        let asked = Task::Building.said(&Entry::numbered(history));
+        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
     }
 
     pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
+        let asked = Task::Attaching.said(&attaching);
+        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
     }
 
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
+        let asked = Task::Attaching.said(&attaching);
+        scratch.at(|at| Prompt::new(&asked.read(), Model::Haiku, &at))
     }
 
     pub fn searching(&self, said: &Body, moment: Moment, scratch: &Place) -> Prompt {
         let opening: &'static str = moment.into();
         let asked = format!("{opening}\n{said}\n\n{}", Task::Searching.said(&self.outline()).read());
-        Prompt::new(&asked, Model::Haiku, scratch.inner())
+        scratch.at(|at| Prompt::new(&asked, Model::Haiku, &at))
     }
 
     #[must_use]
     pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
         let grown = Replied::new(reply).listed::<Grown>()?;
-        let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
+        let last = messages.last().map(|said| said.made(|_uuid, at, _body| at.clone()));
         let through = self.through.clone().max(last);
         let tree = Walk::stepped(Grafting { tree: self, messages }, grown).tree;
         Some(Tree { through, ..tree })
@@ -215,15 +218,15 @@ impl Tree {
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
         let fresh =
-            |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
+            |said: &&Said| said.made(|_uuid, at, _body| self.through.as_ref().is_none_or(|through| at > through));
         history.iter().filter(fresh).cloned().collect()
     }
 
     pub fn among(picked: Vec<Said>, fresh: &[Said]) -> Vec<Said> {
-        let named: BTreeSet<Uuid> = picked.iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
-        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not()).cloned();
+        let named: BTreeSet<Uuid> = picked.iter().map(|said| said.made(|uuid, _at, _body| uuid.clone())).collect();
+        let unfiled = fresh.iter().filter(|said| said.made(|uuid, _at, _body| named.contains(uuid).not())).cloned();
         let mut read: Vec<Said> = picked.into_iter().chain(unfiled).collect();
-        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
+        read.sort_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
         read
     }
 
@@ -238,7 +241,7 @@ impl Tree {
             .collect();
         distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
-        let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
+        let said = history.iter().filter(|said| said.made(|uuid, _at, _body| filed.contains(uuid))).cloned().collect();
         Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
     }
 
@@ -265,13 +268,12 @@ impl Tree {
                 let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
                 let newest = history
                     .iter()
-                    .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
-                    .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
+                    .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
+                    .max_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
                 let cited = newest.map_or_else(String::new, |said| {
-                    let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
-                    format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
+                    said.made(|uuid, at, _body| format!(" ({}, {})", Cited::short(uuid), Cited::day(at)))
                 });
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
+                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
             })
             .collect();
         Shown::said(lines.concat())
@@ -300,7 +302,7 @@ impl Tree {
 
     fn grafted(self, grown: Grown, messages: &[Said]) -> Tree {
         let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
-        let quotes: Vec<Uuid> = named.map(|said| AsRef::<Uuid>::as_ref(said).clone()).collect();
+        let quotes: Vec<Uuid> = named.map(|said| said.made(|uuid, _at, _body| uuid.clone())).collect();
         let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
             self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()
         } else {
@@ -349,12 +351,8 @@ impl Planted {
         Planted { tree: grown.unwrap_or(tree), unread }
     }
 
-    pub fn tree(self) -> Tree {
-        self.tree
-    }
-
-    pub fn unread(&self) -> Unread {
-        self.unread
+    pub fn made<Held>(self, built: impl FnOnce(Tree, Unread) -> Held) -> Held {
+        built(self.tree, self.unread)
     }
 }
 
@@ -366,7 +364,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label.inner()));
+        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
         Shelf::new(heading, self.quotes.clone())
     }
 

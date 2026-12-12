@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 use pipeline::{Measure, Pipeline};
-use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
+use transcript_ports::{MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::Activity;
 use super::value::{Featured, Laned, Value, Worktrees};
@@ -51,7 +51,7 @@ struct ValueShare {
     value: Value,
     calls: Count,
     usage: Usage,
-    wall: Sum,
+    wall: Millis,
 }
 
 #[derive(Ours, serde::Serialize, Clone, Debug)]
@@ -60,7 +60,7 @@ struct ValueTotal {
     turns: Count,
     calls: Count,
     usage: Usage,
-    wall: Sum,
+    wall: Millis,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -199,7 +199,7 @@ struct Billed<'call> {
     call: &'call CallSpent,
     activity: Activity,
     value: Value,
-    wall: Sum,
+    wall: Millis,
 }
 
 #[derive(Debug)]
@@ -216,24 +216,32 @@ impl Ledger {
         specs: &[Spec],
         ran: &BTreeMap<PullId, Count>,
     ) -> Ledger {
-        let used: BTreeMap<&MessageId, Vec<&ToolSpent>> = Totals::grouped(tools, ToolSpent::message);
+        let used: BTreeMap<&MessageId, Vec<&ToolSpent>> =
+            Totals::grouped(tools, |tool| tool.made(|message, _name, _target| message));
         let charged: Vec<Charged<'_>> = calls
             .iter()
             .map(|call| {
-                let tooled = used.get(call.message()).map_or(&[][..], Vec::as_slice);
-                let cwd = call.place().map_or_default(|place| Location::from(place.inner().as_str()));
+                let found = call.made(|message, _session, _at, _model| used.get(message));
+                let tooled = found.map_or(&[][..], Vec::as_slice);
+                let at = |place: &WorkingDirectory| Location::from(place.to_string());
+                let cwd = call.placed(|place, _opening, _trigger, _elapsed| place.map_or_default(at));
                 let located = tooled.iter().find_map(|tool| Activity::located(tool, &cwd));
                 Charged { call, activity: Activity::of(tooled), located }
             })
             .collect();
-        let turns = charged.chunk_by(|earlier, later| {
-            earlier.call.session() == later.call.session() && earlier.call.opening() == later.call.opening()
-        });
+        let turns = charged.chunk_by(|earlier, later| Ledger::same(earlier.call, later.call).is_some());
         Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
     }
 
-    pub fn ended(self) -> Result<Outcome, Failure> {
-        self.judged
+    fn same<'call>(earlier: &'call CallSpent, later: &CallSpent) -> Option<&'call CallSpent> {
+        let session = |call: &CallSpent| call.made(|_message, session, _at, _model| session.clone());
+        let opening = |call: &CallSpent| call.placed(|_place, opening, _trigger, _elapsed| opening.cloned());
+        let turned = session(earlier) == session(later) && opening(earlier) == opening(later);
+        turned.then_some(earlier)
+    }
+
+    pub fn made<Held>(self, built: impl FnOnce(Result<Outcome, Failure>) -> Held) -> Held {
+        built(self.judged)
     }
 
     pub fn shown(&self) -> Shown {
@@ -269,13 +277,18 @@ impl<'call> Pipeline for Accounting<'call> {
 
 impl<'call> Billed<'call> {
     fn each(turn: &[Charged<'call>], worktrees: &Worktrees, specs: &[Spec]) -> Vec<Billed<'call>> {
-        let trigger = turn.first().and_then(|first| first.call.trigger());
-        let elapsed = |charged: &Charged<'_>| charged.call.elapsed().map_or(0, |millis| *millis.inner());
-        let cwd = |charged: &Charged<'_>| charged.call.place().map(|place| Location::from(place.inner().as_str()));
+        let trigger = turn.first().and_then(|first| first.call.placed(|_place, _opening, trigger, _elapsed| trigger));
+        let elapsed = |charged: &Charged<'_>| {
+            charged.call.placed(|_place, _opening, _trigger, elapsed| elapsed.unwrap_or_default())
+        };
+        let cwd = |charged: &Charged<'_>| {
+            charged.call.placed(|place, _opening, _trigger, _elapsed| place.map(|at| Location::from(at.to_string())))
+        };
+        let at = |charged: &Charged<'call>| charged.call.made(|_message, _session, at, _model| at);
         let own: Vec<Option<Location>> = turn
             .iter()
             .map(|each| {
-                let branched = cwd(each).filter(|place| worktrees.branch(place, each.call.at()).is_some());
+                let branched = cwd(each).filter(|place| worktrees.branch(place, at(each)).is_some());
                 each.located.clone().or(branched)
             })
             .collect();
@@ -285,12 +298,12 @@ impl<'call> Billed<'call> {
                 let later = own.iter().skip(index).find_map(Option::as_ref);
                 let earlier = || own.iter().take(index).rev().find_map(Option::as_ref);
                 let place = later.or_else(earlier).cloned().or_else(|| cwd(each));
-                let before = turn.iter().take(index).map(elapsed).max().unwrap_or_default();
+                let before: Vec<Millis> = turn.iter().take(index).map(elapsed).collect();
                 Billed {
                     call: each.call,
                     activity: each.activity.clone(),
-                    value: worktrees.valued(place.as_ref(), each.call.at(), trigger, specs),
-                    wall: Sum(elapsed(each).saturating_sub(before).max(0)),
+                    value: worktrees.valued(place.as_ref(), at(each), trigger, specs),
+                    wall: elapsed(each).after(&before),
                 }
             })
             .collect()
@@ -307,7 +320,8 @@ impl<'call> Billed<'call> {
 impl Turn {
     fn of(billed: &[Billed<'_>]) -> Option<Turn> {
         let first = billed.first()?.call;
-        let mut models: Vec<ModelName> = billed.iter().map(|each| each.call.model().clone()).collect();
+        let mut models: Vec<ModelName> =
+            billed.iter().map(|each| each.call.made(|_message, _session, _at, model| model.clone())).collect();
         models.sort();
         models.dedup();
         let activities = Totals::grouped(billed, |each| each.activity.clone())
@@ -324,20 +338,22 @@ impl Turn {
                 value,
                 calls: Count::new(each.len()),
                 usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
-                wall: Sum::total(each.iter().map(|one| one.wall)),
+                wall: Millis::total(each.iter().map(|one| one.wall)),
             })
             .collect();
+        let elapsed = |each: &Billed<'_>| each.call.placed(|_place, _opening, _trigger, elapsed| elapsed);
+        let placed = |each: &Billed<'_>| each.call.placed(|place, _opening, _trigger, _elapsed| place.cloned());
         Some(Turn {
-            session: first.session().clone(),
-            opening: first.opening().cloned(),
-            trigger: first.trigger(),
+            session: first.made(|_message, session, _at, _model| session.clone()),
+            opening: first.placed(|_place, opening, _trigger, _elapsed| opening.cloned()),
+            trigger: first.placed(|_place, _opening, trigger, _elapsed| trigger),
             values,
             activities,
             models,
             calls: Count::new(billed.len()),
             usage: Usage::total(billed.iter().map(|each| Usage::of(each.call))),
-            wall: billed.iter().filter_map(|each| each.call.elapsed()).max(),
-            place: billed.iter().rev().find_map(|each| each.call.place()).cloned(),
+            wall: billed.iter().filter_map(elapsed).max(),
+            place: billed.iter().rev().find_map(placed),
         })
     }
 }
@@ -368,14 +384,19 @@ impl Targets {
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
         let whole = Usage::tokens(every.iter().copied());
-        let opus =
-            Usage::tokens(every.iter().copied().filter(|call| call.model().inner().contains(Targets::OPUS_NAMED)));
-        let led = Usage::tokens(every.iter().copied().filter(|call| primary.contains(call.session())));
+        let named = |call: &CallSpent| {
+            call.made(|_message, _session, _at, model| model.to_string().contains(Targets::OPUS_NAMED))
+        };
+        let led = |call: &CallSpent| call.made(|_message, session, _at, _model| primary.contains(session));
+        let opus = Usage::tokens(every.iter().copied().filter(|call| named(call)));
+        let own = Usage::tokens(every.iter().copied().filter(|call| led(call)));
         let agent: Vec<Sum> = billed
             .iter()
             .filter(|turn| {
                 turn.first().is_some_and(|first| {
-                    !primary.contains(first.call.session()) && first.call.trigger() != Some(Trigger::Spawned)
+                    let spawned =
+                        first.call.placed(|_place, _opening, trigger, _elapsed| trigger == Some(Trigger::Spawned));
+                    !led(first.call) && !spawned
                 })
             })
             .filter_map(|turn| turn.iter().map(|each| Usage { output: Sum(0), ..Usage::of(each.call) }.summed()).max())
@@ -400,7 +421,7 @@ impl Targets {
         Targets {
             pulls,
             opus: Bound::share(opus, whole, Targets::OPUS),
-            primary: Bound::share(led, whole, Targets::PRIMARY),
+            primary: Bound::share(own, whole, Targets::PRIMARY),
             context_per_agent_turn: per_turn,
         }
     }
@@ -416,19 +437,18 @@ impl Usage {
     }
 
     fn of(call: &CallSpent) -> Usage {
-        let spent = |spend: Spend| Sum(*call.spent(spend).inner());
-        Usage {
-            fresh: spent(Spend::Fresh),
-            written: spent(Spend::Written),
-            read: spent(Spend::Read),
-            output: spent(Spend::Output),
-        }
+        call.spending(|fresh, written, read, output| Usage {
+            fresh: fresh.counted(Sum),
+            written: written.counted(Sum),
+            read: read.counted(Sum),
+            output: output.counted(Sum),
+        })
     }
 }
 
 impl Totals {
     fn of(calls: &[CallSpent], turns: &[Turn], billed: &[&Billed<'_>], specs: &[Spec]) -> Totals {
-        let models = Totals::grouped(calls, CallSpent::model).into_iter().map(|(model, each)| ModelTotal {
+        let models = Totals::grouped(calls, Totals::named).into_iter().map(|(model, each)| ModelTotal {
             model: model.clone(),
             calls: Count::new(each.len()),
             usage: Usage::total(each.into_iter().map(Usage::of)),
@@ -443,7 +463,7 @@ impl Totals {
             .into_iter()
             .map(|(activity, each)| ActivityTotal {
                 activity,
-                calls: Count::new(each.iter().map(|share| *share.calls.inner()).sum()),
+                calls: Count::total(each.iter().map(|share| share.calls)),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
             })
             .collect();
@@ -453,9 +473,9 @@ impl Totals {
             .map(|(value, each)| ValueTotal {
                 value,
                 turns: Count::new(each.len()),
-                calls: Count::new(each.iter().map(|share| *share.calls.inner()).sum()),
+                calls: Count::total(each.iter().map(|share| share.calls)),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
-                wall: Sum::total(each.iter().map(|share| share.wall)),
+                wall: Millis::total(each.iter().map(|share| share.wall)),
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();
@@ -467,19 +487,18 @@ impl Totals {
             .into_iter()
             .map(|(details, cited)| FeatureTotal {
                 details,
-                pulls: cited.iter().map(|part| part.feature.pull()).collect(),
-                turns: Count::new(cited.iter().map(|part| *part.total.turns.inner()).sum()),
-                calls: Count::new(cited.iter().map(|part| *part.total.calls.inner()).sum()),
+                pulls: cited.iter().map(|part| part.feature.made(|pull| pull)).collect(),
+                turns: Count::total(cited.iter().map(|part| part.total.turns)),
+                calls: Count::total(cited.iter().map(|part| part.total.calls)),
                 usage: Usage::total(cited.iter().map(|part| part.total.usage)),
             })
             .collect();
         let unclassified = Unclassified {
-            calls_by_activity: Count::new(
+            calls_by_activity: Count::total(
                 activities
                     .iter()
                     .filter(|total| matches!(total.activity, Activity::Unclassified(_)))
-                    .map(|total| *total.calls.inner())
-                    .sum(),
+                    .map(|total| total.calls),
             ),
             turns_by_trigger: Count::new(
                 turns.iter().filter(|turn| matches!(turn.trigger, Some(Trigger::Unclassified) | None)).count(),
@@ -501,6 +520,10 @@ impl Totals {
             ),
             unclassified,
         }
+    }
+
+    fn named(call: &CallSpent) -> &ModelName {
+        call.made(|_message, _session, _at, model| model)
     }
 
     fn grouped<'rows, Row, Key: Ord>(

@@ -1,5 +1,8 @@
 use std::process::ExitCode;
 
+use crate::failure::Failure;
+use crate::mutants::{Scope, Shards};
+use crate::named::{Count, File, Program, Word};
 use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
@@ -7,11 +10,6 @@ use github_ports::{Annotation, Level, Message};
 use machine::{
     Answerer, Driven, Ended, Make, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape, Write, Written,
 };
-use newtype::Wrapping;
-
-use crate::failure::Failure;
-use crate::mutants::{Scope, Shards};
-use crate::named::{Count, File, Program};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bearing {
@@ -111,8 +109,8 @@ impl Shard {
             Bearing::Sweep => &Shard::SWEEPING,
         };
         let fixed = Shard::FIXED.iter().map(|word| (*word).to_owned());
-        let named = [String::from(Shard::OUTPUT), self.under(done).inner().display().to_string()];
-        let scoped = scope.inner().iter().map(|word| word.inner().clone());
+        let named = [String::from(Shard::OUTPUT), self.under(done).shown().read().to_owned()];
+        let scoped = scope.words().iter().map(Word::to_string);
         let passed = borne.iter().map(|word| (*word).to_owned());
         let arguments = fixed.chain(named).chain(scoped).chain(passed);
         Spawn {

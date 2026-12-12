@@ -10,7 +10,6 @@ use json_ports::{JsonFailure, Raw};
 use super::super::super::Ground;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
-use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Raw")]
@@ -61,12 +60,8 @@ impl TryFrom<Raw> for Used {
 }
 
 impl Used {
-    pub fn tool(&self) -> &Tool {
-        &self.tool
-    }
-
-    pub fn directory(&self) -> &Given {
-        &self.cwd
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Tool, &'held Given) -> Held) -> Held {
+        built(&self.tool, &self.cwd)
     }
 }
 
@@ -77,40 +72,41 @@ impl Input {
 
     pub fn pushed(&self, ground: &Ground, cwd: &Place) -> Vec<Place> {
         let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
-        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalised()).collect()
+        let directed = pushes.iter().filter_map(|pushed| pushed.made(|directory| ground.directed(cwd, directory)));
+        directed.map(|at| at.normalised()).collect()
     }
 
     fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
+        self.command.as_ref()?.plain(Reach::Plain).ignoring(Ignored::Unplain)
     }
 }
 
 impl Edited {
-    pub fn file(&self) -> &Given {
-        &self.file_path
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Given) -> Held) -> Held {
+        built(&self.file_path)
     }
 }
 
 impl Checkout {
     pub fn new(listed: &Worktree<'_>, ground: &Ground) -> Checkout {
-        Checkout {
-            path: ground.resolved(&Given::new(Location::from(listed.path()))),
-            head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
-            branch: listed.branch().map(Branch::from),
-        }
+        listed.made(|path, head, branch| Checkout {
+            path: ground.resolved(&Given::new(Location::from(path))),
+            head: head.and_then(|sha| sha.parse().ignoring(Ignored::Unheaded)),
+            branch: branch.map(Branch::from),
+        })
     }
 
     pub fn on(self, branch: &Branch) -> Option<Checkout> {
         (self.branch.as_ref() == Some(branch)).then_some(self)
     }
 
-    pub fn head(&self) -> Option<CommitSha> {
-        self.head
+    pub fn at(&self, head: CommitSha) -> Option<&Checkout> {
+        Some(self).filter(|checkout| checkout.head == Some(head))
     }
 }
 
 impl Checkout {
-    pub fn place(&self) -> &Place {
-        &self.path
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Place, Option<CommitSha>) -> Held) -> Held {
+        built(&self.path, self.head)
     }
 }

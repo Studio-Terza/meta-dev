@@ -36,8 +36,8 @@ pub enum Unversioned {
 
 impl Versioned {
     #[must_use]
-    pub fn head(self) -> CommitSha {
-        self.0
+    pub fn is(&self, head: CommitSha) -> Option<&Versioned> {
+        Some(self).filter(|versioned| versioned.0 == head)
     }
 }
 

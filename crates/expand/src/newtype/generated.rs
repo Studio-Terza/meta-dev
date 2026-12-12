@@ -111,7 +111,7 @@ impl<'settings> From<&'settings Settings> for Generator<'settings> {
             || {
                 settings
                     .expressed(Expressed::From)
-                    .map_or(Generator::Shaped, |from| Generator::Constructed(from, settings.checking()))
+                    .map_or(Generator::Shaped, |from| settings.made(|checking| Generator::Constructed(from, checking)))
             },
             Generator::Escaped,
         )

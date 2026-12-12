@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
 use file_ports::{Bytes, Size};
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Next, ReadFrom, Refusal, State};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 use pipeline::Measure;
 use store_ports::Written;
 use transcript_ports::{Authorship, Cursor, Kind, Read, SessionId};
@@ -271,7 +271,7 @@ impl Ingest {
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
                 let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start)?;
-                let cursor = complete.cursor();
+                let cursor = complete.reached(|reached| reached);
                 let lifted = SessionRecords::read(&session, &complete, reach);
                 Ok((cursor != start).then_some(Lifted { end: ReadTo { session, cursor }, records: lifted }))
             });
@@ -331,12 +331,12 @@ impl Survey {
 
 impl Resumed {
     fn of(cursors: &Cursors, file: File, reach: Reach) -> Option<Resumed> {
-        let session = SessionId::transcript(file.inner())?;
+        let session = file.at(|at| SessionId::transcript(&at))?;
         Some(Resumed { cursor: cursors.resuming(&session), session, file, reach })
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom(self.file.clone(), Size::new(self.cursor.inner().position()))
+        ReadFrom(self.file.clone(), Size::new(self.cursor.position()))
     }
 }
 
@@ -373,7 +373,7 @@ impl Tally {
                 .iter()
                 .map(|(kind, count)| counted(Named(kind.to_string()), count))
                 .collect(),
-            written: Count::new(*self.written.inner()),
+            written: self.written.counted(Count::new),
         };
         Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
     }

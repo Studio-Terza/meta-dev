@@ -3,13 +3,13 @@ $ ingest --dry-run <
 {"ends":[{"session":"s","read_to":"494"}],"authorship":[{"counted":"owner","count":1},{"counted":"lead","count":1}],"unrecognised":[{"counted":"brand-new-kind","count":1}],"written":4}
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 $ ingest < 
 {"ends":[{"session":"s","read_to":"494"}],"authorship":[{"counted":"owner","count":1},{"counted":"lead","count":1}],"unrecognised":[{"counted":"brand-new-kind","count":1}],"written":3}
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -19,13 +19,13 @@ $ ingest <
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 494
+read .claude/projects/-h-work/s.jsonl from Size(494)
 $ ingest < 
 {"ends":[{"session":"s","read_to":"667"}],"authorship":[{"counted":"owner","count":1}],"unrecognised":[],"written":2}
 Ok(Ingested) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 494
+read .claude/projects/-h-work/s.jsonl from Size(494)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o2"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Ship it.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o2"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(667)] }
@@ -339,7 +339,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -355,7 +355,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -373,10 +373,10 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
-tail tmp/sessions/work/tasks/bwriting.output last 256 within 3600
+tail tmp/sessions/work/tasks/bwriting.output last Size(256) within 3600
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -391,10 +391,10 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
-tail tmp/sessions/work/tasks/bwriting.output last 256 within 3600
+tail tmp/sessions/work/tasks/bwriting.output last Size(256) within 3600
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -410,10 +410,10 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
-tail tmp/sessions/work/tasks/bsilent.output last 256 within 3600
+tail tmp/sessions/work/tasks/bsilent.output last Size(256) within 3600
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
 +60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
 +10 design version in work
@@ -429,7 +429,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -443,7 +443,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -457,7 +457,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -474,7 +474,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -491,7 +491,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -508,7 +508,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -525,7 +525,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -540,7 +540,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +30 pgrep -f -- --resume 00000000-0000-4000-8000-000000000001 in work
-tail sessions/work.jsonl last 0 within 10
+tail sessions/work.jsonl last Size(0) within 10
 list tmp/sessions/work/tasks
 list sessions/work/subagents
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -669,14 +669,14 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 
 ## a stop with nothing running stalls, unless it is the work session named in local settings, which the reconciler wakes, and one without a session passes
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -705,7 +705,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -737,7 +737,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -768,7 +768,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"stop_hook
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
@@ -781,7 +781,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -792,7 +792,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail tmp/-h-work/s/tasks/b1.output last 256 within 3600
+tail tmp/-h-work/s/tasks/b1.output last Size(256) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -812,7 +812,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -823,7 +823,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail tmp/-h-work/s/tasks/b2.output last 256 within 3600
+tail tmp/-h-work/s/tasks/b2.output last Size(256) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -843,7 +843,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -854,7 +854,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail tmp/-h-work/s/tasks/b8klq98et.output last 256 within 3600
+tail tmp/-h-work/s/tasks/b8klq98et.output last Size(256) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -875,7 +875,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -886,7 +886,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail tmp/-h-work/s/tasks/bsilent.output last 256 within 3600
+tail tmp/-h-work/s/tasks/bsilent.output last Size(256) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -907,7 +907,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -918,7 +918,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last 1048576 within 3600
+tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -938,7 +938,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -949,7 +949,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl last 1048576 within 3600
+tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -970,7 +970,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -981,9 +981,9 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail tmp/-h-work/s/tasks/b1.output last 256 within 3600
-tail tmp/-h-work/s/tasks/b3.output last 256 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last 1048576 within 3600
+tail tmp/-h-work/s/tasks/b1.output last Size(256) within 3600
+tail tmp/-h-work/s/tasks/b3.output last Size(256) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -1007,7 +1007,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO ended (task)\nVALUES\n  (?1)\n"), arguments: [Text("noskip")] }
@@ -1021,9 +1021,9 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3600
+tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -1043,16 +1043,16 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 876
+read .claude/projects/-h-work/s.jsonl from Size(876)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3600
+tail .claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -1076,7 +1076,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1087,12 +1087,12 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 read work/.meta/local.toml
 list tmp/-h-work/s/tasks
 list .claude/projects/-h-work/s/subagents
-tail .claude/projects/-h-work/s/subagents/agent-blocked.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-checked.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-erred.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-gone.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-let.jsonl last 1048576 within 3600
-tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last 1048576 within 3600
+tail .claude/projects/-h-work/s/subagents/agent-blocked.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-checked.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-erred.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-gone.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-let.jsonl last Size(1048576) within 3600
+tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last Size(1048576) within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
@@ -1115,7 +1115,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1148,7 +1148,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1200,7 +1200,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1233,7 +1233,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1264,7 +1264,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
@@ -1291,7 +1291,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge 
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/local.toml
@@ -1320,7 +1320,7 @@ $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","sessio
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1344,7 +1344,7 @@ $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","sessio
 Ok(Briefed) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
@@ -1364,7 +1364,7 @@ $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","sessio
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
@@ -1384,7 +1384,7 @@ $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","sessio
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 387
+read .claude/projects/-h-work/s.jsonl from Size(387)
 make work/.meta/agents
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read work/.meta/rulings.json
@@ -1409,7 +1409,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1443,7 +1443,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I port t
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("I checked CI\nShall I merge #12 now? Nothing else is waiting on this answer.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a2"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("yes")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a3"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Merged.")] }
@@ -1488,7 +1488,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
@@ -1512,7 +1512,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(194)] }
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
@@ -1536,7 +1536,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("4c371128-0000-4000-8000-000000000000"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("what clears the queue?\nSome things need a ruling.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("f6484f7e-0000-4000-8000-000000000000"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Defer the merge queue.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
@@ -1634,7 +1634,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Err("no answer is recorded for the call it made next") ExitCode(unix_exit_status(1)) "no answer is recorded for the call it made next\n"
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 664
+read .claude/projects/-h-work/s.jsonl from Size(664)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -1714,7 +1714,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -1754,7 +1754,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -1782,7 +1782,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -1806,7 +1806,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1840,7 +1840,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -1874,7 +1874,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -3410,7 +3410,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\nWHERE\n  session = ?1\n  AND author = ?2\nORDER BY\n  at DESC\nLIMIT\n  1\n"), arguments: [Text("s"), Text("lead")] }
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -4002,7 +4002,7 @@ $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_i
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
@@ -4207,10 +4207,10 @@ list .claude/projects/-h-work
 list .claude/projects/-h-meta
 list .claude/projects/-h-work/s/subagents
 list .claude/projects/-h-meta/h0/subagents
-read .claude/projects/-h-work/s.jsonl from 0
-read .claude/projects/-h-meta/h.jsonl from 0
-read .claude/projects/-h-work/s/subagents/agent-w1.jsonl from 0
-read .claude/projects/-h-work/s/subagents/agent-f1.jsonl from 0
+read .claude/projects/-h-work/s.jsonl from Size(0)
+read .claude/projects/-h-meta/h.jsonl from Size(0)
+read .claude/projects/-h-work/s/subagents/agent-w1.jsonl from Size(0)
+read .claude/projects/-h-work/s/subagents/agent-f1.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT INTO\n  calls (message, session, at, model, fresh, written, read, output, place)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)\nON CONFLICT (message) DO UPDATE\nSET\n  at = max(at, excluded.at),\n  output = max(output, excluded.output)\nWHERE\n  excluded.at > at\n  OR excluded.output > output\n"), arguments: [Text("m1"), Text("s"), Text("2026-12-03T10:00:04.000Z"), Text("claude-opus-5-5"), Integer(3), Integer(200), Integer(1000), Integer(50), Text("/h/wt-ledger")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO tool_uses (id, message, name, target)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("t1"), Text("m1"), Text("Bash"), Text("cargo test --workspace")] }
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-12-03T10:00:00.000Z"), Text("owner")] }
@@ -4255,73 +4255,73 @@ read work/.meta/local.toml
 list .claude/projects
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
-read .claude/projects/-h-work/01.jsonl from 0
-read .claude/projects/-h-work/02.jsonl from 0
-read .claude/projects/-h-work/03.jsonl from 0
-read .claude/projects/-h-work/04.jsonl from 0
-read .claude/projects/-h-work/05.jsonl from 0
-read .claude/projects/-h-work/06.jsonl from 0
-read .claude/projects/-h-work/07.jsonl from 0
-read .claude/projects/-h-work/08.jsonl from 0
-read .claude/projects/-h-work/09.jsonl from 0
-read .claude/projects/-h-work/10.jsonl from 0
-read .claude/projects/-h-work/11.jsonl from 0
-read .claude/projects/-h-work/12.jsonl from 0
-read .claude/projects/-h-work/13.jsonl from 0
-read .claude/projects/-h-work/14.jsonl from 0
-read .claude/projects/-h-work/15.jsonl from 0
-read .claude/projects/-h-work/16.jsonl from 0
-read .claude/projects/-h-work/17.jsonl from 0
-read .claude/projects/-h-work/18.jsonl from 0
-read .claude/projects/-h-work/19.jsonl from 0
-read .claude/projects/-h-work/20.jsonl from 0
-read .claude/projects/-h-work/21.jsonl from 0
-read .claude/projects/-h-work/22.jsonl from 0
-read .claude/projects/-h-work/23.jsonl from 0
-read .claude/projects/-h-work/24.jsonl from 0
-read .claude/projects/-h-work/25.jsonl from 0
-read .claude/projects/-h-work/26.jsonl from 0
-read .claude/projects/-h-work/27.jsonl from 0
-read .claude/projects/-h-work/28.jsonl from 0
-read .claude/projects/-h-work/29.jsonl from 0
-read .claude/projects/-h-work/30.jsonl from 0
-read .claude/projects/-h-work/31.jsonl from 0
-read .claude/projects/-h-work/32.jsonl from 0
-read .claude/projects/-h-work/33.jsonl from 0
-read .claude/projects/-h-work/34.jsonl from 0
-read .claude/projects/-h-work/35.jsonl from 0
-read .claude/projects/-h-work/36.jsonl from 0
-read .claude/projects/-h-work/37.jsonl from 0
-read .claude/projects/-h-work/38.jsonl from 0
-read .claude/projects/-h-work/39.jsonl from 0
-read .claude/projects/-h-work/40.jsonl from 0
-read .claude/projects/-h-work/41.jsonl from 0
-read .claude/projects/-h-work/42.jsonl from 0
-read .claude/projects/-h-work/43.jsonl from 0
-read .claude/projects/-h-work/44.jsonl from 0
-read .claude/projects/-h-work/45.jsonl from 0
-read .claude/projects/-h-work/46.jsonl from 0
-read .claude/projects/-h-work/47.jsonl from 0
-read .claude/projects/-h-work/48.jsonl from 0
-read .claude/projects/-h-work/49.jsonl from 0
-read .claude/projects/-h-work/50.jsonl from 0
-read .claude/projects/-h-work/51.jsonl from 0
-read .claude/projects/-h-work/52.jsonl from 0
-read .claude/projects/-h-work/53.jsonl from 0
-read .claude/projects/-h-work/54.jsonl from 0
-read .claude/projects/-h-work/55.jsonl from 0
-read .claude/projects/-h-work/56.jsonl from 0
-read .claude/projects/-h-work/57.jsonl from 0
-read .claude/projects/-h-work/58.jsonl from 0
-read .claude/projects/-h-work/59.jsonl from 0
-read .claude/projects/-h-work/60.jsonl from 0
-read .claude/projects/-h-work/61.jsonl from 0
-read .claude/projects/-h-work/62.jsonl from 0
-read .claude/projects/-h-work/63.jsonl from 0
-read .claude/projects/-h-work/64.jsonl from 0
+read .claude/projects/-h-work/01.jsonl from Size(0)
+read .claude/projects/-h-work/02.jsonl from Size(0)
+read .claude/projects/-h-work/03.jsonl from Size(0)
+read .claude/projects/-h-work/04.jsonl from Size(0)
+read .claude/projects/-h-work/05.jsonl from Size(0)
+read .claude/projects/-h-work/06.jsonl from Size(0)
+read .claude/projects/-h-work/07.jsonl from Size(0)
+read .claude/projects/-h-work/08.jsonl from Size(0)
+read .claude/projects/-h-work/09.jsonl from Size(0)
+read .claude/projects/-h-work/10.jsonl from Size(0)
+read .claude/projects/-h-work/11.jsonl from Size(0)
+read .claude/projects/-h-work/12.jsonl from Size(0)
+read .claude/projects/-h-work/13.jsonl from Size(0)
+read .claude/projects/-h-work/14.jsonl from Size(0)
+read .claude/projects/-h-work/15.jsonl from Size(0)
+read .claude/projects/-h-work/16.jsonl from Size(0)
+read .claude/projects/-h-work/17.jsonl from Size(0)
+read .claude/projects/-h-work/18.jsonl from Size(0)
+read .claude/projects/-h-work/19.jsonl from Size(0)
+read .claude/projects/-h-work/20.jsonl from Size(0)
+read .claude/projects/-h-work/21.jsonl from Size(0)
+read .claude/projects/-h-work/22.jsonl from Size(0)
+read .claude/projects/-h-work/23.jsonl from Size(0)
+read .claude/projects/-h-work/24.jsonl from Size(0)
+read .claude/projects/-h-work/25.jsonl from Size(0)
+read .claude/projects/-h-work/26.jsonl from Size(0)
+read .claude/projects/-h-work/27.jsonl from Size(0)
+read .claude/projects/-h-work/28.jsonl from Size(0)
+read .claude/projects/-h-work/29.jsonl from Size(0)
+read .claude/projects/-h-work/30.jsonl from Size(0)
+read .claude/projects/-h-work/31.jsonl from Size(0)
+read .claude/projects/-h-work/32.jsonl from Size(0)
+read .claude/projects/-h-work/33.jsonl from Size(0)
+read .claude/projects/-h-work/34.jsonl from Size(0)
+read .claude/projects/-h-work/35.jsonl from Size(0)
+read .claude/projects/-h-work/36.jsonl from Size(0)
+read .claude/projects/-h-work/37.jsonl from Size(0)
+read .claude/projects/-h-work/38.jsonl from Size(0)
+read .claude/projects/-h-work/39.jsonl from Size(0)
+read .claude/projects/-h-work/40.jsonl from Size(0)
+read .claude/projects/-h-work/41.jsonl from Size(0)
+read .claude/projects/-h-work/42.jsonl from Size(0)
+read .claude/projects/-h-work/43.jsonl from Size(0)
+read .claude/projects/-h-work/44.jsonl from Size(0)
+read .claude/projects/-h-work/45.jsonl from Size(0)
+read .claude/projects/-h-work/46.jsonl from Size(0)
+read .claude/projects/-h-work/47.jsonl from Size(0)
+read .claude/projects/-h-work/48.jsonl from Size(0)
+read .claude/projects/-h-work/49.jsonl from Size(0)
+read .claude/projects/-h-work/50.jsonl from Size(0)
+read .claude/projects/-h-work/51.jsonl from Size(0)
+read .claude/projects/-h-work/52.jsonl from Size(0)
+read .claude/projects/-h-work/53.jsonl from Size(0)
+read .claude/projects/-h-work/54.jsonl from Size(0)
+read .claude/projects/-h-work/55.jsonl from Size(0)
+read .claude/projects/-h-work/56.jsonl from Size(0)
+read .claude/projects/-h-work/57.jsonl from Size(0)
+read .claude/projects/-h-work/58.jsonl from Size(0)
+read .claude/projects/-h-work/59.jsonl from Size(0)
+read .claude/projects/-h-work/60.jsonl from Size(0)
+read .claude/projects/-h-work/61.jsonl from Size(0)
+read .claude/projects/-h-work/62.jsonl from Size(0)
+read .claude/projects/-h-work/63.jsonl from Size(0)
+read .claude/projects/-h-work/64.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("01"), Text("2026-11-29T09:00:00.000Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("01"), Integer(150)] }
-read .claude/projects/-h-work/65.jsonl from 0
+read .claude/projects/-h-work/65.jsonl from Size(0)
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o9"), Text("65"), Text("2026-11-30T09:00:00.000Z"), Text("owner")] }
 commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("65"), Integer(149)] }
 fetch Statement { sql: Sql("\nSELECT\n  c.message,\n  c.session,\n  c.at,\n  c.model,\n  c.fresh,\n  c.written,\n  c.read,\n  c.output,\n  c.place,\n  o.uuid AS \"opening?\",\n  o.trigger AS \"trigger?\",\n  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS \"elapsed?: i64\"\nFROM\n  calls c\n  LEFT JOIN openings o ON o.session = c.session\n  AND o.uuid = (\n    SELECT\n      uuid\n    FROM\n      openings\n    WHERE\n      session = c.session\n      AND at <= c.at\n    ORDER BY\n      at DESC\n    LIMIT\n      1\n  )\nWHERE\n  date(c.at) = coalesce(?1, date(c.at))\nORDER BY\n  c.session,\n  c.at\n"), arguments: [Null] }
@@ -4332,7 +4332,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc"
+search = "37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3"
 cases = 1
 injected = 1
 bearing = 1
@@ -4565,14 +4565,13 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
+Err("the recall record measured search 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
-Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+Err("the recall record measured search 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 9b2a61297abb1ad2a2d4ee47b7c750cb0ed4f9611c564c83ac3a5d65928c7f2b, but the search now digests to 37989461f98088d970de2600bf2041a8c4d7b575f9676b7216ff0b1a6463b1c3; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged

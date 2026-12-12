@@ -2,7 +2,7 @@ use std::process::ExitCode;
 use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
-use newtype::{Display, Newtype, Wrapping};
+use newtype::{Display, Newtype};
 use port_core::{
     Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
     Snapshot,
@@ -208,20 +208,25 @@ impl Scenario {
         Scenario(Title("a fallible lock dropped"), Seeded(&[]), |port| {
             Said(format!(
                 "{:?}",
-                port.acquire(Lock(Session::a())).ignoring(Ignored::Unlocked).map(|held| held.lockable)
+                port.acquire(Lock(Session::a()))
+                    .ignoring(Ignored::Unlocked)
+                    .map(|held| held.using(|lock| lock.lockable))
             ))
         }),
         Scenario(Title("an optional lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(TryLock(Session::a())).map(|held| held.lockable)))
+            Said(format!("{:?}", port.acquire(TryLock(Session::a())).map(|held| held.using(|lock| lock.lockable))))
         }),
         Scenario(Title("a bare lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(LockBare(Session::a())).lockable))
+            Said(format!("{:?}", port.acquire(LockBare(Session::a())).using(|lock| lock.lockable)))
         }),
         Scenario(Title("a broken lock ended"), Seeded(&[]), |port| {
             Said(format!("{:?}", port.acquire(Lock(Session("broken".to_owned()))).map(Held::end)))
         }),
         Scenario(Title("a broken lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(Lock(Session("broken".to_owned()))).map(|held| held.lockable)))
+            Said(format!(
+                "{:?}",
+                port.acquire(Lock(Session("broken".to_owned()))).map(|held| held.using(|lock| lock.lockable))
+            ))
         }),
         Scenario(Title("a lock changed through its hold"), Seeded(&[]), |port| {
             Scenario::changed(port.acquire(LockBare(Session::a())))
@@ -229,13 +234,13 @@ impl Scenario {
         Scenario(Title("an op that answers nothing"), Seeded(&[]), |port| Said(format!("{:?}", port.ask(Clear)))),
         Scenario(Title("names"), Seeded(&[]), |_| {
             let names = [SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME, Queried::<Count>::NAME]
-                .map(|name| *name.inner());
+                .map(|name| name.to_string());
             Said(names.join(" "))
         }),
     ];
 
     fn changed(mut held: Held<'_, SessionLock>) -> Said {
-        let reached = held.broken();
+        let reached = held.changing(SessionLock::broken);
         Said(format!("{reached:?} {:?}", held.end()))
     }
 
@@ -246,12 +251,9 @@ impl Scenario {
         let said = (self.2)(&port);
         drop(port);
         let snapshot: Snapshot = run.finish();
-        let counted: Vec<String> = snapshot
-            .iter()
-            .map(|counted: Counted| format!("{} {}", counted.name().inner(), counted.calls().inner()))
-            .collect();
+        let counted: Vec<String> = snapshot.iter().map(|counted: Counted| counted.shown().to_string()).collect();
         let sessions: Calls = snapshot.calls::<Sessions>();
-        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.inner(), counted.join(", ")))
+        Said(format!("{}: {}; {sessions} sessions in [{}]\n", self.0.0, said.0, counted.join(", ")))
     }
 }
 

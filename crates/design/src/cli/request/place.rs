@@ -1,5 +1,6 @@
 use std::fmt;
 
+use console_ports::Shown;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
 use newtype::{Deserialize, Newtype, Serialize};
@@ -11,6 +12,26 @@ pub struct Place(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Given(Location);
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Root(Location);
+
+impl Root {
+    #[must_use]
+    pub fn of(place: &Place) -> Root {
+        Root(place.0.clone())
+    }
+
+    #[must_use]
+    pub fn placed(&self) -> Place {
+        Place(self.0.clone())
+    }
+
+    #[must_use]
+    pub fn joined(&self, below: &Given) -> Place {
+        Place(self.0.join(&below.0))
+    }
+}
 
 impl Place {
     #[must_use]
@@ -26,6 +47,11 @@ impl Place {
     #[must_use]
     pub fn rendered(&self, home: &Place) -> Given {
         Given(self.0.strip_prefix(&home.0).ignoring(Ignored::Outside).unwrap_or_else(|| self.0.clone()))
+    }
+
+    #[must_use]
+    pub fn named(&self, naming: Naming) -> Option<Given> {
+        self.0.name(naming).map(|part| Given(Location::new(part)))
     }
 
     #[must_use]
@@ -45,6 +71,10 @@ impl Place {
 }
 
 impl Place {
+    pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
+        built(self.0.clone())
+    }
+
     #[must_use]
     pub fn file(&self) -> machine::File {
         machine::File::new(self.0.clone())
@@ -58,6 +88,20 @@ impl Place {
 
 impl Given {
     const SPEC: &'static str = "toml";
+
+    pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
+        built(self.0.clone())
+    }
+
+    #[must_use]
+    pub fn shown(&self) -> Shown {
+        Shown::said(self.0.display())
+    }
+
+    #[must_use]
+    pub fn holds(&self, path: &Location) -> Option<&Given> {
+        path.under(&self.0).map(|_under| self)
+    }
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {

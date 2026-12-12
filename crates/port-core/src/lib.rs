@@ -15,4 +15,4 @@ pub use op::{Ask, Op, OpName, Pass, Serve};
 pub use port::{Acquired, Holds, Port};
 pub use protocol::Protocol;
 pub use run::Run;
-pub use snapshot::{Counted, Snapshot};
+pub use snapshot::{Counted, Shown, Snapshot};

@@ -44,6 +44,13 @@ fn a_deadline_is_pending_before_its_timeout_and_passed_from_it_on() {
 }
 
 #[test]
+fn a_span_is_within_its_timeout_until_the_timeout_is_reached_and_passed_from_it_on() {
+    let timeout = Timeout::new(60);
+    let spent = [59, 60, 61].map(|seconds| Elapsed::from(Duration::from_secs(seconds)));
+    assert_eq!(spent.map(|since| Due::within(since, timeout)), [Due::Pending, Due::Passed, Due::Passed]);
+}
+
+#[test]
 fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     assert_eq!(Duration::from(Pause::new(3)), Duration::from_secs(3));
     let run = Run::root();

@@ -14,7 +14,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
-    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns,
+    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills,
     NoTestOnlyApi, OneEdge, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
     QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
     VecOutParams,
@@ -478,5 +478,6 @@ nodes!(walker {
         PortModel,
         HandMachines,
         TraitBoundParams,
+        NoSpills,
     ]
 });

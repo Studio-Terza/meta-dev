@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use digest_ports::{Digested, Hex};
+use digest_ports::Digested;
 use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
 use syntax::{Holding, Judged};
@@ -70,7 +70,7 @@ impl<'run> Cache<'run> {
     const SCHEMA: &'static str = "crates/design-messages/src/schema.sql";
 
     pub fn new(working: &'run Root, root: &Root) -> Cache<'run> {
-        Cache { working, root: Root::new(working.inner().join(root.inner()).normalized()) }
+        Cache { working, root: working.joined(root) }
     }
 
     pub fn named(&self, files: &impl Files) -> Vec<Location> {
@@ -79,15 +79,15 @@ impl<'run> Cache<'run> {
     }
 
     fn directory(&self) -> Location {
-        self.root.inner().join(Cache::DIRECTORY)
+        self.root.at(|at| at.join(Cache::DIRECTORY))
     }
 
     fn schema(&self) -> Cached {
-        Cached(self.root.inner().join(Cache::SCHEMA))
+        Cached(self.root.at(|at| at.join(Cache::SCHEMA)))
     }
 
     fn shown(&self, path: &Cached) -> Cached {
-        let inside = path.0.strip_prefix(self.working.inner()).ignoring(Ignored::Outside);
+        let inside = self.working.at(|at| path.0.strip_prefix(at)).ignoring(Ignored::Outside);
         Cached(inside.unwrap_or_else(|| path.0.clone()))
     }
 
@@ -108,7 +108,7 @@ impl<'run> Cache<'run> {
             .iter()
             .zip(&described)
             .map(|(query, entry)| {
-                let name = format!("query-{}.json", Hex::encoded(Digested::of(query.as_bytes()).bytes()));
+                let name = format!("query-{}.json", Digested::of(query.as_bytes()).shown());
                 Ok((Cached(directory.join(name)), Text::new(format!("{}\n", Json::Pretty.written(entry)?))))
             })
             .collect()

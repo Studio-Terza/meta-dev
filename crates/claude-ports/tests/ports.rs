@@ -55,6 +55,6 @@ fn a_pgrep_that_matched_nothing_sees_no_process_and_one_that_failed_says_why() {
 
 #[test]
 fn a_process_id_reads_back_from_the_line_a_started_process_printed() {
-    assert_eq!(Started::read("11").map(|started| started.pid().to_string()), Some(String::from("11")));
+    assert_eq!(Started::read("11").map(Started::shown), Some(String::from("11")));
     assert!(Started::read("0").is_none());
 }

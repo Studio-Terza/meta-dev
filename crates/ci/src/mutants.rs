@@ -5,13 +5,13 @@ use std::process::ExitCode;
 use derive::Ours;
 
 use console_ports::{Answer, Shown};
-use file_ports::{Location, Naming, Part, Text};
+use file_ports::{Location, Naming, Side, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use newtype::{Deserialize, Newtype, Serialize, Wrapping};
+use newtype::{Deserialize, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};
@@ -59,6 +59,12 @@ pipeline::measured! {
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Scope(Vec<Word>);
 
+impl Scope {
+    pub(crate) fn words(&self) -> &[Word] {
+        &self.0
+    }
+}
+
 #[derive(Ours, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Shard {
     scopes: Vec<Scope>,
@@ -70,7 +76,7 @@ pub(crate) struct Shards(Vec<Shard>);
 #[derive(Clone, Debug)]
 struct Filling {
     scopes: Vec<Scope>,
-    tally: Tally,
+    tally: Count,
 }
 
 #[derive(Debug)]
@@ -81,23 +87,14 @@ struct Packing {
 #[derive(Debug)]
 struct Piece {
     scope: Scope,
-    tally: Tally,
+    tally: Count,
 }
-
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Capacity(usize);
-
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Slices(usize);
-
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Slice(usize);
 
 #[derive(Debug)]
 struct Sharing {
     mutated: Crate,
-    tally: Tally,
-    slices: Slices,
+    tally: Count,
+    slices: Count,
 }
 
 #[derive(Newtype, Serialize, Clone, Debug)]
@@ -108,11 +105,6 @@ struct Picked {
     tested: Vec<Tested>,
     reaching: Vec<Binary>,
     depended: Vec<Crate>,
-}
-
-pipeline::measured! {
-    #[derive(Newtype, Clone, Copy, Debug)]
-    pub(crate) struct Tally(usize);
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -143,7 +135,7 @@ struct Selecting<'plan> {
 struct Planned<'plan> {
     changed: &'plan Changed<'plan>,
     selected: &'plan [Listed],
-    count: Tally,
+    count: Count,
     in_diff: &'plan BTreeSet<Mutant>,
     shards: &'plan Shards,
 }
@@ -184,13 +176,14 @@ impl Plan {
         let metadata = Metadata::read(&head)?;
         let cone = metadata.reached(&base, &numstat)?;
         let changed = Changed::read(&numstat, &killers, &metadata, &cone)?;
-        let count = Tally(workspace.len());
+        let count = Count::of(&workspace);
         let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
         let shards = Shards::planned(&selected, planning);
-        let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
+        let lines = unselected.iter().map(|mutant| format!("{}\n", mutant.name));
+        let names = Text::new(lines.collect::<String>());
         let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
         let telling = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards: &shards };
@@ -210,9 +203,9 @@ impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
         let reached = match self.killers.of(&mutant.name) {
             Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
-            None => self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some()),
+            None => self.changed.tested.iter().any(|root| mutant.file.under(&root.0).is_some()),
         };
-        let depended = self.changed.depended.values().any(|root| mutant.file.inner().under(&root.0).is_some());
+        let depended = self.changed.depended.values().any(|root| mutant.file.under(&root.0).is_some());
         let blind = matches!(self.changed.cone, Reached::Every { .. });
         if blind || self.in_diff.contains(&mutant.name) || reached || depended {
             Partition { selected: vec![mutant], unselected: Vec::new() }
@@ -224,8 +217,9 @@ impl Selecting<'_> {
 
 impl Killers {
     fn key(name: &Mutant) -> Key {
-        let read = MutantName::read(name.inner());
-        Key(read.map_or_else(|| name.inner().clone(), |placed| [placed.file, ":", placed.said].concat()))
+        let said = name.to_string();
+        let read = MutantName::read(&said);
+        Key(read.map_or_else(|| said.clone(), |placed| [placed.file, ":", placed.said].concat()))
     }
 
     fn of(&self, name: &Mutant) -> Option<&BTreeSet<Binary>> {
@@ -271,20 +265,17 @@ impl<'cone> Changed<'cone> {
                 depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
             }
         };
-        let tests = Part::Named(OsStr::new(Changed::TESTS));
         let tested: Vec<(Root, Option<BinaryName>)> = paths
             .iter()
-            .filter(|path| path.components().any(|part| part == tests))
-            .map(|path| {
-                let root: Location = path.components().take_while(|part| *part != tests).collect();
-                let below = path.components().skip_while(|part| *part != tests).nth(1);
-                let named = below.map(|part| Location::new(part.as_os_str()));
+            .filter_map(|path| {
+                let root = path.sided(Changed::TESTS, Side::Above)?;
+                let named = path.sided(Changed::TESTS, Side::Below);
                 let binary = named.map(|first| {
                     let source = first.name(Naming::Extension) == Some(OsStr::new(Changed::SOURCE));
                     let stem = if source { first.name(Naming::Stem).unwrap_or_default() } else { first.as_os_str() };
                     BinaryName::new(stem.to_string_lossy().into_owned())
                 });
-                (Root(root), binary)
+                Some((Root(root), binary))
             })
             .collect();
         let binaries = tested
@@ -327,23 +318,23 @@ impl Shards {
     const OUTPUT: &'static str = "shards";
 
     pub(crate) fn planned(selected: &[Listed], count: Count) -> Shards {
-        let held: BTreeMap<Crate, Tally> =
-            Measure::total(selected.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Tally::new(1))])));
-        let capacity = Capacity::new(selected.len().div_ceil(*count.inner().max(&1)).max(1));
+        let held: BTreeMap<Crate, Count> =
+            Measure::total(selected.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Count::new(1))])));
+        let capacity = Count::of(selected).shared(count);
         let sharing = held.into_iter().map(|(mutated, tally)| Sharing::of(mutated, tally, capacity));
         Shards::packed(sharing.flat_map(|scope| scope.pieces()).collect(), count)
     }
 
     fn packed(pieces: Vec<Piece>, count: Count) -> Shards {
         let mut largest = pieces;
-        largest.sort_by(|one, two| two.tally.inner().cmp(one.tally.inner()).then(one.scope.cmp(&two.scope)));
-        let empty = Packing { filled: vec![Filling::default(); *count.inner()] };
+        largest.sort_by(|one, two| two.tally.cmp(&one.tally).then(one.scope.cmp(&two.scope)));
+        let empty = Packing { filled: count.blank(&Filling::default()) };
         let Packing { filled } = Walk::stepped(empty, largest);
         Shards(filled.into_iter().filter_map(Filling::held).collect())
     }
 
-    pub(crate) fn tally(&self) -> Tally {
-        Tally(self.0.len())
+    pub(crate) fn tally(&self) -> Count {
+        Count::of(&self.0)
     }
 
     pub(crate) fn read(text: &Text) -> Result<Shards, Failure> {
@@ -356,11 +347,11 @@ impl Shards {
     }
 
     pub(crate) fn scopes(&self, shard: Count) -> Option<&[Scope]> {
-        self.0.get(*shard.inner()).map(|held| held.scopes.as_slice())
+        shard.held(&self.0).map(|held| held.scopes.as_slice())
     }
 
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
-        let indices: Vec<Count> = (0..self.0.len()).map(Count::new).collect();
+        let indices: Vec<Count> = Count::of(&self.0).each();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
         let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
@@ -370,7 +361,7 @@ impl Shards {
 
 impl Default for Filling {
     fn default() -> Filling {
-        Filling { scopes: Vec::new(), tally: Tally(0) }
+        Filling { scopes: Vec::new(), tally: Count::new(0) }
     }
 }
 
@@ -379,7 +370,7 @@ impl Stepping for Packing {
 
     fn stepped(self, piece: Piece) -> Packing {
         let Packing { filled } = self;
-        let least = filled.iter().enumerate().min_by_key(|(_at, held)| *held.tally.inner());
+        let least = filled.iter().enumerate().min_by_key(|(_at, held)| held.tally);
         let emptiest = least.map(|(at, _held)| at);
         let placed = filled
             .into_iter()
@@ -393,7 +384,7 @@ impl Filling {
     fn joined(self, piece: &Piece) -> Filling {
         let Filling { scopes, tally } = self;
         let held = scopes.into_iter().chain([piece.scope.clone()]).collect();
-        Filling { scopes: held, tally: Tally(tally.inner() + piece.tally.inner()) }
+        Filling { scopes: held, tally: tally.joined(piece.tally) }
     }
 
     fn held(self) -> Option<Shard> {
@@ -408,23 +399,23 @@ impl Sharing {
     const PACKAGE: &'static str = "--package";
     const TESTED: &'static str = "--test-package";
 
-    fn of(mutated: Crate, tally: Tally, capacity: Capacity) -> Sharing {
-        let slices = Slices::new(tally.inner().div_ceil(*capacity.inner()).max(1));
+    fn of(mutated: Crate, tally: Count, capacity: Count) -> Sharing {
+        let slices = tally.shared(capacity);
         Sharing { mutated, tally, slices }
     }
 
     fn pieces(&self) -> Vec<Piece> {
-        (0..*self.slices.inner()).map(Slice::new).map(|slice| self.piece(slice)).collect()
+        self.slices.each().into_iter().map(|slice| self.piece(slice)).collect()
     }
 
-    fn piece(&self, slice: Slice) -> Piece {
+    fn piece(&self, slice: Count) -> Piece {
         let Sharing { mutated, tally, slices } = self;
-        let sharded = [String::from(Sharing::SHARD), format!("{}/{}", slice.inner(), slices.inner())];
+        let sharded = [String::from(Sharing::SHARD), format!("{slice}/{slices}")];
         let scoped =
             [Sharing::PACKAGE, Sharing::TESTED].into_iter().flat_map(|flag| [String::from(flag), mutated.to_string()]);
         let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(scoped);
         let scope = Scope::new(said.map(Word::new).collect());
-        Piece { scope, tally: Tally(tally.inner().div_ceil(*slices.inner())) }
+        Piece { scope, tally: tally.shared(*slices) }
     }
 }
 
@@ -434,9 +425,9 @@ impl Planned<'_> {
         let planned = format!(
             "mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
             selected.len(),
-            count.0,
+            count,
             in_diff.len(),
-            shards.tally().0
+            shards.tally()
         );
         Ok([changed.said()?, Message::new(planned)].map(|said| Annotation::new(Level::Notice, said)))
     }

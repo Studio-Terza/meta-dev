@@ -8,7 +8,7 @@ use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step, Wri
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Function, Held, Impl, Leaf, Macro, Module, Reach, Signature, Type};
+use crate::model::{Enum, Field, Function, Held, Impl, Leaf, Macro, Module, Name, Reach, Signature, Struct, Type};
 use crate::resolved::Id;
 use crate::source::Source;
 use crate::workspace::Package;
@@ -96,6 +96,23 @@ impl OneEdge<'_> {
             .collect()
     }
 
+    fn declaring(&self, name: Name<'_>) -> Item {
+        let within: Vec<String> = self.current().into_iter().chain([name.text()]).collect();
+        Item::rooted(Kind::Type, &self.krate(), self.source.module().crate_root(), &within)
+    }
+
+    fn holding<'node>(&self, owner: &Item, fields: impl Iterator<Item = Field<'node>>) -> Vec<Claim> {
+        let spotted = fields.enumerate();
+        spotted
+            .flat_map(|(at, field)| {
+                let held = owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
+                let grown = Claim::new(owner.clone(), Relation::Declares, held.clone(), field.line());
+                let leaves = self.written(Kind::Type, owner, &field.ty().leaves());
+                [grown].into_iter().chain(OneEdge::taking(&held, &leaves, field.line()))
+            })
+            .collect()
+    }
+
     fn stating(&self, within: &Within, signature: Signature<'_>) -> Vec<Claim> {
         let owner = within.owner.clone().unwrap_or_else(|| Item::stepped(&self.krate(), Vec::new()));
         let coloured = within.colour.iter().enumerate().map(|(at, leaf)| match at {
@@ -132,7 +149,21 @@ impl OneEdge<'_> {
 }
 
 impl Hooks for OneEdge<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Function, Node::Macro]);
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Function, Node::Struct, Node::Enum, Node::Macro]);
+
+    fn structure(&mut self, item: Struct<'_>) -> Descent {
+        let owner = self.declaring(item.name());
+        let held = self.holding(&owner, item.fields());
+        self.claims.gathering(held);
+        Descent::Into
+    }
+
+    fn enumeration(&mut self, item: Enum<'_>) -> Descent {
+        let owner = self.declaring(item.name());
+        let held = self.holding(&owner, item.fields());
+        self.claims.gathering(held);
+        Descent::Into
+    }
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let inline = module
@@ -164,7 +195,7 @@ impl Hooks for OneEdge<'_> {
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Path
+        Expanded::Statements
     }
 }
 

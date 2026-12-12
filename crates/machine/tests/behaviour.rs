@@ -3,12 +3,13 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use dispatch_ports::{Printed, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
+use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
-    Absent, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock, Make,
-    Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write, Written,
+    Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
+    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write,
+    Written,
 };
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use port_core::{Calls, Run};
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
@@ -35,7 +36,7 @@ struct Answers {
 struct Asking;
 
 #[derive(Debug)]
-struct Reading(Vec<Read>);
+struct Reading(Vec<File>);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
@@ -82,7 +83,7 @@ impl Edge<Word> for Opened {
     type Next = Shut;
 
     fn take(self, _: Word) -> Shut {
-        Shut { turns: Turns::new(self.turns.inner().saturating_add(1)) }
+        Shut { turns: Turns::new(self.turns.0.saturating_add(1)) }
     }
 }
 
@@ -126,7 +127,7 @@ impl State for Reading {
     type Next = Ended<Vec<Result<Text, Refusal>>>;
 
     fn asks(&self) -> Vec<Read> {
-        self.0.clone()
+        self.0.iter().cloned().map(Read).collect()
     }
 
     fn next(self, answer: Vec<Result<Text, Refusal>>) -> Ended<Vec<Result<Text, Refusal>>> {
@@ -150,7 +151,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     let asking = run.finish();
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
-        Passed::equal(&committed.map(|rows| *rows.inner()), &Err(unopened)),
+        Passed::equal(&committed, &Err(unopened)),
         Passed::equal(&asking.calls::<machine::Statement>(), &Calls::new(1)),
     ])
 }
@@ -192,12 +193,12 @@ fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched
     let file = File::new(Location::from("/w/a.log"));
     let tail = Tail(file.clone(), Size::new(8), Timeout::new(3));
     let tailed = tail.heard(&answers.tailed, at);
-    let aged = |stamp| tailed.as_ref().map(|read| Duration::from(read.aged.since(stamp)).as_secs());
+    let spans = |aged: Aged| aged.made(|born, touched| [born, touched].map(|held| Duration::from(held).as_secs()));
+    let aged = tailed.as_ref().map(|read| spans(read.aged));
     Passed::all([
         Passed::equal(&tail.asked(at), &Asked::Tailed(file, Size::new(8), Timeout::new(3))),
         Passed::equal(&tailed.as_ref().map(|read| read.bytes.clone()), &Ok(Bytes::new("the tail".into()))),
-        Passed::equal(&aged(Stamp::Born), &Ok(180)),
-        Passed::equal(&aged(Stamp::Touched), &Ok(60)),
+        Passed::equal(&aged, &Ok([180, 60])),
         Passed::equal(
             &Tail(File::new(Location::from("/w/b.log")), Size::new(8), Timeout::new(3))
                 .heard(&answers.missing, at)
@@ -219,18 +220,19 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
     let ran = Answers::ran(vec![Printed::new("one".to_owned()), Printed::new("two".to_owned())]);
     let spawned = spawn("test").heard(&answers.after, at);
     let fanned = Fanned(vec![spawn("one"), spawn("two")]).heard(&ran, at);
-    let words: Vec<Vec<String>> = Fanned(vec![spawn("one"), spawn("two")])
-        .asked(at)
-        .calls()
-        .iter()
-        .map(|call| call.arguments().to_vec())
-        .collect();
+    let words: Vec<String> = match Fanned(vec![spawn("one"), spawn("two")]).asked(at) {
+        Asked::Ran(calls) => calls.iter().map(|call| call.shown(Location::clone).to_string()).collect(),
+        _unspoken => Vec::new(),
+    };
     let printed: Vec<Result<Ran, Refusal>> = fanned.iter().map(|each| each.ran.clone()).collect();
     Passed::all([
         Passed::equal(&spawned.ran, &Ok(Ran::Succeeded(Printed::default()))),
         Passed::equal(&Duration::from(spawned.took).as_secs(), &5),
         Passed::equal(&spawned.ended, &at),
-        Passed::equal(&words, &vec![vec![String::from("one")], vec![String::from("two")]]),
+        Passed::equal(
+            &words,
+            &vec![String::from("+4294967295 cargo one in /w\n"), String::from("+4294967295 cargo two in /w\n")],
+        ),
         Passed::equal(
             &printed,
             &vec![
@@ -240,7 +242,7 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
         ),
         Passed::equal(&ran.ran(), &Some(&Ran::Succeeded(Printed::new("one".to_owned())))),
         Passed::equal(&answers.written.ran(), &None),
-        Passed::equal(&Duration::from(answers.written.took()).as_secs(), &0),
+        Passed::equal(&Duration::from(spawn("test").heard(&answers.written, at).took).as_secs(), &0),
     ])
 }
 
@@ -254,7 +256,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
     let Both(first, second) = both.heard(&answers.gathered, at);
     Passed::all([
         Passed::equal(&reads.heard(&answers.gathered, at), &vec![said("first"), said("second")]),
-        Passed::equal(&reads.asked(at).leaves().len(), &2),
+        Passed::equal(&reads.asked(at).leaves().count(), &2),
         Passed::equal(&(first, second), &(said("first"), said("second"))),
         Passed::equal(
             &Some(Read(File::new(Location::from("/w/a.txt")))).heard(&answers.read, at),
@@ -262,7 +264,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
         ),
         Passed::equal(&None::<Read>.heard(&answers.read, at), &None),
         Passed::equal(&None::<Read>.asked(at), &Asked::All(Vec::new())),
-        Passed::equal(&answers.gathered.split(&[]).len(), &0),
+        Passed::equal(&Vec::<Read>::new().heard(&answers.gathered, at), &Vec::new()),
     ])
 }
 
@@ -298,7 +300,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
     let recorded = [answers.read.clone(), answers.gathered];
     let idle = Asking.driven(Tape::new(at, recorded.as_slice()));
     let nothing = Reading(Vec::new()).driven(Tape::new(at, recorded.as_slice()));
-    let two = Reading(vec![Read(File::new(Location::from("/w/a.txt"))), Read(File::new(Location::from("/w/b.txt")))])
+    let two = Reading(vec![File::new(Location::from("/w/a.txt")), File::new(Location::from("/w/b.txt"))])
         .driven(Tape::new(at, recorded.get(1..).unwrap_or_default()));
     let said = |text: &str| Ok(Text::new(text.to_owned()));
     Passed::all([
@@ -309,7 +311,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
         Passed::equal(&two.ended, &Some(vec![said("first"), said("second")])),
         Passed::equal(&two.asked.len(), &1),
         Passed::equal(&Reading(Vec::new()).driven(Tape::new(at, [].as_slice())).asked.len(), &0),
-        Passed::equal(&Tape::new(at, recorded.as_slice()).now(), &at),
+        Passed::equal(&Tape::new(at, recorded.as_slice()).made(|now| now), &at),
     ])
 }
 

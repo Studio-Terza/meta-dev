@@ -83,3 +83,5 @@ src/lib.rs:77: Shaped is exported but no other crate names it; export it when a 
 src/lib.rs:90: Hidden is exported but no other crate names it; export it when a user appears
 src/lib.rs:119: boxed is exported but no other crate names it; export it when a user appears
 src/lib.rs:149: Probe is exported but no other crate names it; export it when a user appears
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+src/lib.rs:33: constant hands out u8, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

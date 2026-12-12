@@ -7,7 +7,7 @@ use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
 use json_ports::Json;
-use newtype::{Deserialize, Display, Newtype, Serialize, Wrapping};
+use newtype::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
@@ -109,7 +109,7 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
-        let named: Vec<String> = reached.crates().iter().map(|name| name.inner().clone()).collect();
+        let named: Vec<String> = reached.crates().iter().map(Crate::to_string).collect();
         let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
         Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))

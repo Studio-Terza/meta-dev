@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
-use crate::finding::{Finding, Found};
+use crate::finding::Finding;
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Trait};
@@ -83,7 +82,7 @@ impl MarkerHomes<'_> {
         });
         let found = away.map(|row| {
             let said = format_args!("impl {} by hand", resolved.item(row.object).shown());
-            let found = Found::at(*row.line.inner(), said, MarkerHomes::FIX);
+            let found = row.line.found(said, MarkerHomes::FIX);
             found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path)
         });
         found.collect()

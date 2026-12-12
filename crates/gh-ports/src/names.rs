@@ -45,20 +45,20 @@ pub struct Named(String);
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
 pub struct Unowned;
 
-impl Repository {
-    #[must_use]
-    pub fn owner(&self) -> &Owner {
-        &self.owner
+impl PullNumber {
+    pub fn counted<Held>(self, built: impl FnOnce(NonZeroU32) -> Held) -> Held {
+        built(self.0)
     }
+}
 
-    #[must_use]
-    pub fn name(&self) -> &Named {
-        &self.name
+impl Repository {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Owner, &'held Named) -> Held) -> Held {
+        built(&self.owner, &self.name)
     }
 
     #[must_use]
     pub fn remote(url: &str) -> Option<Repository> {
-        Remote::read(url).map(|remote| Repository::from(remote.slug()))
+        Remote::read(url).map(|remote| remote.made(Repository::from))
     }
 }
 

@@ -1,6 +1,5 @@
 pub(crate) mod ignored;
 
-use newtype::Wrapping;
 use store_ports::{Columns, Fetches, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
 
@@ -56,20 +55,20 @@ struct AllCursors;
 
 impl From<&Record> for MessageRow {
     fn from(record: &Record) -> MessageRow {
-        MessageRow {
-            uuid: record.uuid().clone(),
-            session: record.session().clone(),
-            parent: record.parent().cloned(),
-            at: record.stamp().clone(),
-            author: record.author(),
-            body: record.text().clone(),
-        }
+        record.made(|uuid, parent, session, at, author, text| MessageRow {
+            uuid: uuid.clone(),
+            session: session.clone(),
+            parent: parent.cloned(),
+            at: at.clone(),
+            author,
+            body: text.clone(),
+        })
     }
 }
 
 impl CursorRow {
     pub(crate) fn reached(session: &SessionId, cursor: Cursor) -> CursorRow {
-        CursorRow { session: session.clone(), read_to: *cursor.inner() }
+        cursor.at(|read_to| CursorRow { session: session.clone(), read_to })
     }
 
     pub(crate) fn all(statements: &mut impl Fetches) -> Result<Vec<CursorRow>, StoreFailure> {
@@ -87,8 +86,8 @@ impl From<&CursorRow> for Cursor {
     }
 }
 
-impl AsRef<Authorship> for MessageRow {
-    fn as_ref(&self) -> &Authorship {
-        &self.author
+impl MessageRow {
+    pub fn made<Held>(&self, built: impl FnOnce(Authorship) -> Held) -> Held {
+        built(self.author)
     }
 }

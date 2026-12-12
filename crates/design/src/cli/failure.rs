@@ -6,7 +6,7 @@ use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
-use super::count::{Axis, Count, Permille, Sought};
+use super::count::{Axis, Missed, Permille, Sought};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -81,5 +81,5 @@ pub enum Failure {
     #[error(
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]
-    Unread(Count),
+    Unread(Missed),
 }

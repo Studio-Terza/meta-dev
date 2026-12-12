@@ -9,7 +9,7 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
 use proptest::option;
@@ -62,6 +62,12 @@ pub struct Passed;
 pub struct Tree {
     base: Location,
     files: BTreeMap<Location, Text>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Held {
+    pub path: Location,
+    pub text: Text,
 }
 
 pub trait Embedded {
@@ -164,16 +170,15 @@ impl Tree {
         Tree { base, files }
     }
 
-    #[must_use]
-    pub fn files(&self) -> &BTreeMap<Location, Text> {
-        &self.files
+    pub fn held(&self) -> impl Iterator<Item = Held> {
+        self.files.iter().map(|(path, text)| Held { path: path.clone(), text: text.clone() })
     }
 
     #[must_use]
     pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
         let depth = directory.components().count();
         let inside = self.files.keys().filter_map(|path| path.under(directory));
-        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.as_os_str()))).collect()
+        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.spelled()))).collect()
     }
 
     #[must_use]
@@ -202,7 +207,7 @@ impl Machine {
     const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
 
     fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).components().collect()));
+        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).normalized()));
         let leaked = roots.filter(|root| root.0.parent().is_some()).find(|root| root.started(shown).is_some());
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
@@ -359,7 +364,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     #[must_use]
     pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
+        let [deepest, largest, widest] = [depth, size, branch].map(|bound| bound.0);
         Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
     }
 
@@ -378,7 +383,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
 impl Drawn<Text> {
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
     }
 }
 
@@ -402,7 +407,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: runs.0, ..config },
         })
     }
 }

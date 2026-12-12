@@ -1,14 +1,12 @@
 use std::process::ExitCode;
 
+use crate::failure::Failure;
+use crate::mutants::{Listed, Shards};
+use crate::named::{Count, File};
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
-use newtype::Wrapping;
-
-use crate::failure::Failure;
-use crate::mutants::{Listed, Shards};
-use crate::named::{Count, File};
 
 #[derive(Clone, Debug)]
 pub struct Sweep {
@@ -83,7 +81,7 @@ impl Sweep {
         let shards = Shards::planned(&workspace, count);
         let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
-        let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally().inner());
+        let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally());
         let answer = Answer::new(ExitCode::SUCCESS).showing(Annotation::new(Level::Notice, Message::new(swept)));
         Ok(Swept { planned, output, answer })
     }

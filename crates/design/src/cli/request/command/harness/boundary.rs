@@ -4,11 +4,8 @@ use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
 use machine::{Aged, Tail};
-use newtype::Wrapping;
 use pipeline::Measure;
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
-use std::num::NonZeroUsize;
 use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, TaskId, Turn};
 
@@ -83,10 +80,10 @@ impl Written {
     const TRANSCRIPT: &'static str = "jsonl";
 
     fn read(path: &Place) -> Option<Written> {
-        let extension = path.inner().name(Naming::Extension)?;
-        (extension == Self::OUTPUT)
+        let extension = path.named(Naming::Extension)?.shown();
+        (extension.read() == Self::OUTPUT)
             .then_some(Written::Output)
-            .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
+            .or_else(|| (extension.read() == Self::TRANSCRIPT).then_some(Written::Transcript))
     }
 
     fn kept_by(self, runner: Runner) -> Option<Runner> {
@@ -102,7 +99,8 @@ impl Runner {
     const AGENT: u8 = b'a';
 
     fn spawned(path: &Place) -> Option<Runner> {
-        let named = path.inner().name(Naming::Whole).map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
+        let whole = path.named(Naming::Whole).map(|named| named.shown());
+        let named = whole.and_then(|shown| shown.read().bytes().next());
         let runner = named.and_then(|first| {
             (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
         })?;
@@ -125,7 +123,13 @@ impl Runner {
     }
 
     fn status(self, ending: Option<Ended>, aged: Aged) -> Status {
-        let within = |stamp: Stamp, limit: Timeout| aged.since(stamp) < Elapsed::from(limit);
+        let stamped = |stamp: Stamp| {
+            aged.made(|born, touched| match stamp {
+                Stamp::Born => born,
+                Stamp::Touched => touched,
+            })
+        };
+        let within = |stamp: Stamp, limit: Timeout| stamped(stamp) < Elapsed::from(limit);
         let open = || {
             (within(Stamp::from(self), Task::QUIET) || within(Stamp::Touched, Task::QUIET))
                 .then_some(Status::Live)
@@ -143,11 +147,8 @@ impl Runner {
 impl Output {
     pub fn listed(path: &Place) -> Option<Output> {
         let runner = Runner::spawned(path)?;
-        let name = path
-            .inner()
-            .name(Naming::Stem)
-            .and_then(OsStr::to_str)
-            .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
+        let stem = path.named(Naming::Stem)?.shown();
+        let name = Body::try_new(stem.read().to_owned()).ignoring(Ignored::Untasked)?;
         Some(Output { runner, path: path.clone(), name })
     }
 
@@ -208,7 +209,7 @@ impl Halt {
 
 impl From<&Tasks> for Halt {
     fn from(tasks: &Tasks) -> Halt {
-        NonZeroUsize::new(*tasks.running().inner()).map_or(Halt::Stalled, |_running| Halt::Live)
+        tasks.halted()
     }
 }
 
@@ -236,12 +237,12 @@ impl Tasks {
     }
 
     #[must_use]
-    pub fn running(&self) -> Count {
-        self.shells.joined(self.agents)
+    pub fn halted(&self) -> Halt {
+        let running = self.shells.joined(self.agents);
+        Some(running).filter(|held| *held != Count::new(0)).map_or(Halt::Stalled, |_running| Halt::Live)
     }
 
-    #[must_use]
-    pub fn hung(&self) -> &BTreeSet<Body> {
-        &self.hung
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held BTreeSet<Body>) -> Held) -> Held {
+        built(&self.hung)
     }
 }

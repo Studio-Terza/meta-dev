@@ -67,16 +67,8 @@ pub struct FailedJob {
 }
 
 impl Finishing {
-    pub fn said(&self) -> &Said {
-        &self.said
-    }
-
-    pub fn reminder(&self) -> Reminder {
-        self.reminder
-    }
-
-    pub fn directory(&self) -> &Given {
-        &self.cwd
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Said, Reminder, &'held Given) -> Held) -> Held {
+        built(&self.said, self.reminder, &self.cwd)
     }
 }
 
@@ -98,20 +90,22 @@ impl From<Option<Body>> for Said {
 
 impl Report {
     fn typed(read: AgentReport<'_>) -> Option<Report> {
-        let head = read.head().parse::<CommitSha>().ignoring(Ignored::Untyped)?;
-        let at = match read.target() {
-            Target::Pull(pull) => At::Pull(Pushed::new(PullNumber::new(pull), head)),
-            Target::Branch(branch) => At::Branch(Branched { branch: Branch::from(branch), head }),
-        };
-        match read.ended() {
-            Ended::Done => Some(Report::Done(at)),
-            Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
-        }
+        read.made(|ended, target, sha| {
+            let head = sha.parse::<CommitSha>().ignoring(Ignored::Untyped)?;
+            let at = match target {
+                Target::Pull(pull) => At::Pull(Pushed::new(PullNumber::new(pull), head)),
+                Target::Branch(branch) => At::Branch(Branched { branch: Branch::from(branch), head }),
+            };
+            match ended {
+                Ended::Done => Some(Report::Done(at)),
+                Ended::Blocked(cause) => Some(Report::Blocked(at, Blocker::from(cause))),
+            }
+        })
     }
 
-    pub fn at(&self) -> &At {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held At) -> Held) -> Held {
         match self {
-            Report::Done(at) | Report::Blocked(at, _) => at,
+            Report::Done(at) | Report::Blocked(at, _) => built(at),
         }
     }
 }
@@ -119,8 +113,8 @@ impl Report {
 impl At {
     pub fn head(&self) -> CommitSha {
         match self {
-            At::Pull(pushed) => pushed.head(),
-            At::Branch(branched) => branched.head(),
+            At::Pull(pushed) => pushed.made(|_pull, head| head),
+            At::Branch(branched) => branched.made(|_branch, head| head),
         }
     }
 }
@@ -130,22 +124,14 @@ impl Pushed {
         Pushed { pull, head }
     }
 
-    pub fn pull(self) -> PullNumber {
-        self.pull
-    }
-
-    pub fn head(self) -> CommitSha {
-        self.head
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, CommitSha) -> Held) -> Held {
+        built(self.pull, self.head)
     }
 }
 
 impl Branched {
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    pub fn head(&self) -> CommitSha {
-        self.head
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Branch, CommitSha) -> Held) -> Held {
+        built(&self.branch, self.head)
     }
 }
 
@@ -154,11 +140,7 @@ impl FailedJob {
         FailedJob { check, job }
     }
 
-    pub fn check(&self) -> &CheckName {
-        &self.check
-    }
-
-    pub fn job(&self) -> JobId {
-        self.job
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held CheckName, JobId) -> Held) -> Held {
+        built(&self.check, self.job)
     }
 }

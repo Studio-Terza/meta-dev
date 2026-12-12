@@ -5,7 +5,7 @@ use std::ops::Not;
 
 use claude_ports::{Prompt, Reply, Unreplied};
 use console_ports::Shown;
-use design_messages::{Cited, OwnerHistory, Said};
+use design_messages::{Citation, Cited, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
 use file_ports::{Location, Naming, Text};
 use grammar::Grammar;
@@ -13,8 +13,8 @@ use grammar::memory::{Citations, Memory};
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write, Written};
-use newtype::{Display, Newtype, Wrapping};
-use transcript_ports::{Body, Uuid};
+use newtype::{Display, Newtype};
+use transcript_ports::Uuid;
 
 use super::super::{Given, Ground, Homed, Kept, Place};
 use super::hook::tree::Tree;
@@ -91,21 +91,24 @@ impl Remember {
     }
 
     fn remembered(file: &File) -> Option<FileName> {
-        let location = file.inner();
-        let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
-        named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+        let remembered = |location: Location| {
+            let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
+            let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
+            named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+        };
+        file.at(remembered)
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
         let citations = Citations::read(&memory.body).unwrap_or_default();
-        let shorts: BTreeSet<&str> = citations.shorts.into_iter().collect();
+        let cited = citations.shorts.into_iter().map(|short| Citation::new(short.to_owned()));
+        let shorts: BTreeSet<Citation> = cited.collect();
         let quoted: Vec<&str> =
             citations.quoted.into_iter().filter(|passage| passage.chars().count() >= Remember::QUOTED).collect();
         let named = |said: &&Said| {
-            let body: &str = AsRef::<Body>::as_ref(*said).read();
-            shorts.contains(Cited::short(AsRef::<Uuid>::as_ref(*said)).inner().as_str())
-                || quoted.iter().any(|passage| body.contains(passage))
+            said.made(|uuid, _at, body| {
+                shorts.contains(&Cited::short(uuid)) || quoted.iter().any(|passage| body.read().contains(passage))
+            })
         };
         history.iter().filter(named).cloned().collect()
     }
@@ -214,14 +217,13 @@ impl Held {
             .recalled
             .iter()
             .flat_map(|recalled| recalled.cited.iter())
-            .filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not())
+            .filter(|said| said.made(|uuid, _at, _body| filed.contains(uuid).not()))
             .cloned()
             .collect();
-        unfiled.sort_by(|left, right| AsRef::<Uuid>::as_ref(left).cmp(AsRef::<Uuid>::as_ref(right)));
-        unfiled.dedup_by(|left, right| AsRef::<Uuid>::as_ref(left) == AsRef::<Uuid>::as_ref(right));
-        unfiled.sort_by(|left, right| {
-            AsRef::<transcript_ports::Instant>::as_ref(left).cmp(AsRef::<transcript_ports::Instant>::as_ref(right))
-        });
+        let named = |said: &Said| said.made(|uuid, _at, _body| uuid.clone());
+        unfiled.sort_by_key(named);
+        unfiled.dedup_by_key(|said| named(said));
+        unfiled.sort_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
         match unfiled.first() {
             Some(_first) => {
                 let attaching = self.tree.attaching(&unfiled, &self.spots.scratch);
@@ -275,7 +277,7 @@ impl Held {
 impl Recalled {
     fn fate(&self, filed: &BTreeSet<&Uuid>) -> Fate {
         let feedback = self.memory.as_ref().is_some_and(|memory| memory.kind == Remember::FEEDBACK);
-        let all = self.cited.iter().all(|said| filed.contains(AsRef::<Uuid>::as_ref(said)));
+        let all = self.cited.iter().all(|said| said.made(|uuid, _at, _body| filed.contains(uuid)));
         match (feedback, self.cited.first(), all) {
             (false, _, _) => Fate::Standing,
             (true, None, _) => Fate::Uncited,
@@ -293,9 +295,10 @@ impl Recalled {
 
     fn reported(&self, fate: Fate, filed: &BTreeSet<&Uuid>) -> Option<Shown> {
         let shorts = |wanted: Fate| {
-            let unfiled = |said: &&Said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not();
+            let unfiled = |said: &&Said| said.made(|uuid, _at, _body| filed.contains(uuid).not());
             let picked = self.cited.iter().filter(|said| unfiled(said) == (wanted == Fate::Unfiled));
-            picked.map(|said| format!(" {}", Cited::short(said.as_ref()))).collect::<Vec<String>>().concat()
+            let shown = picked.map(|said| said.made(|uuid, _at, _body| format!(" {}", Cited::short(uuid))));
+            shown.collect::<Vec<String>>().concat()
         };
         let line = match fate {
             Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(Fate::Replaced))),

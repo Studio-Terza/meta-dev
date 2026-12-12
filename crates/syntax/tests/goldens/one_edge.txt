@@ -27,3 +27,7 @@ one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:15: Count has 2 edges of one shape: inherent made at src/lib.rs:15, inherent new at src/lib.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:27: Count has 3 edges of one shape: inherent fmt at src/lib.rs:27, Debug fmt at src/lib.rs:39, Display fmt at src/lib.rs:33; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:91: Keeper has 2 edges of one shape: inherent held at src/lib.rs:91, inherent kept at src/lib.rs:95; keep one method per shape: merge them, or name what differs in a type or a trait
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+src/lib.rs:19: total hands out usize, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:23: into_total hands out usize, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:80: one hands out u8, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

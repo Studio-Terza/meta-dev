@@ -1,8 +1,8 @@
 use std::marker::PhantomData;
 
-use newtype::Newtype;
+use newtype::{Display, Newtype};
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct OpName(&'static str);
 
 pub trait Op {

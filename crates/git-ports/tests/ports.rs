@@ -19,8 +19,7 @@ fn a_worktree_listing_names_each_checkout_with_the_head_and_branch_it_is_on() {
         "worktree /scraps/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /scraps/wt-spill\nHEAD {OTHER}\ndetached\n"
     );
     let shown = |worktree: &Worktree<'_>| {
-        let branch = worktree.branch().map(|branch| branch.to_string());
-        format!("{} {:?} {branch:?}", worktree.path(), worktree.head())
+        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(|named| named.to_string())))
     };
     let read = Listing::read(&listed);
     let trees = read.as_ref().map(|listing| listing.worktrees().listed().iter().map(shown).collect::<Vec<String>>());

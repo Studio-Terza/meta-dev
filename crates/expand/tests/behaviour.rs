@@ -7,7 +7,7 @@ use expand::port::{Ask, Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
-use expand::store::Entry;
+use expand::store::{Entry, Nullable};
 use expand::{Expansion, Input};
 use proc_macro2::TokenStream;
 use test_failure::{Failed, Passed};
@@ -41,7 +41,8 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         .columns()
         .iter()
         .map(|column| {
-            format!("{} {:?} {:?}", column.as_ref(), column.storage().spelled(), column.nullable().possible())
+            let possible = column.made(Nullable::possible);
+            format!("{} {:?} {possible:?}", column.as_ref(), column.storage().spelled())
         })
         .collect();
     Passed::equal(

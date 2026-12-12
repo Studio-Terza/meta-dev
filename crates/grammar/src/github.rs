@@ -80,9 +80,8 @@ impl<'text> Slug<'text> {
 }
 
 impl<'text> Remote<'text> {
-    #[must_use]
-    pub fn slug(&self) -> Slug<'text> {
-        self.0
+    pub fn made<Held>(&self, built: impl FnOnce(Slug<'text>) -> Held) -> Held {
+        built(self.0)
     }
 }
 

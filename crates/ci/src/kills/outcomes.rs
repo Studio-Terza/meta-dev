@@ -1,12 +1,12 @@
 use file_ports::{Location, Text};
 use json_ports::Json;
-use newtype::{Deserialize, Newtype, Serialize};
+use newtype::{Deserialize, Display, Newtype, Serialize};
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
 use crate::named::File;
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
 
 #[derive(Debug)]

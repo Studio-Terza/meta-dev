@@ -20,6 +20,17 @@ pub enum Part<'location> {
     Named(&'location OsStr),
 }
 
+impl Part<'_> {
+    const CURRENT: &'static str = ".";
+    const UP: &'static str = "..";
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Above,
+    Below,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Naming {
     Whole,
@@ -72,6 +83,21 @@ impl Location {
 
     pub fn components(&self) -> impl Iterator<Item = Part<'_>> {
         self.0.components().map(Part::from)
+    }
+
+    #[must_use]
+    pub fn sided(&self, named: &str, side: Side) -> Option<Location> {
+        let part = Component::Normal(OsStr::new(named));
+        match side {
+            Side::Above => {
+                let held = self.0.components().any(|found| found == part);
+                held.then(|| Location(self.0.components().take_while(|found| *found != part).collect()))
+            }
+            Side::Below => {
+                let after = self.0.components().skip_while(|found| *found != part).nth(1);
+                after.map(|found| Location(PathBuf::from(found.as_os_str())))
+            }
+        }
     }
 
     pub fn ancestors(&self) -> impl Iterator<Item = Location> {
@@ -147,14 +173,14 @@ impl Frontier for Normalizing<'_> {
     }
 }
 
-impl<'location> Part<'location> {
+impl Part<'_> {
     #[must_use]
-    pub fn as_os_str(self) -> &'location OsStr {
+    pub fn spelled(self) -> String {
         match self {
-            Part::Root => OsStr::new("/"),
-            Part::Current => OsStr::new("."),
-            Part::Up => OsStr::new(".."),
-            Part::Named(name) => name,
+            Part::Root => path::MAIN_SEPARATOR_STR.to_owned(),
+            Part::Current => Part::CURRENT.to_owned(),
+            Part::Up => Part::UP.to_owned(),
+            Part::Named(name) => name.to_string_lossy().into_owned(),
         }
     }
 }
@@ -168,12 +194,6 @@ impl<'location> From<Component<'location>> for Part<'location> {
             Component::ParentDir => Part::Up,
             Component::Normal(name) => Part::Named(name),
         }
-    }
-}
-
-impl AsRef<OsStr> for Part<'_> {
-    fn as_ref(&self) -> &OsStr {
-        Part::as_os_str(*self)
     }
 }
 

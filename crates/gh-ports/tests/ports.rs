@@ -11,7 +11,6 @@ use gh_ports::{
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
 use machine::{Answered, Asked, Request};
-use newtype::Wrapping;
 use timer_ports::{Elapsed, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -58,13 +57,7 @@ impl Gh {
 
     fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
         match asking.asked(self.now) {
-            Asked::Ran(calls) => calls
-                .iter()
-                .flat_map(|call| {
-                    let timeout = call.timeout().inner().to_string();
-                    [call.program().to_owned(), timeout].into_iter().chain(call.arguments().iter().cloned())
-                })
-                .collect(),
+            Asked::Ran(calls) => calls.iter().map(|call| call.shown(Location::clone).to_string()).collect(),
             Asked::Paused(..)
             | Asked::Said(..)
             | Asked::Read(..)
@@ -100,7 +93,7 @@ impl Gh {
 fn a_repository_is_an_owner_and_a_name_however_it_is_read_and_it_shows_both() {
     let checked = || -> Result<(), Unread> {
         let read = Repository::remote("git@github.com:Studio-Terza/meta-dev.git");
-        let named = |repository: &Repository| format!("{}/{}", repository.owner(), repository.name());
+        let named = |repository: &Repository| repository.made(|owner, name| format!("{owner}/{name}"));
         let spelled =
             |text: &str| text.parse::<Repository>().map(|owned| owned.to_string()).map_err(|why| why.to_string());
         let unowned = Err(String::from(
@@ -153,10 +146,9 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
             r#"{{"headRefOid":"{HEAD}","body":"spec: architecture#D10","files":[{{"path":"crates/ci/src/mutants.rs","additions":10,"deletions":3}},{{"path":"ci/limits.toml","additions":1,"deletions":0}}]}}"#
         );
         let viewed: Viewed = gh.heard(&viewing, &files)?;
-        assert_eq!(head.branch().to_string(), String::from("architecture/own-tests"));
-        assert_eq!(head.head().to_string(), String::from(HEAD));
-        assert_eq!(viewed.head().to_string(), String::from(HEAD));
-        assert_eq!(viewed.body().inner(), &String::from("spec: architecture#D10"));
+        let branched = head.made(|branch, sha| format!("{branch} {sha}"));
+        assert_eq!(branched, format!("architecture/own-tests {HEAD}"));
+        assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{HEAD} spec: architecture#D10"));
         assert_eq!(viewed.net(|path| path.contains("crates/")), 7);
         assert_eq!(viewed.net(|_every| true), 8);
         assert_eq!(viewed.net(|_none| false), 0);
@@ -177,12 +169,11 @@ fn a_pull_body_is_its_spec_line_and_the_line_that_says_what_generated_it() {
         let printed = format!(r#"{{"number":851,"headRefOid":"{HEAD}","body":"spec: architecture#D10"}}"#);
         let described: Described = gh.heard(&asking, &printed)?;
         let generated = PullBody::generated(&"spec: architecture#D10");
-        assert_eq!(described.number().to_string(), String::from("851"));
-        assert_eq!(described.head().to_string(), String::from(HEAD));
-        assert_eq!(described.body().inner(), &String::from("spec: architecture#D10"));
+        let spelled = described.made(|number, sha, body| format!("{number} {sha} {body}"));
+        assert_eq!(spelled, format!("851 {HEAD} spec: architecture#D10"));
         assert_eq!(
-            generated.inner(),
-            &String::from("spec: architecture#D10\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+            generated.to_string(),
+            String::from("spec: architecture#D10\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
         );
         Ok(())
     };
@@ -197,14 +188,9 @@ fn every_pull_gh_listed_says_its_number_state_title_branch_and_first_body_line()
         let printed = r#"[{"number":851,"state":"OPEN","title":"own tests","headRefName":"architecture/own-tests","body":"spec: architecture#D10\n\nmore"},{"number":850,"state":"MERGED","title":"own crate","headRefName":"architecture/own-crate","body":""}]"#;
         let listed: Vec<Listed> = gh.heard(&asking, printed)?;
         let shown = |pull: &Listed| {
-            format!(
-                "{} {:?} {} {} {:?}",
-                pull.number(),
-                pull.state(),
-                pull.title(),
-                pull.headed().as_ref(),
-                pull.summary()
-            )
+            pull.made(|number, state, branch| {
+                format!("{number} {state:?} {} {} {:?}", pull.title(), branch.as_ref(), pull.summary())
+            })
         };
         assert_eq!(
             listed.iter().map(shown).collect::<Vec<String>>(),
@@ -213,10 +199,8 @@ fn every_pull_gh_listed_says_its_number_state_title_branch_and_first_body_line()
                 String::from("850 Merged own crate architecture/own-crate None"),
             ]
         );
-        assert_eq!(
-            listed.iter().map(Listed::state).collect::<Vec<PullState>>(),
-            vec![PullState::Open, PullState::Merged]
-        );
+        let stated = listed.iter().map(|pull| pull.made(|_number, state, _branch| state));
+        assert_eq!(stated.collect::<Vec<PullState>>(), vec![PullState::Open, PullState::Merged]);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -237,10 +221,14 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         );
         let shut: Vec<Closed> = gh.heard(&closing, &closed)?;
         let shown = |pull: &Open| {
-            format!("{} {} {} {:?} {:?}", pull.number(), pull.head(), pull.branch(), pull.mergeable(), pull.summary())
+            pull.made(|number, head, branch, mergeable| {
+                format!("{number} {head} {branch} {mergeable:?} {:?}", pull.summary())
+            })
         };
         let ended = |pull: &Closed| {
-            format!("{} {} {} {:?}", pull.number(), pull.branch().as_ref(), pull.head(), pull.merged().is_some())
+            pull.made(|number, branch, head, merged| {
+                format!("{number} {} {head} {:?}", branch.as_ref(), merged.is_some())
+            })
         };
         assert_eq!(
             opened.iter().map(shown).collect::<Vec<String>>(),
@@ -249,12 +237,14 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
                 format!("849 {BASE} architecture/cone Conflicting None"),
             ]
         );
-        assert_eq!(opened.first().map(Open::mergeable), Some(Mergeability::Clean));
+        let merging = opened.first().map(|pull| pull.made(|_number, _head, _branch, mergeable| mergeable));
+        assert_eq!(merging, Some(Mergeability::Clean));
         assert_eq!(
             shut.iter().map(ended).collect::<Vec<String>>(),
             vec![format!("850 architecture/own-crate {HEAD} true"), format!("848 architecture/deep {BASE} false")]
         );
-        assert_eq!(shut.first().and_then(Closed::merged), Some(gh.now));
+        let landed = shut.first().and_then(|pull| pull.made(|_number, _branch, _head, merged| merged));
+        assert_eq!(landed, Some(gh.now));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -279,15 +269,9 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
         );
         let runs: Vec<Workflowed> = gh.heard(&asking, &printed)?;
         let shown = |held: &Workflowed| {
-            format!(
-                "{} {} {} {} {} {:?}",
-                held.id(),
-                held.branch().as_ref(),
-                held.head(),
-                held.workflow(),
-                held.attempt(),
-                held.status()
-            )
+            held.made(|id, branch, head, workflow, attempt, _updated, status| {
+                format!("{id} {} {head} {workflow} {attempt} {status:?}", branch.as_ref())
+            })
         };
         assert_eq!(
             runs.iter().map(shown).collect::<Vec<String>>(),
@@ -298,9 +282,10 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
                 format!("4 architecture/own-tests {HEAD} ci 1 Failed"),
             ]
         );
-        assert_eq!(runs.first().map(Workflowed::workflow), Some(Workflow::Ci));
-        assert_eq!(runs.first().map(Workflowed::updated), Some(gh.now));
-        assert_eq!(runs.first().map(Workflowed::status), Some(RunStatus::Passed));
+        let held = |read: &Workflowed| {
+            read.made(|_id, _branch, _head, workflow, _attempt, updated, status| (workflow, updated, status))
+        };
+        assert_eq!(runs.first().map(held), Some((Workflow::Ci, gh.now, RunStatus::Passed)));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -358,7 +343,7 @@ fn every_check_says_whether_it_passed_failed_or_is_still_waiting_and_which_job_l
         );
         let checks: Vec<Check> = gh.heard(&asking, &printed)?;
         let shown = |check: &Check| {
-            format!("{} {:?} {:?}", check.name(), check.state(), check.job().map(|job| job.to_string()))
+            check.made(|name| format!("{name} {:?} {:?}", check.state(), check.job().map(|job| job.to_string())))
         };
         assert_eq!(
             checks.iter().map(shown).collect::<Vec<String>>(),
@@ -398,19 +383,9 @@ fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is
         assert_eq!(earlier.len(), 2);
         assert_eq!(
             earlier.first().cloned(),
-            Some(vec![
-                String::from("gh"),
-                String::from("60"),
-                String::from("run"),
-                String::from("view"),
-                String::from("4242"),
-                String::from("--repo"),
-                String::from("Studio-Terza/meta-dev"),
-                String::from("--attempt"),
-                String::from("1"),
-                String::from("--json"),
-                String::from("jobs"),
-            ])
+            Some(vec![String::from(
+                "+60 gh run view 4242 --repo Studio-Terza/meta-dev --attempt 1 --json jobs in /w\n"
+            )])
         );
         assert_eq!(gated(attempted)?, Some(String::from("mutants")));
         assert_eq!(gated(clean)?, None);
@@ -430,17 +405,7 @@ fn a_pull_s_checks_are_watched_for_twenty_minutes_and_an_opened_pull_answers_wit
         let opened: Opened = gh.heard(&branching, r#"{"number":851}"#)?;
         assert_eq!(
             gh.spoken(&watching),
-            vec![
-                String::from("gh"),
-                String::from("1200"),
-                String::from("pr"),
-                String::from("checks"),
-                String::from("851"),
-                String::from("--repo"),
-                String::from("Studio-Terza/meta-dev"),
-                String::from("--watch"),
-                String::from("--fail-fast"),
-            ]
+            vec![String::from("+1200 gh pr checks 851 --repo Studio-Terza/meta-dev --watch --fail-fast in /w\n")]
         );
         assert_eq!(opened.pull().to_string(), String::from("851"));
         Ok(())

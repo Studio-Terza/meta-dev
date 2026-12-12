@@ -4,12 +4,11 @@ use std::num::ParseIntError;
 use claude_ports::Resume;
 use claude_ports::running::{Matching, Running, Terminate};
 use dispatch_ports::{Pid, Ran, Started, Unanswered};
-use file_ports::{Location, Size, Stamp};
+use file_ports::{Location, Size};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
 use machine::{Boxed, Driven, Edge, List, Next, Refusal, Tail, Tailed};
-use newtype::Wrapping;
 use reconcile::{Attempt, Decision, Observed, Restart, Session, Working};
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
@@ -164,7 +163,8 @@ impl Work {
     const SECONDS: u32 = 10;
 
     pub fn matching(&self, workspace: &Place) -> Matching {
-        Matching { pattern: format!("--resume {}", self.session), directory: workspace.inner().clone() }
+        let pattern = format!("--resume {}", self.session);
+        workspace.at(|directory| Matching { pattern, directory })
     }
 
     pub fn tail(&self) -> Tail {
@@ -178,7 +178,7 @@ impl Work {
     pub fn seen(matched: Vec<Option<Ran>>, tailed: Vec<Result<Tailed, Refusal>>) -> Option<Session> {
         let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).ignoring(Ignored::Untended))?;
         let transcript = tailed.into_iter().next()?.ignoring(Ignored::Untended)?;
-        let quiet = transcript.aged.since(Stamp::Touched);
+        let quiet = transcript.aged.made(|_born, touched| touched);
         Some(Session { running: running.pids().to_vec(), quiet, working: Working::Idle })
     }
 
@@ -204,15 +204,16 @@ where
     K::Next: Driven,
 {
     pub fn begun(work: Work, workspace: &Place, restarting: Restarting, then: K) -> Surveying<K> {
-        let at = |held: &Held| StatusShort { directory: held.checkout.inner().clone() };
-        let changes = restarting.state.checkouts.iter().map(at).collect();
-        Surveying { changes, tends: Tends { work, workspace: workspace.inner().clone(), restarting, then } }
+        let short = |held: &Held| held.checkout.at(|directory| StatusShort { directory });
+        let changes = restarting.state.checkouts.iter().map(short).collect();
+        workspace.at(|at| Surveying { changes, tends: Tends { work, workspace: at, restarting, then } })
     }
 
     fn resumed(self) -> Resuming<K> {
         let said = Encoded::lines([&self.restarting.state]).read().to_owned();
         let Work { session, brief, .. } = self.work.clone();
-        let resume = Resume { said, session, brief: brief.inner().clone(), directory: self.workspace.clone() };
+        let directory = self.workspace.clone();
+        let resume = brief.at(|read| Resume { said, session, brief: read, directory });
         Resuming { resume, tends: self }
     }
 }

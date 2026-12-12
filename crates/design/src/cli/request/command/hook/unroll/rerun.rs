@@ -119,11 +119,11 @@ impl Gate {
         let Heading { merging, .. } = state;
         match headed {
             Ok(head) => {
-                let runs = RunList {
-                    commit: head.head(),
+                let runs = head.made(|_branch, sha| RunList {
+                    commit: sha,
                     repository: merging.repository.clone(),
                     directory: merging.directory.clone(),
-                };
+                });
                 Gate::Listing(Listing { runs, merging })
             }
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Head }),

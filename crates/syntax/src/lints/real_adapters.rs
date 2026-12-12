@@ -2,13 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::slice;
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 use variant_ports::Enumerated;
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Mark as Marking, Relation, Written};
-use crate::finding::{Finding, Found};
+use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Struct, Trait};
@@ -275,7 +274,7 @@ impl RealAdapters<'_> {
             adapter.map(|at| {
                 let reached = resolved.item(row.object).exported();
                 let said = format_args!("names {}::{}, a port's real adapter", at.krate.shown(), reached.shown());
-                let found = Found::at(*row.line.inner(), said, RealAdapters::FIX);
+                let found = row.line.found(said, RealAdapters::FIX);
                 let sighting = Sighting { file: row.file, line: row.line, reached };
                 (sighting, found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path))
             })
@@ -292,7 +291,7 @@ impl RealAdapters<'_> {
                     at.krate.shown(),
                     resolved.item(row.object).shown()
                 );
-                let found = Found::at(*row.line.inner(), said, RealAdapters::DOUBLED);
+                let found = row.line.found(said, RealAdapters::DOUBLED);
                 found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path)
             })
         });

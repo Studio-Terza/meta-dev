@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::{Deserialize, Newtype, Ours, Serialize};
 use toml_ports::Toml;
 
 use crate::families::{Families, Family, Shape};
@@ -82,7 +82,7 @@ impl Gold {
         self.family
             .iter()
             .filter(|golden| golden.half == half)
-            .flat_map(|golden| [golden.before.inner().as_str(), golden.after.inner().as_str()])
+            .flat_map(|golden| [golden.before.0.as_str(), golden.after.0.as_str()])
             .collect()
     }
 
@@ -95,14 +95,14 @@ impl Gold {
 impl Golden {
     fn scored<'gold>(&'gold self, flagged: &BTreeMap<&str, Families>) -> Scored<'gold> {
         let members = self.members.as_slice();
-        let before = flagged.get(self.before.inner().as_str()).map_or(&[][..], Families::listed);
-        let after = flagged.get(self.after.inner().as_str()).map_or(&[][..], Families::listed);
+        let before = flagged.get(self.before.0.as_str()).map_or(&[][..], Families::listed);
+        let after = flagged.get(self.after.0.as_str()).map_or(&[][..], Families::listed);
         let best = before
             .iter()
             .map(|family| (family.covering(members), family))
             .max_by_key(|(covered, family)| (*covered, std::cmp::Reverse(family.sites().len())));
         let covered = best.as_ref().map_or(0, |(covered, _family)| *covered);
-        let files: BTreeSet<&str> = members.iter().map(|member| member.path.inner().as_str()).collect();
+        let files: BTreeSet<&str> = members.iter().map(|member| member.path.0.as_str()).collect();
         let found = best.map(|(_covered, family)| family.key()).filter(|_shape| covered >= Family::LEAST);
         let standing = match found {
             Some(shape) if after.iter().any(|later| later.key() == shape && later.within(&files) >= Family::LEAST) => {
@@ -120,8 +120,8 @@ impl Family {
         let held = |member: &&Member| {
             self.sites()
                 .iter()
-                .filter_map(|site| site.holding(member.path.inner()))
-                .any(|span| span.contains(member.line.inner()))
+                .filter_map(|site| site.holding(member.path.0.as_str()))
+                .any(|span| span.contains(&member.line.0))
         };
         members.iter().filter(held).count()
     }

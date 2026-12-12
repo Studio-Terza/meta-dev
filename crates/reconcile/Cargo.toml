@@ -11,6 +11,7 @@ doctest = false
 bench = false
 
 [dependencies]
+design-ports = { path = "../design-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 gh-ports = { path = "../gh-ports" }
@@ -22,6 +23,7 @@ strum.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
+grammar = { path = "../grammar" }
 proptest.workspace = true
 test-failure = { path = "../test-failure" }
 variant-ports = { path = "../variant-ports" }

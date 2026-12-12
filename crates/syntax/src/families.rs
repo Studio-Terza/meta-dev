@@ -3,7 +3,7 @@ use std::iter;
 use std::ops::RangeInclusive;
 
 use file_ports::Location;
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use newtype::{Newtype, Ours, Serialize};
 use pipeline::Measure;
 
 use crate::afforded::{Afforded, Shaped};
@@ -232,7 +232,7 @@ impl Family {
 
 impl Site {
     pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<usize>> {
-        let named = *self.path.inner() == Location::from(file);
-        named.then(|| *self.start.inner()..=*self.end.inner())
+        let named = self.path.0 == Location::from(file);
+        named.then_some(self.start.0..=self.end.0)
     }
 }

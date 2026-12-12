@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::process::ExitCode;
 
 use ci::Cli;
-use console_ports::{Argument, Complaint, Shown};
+use console_ports::{Argument, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
-use newtype::{Deserialize, Newtype, Wrapping};
+use newtype::{Deserialize, Newtype};
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
 
@@ -71,9 +70,11 @@ fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> 
 }
 
 mod ports {
+    use std::ffi::OsString;
     use std::io;
     use std::process::{Command, Output};
 
+    use console_ports::Argument;
     use newtype::{Deserialize, Newtype};
 
     #[derive(Debug)]
@@ -81,6 +82,12 @@ mod ports {
 
     #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
+
+    impl Word {
+        pub(crate) fn argument(&self) -> Argument {
+            Argument::new(OsString::from(self.0.clone()))
+        }
+    }
 
     impl Binary {
         pub(crate) fn ran(arguments: &[Word]) -> io::Result<Output> {
@@ -91,8 +98,7 @@ mod ports {
 
 impl Case {
     fn drifted(&self, start: Wall) -> Option<Shown> {
-        let arguments: Vec<Argument> =
-            self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
+        let arguments: Vec<Argument> = self.arguments.iter().map(Word::argument).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
         let leaves: Vec<&Asked> = asked
             .iter()
@@ -106,7 +112,7 @@ impl Case {
                 .iter()
                 .filter_map(|ask| match (*ask, filing) {
                     (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((Named(path.inner().clone()), Contents(text.read().to_owned())))
+                        Some((path.at(Named), Contents(text.read().to_owned())))
                     }
                     _ => None,
                 })
@@ -117,20 +123,19 @@ impl Case {
         let Some(answer) = ended else {
             return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
         };
-        let out = AsRef::<Shown>::as_ref(&answer).read();
-        let err = AsRef::<Complaint>::as_ref(&answer).read();
+        let (out, err, code) =
+            answer.made(|shown, complaint, code| (shown.read().to_owned(), complaint.read().to_owned(), code));
         let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
             expected.iter().all(|(path, text)| seen.get(path) == Some(text))
         };
-        let held = answer.code() == ExitCode::from(self.code.0)
+        let held = code == ExitCode::from(self.code.0)
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && kept(&self.written, &written)
             && kept(&self.appended, &appended)
             && ran.get(..self.ran.len()) == Some(self.ran.as_slice());
         let drift = || {
-            let said =
-                format!("{:?}: exit {:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments, answer.code());
+            let said = format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments);
             Shown::said(said)
         };
         (!held).then(drift)
@@ -147,8 +152,6 @@ impl Case {
 
 impl Spoken {
     fn said(call: &Call) -> Spoken {
-        let program = [call.program().to_owned()];
-        let said = program.into_iter().chain(call.arguments().iter().cloned());
-        Spoken::new(said.map(Word::new).collect())
+        Spoken::new(vec![Word::new(call.shown(Location::clone).to_string())])
     }
 }

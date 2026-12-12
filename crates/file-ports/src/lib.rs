@@ -20,7 +20,7 @@ pub use file_failure::FileFailure;
 pub use filed::{Directory, Filed, Removed};
 pub use files::Files;
 pub use kind::Kind;
-pub use location::{Location, Naming, Outside, Part, Renaming};
+pub use location::{Location, Naming, Outside, Part, Renaming, Side};
 pub use locked::{LockFailure, Locked, Unlocked};
 pub use real::Real;
 pub use size::Size;

@@ -22,9 +22,11 @@ file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
+newtype = { path = "../newtype" }
 pipeline = { path = "../pipeline" }
 strum.workspace = true
 thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 proptest.workspace = true

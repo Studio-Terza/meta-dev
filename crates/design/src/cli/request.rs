@@ -60,8 +60,8 @@ impl Request {
         Ground::new(variables, now, self.workspace.as_ref(), self.harness.as_ref())
     }
 
-    pub fn command(&self) -> Command {
-        self.command.clone()
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Command) -> Held) -> Held {
+        built(&self.command)
     }
 }
 

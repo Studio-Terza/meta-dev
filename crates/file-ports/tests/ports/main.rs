@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Side, Size, Stamp,
+    Stamps, Text,
 };
 use invariants::Ignoring;
 
@@ -30,7 +31,7 @@ impl Checks {
         files.create_directories(&root.join("batch"))?;
         let at = |name: &str| contract.join(name);
         let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_eq!(note.size(), files.size(&at("note.txt"))?);
+        assert_eq!(note.holds(files.size(&at("note.txt"))?), Some(&note));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
         assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
@@ -127,7 +128,7 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
         Passed::equal(&winding.normalized().display().to_string(), &String::from("/w/ci")),
         Passed::equal(&here.normalized().display().to_string(), &String::from("ci")),
         Passed::equal(
-            &winding.components().collect::<Location>().display().to_string(),
+            &winding.components().map(Part::spelled).collect::<Location>().display().to_string(),
             &String::from("/w/crates/../ci"),
         ),
         Passed::equal(&ancestors, &vec![String::from("/w/crates"), String::from("/w"), String::from("/")]),
@@ -140,6 +141,28 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
         Passed::equal(&path.under(&relative), &None),
         Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
         Passed::equal(&relative.absolute(), &None),
+    ])
+}
+
+#[test]
+fn a_location_gives_what_lies_above_a_named_part_and_the_one_part_below_it() -> Result<ExitCode, Failed> {
+    let path = Location::from("crates/ci/tests/cases/main.rs");
+    let sided = |named, side| path.sided(named, side).map(|beside| beside.display().to_string());
+    let deep = Location::from("tests/a/tests/b");
+    Passed::all([
+        Passed::equal(&sided("tests", Side::Above), &Some(String::from("crates/ci"))),
+        Passed::equal(&sided("tests", Side::Below), &Some(String::from("cases"))),
+        Passed::equal(&sided("absent", Side::Above), &None),
+        Passed::equal(&sided("absent", Side::Below), &None),
+        Passed::equal(&sided("main.rs", Side::Above), &Some(String::from("crates/ci/tests/cases"))),
+        Passed::equal(&sided("main.rs", Side::Below), &None),
+        Passed::equal(&sided("crates", Side::Above), &Some(String::new())),
+        Passed::equal(&sided("crates", Side::Below), &Some(String::from("ci"))),
+        Passed::equal(&deep.sided("tests", Side::Above).map(|above| above.display().to_string()), &Some(String::new())),
+        Passed::equal(
+            &deep.sided("tests", Side::Below).map(|below| below.display().to_string()),
+            &Some(String::from("a")),
+        ),
     ])
 }
 
@@ -157,7 +180,7 @@ fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Ex
         Passed::equal(&renamed(Renaming::Suffix("-old")), &String::from("/w/crates/ci/src/mutants.rs-old")),
         Passed::equal(&Location::new(OsString::from("/w")).display().to_string(), &String::from("/w")),
         Passed::equal(&Location::from(OsString::from("/w")).display().to_string(), &String::from("/w")),
-        Passed::equal(&Size::new(4).inner(), &&4),
+        Passed::equal(&Size::from(&Bytes::from("abcd")), &Size::new(4)),
     ])
 }
 
@@ -177,8 +200,8 @@ fn absent_holds_nothing_and_takes_nothing() {
     let path = &Location::from("a.txt");
     assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.read_text(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.read_from(path, 0), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.tail(path, 0), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.read_from(path, Size::new(0)), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.tail(path, Size::new(0)), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.write(path, Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.append(path, &Bytes::from("a")), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.create_directories(path), Err(FileFailure::Missing(_))));
@@ -216,9 +239,14 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
     let written = Location::from(scratch.path()).join("touched.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let touched = Disk.touched(&written)?;
-    let stamped = Disk.stamps(&written)?.dated(Stamp::Touched);
+    let stamps = Disk.stamps(&written)?;
+    let gap = Duration::from_secs(90);
+    let since = [touched, touched + gap, touched - gap].map(|now| stamps.since(Stamp::Touched, now));
     let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
-    Passed::equal(&(touched > Written::after(), touched, absent.as_str()), &(true, stamped, "missing"))
+    Passed::equal(
+        &(touched > Written::after(), since, absent.as_str()),
+        &(true, [Duration::default(), gap, Duration::default()], "missing"),
+    )
 }
 
 #[test]
@@ -229,7 +257,8 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCo
     let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
     let retouched = Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
-    Passed::equal(&(retouched.size(), Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
+    let sized = retouched.holds(Size::new(4)).is_some();
+    Passed::equal(&(sized, Disk.touched(&written)?, absent.as_str()), &(true, then, "missing"))
 }
 
 #[test]
@@ -279,29 +308,46 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let written = Location::from(scratch.path()).join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let stamped = [Disk.stamps(&written), Disk.stamps(&Location::from(scratch.path()).join("absent.txt"))];
-    let dated = |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.dated(stamp) > Written::after());
+    let dated =
+        |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.after(stamp, Written::after()).is_some());
+    let missing = matches!(stamped.get(1), Some(Err(FileFailure::Missing(_))));
+    let held = match stamped.first() {
+        Some(Ok(stamps)) => Some(dated(stamps)),
+        Some(Err(_unstamped)) => None,
+        None => None,
+    };
+    Passed::equal(&(held, missing), &(Some([true, true]), true))
+}
+
+#[test]
+fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_never_negative()
+-> Result<ExitCode, Failed> {
+    let born = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
+    let touched = born + Duration::from_hours(12);
+    let stamps = Stamps::new(born, touched);
+    let after = [born, touched, touched + Duration::from_secs(1)]
+        .map(|earlier| stamps.after(Stamp::Touched, earlier).is_some());
+    let since = [touched, touched + Duration::from_hours(3), born].map(|now| stamps.since(Stamp::Touched, now));
     Passed::equal(
-        &matches!(stamped.as_slice(), [Ok(stamps), Err(FileFailure::Missing(_))] if dated(stamps) == [true, true]),
-        &true,
+        &(after, since),
+        &([true, false, false], [Duration::default(), Duration::from_hours(3), Duration::default()]),
     )
 }
 
 struct Tails;
 
 impl Tails {
-    fn of(files: &impl Files, root: &Location, offset: u64) -> Option<Bytes> {
-        let path = root.join("tail.txt");
-        files
-            .write(&path, Bytes::from("0123456789"))
-            .and_then(|_filed| files.read_from(&path, offset))
-            .ignoring(Ignored::Failing)
+    fn of(files: &impl Files, path: &Location, offset: Size) -> Option<Bytes> {
+        files.read_from(path, offset).ignoring(Ignored::Failing)
     }
 }
 
 #[test]
 fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &Location::from(scratch.path()), at)).collect();
+    let path = Location::from(scratch.path()).join("tail.txt");
+    Disk.write(&path, Bytes::from("0123456789"))?;
+    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &path, Size::new(at))).collect();
     let wanted: Vec<Option<Bytes>> =
         (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
     Passed::equal(&tails, &wanted)
@@ -312,10 +358,10 @@ fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Re
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails =
-        [3, 10, 16].map(|length| Disk.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
-    let stamps = Disk.tail(&path, 0)?.stamps;
-    let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), 1));
+    let tailed = |length: u64| Disk.tail(&path, Size::new(length));
+    let tails = [3, 10, 16].map(|length| tailed(length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
+    let stamps = tailed(0)?.stamps;
+    let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), Size::new(1)));
     Passed::all([
         Passed::equal(
             &tails,

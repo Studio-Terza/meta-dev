@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use file_ports::{Location, Naming};
+use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 
 use crate::gate::Gate;
@@ -49,8 +49,7 @@ impl Situated {
 
     fn of(package: &Package, real: &Location, fallback: CrateKind) -> Situated {
         let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or_else(|| real.clone());
-        let parts: Vec<String> =
-            inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
+        let parts: Vec<String> = inside.components().map(Part::spelled).collect();
         let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
         match (parts.first(), target) {
             (Some(source), _) if source == Situated::SOURCE => Situated { kind: CrateKind::Library },

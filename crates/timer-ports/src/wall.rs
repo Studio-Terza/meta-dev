@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use invariants::Ignoring;
-use newtype::{Arbitrary, Deserialize, Newtype};
+use newtype::{Arbitrary, Deserialize, Display, Newtype};
 use port_core::{Ask, Op};
 
 use crate::Elapsed;
@@ -14,10 +14,10 @@ use crate::ignored::Ignored;
 #[serde(try_from = "String")]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Newtype, Arbitrary, Deserialize, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Display, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Wall)]
 pub struct Pause(u32);
 
@@ -120,6 +120,13 @@ impl From<Timeout> for Elapsed {
 impl From<Pause> for Duration {
     fn from(pause: Pause) -> Duration {
         Duration::from_secs(u64::from(pause.0))
+    }
+}
+
+impl Due {
+    #[must_use]
+    pub fn within(since: Elapsed, timeout: Timeout) -> Due {
+        if since < Elapsed::from(timeout) { Due::Pending } else { Due::Passed }
     }
 }
 

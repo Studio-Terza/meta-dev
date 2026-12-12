@@ -3,10 +3,11 @@ mod work;
 use std::iter;
 use std::num::NonZeroU32;
 
+use design_ports::Versioned;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use newtype::{Newtype, Serialize, Wrapping};
+use newtype::{Newtype, Serialize};
 use timer_ports::Elapsed;
 pub use work::{Decision, Queued, Restart, Session, Working};
 
@@ -17,7 +18,7 @@ pub struct Observed {
     pub escalated: Vec<PullNumber>,
     pub held: Vec<PullNumber>,
     pub main: Option<CommitSha>,
-    pub installed: Option<CommitSha>,
+    pub installed: Option<Versioned>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
     pub work: Option<Session>,
@@ -67,6 +68,15 @@ pub struct Raised {
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Attempt(NonZeroU32);
+
+impl Attempt {
+    const FIRST: u32 = 1;
+
+    #[must_use]
+    pub fn first(self) -> Option<Attempt> {
+        Some(self).filter(|attempt| attempt.0.get() == Attempt::FIRST)
+    }
+}
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mergeable {
@@ -126,7 +136,7 @@ enum Gate {
 impl Observed {
     #[must_use]
     pub fn reconciled(&self) -> Plan {
-        let install = self.main.filter(|main| self.installed != Some(*main));
+        let install = self.main.filter(|main| self.installed.is_none_or(|held| held.is(*main).is_none()));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
         let started = iter::once(Plan { install, removals, ..Plan::default() });
@@ -223,10 +233,10 @@ impl Observed {
 
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
         let gating = || self.gating(pull, workflow);
-        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.inner().get()) {
+        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.first()) {
             (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, 1) => Gate::Green,
-            (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
+            (Status::Passed, Some(_first)) => Gate::Green,
+            (Status::Passed, None) => Gate::Raised(Cause::Rerun(workflow)),
             (Status::Failed, _) => {
                 let earlier = gating().filter(|before| before.id < run.id);
                 match earlier.max_by_key(|before| before.id).map(|before| before.status) {
