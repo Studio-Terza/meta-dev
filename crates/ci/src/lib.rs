@@ -11,6 +11,7 @@ mod shard;
 mod suites;
 mod sweep;
 mod timed;
+mod transform;
 
 pub use budgets::Budgets;
 pub use cli::Cli;
