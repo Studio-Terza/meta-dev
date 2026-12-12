@@ -1,11 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::io;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Location, Naming};
+use file_ports::{Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
+use newtype::{Deserialize, Newtype};
 use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
@@ -16,6 +18,20 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+const WALKED: &str = ".tree";
+const LIBRARY: &str = "src/lib.rs";
+const GONE: &str = "src/gone.rs";
+const SAID: &str = "pub struct Held;\n";
+const NOWHERE: &str = "nowhere";
+const FOUND: &str = "find";
+const RAN: &str = "run";
+const STAGES: [&str; 13] = [
+    "afford", "claim", "find", "gather", "intern", "judge", "parse", "read", "reduce", "resolve", "run", "state",
+    "visit",
+];
+const COUNTED: &str = "SELECT count(*) AS counted FROM people";
+const NAMED: &str = "SELECT name FROM people WHERE id = ?1";
+const TAKEN: &str = "SELECT taken FROM readings";
 const GOLD: &str = ".scoring/gold.toml";
 const CHECKOUTS: &str = ".scoring/checkouts";
 const SCORED: &str = "scoring";
@@ -32,6 +48,21 @@ struct Goldens;
 #[derive(Embedded)]
 #[embedded(".scoring")]
 struct Scoring;
+
+#[derive(Embedded)]
+#[embedded(".tree")]
+struct Held;
+
+#[derive(Debug)]
+struct Walked;
+
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Named(String);
+
+#[derive(Debug, serde::Deserialize)]
+struct Timed {
+    stage: Named,
+}
 
 #[derive(Debug)]
 struct Linted {
@@ -69,6 +100,85 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
+}
+
+#[test]
+fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<ExitCode, Failed> {
+    let held = Location::from(WALKED).join(LIBRARY);
+    let absent = Location::from(WALKED).join(GONE);
+    let text = Text::new(SAID.to_owned());
+    let missing = io::Error::from(io::ErrorKind::NotFound);
+    let read = BTreeMap::from([(held.clone(), Ok(text.clone())), (absent.clone(), Err(missing.into()))]);
+    let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(read);
+    Passed::all([Passed::equal(&holding.text(&held), &Some(&text)), Passed::equal(&holding.text(&absent), &None)])
+}
+
+#[test]
+fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<ExitCode, Failed> {
+    let given = Location::from(NOWHERE);
+    let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
+    let unrooted = Walked::held(&Held::tree());
+    Passed::all([
+        Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Violations),
+        Passed::equal(&Walked::verdict(&unrooted, &given)?, &Verdict::Refused),
+    ])
+}
+
+#[test]
+fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<ExitCode, Failed> {
+    let held = Walked::held(&Held::tree());
+    let here = Location::from(HERE);
+    let staged = Timed::staged(&held, &here, &[Location::from(WALKED)])?;
+    let refused = Timed::staged(&held, &here, &[Location::from(NOWHERE)])?;
+    Passed::all([
+        Passed::equal(&Timed::named(&staged), &Walked::named(&STAGES)),
+        Passed::equal(&Timed::named(&refused), &Walked::named(&[FOUND, RAN])),
+    ])
+}
+
+#[test]
+fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<ExitCode, Failed> {
+    let held = Walked::held(&Held::tree());
+    let here = Location::from(HERE);
+    let roots = [Location::from(WALKED)];
+    let judged = Judged::read(&held, &here, &roots, Shown::Gate);
+    let asked = Walked::asked(&[COUNTED, NAMED, TAKEN]);
+    Passed::equal(judged.queries(), &asked)
+}
+
+impl Walked {
+    fn held(tree: &test_failure::Tree) -> Holding {
+        Holding::from(tree.files().clone())
+    }
+
+    fn verdict(holding: &Holding, root: &Location) -> Result<Verdict, Failed> {
+        let roots = [root.clone()];
+        let judged = Judged::read(holding, &Location::from(HERE), &roots, Shown::Gate);
+        Ok(judged.written(Shown::Gate, &mut Vec::new(), &mut Vec::new())?)
+    }
+
+    fn named(said: &[&str]) -> BTreeSet<Named> {
+        said.iter().map(|word| Named::new((*word).to_owned())).collect()
+    }
+
+    fn asked(queries: &[&str]) -> BTreeSet<String> {
+        queries.iter().map(|query| (*query).to_owned()).collect()
+    }
+}
+
+impl Timed {
+    fn staged(holding: &Holding, working: &Location, roots: &[Location]) -> Result<Vec<Timed>, Failed> {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let judged = Judged::read(holding, working, roots, Shown::Timings);
+        judged.written(Shown::Timings, &mut out, &mut err)?;
+        let shown = String::from_utf8(out)?;
+        Ok(Json::every(&shown).collect::<Result<Vec<Timed>, _>>()?)
+    }
+
+    fn named(timed: &[Timed]) -> BTreeSet<Named> {
+        timed.iter().map(|each| each.stage.clone()).collect()
+    }
 }
 
 #[test]

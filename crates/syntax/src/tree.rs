@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::io;
-use std::iter;
 use std::sync::Arc;
 
-use file_ports::{Bytes, FileFailure, Files, Kind, Location, Naming, Text};
+use file_ports::{Bytes, FileFailure, Location, Naming, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
-use pipeline::{Stepping, Walk};
 use syn::Attribute;
 use toml_ports::Toml;
 use variant_ports::Enumerated;
@@ -17,42 +15,18 @@ use crate::ignored::Ignored;
 use crate::model::Attributes;
 
 #[derive(Debug, Default)]
-struct Level {
-    directories: Vec<Location>,
-    sources: Vec<Location>,
-}
-
-#[derive(Debug, Default)]
 pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
 }
 
-#[derive(Debug)]
-struct Reading<'files, Held> {
-    holding: Holding,
-    files: &'files Held,
-}
+#[derive(Clone, Copy, Debug)]
+pub struct Reads;
 
-impl<'files, Held: Files> Stepping for Reading<'files, Held> {
-    type Item = Location;
-
-    fn stepped(self, joined: Location) -> Reading<'files, Held> {
-        let Reading { holding, files } = self;
-        let found = files.canonical(&joined).map_err(|failure| io::Error::from(failure).kind());
-        let walked: Vec<Location> = match &found {
-            Ok(canonical) => {
-                let above = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
-                let rooted = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
-                let below = Tree::listed(files, canonical).into_iter().chain(rooted);
-                above.chain(below).collect()
-            }
-            Err(_unfound) => Vec::new(),
-        };
-        let Holding { texts, roots: placed } = holding.added(files, &walked);
-        let roots = placed.into_iter().chain([(joined.normalized(), found)]).collect();
-        Reading { holding: Holding { texts, roots }, files }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Beside {
+    Manifests,
+    Documents,
 }
 
 #[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,12 +44,33 @@ pub(crate) struct Tree {
     texts: BTreeMap<Location, Text>,
 }
 
-impl Level {
-    fn joined(self, other: Level) -> Level {
-        Level {
-            directories: self.directories.into_iter().chain(other.directories).collect(),
-            sources: self.sources.into_iter().chain(other.sources).collect(),
+impl Reads {
+    pub const MANIFEST: &'static str = "Cargo.toml";
+    const BUILD_OUTPUT: &'static str = "target";
+    const HIDDEN: u8 = b'.';
+    const SOURCE_EXTENSION: &'static str = "rs";
+
+    #[must_use]
+    pub fn beside(root: &Location, beside: Beside) -> Vec<Location> {
+        match beside {
+            Beside::Manifests => root.ancestors().skip(1).map(|directory| directory.join(Reads::MANIFEST)).collect(),
+            Beside::Documents => Rooted::VARIANTS.iter().map(|document| root.join(document.as_ref())).collect(),
         }
+    }
+
+    #[must_use]
+    pub fn entered<'path>(directory: &'path Location, manifest: Option<&Location>) -> Option<&'path Location> {
+        let name = directory.name(Naming::Whole).unwrap_or_default();
+        let hidden = name.as_encoded_bytes().first() == Some(&Reads::HIDDEN);
+        let built = manifest.is_some() && name == Reads::BUILD_OUTPUT;
+        (!hidden && !built).then_some(directory)
+    }
+
+    #[must_use]
+    pub fn source(path: &Location) -> Option<&Location> {
+        let named = path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST))
+            || path.name(Naming::Extension) == Some(OsStr::new(Reads::SOURCE_EXTENSION));
+        named.then_some(path)
     }
 }
 
@@ -101,19 +96,21 @@ impl From<BTreeMap<Location, Bytes>> for Holding {
 }
 
 impl Holding {
-    pub fn read(files: &impl Files, working: &Location, roots: &[Location]) -> Holding {
-        let given = roots.iter().map(|root| working.join(root));
-        Walk::stepped(Reading { holding: Holding::default(), files }, given).holding
-    }
-
     #[must_use]
-    pub fn added(self, files: &impl Files, paths: &[Location]) -> Holding {
-        let texts = paths.iter().filter_map(|path| match files.read_text(path) {
+    pub fn added(self, read: BTreeMap<Location, Result<Text, FileFailure>>) -> Holding {
+        let texts = read.into_iter().filter_map(|(path, held)| match held {
             Ok(text) => Some((path.normalized(), Ok(text))),
             Err(FileFailure::Missing(_absent)) => None,
             Err(FileFailure::Failed(failure)) => Some((path.normalized(), Err(failure.kind()))),
         });
         Holding { texts: self.texts.into_iter().chain(texts).collect(), ..self }
+    }
+
+    #[must_use]
+    pub fn rooted(self, given: &Location, canonical: Result<Location, FileFailure>) -> Holding {
+        let found = canonical.map_err(|failure| io::Error::from(failure).kind());
+        let roots = self.roots.into_iter().chain([(given.normalized(), found)]).collect();
+        Holding { roots, ..self }
     }
 
     #[must_use]
@@ -141,16 +138,12 @@ impl Holding {
 
 impl Tree {
     const CURRENT: &'static str = ".";
-    pub(crate) const MANIFEST: &'static str = "Cargo.toml";
-    const BUILD_OUTPUT: &'static str = "target";
-    const HIDDEN: u8 = b'.';
-    const SOURCE_EXTENSION: &'static str = "rs";
     const PATH_ATTRIBUTE: &'static str = "path";
 
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
         let canonical =
             holding.canonical(&working.join(given)).map_err(|source| Failure::Read { path: given.clone(), source })?;
-        let manifests = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
+        let manifests = Reads::beside(&canonical, Beside::Manifests).into_iter();
         let above = manifests.filter_map(|path| holding.text(&path).map(|text| (path, text.clone())));
         let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: above.collect() };
         let below = holding.below(&canonical).filter_map(|path| Tree::kept(holding, &canonical, path));
@@ -167,49 +160,11 @@ impl Tree {
         let directories = path.ancestors().skip(1).take_while(|directory| directory.under(top).is_some());
         let inside: Vec<Location> = directories.filter(|directory| directory != top).collect();
         let entered = |directory: &Location| {
-            let manifested =
-                directory.parent().is_some_and(|parent| holding.text(&parent.join(Tree::MANIFEST)).is_some());
-            Tree::entering(directory, manifested).is_some()
+            let beside = directory.parent().map(|parent| parent.join(Reads::MANIFEST));
+            let manifest = beside.filter(|manifest| holding.text(manifest).is_some());
+            Reads::entered(directory, manifest.as_ref()).is_some()
         };
-        Tree::source(path).filter(|source| *source != top && inside.iter().all(entered))
-    }
-
-    fn entering(directory: &Location, manifested: bool) -> Option<&Location> {
-        let name = directory.name(Naming::Whole).unwrap_or_default();
-        let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
-        let built = manifested && name == Tree::BUILD_OUTPUT;
-        (!hidden && !built).then_some(directory)
-    }
-
-    fn source(path: &Location) -> Option<&Location> {
-        let named = path.name(Naming::Whole) == Some(OsStr::new(Tree::MANIFEST))
-            || path.name(Naming::Extension) == Some(OsStr::new(Tree::SOURCE_EXTENSION));
-        named.then_some(path)
-    }
-
-    fn listed(files: &impl Files, top: &Location) -> Vec<Location> {
-        let first = Level { directories: vec![top.clone()], sources: Vec::new() };
-        let levels = iter::successors(Some(first), |level| {
-            level.directories.first().map(|_entering| {
-                let entered = level.directories.iter().map(|directory| Tree::entered(files, directory));
-                entered.reduce(Level::joined).unwrap_or_default()
-            })
-        });
-        levels.flat_map(|level| level.sources).collect()
-    }
-
-    fn entered(files: &impl Files, directory: &Location) -> Level {
-        let manifested = files.kind(&directory.join(Tree::MANIFEST)) == Kind::File;
-        let entries = files.entries(directory).ignoring(Ignored::Unlisted).unwrap_or_default();
-        let kinded: Vec<(Location, Kind)> =
-            entries.into_iter().map(|entry| (entry.clone(), files.kind(&entry))).collect();
-        let directories = kinded
-            .iter()
-            .filter(|(_entry, kind)| *kind == Kind::Directory)
-            .filter_map(|(entry, _)| Tree::entering(entry, manifested).cloned());
-        let sources =
-            kinded.iter().filter(|(_entry, kind)| *kind == Kind::File).filter_map(|(entry, _)| Tree::source(entry));
-        Level { directories: directories.collect(), sources: sources.cloned().collect() }
+        Reads::source(path).filter(|source| *source != top && inside.iter().all(entered))
     }
 
     pub(crate) fn text(&self, path: &Location) -> Option<&str> {
@@ -222,7 +177,7 @@ impl Tree {
     }
 
     pub(crate) fn manifests(&self) -> impl Iterator<Item = &Location> {
-        self.texts.keys().filter(|path| path.name(Naming::Whole) == Some(OsStr::new(Tree::MANIFEST)))
+        self.texts.keys().filter(|path| path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST)))
     }
 
     pub(crate) fn root(&self) -> &Location {
