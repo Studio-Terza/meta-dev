@@ -1,4 +1,3 @@
-use file_ports::Location;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Spelled};
 
 use crate::{Body, Instant, SessionId, Uuid};
@@ -145,23 +144,9 @@ impl Tokens {
     }
 }
 
-impl ModelName {
-    #[must_use]
-    pub fn family(&self, named: &str) -> Option<&ModelName> {
-        self.0.contains(named).then_some(self)
-    }
-}
-
 impl ToolName {
     pub fn named<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
         built(&self.0)
-    }
-}
-
-impl WorkingDirectory {
-    #[must_use]
-    pub fn located(&self) -> Location {
-        Location::from(self.0.as_str())
     }
 }
 

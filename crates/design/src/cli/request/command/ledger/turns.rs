@@ -223,8 +223,8 @@ impl Ledger {
             .map(|call| {
                 let found = call.made(|message, _session, _at, _model| used.get(message));
                 let tooled = found.map_or(&[][..], Vec::as_slice);
-                let cwd =
-                    call.placed(|place, _opening, _trigger, _elapsed| place.map_or_default(WorkingDirectory::located));
+                let at = |place: &WorkingDirectory| Location::from(place.to_string());
+                let cwd = call.placed(|place, _opening, _trigger, _elapsed| place.map_or_default(at));
                 let located = tooled.iter().find_map(|tool| Activity::located(tool, &cwd));
                 Charged { call, activity: Activity::of(tooled), located }
             })
@@ -282,7 +282,7 @@ impl<'call> Billed<'call> {
             charged.call.placed(|_place, _opening, _trigger, elapsed| elapsed.unwrap_or_default())
         };
         let cwd = |charged: &Charged<'_>| {
-            charged.call.placed(|place, _opening, _trigger, _elapsed| place.map(WorkingDirectory::located))
+            charged.call.placed(|place, _opening, _trigger, _elapsed| place.map(|at| Location::from(at.to_string())))
         };
         let at = |charged: &Charged<'call>| charged.call.made(|_message, _session, at, _model| at);
         let own: Vec<Option<Location>> = turn
@@ -384,8 +384,9 @@ impl Targets {
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
         let whole = Usage::tokens(every.iter().copied());
-        let named =
-            |call: &CallSpent| call.made(|_message, _session, _at, model| model.family(Targets::OPUS_NAMED).is_some());
+        let named = |call: &CallSpent| {
+            call.made(|_message, _session, _at, model| model.to_string().contains(Targets::OPUS_NAMED))
+        };
         let led = |call: &CallSpent| call.made(|_message, session, _at, _model| primary.contains(session));
         let opus = Usage::tokens(every.iter().copied().filter(|call| named(call)));
         let own = Usage::tokens(every.iter().copied().filter(|call| led(call)));

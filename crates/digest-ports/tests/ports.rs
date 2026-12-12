@@ -11,6 +11,13 @@ fn a_digest_of_bytes_is_the_published_sha_256_of_those_bytes() {
 }
 
 #[test]
+fn the_leading_int_of_a_digest_spells_the_first_eight_figures_of_its_hex() {
+    let leading = |bytes: &[u8]| format!("{:08x}", Digested::of(bytes).leading());
+    assert_eq!(NOTHING.get(..8), Some(leading(b"").as_str()));
+    assert_eq!(LETTERS.get(..8), Some(leading(b"abc").as_str()));
+}
+
+#[test]
 fn every_digest_reads_back_from_its_hex_and_a_misspelled_hex_reads_as_nothing() {
     let digest = Digested::of(b"a transcript line");
     assert_eq!(Hex::decoded::<32>(&digest.shown()).map(Hex::encoded), Some(digest.shown()));

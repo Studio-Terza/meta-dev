@@ -181,7 +181,7 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         row.made(|place, at, target| {
-            let cwd = place.located();
+            let cwd = Location::from(place.to_string());
             let plain = Plain::read(target.read(), Reach::Compound).ignoring(Ignored::Unclassed);
             plain.map_or_default(|read| {
                 read.branched()

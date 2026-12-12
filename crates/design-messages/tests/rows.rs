@@ -283,6 +283,15 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
 }
 
 #[test]
+fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() {
+    let spent = Millis::new(900);
+    assert_eq!(spent.after(&[]), Millis::new(900));
+    assert_eq!(spent.after(&[Millis::new(100), Millis::new(400), Millis::new(250)]), Millis::new(500));
+    assert_eq!(spent.after(&[Millis::new(900)]), Millis::new(0));
+    assert_eq!(spent.after(&[Millis::new(1500)]), Millis::new(0));
+}
+
+#[test]
 fn the_pulls_and_details_the_store_holds_read_back_as_the_rows_they_were_written_from() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
