@@ -2030,6 +2030,162 @@ thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ 
 ]
 
 [[story]]
+name = 'a wet reconcile measures churn before each merge, replaying architecture D6 on 2026-12-08: a pull is churn when a line it changes was last changed by a commit citing the same open detail, the queue records each churn pull on that detail, and the second escalates an architecture discussion that holds no merge'
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Read = '''
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+''' },
+  'Written',
+  { All = [{ Succeeded = '''[
+{"number":831,"headRefOid":"3131313131313131313131313131313131313131","headRefName":"architecture/tending","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":10,"headBranch":"architecture/tending","headSha":"3131313131313131313131313131313131313131","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T09:55:00Z"},
+{"databaseId":11,"headBranch":"architecture/tending","headSha":"3131313131313131313131313131313131313131","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T09:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [
+    { Succeeded = '{"headRefOid":"3131313131313131313131313131313131313131","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":4,"deletions":2}]}' },
+    { Succeeded = '[]' },
+    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -10,2 +10,4 @@\n-was\n-was\n+is\n+is\n+is\n+is\n" },
+    { Succeeded = '' },
+  ] },
+  { All = [{ Read = '''
+project = "architecture"
+about = "Churn."
+
+[[detail]]
+id = 6
+title = "Tend the work session"
+status = "open"
+feature = { tier = "core", text = "Tend." }
+''' }, { Succeeded = "d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5 10) was\nd5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5 11) was\n" }] },
+  { All = [{ Succeeded = "Restart the work session\n\nSpec: architecture#D5 (part)\n" }] },
+  { All = [{ Succeeded = '' }] },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Read = '''
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+''' },
+  'Written',
+  { All = [{ Succeeded = '''[
+{"number":833,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"architecture/tending-quiet","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"}}}}}' }, { Succeeded = 'a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":20,"headBranch":"architecture/tending-quiet","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T11:55:00Z"},
+{"databaseId":21,"headBranch":"architecture/tending-quiet","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T11:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [
+    { Succeeded = '{"headRefOid":"3333333333333333333333333333333333333333","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":1,"deletions":1}]}' },
+    { Succeeded = '[]' },
+    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -12 +12 @@\n-is\n+quiet\n" },
+    { Succeeded = '' },
+  ] },
+  { All = [{ Read = '''
+project = "architecture"
+about = "Churn."
+
+[[detail]]
+id = 6
+title = "Tend the work session"
+status = "open"
+feature = { tier = "core", text = "Tend." }
+''' }, { Succeeded = "^d831d831d831d831d831d831d831d831d831d831 12) is\n" }] },
+  { All = [{ Succeeded = "Tend the work session\n\nSpec: architecture#D6 (part)\n" }] },
+  { All = [{ Succeeded = '' }] },
+  { All = ['Written', { Read = '''
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+''' }] },
+  { All = ['Written', 'Written'] },
+  'Written',
+]
+
+[[story.step]]
+words = ['reconcile']
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Read = '''
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+churn = [833]
+''' },
+  'Written',
+  { All = [{ Succeeded = '''[
+{"number":837,"headRefOid":"3737373737373737373737373737373737373737","headRefName":"architecture/tending-idle","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
+]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"}}}}}' }, { Succeeded = 'a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3' }] },
+  { All = [{ Succeeded = '''[
+{"databaseId":30,"headBranch":"architecture/tending-idle","headSha":"3737373737373737373737373737373737373737","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T13:55:00Z"},
+{"databaseId":31,"headBranch":"architecture/tending-idle","headSha":"3737373737373737373737373737373737373737","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T13:55:00Z"}
+]''' }, { Succeeded = '{"commits":[]}' }] },
+  { All = [
+    { Succeeded = '{"headRefOid":"3737373737373737373737373737373737373737","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":2,"deletions":1}]}' },
+    { Succeeded = '[]' },
+    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -12 +12,2 @@\n-quiet\n+idle\n+quiet\n" },
+    { Succeeded = '' },
+  ] },
+  { All = [{ Read = '''
+project = "architecture"
+about = "Churn."
+
+[[detail]]
+id = 6
+title = "Tend the work session"
+status = "open"
+feature = { tier = "core", text = "Tend." }
+''' }, { Succeeded = "d833d833d833d833d833d833d833d833d833d833 12) quiet\n" }] },
+  { All = [{ Succeeded = "Quiet the work session\n\nSpec: architecture#D6 (part)\n" }] },
+  { All = [{ Succeeded = '' }] },
+  { All = ['Written', { Read = '''
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+churn = [833]
+''' }] },
+  { All = ['Written', 'Written'] },
+  'Written',
+]
+
+[[story]]
 name = 'the merge gate reads the pull request, its runs and its checks in the repository the merge names, never in that of the workspace checkout, and a merge naming no readable repository is refused before anything is read'
 
 [[story.step]]

@@ -8,7 +8,7 @@ use machine_derive::State;
 use newtype::Wrapping;
 
 use crate::failure::Failure;
-use crate::mutants::{Listed, Shards};
+use crate::mutants::{Census, Listed, Shards};
 use crate::named::{Count, File};
 
 #[derive(Clone, Debug)]
@@ -85,7 +85,9 @@ impl Sweep {
         let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally().inner());
-        let answer = Answer::new(ExitCode::SUCCESS).showing(Annotation::new(Level::Notice, Message::new(swept)));
+        let [told, counted] =
+            [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
+        let answer = Answer::new(ExitCode::SUCCESS).showing(told).showing(counted);
         Ok(Swept { planned, output, answer })
     }
 
