@@ -1,7 +1,7 @@
-pub struct Named;
+pub struct Tool;
 
-impl Named {
-    pub fn counted(&self) -> usize {
+impl Tool {
+    pub fn run(&self) -> usize {
         let mut counted = 0;
         loop {
             counted += 1;
