@@ -45,6 +45,8 @@ pub(crate) struct Awaited {
     detail: DetailNumber,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     landed: Option<Vec<PullNumber>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    churn: Vec<PullNumber>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
@@ -56,6 +58,7 @@ pub(crate) struct Watched(PullNumber);
 pub(crate) enum Scope {
     Target(Target),
     Question(Detail),
+    Churn(Detail),
     Directory(WorkDirectory),
 }
 
@@ -131,6 +134,19 @@ pub(crate) enum Cause {
     Cancelled(Workflow),
     Conflicting,
     Missed(Vec<Missed>),
+    Churn(Churn),
+}
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Churn {
+    area: Detail,
+    pulls: Vec<PullNumber>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Churned {
+    pub pull: PullNumber,
+    pub area: Detail,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -225,14 +241,19 @@ impl Queue {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
-    pub fn raising(raised: &[Raised], missed: &[Misses], from: &Given) -> QueuePatch {
+    pub fn raising(&self, raised: &[Raised], missed: &[Misses], churned: &[Churned], from: &Given) -> QueuePatch {
         let fresh = raised.iter().map(|each| Raising { at: Target::Pull(each.pull), cause: Cause::from(each.cause) });
         let barred = missed
             .iter()
             .map(|misses| Raising { at: Target::Pull(misses.pull), cause: Cause::Missed(misses.missed.clone()) });
-        let escalating = Escalating { queue: Queue::default(), from };
+        let escalating = Escalating { queue: self.clone(), from };
         let escalated = Walk::stepped(escalating, fresh.chain(barred)).queue;
-        Queue::between(&Queue::default(), &escalated)
+        let churning = Churning { queue: escalated, from };
+        Queue::between(self, &Walk::stepped(churning, churned.iter().cloned()).queue)
+    }
+
+    pub fn awaiting(&self, detail: &Detail) -> Option<&Detail> {
+        self.specs.get_key_value(detail).map(|(awaited, _spec)| awaited)
     }
 
     pub fn raised(&self) -> Vec<PullNumber> {
@@ -240,7 +261,7 @@ impl Queue {
             .keys()
             .filter_map(|scope| match scope {
                 Scope::Target(Target::Pull(pull)) => Some(*pull),
-                Scope::Target(Target::Branch(_)) | Scope::Question(_) | Scope::Directory(_) => None,
+                Scope::Target(Target::Branch(_)) | Scope::Question(_) | Scope::Churn(_) | Scope::Directory(_) => None,
             })
             .collect()
     }
@@ -413,6 +434,36 @@ impl<'given> Stepping for Escalating<'given> {
     }
 }
 
+impl Stepping for Churning<'_> {
+    type Item = Churned;
+
+    fn stepped(self, churned: Churned) -> Self {
+        let Churning { queue: held, from } = self;
+        let Churned { pull, area } = churned;
+        let recorded = |(detail, awaited): (Detail, Awaited)| {
+            let next = if detail == area { awaited.churned(pull) } else { awaited };
+            (detail, next)
+        };
+        let queue = Queue { specs: held.specs.into_iter().map(recorded).collect(), ..held };
+        let pulls = queue.specs.get(&area).map_or_default(|awaited| awaited.churn.clone());
+        let raised = queue.escalations.contains_key(&Scope::Churn(area.clone()));
+        let discussed = pulls.len() >= Churn::DISCUSSED && !raised;
+        let escalated =
+            if discussed { queue.escalated(None, Cause::Churn(Churn { area, pulls }), from) } else { queue };
+        Churning { queue: escalated, from }
+    }
+}
+
+impl Churn {
+    const DISCUSSED: usize = 2;
+}
+
+#[derive(Debug)]
+struct Churning<'given> {
+    queue: Queue,
+    from: &'given Given,
+}
+
 #[derive(Clone, Debug)]
 struct Citation {
     detail: Detail,
@@ -463,7 +514,7 @@ impl Scope {
     fn directory(&self) -> Option<&WorkDirectory> {
         match self {
             Scope::Directory(path) => Some(path),
-            Scope::Target(_) | Scope::Question(_) => None,
+            Scope::Target(_) | Scope::Question(_) | Scope::Churn(_) => None,
         }
     }
 }
@@ -473,8 +524,12 @@ impl Awaited {
         let awaiting = Detail::from(&self);
         let citing =
             || earlier.iter().filter(|citation| citation.detail == awaiting).map(|citation| citation.pull).collect();
-        let Awaited { project, detail, landed } = self;
-        Awaited { project, detail, landed: Some(landed.unwrap_or_else(citing)) }
+        Awaited { landed: Some(self.landed.clone().unwrap_or_else(citing)), ..self }
+    }
+
+    fn churned(self, pull: PullNumber) -> Awaited {
+        let churn: BTreeSet<PullNumber> = self.churn.iter().copied().chain([pull]).collect();
+        Awaited { churn: churn.into_iter().collect(), ..self }
     }
 
     fn closed(&self, citation: &Citation) -> Option<Detail> {
@@ -500,6 +555,7 @@ impl From<&Escalated> for Scope {
         match (&escalated.at, &escalated.cause) {
             (Some(target), _) => Scope::Target(target.clone()),
             (None, Cause::Blocker(Blocker::Question(detail))) => Scope::Question(detail.clone()),
+            (None, Cause::Churn(churn)) => Scope::Churn(churn.area.clone()),
             (
                 None,
                 Cause::Blocked

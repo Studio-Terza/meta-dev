@@ -1946,6 +1946,9 @@ lock work/.meta/reconcile.lock
 +60 gh pr view 2 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
 +60 gh pr checks 1 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
 +60 gh pr checks 2 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 1 --repo Studio-Terza/meta-dev in work/main
++60 gh pr diff 2 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
 read placed/specs/bars.toml
 +60 gh pr merge 2 --repo Studio-Terza/meta-dev --merge --match-head-commit 2222222222222222222222222222222222222222 in work/main
 lock placed/queue.toml
@@ -1972,6 +1975,108 @@ pull = 2
 
 [item.escalation.cause]
 missed = [{ net-lines = { detail = { project = "bars", detail = 2 }, measured = 26, at-most = 0 } }]
+
+unlock placed/queue.toml
+unlock work/.meta/reconcile.lock
+
+## a wet reconcile measures churn before each merge, replaying architecture D6 on 2026-12-08: a pull is churn when a line it changes was last changed by a commit citing the same open detail, the queue records each churn pull on that detail, and the second escalates an architecture discussion that holds no merge
+$ reconcile < 
+{"merge":{"pull":831,"head":"3131313131313131313131313131313131313131","carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3131313131313131313131313131313131313131...main in work/main
++60 gh pr view 831 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 831 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 831 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
+read placed/specs/architecture.toml
++60 git blame -l -s -L 10,+2 a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 -- crates/design/src/tending.rs in work/main
++60 git log --no-walk --format=%B d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5 in work/main
++60 gh pr merge 831 --repo Studio-Terza/meta-dev --merge --match-head-commit 3131313131313131313131313131313131313131 in work/main
+unlock work/.meta/reconcile.lock
+$ reconcile < 
+{"merge":{"pull":833,"head":"3333333333333333333333333333333333333333","carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3333333333333333333333333333333333333333...main in work/main
++60 gh pr view 833 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 833 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 833 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
+read placed/specs/architecture.toml
++60 git blame -l -s -L 12,+1 a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2 -- crates/design/src/tending.rs in work/main
++60 git log --no-walk --format=%B d831d831d831d831d831d831d831d831d831d831 in work/main
++60 gh pr merge 833 --repo Studio-Terza/meta-dev --merge --match-head-commit 3333333333333333333333333333333333333333 in work/main
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+churn = [833]
+
+unlock placed/queue.toml
+unlock work/.meta/reconcile.lock
+$ reconcile < 
+{"merge":{"pull":837,"head":"3737373737373737373737373737373737373737","carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -F owner=Studio-Terza -F name=meta-dev -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/3737373737373737373737373737373737373737...main in work/main
++60 gh pr view 837 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 837 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 837 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
+read placed/specs/architecture.toml
++60 git blame -l -s -L 12,+1 a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3 -- crates/design/src/tending.rs in work/main
++60 git log --no-walk --format=%B d833d833d833d833d833d833d833d833d833d833 in work/main
++60 gh pr merge 837 --repo Studio-Terza/meta-dev --merge --match-head-commit 3737373737373737373737373737373737373737 in work/main
+lock placed/queue.toml
+read placed/queue.toml
+file placed/queue.toml:
+[[item]]
+
+[item.spec]
+project = "architecture"
+detail = 6
+churn = [833, 837]
+
+[[item]]
+
+[item.escalation]
+from = "work/main"
+
+[item.escalation.cause.churn]
+pulls = [833, 837]
+
+[item.escalation.cause.churn.area]
+project = "architecture"
+detail = 6
 
 unlock placed/queue.toml
 unlock work/.meta/reconcile.lock
@@ -4591,5 +4696,7 @@ lock work/.meta/reconcile.lock
 +60 gh api repos/Studio-Terza/meta-dev/compare/1111111111111111111111111111111111111111...main in work/main
 +60 gh pr view 1 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
 +60 gh pr checks 1 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 1 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
 unlock work/.meta/reconcile.lock
 

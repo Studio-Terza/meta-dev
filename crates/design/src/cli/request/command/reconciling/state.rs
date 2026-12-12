@@ -12,7 +12,7 @@ use super::tending::{Restarting, State, Tended, Work};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
-    BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
+    BranchName, Cause, Churned, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,6 +75,7 @@ pub struct Reconciles<K> {
     pub heads: Heads,
     pub unmade: Option<Unmade>,
     pub missed: Vec<Misses>,
+    pub churned: Vec<Churned>,
     pub then: K,
 }
 
