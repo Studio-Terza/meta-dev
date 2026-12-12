@@ -186,7 +186,11 @@ struct Surveying<'ground> {
 impl<'ground> Settling<'ground> {
     fn opening(state: Opening<'ground>, read: Result<Text, Refusal>) -> Began<'ground> {
         let Opening { finishing, unread, .. } = state;
-        let desk = Desk { local: Local::heard(read), ..unread };
+        let local = match Local::heard(read) {
+            Ok(local) => local,
+            Err(failure) => return Began::Finished(Desk::finished(Err(failure))),
+        };
+        let desk = Desk { local, ..unread };
         let resolved = desk.local.origin(|given| desk.ground.resolved(given));
         let escalated = |opened: &Desk<'_>, at, escalation| Began::Finished(opened.escalated(at, escalation));
         match (finishing.said(), finishing.reminder(), resolved) {

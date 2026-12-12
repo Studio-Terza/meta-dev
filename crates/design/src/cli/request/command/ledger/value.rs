@@ -5,16 +5,15 @@ use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
 use file_ports::Location;
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
-use invariants::Ignoring;
 use newtype::{Newtype, Ours, Wrapping};
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 
-use crate::cli::Count;
+use crate::cli::failure::Failure;
 use crate::cli::request::Given;
 use crate::cli::request::cited::{Detail, DetailNumber, Project};
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::{Entry, Lane, Spec, Status};
+use crate::cli::{Count, Counting};
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
@@ -89,28 +88,44 @@ pub struct Worktrees {
 }
 
 impl Worktrees {
-    pub fn of(branchings: &[Branching], pulls: &[PullRow], details: &[PullDetail]) -> Worktrees {
+    pub fn of(branchings: &[Branching], pulls: &[PullRow], details: &[PullDetail]) -> Result<Worktrees, Failure> {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
-        let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
-            let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
-            let number = u32::try_from(*row.detail().inner()).ignoring(Ignored::Unclassed);
-            let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
-            let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
-            BTreeMap::from([(row.pull(), detail.into_iter().collect())])
-        }));
+        let read = details.iter().map(|row| {
+            let detail = Worktrees::cited(row).ok_or(Failure::Uncited { pull: row.pull() })?;
+            Ok(BTreeMap::from([(row.pull(), vec![detail])]))
+        });
+        let held = read.collect::<Result<Vec<BTreeMap<PullId, Vec<Detail>>>, Failure>>()?;
+        let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(held);
         let pulled = pulls.iter().map(|row| {
             let named = cited.get(&row.number()).cloned().unwrap_or_default();
             (row.branch().clone(), Pull { number: row.number(), state: row.state(), details: named })
         });
-        Worktrees { sightings, pulls: pulled.collect() }
+        Ok(Worktrees { sightings, pulls: pulled.collect() })
     }
 
-    pub fn ran(&self, runs: &[Workflowed]) -> BTreeMap<PullId, Count> {
-        BTreeMap::total(runs.iter().filter(|run| run.workflow() == Workflow::Ci).filter_map(|run| {
-            let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
-            let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
-            Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
-        }))
+    fn cited(row: &PullDetail) -> Option<Detail> {
+        let read = (Project::try_new(row.project().inner().clone()), u32::try_from(*row.detail().inner()));
+        match read {
+            (Ok(project), Ok(number)) => {
+                NonZeroU32::new(number).map(|held| Detail::new(project, DetailNumber::new(held)))
+            }
+            (Ok(_project), Err(_unsized)) => None,
+            (Err(_unnamed), Ok(_number)) => None,
+            (Err(_unnamed), Err(_unsized)) => None,
+        }
+    }
+
+    pub fn ran(&self, runs: &[Workflowed]) -> Result<BTreeMap<PullId, Count>, Failure> {
+        let counted = runs.iter().filter(|run| run.workflow() == Workflow::Ci).map(|run| {
+            let attempts = match usize::try_from(run.attempt().get()) {
+                Ok(attempts) => attempts,
+                Err(_unsized) => return Err(Failure::Unsized { what: Counting::Attempts }),
+            };
+            let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()));
+            Ok(BTreeMap::from_iter(pull.map(|named| (named.number, Count::new(attempts)))))
+        });
+        let held = counted.collect::<Result<Vec<BTreeMap<PullId, Count>>, Failure>>()?;
+        Ok(BTreeMap::total(held))
     }
 
     pub fn projects(&self) -> Vec<Given> {
@@ -174,16 +189,17 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         let cwd = Location::from(row.place().inner().as_str());
-        let plain = Plain::read(row.target().read(), Reach::Compound).ignoring(Ignored::Unclassed);
-        plain.map_or_default(|read| {
-            read.branched()
+        match Plain::read(row.target().read(), Reach::Compound) {
+            Ok(read) => read
+                .branched()
                 .iter()
                 .filter_map(|made| {
                     let root = Worktrees::directed(&cwd, made.directory())?;
                     Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: row.at().clone() })
                 })
-                .collect()
-        })
+                .collect(),
+            Err(_unread) => Vec::new(),
+        }
     }
 }
 

@@ -2,7 +2,6 @@ use console_ports::Shown;
 use file_ports::{Bytes, Naming, Size, Stamp};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
-use invariants::Ignoring;
 use machine::{Aged, Tail};
 use newtype::Wrapping;
 use pipeline::Measure;
@@ -14,7 +13,6 @@ use transcript_ports::{Body, TaskId, Turn};
 
 use crate::cli::Count;
 use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Halt {
@@ -147,7 +145,7 @@ impl Output {
             .inner()
             .name(Naming::Stem)
             .and_then(OsStr::to_str)
-            .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
+            .and_then(|stem| Body::try_new(stem.to_owned()).into_iter().next())?;
         Some(Output { runner, path: path.clone(), name })
     }
 
@@ -175,7 +173,7 @@ impl Task {
     pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
         let whole: Vec<u8> =
             tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
-        let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
+        let text = Shown::said(String::from_utf8(whole).into_iter().next()?);
         Some(Task { runner, status: runner.status(runner.ending(&text), aged), name })
     }
 }

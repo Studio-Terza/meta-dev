@@ -6,7 +6,6 @@ use claude_ports::{Long, Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use file_ports::Text;
-use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, State, Write, Written};
 use pipeline::Measure;
@@ -14,7 +13,6 @@ use transcript_ports::Body;
 
 use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Shelf, Unread};
 use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
 use boundary::Picks;
 pub use boundary::{Census, Planted, Tree};
 
@@ -201,16 +199,20 @@ impl Grove {
     {
         let Seeking { seen, then, .. } = state;
         let Seen { tree, history, fresh, asked, scratch, file } = &seen;
-        let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.picked(reply, history));
+        let picked = searched.as_ref().into_iter().next().and_then(|reply| tree.picked(reply, history));
         let grown = attached
             .as_ref()
-            .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
+            .and_then(|reply| reply.as_ref().into_iter().next())
             .and_then(|heard| tree.clone().grown(heard, fresh));
         let searching = Unread::heard(searched, picked.as_ref());
         let unread = attached.map_or(searching, |reply| searching.joined(Unread::heard(reply, grown.as_ref())));
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
         let reading = asked.reading(&Tree::among(said, fresh), scratch);
-        let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
+        let json = match grown.map(|kept| Json::Compact.written(&kept)) {
+            Some(Ok(written)) => Some(written),
+            Some(Err(_ungrafted)) => None,
+            None => None,
+        };
         let write = json.map(|written| Write(file.file(), Text::new(written)));
         match reading.prompts().first() {
             Some(_first) => {
@@ -230,9 +232,9 @@ impl Grove {
         K::Next: Driven,
     {
         let Quoting { reading, unread, shelves, then, .. } = state;
-        let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
+        let _kept: Option<Written> = written.and_then(|wrote| wrote.into_iter().next());
         let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
+            fanned.iter().map(|reply| reply.as_ref().into_iter().next().cloned()).collect();
         let read = reading.quoted(&replies);
         let counted = unread.joined(Unread::of(fanned, &read));
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();

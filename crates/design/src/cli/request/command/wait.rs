@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use invariants::Ignoring;
+use invariants::{invariant, invariants};
 use machine::{Answerer, Driven, Ended, Next, Played, Say, State, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
@@ -9,8 +9,13 @@ use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::Encoded;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
+
+invariants! {
+    enum Invariant {
+        SlicedFitsTheSlice => "a pause is clamped to the slice, a u32, so the seconds it waits fit a u32",
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Waiting {
@@ -87,7 +92,8 @@ impl Watch {
             Due::Pending => {
                 let left = self.deadline.inner().since(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
-                let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
+                let sliced = invariant!(holding u32::try_from(seconds), Invariant::SlicedFitsTheSlice);
+                let pause = Pause::new(sliced);
                 match Deadline::new(self.told).due(now) {
                     Due::Passed => {
                         let said = Say(Encoded::lines([&Left { left: Seconds::of(left) }]));

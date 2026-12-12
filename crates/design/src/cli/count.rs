@@ -18,6 +18,14 @@ pub enum Axis {
     Activity,
 }
 
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+pub enum Counting {
+    Tokens,
+    Turns,
+    Attempts,
+}
+
 impl Permille {
     const WHOLE: usize = 1000;
 

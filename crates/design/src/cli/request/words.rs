@@ -1,11 +1,8 @@
 use std::error::Error;
 
 use console_ports::Shown;
-use invariants::Ignoring;
 use json_ports::{Encode, Json};
 use newtype::{Deserialize, Display, Newtype, Serialize};
-
-use super::ignored::Ignored;
 
 #[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShellLine(String);
@@ -25,6 +22,12 @@ pub struct Reason(String);
 #[derive(Clone, Copy, Debug)]
 pub struct Encoded;
 
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+enum Unencoded {
+    #[strum(serialize = "{\"unencoded\":\"this line's value could not be rendered as JSON\"}")]
+    Line,
+}
+
 impl Reason {
     pub fn of(failure: &impl Error) -> Reason {
         Reason(failure.to_string())
@@ -37,7 +40,10 @@ impl Encoded {
     }
 
     pub fn lines<'value, E: Encode + 'value>(values: impl IntoIterator<Item = &'value E>) -> Shown {
-        let encoded = values.into_iter().filter_map(|value| Json::Compact.written(value).ignoring(Ignored::Unencoded));
+        let encoded = values.into_iter().map(|value| match Json::Compact.written(value) {
+            Ok(line) => line,
+            Err(_unencoded) => <&'static str>::from(Unencoded::Line).to_owned(),
+        });
         Shown::said(encoded.collect::<Vec<String>>().join("\n"))
     }
 }

@@ -215,3 +215,15 @@ impl<Format> Loader<Format> {
         Kept
     }
 }
+
+impl Reader {
+    pub fn gathered(&self, from: &nested::Gatherer) -> Amount {
+        Amount(0)
+    }
+}
+
+impl Writer {
+    pub fn gathered(&self, from: &nested::Gatherer) -> Amount {
+        Amount(1)
+    }
+}

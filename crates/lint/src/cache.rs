@@ -55,6 +55,8 @@ pub enum Drift {
     Unrendered(#[from] JsonFailure),
     #[error("cannot write {}: {source}", .path.0.display())]
     Unfiled { path: Cached, source: FileFailure },
+    #[error("cannot read {}: {source}", .path.0.display())]
+    Unread { path: Cached, source: FileFailure },
 }
 
 impl Filing {
@@ -92,12 +94,17 @@ impl<'run> Cache<'run> {
     }
 
     pub fn compared(self, holding: &Holding, judged: &Judged, recording: Recording) -> Compared<'run> {
-        let described = holding.text(&self.schema().0).map(|schema| self.wanted(schema, judged));
+        let schema = self.held(holding, &self.schema().0);
+        let described = schema.map(|read| read.map(|text| self.wanted(text, judged)));
         match described {
-            Some(Ok(wanted)) => self.recorded(holding, wanted, recording),
-            Some(Err(drift)) => Compared { cache: self, drifts: vec![drift], filings: Vec::new() },
-            None => Compared { cache: self, drifts: Vec::new(), filings: Vec::new() },
+            Ok(Some(Ok(wanted))) => self.recorded(holding, wanted, recording),
+            Ok(Some(Err(drift))) | Err(drift) => Compared { cache: self, drifts: vec![drift], filings: Vec::new() },
+            Ok(None) => Compared { cache: self, drifts: Vec::new(), filings: Vec::new() },
         }
+    }
+
+    fn held<'held>(&self, holding: &'held Holding, path: &Location) -> Result<Option<&'held Text>, Drift> {
+        holding.text(path).map_err(|source| Drift::Unread { path: self.shown(&Cached(path.clone())), source })
     }
 
     fn wanted(&self, schema: &Text, judged: &Judged) -> Result<BTreeMap<Cached, Text>, Drift> {
@@ -116,11 +123,21 @@ impl<'run> Cache<'run> {
 
     fn recorded(self, holding: &Holding, wanted: BTreeMap<Cached, Text>, recording: Recording) -> Compared<'run> {
         let directory = self.directory();
-        let held: BTreeMap<Cached, &Text> = holding
-            .below(&directory)
-            .filter(|path| path.parent().as_ref() == Some(&directory))
-            .filter_map(|path| holding.text(path).map(|text| (Cached(path.clone()), text)))
-            .collect();
+        let inside = holding.below(&directory).filter(|path| path.parent().as_ref() == Some(&directory));
+        let reads =
+            inside.map(|path| self.held(holding, path).map(|text| text.map(|read| (Cached(path.clone()), read))));
+        match reads.collect::<Result<Vec<Option<(Cached, &Text)>>, Drift>>() {
+            Ok(read) => self.drifted(&read.into_iter().flatten().collect(), wanted, recording),
+            Err(drift) => Compared { cache: self, drifts: vec![drift], filings: Vec::new() },
+        }
+    }
+
+    fn drifted(
+        self,
+        held: &BTreeMap<Cached, &Text>,
+        wanted: BTreeMap<Cached, Text>,
+        recording: Recording,
+    ) -> Compared<'run> {
         let orphans: Vec<Drift> = held
             .keys()
             .filter(|path| !wanted.contains_key(*path))

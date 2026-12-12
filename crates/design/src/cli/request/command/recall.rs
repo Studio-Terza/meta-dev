@@ -11,14 +11,12 @@ use transcript_ports::{Instant, SessionId};
 use super::super::{Given, Ground, Kept, Place};
 use claude_ports::{Prompt, Reply, Unreplied};
 use dispatch_ports::Unanswered;
-use invariants::Ignoring;
 
 use super::hook::answers::{Answers, Moment, Unread};
 use super::hook::tree::{Grove, Looked, Looking, Tree};
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use boundary::{Record, Scored, Verdict};
 use slice::{Log, Stop};
@@ -206,7 +204,7 @@ impl Pending {
 
     pub fn judging(state: Judging, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
         let Judging { answers, pending, .. } = state;
-        let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
+        let bearing = judge.as_ref().into_iter().next().and_then(|reply| answers.bearing(reply));
         let unread = Unread::heard(judge, bearing.as_ref());
         pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
     }

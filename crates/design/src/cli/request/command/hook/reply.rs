@@ -1,5 +1,4 @@
 use console_ports::{Heard, Shown};
-use invariants::Ignoring;
 use json_ports::{Decode, Fields, Json};
 use machine::{Answerer, Edge, Ended, Played, Tape};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
@@ -7,7 +6,6 @@ use newtype::{Newtype, Ours, Serialize, Wrapping};
 use super::super::Ground;
 use super::super::emit::Applied;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -36,8 +34,11 @@ impl Concluding {
 
     fn concluded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
         let Applied { queued, stored } = applied;
-        let _stored = stored.ignoring(Ignored::Unremembered);
-        Ended(queued.and(self.reply))
+        let told = match stored {
+            Ok(()) => self.reply,
+            Err(unrecorded) => Err(Failure::Unremembered(unrecorded)),
+        };
+        Ended(queued.and(told))
     }
 }
 

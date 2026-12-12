@@ -5,11 +5,9 @@ use gh_ports::{CheckName, CommitSha, JobId, PullNumber};
 use git_ports::Branch;
 use grammar::Grammar;
 use grammar::report::{AgentReport, Ended, Target};
-use invariants::Ignoring;
 use transcript_ports::Body;
 
 use crate::cli::request::Blocker;
-use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Finishing {
@@ -98,7 +96,7 @@ impl From<Option<Body>> for Said {
 
 impl Report {
     fn typed(read: AgentReport<'_>) -> Option<Report> {
-        let head = read.head().parse::<CommitSha>().ignoring(Ignored::Untyped)?;
+        let head = read.head().parse::<CommitSha>().into_iter().next()?;
         let at = match read.target() {
             Target::Pull(pull) => At::Pull(Pushed::new(PullNumber::new(pull), head)),
             Target::Branch(branch) => At::Branch(Branched { branch: Branch::from(branch), head }),

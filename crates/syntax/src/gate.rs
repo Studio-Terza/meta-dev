@@ -1,10 +1,8 @@
-use invariants::Ignoring;
 use proc_macro2::{TokenStream, TokenTree};
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Meta, MetaList, Token};
 
-use crate::ignored::Ignored;
 use crate::tokens::Tokens;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,10 +25,12 @@ impl Gate {
     }
 
     fn of_attribute(attribute: &Attribute) -> Gate {
-        Some(attribute)
-            .filter(|candidate| candidate.path().is_ident("cfg"))
-            .and_then(|cfg| cfg.parse_args::<Meta>().ignoring(Ignored::Unparsed))
-            .map_or(Gate::Entered, |condition| Gate::of_condition(&condition))
+        let gated = Some(attribute).filter(|candidate| candidate.path().is_ident("cfg"));
+        match gated.map(Attribute::parse_args::<Meta>) {
+            Some(Ok(condition)) => Gate::of_condition(&condition),
+            Some(Err(_unconditioned)) => Gate::Entered,
+            None => Gate::Entered,
+        }
     }
 
     fn of_condition(condition: &Meta) -> Gate {
@@ -38,10 +38,10 @@ impl Gate {
             Meta::Path(path) => {
                 Some(path).filter(|named| named.is_ident("test")).map_or(Gate::Entered, |_| Gate::Skipped)
             }
-            Meta::List(list) => list
-                .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-                .ignoring(Ignored::Unparsed)
-                .map_or(Gate::Entered, |nested| Gate::joined(list, &nested)),
+            Meta::List(list) => match list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated) {
+                Ok(nested) => Gate::joined(list, &nested),
+                Err(_unconditioned) => Gate::Entered,
+            },
             Meta::NameValue(_) => Gate::Entered,
         }
     }
@@ -88,6 +88,9 @@ impl TestMark {
 
     fn attribute(mark: &TokenTree, body: &TokenTree) -> Option<Attribute> {
         let written = TokenStream::from_iter([mark.clone(), body.clone()]);
-        Attribute::parse_outer.parse2(written).ignoring(Ignored::Unparsed).and_then(|parsed| parsed.into_iter().next())
+        match Attribute::parse_outer.parse2(written) {
+            Ok(parsed) => parsed.into_iter().next(),
+            Err(_unmarked) => None,
+        }
     }
 }

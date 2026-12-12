@@ -6,7 +6,6 @@ use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
-use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use pipeline::{Frontier, Stepping, Walk, Walked};
@@ -15,7 +14,6 @@ use toml_ports::Toml;
 
 use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
-use super::ignored::Ignored;
 use super::place::Given;
 use super::spec::{Entry, Heading, Lane, Missed, Spec};
 use super::words::Line;
@@ -166,6 +164,7 @@ pub(crate) enum UnreadStep {
     Worktrees,
     Status,
     Unscheduled,
+    Reconcile,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
@@ -217,8 +216,11 @@ pub(crate) enum Open {
 
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
-        let text = read.ignoring(Ignored::Unqueued);
-        text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
+        match read {
+            Ok(queued) => Toml::read(queued.read()).map_err(Failure::Unparsed),
+            Err(Refusal::Missing) => Ok(Queue::default()),
+            Err(refused) => Err(Failure::Unqueued(refused)),
+        }
     }
 
     pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
@@ -563,7 +565,10 @@ impl From<reconcile::Cause> for Cause {
 
 impl Detail {
     pub fn titled(&self, spec: &Text) -> Result<Heading, UnreadStep> {
-        let read = Toml::read::<Spec>(spec.read()).ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec)?;
+        let read = match Toml::read::<Spec>(spec.read()) {
+            Ok(read) => read,
+            Err(_untyped) => return Err(UnreadStep::Spec),
+        };
         let entry = read.entry(self).ok_or(UnreadStep::Detail)?;
         entry.open().map(|open| open.title().clone()).ok_or(UnreadStep::Unscheduled)
     }

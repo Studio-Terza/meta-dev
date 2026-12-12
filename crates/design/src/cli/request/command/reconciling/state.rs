@@ -1,7 +1,6 @@
 use console_ports::Shown;
 use dispatch_ports::{Pid, Ran};
 use gh_ports::{CommitSha, PullNumber, RunId};
-use invariants::Ignoring;
 use machine::{Driven, Edge, Refusal, Unlock, Written};
 use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal, Session};
 use timer_ports::Wall;
@@ -10,7 +9,6 @@ use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
 use super::tending::{Restarting, State, Tended, Work};
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
     BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
 };
@@ -438,7 +436,7 @@ where
     K::Next: Driven,
 {
     fn released(state: Unlocking<K>, released: Option<Result<Written, Refusal>>) -> K::Next {
-        let _released = released.and_then(|unlocked| unlocked.ignoring(Ignored::Unreleased));
+        let _released = released.and_then(|unlocked| unlocked.into_iter().next());
         state.then.take(state.reconciled)
     }
 }

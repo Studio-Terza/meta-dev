@@ -5,12 +5,10 @@ use gh_ports::{Check, CheckName, PullNumber, State as Bucket, Viewed};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::spec_line::SpecLine;
-use invariants::Ignoring;
-use machine::Refusal;
+use machine::{File, Read, Refusal};
 use newtype::Wrapping;
 use toml_ports::Toml;
 
-use super::ignored::Ignored;
 use super::place::Given;
 use super::queue::Detail;
 use super::spec::{Missed, Spec};
@@ -34,6 +32,21 @@ pub(crate) enum Judgment {
     Clear,
     Signalled(Vec<Missed>),
     Refused(Vec<Missed>),
+}
+
+#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Unbarred {
+    #[error(
+        "the spec file {spec} cannot be read, so the bars of the details it holds judge nothing",
+        spec = .0.inner().display()
+    )]
+    Unread(Given),
+    #[error(
+        "the spec file {spec} does not read as the typed spec model, so the bars of its details judge nothing",
+        spec = .0.inner().display()
+    )]
+    Untyped(Given),
 }
 
 impl Barred {
@@ -66,8 +79,21 @@ impl Barred {
         }
     }
 
-    pub fn specs(read: Vec<Result<Text, Refusal>>) -> Vec<Spec> {
-        let texts = read.into_iter().filter_map(|text| text.ignoring(Ignored::Unbarred));
-        texts.filter_map(|text| Toml::read(text.read()).ignoring(Ignored::Unbarred)).collect()
+    pub fn specs(asked: &[Read], read: Vec<Result<Text, Refusal>>) -> Result<Vec<Spec>, Unbarred> {
+        let unanswered: Option<Given> =
+            asked.get(read.len()..).unwrap_or_default().first().map(|Read(file)| Given::new(file.inner().clone()));
+        let paired = asked.iter().zip(read).map(|(Read(file), text)| Barred::read(file, text));
+        match unanswered {
+            Some(spec) => Err(Unbarred::Unread(spec)),
+            None => paired.collect(),
+        }
+    }
+
+    fn read(file: &File, read: Result<Text, Refusal>) -> Result<Spec, Unbarred> {
+        let spec = Given::new(file.inner().clone());
+        match read {
+            Ok(text) => Toml::read(text.read()).map_err(|_untyped| Unbarred::Untyped(spec)),
+            Err(_refused) => Err(Unbarred::Unread(spec)),
+        }
     }
 }

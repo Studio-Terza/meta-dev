@@ -1710,7 +1710,7 @@ unlock placed/queue.toml
 
 ## a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lints-now\",\"detail\":10,\"landed\":[]},\"title\":null}\n{\"spec\":{\"project\":\"lints-now\",\"detail\":11,\"landed\":[]},\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lints-now\",\"detail\":10,\"landed\":[]},\"title\":null}\n{\"spec\":{\"project\":\"lints-now\",\"detail\":11,\"landed\":[]},\"title\":null}\n\nThe stop hook could not read a spec file the queue cites, so its details are shown with no heading and the scheduler names no next detail."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1750,7 +1750,7 @@ unlock placed/queue.toml
 
 ## a detail queued again after a merge closed it stays until a new pull request closes it
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"transcript-design\",\"detail\":5,\"landed\":[685]},\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"transcript-design\",\"detail\":5,\"landed\":[685]},\"title\":null}\n\nThe stop hook could not read a spec file the queue cites, so its details are shown with no heading and the scheduler names no next detail."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1778,7 +1778,7 @@ landed = [685]
 
 unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nThe stop hook could not read a spec file the queue cites, so its details are shown with no heading and the scheduler names no next detail."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1870,7 +1870,7 @@ unlock placed/queue.toml
 
 ## pull requests that cannot be listed still let worktrees and rulings close, while two questions raised from one departed directory are each kept under its own detail
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"pull\":43,\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"architecture\",\"detail\":1}}},\"from\":\"placed/gone\"},\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"graph\",\"detail\":7}}},\"from\":\"placed/gone\"},\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"pull\":43,\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"architecture\",\"detail\":1}}},\"from\":\"placed/gone\"},\"title\":null}\n{\"escalation\":{\"cause\":{\"blocker\":{\"question\":{\"project\":\"graph\",\"detail\":7}}},\"from\":\"placed/gone\"},\"title\":null}\n\nThe stop hook could not list the open pull requests, so no queue item is closed by a merge here."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -3406,7 +3406,7 @@ make work/.meta/agents
 +120 design --workspace . hook --install in work
 unlock work/.meta/reconcile.lock
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"uninstalled\":{\"merged\":12,\"step\":\"hooks\",\"said\":\"the workspace settings do not read as JSON, so they are left as they are\"},\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"uninstalled\":{\"merged\":12,\"step\":\"hooks\",\"said\":\"the workspace settings do not read as JSON, so they are left as they are\"},\"title\":null}\n\nThe stop hook could not list the open pull requests, so no queue item is closed by a merge here."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -3822,7 +3822,7 @@ $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","sess
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
+{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"the workspace local.toml does not read as its typed TOML, so this step names nothing: TOML parse error at line 3, column 14\\n  |\\n3 | repository = \\\"Studio-Terza\\\"\\n  |              ^^^^^^^^^^^^^^\\na repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too\\n\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 
@@ -4332,7 +4332,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc"
+search = "4a263c787a33c0cdfa29e7d300c64732484dd621a8f059985b78ced51469c793"
 cases = 1
 injected = 1
 bearing = 1
@@ -4565,7 +4565,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 4a263c787a33c0cdfa29e7d300c64732484dd621a8f059985b78ced51469c793; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 4a263c787a33c0cdfa29e7d300c64732484dd621a8f059985b78ced51469c793; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
@@ -4592,4 +4592,24 @@ lock work/.meta/reconcile.lock
 +60 gh pr view 1 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
 +60 gh pr checks 1 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
 unlock work/.meta/reconcile.lock
+
+## the merge gate refuses a merge whose cited spec file it cannot read or cannot read as the typed spec model, so no bar of that spec judges a head on a file the gate never read
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a spec file the pull request below cites could not be read as the typed spec model, so whether its bars hold is unknown. Fix the spec file, then merge again.\n{\"unbarred\":{\"pull\":12,\"spec\":{\"unread\":\"/h/placed/specs/bars.toml\"}}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
+read placed/specs/bars.toml
+$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a spec file the pull request below cites could not be read as the typed spec model, so whether its bars hold is unknown. Fix the spec file, then merge again.\n{\"unbarred\":{\"pull\":12,\"spec\":{\"untyped\":\"/h/placed/specs/bars.toml\"}}}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
++60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
++60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
++60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
++60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
+read placed/specs/bars.toml
 

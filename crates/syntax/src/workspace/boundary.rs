@@ -4,13 +4,11 @@ mod manifest;
 use std::sync::Arc;
 
 use file_ports::Location;
-use invariants::Ignoring;
 use toml_ports::Toml;
 use variant_ports::Enumerated;
 
 use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 use crate::tree::Tree;
 use cargo::Cargo;
 use manifest::Manifest;
@@ -33,10 +31,15 @@ impl Workspace {
             tree.manifests().partition(|manifest| manifest.under(tree.root()).is_some());
         let read: Vec<Listed> =
             inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
-        let outer = above.into_iter().filter_map(|manifest| {
-            let cargo: Cargo = Toml::read(tree.text(manifest)?).ignoring(Ignored::Unparsed)?;
-            Some(Manifest::new(Workspace::directory(manifest), &cargo))
-        });
+        let outer = above
+            .into_iter()
+            .filter_map(|manifest| tree.text(manifest).map(|text| (manifest, text)))
+            .map(|(manifest, text)| {
+                let cargo: Cargo = Toml::read(text)
+                    .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(manifest)), source })?;
+                Ok(Manifest::new(Workspace::directory(manifest), &cargo))
+            })
+            .collect::<Result<Vec<Manifest>, Failure>>()?;
         let (found, listed): (Vec<Option<Package>>, Vec<Manifest>) =
             read.into_iter().map(|entry| (entry.package, entry.manifest)).unzip();
         let admitted = Manifest::admitted(&listed.into_iter().chain(outer).collect::<Vec<Manifest>>());
@@ -89,7 +92,7 @@ impl Section {
         let declared: Vec<Location> =
             entries.iter().flat_map(|entry| entry.read().located(self, directory, named)).collect();
         let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
-            let inside = root.strip_prefix(directory).ignoring(Ignored::Outside);
+            let inside = root.inside(directory);
             let file = inside.as_ref().unwrap_or(&root).display().to_string();
             Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
         });

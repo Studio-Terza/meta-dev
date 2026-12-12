@@ -73,6 +73,10 @@ impl Checks {
         assert_eq!(Checks::named(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), "failed");
         files.write(&at("here.txt"), Bytes::from("here"))?;
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
+        let held = files.kind(&at("here.txt"));
+        assert_eq!((held.only(Kind::File), held.only(Kind::Directory)), (Some(Kind::File), None));
+        let outer = files.kind(&at("outer"));
+        assert_eq!((outer.only(Kind::Directory), outer.only(Kind::File)), (Some(Kind::Directory), None));
         let here = files.canonical(&at("here.txt"))?;
         Passed::all([
             Passed::equal(&here.name(Naming::Whole), &Some(std::ffi::OsStr::new("here.txt"))),
@@ -195,6 +199,54 @@ fn absent_holds_nothing_and_takes_nothing() {
 }
 
 #[test]
+fn inside_names_the_part_below_a_base_and_nothing_for_a_path_outside_it() -> Result<ExitCode, Failed> {
+    let base = Location::from("/home/one");
+    let below = Location::from("/home/one/two/three.txt");
+    Passed::all([
+        Passed::equal(&below.inside(&base), &Some(Location::from("two/three.txt"))),
+        Passed::equal(&base.inside(&base), &Some(Location::default())),
+        Passed::equal(&below.inside(&Location::from("/home/other")), &None),
+        Passed::equal(&base.inside(&below), &None),
+    ])
+}
+
+#[test]
+fn a_path_names_its_parts_its_parent_and_its_ancestors_and_reads_back_as_the_text_it_was_made_of()
+-> Result<ExitCode, Failed> {
+    let path = Location::from("/home/one/two.txt".to_owned());
+    let parts: Vec<std::ffi::OsString> = path.components().map(|part| part.as_os_str().to_owned()).collect();
+    let ancestors: Vec<Location> = path.ancestors().collect();
+    let renamed = [
+        path.renamed(Renaming::Extension("md")),
+        path.renamed(Renaming::AddedExtension("bak")),
+        path.renamed(Renaming::Suffix(".old")),
+    ];
+    Passed::all([
+        Passed::equal(&path.parent(), &Some(Location::from("/home/one"))),
+        Passed::equal(&Location::from("one.txt").parent(), &Some(Location::default())),
+        Passed::equal(&path.to_str(), &Some("/home/one/two.txt")),
+        Passed::equal(&path.to_string_lossy().into_owned(), &"/home/one/two.txt".to_owned()),
+        Passed::equal(&path.absolute(), &Some(&path)),
+        Passed::equal(&Location::from("one/two.txt").absolute(), &None),
+        Passed::equal(&Location::from("/home/./one/../one/two.txt").normalized(), &path),
+        Passed::equal(&parts.len(), &4),
+        Passed::equal(&parts.into_iter().collect::<Location>(), &path),
+        Passed::equal(
+            &ancestors,
+            &vec![path.clone(), Location::from("/home/one"), Location::from("/home"), Location::from("/")],
+        ),
+        Passed::equal(
+            &renamed,
+            &[
+                Location::from("/home/one/two.md"),
+                Location::from("/home/one/two.txt.bak"),
+                Location::from("/home/one/two.txt.old".to_owned()),
+            ],
+        ),
+    ])
+}
+
+#[test]
 fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let at = |name: &str| Location::from(scratch.path()).join(name);
@@ -258,7 +310,9 @@ struct Batches;
 impl Batches {
     fn on(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
         files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
-        assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
+        let deep = files.size(&root.join("deep.txt"))?;
+        assert_eq!((deep, *deep.inner()), (Size::new(5), 5));
+        assert_eq!(Size::from(&Bytes::from("123")), Size::new(3));
         Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
     }
 }

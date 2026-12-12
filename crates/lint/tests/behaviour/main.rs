@@ -85,6 +85,17 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
 }
 
 #[test]
+fn the_design_binary_refuses_a_root_it_cannot_list_and_names_it() -> Result<ExitCode, Failed> {
+    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+    let home = Spot(manifest.0.join("tests/.home"));
+    let arguments = [Text("lint".to_owned()), Text("Cargo.toml".to_owned())];
+    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
+    let told = String::from_utf8(ran.stderr)?;
+    let refused = "cannot read Cargo.toml: not a directory\n";
+    Passed::equal(&(ran.status.code(), told.get(..refused.len())), &(Some(1_i32), Some(refused)))
+}
+
+#[test]
 fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
     let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     let home = Spot(manifest.0.join("tests/.home"));

@@ -1,6 +1,5 @@
 use design_messages::{OwnerHistory, Said as History};
 use file_ports::Text;
-use invariants::Ignoring;
 use json_ports::{Fields, JsonFailure, Lenient, Raw};
 use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, State, Tape, Written};
 use transcript_ports::Body;
@@ -12,7 +11,6 @@ use super::bounds::Briefed;
 use super::reply::{Briefing, Reply, Telling, Told};
 use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Kept, Place};
 use crate::{HookEvent, Outcome};
@@ -134,7 +132,7 @@ impl<'brief> Rewriting<'brief> {
         planted: Result<Text, Refusal>,
     ) -> Looked<Rewriting<'brief>> {
         let rewriting = state.rewriting;
-        match (made, owners.ignoring(Ignored::Unanswered)) {
+        match (made, owners.into_iter().next()) {
             (Err(refused), _history) => Looked::Found(Ended(Err(Failure::Refused(refused)))),
             (Ok(_made), Some(history)) => {
                 let (scratch, file) = (rewriting.scratch.clone(), rewriting.file.clone());

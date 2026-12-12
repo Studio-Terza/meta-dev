@@ -1,0 +1,9 @@
+[workspace]
+
+[package]
+name = "store_queries"
+
+[lib]
+test = false
+doctest = false
+bench = false

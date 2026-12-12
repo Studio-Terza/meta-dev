@@ -1,10 +1,8 @@
 use std::sync::Arc;
 
 use file_ports::{Location, Naming};
-use invariants::Ignoring;
 
 use crate::gate::Gate;
-use crate::ignored::Ignored;
 use crate::model::Reach;
 use crate::workspace::{Built, Charter, CrateKind, Folder, Package};
 
@@ -48,10 +46,10 @@ impl Situated {
     const SOURCE: &'static str = "src";
 
     fn of(package: &Package, real: &Location, fallback: CrateKind) -> Situated {
-        let inside = real.strip_prefix(package.directory()).ignoring(Ignored::Outside).unwrap_or_else(|| real.clone());
+        let inside = real.inside(package.directory()).unwrap_or_else(|| real.clone());
         let parts: Vec<String> =
             inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
-        let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
+        let target = parts.first().and_then(|first| Folder::named(first));
         match (parts.first(), target) {
             (Some(source), _) if source == Situated::SOURCE => Situated { kind: CrateKind::Library },
             (_, Some(folder)) => Situated { kind: CrateKind::from(folder) },

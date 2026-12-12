@@ -1,0 +1,9 @@
+[workspace]
+
+[package]
+name = "budget_gated"
+
+[lib]
+test = false
+doctest = false
+bench = false

@@ -5740,7 +5740,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc"
+search = "4a263c787a33c0cdfa29e7d300c64732484dd621a8f059985b78ced51469c793"
 cases = 1
 injected = 2
 bearing = 2
@@ -5752,7 +5752,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc"
+search = "4a263c787a33c0cdfa29e7d300c64732484dd621a8f059985b78ced51469c793"
 cases = 31
 injected = 153
 bearing = 61
@@ -5790,5 +5790,42 @@ repository = "Studio-Terza/meta-dev"
   { All = ['Written', { Read = '' }] },
   { All = ['Written', 'Written'] },
   'Written',
+]
+
+[[story]]
+name = 'the merge gate refuses a merge whose cited spec file it cannot read or cannot read as the typed spec model, so no bar of that spec judges a head on a file the gate never read'
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1\n","files":[]}' },
+  { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
+  { All = ['Missing'] },
+]
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
+heard = [
+  { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' },
+  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
+  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
+  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1\n","files":[]}' },
+  { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
+  { All = [{ Read = 'about = "No project, so no spec."' }] },
 ]
 

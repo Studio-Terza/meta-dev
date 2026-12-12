@@ -11,7 +11,7 @@ use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Encoded, Given, Kept, Local, Place, Reason, Typed};
+use crate::cli::request::{Encoded, Given, Kept, Local, Place, Reason, Typed, Unread};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
 pub use boundary::{Checkout, Used};
@@ -28,7 +28,7 @@ struct Merging<'ground> {
 #[derive(Debug)]
 struct Merged {
     pull: PullNumber,
-    local: Local,
+    local: Result<Local, Failure>,
 }
 
 #[derive(Next, Debug)]
@@ -90,7 +90,11 @@ impl<'ground> Merging<'ground> {
         let Respelled(pulls) = respelled;
         let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
         let Some(Merged { pull, local }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
-        let located = Reconciling::located(ground, local, Persistence::File, Merges::Withheld, Released(pull));
+        let read = match local {
+            Ok(read) => read,
+            Err(failure) => return Started::Ended(Released(pull).told(Err(failure))),
+        };
+        let located = Reconciling::located(ground, read, Persistence::File, Merges::Withheld, Released(pull));
         Started::Reconciling(Boxed::new(located))
     }
 }
@@ -147,13 +151,21 @@ impl<'ground> Merging<'ground> {
     ) -> Ended<Result<Reply<'static>, Failure>> {
         let Rereading { ground, path, .. } = state;
         let reread = edited.unwrap_or_else(|| local.clone());
-        Ended(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
-            Some((typed, Err(read))) => {
-                let misread =
-                    Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Reason::of(&read) };
+        let shown = ground.rendered(&ground.resolved(&path));
+        let read = match Local::heard(local) {
+            Ok(configured) => ground.typed(&path, &configured).map(|typed| (typed, typed.reread(reread))),
+            Err(_unconfigured) => match ground.typed(&path, &Local::default()) {
+                Some(typed) => Some((typed, typed.reread(reread))),
+                None => Some((Typed::Local, Err(Unread::Unconfigured))),
+            },
+        };
+        Ended(Ok(match read {
+            Some((typed, Err(unread))) => {
+                let misread = Misread { path: shown, typed, read: Reason::of(&unread) };
                 Reply::Block { reason: Encoded::lines([&misread]) }
             }
-            Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
+            Some((_typed, Ok(_reread))) => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
+            None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
         }))
     }
 

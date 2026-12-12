@@ -1,2 +1,6 @@
 [workspace]
-members = ["alpha", "beta"]
+members = ["al*", "gam*"]
+exclude = ["gamma"]
+
+[workspace.dependencies]
+beta = { path = "beta" }

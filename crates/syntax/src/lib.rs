@@ -9,7 +9,6 @@ mod families;
 mod finding;
 mod gate;
 mod hooks;
-mod ignored;
 mod judged;
 mod lint;
 mod lints;

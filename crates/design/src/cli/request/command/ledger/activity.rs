@@ -6,12 +6,10 @@ use file_ports::Location;
 use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
-use invariants::Ignoring;
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, ToolName};
 
 use super::value::Worktrees;
-use crate::cli::request::ignored::Ignored;
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -400,7 +398,7 @@ impl Activity {
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
         let name = tool.name();
-        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
+        match Tool::from_str(name.inner()).into_iter().next() {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -412,7 +410,7 @@ impl Activity {
 
     fn served(name: &ToolName) -> Activity {
         let served = Served::read(name.inner());
-        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).ignoring(Ignored::Unclassed));
+        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).into_iter().next());
         match verb {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
@@ -422,10 +420,13 @@ impl Activity {
 
     pub fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
         let target = tool.target()?.read();
-        match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
+        match Tool::from_str(tool.name().inner()).into_iter().next()? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?.ended().clone();
+                let ended = match Plain::read(target, Reach::Compound) {
+                    Ok(read) => read.ended().clone(),
+                    Err(_unread) => Directory::Unknown,
+                };
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -451,7 +452,7 @@ impl Activity {
         let said =
             ran.spoken().first().map_or_else(|| ran.program().to_owned(), |verb| format!("{} {verb}", ran.program()));
         let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
-        match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
+        match Program::from_str(ran.program()).into_iter().next() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
             Some(Program::Neutral) => None,
@@ -482,7 +483,7 @@ impl Activity {
 
     fn spoken<Verb: FromStr>(ran: &Ran) -> Option<Verb> {
         let spoken = ran.spoken();
-        let both = Verb::from_str(&spoken.join(" ")).ignoring(Ignored::Unclassed);
-        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Ignored::Unclassed)))
+        let both = Verb::from_str(&spoken.join(" ")).into_iter().next();
+        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).into_iter().next()))
     }
 }
