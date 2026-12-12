@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use file_ports::{Kind, Location, Text};
-use gh_ports::{Landing, Listed, Open as OpenPull, PullNumber, Workflow};
+use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
@@ -275,7 +275,8 @@ impl Queue {
 
     #[must_use]
     pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
-        let settled: Vec<&Listed> = landed.iter().filter_map(|listed| listed.landed(Landing::Settled)).collect();
+        let settled: Vec<&Listed> =
+            landed.iter().filter(|listed| listed.made(|_number, state, _branch| state != PullState::Open)).collect();
         let citing: Vec<Citation> = settled
             .iter()
             .flat_map(|listed| {
@@ -326,7 +327,7 @@ impl Queue {
 
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
         let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
-        let merged = landed.iter().filter_map(|listed| listed.landed(Landing::Merged));
+        let merged = landed.iter().filter(|listed| listed.made(|_number, state, _branch| state == PullState::Merged));
         let last = merged.max_by_key(|listed| listed.made(|number, _state, _branch| number)).and_then(|listed| {
             Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
         });
@@ -346,7 +347,10 @@ impl Queue {
 
     pub fn listed(&self, landed: &[Listed], named: &impl Named) -> Vec<Open> {
         let titled = |pull: &PullNumber| {
-            landed.iter().find_map(|listed| listed.is(*pull)).map(|listed| Line::new(listed.title().to_owned()))
+            landed
+                .iter()
+                .find(|listed| listed.made(|number, _state, _branch| number == *pull))
+                .map(|listed| Line::new(listed.title().to_owned()))
         };
         let pulled = |escalated: &Escalated| match &escalated.at {
             Some(Target::Pull(pull)) => titled(pull),
@@ -538,7 +542,8 @@ impl From<&Uninstalled> for PullNumber {
 
 impl Detail {
     fn delivered(listed: &Listed, deliveries: &[Delivery]) -> Vec<Detail> {
-        let first = listed.landed(Landing::Merged).and_then(Listed::summary);
+        let merged = listed.made(|_number, state, _branch| state == PullState::Merged);
+        let first = merged.then(|| listed.summary()).flatten();
         let line = first.as_deref().and_then(SpecLine::read);
         let kept = |cited: &&Cited<'_>| cited.delivered(deliveries).is_some();
         line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(|cited| cited.made()).collect())

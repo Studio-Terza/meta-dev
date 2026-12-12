@@ -42,12 +42,6 @@ pub enum Mergeability {
     Unknown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Landing {
-    Merged,
-    Settled,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum PullState {
@@ -68,7 +62,7 @@ pub struct Listed {
     title: String,
     #[serde(rename = "headRefName")]
     branch: HeadName,
-    body: String,
+    body: PullBody,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -91,7 +85,7 @@ pub struct Open {
     branch: Branch,
     mergeable: Mergeability,
     #[serde(default)]
-    body: String,
+    body: PullBody,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -159,7 +153,7 @@ pub struct Described {
     body: PullBody,
 }
 
-#[derive(Newtype, Display, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Newtype, Display, Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct PullBody(String);
 
@@ -173,6 +167,11 @@ impl PullBody {
     #[must_use]
     pub fn generated(spec: &impl fmt::Display) -> PullBody {
         PullBody(format!("{spec}\n\n{}", PullBody::GENERATED))
+    }
+
+    #[must_use]
+    pub fn summary(&self) -> Option<String> {
+        Lines::from(self.0.as_str()).into_iter().next()
     }
 }
 
@@ -301,11 +300,6 @@ impl Viewed {
     }
 
     #[must_use]
-    pub fn summary(&self) -> Option<String> {
-        Lines::from(self.body.0.as_str()).into_iter().next()
-    }
-
-    #[must_use]
     pub fn net(&self, under: impl Fn(&str) -> bool) -> i64 {
         let changed = self.files.iter().filter(|file| under(&file.path));
         changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
@@ -331,26 +325,13 @@ impl Listed {
     }
 
     #[must_use]
-    pub fn landed(&self, landing: Landing) -> Option<&Listed> {
-        match landing {
-            Landing::Merged => Some(self).filter(|listed| listed.state == PullState::Merged),
-            Landing::Settled => Some(self).filter(|listed| listed.state != PullState::Open),
-        }
-    }
-
-    #[must_use]
-    pub fn is(&self, pull: PullNumber) -> Option<&Listed> {
-        Some(self).filter(|listed| listed.number == pull)
-    }
-
-    #[must_use]
     pub fn title(&self) -> &str {
         &self.title
     }
 
     #[must_use]
     pub fn summary(&self) -> Option<String> {
-        Lines::from(self.body.as_str()).into_iter().next()
+        self.body.summary()
     }
 }
 
@@ -361,7 +342,7 @@ impl Open {
 
     #[must_use]
     pub fn summary(&self) -> Option<String> {
-        Lines::from(self.body.as_str()).into_iter().next()
+        self.body.summary()
     }
 }
 
