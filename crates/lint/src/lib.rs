@@ -47,33 +47,33 @@ impl Lint {
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if first == Lint::LINT => Some(Lint::from_args(rest)),
+            [first, rest @ ..] if first.as_os_str() == Lint::LINT => Some(Lint::from_args(rest)),
             [..] => None,
         }
     }
 
     #[must_use]
     pub fn from_args(given: &[Argument]) -> Lint {
-        let flag = |argument: &Argument| match argument.text() {
+        let flag = |argument: &Argument| match argument.as_os_str().to_str() {
             Some(Lint::TIMINGS) => Some(Shown::Timings),
             Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
             Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
             Some(Lint::FAMILIES) => Some(Shown::Families),
             Some(_) | None => None,
         };
-        let scored = |argument: &Argument| match argument.text() {
+        let scored = |argument: &Argument| match argument.as_os_str().to_str() {
             Some(Lint::PIPELINES_TUNE) => Some(Half::Tune),
             Some(Lint::PIPELINES_TEST) => Some(Half::Test),
             Some(_) | None => None,
         };
-        let recorded = |argument: &Argument| (argument.text() == Some(Lint::RECORD)).then_some(Recording::Recorded);
+        let recorded = |argument: &Argument| (argument.as_os_str() == Lint::RECORD).then_some(Recording::Recorded);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
         let scoring = given.iter().find_map(scored);
         let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
         let named: Vec<Root> = given
             .iter()
             .filter(|argument| flag(argument).is_none() && recorded(argument).is_none() && scored(argument).is_none())
-            .map(|argument| Root::new(argument.path()))
+            .map(|argument| Root::new(Location::new(argument.as_os_str())))
             .collect();
         let roots = match named.first() {
             Some(_) => named,

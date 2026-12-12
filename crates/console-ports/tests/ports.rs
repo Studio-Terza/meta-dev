@@ -2,12 +2,12 @@ use std::ffi::{OsStr, OsString};
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Complaint, Environment, Inherited, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Complaint, Environment, Heard, Process, Shown, Variable, Variables};
 use port_core::{Calls, Run};
 
 #[test]
 fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
-    let expected = Inherited.arguments();
+    let expected: Vec<Argument> = std::env::args_os().skip(1).map(Argument::new).collect();
     let code = Process::tell(|arguments| Answer::new(ExitCode::from(u8::from(arguments != expected))));
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(Process::tell(|_| Answer::new(ExitCode::FAILURE)), ExitCode::FAILURE);
@@ -43,4 +43,12 @@ fn fake_variables_answer_from_their_pairs() {
     assert_eq!(variables.variable(OsStr::new("CI")), Some(OsString::from("true")));
     assert_eq!(variables.variable(OsStr::new("HOME")), None);
     assert_eq!(variables.variables().variable(OsStr::new("CI")), Some(OsString::from("true")));
+}
+
+#[test]
+fn fake_variables_hear_the_input_they_are_given_and_nothing_otherwise() {
+    let quiet: Variables = Vec::<Variable>::new().into_iter().collect();
+    let heard = quiet.clone().hearing(Heard::new(String::from("a line in")));
+    assert_eq!(heard.input().map_err(|failure| failure.kind()), Ok(Heard::new(String::from("a line in"))));
+    assert_eq!(quiet.input().map_err(|failure| failure.kind()), Ok(Heard::new(String::new())));
 }
