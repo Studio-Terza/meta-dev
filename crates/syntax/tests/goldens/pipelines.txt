@@ -57,6 +57,7 @@ alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
+beta/src/bin/tool/main.rs:4: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:4: primitive leaf in field; wrap it in a newtype
 beta/src/lib.rs:6: primitive leaf in field; wrap it in a newtype
 beta/src/lib.rs:12: primitive leaf in type-argument; wrap it in a newtype
@@ -73,6 +74,10 @@ beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/tools/named.rs:4: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
+beta/src/bin/tool/main.rs:5: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+beta/src/bin/tool/main.rs:6: loop; drive an iterator with combinators, const fns excepted
+beta/src/bin/tool/main.rs:7: compound assignment to a local; build the value in one expression or give its type an updater method
+beta/src/bin/tool/main.rs:8: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 beta/tools/named.rs:5: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 beta/tools/named.rs:6: loop; drive an iterator with combinators, const fns excepted
 beta/tools/named.rs:7: compound assignment to a local; build the value in one expression or give its type an updater method
@@ -95,3 +100,5 @@ alpha/src/lib.rs:195: Loader is exported but no other crate names it; export it 
 alpha/src/lib.rs:197: Lines is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:199: Words is exported but no other crate names it; export it when a user appears
 beta/src/lib.rs:6: Total is exported but no other crate names it; export it when a user appears
+every lib and bin target opts out of test, doctest and bench:
+beta/Cargo.toml:1: src/bin/tool/main.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false

@@ -144,6 +144,22 @@ fn every_store_query_a_statement_names_is_read_from_the_tree() -> Result<ExitCod
 }
 
 #[test]
+fn a_timed_run_writes_what_each_stage_of_its_reading_spent() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::tree();
+    let holding = Holding::from(fixtures.files().clone());
+    let here = [Location::from(HERE)];
+    let judged = Judged::read(&holding, &Location::from(FIXTURES).join(QUERIES), &here, Shown::Timings);
+    let mut out = Vec::new();
+    let verdict = judged.written(Shown::Timings, &mut out, &mut Vec::new())?;
+    let told = String::from_utf8(out)?;
+    Passed::all([
+        Passed::equal(&told.matches("\"stage\":\"run\"").count(), &1),
+        Passed::equal(&told.contains("\"said\":\"parse each file once\""), &true),
+        Passed::equal(&verdict, &Verdict::Violations),
+    ])
+}
+
+#[test]
 fn a_verdict_is_the_exit_code_a_run_ends_in() -> Result<ExitCode, Failed> {
     let coded = |verdict: Verdict| format!("{:?}", ExitCode::from(verdict));
     Passed::all([
