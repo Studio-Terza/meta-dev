@@ -10,7 +10,6 @@ use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
-use invariants::Ignoring;
 use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{
     Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
@@ -22,13 +21,12 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
-use super::super::harness::{Halt, Harness, Output, Stopped, Task, Tasks, Watch};
+use super::super::harness::{Halt, Harness, Listing, Output, Stopped, Task, Tasks, Watch};
 use super::super::ingest::{Ingest, Tally};
 use super::answers::{Answers, Moment};
 use super::reply::{Hook, Reply};
 use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
@@ -115,6 +113,49 @@ struct Stop<'ground> {
     watch: Watch,
     fresh: Vec<Body>,
     lines: Vec<Shown>,
+    unlooked: Vec<Unlooked>,
+}
+
+#[derive(serde::Serialize, Ours, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Unlooked {
+    #[strum(serialize = "The stop hook could not read the last message of this session, so nothing here is paired \
+                         with what the owner answered.")]
+    Said,
+    #[strum(serialize = "The stop hook could not read the owner's messages, so no earlier ruling of theirs is \
+                         searched for this stop.")]
+    Owners,
+    #[strum(serialize = "The stop hook could not read the reports of overran agents, so an agent already reported \
+                         may be reported again.")]
+    Overruns,
+    #[strum(serialize = "The stop hook could not read the output of a running agent, so whether it has stalled is \
+                         unknown.")]
+    Tasks,
+    #[strum(serialize = "The stop hook could not list the open pull requests, so no queue item is closed by a merge \
+                         here.")]
+    Pulls,
+    #[strum(serialize = "The stop hook could not read a spec file the queue cites, so its details are shown with no \
+                         heading and the scheduler names no next detail.")]
+    Specs,
+    #[strum(serialize = "The stop hook could not write the drained queue back, so the queue is left as it was and \
+                         the next stop drains it again.")]
+    Queue,
+    #[strum(serialize = "The stop hook could not record this stop, so recall measures nothing for it.")]
+    Record,
+    #[strum(serialize = "The stop hook could not render a queue item as JSON, so the listing above leaves it out.")]
+    Unencoded,
+}
+
+#[derive(Debug)]
+struct Queueing {
+    shown: Shown,
+    unencoded: Option<Unlooked>,
+}
+
+impl Unlooked {
+    fn shown(self) -> Shown {
+        Shown::said(<&'static str>::from(self))
+    }
 }
 
 #[derive(Edge, Debug)]
@@ -248,6 +289,7 @@ struct Reading<'ground> {
     ground: &'ground Ground,
     harness: Given,
     queued: Option<Place>,
+    local: Result<Local, Failure>,
 }
 
 #[derive(State, Debug)]
@@ -439,10 +481,14 @@ impl Clearing {
 impl<'ground> Identified<'ground> {
     fn locating(state: Locating<'ground>, read: Result<Text, Refusal>) -> Reading<'ground> {
         let Locating { ground, harness, .. } = state;
-        let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
+        let local = Local::heard(read);
+        let queued = match &local {
+            Ok(configured) => configured.queue.as_ref().map(|file| ground.resolved(file)),
+            Err(_unconfigured) => None,
+        };
         let (lock, queue) =
             (queued.as_ref().map(|file| Lock(file.file())), queued.as_ref().map(|file| Read(file.file())));
-        Reading { lock, queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
+        Reading { lock, queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued, local }
     }
 
     fn reading(
@@ -451,7 +497,7 @@ impl<'ground> Identified<'ground> {
         unread: Option<Result<Text, Refusal>>,
         read: Result<Text, Refusal>,
     ) -> Saved {
-        let Reading { ground, harness, queued, .. } = state;
+        let Reading { ground, harness, queued, local, .. } = state;
         let file = ground.kept(Kept::Settings);
         let opened = queued.zip(locked.zip(unread)).map(|(place, (lock, queue))| Locked::held(place, lock, queue));
         let (held, before) =
@@ -463,6 +509,7 @@ impl<'ground> Identified<'ground> {
         };
         let workspace = ground.workspace().inner().clone();
         let rendered = before.and_then(|queue| {
+            let _read: Local = local?;
             let fields = configured?;
             let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
             let path = ground.searched().ok_or(Failure::Pathless)?;
@@ -487,7 +534,10 @@ impl<'ground> Identified<'ground> {
         Identifying { ground, .. }: Identifying<'ground>,
         answered: Result<Uid, Unanswered<Unidentified>>,
     ) -> Identified<'ground> {
-        let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
+        let user = match answered {
+            Ok(named) => Ok(named),
+            Err(_unidentified) => Err(Failure::Unidentified),
+        };
         let harness = user
             .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         match harness {
@@ -574,13 +624,27 @@ impl<'ground> Measuring<'ground> {
     ) -> Gathered<'ground> {
         match finished.map_err(Failure::Refused) {
             Ok(ended) => {
-                let local = Local::heard(configured);
-                let outputs = stopping.session.as_ref().map(|_session| Harness::outputs(listed));
-                let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
-                let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
+                let local = match Local::heard(configured) {
+                    Ok(local) => local,
+                    Err(failure) => return Gathered::Ended(Ended(Err(failure))),
+                };
+                let read = stopping.session.as_ref().map(|_session| Harness::outputs(listed));
+                let unlisted =
+                    read.as_ref().filter(|outputs| outputs.listing == Listing::Partial).map(|_partial| Unlooked::Tasks);
+                let outputs = read.map(|outputs| outputs.listed);
+                let (last, unsaid) = match stored {
+                    Some(Ok(body)) => (body, None),
+                    Some(Err(_unread)) => (None, Some(Unlooked::Said)),
+                    None => (None, None),
+                };
+                let (owners, unheard) = match history {
+                    Ok(said) => (said, None),
+                    Err(_unread) => (Vec::new(), Some(Unlooked::Owners)),
+                };
                 let said = stopping.said.clone().or(last);
                 let watch = stopping.watch(&local);
-                let stop = Stop { ground, local, owners, said, watch, fresh: Vec::new(), lines: Vec::new() };
+                let unlooked = unsaid.into_iter().chain(unheard).chain(unlisted).collect();
+                let stop = Stop { ground, local, owners, said, watch, fresh: Vec::new(), lines: Vec::new(), unlooked };
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
                     overruns: Fetch(Overruns),
@@ -603,11 +667,15 @@ impl<'ground> Measuring<'ground> {
         planted: Result<Text, Refusal>,
     ) -> Looked<Measuring<'ground>> {
         let Tailing { outputs, stopped, stop, .. } = state;
-        let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
+        let (reported, unreported) = match overran {
+            Ok(bodies) => (bodies, None),
+            Err(_unread) => (Vec::new(), Some(Unlooked::Overruns)),
+        };
+        let untailed = tails.iter().any(Result::is_err).then_some(Unlooked::Tasks);
         let tasks = outputs.map(|listed| {
-            let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
-                let Tailed { bytes, aged } = tail.ignoring(Ignored::Untasked)?;
-                Task::new(output, &bytes, aged)
+            let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| match tail {
+                Ok(Tailed { bytes, aged }) => Task::new(output, &bytes, aged),
+                Err(_untailed) => None,
             });
             read.collect::<Tasks>().unstopped(&stopped)
         });
@@ -620,7 +688,8 @@ impl<'ground> Measuring<'ground> {
         let history = stop.owners.clone();
         let (scratch, file) = (stop.ground.kept(Kept::Agents), stop.ground.kept(Kept::Tree));
         let said = stop.said.clone();
-        let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
+        let unlooked = stop.unlooked.iter().copied().chain(unreported).chain(untailed).collect();
+        let measuring = Measuring { stop: Stop { fresh, unlooked, ..stop }, halt };
         match (made, said) {
             (Err(refused), _said) => Looked::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
             (Ok(_made), Some(last)) => {
@@ -638,10 +707,10 @@ impl<'ground> Measuring<'ground> {
     }
 
     fn measured(self, answers: Answers) -> Measured<'ground> {
-        let Measuring { stop: Stop { ground, local, owners, said, watch, fresh, .. }, halt } = self;
+        let Measuring { stop: Stop { ground, local, owners, said, watch, fresh, unlooked, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
         let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
-        let stop = Stop { ground, local, owners, said, watch, fresh, lines };
+        let stop = Stop { ground, local, owners, said, watch, fresh, lines, unlooked };
         match queued {
             Some(file) => Measured::Locking(Locking { lock: Lock(file.file()), read: Read(file.file()), stop, file }),
             None => Measured::Rewriting(stop.finished(None, Emitted::default())),
@@ -687,35 +756,59 @@ impl<'ground> Stop<'ground> {
 
     fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {
         let commits = vec![Commit::of(Overran::from(self.fresh))];
-        emitted.committed(commits).applied(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
+        let told = self.unlooked.iter().copied().map(Unlooked::shown);
+        let lines = self.lines.into_iter().chain(shown).chain(told).collect();
+        emitted.committed(commits).applied(Finishing { lines })
     }
 }
 
 impl<'ground> Measuring<'ground> {
     fn draining(state: Draining<'ground>, listed: Result<Vec<Listed>, Unanswered<JsonFailure>>) -> Settling<'ground> {
         let Draining { stop, held, queue, .. } = state;
-        stop.settling(held, queue, listed.ignoring(Ignored::Undrained).unwrap_or_default())
+        let (landed, undrained) = match listed {
+            Ok(pulls) => (pulls, None),
+            Err(_unread) => (Vec::new(), Some(Unlooked::Pulls)),
+        };
+        let unlooked = stop.unlooked.iter().copied().chain(undrained).collect();
+        Stop { unlooked, ..stop }.settling(held, queue, landed)
     }
 
     fn settling(state: Settling<'ground>, kinds: Vec<Kind>, specs: Vec<Result<Text, Refusal>>) -> Rewriting<Finishing> {
         let Settling { stop, held, queue, landed, .. } = state;
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
         let drained = queue.clone().drained(&landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
-        let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
-        let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
-        let naming = Naming { specs: typed.collect(), owners: &stop.owners };
+        let typed: Vec<Option<Spec>> = specs
+            .into_iter()
+            .map(|text| match text {
+                Ok(read) => Toml::read::<Spec>(read.read()).into_iter().next(),
+                Err(_unread) => None,
+            })
+            .collect();
+        let untitled = typed.iter().any(Option::is_none).then_some(Unlooked::Specs);
+        let naming = Naming { specs: typed.into_iter().flatten().collect(), owners: &stop.owners };
         let next = drained.next(&naming.specs, &landed);
-        let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
-        stop.finished(shown, held.rewritten(&queue, &drained))
+        let listed = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
+        let unencoded = listed.as_ref().and_then(|listing| listing.unencoded);
+        let shown = listed.map(|listing| listing.shown);
+        let unlooked = stop.unlooked.iter().copied().chain(untitled).chain(unencoded).collect();
+        Stop { unlooked, ..stop }.finished(shown, held.rewritten(&queue, &drained))
     }
 }
 
 impl Finishing {
     fn finished(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
         let Applied { queued, stored } = applied;
-        let _rewritten = queued.ignoring(Ignored::Unrewritten);
-        let _stored = stored.ignoring(Ignored::Unanswered);
-        Ended(Ok(Stopping::decided(&self.lines)))
+        let unwritten = match queued {
+            Ok(()) => None,
+            Err(_unwritten) => Some(Unlooked::Queue),
+        };
+        let unrecorded = match stored {
+            Ok(()) => None,
+            Err(_unrecorded) => Some(Unlooked::Record),
+        };
+        let told = unwritten.into_iter().chain(unrecorded).map(Unlooked::shown);
+        let lines: Vec<Shown> = self.lines.into_iter().chain(told).collect();
+        Ended(Ok(Stopping::decided(&lines)))
     }
 }
 
@@ -738,14 +831,20 @@ impl Named for Naming<'_> {
 impl Queued<'_> {
     const HEADER: &'static str = "Open items in the queue, then the scheduler's next detail, as JSON lines:";
 
-    fn shown(&self) -> Shown {
+    fn shown(&self) -> Queueing {
         let open = self.queue.listed(self.landed, self.naming);
-        let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
+        let items = open.iter().map(|item| Json::Compact.written(item));
         let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
-        let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
+        let written: Vec<Result<String, JsonFailure>> =
+            items.chain(scheduled.map(|next| Json::Compact.written(&next))).collect();
+        let unencoded = written.iter().any(Result::is_err).then_some(Unlooked::Unencoded);
+        let encoded = written.iter().filter_map(|line| match line {
+            Ok(json) => Some(format!("{json}\n")),
+            Err(_unencoded) => None,
+        });
         let headed = iter::once(format!("{}\n", Queued::HEADER));
-        let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
-        Shown::said(lines.collect::<Vec<String>>().concat())
+        let lines = headed.chain(encoded);
+        Queueing { shown: Shown::said(lines.collect::<Vec<String>>().concat()), unencoded }
     }
 }
 

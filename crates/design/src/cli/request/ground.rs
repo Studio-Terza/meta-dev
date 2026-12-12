@@ -6,13 +6,11 @@ use design_ports::Agent;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
-use invariants::Ignoring;
 use newtype::Wrapping;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{AgentId, ProjectSlug, SessionId};
 
-use super::ignored::Ignored;
 use super::local::Local;
 use super::place::{Given, Place};
 use super::typed::Typed;
@@ -208,12 +206,15 @@ impl Ground {
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
         let written = self.expanded(merged.pull.as_ref()?)?;
-        written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        match written.inner().to_str()?.parse::<NonZeroU32>() {
+            Ok(number) => Some(PullNumber::new(number)),
+            Err(_unnumbered) => None,
+        }
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {
         let written = self.expanded(merged.repository.as_ref()?)?;
-        written.inner().to_str()?.parse::<Repository>().ignoring(Ignored::Unowned)
+        written.inner().to_str()?.parse::<Repository>().into_iter().next()
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {

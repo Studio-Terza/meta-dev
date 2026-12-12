@@ -4,11 +4,9 @@ use gh_ports::{CommitSha, PullNumber};
 use git_ports::Branch;
 use grammar::git::Worktree;
 use grammar::shell::{Plain, Reach};
-use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 
 use super::super::super::Ground;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
 use newtype::Wrapping;
 
@@ -81,7 +79,7 @@ impl Input {
     }
 
     fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
+        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).into_iter().next()
     }
 }
 
@@ -95,7 +93,7 @@ impl Checkout {
     pub fn new(listed: &Worktree<'_>, ground: &Ground) -> Checkout {
         Checkout {
             path: ground.resolved(&Given::new(Location::from(listed.path()))),
-            head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
+            head: listed.head().and_then(|head| head.parse().into_iter().next()),
             branch: listed.branch().map(Branch::from),
         }
     }

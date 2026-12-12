@@ -7,7 +7,6 @@ use dispatch_ports::{Pid, Ran, Started, Unanswered};
 use file_ports::{Location, Size, Stamp};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
-use invariants::Ignoring;
 use machine::{Boxed, Driven, Edge, List, Next, Refusal, Tail, Tailed};
 use newtype::Wrapping;
 use reconcile::{Attempt, Decision, Observed, Restart, Session, Working};
@@ -15,7 +14,6 @@ use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
 use super::super::harness::{Halt, Harness, Output, Task, Tasks};
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{BranchName, Detail, Encoded, Given, Line, Place, Sha};
 
 #[derive(Debug)]
@@ -151,7 +149,7 @@ impl State {
     }
 
     fn surveyed(self, changed: Vec<Result<Changes, Unanswered<Infallible>>>) -> State {
-        let read = changed.into_iter().map(|answer| answer.ignoring(Ignored::Untended));
+        let read = changed.into_iter().map(|answer| answer.into_iter().next());
         let checkouts = self.checkouts.into_iter().zip(read);
         let lines = |seen: Changes| seen.lines().iter().cloned().map(Line::new).collect();
         let held = checkouts.map(|(held, changes)| Held { changes: changes.map(lines), ..held });
@@ -176,8 +174,8 @@ impl Work {
     }
 
     pub fn seen(matched: Vec<Option<Ran>>, tailed: Vec<Result<Tailed, Refusal>>) -> Option<Session> {
-        let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).ignoring(Ignored::Untended))?;
-        let transcript = tailed.into_iter().next()?.ignoring(Ignored::Untended)?;
+        let running = matched.into_iter().next().and_then(|ran| Running::seen(ran).into_iter().next())?;
+        let transcript = tailed.into_iter().next()?.into_iter().next()?;
         let quiet = transcript.aged.since(Stamp::Touched);
         Some(Session { running: running.pids().to_vec(), quiet, working: Working::Idle })
     }
@@ -187,9 +185,9 @@ impl Work {
         outputs: Vec<Output>,
         tailed: Vec<Result<Tailed, Refusal>>,
     ) -> Option<Session> {
-        let read = outputs.into_iter().zip(tailed).filter_map(|(output, tail)| {
-            let Tailed { bytes, aged } = tail.ignoring(Ignored::Untended)?;
-            Task::new(output, &bytes, aged)
+        let read = outputs.into_iter().zip(tailed).filter_map(|(output, tail)| match tail {
+            Ok(Tailed { bytes, aged }) => Task::new(output, &bytes, aged),
+            Err(_untailed) => None,
         });
         let working = match Halt::from(&read.collect::<Tasks>()) {
             Halt::Live => Working::Live,

@@ -3,16 +3,26 @@ mod boundary;
 use std::ffi::OsStr;
 
 use file_ports::{Naming, Renaming};
-use invariants::Ignoring;
 use machine::{File, List, Refusal};
 use newtype::Wrapping;
 
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place};
 pub use boundary::{Halt, Output, Stopped, Task, Tasks, Watch};
 
 #[derive(Debug)]
 pub struct Harness;
+
+#[derive(Debug)]
+pub struct Outputs {
+    pub listed: Vec<Output>,
+    pub listing: Listing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listing {
+    Whole,
+    Partial,
+}
 
 impl Harness {
     const TASKS: &'static str = "tasks";
@@ -30,8 +40,11 @@ impl Harness {
         tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()
     }
 
-    pub fn outputs(listed: Vec<Result<Vec<File>, Refusal>>) -> Vec<Output> {
-        let files = listed.into_iter().flat_map(|folder| folder.ignoring(Ignored::Untasked).unwrap_or_default());
-        files.filter_map(|file| Output::listed(&Place::new(file.inner().clone()))).collect()
+    pub fn outputs(listed: Vec<Result<Vec<File>, Refusal>>) -> Outputs {
+        let unlisted = listed.iter().any(|folder| matches!(folder, Err(refused) if *refused != Refusal::Missing));
+        let files = listed.into_iter().flatten().flatten();
+        let outputs = files.filter_map(|file| Output::listed(&Place::new(file.inner().clone()))).collect();
+        let listing = if unlisted { Listing::Partial } else { Listing::Whole };
+        Outputs { listed: outputs, listing }
     }
 }

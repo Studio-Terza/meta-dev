@@ -26,13 +26,11 @@ use design_messages::Day;
 use hook::Hooked;
 pub use ingest::Ingest;
 use ingest::Told;
-use invariants::Ignoring;
 use ledger::Spending;
 use memory::Remember;
 use planting::{Plant, Rooting};
 use recall::Recall;
 
-use super::ignored::Ignored;
 use reconciling::Reconciling;
 use wait::Waiting;
 
@@ -93,8 +91,11 @@ impl Command {
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
             ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
-                let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
-                dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
+                match day.text().map(|text| Day::try_new(text.to_owned())) {
+                    Some(Ok(read)) => Ok(Command::Ledger(Some(read))),
+                    Some(Err(_undated)) => Err(Failure::Usage),
+                    None => Err(Failure::Usage),
+                }
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),

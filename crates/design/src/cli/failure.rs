@@ -6,7 +6,11 @@ use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
-use super::count::{Axis, Count, Permille, Sought};
+use design_messages::PullId;
+use file_ports::Location;
+use newtype::Wrapping;
+
+use super::count::{Axis, Count, Counting, Permille, Sought};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -82,4 +86,24 @@ pub enum Failure {
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]
     Unread(Count),
+    #[error(
+        "the spec file {spec} cannot be read as the typed spec model, so the ledger reports no totals for the \
+         details it holds",
+        spec = spec.display()
+    )]
+    Unbarred { spec: Location },
+    #[error(
+        "the store cites a detail of pull request {pull} that does not read as a project and a number, so the \
+         ledger reports no totals",
+        pull = pull.inner()
+    )]
+    Uncited { pull: PullId },
+    #[error("a count of {what} is past what this machine holds, so the ledger reports no totals")]
+    Unsized { what: Counting },
+    #[error("the workspace local.toml does not read as its typed TOML, so this step names nothing: {0}")]
+    Unconfigured(#[source] TomlFailure),
+    #[error("the workspace local.toml cannot be read, so this step names nothing: {0}")]
+    Unlocated(#[source] Refusal),
+    #[error("this hook's record cannot be written, so nothing reads what it did: {0}")]
+    Unremembered(#[source] Refusal),
 }

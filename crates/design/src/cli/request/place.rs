@@ -1,10 +1,7 @@
 use std::fmt;
 
 use file_ports::{Location, Naming, Renaming};
-use invariants::Ignoring;
 use newtype::{Deserialize, Newtype, Serialize};
-
-use super::ignored::Ignored;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place(Location);
@@ -25,7 +22,7 @@ impl Place {
 
     #[must_use]
     pub fn rendered(&self, home: &Place) -> Given {
-        Given(self.0.strip_prefix(&home.0).ignoring(Ignored::Outside).unwrap_or_else(|| self.0.clone()))
+        Given(self.0.inside(&home.0).unwrap_or_else(|| self.0.clone()))
     }
 
     #[must_use]

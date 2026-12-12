@@ -266,6 +266,7 @@ dependencies = [
  "timer-ports",
  "toml-ports",
  "transcript-ports",
+ "variant-ports",
 ]
 
 [[package]]
@@ -1426,6 +1427,7 @@ checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 name = "variant-ports"
 version = "0.1.0"
 dependencies = [
+ "invariants",
  "strum",
 ]
 

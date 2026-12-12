@@ -4,13 +4,11 @@ use file_ports::Text;
 use grammar::Grammar;
 use grammar::bound::{Bound, Envelope};
 use grammar::lines::Lines;
-use invariants::Ignoring;
 use json_ports::{Json, Lenient};
 use pipeline::{Stepping, Walk};
 use transcript_ports::{SessionId, Uuid};
 
 use super::super::Ground;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Line, Place};
 use json_ports::Switch;
 use newtype::Wrapping;
@@ -69,7 +67,7 @@ impl Bounds {
     pub fn briefed(text: &Text, ground: &Ground, session: &SessionId) -> Option<Bounds> {
         let records: Vec<String> = Lines::from(text.read()).into_iter().collect();
         let briefed = records.iter().rev().find_map(|line| {
-            let record: Record = Json::read(line).ignoring(Ignored::Unbriefed)?;
+            let record: Record = Json::read(line).into_iter().next()?;
             record.briefed()
         })?;
         let worktree = briefed.worktree?;

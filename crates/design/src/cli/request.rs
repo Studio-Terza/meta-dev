@@ -2,7 +2,6 @@ mod bars;
 mod cited;
 mod command;
 mod ground;
-pub(crate) mod ignored;
 mod local;
 mod persistence;
 mod place;
@@ -15,7 +14,7 @@ use console_ports::{Argument, Variables};
 use timer_ports::Wall;
 
 use super::failure::Failure;
-pub(crate) use bars::{Barred, Judgment, Misses};
+pub(crate) use bars::{Barred, Judgment, Misses, Unbarred};
 use command::Command;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
@@ -25,7 +24,7 @@ pub(crate) use queue::{
     UnreadStep,
 };
 pub(crate) use spec::{Missed, Spec};
-pub use typed::Typed;
+pub use typed::{Typed, Unread};
 pub use words::{Encoded, Job, Line, Reason, Sha, ShellLine};
 
 #[derive(Debug)]

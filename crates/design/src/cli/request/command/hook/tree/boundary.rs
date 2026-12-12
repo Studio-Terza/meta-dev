@@ -15,9 +15,7 @@ use pipeline::{Measure, Stepping, Walk};
 
 use super::super::answers::{Heading, Moment, Replied, Shelf, Unread};
 use crate::cli::Count;
-use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
-use invariants::Ignoring;
+use crate::cli::request::{Encoded, Place};
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
@@ -162,9 +160,9 @@ enum Task {
 
 impl Task {
     fn said(self, listed: &impl Encode) -> Shown {
-        let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
+        let json = Encoded::lines([listed]);
         let asked: &'static str = self.into();
-        Shown::said(format!("{asked}\n\n{json}"))
+        Shown::said(format!("{asked}\n\n{}", json.read()))
     }
 }
 
@@ -209,8 +207,11 @@ impl Tree {
     }
 
     pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
-        let text = planted.ignoring(Ignored::Unplanted)?;
-        Json::read::<Tree>(text.read()).ignoring(Ignored::Unplanted)
+        match planted.map(|text| Json::read::<Tree>(text.read())) {
+            Ok(Ok(tree)) => Some(tree),
+            Ok(Err(_unplanted)) => None,
+            Err(_unread) => None,
+        }
     }
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
@@ -339,7 +340,7 @@ impl Planted {
     }
 
     pub fn grown(&self, heard: &Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Option<Tree> {
-        heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| self.tree.clone().grown(reply, messages))
+        heard.as_ref().into_iter().next().and_then(|reply| self.tree.clone().grown(reply, messages))
     }
 
     #[must_use]

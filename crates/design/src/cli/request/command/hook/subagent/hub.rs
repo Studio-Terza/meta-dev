@@ -8,7 +8,6 @@ use gh_ports::{
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::MissedMutant;
-use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Edge, Next, Read, Refusal, State};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
@@ -22,7 +21,6 @@ use super::boundary::{At, Branched, FailedJob, Pushed};
 use super::desk::{Desk, Finished, Sent, Then, Unsettled};
 use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{
     Cause as Escalation, Detail, Encoded, Job, Kept, Line, Origin, Queue, Sha, Target, UnreadStep,
@@ -115,10 +113,13 @@ impl<'ground> Awaiting<'ground> {
     fn awaited(self, reconciled: Result<Reconciled, Failure>) -> Then<Polling<'ground>> {
         let Awaiting(watched) = self;
         let pull = watched.pushed.pull();
-        let done = reconciled.ignoring(Ignored::Unreconciled);
-        let refused = done.as_ref().and_then(|read| read.dispatch(pull)) == Some(Attempted::Refused);
-        let escalated = done.as_ref().and_then(|read| read.escalation(pull)).is_some();
-        let moved = done.and_then(|read| read.followed().into_iter().find(|follow| follow.pull() == pull));
+        let done = match reconciled {
+            Ok(done) => done,
+            Err(_unreconciled) => return Then::finished(watched.unread(UnreadStep::Reconcile)),
+        };
+        let refused = done.dispatch(pull) == Some(Attempted::Refused);
+        let escalated = done.escalation(pull).is_some();
+        let moved = done.followed().into_iter().find(|follow| follow.pull() == pull);
         match (refused, escalated, moved) {
             (true, _escalated, _moved) => Then::finished(watched.unread(UnreadStep::Dispatch)),
             (false, true, _moved) => Then::finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
@@ -137,8 +138,11 @@ impl<'ground> Judging<'ground> {
     fn judged(self, reconciled: Result<Reconciled, Failure>) -> Concluded<'ground> {
         let Judging { watched, verdict } = self;
         let pull = watched.pushed.pull();
-        let done = reconciled.ignoring(Ignored::Unreconciled);
-        match (done.as_ref().and_then(|read| read.escalation(pull)), verdict) {
+        let done = match reconciled {
+            Ok(done) => done,
+            Err(_unreconciled) => return Concluded::Finished(watched.unread(UnreadStep::Reconcile)),
+        };
+        match (done.escalation(pull), verdict) {
             (Some(_raised), _verdict) => Concluded::Finished(Desk::finished(Ok(Reply::Pass(Outcome::Escalated)))),
             (None, Verdict::Green) => Concluded::Finished(watched.desk.cleared(&watched.passed)),
             (None, Verdict::Red(jobs)) => watched.logging(jobs, Vec::new()),
@@ -322,7 +326,10 @@ impl<'ground> Opening<'ground> {
 
     fn titling(state: Titling<'ground>, read: Result<Text, Refusal>) -> Then<Creating<'ground>> {
         let Titling { opening, body, detail, .. } = state;
-        let titled = read.ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec).and_then(|spec| detail.titled(&spec));
+        let titled = match read {
+            Ok(spec) => detail.titled(&spec),
+            Err(_unread) => Err(UnreadStep::Spec),
+        };
         match titled {
             Ok(title) => {
                 let create = PullCreate {
@@ -371,7 +378,10 @@ impl<'ground> Opening<'ground> {
 
     fn polling(state: Polling<'ground>, listed: Result<Vec<Check>, Unanswered<JsonFailure>>) -> Polled<'ground> {
         let Polling { watched, deadline, .. } = state;
-        let read = listed.ignoring(Ignored::Unlisted).map_or(Ok(None), |checks| Verdict::read(&checks));
+        let read = match listed {
+            Ok(checks) => Verdict::read(&checks),
+            Err(_unlisted) => Ok(None),
+        };
         match read {
             Ok(verdict) => {
                 let head = watched.head();

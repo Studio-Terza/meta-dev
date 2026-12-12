@@ -3,13 +3,11 @@ use std::convert::Infallible;
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumber, Repository};
 use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
-use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge, Next, State};
 use newtype::Wrapping;
 
 use super::super::cites::Cites;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Origin, Place};
 
 #[derive(Debug)]
@@ -116,8 +114,8 @@ impl Respelled {
         K::Next: Driven,
     {
         let Locating { pushes, place, .. } = state;
-        let owned = remote.ignoring(Ignored::Unrespelled).and_then(|read| Repository::remote(read.url()));
-        match (current.ignoring(Ignored::Unrespelled), owned) {
+        let owned = remote.into_iter().next().and_then(|read| Repository::remote(read.url()));
+        match (current.into_iter().next(), owned) {
             (Some(branch), Some(repository)) => {
                 let viewed =
                     CheckedOutPull { branch, repository: repository.clone(), directory: place.inner().clone() };
@@ -136,7 +134,7 @@ impl Respelled {
         K::Next: Driven,
     {
         let Describing { pushes, origin, .. } = state;
-        match viewed.ignoring(Ignored::Unrespelled) {
+        match viewed.into_iter().next() {
             Some(described) => {
                 let ahead = Compare::Ahead {
                     head: described.head(),
@@ -157,7 +155,7 @@ impl Respelled {
         K::Next: Driven,
     {
         let Respelling { pushes, origin, described, .. } = state;
-        let read = compared.ignoring(Ignored::Unrespelled);
+        let read = compared.into_iter().next();
         match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
             Some(respelled) => {
                 let edit = BodyEdit {

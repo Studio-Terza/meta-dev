@@ -22,9 +22,7 @@ use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
 use crate::cli::request::cited::Detail;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use invariants::Ignoring;
 use turns::Ledger;
 use value::Worktrees;
 
@@ -42,6 +40,15 @@ pub struct Spent {
     tools: Vec<ToolSpent>,
     worktrees: Worktrees,
     runs: Vec<Workflowed>,
+}
+
+#[derive(Debug)]
+struct Gathered {
+    calls: Vec<CallSpent>,
+    tools: Vec<ToolSpent>,
+    branchings: Vec<Branching>,
+    pulls: Vec<PullRow>,
+    details: Vec<PullDetail>,
 }
 
 #[derive(Next, Debug)]
@@ -140,7 +147,10 @@ impl Spending {
     pub fn surveying(state: Surveying, local: Result<Text, Refusal>, listed: Result<Vec<File>, Refusal>) -> Surveyed {
         let Surveying { workspace, home, day, .. } = state;
         let List(own) = workspace;
-        let configured = Local::heard(local);
+        let configured = match Local::heard(local) {
+            Ok(configured) => configured,
+            Err(failure) => return Surveyed::Ended(Ended(Err(failure))),
+        };
         let origin = configured.origin(|given| home.joined(given));
         let spending = Spending { day, specs: configured.specs.map(|folder| home.joined(&folder)), origin };
         match listed {
@@ -183,8 +193,8 @@ impl Spending {
         runs: Option<Result<Vec<Workflowed>, Unanswered<JsonFailure>>>,
     ) -> Recording {
         let Pulling { day, specs, .. } = state;
-        let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
-        let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
+        let pulls = listed.into_iter().flatten().flatten().collect::<Vec<Listed>>();
+        let ran = runs.into_iter().flatten().flatten().collect::<Vec<Workflowed>>();
         let rows = pulls.iter().map(Spending::row).collect();
         let details = pulls.iter().flat_map(Spending::cited).collect();
         let worked: Vec<Commit> =
@@ -218,25 +228,41 @@ impl Spending {
     ) -> Queried {
         let Querying { specs, ran, .. } = state;
         let fetched = calls.and_then(|called| {
-            let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
-            Ok(Spent { calls: called, tools: tools?, worktrees, runs: ran })
+            Ok(Gathered { calls: called, tools: tools?, branchings: branchings?, pulls: pulls?, details: details? })
         });
-        match fetched {
+        let read = match fetched {
+            Ok(Gathered { calls: called, tools: used, branchings: made, pulls: opened, details: cited }) => {
+                let worked = Worktrees::of(&made, &opened, &cited);
+                worked.map(|worktrees| Spent { calls: called, tools: used, worktrees, runs: ran })
+            }
+            Err(refused) => Err(Failure::Refused(refused)),
+        };
+        match read {
             Ok(spent) => {
                 let files = specs.map_or_default(|at| {
                     spent.worktrees.projects().iter().map(|file| Read(at.joined(file).file())).collect()
                 });
                 Queried::Valuing(Valuing { files, spent })
             }
-            Err(refused) => Queried::Ended(Ended(Err(Failure::Refused(refused)))),
+            Err(failure) => Queried::Ended(Ended(Err(failure))),
         }
     }
 
     pub fn valuing(state: Valuing, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
-        let Spent { calls, tools, worktrees, runs } = state.spent;
-        let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
-        let shown = ledger.shown();
-        Ended(Ok(Uttered::new(shown, ledger.ended())))
+        let Valuing { files, spent } = state;
+        let Spent { calls, tools, worktrees, runs } = spent;
+        let specs = match Barred::specs(&files, read) {
+            Ok(specs) => Ok(specs),
+            Err(unbarred) => Err(Failure::Unbarred { spec: unbarred.spec().inner().clone() }),
+        };
+        match specs.and_then(|typed| worktrees.ran(&runs).map(|ran| (typed, ran))) {
+            Ok((typed, ran)) => {
+                let ledger = Ledger::of(&calls, &tools, &worktrees, &typed, &ran);
+                let shown = ledger.shown();
+                Ended(Ok(Uttered::new(shown, ledger.ended())))
+            }
+            Err(failure) => Ended(Err(failure)),
+        }
     }
 
     fn row(listed: &Listed) -> PullRow {

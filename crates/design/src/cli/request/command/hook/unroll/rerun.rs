@@ -11,7 +11,7 @@ use machine::{Ended, Next, Read, Refusal, State};
 use super::super::super::emit::{Applying, Emitted, Patched};
 use super::super::reply::{Concluding, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Missed, Place, Queue, Target};
+use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Missed, Place, Queue, Target, Unbarred};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -61,6 +61,9 @@ enum MergeDenial {
                          is below. A structural bar is a check that must pass, so fix it in a new head. Missed \
                          signal bars, if any, are listed too; those alone would merge and be escalated.")]
     Barred { pull: PullNumber, missed: Vec<Missed> },
+    #[strum(serialize = "Refused: a spec file the pull request below cites could not be read as the typed spec \
+                         model, so whether its bars hold is unknown. Fix the spec file, then merge again.")]
+    Unbarred { pull: PullNumber, spec: Unbarred },
 }
 
 #[derive(State, Debug)]
@@ -180,8 +183,15 @@ impl Gate {
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gate {
-        let Reading { merging, barred, .. } = state;
-        match (barred.judged(&Barred::specs(read)), &merging.queue) {
+        let Reading { merging, barred, specs } = state;
+        match Barred::specs(&specs, read) {
+            Ok(typed) => Gate::judged(barred.judged(&typed), &merging),
+            Err(spec) => Gate::denied(&MergeDenial::Unbarred { pull: merging.pull, spec }),
+        }
+    }
+
+    fn judged(judgment: Judgment, merging: &Merging) -> Gate {
+        match (judgment, &merging.queue) {
             (Judgment::Clear, _) => Gate::passed(),
             (Judgment::Refused(missed), _) => Gate::denied(&MergeDenial::Barred { pull: merging.pull, missed }),
             (Judgment::Signalled(missed), Some(file)) => {
