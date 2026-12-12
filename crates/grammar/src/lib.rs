@@ -7,7 +7,6 @@ pub mod git;
 pub mod github;
 pub mod lines;
 pub mod memory;
-pub mod mutant;
 pub mod notice;
 pub mod opening;
 pub mod prose;
