@@ -71,6 +71,12 @@ beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
+beta/tools/named.rs:4: primitive leaf in signature; wrap it in a newtype
+control flow is an expression; every branch yields the value the function returns:
+beta/tools/named.rs:5: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+beta/tools/named.rs:6: loop; drive an iterator with combinators, const fns excepted
+beta/tools/named.rs:7: compound assignment to a local; build the value in one expression or give its type an updater method
+beta/tools/named.rs:8: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 tests go through public APIs:
 alpha/src/lib.rs:148: test code in src; move it to the package's tests directory and call the public API from there
 beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there
