@@ -1,9 +1,12 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
 use console_ports::Argument;
 use file_ports::{Location, Naming};
-use lint::{Holding, Lint, Root, Verdict};
+use json_ports::Json;
+use lint::{Lint, Root};
+use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
 const FIXTURES: &str = ".fixtures";
@@ -13,6 +16,10 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+const GOLD: &str = ".scoring/gold.toml";
+const CHECKOUTS: &str = ".scoring/checkouts";
+const SCORED: &str = "scoring";
+const HERE: &str = ".";
 
 #[derive(Embedded)]
 #[embedded(".fixtures")]
@@ -21,6 +28,10 @@ struct Fixtures;
 #[derive(Embedded)]
 #[embedded("goldens")]
 struct Goldens;
+
+#[derive(Embedded)]
+#[embedded(".scoring")]
+struct Scoring;
 
 #[derive(Debug)]
 struct Linted {
@@ -58,6 +69,37 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
+}
+
+#[test]
+fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<ExitCode, Failed> {
+    let scoring = Scoring::tree();
+    let goldens = Goldens::tree();
+    let holding = Holding::from(scoring.files().clone());
+    let read = scoring.files().get(&Location::from(GOLD)).ok_or("the gold is embedded beside its checkouts")?;
+    let gold = Gold::read(read.read())?;
+    let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
+    let said = shown.collect::<Result<String, Failed>>()?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
+}
+
+impl Scoring {
+    fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<String, Failed> {
+        let roots = [Location::from(HERE)];
+        let flagged: BTreeMap<&str, Families> = gold
+            .commits(half)
+            .into_iter()
+            .map(|commit| {
+                let working = Location::from(CHECKOUTS).join(commit);
+                (commit, Judged::read(holding, &working, &roots, Shown::Families).families())
+            })
+            .collect();
+        let scored = gold.scored(half, &flagged);
+        let tally = Scored::tally(&scored);
+        let written = scored.iter().map(|each| Json::Compact.written(each)).chain([Json::Compact.written(&tally)]);
+        let lines = written.map(|line| Ok(format!("{}\n", line?))).collect::<Result<String, Failed>>()?;
+        Ok(format!("--- {half}\n{lines}"))
+    }
 }
 
 impl Linted {
