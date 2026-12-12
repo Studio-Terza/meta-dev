@@ -1,3 +1,5 @@
+use std::num::NonZeroU32;
+
 use logos::Logos;
 use pipeline::{Stepping, Walk};
 
@@ -49,7 +51,7 @@ enum Diffed {
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Ranged {
     #[regex("[0-9]+", |lexer| lexer.slice().parse().ok())]
-    Count(u32),
+    Count(NonZeroU32),
     #[token(",")]
     Comma,
     #[regex(" [^\n]*", logos::skip, allow_greedy = true)]
@@ -74,11 +76,11 @@ pub struct Worktree<'text> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunk<'text> {
     path: &'text str,
-    from: u32,
-    lines: u32,
+    from: NonZeroU32,
+    lines: NonZeroU32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hunks<'text>(Vec<Hunk<'text>>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -87,7 +89,7 @@ struct Reading<'text> {
     hunks: Vec<Hunk<'text>>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Blames<'text>(Vec<&'text str>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -180,18 +182,17 @@ impl<'text> Reading<'text> {
             (Some((Diffed::Base, named)), _path) => Reading { path: Some(named), hunks },
             (Some((Diffed::Added, _dev)), _path) => Reading { path: None, hunks },
             (Some((Diffed::Hunk, range)), Some(named)) => {
-                let read = Reading::ranged(range).filter(|(_from, lines)| *lines > 0);
-                let hunk = read.map(|(from, lines)| Hunk { path: named, from, lines });
+                let hunk = Reading::ranged(range).map(|(from, lines)| Hunk { path: named, from, lines });
                 Reading { path: Some(named), hunks: hunks.into_iter().chain(hunk).collect() }
             }
             (Some((Diffed::Hunk, _)), None) | (None, _) => Reading { path, hunks },
         }
     }
 
-    fn ranged(range: &str) -> Option<(u32, u32)> {
+    fn ranged(range: &str) -> Option<(NonZeroU32, NonZeroU32)> {
         match Whole::tokens::<Ranged>(range)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some((*from, *lines)),
-            [Ranged::Count(from)] => Some((*from, 1)),
+            [Ranged::Count(from)] => Some((*from, NonZeroU32::MIN)),
             _unranged => None,
         }
     }
@@ -229,12 +230,12 @@ impl<'text> Hunk<'text> {
     }
 
     #[must_use]
-    pub fn from(&self) -> u32 {
+    pub fn from(&self) -> NonZeroU32 {
         self.from
     }
 
     #[must_use]
-    pub fn lines(&self) -> u32 {
+    pub fn lines(&self) -> NonZeroU32 {
         self.lines
     }
 }

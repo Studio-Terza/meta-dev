@@ -188,7 +188,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
         .chain(Lexed("diff", &texts.diffs).shown(|text| {
             let hunks = Hunks::from(text);
-            let read: Vec<(&str, u32, u32)> =
+            let read: Vec<(&str, NonZeroU32, NonZeroU32)> =
                 hunks.read().iter().map(|hunk| (hunk.path(), hunk.from(), hunk.lines())).collect();
             format!("{read:?}")
         }))
