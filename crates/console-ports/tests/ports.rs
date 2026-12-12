@@ -3,7 +3,6 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Complaint, Environment, Heard, Process, Shown, Variable, Variables};
-use file_ports::Location;
 use port_core::{Calls, Run};
 
 #[test]
@@ -52,14 +51,4 @@ fn fake_variables_hear_the_input_they_are_given_and_nothing_otherwise() {
     let heard = quiet.clone().hearing(Heard::new(String::from("a line in")));
     assert_eq!(heard.input().map_err(|failure| failure.kind()), Ok(Heard::new(String::from("a line in"))));
     assert_eq!(quiet.input().map_err(|failure| failure.kind()), Ok(Heard::new(String::new())));
-}
-
-#[test]
-fn an_argument_reads_as_a_path_as_text_and_as_its_spelling() {
-    let spoken = Argument::new(OsString::from("crates/a.rs"));
-    assert_eq!(spoken.path(), Location::from("crates/a.rs"));
-    assert_eq!(spoken.text(), Some("crates/a.rs"));
-    assert_eq!(spoken.lossy(), "crates/a.rs");
-    assert_eq!(spoken, *"crates/a.rs");
-    assert_ne!(spoken, *"crates/b.rs");
 }

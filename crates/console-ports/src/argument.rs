@@ -1,7 +1,5 @@
 use std::ffi::{OsStr, OsString};
 
-use file_ports::Location;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Argument(OsString);
 
@@ -14,26 +12,5 @@ impl Argument {
     #[must_use]
     pub fn as_os_str(&self) -> &OsStr {
         &self.0
-    }
-
-    #[must_use]
-    pub fn path(&self) -> Location {
-        Location::new(&self.0)
-    }
-
-    #[must_use]
-    pub fn text(&self) -> Option<&str> {
-        self.0.to_str()
-    }
-
-    #[must_use]
-    pub fn lossy(&self) -> String {
-        self.0.to_string_lossy().into_owned()
-    }
-}
-
-impl PartialEq<str> for Argument {
-    fn eq(&self, other: &str) -> bool {
-        self.0 == other
     }
 }

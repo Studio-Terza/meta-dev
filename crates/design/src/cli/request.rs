@@ -12,6 +12,7 @@ mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
+use file_ports::Location;
 use timer_ports::Wall;
 
 use super::failure::Failure;
@@ -67,13 +68,13 @@ impl Request {
 
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word == <&str>::from(flag));
+        let found = given.iter().position(|word| word.as_os_str() == <&str>::from(flag));
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {
                 [_flag, path, rest @ ..] => Ok(Words {
                     spoken: before.iter().chain(rest).cloned().collect(),
-                    flagged: Some(Given::new(path.path())),
+                    flagged: Some(Given::new(Location::new(path.as_os_str()))),
                 }),
                 [] | [_] => Err(Failure::Usage),
             }

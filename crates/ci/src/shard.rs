@@ -214,9 +214,9 @@ impl Bearing {
     const SWEPT: &'static str = "sweep";
 
     pub(crate) fn read(argument: &Argument) -> Option<Bearing> {
-        match argument.lossy().as_str() {
-            Bearing::GATE => Some(Bearing::Gate),
-            Bearing::SWEPT => Some(Bearing::Sweep),
+        match argument.as_os_str().to_str() {
+            Some(Bearing::GATE) => Some(Bearing::Gate),
+            Some(Bearing::SWEPT) => Some(Bearing::Sweep),
             _unread => None,
         }
     }
