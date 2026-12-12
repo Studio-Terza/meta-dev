@@ -90,7 +90,8 @@ impl Call {
         command
     }
 
-    pub(crate) fn deadline(&self, start: Wall) -> Deadline {
+    #[must_use]
+    pub fn deadline(&self, start: Wall) -> Deadline {
         Deadline::after(start, self.timeout)
     }
 

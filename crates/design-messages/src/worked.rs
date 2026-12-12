@@ -3,10 +3,10 @@ use port_core::Op;
 use store_ports::{Batch, Columns, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, WorkingDirectory};
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Headed(String);
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PullId(i64);
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

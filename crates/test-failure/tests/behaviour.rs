@@ -5,7 +5,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
 use proptest::strategy::Strategy;
-use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Trials};
+use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 
@@ -65,6 +65,27 @@ fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed>
     let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
     let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
     Passed::equal(&(varied, first == again), &(Ok(true), true))
+}
+
+#[test]
+fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_goldens_it_holds() -> Result<ExitCode, Failed>
+{
+    let said = |named: &str, text: &str| (Location::from(named), Text::new(String::from(text)));
+    let files =
+        BTreeMap::from([said("a/one.txt", "first"), said("a/b/two.txt", "second"), said("c/three.txt", "third")]);
+    let tree = Tree::new(Location::from("base"), files.clone());
+    let folders = |named: &str| tree.folders(&Location::from(named));
+    let kept = |held: &Tree| held.held().map(|one| (one.path, one.text)).collect::<BTreeMap<Location, Text>>();
+    Passed::all([
+        Passed::equal(&kept(&tree), &files),
+        Passed::equal(&folders("a"), &BTreeSet::from([Location::from("a/one.txt"), Location::from("a/b")])),
+        Passed::equal(&folders("c"), &BTreeSet::from([Location::from("c/three.txt")])),
+        Passed::equal(&folders("z"), &BTreeSet::new()),
+        Passed::equal(&kept(&Tree::new(Location::from("base"), BTreeMap::new())), &BTreeMap::new()),
+        tree.golden(&Location::from("a/one.txt")).checked("first"),
+        Passed::equal(&tree.golden(&Location::from("a/one.txt")).checked("second").is_err(), &true),
+        tree.golden(&Location::from("nothing.txt")).checked(""),
+    ])
 }
 
 #[test]

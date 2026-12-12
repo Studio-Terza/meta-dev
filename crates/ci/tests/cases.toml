@@ -264,7 +264,7 @@ out = """
 written = { "unselected.txt" = "" }
 
 # The test harness and this plan are code like any other: a change to a path no crate holds reaches
-# no mutant of its own, and a change inside a crate reaches that crate's mutants through the cone.
+# no mutant of its own, and a change inside a crate reaches the mutants of that crate.
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
@@ -287,9 +287,9 @@ out = """
 """
 written = { "unselected.txt" = "k/src/x.rs:1:1: k\nj/src/y.rs:1:1: j\n" }
 
-# A shard holds the mutants of one cone and names the crates that can see them: the crate itself and
-# every crate whose tests reach it through the dependency graph, which is the only scope it builds and
-# tests. j's tests see k's mutants because j depends on k; k's tests do not see j's.
+# A shard holds the mutants of one crate and names that crate alone: a crate's own tests kill its own
+# mutants, so the only scope a mutant builds and tests is the crate it sits in, never a dependent's,
+# and j depending on k changes neither of their scopes.
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
 heard = [
@@ -298,8 +298,8 @@ heard = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
     { Read = "" },
     { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[{"name":"k","path":"/w/k"}]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
   "Written",
   "Written",
@@ -314,77 +314,17 @@ appended = { "output" = "shards=[0]\n" }
 [case.written]
 "unselected.txt" = ""
 "shards.json" = '''
-[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"],["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j","--test-package","k"]]}]
+[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"],["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
 '''
 
-# A test target that cargo test does not run, because the package holds none or because its own
-# features gate it, is no crate's seer, and a crate no test can see is tested by itself, so its
-# mutants run and survive as a finding rather than going untested.
-[[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
-heard = [
-  { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
-    { Read = "" },
-    { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true,"required-features":["campaign"]}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
-  ] },
-  "Written",
-  "Written",
-  "Written",
-]
-code = 0
-out = """
-::notice::{"tested":[],"reaching":[],"depended":[]}
-::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
-"""
-appended = { "output" = "shards=[0]\n" }
-[case.written]
-"unselected.txt" = ""
-"shards.json" = '''
-[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
-'''
-
-# A crate whose own targets cargo test never runs is still seen by the tests of the crates that
-# depend on it, and those are its cone: k holds no test of its own, j's tests reach it.
-[[case]]
-arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output"]
-heard = [
-  { All = [
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
-    { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"}]' },
-    { Read = "" },
-    { Read = "" },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":false}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
-  ] },
-  "Written",
-  "Written",
-  "Written",
-]
-code = 0
-out = """
-::notice::{"tested":[],"reaching":[],"depended":[]}
-::notice::mutants: 1 of 1 selected, 1 in the diff, the rest carried forward as killed; in 1 shards
-"""
-appended = { "output" = "shards=[0]\n" }
-[case.written]
-"unselected.txt" = ""
-"shards.json" = '''
-[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j"]]}]
-'''
-
-# The sweep plans every mutant of the workspace into the shards it is told to hold, packing the cones
+# The sweep plans every mutant of the workspace into the shards it is told to hold, packing the crates
 # as a pull request's plan does, selecting none and carrying none forward, so main's weekly run and a
-# pull request's run shard alike. Two cones in two shards take one each; in one shard they share it.
+# pull request's run shard alike. Two crates in two shards take one each; in one shard they share it.
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
+arguments = ["mutants-sweep", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
 heard = [
   { All = [
     { Read = '[{"name":"k/src/x.rs:1:1: k","file":"k/src/x.rs","package":"k"},{"name":"j/src/y.rs:1:1: j","file":"j/src/y.rs","package":"j"}]' },
-    { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
   "Written",
   "Written",
@@ -396,28 +336,28 @@ appended = { "output" = "shards=[0,1]\n" }
 [case.written]
 "unselected.txt" = ""
 "shards.json" = '''
-[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","j","--test-package","k"]]}]
+[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
 '''
 
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json", "unselected.txt", "shards.json", "output"]
+arguments = ["mutants-sweep", "workspace.json", "unselected.txt", "shards.json", "output"]
 code = 1
 err = "usage: ci timed "
 
 [[case]]
-arguments = ["mutants-swept", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
+arguments = ["mutants-swept", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
 code = 1
 err = "usage: ci timed "
 
-# A shard runs cargo mutants once for each cone the plan packed into it, each in its own output
-# directory under the shard's, each carrying the plan's unselected mutants as caught, and each
-# tested by its cone alone. The gate bears a cone's failure, a survivor or a timeout among it; the
-# sweep reports it as a finding and goes on to the next cone.
+# A shard runs cargo mutants once for each crate the plan packed into it, with the words the plan
+# wrote, each in its own output directory under the shard's, each carrying the plan's unselected
+# mutants as caught, and each testing its own crate alone. The gate bears a crate's failure, a
+# survivor or a timeout among it; the sweep reports it as a finding and goes on to the next crate.
 [[case]]
 arguments = ["mutants-shard", "gate", "shards.json", "0", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"cones":[["--shard","0/1","--package","k","--test-package","k"],["--shard","0/1","--package","j","--test-package","j"]]}]' },
+    { Read = '[{"scopes":[["--shard","0/1","--package","k","--test-package","k"],["--shard","0/1","--package","j","--test-package","j"]]}]' },
     { Read = "k/src/x.rs:1:1: k\n" },
   ] },
   "Written",
@@ -428,7 +368,11 @@ heard = [
   { Succeeded = "" },
 ]
 code = 0
-out = "::notice::mutants: the shard ran: 2 of 2 cones as asked\n"
+out = "::notice::mutants: the shard ran: 2 of 2 crates as asked\n"
+ran = [
+  ["+4294967295 cargo mutants --colors never --output out/0 --shard 0/1 --package k --test-package k --iterate in .\n"],
+  ["+4294967295 cargo mutants --colors never --output out/1 --shard 0/1 --package j --test-package j --iterate in .\n"],
+]
 [case.written]
 "out/0/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
 "out/1/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
@@ -437,7 +381,7 @@ out = "::notice::mutants: the shard ran: 2 of 2 cones as asked\n"
 arguments = ["mutants-shard", "gate", "shards.json", "1", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"cones":[["--shard","0/1","--package","k"]]},{"cones":[["--shard","0/1","--package","j"]]}]' },
+    { Read = '[{"scopes":[["--shard","0/1","--package","k"]]},{"scopes":[["--shard","0/1","--package","j"]]}]' },
     { Read = "" },
   ] },
   "Written",
@@ -445,13 +389,14 @@ heard = [
   { Failed = "" },
 ]
 code = 1
-out = "::error::mutants: the shard ran: 0 of 1 cones as asked\n"
+out = "::error::mutants: the shard ran: 0 of 1 crates as asked\n"
+ran = [["+4294967295 cargo mutants --colors never --output out/0 --shard 0/1 --package j --iterate in .\n"]]
 
 [[case]]
 arguments = ["mutants-shard", "sweep", "shards.json", "0", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"cones":[["--shard","0/1","--package","k"]]}]' },
+    { Read = '[{"scopes":[["--shard","0/1","--package","k"]]}]' },
     { Read = "" },
   ] },
   "Written",
@@ -459,7 +404,8 @@ heard = [
   { Failed = "" },
 ]
 code = 0
-out = "::warning::mutants: the shard ran: 0 of 1 cones as asked\n"
+out = "::warning::mutants: the shard ran: 0 of 1 crates as asked\n"
+ran = [["+4294967295 cargo mutants --colors never --output out/0 --shard 0/1 --package k -- --no-fail-fast in .\n"]]
 
 [[case]]
 arguments = ["mutants-shard", "gate", "shards.json", "7", "unselected.txt", "out"]
@@ -484,10 +430,10 @@ code = 1
 err = "cannot read the planned shards: "
 
 [[case]]
-arguments = ["mutants-sweep", "workspace.json", "head.json", "2", "unselected.txt", "shards.json", "output"]
-heard = [{ All = [{ Read = "[]" }, { Read = "" }] }]
+arguments = ["mutants-sweep", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
+heard = [{ All = [{ Read = "{" }] }]
 code = 1
-err = "cannot read the cargo metadata: "
+err = "cannot read the mutants: "
 
 [[case]]
 arguments = ["mutants-plan", "workspace.json", "diff.json", "changed", "reach.json", "base.json", "head.json", "unselected.txt", "shards.json", "output", "extra"]
@@ -626,7 +572,7 @@ out = """
 appended = { "output" = "shards=[0,1,2]\n" }
 [case.written]
 "shards.json" = '''
-[{"cones":[["--no-shuffle","--sharding","round-robin","--shard","0/3","--package","m","--test-package","m"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","1/3","--package","m","--test-package","m"]]},{"cones":[["--no-shuffle","--sharding","round-robin","--shard","2/3","--package","m","--test-package","m"]]}]
+[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/3","--package","m","--test-package","m"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","1/3","--package","m","--test-package","m"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","2/3","--package","m","--test-package","m"]]}]
 '''
 
 # A golden difference belongs to the binary that reports it: a test that failed in the binary before

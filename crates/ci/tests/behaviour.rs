@@ -3,6 +3,7 @@ use std::process::ExitCode;
 
 use ci::Cli;
 use console_ports::{Argument, Shown};
+use dispatch_ports::Call;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype::{Deserialize, Newtype};
@@ -30,7 +31,12 @@ struct Case {
     written: BTreeMap<Named, Contents>,
     #[serde(default)]
     appended: BTreeMap<Named, Contents>,
+    #[serde(default)]
+    ran: Vec<Spoken>,
 }
+
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct Spoken(Vec<Word>);
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(Location);
@@ -106,6 +112,7 @@ impl Case {
                 .collect()
         };
         let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
+        let ran: Vec<Spoken> = asked.iter().flat_map(Case::calls).collect();
         let Some(answer) = ended else {
             return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
         };
@@ -118,8 +125,26 @@ impl Case {
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && kept(&self.written, &written)
-            && kept(&self.appended, &appended);
-        let drift = || Shown::said(format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}", self.arguments));
+            && kept(&self.appended, &appended)
+            && ran.get(..self.ran.len()) == Some(self.ran.as_slice());
+        let drift = || {
+            let said = format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments);
+            Shown::said(said)
+        };
         (!held).then(drift)
+    }
+
+    fn calls(ask: &Asked) -> Vec<Spoken> {
+        match ask {
+            Asked::Ran(calls) => calls.iter().map(Spoken::said).collect(),
+            Asked::All(asks) => asks.iter().flat_map(Case::calls).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl Spoken {
+    fn said(call: &Call) -> Spoken {
+        Spoken::new(vec![Word::new(call.shown(Location::clone).to_string())])
     }
 }

@@ -1,13 +1,13 @@
 use grammar::Grammar;
 use grammar::day::Day as Dated;
-use newtype::{Checked, Newtype, Serialize};
+use newtype::{Checked, Display, Newtype, Serialize};
 use port_core::Op;
 use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{
     Body, Instant, MessageId, ModelName, SessionId, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct Day(String);
 

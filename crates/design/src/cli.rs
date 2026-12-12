@@ -82,7 +82,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
                 let kept = invoked.ground.kept(Kept::Store);
                 let opened = kept.at(|at| agents.opener.file::<StreamSchema>(at));
                 let store = run.port(opened);
-                let crew = Crew::new(&clock, &shell, &console, &agents.files).stored(&store);
+                let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
                 Invoked::uttered(crew.played(|tape| invoked.played(tape)))
             }
             Err(failure) => Uttered::silent(Err(failure)),

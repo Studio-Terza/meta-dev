@@ -56,13 +56,10 @@ pipeline::measured! {
     }
 }
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Watched(BTreeSet<Crate>);
-
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Cone(Vec<Word>);
+pub(crate) struct Scope(Vec<Word>);
 
-impl Cone {
+impl Scope {
     pub(crate) fn words(&self) -> &[Word] {
         &self.0
     }
@@ -70,7 +67,7 @@ impl Cone {
 
 #[derive(Ours, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Shard {
-    cones: Vec<Cone>,
+    scopes: Vec<Scope>,
 }
 
 #[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
@@ -78,7 +75,7 @@ pub(crate) struct Shards(Vec<Shard>);
 
 #[derive(Clone, Debug)]
 struct Filling {
-    cones: Vec<Cone>,
+    scopes: Vec<Scope>,
     tally: Count,
 }
 
@@ -89,24 +86,15 @@ struct Packing {
 
 #[derive(Debug)]
 struct Piece {
-    cone: Cone,
+    scope: Scope,
     tally: Count,
 }
 
 #[derive(Debug)]
 struct Sharing {
-    mutated: BTreeSet<Crate>,
-    tested: BTreeSet<Crate>,
+    mutated: Crate,
     tally: Count,
     slices: Count,
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Holding {
-        mutated: BTreeSet<Crate>,
-        tally: Count,
-    }
 }
 
 #[derive(Newtype, Serialize, Clone, Debug)]
@@ -224,7 +212,7 @@ impl Plan {
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
-        let shards = Shards::planned(&selected, &metadata.seers(), planning);
+        let shards = Shards::planned(&selected, planning);
         let lines = unselected.iter().map(|mutant| format!("{}\n", mutant.name));
         let names = Text::new(lines.collect::<String>());
         let planned = shards.written()?;
@@ -396,20 +384,17 @@ impl Changed<'_> {
 impl Shards {
     const OUTPUT: &'static str = "shards";
 
-    pub(crate) fn planned(selected: &[Listed], seers: &BTreeMap<Crate, BTreeSet<Crate>>, count: Count) -> Shards {
-        let held: BTreeMap<Watched, Holding> = Measure::total(selected.iter().map(|mutant| {
-            let watched = Watched::new(seers.get(&mutant.package).cloned().unwrap_or_default());
-            let holding = Holding { mutated: BTreeSet::from([mutant.package.clone()]), tally: Count::new(1) };
-            BTreeMap::from([(watched, holding)])
-        }));
+    pub(crate) fn planned(selected: &[Listed], count: Count) -> Shards {
+        let held: BTreeMap<Crate, Count> =
+            Measure::total(selected.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Count::new(1))])));
         let capacity = Count::of(selected).shared(count);
-        let sharing = held.into_iter().filter_map(|(watched, holding)| Sharing::of(watched, holding, capacity));
-        Shards::packed(sharing.flat_map(|cone| cone.pieces()).collect(), count)
+        let sharing = held.into_iter().map(|(mutated, tally)| Sharing::of(mutated, tally, capacity));
+        Shards::packed(sharing.flat_map(|scope| scope.pieces()).collect(), count)
     }
 
     fn packed(pieces: Vec<Piece>, count: Count) -> Shards {
         let mut largest = pieces;
-        largest.sort_by(|one, two| two.tally.cmp(&one.tally).then(one.cone.cmp(&two.cone)));
+        largest.sort_by(|one, two| two.tally.cmp(&one.tally).then(one.scope.cmp(&two.scope)));
         let empty = Packing { filled: count.blank(&Filling::default()) };
         let Packing { filled } = Walk::stepped(empty, largest);
         Shards(filled.into_iter().filter_map(Filling::held).collect())
@@ -428,8 +413,8 @@ impl Shards {
         Ok(Text::new(format!("{listed}\n")))
     }
 
-    pub(crate) fn cones(&self, shard: Count) -> Option<&[Cone]> {
-        shard.held(&self.0).map(|held| held.cones.as_slice())
+    pub(crate) fn scopes(&self, shard: Count) -> Option<&[Scope]> {
+        shard.held(&self.0).map(|held| held.scopes.as_slice())
     }
 
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
@@ -443,7 +428,7 @@ impl Shards {
 
 impl Default for Filling {
     fn default() -> Filling {
-        Filling { cones: Vec::new(), tally: Count::new(0) }
+        Filling { scopes: Vec::new(), tally: Count::new(0) }
     }
 }
 
@@ -464,14 +449,14 @@ impl Stepping for Packing {
 
 impl Filling {
     fn joined(self, piece: &Piece) -> Filling {
-        let Filling { cones, tally } = self;
-        let held = cones.into_iter().chain([piece.cone.clone()]).collect();
-        Filling { cones: held, tally: tally.joined(piece.tally) }
+        let Filling { scopes, tally } = self;
+        let held = scopes.into_iter().chain([piece.scope.clone()]).collect();
+        Filling { scopes: held, tally: tally.joined(piece.tally) }
     }
 
     fn held(self) -> Option<Shard> {
-        let Filling { cones, .. } = self;
-        (!cones.is_empty()).then_some(Shard { cones })
+        let Filling { scopes, .. } = self;
+        (!scopes.is_empty()).then_some(Shard { scopes })
     }
 }
 
@@ -481,13 +466,9 @@ impl Sharing {
     const PACKAGE: &'static str = "--package";
     const TESTED: &'static str = "--test-package";
 
-    fn of(watched: Watched, holding: Holding, capacity: Count) -> Option<Sharing> {
-        let Holding { mutated, tally } = holding;
-        let first = mutated.first()?;
+    fn of(mutated: Crate, tally: Count, capacity: Count) -> Sharing {
         let slices = tally.shared(capacity);
-        let Watched(seen) = watched;
-        let tested = if seen.is_empty() { BTreeSet::from([first.clone()]) } else { seen };
-        Some(Sharing { mutated, tested, tally, slices })
+        Sharing { mutated, tally, slices }
     }
 
     fn pieces(&self) -> Vec<Piece> {
@@ -495,13 +476,13 @@ impl Sharing {
     }
 
     fn piece(&self, slice: Count) -> Piece {
-        let Sharing { mutated, tested, tally, slices } = self;
+        let Sharing { mutated, tally, slices } = self;
         let sharded = [String::from(Sharing::SHARD), format!("{slice}/{slices}")];
-        let packages = mutated.iter().flat_map(|name| [String::from(Sharing::PACKAGE), name.to_string()]);
-        let testing = tested.iter().flat_map(|name| [String::from(Sharing::TESTED), name.to_string()]);
-        let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(packages).chain(testing);
-        let cone = Cone::new(said.map(Word::new).collect());
-        Piece { cone, tally: tally.shared(*slices) }
+        let scoped =
+            [Sharing::PACKAGE, Sharing::TESTED].into_iter().flat_map(|flag| [String::from(flag), mutated.to_string()]);
+        let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(scoped);
+        let scope = Scope::new(said.map(Word::new).collect());
+        Piece { scope, tally: tally.shared(*slices) }
     }
 }
 

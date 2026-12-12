@@ -1,7 +1,7 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
+use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
 
@@ -53,16 +53,12 @@ impl Cli {
                 let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
                 Cli::Plan(Plan::new(files.map(Cli::file)))
             }
-            [name, workspace, head, count, unselected, shards, output] if name == Cli::SWEEP => {
-                match Cli::count(count) {
-                    Some(holding) => Cli::Sweep(Sweep::new(
-                        [workspace, head].map(Cli::file),
-                        holding,
-                        [unselected, shards, output].map(Cli::file),
-                    )),
-                    None => Cli::Usage,
+            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
+                Some(holding) => {
+                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
                 }
-            }
+                None => Cli::Usage,
+            },
             [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
                 match (Bearing::read(bearing), Cli::count(held)) {
                     (Some(borne), Some(holding)) => {
@@ -110,7 +106,8 @@ impl Cli {
         let wall = run.port(clock);
         let programs = run.port(shell);
         let said = run.port(console);
-        let crew = Crew::new(&wall, &programs, &said, files);
+        let unstored = run.port(Unstored);
+        let crew = Crew::new(&wall, &programs, &said, files, &unstored);
         Cli::answered(crew.played(|tape| self.clone().played(tape)).ended)
     }
 

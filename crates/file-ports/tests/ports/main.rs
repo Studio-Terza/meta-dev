@@ -1,12 +1,14 @@
 mod ignored;
 
+use std::ffi::OsString;
 use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Size, Stamp, Stamps,
+    Text,
 };
 use invariants::Ignoring;
 
@@ -98,6 +100,66 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
 
 test_failure::round_trips! {
     parsed Text => test_failure::Drawn::of("(?s).{0,40}").mapped(Text::new);
+}
+
+#[test]
+fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitCode, Failed> {
+    let path = Location::from("/w/crates/ci/src/mutants.rs");
+    let base = Location::from("/w/crates");
+    let relative = Location::from("crates/ci");
+    let winding = Location::from("/w/crates/../ci");
+    let here = Location::from("./crates/../ci");
+    let parts: Vec<String> = here.components().map(|part| format!("{part:?}")).collect();
+    let ancestors: Vec<String> = base.ancestors().map(|above| above.display().to_string()).collect();
+    Passed::all([
+        Passed::equal(&path.parent().map(|above| above.display().to_string()), &Some(String::from("/w/crates/ci/src"))),
+        Passed::equal(&Location::from("/").parent(), &None),
+        Passed::equal(&path.to_str(), &Some("/w/crates/ci/src/mutants.rs")),
+        Passed::equal(path.to_string_lossy().as_ref(), "/w/crates/ci/src/mutants.rs"),
+        Passed::equal(
+            &parts,
+            &vec![
+                String::from("Current"),
+                String::from("Named(\"crates\")"),
+                String::from("Up"),
+                String::from("Named(\"ci\")"),
+            ],
+        ),
+        Passed::equal(&winding.normalized().display().to_string(), &String::from("/w/ci")),
+        Passed::equal(&here.normalized().display().to_string(), &String::from("ci")),
+        Passed::equal(
+            &winding.components().map(Part::spelled).collect::<Location>().display().to_string(),
+            &String::from("/w/crates/../ci"),
+        ),
+        Passed::equal(&ancestors, &vec![String::from("/w/crates"), String::from("/w"), String::from("/")]),
+        Passed::equal(
+            &path.strip_prefix(&base).map(|inside| inside.display().to_string()).map_err(|outside| outside.to_string()),
+            &Ok(String::from("ci/src/mutants.rs")),
+        ),
+        Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
+        Passed::equal(&path.under(&base).map(|inside| inside.display().to_string()), &Some(path.display().to_string())),
+        Passed::equal(&path.under(&relative), &None),
+        Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
+        Passed::equal(&relative.absolute(), &None),
+    ])
+}
+
+#[test]
+fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<ExitCode, Failed> {
+    let path = Location::from(String::from("/w/crates/ci/src/mutants.rs"));
+    let named = |naming| path.name(naming).map(|part| part.to_string_lossy().into_owned());
+    let renamed = |renaming| path.renamed(renaming).display().to_string();
+    Passed::all([
+        Passed::equal(&named(Naming::Whole), &Some(String::from("mutants.rs"))),
+        Passed::equal(&named(Naming::Stem), &Some(String::from("mutants"))),
+        Passed::equal(&named(Naming::Extension), &Some(String::from("rs"))),
+        Passed::equal(&renamed(Renaming::Extension("json")), &String::from("/w/crates/ci/src/mutants.json")),
+        Passed::equal(&renamed(Renaming::AddedExtension("bak")), &String::from("/w/crates/ci/src/mutants.rs.bak")),
+        Passed::equal(&renamed(Renaming::Suffix("-old")), &String::from("/w/crates/ci/src/mutants.rs-old")),
+        Passed::equal(&Location::new(OsString::from("/w")).display().to_string(), &String::from("/w")),
+        Passed::equal(&Location::from(OsString::from("/w")).display().to_string(), &String::from("/w")),
+        Passed::equal(&Size::from(&Bytes::from("abcd")), &Size::new(4)),
+    ])
 }
 
 #[test]

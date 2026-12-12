@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
 use crate::failure::Failure;
-use crate::mutants::{Cone, Shards};
+use crate::mutants::{Scope, Shards};
 use crate::named::{Count, File, Program, Word};
 use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
@@ -29,7 +29,7 @@ pub struct Shard {
 #[derive(Debug)]
 struct Running {
     shard: Shard,
-    cones: Vec<Cone>,
+    scopes: Vec<Scope>,
     carried: Text,
     done: Vec<Ran>,
 }
@@ -47,7 +47,7 @@ enum Followed {
 struct Making {
     #[asks]
     make: Make,
-    cone: Cone,
+    scope: Scope,
     running: Running,
 }
 
@@ -64,7 +64,7 @@ struct Reading {
 struct Filing {
     #[asks]
     write: Write,
-    cone: Cone,
+    scope: Scope,
     running: Running,
 }
 
@@ -103,16 +103,16 @@ impl Shard {
         self.output.joined(&File::new(Location::from(format!("{}", done.len()))))
     }
 
-    fn spawn(&self, cone: &Cone, done: &[Ran]) -> Spawn {
+    fn spawn(&self, scope: &Scope, done: &[Ran]) -> Spawn {
         let borne: &[&str] = match self.bearing {
             Bearing::Gate => &Shard::GATING,
             Bearing::Sweep => &Shard::SWEEPING,
         };
         let fixed = Shard::FIXED.iter().map(|word| (*word).to_owned());
         let named = [String::from(Shard::OUTPUT), self.under(done).shown().read().to_owned()];
-        let coned = cone.words().iter().map(Word::to_string);
+        let scoped = scope.words().iter().map(Word::to_string);
         let passed = borne.iter().map(|word| (*word).to_owned());
-        let arguments = fixed.chain(named).chain(coned).chain(passed);
+        let arguments = fixed.chain(named).chain(scoped).chain(passed);
         Spawn {
             program: machine::Program::new(String::from(Shard::PROGRAM)),
             arguments: arguments.map(machine::Word::new).collect(),
@@ -120,27 +120,27 @@ impl Shard {
         }
     }
 
-    fn following(self, cones: &[Cone], carried: Text, done: Vec<Ran>) -> Followed {
-        match cones.split_first() {
+    fn following(self, scopes: &[Scope], carried: Text, done: Vec<Ran>) -> Followed {
+        match scopes.split_first() {
             Some((first, rest)) => {
                 let within = self.under(&done).joined(&File::new(Location::from(Shard::WITHIN)));
                 let make = Make(within.asked());
-                let cone = first.clone();
-                let running = Running { shard: self, cones: rest.to_vec(), carried, done };
-                Followed::Making(Making { make, cone, running })
+                let scope = first.clone();
+                let running = Running { shard: self, scopes: rest.to_vec(), carried, done };
+                Followed::Making(Making { make, scope, running })
             }
             None => Followed::Ended(Ended(Ok(self.borne(&done)))),
         }
     }
 
     fn making(state: Making, made: Result<Written, Refusal>) -> Followed {
-        let Making { cone, running, .. } = state;
-        let Running { shard, cones, carried, done } = running;
+        let Making { scope, running, .. } = state;
+        let Running { shard, scopes, carried, done } = running;
         match made {
             Ok(Written) => {
                 let caught = shard.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
                 let write = Write(caught.asked(), carried.clone());
-                Followed::Filing(Filing { write, cone, running: Running { shard, cones, carried, done } })
+                Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {
                 let path = shard.under(&done);
@@ -151,7 +151,7 @@ impl Shard {
 
     fn borne(&self, done: &[Ran]) -> Answer {
         let ran = done.iter().filter(|ran| ran.succeeded().is_some()).count();
-        let said = format!("{}: {ran} of {} cones as asked", Shard::BORNE, done.len());
+        let said = format!("{}: {ran} of {} crates as asked", Shard::BORNE, done.len());
         let whole = ran == done.len();
         let level = match (self.bearing, whole) {
             (_, true) => Level::Notice,
@@ -170,22 +170,22 @@ impl Shard {
         let held = shard.held;
         let listed = File::texts(shard.inputs(), read).and_then(|[planned, carried]: [Text; 2]| {
             let shards = Shards::read(&planned)?;
-            let cones = shards.cones(held).map(<[Cone]>::to_vec).ok_or(Failure::Unplanned(held))?;
-            Ok((cones, carried))
+            let scopes = shards.scopes(held).map(<[Scope]>::to_vec).ok_or(Failure::Unplanned(held))?;
+            Ok((scopes, carried))
         });
         match listed {
-            Ok((cones, carried)) => shard.following(&cones, carried, Vec::new()),
+            Ok((scopes, carried)) => shard.following(&scopes, carried, Vec::new()),
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
 
     fn filing(state: Filing, written: Result<Written, Refusal>) -> Followed {
-        let Filing { cone, running, .. } = state;
-        let Running { shard, cones, carried, done } = running;
+        let Filing { scope, running, .. } = state;
+        let Running { shard, scopes, carried, done } = running;
         match written {
             Ok(Written) => {
-                let spawn = shard.spawn(&cone, &done);
-                Followed::Mutating(Mutating { spawn, running: Running { shard, cones, carried, done } })
+                let spawn = shard.spawn(&scope, &done);
+                Followed::Mutating(Mutating { spawn, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {
                 let path = shard.under(&done);
@@ -196,9 +196,9 @@ impl Shard {
 
     fn mutating(state: Mutating, spawned: Spawned) -> Followed {
         let Mutating { running, .. } = state;
-        let Running { shard, cones, carried, done } = running;
+        let Running { shard, scopes, carried, done } = running;
         match spawned.ran {
-            Ok(ran) => shard.following(&cones, carried, done.into_iter().chain([ran]).collect()),
+            Ok(ran) => shard.following(&scopes, carried, done.into_iter().chain([ran]).collect()),
             Err(said) => {
                 let program = Program::new(String::from(Shard::PROGRAM));
                 Followed::Ended(Ended(Err(Failure::Unstarted { program, said })))
