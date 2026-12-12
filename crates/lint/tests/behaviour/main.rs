@@ -39,9 +39,9 @@ const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
 const SCORED: [&[&str]; 3] = [
-    &["lint", "--pipelines=tune", "tests/.lint/pipelines/gold.toml", "tests/.lint/pipelines/checkouts"],
-    &["lint", "--pipelines=test", "tests/.lint/pipelines/gold.toml", "tests/.lint/pipelines/checkouts"],
-    &["lint", "--pipelines=test", "tests/.lint/pipelines/gold.toml"],
+    &["--pipelines=tune", "pipelines/gold.toml", "pipelines/checkouts"],
+    &["--pipelines=test", "pipelines/gold.toml", "pipelines/checkouts"],
+    &["--pipelines=test", "pipelines/gold.toml"],
 ];
 
 #[derive(Debug)]
@@ -84,42 +84,33 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let [fed_edit, fed_garbage] =
         [edit, "not json"].map(|input| Design::fed(&home, &manifest, &ran, &Text(input.to_owned())));
     let [denied, unreadable] = [fed_edit?, fed_garbage?];
-    let linted = ["nowhere", "tests/.lint/clean"]
-        .map(|root| Design::fed(&home, &manifest, &words(&["lint", root]), &Text::default()));
-    let codes = linted.into_iter().map(|run| Ok(run?.status.code())).collect::<Result<Vec<Option<i32>>, Failed>>()?;
+    let fixtures = Fixtures(Linted::tree());
+    let linted = ["nowhere", "clean"].map(|root| fixtures.ran(&words(&[root])));
+    let codes = linted.into_iter().map(|run| Ok(run?.verdict)).collect::<Result<Vec<Verdict>, Failed>>()?;
     Passed::all([
         Passed::equal(
             &(denied.status.code(), denied.stdout.is_empty(), unreadable.status.code(), unreadable.stdout.is_empty()),
             &(Some(0_i32), false, Some(1_i32), true),
         ),
-        Passed::equal(&codes, &vec![Some(1_i32), Some(0_i32)]),
+        Passed::equal(&codes, &vec![Verdict::Refused, Verdict::Clean]),
     ])
 }
 
 #[test]
-fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
-    let arguments = [Text("lint".to_owned()), Text("tests/.lint/queries".to_owned())];
-    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
-    let shown = format!("--- out\n{}--- err\n{}", String::from_utf8(ran.stdout)?, String::from_utf8(ran.stderr)?);
+fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(Linted::tree());
+    let ran = fixtures.ran(&[Text("queries".to_owned())])?;
+    let shown = format!("--- out\n{}--- err\n{}", ran.out, ran.err);
     Passed::all([test_failure::golden!("tests/behaviour/read.txt").checked(shown)])
 }
 
 #[test]
-fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
+fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = SCORED.iter().map(|said| {
-        let ran = Design::fed(&home, &manifest, &words(said), &Text::default())?;
-        Ok(format!(
-            "$ design {}\n{:?}\n--- out\n{}--- err\n{}",
-            said.join(" "),
-            ran.status.code(),
-            String::from_utf8(ran.stdout)?,
-            String::from_utf8(ran.stderr)?
-        ))
+        let spoken = words(said);
+        Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
     });
     Passed::all([
         test_failure::golden!("tests/behaviour/pipelines.txt").checked(shown.collect::<Result<String, Failed>>()?)
@@ -128,12 +119,10 @@ fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_chec
 
 #[test]
 fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
-    let arguments = [Text("lint".to_owned()), Text("--timings".to_owned()), Text("tests/.lint/workspace".to_owned())];
-    let ran = Design::fed(&home, &manifest, &arguments, &Text::default())?;
-    let shown = String::from_utf8(ran.stdout)?;
-    let timed = Json::every(&shown).collect::<Result<Vec<Timed>, JsonFailure>>()?;
+    let fixtures = Fixtures(Linted::tree());
+    let arguments = [Text("--timings".to_owned()), Text("workspace".to_owned())];
+    let ran = fixtures.ran(&arguments)?;
+    let timed = Json::every(&ran.out.0).collect::<Result<Vec<Timed>, JsonFailure>>()?;
     let spent: BTreeSet<String> =
         timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| stage.stage.0.clone()).collect();
     let walked = [

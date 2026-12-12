@@ -337,20 +337,17 @@ fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_ne
 struct Tails;
 
 impl Tails {
-    fn of(files: &impl Files, root: &Location, offset: Size) -> Option<Bytes> {
-        let path = root.join("tail.txt");
-        files
-            .write(&path, Bytes::from("0123456789"))
-            .and_then(|_filed| files.read_from(&path, offset))
-            .ignoring(Ignored::Failing)
+    fn of(files: &impl Files, path: &Location, offset: Size) -> Option<Bytes> {
+        files.read_from(path, offset).ignoring(Ignored::Failing)
     }
 }
 
 #[test]
 fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
-    let tails: Vec<Option<Bytes>> =
-        (0..16).map(|at| Tails::of(&Disk, &Location::from(scratch.path()), Size::new(at))).collect();
+    let path = Location::from(scratch.path()).join("tail.txt");
+    Disk.write(&path, Bytes::from("0123456789"))?;
+    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &path, Size::new(at))).collect();
     let wanted: Vec<Option<Bytes>> =
         (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
     Passed::equal(&tails, &wanted)
