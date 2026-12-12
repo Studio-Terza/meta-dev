@@ -7,12 +7,12 @@ use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
 use json_ports::Json;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Written};
 use newtype::{Deserialize, Display, Newtype, Serialize, Wrapping};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
 use crate::named::{File, Row};
+use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Clone, Debug)]
 pub struct Cone {
@@ -86,21 +86,19 @@ struct Walking<Walked: Ord> {
 #[derive(Newtype, Clone, Copy, Debug)]
 struct Depth(usize);
 
-#[derive(State, Debug)]
-#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Cone::reading)]
-struct Reading {
-    #[asks]
-    reads: Vec<Read>,
-    cone: Cone,
-}
+impl Transform for Cone {
+    type Texts = [Text; 3];
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Answer, Failure>>, by = Cone::appending)]
-struct Appending {
-    #[asks]
-    append: Append,
-    cone: Cone,
-    answer: Answer,
+    fn inputs(&self) -> Vec<File> {
+        vec![self.base.clone(), self.head.clone(), self.changed.clone()]
+    }
+
+    fn judged(&self, [base, head, numstat]: [Text; 3]) -> Result<Outputs, Failure> {
+        let reached = Metadata::read(&head)?.reached(&base, &numstat)?;
+        let output = Cone::outputs(&reached)?;
+        let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
+        Ok(Outputs::new(answer).filing(Filing::Appended, self.output.clone(), output))
+    }
 }
 
 impl Cone {
@@ -110,41 +108,11 @@ impl Cone {
         Cone { base, head, changed, output }
     }
 
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), cone: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 3] {
-        [self.base.clone(), self.head.clone(), self.changed.clone()]
-    }
-
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
         let named: Vec<String> = reached.crates().iter().map(|name| name.inner().clone()).collect();
         let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
         Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
-    }
-
-    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Step<Appending, Result<Answer, Failure>> {
-        let Reading { cone, .. } = state;
-        let planned = File::texts(cone.inputs(), read).and_then(|[base, head, numstat]: [Text; 3]| {
-            let reached = Metadata::read(&head)?.reached(&base, &numstat)?;
-            let output = Cone::outputs(&reached)?;
-            let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
-            Ok((output, answer))
-        });
-        match planned {
-            Ok((output, answer)) => {
-                let append = Append(cone.output.asked(), output);
-                Step::Next(Appending { append, cone, answer })
-            }
-            Err(failure) => Step::Ended(Ended(Err(failure))),
-        }
-    }
-
-    fn appending(state: Appending, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Appending { cone, answer, .. } = state;
-        Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: cone.output, said }))
     }
 }
 
