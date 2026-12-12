@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Size, Stamp, Stamps,
-    Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Side, Size, Stamp,
+    Stamps, Text,
 };
 use invariants::Ignoring;
 
@@ -141,6 +141,28 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
         Passed::equal(&path.under(&relative), &None),
         Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
         Passed::equal(&relative.absolute(), &None),
+    ])
+}
+
+#[test]
+fn a_location_gives_what_lies_above_a_named_part_and_the_one_part_below_it() -> Result<ExitCode, Failed> {
+    let path = Location::from("crates/ci/tests/cases/main.rs");
+    let sided = |named, side| path.sided(named, side).map(|beside| beside.display().to_string());
+    let deep = Location::from("tests/a/tests/b");
+    Passed::all([
+        Passed::equal(&sided("tests", Side::Above), &Some(String::from("crates/ci"))),
+        Passed::equal(&sided("tests", Side::Below), &Some(String::from("cases"))),
+        Passed::equal(&sided("absent", Side::Above), &None),
+        Passed::equal(&sided("absent", Side::Below), &None),
+        Passed::equal(&sided("main.rs", Side::Above), &Some(String::from("crates/ci/tests/cases"))),
+        Passed::equal(&sided("main.rs", Side::Below), &None),
+        Passed::equal(&sided("crates", Side::Above), &Some(String::new())),
+        Passed::equal(&sided("crates", Side::Below), &Some(String::from("ci"))),
+        Passed::equal(&deep.sided("tests", Side::Above).map(|above| above.display().to_string()), &Some(String::new())),
+        Passed::equal(
+            &deep.sided("tests", Side::Below).map(|below| below.display().to_string()),
+            &Some(String::from("a")),
+        ),
     ])
 }
 
