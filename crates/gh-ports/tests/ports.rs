@@ -71,6 +71,7 @@ impl Gh {
             | Asked::ReadFrom(..)
             | Asked::Tailed(..)
             | Asked::Statted(..)
+            | Asked::Resolved(..)
             | Asked::Listed(..)
             | Asked::Made(..)
             | Asked::Wrote(..)

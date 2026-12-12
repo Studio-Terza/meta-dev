@@ -49,7 +49,7 @@ $ design lint nowhere bad_manifest/notes
 Refused
 --- out
 --- err
-cannot read nowhere: entity not found
+cannot read nowhere: it does not exist
 no Rust sources found under bad_manifest/notes
 $ design lint workspace/app workspace/store-ports
 Violations

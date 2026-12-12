@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use digest_ports::{Digested, Hex};
-use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
+use file_ports::{Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
+use machine::{File, Refusal, Write};
 use newtype::{Newtype, Wrapping};
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
@@ -19,8 +20,8 @@ pub enum Recording {
 }
 
 #[derive(Debug)]
-pub struct Cache<'run> {
-    working: &'run Root,
+pub struct Cache {
+    working: Root,
     root: Root,
 }
 
@@ -34,8 +35,8 @@ pub struct Filing {
 }
 
 #[derive(Debug)]
-pub struct Compared<'run> {
-    pub cache: Cache<'run>,
+pub struct Compared {
+    pub cache: Cache,
     pub drifts: Vec<Drift>,
     pub filings: Vec<Filing>,
 }
@@ -54,35 +55,32 @@ pub enum Drift {
     #[error("cannot render a cached query: {0}")]
     Unrendered(#[from] JsonFailure),
     #[error("cannot write {}: {source}", .path.0.display())]
-    Unfiled { path: Cached, source: FileFailure },
+    Unfiled { path: Cached, source: Refusal },
 }
 
 impl Filing {
-    pub fn filed(&self, files: &impl Files, cache: &Cache<'_>) -> Result<Filed, Drift> {
-        let made = files.create_directories(&cache.directory());
-        made.and_then(|_made| files.write(&self.path.0, Bytes::from(self.text.read())))
-            .map_err(|source| Drift::Unfiled { path: cache.shown(&self.path), source })
+    pub fn written(&self) -> Write {
+        Write(File::new(self.path.0.clone()), self.text.clone())
+    }
+
+    pub fn shown(&self, cache: &Cache) -> Cached {
+        cache.shown(&self.path)
     }
 }
 
-impl<'run> Cache<'run> {
+impl Cache {
     const DIRECTORY: &'static str = ".sqlx";
     const SCHEMA: &'static str = "crates/design-messages/src/schema.sql";
 
-    pub fn new(working: &'run Root, root: &Root) -> Cache<'run> {
-        Cache { working, root: Root::new(working.inner().join(root.inner()).normalized()) }
+    pub fn new(working: &Root, root: &Root) -> Cache {
+        Cache { working: working.clone(), root: Root::new(working.inner().join(root.inner()).normalized()) }
     }
 
-    pub fn named(&self, files: &impl Files) -> Vec<Location> {
-        let listed = files.entries(&self.directory()).ignoring(Ignored::Uncached).unwrap_or_default();
-        listed.into_iter().chain([self.schema().0]).collect()
-    }
-
-    fn directory(&self) -> Location {
+    pub fn directory(&self) -> Location {
         self.root.inner().join(Cache::DIRECTORY)
     }
 
-    fn schema(&self) -> Cached {
+    pub fn schema(&self) -> Cached {
         Cached(self.root.inner().join(Cache::SCHEMA))
     }
 
@@ -91,7 +89,7 @@ impl<'run> Cache<'run> {
         Cached(inside.unwrap_or_else(|| path.0.clone()))
     }
 
-    pub fn compared(self, holding: &Holding, judged: &Judged, recording: Recording) -> Compared<'run> {
+    pub fn compared(self, holding: &Holding, judged: &Judged, recording: Recording) -> Compared {
         let described = holding.text(&self.schema().0).map(|schema| self.wanted(schema, judged));
         match described {
             Some(Ok(wanted)) => self.recorded(holding, wanted, recording),
@@ -114,7 +112,7 @@ impl<'run> Cache<'run> {
             .collect()
     }
 
-    fn recorded(self, holding: &Holding, wanted: BTreeMap<Cached, Text>, recording: Recording) -> Compared<'run> {
+    fn recorded(self, holding: &Holding, wanted: BTreeMap<Cached, Text>, recording: Recording) -> Compared {
         let directory = self.directory();
         let held: BTreeMap<Cached, &Text> = holding
             .below(&directory)

@@ -8,6 +8,7 @@ mod failure;
 mod families;
 mod finding;
 mod gate;
+pub mod gathering;
 mod hooks;
 mod ignored;
 mod judged;
@@ -29,6 +30,7 @@ mod walk;
 mod workspace;
 
 pub use families::Families;
+pub use gathering::{Gathering, Sought};
 pub use judged::{Judged, Shown, Verdict};
 pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;

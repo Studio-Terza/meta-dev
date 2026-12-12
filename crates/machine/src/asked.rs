@@ -27,6 +27,7 @@ pub enum Asked {
     ReadFrom(File, Size),
     Tailed(File, Size, Timeout),
     Statted(File),
+    Resolved(File),
     Listed(File),
     Made(File),
     Wrote(File, Text),
@@ -46,6 +47,7 @@ pub enum Answered {
     Filed(Result<Bytes, Refusal>),
     Tailed(Result<Tailed, Refusal>),
     Kind(Kind),
+    Resolved(Result<File, Refusal>),
     Listed(Result<Vec<File>, Refusal>),
     Rows(Result<Vec<Vec<Value>>, Refusal>),
     Committed(Result<store_ports::Written, Refusal>),
@@ -116,6 +118,7 @@ enum Recorded {
     Taken,
     Tailed { text: Recording, born: Minutes, touched: Minutes },
     Kind(Kinded),
+    Resolved(Recording),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
     Committed(Changed),
@@ -154,6 +157,9 @@ pub struct Tail(pub File, pub Size, pub Timeout);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stat(pub File);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Resolve(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct List(pub File);
@@ -204,6 +210,7 @@ impl Answered {
             Answered::Filed(_)
             | Answered::Tailed(_)
             | Answered::Kind(_)
+            | Answered::Resolved(_)
             | Answered::Listed(_)
             | Answered::Rows(_)
             | Answered::Committed(_) => Elapsed::default(),
@@ -299,6 +306,7 @@ impl Asked {
             | Asked::ReadFrom(..)
             | Asked::Tailed(..)
             | Asked::Statted(_)
+            | Asked::Resolved(_)
             | Asked::Listed(_)
             | Asked::Made(_)
             | Asked::Wrote(..)
@@ -452,6 +460,29 @@ impl Request for Stat {
     }
 }
 
+impl Request for Resolve {
+    type Answer = Result<File, Refusal>;
+
+    fn asked(&self, _: Wall) -> Asked {
+        Asked::Resolved(self.0.clone())
+    }
+
+    fn heard(&self, answered: &Answered, _: Wall) -> Result<File, Refusal> {
+        match answered {
+            Answered::Resolved(resolved) => resolved.clone(),
+            Answered::Ran(..)
+            | Answered::Waited(_)
+            | Answered::Filed(_)
+            | Answered::Tailed(_)
+            | Answered::Kind(_)
+            | Answered::Listed(_)
+            | Answered::Rows(_)
+            | Answered::Committed(_)
+            | Answered::All(_) => Err(answered.refused()),
+        }
+    }
+}
+
 impl Request for List {
     type Answer = Result<Vec<File>, Refusal>;
 
@@ -568,6 +599,7 @@ impl From<Recorded> for Answered {
                 Answered::Tailed(Ok(Tailed { bytes, aged: Aged::recorded(born, touched) }))
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
+            Recorded::Resolved(path) => Answered::Resolved(Ok(File(Location::from(path.0)))),
             Recorded::Listed(paths) => {
                 Answered::Listed(Ok(paths.into_iter().map(|path| File(Location::from(path.0))).collect()))
             }
