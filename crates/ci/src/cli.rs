@@ -50,8 +50,8 @@ impl Cli {
             [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, reach, base, head, unselected, shards, output] if name == Cli::PLAN => {
-                let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
+            [name, workspace, diff, changed, base, head, unselected, shards, output] if name == Cli::PLAN => {
+                let files = [workspace, diff, changed, base, head, unselected, shards, output];
                 Cli::Plan(Plan::new(files.map(Cli::file)))
             }
             [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
