@@ -23,5 +23,8 @@ port-core = { path = "../port-core" }
 proptest.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+strum.workspace = true
+
 [lints]
 workspace = true
