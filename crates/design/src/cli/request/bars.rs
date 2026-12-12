@@ -49,14 +49,6 @@ pub(crate) enum Unbarred {
     Untyped(Given),
 }
 
-impl Unbarred {
-    pub fn spec(&self) -> &Given {
-        match self {
-            Unbarred::Unread(spec) | Unbarred::Untyped(spec) => spec,
-        }
-    }
-}
-
 impl Barred {
     pub fn new(pull: PullNumber, viewed: Viewed, checks: &[Check]) -> Barred {
         let green = checks.iter().filter(|check| check.state() == Bucket::Passed);

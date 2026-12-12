@@ -20,7 +20,7 @@ use super::super::persistence::Persistence;
 use super::super::{Ground, Kept, Local, Origin, Place, Transcripts};
 use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
-use crate::cli::request::bars::Barred;
+use crate::cli::request::bars::{Barred, Unbarred};
 use crate::cli::request::cited::Detail;
 use crate::cli::uttered::Uttered;
 use turns::Ledger;
@@ -253,7 +253,9 @@ impl Spending {
         let Spent { calls, tools, worktrees, runs } = spent;
         let specs = match Barred::specs(&files, read) {
             Ok(specs) => Ok(specs),
-            Err(unbarred) => Err(Failure::Unbarred { spec: unbarred.spec().inner().clone() }),
+            Err(Unbarred::Unread(spec) | Unbarred::Untyped(spec)) => {
+                Err(Failure::Unbarred { spec: spec.inner().clone() })
+            }
         };
         match specs.and_then(|typed| worktrees.ran(&runs).map(|ran| (typed, ran))) {
             Ok((typed, ran)) => {

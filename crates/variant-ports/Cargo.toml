@@ -17,5 +17,8 @@ bench = false
 invariants = { path = "../invariants" }
 strum.workspace = true
 
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true

@@ -14,7 +14,7 @@ use variant_ports::Enumerated;
 use crate::failure::Failure;
 use crate::model::Attributes;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Level {
     directories: Vec<Location>,
     sources: Vec<Location>,
@@ -27,7 +27,7 @@ struct Unlisted {
     kind: io::ErrorKind,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
@@ -50,9 +50,9 @@ impl<'files, Held: Files> Stepping for Reading<'files, Held> {
                 let Level { sources, unlisted, .. } = Tree::levels(files, canonical);
                 let above = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
                 let rooted = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
-                Level { sources: above.chain(sources).chain(rooted).collect(), unlisted, ..Level::default() }
+                Level { directories: Vec::new(), sources: above.chain(sources).chain(rooted).collect(), unlisted }
             }
-            Err(_unfound) => Level::default(),
+            Err(_unfound) => Level::none(),
         };
         let Holding { texts: read, roots: placed } = holding.added(files, &level.sources);
         let roots = placed.into_iter().chain([(joined.normalized(), found)]).collect();
@@ -78,6 +78,10 @@ pub(crate) struct Tree {
 }
 
 impl Level {
+    fn none() -> Level {
+        Level { directories: Vec::new(), sources: Vec::new(), unlisted: Vec::new() }
+    }
+
     fn joined(self, other: Level) -> Level {
         Level {
             directories: self.directories.into_iter().chain(other.directories).collect(),
@@ -91,7 +95,7 @@ impl From<BTreeMap<Location, Text>> for Holding {
     fn from(texts: BTreeMap<Location, Text>) -> Holding {
         Holding {
             texts: texts.into_iter().map(|(path, text)| (path.normalized(), Ok(text))).collect(),
-            ..Holding::default()
+            roots: BTreeMap::new(),
         }
     }
 }
@@ -104,14 +108,15 @@ impl From<BTreeMap<Location, Bytes>> for Holding {
                 .map_err(|_undecoded| io::ErrorKind::InvalidData);
             (path.normalized(), text)
         });
-        Holding { texts: decoded.collect(), ..Holding::default() }
+        Holding { texts: decoded.collect(), roots: BTreeMap::new() }
     }
 }
 
 impl Holding {
     pub fn read(files: &impl Files, working: &Location, roots: &[Location]) -> Holding {
         let given = roots.iter().map(|root| working.join(root));
-        Walk::stepped(Reading { holding: Holding::default(), files }, given).holding
+        let holding = Holding { texts: BTreeMap::new(), roots: BTreeMap::new() };
+        Walk::stepped(Reading { holding, files }, given).holding
     }
 
     #[must_use]
@@ -206,14 +211,14 @@ impl Tree {
     }
 
     fn levels(files: &impl Files, top: &Location) -> Level {
-        let first = Level { directories: vec![top.clone()], ..Level::default() };
+        let first = Level { directories: vec![top.clone()], sources: Vec::new(), unlisted: Vec::new() };
         let levels = iter::successors(Some(first), |level| {
             level.directories.first().map(|_entering| {
                 let entered = level.directories.iter().map(|directory| Tree::walked(files, directory));
-                entered.reduce(Level::joined).unwrap_or_default()
+                entered.reduce(Level::joined).unwrap_or_else(Level::none)
             })
         });
-        levels.reduce(Level::joined).unwrap_or_default()
+        levels.reduce(Level::joined).unwrap_or_else(Level::none)
     }
 
     fn walked(files: &impl Files, directory: &Location) -> Level {

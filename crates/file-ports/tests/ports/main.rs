@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Size, Stamp, Stamps, Text,
 };
 use invariants::Ignoring;
 
@@ -146,6 +146,42 @@ fn inside_names_the_part_below_a_base_and_nothing_for_a_path_outside_it() -> Res
 }
 
 #[test]
+fn a_path_names_its_parts_its_parent_and_its_ancestors_and_reads_back_as_the_text_it_was_made_of()
+-> Result<ExitCode, Failed> {
+    let path = Location::from("/home/one/two.txt".to_owned());
+    let parts: Vec<std::ffi::OsString> = path.components().map(|part| part.as_os_str().to_owned()).collect();
+    let ancestors: Vec<Location> = path.ancestors().collect();
+    let renamed = [
+        path.renamed(Renaming::Extension("md")),
+        path.renamed(Renaming::AddedExtension("bak")),
+        path.renamed(Renaming::Suffix(".old")),
+    ];
+    Passed::all([
+        Passed::equal(&path.parent(), &Some(Location::from("/home/one"))),
+        Passed::equal(&Location::from("one.txt").parent(), &Some(Location::default())),
+        Passed::equal(&path.to_str(), &Some("/home/one/two.txt")),
+        Passed::equal(&path.to_string_lossy().into_owned(), &"/home/one/two.txt".to_owned()),
+        Passed::equal(&path.absolute(), &Some(&path)),
+        Passed::equal(&Location::from("one/two.txt").absolute(), &None),
+        Passed::equal(&Location::from("/home/./one/../one/two.txt").normalized(), &path),
+        Passed::equal(&parts.len(), &4),
+        Passed::equal(&parts.into_iter().collect::<Location>(), &path),
+        Passed::equal(
+            &ancestors,
+            &vec![path.clone(), Location::from("/home/one"), Location::from("/home"), Location::from("/")],
+        ),
+        Passed::equal(
+            &renamed,
+            &[
+                Location::from("/home/one/two.md"),
+                Location::from("/home/one/two.txt.bak"),
+                Location::from("/home/one/two.txt.old".to_owned()),
+            ],
+        ),
+    ])
+}
+
+#[test]
 fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let at = |name: &str| Location::from(scratch.path()).join(name);
@@ -209,7 +245,9 @@ struct Batches;
 impl Batches {
     fn on(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
         files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
-        assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
+        let deep = files.size(&root.join("deep.txt"))?;
+        assert_eq!((deep, *deep.inner()), (Size::new(5), 5));
+        assert_eq!(Size::from(&Bytes::from("123")), Size::new(3));
         Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
     }
 }
