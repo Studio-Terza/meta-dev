@@ -1,5 +1,5 @@
 use proc_macro2::{Ident, Span, TokenStream};
-use quote::{ToTokens, quote};
+use quote::quote;
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Token, Type};
@@ -27,23 +27,18 @@ enum Presence {
     Maybe,
 }
 
-#[derive(Debug)]
-pub struct Typed {
-    ident: Ident,
-    column: Type,
-}
-
 #[derive(Debug, thiserror::Error)]
 #[error("column {0} is described with a type that maps to no Rust type; name its type, as in \"{0}!: String\"")]
 struct Unmapped(Ident);
 
-impl Typed {
-    pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
+impl ColumnName {
+    pub fn typed(described: &Described<ColumnName>, span: Span) -> syn::Result<TokenStream> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
         let spelled = described.storage().spelled().map(syn::parse_str::<Type>).transpose()?;
         let base = overridden.clone().or(spelled).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
-        let presence = nullability.presence(described);
-        Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
+        let column = nullability.presence(described).wrapped(base);
+        let decoded = quote!(::store_ports::FromValue);
+        Ok(quote!(#ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),))
     }
 }
 
@@ -88,17 +83,5 @@ impl Presence {
             Presence::Always => base,
             Presence::Maybe => syn::parse_quote!(::core::option::Option<#base>),
         }
-    }
-}
-
-impl ToTokens for Typed {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Typed { ident, column } = self;
-        let decoded = quote!(::store_ports::FromValue);
-        let written = quote! {
-            #tokens
-            #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
-        };
-        *tokens = written;
     }
 }

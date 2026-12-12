@@ -5,7 +5,7 @@ use syn::{Error, Field, Ident, Type};
 #[derive(Debug)]
 pub struct Bound {
     name: Ident,
-    column: Type,
+    encoded: TokenStream,
 }
 
 impl Bound {
@@ -17,17 +17,17 @@ impl Bound {
             Type::Reference(lent) => lent.elem.as_ref().clone(),
             owned => owned.clone(),
         };
-        Ok(Bound { name, column })
+        let encode = quote!(::store_ports::IntoArgument::into_argument);
+        let raw = quote!(::store_ports::Column);
+        let encoded = quote!(#encode(<#column as #raw>::raw(#name)));
+        Ok(Bound { name, encoded })
     }
 
     pub fn name(&self) -> &Ident {
         &self.name
     }
 
-    pub fn encoded(&self) -> TokenStream {
-        let Bound { name, column } = self;
-        let encode = quote!(::store_ports::IntoArgument::into_argument);
-        let raw = quote!(::store_ports::Column);
-        quote!(#encode(<#column as #raw>::raw(#name)))
+    pub fn encoded(&self) -> &TokenStream {
+        &self.encoded
     }
 }
