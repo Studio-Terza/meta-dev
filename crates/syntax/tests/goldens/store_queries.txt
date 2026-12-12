@@ -1,0 +1,7 @@
+Violations
+--- out
+--- err
+a crate exports exactly what another crate uses:
+src/lib.rs:3: Message is exported but no other crate names it; export it when a user appears
+src/lib.rs:9: Messages is exported but no other crate names it; export it when a user appears
+src/lib.rs:12: Unlisted is exported but no other crate names it; export it when a user appears

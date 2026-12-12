@@ -126,7 +126,7 @@ impl Holding {
             Err(FileFailure::Missing(_absent)) => None,
             Err(FileFailure::Failed(failure)) => Some((path.normalized(), Err(failure.kind()))),
         });
-        Holding { texts: self.texts.into_iter().chain(texts).collect(), ..self }
+        Holding { texts: self.texts.into_iter().chain(texts).collect(), roots: self.roots }
     }
 
     pub fn text(&self, path: &Location) -> Result<Option<&Text>, FileFailure> {
