@@ -18,6 +18,8 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+const EXCLUDED: &str = "members/libs/skipped";
+const SKIPPED: &str = "members_skipped";
 const WALKED: &str = ".tree";
 const LIBRARY: &str = "src/lib.rs";
 const GONE: &str = "src/gone.rs";
@@ -100,6 +102,15 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let holding = Holding::from(fixtures.files().clone());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
+}
+
+#[test]
+fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::tree();
+    let goldens = Goldens::tree();
+    let holding = Holding::from(fixtures.files().clone());
+    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted.shown())
 }
 
 #[test]
