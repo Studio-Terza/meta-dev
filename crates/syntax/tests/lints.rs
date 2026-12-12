@@ -21,6 +21,8 @@ const MANIFEST: &str = "Cargo.toml";
 const SMELLS_FILE: &str = "smells.toml";
 const UNREADABLE: [u8; 2] = [0xff, 0xfe];
 const HERE: &str = ".";
+const UNFOUND: &str = "nowhere";
+const FLOW: &str = "flow";
 const GOLD: &str = r#"
 [[family]]
 pull = 1
@@ -152,10 +154,17 @@ fn a_timed_run_writes_what_each_stage_of_its_reading_spent() -> Result<ExitCode,
     let mut out = Vec::new();
     let verdict = judged.written(Shown::Timings, &mut out, &mut Vec::new())?;
     let told = String::from_utf8(out)?;
+    let nowhere = Judged::read(&holding, &Location::from(FIXTURES), &[Location::from(UNFOUND)], Shown::Timings);
+    let mut missed = Vec::new();
+    let refused = nowhere.written(Shown::Timings, &mut missed, &mut Vec::new())?;
+    let unfound = String::from_utf8(missed)?;
     Passed::all([
         Passed::equal(&told.matches("\"stage\":\"run\"").count(), &1),
         Passed::equal(&told.contains("\"said\":\"parse each file once\""), &true),
+        Passed::equal(&told.contains("\"said\":\"join what every file claimed into one reading\""), &true),
         Passed::equal(&verdict, &Verdict::Violations),
+        Passed::equal(&unfound.contains("\"stage\":\"find\""), &true),
+        Passed::equal(&refused, &Verdict::Refused),
     ])
 }
 
@@ -176,20 +185,24 @@ fn a_gold_names_the_commits_of_its_half_and_scores_each_family_it_holds_against_
     let holding = Holding::from(fixtures.files().clone());
     let at = Location::from(FIXTURES).join(PIPELINES);
     let here = [Location::from(HERE)];
-    let flagged = |shown| Judged::read(&holding, &at, &here, shown).families();
-    let held = BTreeMap::from([("before", flagged(Shown::Families)), ("after", flagged(Shown::Families))]);
-    let alone = BTreeMap::from([("before", flagged(Shown::Families))]);
+    let flagged = |root: &Location| Judged::read(&holding, root, &here, Shown::Families).families();
+    let other = Location::from(FIXTURES).join(FLOW);
+    let held = BTreeMap::from([("before", flagged(&at)), ("after", flagged(&at))]);
+    let alone = BTreeMap::from([("before", flagged(&at))]);
+    let shaped = BTreeMap::from([("before", flagged(&at)), ("after", flagged(&other))]);
     let gold = Gold::read(GOLD).map_err(|untyped| Failed::from(untyped.to_string()))?;
     let commits: Vec<&str> = gold.commits(Half::Test).into_iter().collect();
     let tune: Vec<&str> = gold.commits(Half::Tune).into_iter().collect();
     let kept = format!("{:?}", Scored::tally(&gold.scored(Half::Test, &held)));
     let gone = format!("{:?}", Scored::tally(&gold.scored(Half::Test, &alone)));
+    let reshaped = format!("{:?}", Scored::tally(&gold.scored(Half::Test, &shaped)));
     let missed = format!("{:?}", Scored::tally(&gold.scored(Half::Tune, &held)));
     Passed::all([
         Passed::equal(&commits, &vec!["after", "before"]),
         Passed::equal(&tune, &vec!["tuned", "turned"]),
         Passed::equal(&kept.contains("families: Count(1), found: Count(1), gone: Count(0)"), &true),
         Passed::equal(&gone.contains("families: Count(1), found: Count(1), gone: Count(1)"), &true),
+        Passed::equal(&reshaped.contains("families: Count(1), found: Count(1), gone: Count(1)"), &true),
         Passed::equal(&missed.contains("families: Count(1), found: Count(0), gone: Count(0)"), &true),
     ])
 }

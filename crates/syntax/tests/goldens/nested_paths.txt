@@ -1,0 +1,22 @@
+Violations
+--- out
+--- err
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/held.rs:4: primitive leaf in signature; wrap it in a newtype
+src/outer/inner.rs:4: primitive leaf in signature; wrap it in a newtype
+control flow is an expression; every branch yields the value the function returns:
+src/held.rs:5: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/held.rs:6: loop; drive an iterator with combinators, const fns excepted
+src/held.rs:7: compound assignment to a local; build the value in one expression or give its type an updater method
+src/held.rs:8: if without else yields nothing; use then_some, filter, or an else branch that produces the value
+src/outer/inner.rs:5: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/outer/inner.rs:6: loop; drive an iterator with combinators, const fns excepted
+src/outer/inner.rs:7: compound assignment to a local; build the value in one expression or give its type an updater method
+src/outer/inner.rs:8: if without else yields nothing; use then_some, filter, or an else branch that produces the value
+a crate exports exactly what another crate uses:
+src/beside.rs:2: held is exported but no other crate names it; export it when a user appears
+src/held.rs:1: Held is exported but no other crate names it; export it when a user appears
+src/lib.rs:1: beside is exported but no other crate names it; export it when a user appears
+src/lib.rs:3: outer is exported but no other crate names it; export it when a user appears
+src/lib.rs:4: inner is exported but no other crate names it; export it when a user appears
+src/outer/inner.rs:1: Inner is exported but no other crate names it; export it when a user appears
