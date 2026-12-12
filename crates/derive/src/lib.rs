@@ -11,7 +11,7 @@ use expand::step::Step;
 use expand::store::{Columns, Statement};
 use expand::tree::Embedded;
 use expand::{Expansion, Input};
-use file_ports::{Disk, Files, Location};
+use file_ports::{Disk, Location};
 use proc_macro::TokenStream;
 
 #[proc_macro_derive(Edge, attributes(edge))]
@@ -121,7 +121,7 @@ pub fn derive_spelled(input: TokenStream) -> TokenStream {
 
 #[proc_macro_derive(Statement, attributes(statement))]
 pub fn derive_statement(input: TokenStream) -> TokenStream {
-    Statement::read(input.into(), |path| Disk.read_text(path)).into()
+    Statement::read(input.into(), &Disk).into()
 }
 
 #[proc_macro_derive(Embedded, attributes(embedded))]

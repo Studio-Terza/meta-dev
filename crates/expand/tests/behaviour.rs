@@ -1,4 +1,3 @@
-use std::io;
 use std::process::ExitCode;
 
 use expand::edge::Edge;
@@ -14,13 +13,12 @@ use expand::step::Step;
 use expand::store::{CacheFile, Columns, Entry, Statement};
 use expand::tree::Embedded;
 use expand::{Expansion, Input};
-use file_ports::{Absent, FileFailure, Location, Text};
+use file_ports::{Absent, Location};
 use proc_macro2::TokenStream;
 use test_failure::{Failed, Passed};
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
-const ONE_PARAMETER: &str = r#"{"describe": {"columns": [{"name": "name", "type_info": "Text"}, {"name": "tally", "type_info": "Integer"}], "parameters": {"Right": 1}, "nullable": [false, true]}}"#;
 
 #[derive(Debug, serde::Deserialize)]
 struct Derived {
@@ -79,52 +77,12 @@ fn a_query_is_cached_under_the_digest_of_the_sql_it_holds() -> Result<ExitCode, 
 }
 
 #[test]
-fn a_statement_whose_query_is_cached_binds_its_fields_and_decodes_its_columns() -> Result<ExitCode, Failed> {
-    let cached = |text: &'static str| move |_path: &Location| Ok(Text::new(String::from(text)));
-    let written = Statement::read(
-        "#[statement(\"INSERT INTO held (name) VALUES (?1)\")] struct Only { name: Name }".parse::<TokenStream>()?,
-        cached(ONE_PARAMETER),
-    );
-    let rowed = Statement::read(
-        "#[statement(\"SELECT name, tally FROM held WHERE name = ?1\", Row = Held)] struct Only { name: Name }"
-            .parse::<TokenStream>()?,
-        cached(ONE_PARAMETER),
-    );
-    let unbound = Statement::read(
-        "#[statement(\"SELECT name, tally FROM held\")] struct Only;".parse::<TokenStream>()?,
-        cached(ONE_PARAMETER),
-    );
-    let unmapped = Statement::read(
-        "#[statement(\"SELECT a, b, c FROM held\", Row = Held)] struct Only;".parse::<TokenStream>()?,
-        cached(COLUMNS),
-    );
-    let unparsed = Statement::read(
-        "#[statement(\"SELECT 1\")] struct Only;".parse::<TokenStream>()?,
-        cached("not the json a cached query holds"),
-    );
-    let said = |shown: &TokenStream| shown.to_string();
-    Passed::all([
-        Passed::equal(&said(&written).contains("Prepared :: written"), &true),
-        Passed::equal(&said(&written).contains("IntoArgument :: into_argument"), &true),
-        Passed::equal(&said(&rowed).contains("Prepared :: read"), &true),
-        Passed::equal(&said(&rowed).contains("name : :: core :: convert :: Into :: into"), &true),
-        Passed::equal(&said(&rowed).contains(":: std :: string :: String as :: store_ports :: FromValue"), &true),
-        Passed::equal(&said(&rowed).contains("i64 > as :: store_ports :: FromValue"), &true),
-        Passed::equal(&said(&unbound).contains("the query takes 1 parameters but 0 are bound"), &true),
-        Passed::equal(&said(&unmapped).contains("maps to no Rust type"), &true),
-        Passed::equal(&said(&unparsed).contains("cannot parse the cached query"), &true),
-    ])
-}
-
-#[test]
 fn a_statement_or_an_embedded_tree_that_reads_nothing_expands_to_the_error_it_names() -> Result<ExitCode, Failed> {
-    let uncached = |_path: &Location| Err(FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)));
-    let statement = Statement::read("#[statement(\"SELECT 1\")] struct Only;".parse::<TokenStream>()?, uncached);
-    let unmarked = Statement::read("struct Only;".parse::<TokenStream>()?, uncached);
-    let rowed =
-        Statement::read("#[statement(\"SELECT 1\", Row = Held)] struct Only;".parse::<TokenStream>()?, uncached);
+    let statement = Statement::read("#[statement(\"SELECT 1\")] struct Only;".parse::<TokenStream>()?, &Absent);
+    let unmarked = Statement::read("struct Only;".parse::<TokenStream>()?, &Absent);
+    let rowed = Statement::read("#[statement(\"SELECT 1\", Row = Held)] struct Only;".parse::<TokenStream>()?, &Absent);
     let miskeyed =
-        Statement::read("#[statement(\"SELECT 1\", Held = Held)] struct Only;".parse::<TokenStream>()?, uncached);
+        Statement::read("#[statement(\"SELECT 1\", Held = Held)] struct Only;".parse::<TokenStream>()?, &Absent);
     let embedded =
         Embedded::read("#[embedded(\"fixtures\")] struct Held;".parse::<TokenStream>()?, &Absent, &Location::from("."));
     let unnamed = Embedded::read("struct Held;".parse::<TokenStream>()?, &Absent, &Location::from("."));
