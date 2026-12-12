@@ -7,7 +7,7 @@ use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::bound::{Bound, Envelope};
 use grammar::detail::{Cited, Delivery};
-use grammar::git::{Blames, Hunks, Worktree, Worktrees};
+use grammar::git::{Blames, Hunks, Range, Worktree, Worktrees};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
@@ -27,6 +27,7 @@ test_failure::round_trips! {
     read SpecLine => "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?";
     read Cited => "[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}";
     read BranchName => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
+    read Range => "[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}";
 }
 
 #[test]
@@ -188,8 +189,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
         .chain(Lexed("diff", &texts.diffs).shown(|text| {
             let hunks = Hunks::from(text);
-            let read: Vec<(&str, NonZeroU32, NonZeroU32)> =
-                hunks.read().iter().map(|hunk| (hunk.path(), hunk.from(), hunk.lines())).collect();
+            let read: Vec<String> =
+                hunks.read().iter().map(|hunk| format!("{} -L {}", hunk.path(), hunk.range())).collect();
             format!("{read:?}")
         }))
         .chain(Lexed("blame", &texts.blames).shown(|text| format!("{:?}", Blames::from(text).read())))

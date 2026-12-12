@@ -1,10 +1,8 @@
-use std::num::NonZeroU32;
-
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use git_ports::{Blame, Branch, Changes, CommitSha, Listing, Log, Remote, Unbranched, Unhexed};
 use grammar::Grammar;
-use grammar::git::Worktree;
+use grammar::git::{Hunks, Worktree};
 use grammar::report::BranchName;
 use machine::{Answered, Asked, Request};
 use timer_ports::{Elapsed, Wall};
@@ -133,30 +131,37 @@ fn a_commit_sha_is_forty_hexadecimal_digits_and_shows_them_back() {
 }
 
 #[test]
-fn a_blame_asks_for_one_range_at_one_base_and_hears_the_commit_of_each_line() -> Result<(), Unread> {
-    let git = Git::of()?;
-    let blame = Blame {
-        from: NonZeroU32::new(12).ok_or(Unread::Absent("first line"))?,
-        lines: NonZeroU32::new(3).ok_or(Unread::Absent("line count"))?,
-        base: BASE.parse()?,
-        path: Location::from("crates/one.rs"),
-        directory: Location::from("/w"),
+fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_line() {
+    let checked = || -> Result<(), Unread> {
+        let git = Git::of()?;
+        let hunks = Hunks::from("--- a/crates/one.rs\n@@ -12,3 +12,4 @@\n");
+        let hunk = hunks.read().first().ok_or(Unread::Absent("hunk"))?;
+        let blame = Blame {
+            range: hunk.range(),
+            base: BASE.parse()?,
+            path: Location::from(hunk.path()),
+            directory: Location::from("/w"),
+        };
+        let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
+        assert_eq!(git.spoken(&blame), spoken.map(String::from));
+        let printed = format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\n");
+        let blamed = git.heard(&blame, &printed).map(|heard| heard.blames().read().join(" "));
+        assert_eq!(blamed.map_err(|unheard| unheard.to_string()), Ok(format!("{HEAD} {BASE} {HEAD}")));
+        Ok(())
     };
-    let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
-    assert_eq!(git.spoken(&blame), spoken.map(String::from));
-    let printed = format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\n");
-    let blamed = git.heard(&blame, &printed).map(|heard| heard.blames().read().join(" "));
-    assert_eq!(blamed.map_err(|unheard| unheard.to_string()), Ok(format!("{HEAD} {BASE} {HEAD}")));
-    Ok(())
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
-fn a_log_asks_for_one_commit_s_message_and_hears_it_whole() -> Result<(), Unread> {
-    let git = Git::of()?;
-    let log = Log { commit: HEAD.parse()?, directory: Location::from("/w") };
-    assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
-    let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
-    let heard = git.heard(&log, printed).map(|logged| logged.as_ref().to_owned());
-    assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from(printed)));
-    Ok(())
+fn a_log_asks_for_one_commit_s_message_and_hears_it_whole() {
+    let checked = || -> Result<(), Unread> {
+        let git = Git::of()?;
+        let log = Log { commit: HEAD.parse()?, directory: Location::from("/w") };
+        assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
+        let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
+        let heard = git.heard(&log, printed).map(|logged| logged.as_ref().to_owned());
+        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from(printed)));
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }

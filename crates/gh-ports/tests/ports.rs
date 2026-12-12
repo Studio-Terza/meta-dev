@@ -5,8 +5,8 @@ use file_ports::Location;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, CheckedOutPull, ChecksList, ChecksWatch, Closed, ClosedPulls, CommitSha,
     Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff,
-    PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus, State,
-    Unhexed, Unowned, Viewed, Workflow, Workflowed,
+    PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus,
+    State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
 };
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
@@ -140,9 +140,9 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
         let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
         let read = gh.heard(&asking, printed).map(|diff| {
             let hunks = diff.hunks();
-            hunks.read().iter().map(|hunk| format!("{} {} {}", hunk.path(), hunk.from(), hunk.lines())).collect()
+            hunks.read().iter().map(|hunk| format!("{} {}", hunk.path(), hunk.range())).collect()
         });
-        assert_eq!(read.map_err(|unheard| unheard.to_string()), Ok(vec![String::from("crates/one.rs 12 7")]));
+        assert_eq!(read.map_err(|unheard| unheard.to_string()), Ok(vec![String::from("crates/one.rs 12,+7")]));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

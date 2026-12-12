@@ -1,10 +1,13 @@
+use std::fmt;
 use std::num::NonZeroU32;
 
+use derive::Foreign;
+use invariants::Ignoring;
 use logos::Logos;
 use pipeline::{Stepping, Walk};
 
 use crate::report::BranchName;
-use crate::{Grammar, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Porcelain<'text> {
@@ -50,10 +53,12 @@ enum Diffed {
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Ranged {
-    #[regex("[0-9]+", |lexer| lexer.slice().parse().ok())]
+    #[regex("[0-9]+", |lexer| Reading::counted(lexer.slice()))]
     Count(NonZeroU32),
     #[token(",")]
     Comma,
+    #[token("+")]
+    Plus,
     #[regex(" [^\n]*", logos::skip, allow_greedy = true)]
     Rest,
 }
@@ -76,6 +81,11 @@ pub struct Worktree<'text> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunk<'text> {
     path: &'text str,
+    range: Range,
+}
+
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Range {
     from: NonZeroU32,
     lines: NonZeroU32,
 }
@@ -159,7 +169,7 @@ impl<'text> From<&'text str> for Hunks<'text> {
             Lined::Line(line) => Some(line),
             Lined::Break => None,
         });
-        Hunks(read.fold(Reading::default(), Reading::heard).hunks)
+        Hunks(Walk::stepped(Reading::default(), read).hunks)
     }
 }
 
@@ -174,25 +184,33 @@ impl<'text> From<&'text str> for Blames<'text> {
     }
 }
 
-impl<'text> Reading<'text> {
-    fn heard(self, line: &'text str) -> Reading<'text> {
+impl<'text> Stepping for Reading<'text> {
+    type Item = &'text str;
+
+    fn stepped(self, line: &'text str) -> Reading<'text> {
         let Reading { path, hunks } = self;
         let keyed = Whole::prefixed::<Diffed>(line).map(|prefixed| (prefixed.token, prefixed.rest));
         match (keyed, path) {
             (Some((Diffed::Base, named)), _path) => Reading { path: Some(named), hunks },
             (Some((Diffed::Added, _dev)), _path) => Reading { path: None, hunks },
             (Some((Diffed::Hunk, range)), Some(named)) => {
-                let hunk = Reading::ranged(range).map(|(from, lines)| Hunk { path: named, from, lines });
+                let hunk = Reading::ranged(range).map(|read| Hunk { path: named, range: read });
                 Reading { path: Some(named), hunks: hunks.into_iter().chain(hunk).collect() }
             }
             (Some((Diffed::Hunk, _)), None) | (None, _) => Reading { path, hunks },
         }
     }
+}
 
-    fn ranged(range: &str) -> Option<(NonZeroU32, NonZeroU32)> {
+impl Reading<'_> {
+    fn counted(digits: &str) -> Option<NonZeroU32> {
+        digits.parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange)
+    }
+
+    fn ranged(range: &str) -> Option<Range> {
         match Whole::tokens::<Ranged>(range)?.as_slice() {
-            [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some((*from, *lines)),
-            [Ranged::Count(from)] => Some((*from, NonZeroU32::MIN)),
+            [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
+            [Ranged::Count(from)] => Some(Range { from: *from, lines: NonZeroU32::MIN }),
             _unranged => None,
         }
     }
@@ -230,13 +248,27 @@ impl<'text> Hunk<'text> {
     }
 
     #[must_use]
-    pub fn from(&self) -> NonZeroU32 {
-        self.from
+    pub fn range(&self) -> Range {
+        self.range
     }
+}
 
-    #[must_use]
-    pub fn lines(&self) -> NonZeroU32 {
-        self.lines
+impl Grammar<'_> for Range {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Range, Unread> {
+        match Whole::tokens::<Ranged>(text).ok_or(Unread)?.as_slice() {
+            [Ranged::Count(from), Ranged::Comma, Ranged::Plus, Ranged::Count(lines)] => {
+                Ok(Range { from: *from, lines: *lines })
+            }
+            _unranged => Err(Unread),
+        }
+    }
+}
+
+impl fmt::Display for Range {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{},+{}", self.from, self.lines)
     }
 }
 

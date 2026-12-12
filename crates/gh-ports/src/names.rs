@@ -90,4 +90,3 @@ impl Checked for CheckName {
         named.then_some(text).ok_or(Unnamed)
     }
 }
-

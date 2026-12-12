@@ -4,12 +4,11 @@ mod branch;
 mod sha;
 
 use std::convert::Infallible;
-use std::num::NonZeroU32;
 
 use derive::Foreign;
 use file_ports::Location;
 use grammar::Grammar;
-use grammar::git::{Blames, Worktrees};
+use grammar::git::{Blames, Range, Worktrees};
 use grammar::lines::Lines;
 use machine::Request;
 
@@ -106,13 +105,12 @@ pub struct Remote(String);
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Git::PROGRAM,
-    words("blame", "-l", "-s", "-L", format!("{from},+{lines}"), base, "--", path.display()),
+    words("blame", "-l", "-s", "-L", range, base, "--", path.display()),
     timeout = Git::QUICK,
     answer = heard(Blamed),
 )]
 pub struct Blame {
-    pub from: NonZeroU32,
-    pub lines: NonZeroU32,
+    pub range: Range,
     pub base: CommitSha,
     pub path: Location,
     pub directory: Location,

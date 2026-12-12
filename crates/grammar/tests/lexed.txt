@@ -574,7 +574,7 @@ short "5cac85b": None
 short "5cac85ba9070": None
 short "o1": None
 short "": None
-diff "diff --git a/crates/one.rs b/crates/one.rs\nindex 1111111..2222222 100644\n--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n@@ -40 +42 @@\n-was\n+is\ndiff --git a/crates/new.rs b/crates/new.rs\nnew file mode 100644\n--- /dev/null\n+++ b/crates/new.rs\n@@ -0,0 +1,3 @@\n+fresh\n": [("crates/one.rs", 12, 7), ("crates/one.rs", 40, 1)]
+diff "diff --git a/crates/one.rs b/crates/one.rs\nindex 1111111..2222222 100644\n--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n@@ -40 +42 @@\n-was\n+is\ndiff --git a/crates/new.rs b/crates/new.rs\nnew file mode 100644\n--- /dev/null\n+++ b/crates/new.rs\n@@ -0,0 +1,3 @@\n+fresh\n": ["crates/one.rs -L 12,+7", "crates/one.rs -L 40,+1"]
 diff "@@ -1,2 +1,2 @@\n": []
 diff "--- a/crates/one.rs\n@@ -x,y +1,2 @@\n": []
 diff "": []
