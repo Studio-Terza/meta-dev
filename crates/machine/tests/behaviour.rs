@@ -254,6 +254,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
     let Both(first, second) = both.heard(&answers.gathered, at);
     Passed::all([
         Passed::equal(&reads.heard(&answers.gathered, at), &vec![said("first"), said("second")]),
+        Passed::equal(&reads.heard(&answers.read, at), &vec![said("said plainly"), Err(Refusal::Unrecorded)]),
         Passed::equal(&reads.asked(at).leaves().len(), &2),
         Passed::equal(&(first, second), &(said("first"), said("second"))),
         Passed::equal(
