@@ -496,7 +496,7 @@ dependencies = [
 name = "gh-ports"
 version = "0.1.0"
 dependencies = [
- "digest-ports",
+ "derive",
  "dispatch-ports",
  "file-ports",
  "git-ports",
@@ -515,11 +515,13 @@ name = "git-ports"
 version = "0.1.0"
 dependencies = [
  "derive",
+ "digest-ports",
  "dispatch-ports",
  "file-ports",
  "grammar",
  "json-ports",
  "machine",
+ "newtype",
  "serde",
  "thiserror",
  "timer-ports",

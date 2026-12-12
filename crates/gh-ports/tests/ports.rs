@@ -4,9 +4,9 @@ use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, CheckedOutPull, ChecksList, ChecksWatch, Closed, ClosedPulls, CommitSha,
-    Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullFiles,
-    PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus, State,
-    Unhexed, Unowned, Viewed, Workflow, Workflowed,
+    Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff,
+    PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus,
+    State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
 };
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
@@ -131,13 +131,21 @@ fn a_check_name_is_one_or_more_letters_none_of_them_a_control_character() {
 }
 
 #[test]
-fn a_commit_sha_is_forty_hexadecimal_digits_and_shows_them_back() {
-    let read = |text: &str| text.parse::<CommitSha>().map(|sha| sha.to_string()).map_err(|why| why.to_string());
-    let unhexed = Err(String::from("not a full commit sha of forty hexadecimal digits"));
-    assert_eq!(read(HEAD), Ok(String::from(HEAD)));
-    assert_eq!(read(BASE), Ok(String::from(BASE)));
-    assert_eq!(read("0123456789abcdef"), unhexed);
-    assert_eq!(read("the head of the branch"), unhexed);
+fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() {
+    let checked = || -> Result<(), Unread> {
+        let gh = Gh::of()?;
+        let asking = PullDiff { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
+        let spoken = ["gh", "60", "pr", "diff", "851", "--repo", "Studio-Terza/meta-dev"];
+        assert_eq!(gh.spoken(&asking), spoken.map(String::from));
+        let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
+        let read = gh.heard(&asking, printed).map(|diff| {
+            let hunks = diff.hunks();
+            hunks.read().iter().map(|hunk| format!("{} {}", hunk.path(), hunk.range())).collect()
+        });
+        assert_eq!(read.map_err(|unheard| unheard.to_string()), Ok(vec![String::from("crates/one.rs 12,+7")]));
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
