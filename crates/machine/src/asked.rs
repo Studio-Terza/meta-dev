@@ -227,7 +227,10 @@ impl Answered {
 
     #[must_use]
     pub fn split(&self, asked: &[Asked]) -> Vec<Answered> {
-        let Answered::All(leaves) = self else { return vec![self.clone()] };
+        let leaves = match self {
+            Answered::All(leaves) => leaves.clone(),
+            single => vec![single.clone()],
+        };
         let split = asked.iter().scan(leaves.as_slice(), |rest, child| {
             let width = if let Asked::All(each) = child { each.len() } else { 1 };
             let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
