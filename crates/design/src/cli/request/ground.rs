@@ -145,7 +145,10 @@ impl Ground {
     }
 
     pub fn subagents(entry: &machine::File) -> Option<machine::List> {
-        entry.folder(&Location::from(Ground::SUBAGENTS))
+        entry.at(|at| {
+            let folded = at.name(Naming::Extension).is_none();
+            folded.then(|| machine::List(machine::File::new(at.join(Ground::SUBAGENTS))))
+        })
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {

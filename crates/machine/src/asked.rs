@@ -2,10 +2,7 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
-use file_ports::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Naming, Size, Stamp, Text,
-    Trailing,
-};
+use file_ports::{Bytes, Kind, Location, Size, Text};
 use newtype::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
@@ -71,54 +68,8 @@ pub struct Aged {
 pub struct File(Location);
 
 impl File {
-    pub fn placed(&self, placed: impl Fn(&Location) -> Location) -> Shown {
-        Shown::said(placed(&self.0).display())
-    }
-
     pub fn at<Held>(&self, built: impl FnOnce(Location) -> Held) -> Held {
         built(self.0.clone())
-    }
-
-    #[must_use]
-    pub fn folder(&self, named: &Location) -> Option<List> {
-        let folded = self.0.name(Naming::Extension).is_none();
-        folded.then(|| List(File::new(self.0.join(named.as_os_str()))))
-    }
-
-    pub(crate) fn read(&self, files: &impl Files) -> Result<Bytes, FileFailure> {
-        files.read(&self.0)
-    }
-
-    pub(crate) fn read_from(&self, files: &impl Files, from: Size) -> Result<Bytes, FileFailure> {
-        files.read_from(&self.0, from)
-    }
-
-    pub(crate) fn tail(&self, files: &impl Files, last: Size) -> Result<Trailing, FileFailure> {
-        files.tail(&self.0, last)
-    }
-
-    pub(crate) fn kind(&self, files: &impl Files) -> Kind {
-        files.kind(&self.0)
-    }
-
-    pub(crate) fn entries(&self, files: &impl Files) -> Result<Vec<Location>, FileFailure> {
-        files.entries(&self.0)
-    }
-
-    pub(crate) fn made(&self, files: &impl Files) -> Result<Directory, FileFailure> {
-        files.create_directories(&self.0)
-    }
-
-    pub(crate) fn written(&self, files: &impl Files, bytes: Bytes) -> Result<Filed, FileFailure> {
-        files.write(&self.0, bytes)
-    }
-
-    pub(crate) fn appended(&self, files: &impl Files, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        files.append(&self.0, bytes)
-    }
-
-    pub(crate) fn locked(&self, files: &impl Files) -> Result<Locked, LockFailure> {
-        files.lock(&self.0)
     }
 }
 
@@ -308,18 +259,6 @@ impl Aged {
 
     pub fn made<Held>(self, built: impl FnOnce(Elapsed, Elapsed) -> Held) -> Held {
         built(self.born, self.touched)
-    }
-
-    #[must_use]
-    pub fn within(self, stamp: Stamp, limit: Elapsed) -> Option<Stamp> {
-        Some(stamp).filter(|held| self.since(*held) < limit)
-    }
-
-    fn since(self, stamp: Stamp) -> Elapsed {
-        match stamp {
-            Stamp::Born => self.born,
-            Stamp::Touched => self.touched,
-        }
     }
 }
 

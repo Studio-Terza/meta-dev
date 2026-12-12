@@ -94,10 +94,10 @@ where
                 let _said = self.console.ask(line.clone()).ignoring(Ignored::Unsaid);
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
-            Asked::Read(file) => filed(file.read(self.files)),
-            Asked::ReadFrom(file, from) => filed(file.read_from(self.files, *from)),
+            Asked::Read(file) => filed(file.at(|at| self.files.read(&at))),
+            Asked::ReadFrom(file, from) => filed(file.at(|at| self.files.read_from(&at, *from))),
             Asked::Tailed(file, length, bound) => {
-                let tail = |last: Size| file.tail(self.files, last).map_err(Refusal::from);
+                let tail = |last: Size| file.at(|at| self.files.tail(&at, last)).map_err(Refusal::from);
                 let read = tail(Size::new(0)).and_then(|stamped| {
                     let now = SystemTime::from(self.clock.ask(Now));
                     match Due::within(Elapsed::from(stamped.stamps.since(Stamp::Touched, now)), *bound) {
@@ -107,27 +107,31 @@ where
                 });
                 Answered::Tailed(read.map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }))
             }
-            Asked::Statted(file) => Answered::Kind(file.kind(self.files)),
+            Asked::Statted(file) => Answered::Kind(file.at(|at| self.files.kind(&at))),
             Asked::Listed(file) => {
-                let listed = file.entries(self.files).map_err(Refusal::from);
+                let listed = file.at(|at| self.files.entries(&at)).map_err(Refusal::from);
                 Answered::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
             }
-            Asked::Made(file) => filed(file.made(self.files).map(|_made| Bytes::default())),
+            Asked::Made(file) => filed(file.at(|at| self.files.create_directories(&at)).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
-                filed(file.written(self.files, Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                let wrote = file.at(|at| self.files.write(&at, Bytes::from(text.read())));
+                filed(wrote.map(|_filed| Bytes::default()))
             }
             Asked::Appended(file, text) => {
-                filed(file.appended(self.files, &Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                let appended = file.at(|at| self.files.append(&at, &Bytes::from(text.read())));
+                filed(appended.map(|_filed| Bytes::default()))
             }
             Asked::Fetched(statement) => Answered::Rows(self.store.ask(Read(statement.clone())).map_err(Refusal::said)),
             Asked::Committed(statements) => {
                 let commit = Write(Commit::from(statements.clone()));
                 Answered::Committed(self.store.ask(commit).map_err(Refusal::said))
             }
-            Asked::Locked(file) => Answered::Filed(file.locked(self.files).map_err(Refusal::from).map(|locked| {
-                self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
-                Bytes::default()
-            })),
+            Asked::Locked(file) => {
+                Answered::Filed(file.at(|at| self.files.lock(&at)).map_err(Refusal::from).map(|locked| {
+                    self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
+                    Bytes::default()
+                }))
+            }
             Asked::Unlocked(file) => {
                 let held = self.held.lock().unpoisoned().remove(file).flatten();
                 let unlocked = held.ok_or(Refusal::Unrecorded);

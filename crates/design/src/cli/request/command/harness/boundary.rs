@@ -123,7 +123,13 @@ impl Runner {
     }
 
     fn status(self, ending: Option<Ended>, aged: Aged) -> Status {
-        let within = |stamp: Stamp, limit: Timeout| aged.within(stamp, Elapsed::from(limit)).is_some();
+        let stamped = |stamp: Stamp| {
+            aged.made(|born, touched| match stamp {
+                Stamp::Born => born,
+                Stamp::Touched => touched,
+            })
+        };
+        let within = |stamp: Stamp, limit: Timeout| stamped(stamp) < Elapsed::from(limit);
         let open = || {
             (within(Stamp::from(self), Task::QUIET) || within(Stamp::Touched, Task::QUIET))
                 .then_some(Status::Live)

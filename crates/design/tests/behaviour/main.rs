@@ -97,7 +97,7 @@ impl Home {
     }
 
     fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| file.placed(|at| Spot(at.clone()).rooted().0).read().to_owned();
+        let rooted = |file: &machine::File| file.at(|at| Spot(at).rooted().0).display().to_string();
         Text(match asked {
             Asked::Paused(pause) => format!("pause {pause}\n"),
             Asked::Said(line) => format!("say {}\n", line.read()),
