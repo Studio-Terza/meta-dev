@@ -725,6 +725,7 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "variant-ports",
 ]
 
 [[package]]

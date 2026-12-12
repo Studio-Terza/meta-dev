@@ -8,7 +8,6 @@ use invariants::Ignoring;
 use json_ports::Decode;
 use syn::Attribute;
 use toml_ports::Toml;
-use variant_ports::Enumerated;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
@@ -23,14 +22,8 @@ pub struct Holding {
 #[derive(Clone, Copy, Debug)]
 pub struct Reads;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Beside {
-    Manifests,
-    Documents,
-}
-
 #[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rooted {
+pub enum Rooted {
     #[strum(serialize = "smells.toml")]
     Smells,
     #[strum(serialize = "audit.toml")]
@@ -51,11 +44,8 @@ impl Reads {
     const SOURCE_EXTENSION: &'static str = "rs";
 
     #[must_use]
-    pub fn beside(root: &Location, beside: Beside) -> Vec<Location> {
-        match beside {
-            Beside::Manifests => root.ancestors().skip(1).map(|directory| directory.join(Reads::MANIFEST)).collect(),
-            Beside::Documents => Rooted::VARIANTS.iter().map(|document| root.join(document.as_ref())).collect(),
-        }
+    pub fn above(root: &Location) -> Vec<Location> {
+        root.ancestors().skip(1).map(|directory| directory.join(Reads::MANIFEST)).collect()
     }
 
     #[must_use]
@@ -143,7 +133,7 @@ impl Tree {
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
         let canonical =
             holding.canonical(&working.join(given)).map_err(|source| Failure::Read { path: given.clone(), source })?;
-        let manifests = Reads::beside(&canonical, Beside::Manifests).into_iter();
+        let manifests = Reads::above(&canonical).into_iter();
         let above = manifests.filter_map(|path| holding.text(&path).map(|text| (path, text.clone())));
         let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: above.collect() };
         let below = holding.below(&canonical).filter_map(|path| Tree::kept(holding, &canonical, path));

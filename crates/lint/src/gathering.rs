@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
-use syntax::{Beside, Holding, Reads};
+use syntax::{Holding, Reads, Rooted};
+use variant_ports::Enumerated;
 
 use crate::ignored::Ignored;
 
@@ -79,9 +80,9 @@ impl<'files, Held: Files> Stepping for Gathering<'files, Held> {
         let found = files.canonical(&joined);
         let walked: Vec<Location> = match found.as_ref() {
             Ok(canonical) => {
-                let documents = Reads::beside(canonical, Beside::Documents);
+                let documents = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
                 let below = Gathering::listed(files, canonical).into_iter().chain(documents);
-                Reads::beside(canonical, Beside::Manifests).into_iter().chain(below).collect()
+                Reads::above(canonical).into_iter().chain(below).collect()
             }
             Err(_unfound) => Vec::new(),
         };

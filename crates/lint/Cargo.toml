@@ -32,6 +32,7 @@ store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
+variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 serde.workspace = true

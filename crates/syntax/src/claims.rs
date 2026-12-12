@@ -445,14 +445,6 @@ pub(crate) enum Read {
 }
 
 impl Read {
-    pub(crate) fn of(place: crate::source::Place) -> Read {
-        match place {
-            crate::source::Place::Shipped => Read::Shipped,
-            crate::source::Place::Tests => Read::Tests,
-            crate::source::Place::Elsewhere => Read::Elsewhere,
-        }
-    }
-
     pub(crate) fn mark(self) -> Mark {
         match self {
             Read::Shipped => Mark::Shipped,
