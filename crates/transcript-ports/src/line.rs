@@ -1,4 +1,4 @@
-use port_core::Protocol;
+use port_derive::Protocol;
 
 use crate::{Fed, Record, Skipped, TaskId, Unrecognised};
 

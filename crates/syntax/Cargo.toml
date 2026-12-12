@@ -17,11 +17,12 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
 quote.workspace = true
@@ -37,6 +38,7 @@ variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 console-ports = { path = "../console-ports" }
+failure-derive = { path = "../failure-derive" }
 file-ports = { path = "../file-ports" }
 lint = { path = "../lint" }
 test-failure = { path = "../test-failure" }

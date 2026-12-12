@@ -2,7 +2,8 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
-use newtype::{Checked, Newtype, Spelled};
+use newtype::Checked;
+use newtype_derive::{Newtype, Spelled};
 use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
     Prepared, StoreFailure, StoreLock, Value, Values, Written,
@@ -45,7 +46,7 @@ enum Unheld {
     Area(#[from] Unareaed),
 }
 
-#[derive(Columns, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Held {
     name: Name,
     tally: Tally,
@@ -53,6 +54,31 @@ struct Held {
     area: Area,
     gate: Gate,
     spare: Option<Name>,
+}
+
+#[derive(Debug)]
+struct HeldRaw {
+    name: <Name as Column>::Raw,
+    tally: <Tally as Column>::Raw,
+    slots: <Slots as Column>::Raw,
+    area: <Area as Column>::Raw,
+    gate: <Gate as Column>::Raw,
+    spare: <Option<Name> as Column>::Raw,
+}
+
+impl Columns for Held {
+    type Raw = HeldRaw;
+
+    fn from_raw(raw: HeldRaw) -> Result<Held, ColumnFailure> {
+        Ok(Held {
+            name: <Name as Column>::from_raw(raw.name)?,
+            tally: <Tally as Column>::from_raw(raw.tally)?,
+            slots: <Slots as Column>::from_raw(raw.slots)?,
+            area: <Area as Column>::from_raw(raw.area)?,
+            gate: <Gate as Column>::from_raw(raw.gate)?,
+            spare: <Option<Name> as Column>::from_raw(raw.spare)?,
+        })
+    }
 }
 
 #[derive(Debug)]

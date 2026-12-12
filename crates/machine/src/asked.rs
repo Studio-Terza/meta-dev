@@ -3,7 +3,7 @@ use std::time::Duration;
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
-use newtype::{Deserialize, Display, Newtype};
+use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
 use timer_ports::{Elapsed, Pause, Timeout, Wall};

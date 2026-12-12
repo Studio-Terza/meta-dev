@@ -3,7 +3,9 @@ use std::iter;
 use std::ops::RangeInclusive;
 
 use file_ports::Location;
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 
 use crate::afforded::{Afforded, Shaped};

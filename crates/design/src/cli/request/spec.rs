@@ -2,7 +2,9 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use gh_ports::{CheckName, Viewed};
-use newtype::{Deserialize, Display, Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::place::Given;

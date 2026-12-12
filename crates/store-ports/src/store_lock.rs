@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use file_ports::{FileFailure, Location, LockFailure, Locked};
-use port_core::{Pass, Release, ReleaseReceipt, Released, Resource};
+use port_core::{Pass, Release, ReleaseReceipt, Released};
+use port_derive::Resource;
 
 use crate::Busy;
 use invariants::Unpoisoned;

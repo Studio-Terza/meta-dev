@@ -14,12 +14,13 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 proptest.workspace = true
 thiserror.workspace = true
 

@@ -2,7 +2,8 @@ use std::fmt::Debug;
 
 use console_ports::Answer;
 use file_ports::Text;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
+use machine_derive::State;
 
 use crate::failure::Failure;
 use crate::named::File;

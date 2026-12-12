@@ -3,7 +3,8 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, State, Step, Tape, Write, Written};
+use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
+use machine_derive::State;
 use newtype::Wrapping;
 
 use crate::failure::Failure;

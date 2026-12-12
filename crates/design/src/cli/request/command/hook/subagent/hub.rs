@@ -10,7 +10,8 @@ use grammar::lines::Lines;
 use grammar::report::MissedMutant;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Boxed, Edge, Next, Read, Refusal, State};
+use machine::{Boxed, Edge, Read, Refusal};
+use machine_derive::{Edge, Next, State};
 use timer_ports::{Deadline, Due, Pause, Timeout, Wall};
 
 use super::super::super::reconciling::{
@@ -27,7 +28,8 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{
     Cause as Escalation, Detail, Encoded, Job, Kept, Line, Origin, Queue, Sha, Target, UnreadStep,
 };
-use newtype::{Ours, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Verdict {

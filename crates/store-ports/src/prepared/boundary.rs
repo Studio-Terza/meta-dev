@@ -2,7 +2,8 @@ use std::fmt::Debug;
 use std::vec;
 
 use pipeline::Measure;
-use port_core::{Op, Protocol};
+use port_core::Op;
+use port_derive::{Op, Protocol};
 
 use crate::{Argument, ColumnFailure, Columns, StoreFailure, Value, Written};
 

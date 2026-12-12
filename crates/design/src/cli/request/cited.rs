@@ -1,7 +1,9 @@
 use std::num::NonZeroU32;
 
 use grammar::detail::{Cited, Delivery};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Detail {

@@ -3,8 +3,9 @@ use std::fmt;
 use std::iter;
 use std::str::FromStr;
 
-use newtype::{Arbitrary, Enumerated, Newtype};
-use port_core::Protocol;
+use newtype::Enumerated;
+use newtype_derive::{Arbitrary, Newtype};
+use port_derive::Protocol;
 
 #[derive(Debug, thiserror::Error)]
 #[error("not a workflow annotation line of the form ::level::message")]

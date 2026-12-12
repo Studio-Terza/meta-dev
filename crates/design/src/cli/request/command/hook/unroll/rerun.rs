@@ -6,7 +6,8 @@ use gh_ports::{
     RunList, Viewed,
 };
 use json_ports::JsonFailure;
-use machine::{Ended, Next, Read, Refusal, State};
+use machine::{Ended, Read, Refusal};
+use machine_derive::{Next, State};
 
 use super::super::super::emit::{Applying, Emitted, Patched};
 use super::super::reply::{Concluding, Reply};
@@ -36,7 +37,7 @@ pub(super) struct Merging {
     pub from: Given,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Unread {
     Head,
@@ -46,7 +47,7 @@ enum Unread {
     Checks,
 }
 
-#[derive(newtype::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum MergeDenial {
     #[strum(serialize = "Refused: the green on the head of the pull request below came on a rerun after the gate \

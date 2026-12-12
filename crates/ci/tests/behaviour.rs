@@ -7,7 +7,8 @@ use console_ports::{Argument, Complaint, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
-use newtype::{Deserialize, Newtype, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Newtype};
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
 
@@ -74,7 +75,7 @@ mod ports {
     use std::io;
     use std::process::{Command, Output};
 
-    use newtype::{Deserialize, Newtype};
+    use newtype_derive::{Deserialize, Newtype};
 
     #[derive(Debug)]
     pub(crate) struct Binary;

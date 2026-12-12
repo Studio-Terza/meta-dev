@@ -12,13 +12,14 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
-derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
 thiserror.workspace = true

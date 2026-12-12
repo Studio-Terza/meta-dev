@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use derive::Ours;
 use grammar::test_log::Verdict;
-use newtype::{Newtype, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::Test;

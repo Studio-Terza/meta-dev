@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Ours, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
 use pipeline::Measure;
 
 use crate::claims::{Anchor, Item, Kind, Mark, Relation};

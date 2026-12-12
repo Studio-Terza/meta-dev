@@ -11,10 +11,10 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 proptest.workspace = true
 

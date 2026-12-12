@@ -5,12 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype::{Newtype, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, State, Tape};
+use machine::{Answerer, Driven, Ended, Played, Read, Stat, Tape};
+use machine_derive::{Next, State};
 use transcript_ports::{AgentId, SessionId};
 
 use super::super::Ground;
@@ -67,7 +69,7 @@ struct Input {
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
-#[derive(newtype::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Denial {
     #[strum(serialize = "Refused: this is not a plain command, so the harness cannot read it and would stall waiting \
@@ -118,7 +120,7 @@ enum Denial {
     Unowned { pull: PullNumber },
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Placed {
     path: Given,
     repository: Given,

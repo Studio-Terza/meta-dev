@@ -5,7 +5,7 @@ use git_ports::Branch;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::JobLink;
-use newtype::{Display, Newtype};
+use newtype_derive::{Display, Newtype};
 use timer_ports::Wall;
 
 use crate::names::{CheckName, CommitSha, PullNumber, RunId};
@@ -108,7 +108,7 @@ pub struct Workflowed {
 #[derive(
     serde::Deserialize,
     serde::Serialize,
-    newtype::Ours,
+    json_derive::Ours,
     strum::VariantArray,
     strum::Display,
     Clone,
@@ -136,7 +136,7 @@ enum Progress {
     Unfinished,
 }
 
-#[derive(serde::Serialize, newtype::Ours, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, json_derive::Ours, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum RunStatus {
     Active,

@@ -11,12 +11,15 @@ use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
 use invariants::Ignoring;
+use json_derive::Ours;
 use json_ports::{Fields, Json, JsonFailure, Switch};
 use machine::{
-    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Next, Played, Read, Refusal, Stat,
-    State, Tail, Tailed, Tape, Write, Written,
+    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Played, Read, Refusal, Stat, Tail,
+    Tailed, Tape, Write, Written,
 };
-use newtype::{Enumerated, Newtype, Ours, Serialize, Wrapping};
+use machine_derive::{Edge, Next, State};
+use newtype::{Enumerated, Wrapping};
+use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, TaskId, Uuid};
 

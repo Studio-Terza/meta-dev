@@ -4,7 +4,8 @@ mod slice;
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Read, Refusal, State, Written};
+use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
+use machine_derive::{Edge, Next, State};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId};
 

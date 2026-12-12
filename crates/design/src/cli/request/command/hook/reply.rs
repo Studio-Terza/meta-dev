@@ -1,8 +1,11 @@
 use console_ports::{Heard, Shown};
 use invariants::Ignoring;
+use json_derive::Ours;
 use json_ports::{Decode, Fields, Json};
-use machine::{Answerer, Edge, Ended, Played, Tape};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use machine::{Answerer, Ended, Played, Tape};
+use machine_derive::Edge;
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 
 use super::super::Ground;
 use super::super::emit::Applied;

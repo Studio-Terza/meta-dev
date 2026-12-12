@@ -11,7 +11,8 @@ use gh_ports::CommitSha;
 use gh_ports::{Found, Head, PullHead, RemoteHead};
 use git_ports::{Branch, Changes, Listing, MergeHead, StatusShort, WorktreeList};
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Next, Played, Read, Refusal, State, Tape};
+use machine::{Answerer, Boxed, Driven, Played, Read, Refusal, Tape};
+use machine_derive::{Next, State};
 use newtype::Wrapping;
 
 use super::super::Ground;

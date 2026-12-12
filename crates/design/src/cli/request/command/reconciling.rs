@@ -18,9 +18,9 @@ use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{
-    Answerer, Boxed, Driven, Edge, Ended, File, List, Lock, Next, Played, Read, Refusal, State, Tail, Tailed, Tape,
-    Unlock, Written,
+    Answerer, Boxed, Driven, Edge, Ended, File, List, Lock, Played, Read, Refusal, Tail, Tailed, Tape, Unlock, Written,
 };
+use machine_derive::{Edge, Next, State};
 use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Queued as Waiting, Raised, Run, Session};
 use timer_ports::Wall;

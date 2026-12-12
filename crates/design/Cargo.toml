@@ -25,9 +25,12 @@ id-ports = { path = "../id-ports" }
 timer-ports = { path = "../timer-ports" }
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 proptest.workspace = true

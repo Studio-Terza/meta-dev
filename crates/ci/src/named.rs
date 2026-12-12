@@ -1,5 +1,5 @@
 use file_ports::Location;
-use newtype::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct File(Location);

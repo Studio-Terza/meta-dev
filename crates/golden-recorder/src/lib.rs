@@ -1,7 +1,8 @@
 use console_ports::Shown;
 use file_ports::{Bytes, FileFailure, Files, Location};
+use json_derive::Ours;
 use json_ports::{Json, JsonFailure};
-use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 #[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
 pub struct Record {

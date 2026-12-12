@@ -1,5 +1,6 @@
 use file_ports::Location;
-use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Named(String);

@@ -4,12 +4,12 @@ mod branch;
 
 use std::convert::Infallible;
 
-use derive::Foreign;
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::git::Worktrees;
 use grammar::lines::Lines;
-use machine::Request;
+use json_derive::Foreign;
+use machine_derive::Request;
 
 pub use branch::{Branch, Unbranched};
 

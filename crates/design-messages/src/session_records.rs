@@ -1,5 +1,5 @@
 use pipeline::Measure;
-use port_core::Op;
+use port_derive::Op;
 use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 use transcript_ports::{Authorship, Kind, Line, Read, SessionId};
 

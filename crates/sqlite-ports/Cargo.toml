@@ -17,9 +17,12 @@ bench = false
 digest-ports = { path = "../digest-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
@@ -29,7 +32,9 @@ timer-ports = { path = "../timer-ports" }
 design-messages = { path = "../design-messages" }
 gh-ports = { path = "../gh-ports" }
 machine = { path = "../machine" }
+port-derive = { path = "../port-derive" }
 proptest.workspace = true
+store-derive = { path = "../store-derive" }
 tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 transcript-ports = { path = "../transcript-ports" }

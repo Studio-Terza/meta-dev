@@ -2,7 +2,8 @@ use design_messages::{OwnerHistory, Said as History};
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Fields, JsonFailure, Lenient, Raw};
-use machine::{Answerer, Driven, Edge, Ended, Fetch, Make, Next, Played, Read, Refusal, State, Tape, Written};
+use machine::{Answerer, Driven, Ended, Fetch, Make, Played, Read, Refusal, Tape, Written};
+use machine_derive::{Edge, Next, State};
 use transcript_ports::Body;
 
 use super::super::Ground;

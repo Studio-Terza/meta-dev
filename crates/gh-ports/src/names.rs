@@ -5,7 +5,8 @@ use std::str::FromStr;
 use digest_ports::Hex;
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);

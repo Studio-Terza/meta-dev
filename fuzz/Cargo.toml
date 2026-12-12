@@ -24,6 +24,7 @@ file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }
 lint = { path = "../crates/lint" }
 newtype = { path = "../crates/newtype" }
+newtype-derive = { path = "../crates/newtype-derive" }
 pipeline = { path = "../crates/pipeline" }
 proptest.workspace = true
 strum.workspace = true

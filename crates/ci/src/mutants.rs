@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::process::ExitCode;
 
-use derive::Ours;
+use json_derive::Ours;
 
 use console_ports::{Answer, Shown};
 use file_ports::{Location, Naming, Part, Text};
@@ -11,7 +11,8 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use grammar::mutant::MutantName;
 use json_ports::Json;
-use newtype::{Deserialize, Newtype, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};

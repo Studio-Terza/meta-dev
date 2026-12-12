@@ -1,6 +1,6 @@
 use file_ports::{Location, Text};
 use json_ports::Json;
-use newtype::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::failure::Failure;
 use crate::kills::log::Log;

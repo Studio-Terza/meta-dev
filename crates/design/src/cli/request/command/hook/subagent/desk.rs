@@ -1,7 +1,8 @@
 use console_ports::Shown;
 use gh_ports::CommitSha;
 use git_ports::Changes;
-use machine::{Boxed, Driven, Next};
+use machine::{Boxed, Driven};
+use machine_derive::Next;
 use timer_ports::Wall;
 
 use super::super::super::super::Ground;
@@ -73,14 +74,14 @@ pub(super) enum Unsettled {
     Unpushed(Given, Option<CommitSha>),
 }
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 pub(super) struct Sent {
     at: Target,
     reported: Sha,
     unsettled: Unsettling,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 #[serde(rename_all = "kebab-case")]
 enum Unsettling {
     Unheld { held: Option<Sha> },

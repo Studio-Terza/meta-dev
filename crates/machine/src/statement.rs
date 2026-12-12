@@ -1,6 +1,6 @@
-use newtype::{Deserialize, Newtype};
+use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
-use port_core::Op;
+use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
