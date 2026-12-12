@@ -72,6 +72,10 @@ impl Checks {
         assert_eq!(Checks::named(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), "failed");
         files.write(&at("here.txt"), Bytes::from("here"))?;
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
+        let held = files.kind(&at("here.txt"));
+        assert_eq!((held.only(Kind::File), held.only(Kind::Directory)), (Some(Kind::File), None));
+        let outer = files.kind(&at("outer"));
+        assert_eq!((outer.only(Kind::Directory), outer.only(Kind::File)), (Some(Kind::Directory), None));
         let here = files.canonical(&at("here.txt"))?;
         Passed::all([
             Passed::equal(&here.name(Naming::Whole), &Some(std::ffi::OsStr::new("here.txt"))),

@@ -152,7 +152,6 @@ impl Holding {
 }
 
 impl Tree {
-    const CURRENT: &'static str = ".";
     pub(crate) const MANIFEST: &'static str = "Cargo.toml";
     const BUILD_OUTPUT: &'static str = "target";
     const HIDDEN: u8 = b'.';
@@ -194,13 +193,14 @@ impl Tree {
     fn opened(&self, holding: &Holding, directory: &Location) -> Result<Option<Location>, Failure> {
         let manifest = directory.parent().map(|parent| parent.join(Tree::MANIFEST));
         let read = manifest.map(|path| self.read(holding, &path)).transpose()?;
-        Ok(Tree::entering(directory, read.flatten().is_some()).cloned())
+        let manifested = read.flatten().map(|_held| Kind::File);
+        Ok(Tree::entering(directory, manifested).cloned())
     }
 
-    fn entering(directory: &Location, manifested: bool) -> Option<&Location> {
+    fn entering(directory: &Location, manifested: Option<Kind>) -> Option<&Location> {
         let name = directory.name(Naming::Whole).unwrap_or_default();
         let hidden = name.as_encoded_bytes().first() == Some(&Tree::HIDDEN);
-        let built = manifested && name == Tree::BUILD_OUTPUT;
+        let built = manifested.is_some() && name == Tree::BUILD_OUTPUT;
         (!hidden && !built).then_some(directory)
     }
 
@@ -222,7 +222,7 @@ impl Tree {
     }
 
     fn walked(files: &impl Files, directory: &Location) -> Level {
-        let manifested = files.kind(&directory.join(Tree::MANIFEST)) == Kind::File;
+        let manifested = files.kind(&directory.join(Tree::MANIFEST)).only(Kind::File);
         let (entries, unlisted) = match files.entries(directory) {
             Ok(entries) => (entries, Vec::new()),
             Err(failure) => {
@@ -234,10 +234,9 @@ impl Tree {
             entries.into_iter().map(|entry| (entry.clone(), files.kind(&entry))).collect();
         let directories = kinded
             .iter()
-            .filter(|(_entry, kind)| *kind == Kind::Directory)
-            .filter_map(|(entry, _)| Tree::entering(entry, manifested).cloned());
-        let sources =
-            kinded.iter().filter(|(_entry, kind)| *kind == Kind::File).filter_map(|(entry, _)| Tree::source(entry));
+            .filter_map(|(entry, kind)| kind.only(Kind::Directory).and(Tree::entering(entry, manifested)))
+            .cloned();
+        let sources = kinded.iter().filter_map(|(entry, kind)| kind.only(Kind::File).and(Tree::source(entry)));
         Level { directories: directories.collect(), sources: sources.cloned().collect(), unlisted }
     }
 
@@ -271,12 +270,9 @@ impl Tree {
     }
 
     pub(crate) fn shown(&self, real: &Location) -> Arc<Location> {
-        let current = self.given == Location::from(Tree::CURRENT);
         let shown = match real.inside(&self.canonical) {
             None => real.clone(),
-            Some(relative) if current => relative,
-            Some(relative) if relative == Location::default() => self.given.clone(),
-            Some(relative) => self.given.join(&relative),
+            Some(relative) => self.given.join(&relative).normalized(),
         };
         Arc::new(shown)
     }

@@ -8,6 +8,13 @@ pub enum Kind {
     Missing,
 }
 
+impl Kind {
+    #[must_use]
+    pub fn only(self, wanted: Kind) -> Option<Kind> {
+        Some(self).filter(|kind| *kind == wanted)
+    }
+}
+
 impl From<FileType> for Kind {
     fn from(found: FileType) -> Kind {
         Some(found)

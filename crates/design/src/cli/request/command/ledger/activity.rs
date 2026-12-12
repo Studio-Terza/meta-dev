@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::str::FromStr;
 
 use design_messages::ToolSpent;
 use file_ports::Location;
@@ -7,7 +8,6 @@ use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
 use newtype::{Newtype, Ours, Serialize, Wrapping};
 use transcript_ports::{Body, ToolName};
-use variant_ports::Named;
 
 use super::value::Worktrees;
 
@@ -398,7 +398,7 @@ impl Activity {
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
         let name = tool.name();
-        match Tool::named(name.inner()) {
+        match Tool::from_str(name.inner()).into_iter().next() {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -410,7 +410,7 @@ impl Activity {
 
     fn served(name: &ToolName) -> Activity {
         let served = Served::read(name.inner());
-        let verb = served.and_then(|tool| ServedVerb::named(tool.verb()));
+        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).into_iter().next());
         match verb {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
@@ -420,7 +420,7 @@ impl Activity {
 
     pub fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
         let target = tool.target()?.read();
-        match Tool::named(tool.name().inner())? {
+        match Tool::from_str(tool.name().inner()).into_iter().next()? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
                 let ended = match Plain::read(target, Reach::Compound) {
@@ -452,7 +452,7 @@ impl Activity {
         let said =
             ran.spoken().first().map_or_else(|| ran.program().to_owned(), |verb| format!("{} {verb}", ran.program()));
         let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
-        match Program::named(ran.program()) {
+        match Program::from_str(ran.program()).into_iter().next() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
             Some(Program::Neutral) => None,
@@ -481,9 +481,9 @@ impl Activity {
         }
     }
 
-    fn spoken<Verb: Named>(ran: &Ran) -> Option<Verb> {
+    fn spoken<Verb: FromStr>(ran: &Ran) -> Option<Verb> {
         let spoken = ran.spoken();
-        let both = Verb::named(&spoken.join(" "));
-        both.or_else(|| spoken.first().and_then(|verb| Verb::named(verb)))
+        let both = Verb::from_str(&spoken.join(" ")).into_iter().next();
+        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).into_iter().next()))
     }
 }

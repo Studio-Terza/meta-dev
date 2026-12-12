@@ -166,6 +166,30 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
 }
 
 #[test]
+fn a_file_the_lint_cannot_read_refuses_the_run_instead_of_reading_as_absent() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures(Linted::tree());
+    let unreadable = |path: &Location| {
+        let held = fixtures.0.files().iter().map(|(at, text)| (at.clone(), Bytes::from(text.read())));
+        let bytes: BTreeMap<Location, Bytes> = held.chain([(path.clone(), Bytes::new(vec![0xff, 0xfe]))]).collect();
+        Holding::from(bytes)
+    };
+    let workspace = Location::from(LINTED).join("workspace");
+    let refused = |holding: &Holding, root: &Location| -> Result<(Verdict, String), Failed> {
+        let mut err = Vec::new();
+        let verdict = Lint::from_args(&[]).verdict(holding, &Root::new(root.clone()), &mut Vec::new(), &mut err);
+        Ok((verdict, String::from_utf8(err)?))
+    };
+    let above = workspace.join("Cargo.toml");
+    let smells = Location::from(LINTED).join("clean").join("smells.toml");
+    let read = [
+        refused(&unreadable(&above), &workspace.join("app"))?,
+        refused(&unreadable(&smells), &Location::from(LINTED).join("clean"))?,
+    ];
+    let told = |path: &Location| (Verdict::Refused, format!("cannot read {}: invalid data\n", path.display()));
+    Passed::equal(&read, &[told(&above), told(&Location::from("smells.toml"))])
+}
+
+#[test]
 fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
