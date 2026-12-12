@@ -1,4 +1,5 @@
 mod bars;
+mod churn;
 mod cited;
 mod command;
 mod ground;
@@ -16,12 +17,13 @@ use timer_ports::Wall;
 
 use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment, Misses};
+pub(crate) use churn::{Diffed, Measuring, Traced};
 use command::Command;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
+    Blocker, BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
     UnreadStep,
 };
 pub(crate) use spec::{Missed, Spec};
