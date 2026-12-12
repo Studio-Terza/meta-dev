@@ -12,7 +12,7 @@ pub trait Environment {
     fn input(&self) -> io::Result<Heard>;
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Variables {
     named: BTreeMap<OsString, OsString>,
     heard: Heard,
@@ -41,7 +41,7 @@ impl Variable {
 impl FromIterator<Variable> for Variables {
     fn from_iter<Named: IntoIterator<Item = Variable>>(variables: Named) -> Variables {
         let named = variables.into_iter().map(|Variable { name, value }| (name, value)).collect();
-        Variables { named, heard: Heard::default() }
+        Variables { named, heard: Heard::new(String::new()) }
     }
 }
 
