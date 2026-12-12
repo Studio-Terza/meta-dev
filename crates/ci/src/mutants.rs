@@ -46,6 +46,24 @@ pub(crate) struct Listed {
     name: Mutant,
     file: File,
     package: Crate,
+    genre: Genre,
+}
+
+#[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize)]
+pub(crate) enum Genre {
+    FnValue,
+    BinaryOperator,
+    UnaryOperator,
+    StructField,
+    MatchArm,
+    MatchArmGuard,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+pub(crate) struct Census {
+    mutants: Tally,
+    crates: BTreeMap<Crate, Tally>,
+    kinds: BTreeMap<Genre, Tally>,
 }
 
 pipeline::measured! {
@@ -111,7 +129,7 @@ struct Picked {
 }
 
 pipeline::measured! {
-    #[derive(Newtype, Clone, Copy, Debug)]
+    #[derive(Newtype, Serialize, Clone, Copy, Debug)]
     pub(crate) struct Tally(usize);
 }
 
@@ -146,6 +164,7 @@ struct Planned<'plan> {
     count: Tally,
     in_diff: &'plan BTreeSet<Mutant>,
     shards: &'plan Shards,
+    census: &'plan Census,
 }
 
 impl Transform for Plan {
@@ -179,6 +198,7 @@ impl Plan {
 
     fn selection([listed, diff, numstat, reached, base, head]: [Text; 6]) -> Result<Selection, Failure> {
         let workspace = Listed::all(&listed)?;
+        let census = Census::of(&workspace);
         let in_diff: BTreeSet<Mutant> = Listed::all(&diff)?.into_iter().map(|mutant| mutant.name).collect();
         let killers = Killers::from(&Json::first::<Reach>(reached.read()).unwrap_or_else(|| Ok(Reach::default()))?);
         let metadata = Metadata::read(&head)?;
@@ -193,9 +213,16 @@ impl Plan {
         let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
         let planned = shards.written()?;
         let output = Text::new(Shown::said(shards.output()?).read().to_owned());
-        let telling = Planned { changed: &changed, selected: &selected, count, in_diff: &in_diff, shards: &shards };
-        let [scope, plan] = telling.annotations()?;
-        let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan);
+        let telling = Planned {
+            changed: &changed,
+            selected: &selected,
+            count,
+            in_diff: &in_diff,
+            shards: &shards,
+            census: &census,
+        };
+        let [scope, plan, counted] = telling.annotations()?;
+        let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan).showing(counted);
         Ok(Selection { names, planned, output, answer })
     }
 }
@@ -203,6 +230,18 @@ impl Plan {
 impl Listed {
     pub(crate) fn all(text: &Text) -> Result<Vec<Listed>, Failure> {
         Ok(Json::first(text.read()).unwrap_or_else(|| Ok(Vec::new()))?)
+    }
+}
+
+impl Census {
+    pub(crate) fn of(listed: &[Listed]) -> Census {
+        let crates = listed.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Tally::new(1))]));
+        let kinds = listed.iter().map(|mutant| BTreeMap::from([(mutant.genre, Tally::new(1))]));
+        Census { mutants: Tally(listed.len()), crates: Measure::total(crates), kinds: Measure::total(kinds) }
+    }
+
+    pub(crate) fn said(&self) -> Result<Message, Failure> {
+        Json::Compact.written(self).map(Message::new).map_err(Failure::Unserialized)
     }
 }
 
@@ -429,8 +468,8 @@ impl Sharing {
 }
 
 impl Planned<'_> {
-    fn annotations(&self) -> Result<[Annotation; 2], Failure> {
-        let Planned { changed, selected, count, in_diff, shards } = self;
+    fn annotations(&self) -> Result<[Annotation; 3], Failure> {
+        let Planned { changed, selected, count, in_diff, shards, census } = self;
         let planned = format!(
             "mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
             selected.len(),
@@ -438,6 +477,7 @@ impl Planned<'_> {
             in_diff.len(),
             shards.tally().0
         );
-        Ok([changed.said()?, Message::new(planned)].map(|said| Annotation::new(Level::Notice, said)))
+        let said = [changed.said()?, Message::new(planned), census.said()?];
+        Ok(said.map(|message| Annotation::new(Level::Notice, message)))
     }
 }
