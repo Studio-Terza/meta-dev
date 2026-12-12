@@ -12,7 +12,8 @@ use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
 use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
-use machine::{Commit, Edge, Ended, Fetch, File, List, Next, Read, Refusal, State};
+use machine::{Commit, Ended, Fetch, File, List, Read, Refusal};
+use machine_derive::{Edge, Next, State};
 use newtype::Wrapping;
 use store_ports::Written;
 

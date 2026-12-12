@@ -1,5 +1,6 @@
-use port_core::Op;
-use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
+use port_derive::Op;
+use store_derive::{Columns, Statement};
+use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::TaskId;
 
 #[derive(Clone, Copy, Debug, Op)]

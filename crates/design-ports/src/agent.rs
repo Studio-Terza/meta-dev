@@ -1,7 +1,7 @@
 use std::string::FromUtf8Error;
 
 use file_ports::{Location, Text};
-use machine::Request;
+use machine_derive::Request;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]

@@ -3,8 +3,8 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use invariants::Ignoring;
-use newtype::Serialize;
-use port_core::{Ask, Op};
+use newtype_derive::Serialize;
+use port_derive::{Ask, Op};
 
 use super::ignored::Ignored;
 

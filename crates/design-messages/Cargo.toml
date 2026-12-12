@@ -13,11 +13,15 @@ bench = false
 [dependencies]
 invariants = { path = "../invariants" }
 grammar = { path = "../grammar" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 serde.workspace = true
+store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }
 strum.workspace = true
 thiserror.workspace = true

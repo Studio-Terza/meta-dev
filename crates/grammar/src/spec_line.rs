@@ -1,6 +1,6 @@
 use std::fmt;
 
-use derive::Foreign;
+use json_derive::Foreign;
 use logos::Logos;
 
 use crate::detail::Cited;

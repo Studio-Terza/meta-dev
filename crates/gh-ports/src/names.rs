@@ -4,7 +4,8 @@ use std::str::FromStr;
 
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);

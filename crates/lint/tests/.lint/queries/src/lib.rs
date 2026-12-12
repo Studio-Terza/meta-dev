@@ -1,15 +1,15 @@
 pub mod target;
 
-#[derive(store_ports::Statement)]
+#[derive(store_derive::Statement)]
 #[statement("SELECT name FROM people WHERE id = ?1", Row = Named)]
 pub struct NamedPerson {
     pub id: PersonId,
 }
 
-#[derive(store_ports::Statement)]
+#[derive(store_derive::Statement)]
 #[statement("SELECT taken, count, value, raw FROM readings", Row = Read)]
 pub struct Readings;
 
-#[derive(store_ports::Statement)]
+#[derive(store_derive::Statement)]
 #[statement("SELECT count(*) AS counted FROM people", Row = Counted)]
 pub struct People;

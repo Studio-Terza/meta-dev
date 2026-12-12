@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use file_ports::{Files, Location};
 
 use port_core::{Pass, Real, Serve};
+use port_derive::Real;
 
 pub use described::Described;
 

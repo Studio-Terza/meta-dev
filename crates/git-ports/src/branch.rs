@@ -1,10 +1,10 @@
 use std::fmt;
 use std::str::FromStr;
 
-use derive::Foreign;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::report::BranchName;
+use json_derive::Foreign;
 
 #[derive(Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(try_from = "String")]

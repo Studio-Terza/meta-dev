@@ -8,7 +8,8 @@ use file_ports::{Location, Size, Stamp};
 use gh_ports::{CommitSha, PullNumber, RunStatus, Workflow};
 use git_ports::{Changes, StatusShort};
 use invariants::Ignoring;
-use machine::{Boxed, Driven, Edge, List, Next, Refusal, Tail, Tailed};
+use machine::{Boxed, Driven, Edge, List, Refusal, Tail, Tailed};
+use machine_derive::Next;
 use newtype::Wrapping;
 use reconcile::{Attempt, Decision, Observed, Restart, Session, Working};
 use timer_ports::Timeout;
@@ -41,7 +42,7 @@ pub struct Restarting {
     pub state: State,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct State {
     decisions: Vec<Woken>,
@@ -51,7 +52,7 @@ pub struct State {
     queued: Option<Detail>,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Woken {
     Failed { pull: PullNumber, head: Sha, workflow: Workflow },
@@ -59,7 +60,7 @@ enum Woken {
     Continue { detail: Detail },
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 struct Opened {
     pull: PullNumber,
@@ -68,7 +69,7 @@ struct Opened {
     runs: Vec<Checked>,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 struct Checked {
     workflow: Workflow,
@@ -76,7 +77,7 @@ struct Checked {
     status: RunStatus,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 struct Held {
     checkout: Given,
@@ -217,7 +218,7 @@ where
     }
 }
 
-#[derive(machine::State, Debug)]
+#[derive(machine_derive::State, Debug)]
 #[state(Next = Surveyed<K>, by = Tender::surveying)]
 pub struct Surveying<K: Edge<Tended>>
 where
@@ -228,7 +229,7 @@ where
     tends: Tends<K>,
 }
 
-#[derive(machine::State, Debug)]
+#[derive(machine_derive::State, Debug)]
 #[state(Next = Terminated<K>, by = Tender::terminating)]
 pub struct Terminating<K: Edge<Tended>>
 where
@@ -239,7 +240,7 @@ where
     tends: Tends<K>,
 }
 
-#[derive(machine::State, Debug)]
+#[derive(machine_derive::State, Debug)]
 #[state(Next = K::Next, by = Tender::resuming)]
 pub struct Resuming<K: Edge<Tended>>
 where

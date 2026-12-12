@@ -1,0 +1,29 @@
+[package]
+name = "machine-derive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+expand = { path = "../expand" }
+
+[dev-dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+machine = { path = "../machine" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+serde.workspace = true
+timer-ports = { path = "../timer-ports" }
+
+[lints]
+workspace = true

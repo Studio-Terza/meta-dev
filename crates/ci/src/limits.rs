@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use file_ports::Text;
-use newtype::{Deserialize, Display, Newtype};
+use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::{Edges, Limit, Measure, Verdict};
 use timer_ports::Elapsed;
 use toml_ports::Toml;

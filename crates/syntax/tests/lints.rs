@@ -2,6 +2,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 use console_ports::Argument;
+use failure_derive::Embedded;
 use file_ports::{Location, Naming};
 use lint::{Holding, Lint, Root, Verdict};
 use test_failure::{Embedded, Failed, Passed};

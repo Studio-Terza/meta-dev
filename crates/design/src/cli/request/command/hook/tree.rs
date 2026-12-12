@@ -8,7 +8,8 @@ use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Boxed, Driven, Edge, Fanned, Next, Refusal, State, Write, Written};
+use machine::{Boxed, Driven, Edge, Fanned, Refusal, Write, Written};
+use machine_derive::{Next, State};
 use pipeline::Measure;
 use transcript_ports::Body;
 

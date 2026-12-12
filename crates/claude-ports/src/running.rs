@@ -3,7 +3,7 @@ use std::num::ParseIntError;
 use dispatch_ports::{Pid, Ran};
 use file_ports::Location;
 use grammar::lines::Lines;
-use machine::Request;
+use machine_derive::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "pgrep", words("-f", "--", pattern), timeout = 30, answer = ran)]

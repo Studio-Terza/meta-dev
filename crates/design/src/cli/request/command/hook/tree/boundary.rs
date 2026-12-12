@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 use std::ops::Not;
 
 use design_messages::{Cited, Said};
+use json_derive::Ours;
 use json_ports::{Encode, Json};
-use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 
 use claude_ports::{Long, Model, Prompt, Reply, Unreplied};

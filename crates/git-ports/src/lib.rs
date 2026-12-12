@@ -5,12 +5,12 @@ mod sha;
 
 use std::convert::Infallible;
 
-use derive::Foreign;
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::git::{Blames, Range, Worktrees};
 use grammar::lines::Lines;
-use machine::Request;
+use json_derive::Foreign;
+use machine_derive::Request;
 
 pub use branch::{Branch, Unbranched};
 pub use sha::{CommitSha, Unhexed};

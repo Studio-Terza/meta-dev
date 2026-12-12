@@ -1,8 +1,8 @@
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
-use derive::Foreign;
 use invariants::Ignoring;
+use json_derive::Foreign;
 use logos::Logos;
 
 use crate::detail::Cited;

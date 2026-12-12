@@ -4,11 +4,11 @@ pub mod running;
 
 use std::fmt;
 
-use derive::Foreign;
 use dispatch_ports::Started;
 use file_ports::Location;
+use json_derive::Foreign;
 use json_ports::{Grammar, Json, JsonFailure};
-use machine::Request;
+use machine_derive::Request;
 use transcript_ports::SessionId;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]

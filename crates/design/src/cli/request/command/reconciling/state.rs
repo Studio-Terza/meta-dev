@@ -125,7 +125,7 @@ pub(super) enum Heard {
     Removed(Vec<Option<Ran>>),
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Attempted {
     Planned,
@@ -133,7 +133,7 @@ pub enum Attempted {
     Refused,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Merged {
     Planned,
@@ -143,7 +143,7 @@ pub enum Merged {
     Barred,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Queued {
     Planned,
@@ -152,7 +152,7 @@ pub enum Queued {
     Withheld,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Made {
     Planned,
@@ -167,14 +167,14 @@ pub(super) trait Outcome: Copy + PartialEq {
     const REFUSED: Self;
 }
 
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Followed {
     Updated(PullNumber),
     Behind(PullNumber),
 }
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 #[serde(rename_all = "kebab-case")]
 enum Told {
     Install { head: Sha, carried: Made },
@@ -422,7 +422,7 @@ impl Carrying {
     }
 }
 
-#[derive(machine::State, Debug)]
+#[derive(machine_derive::State, Debug)]
 #[state(Next = K::Next, by = Unlocking::released)]
 pub struct Unlocking<K: Edge<Result<Reconciled, Failure>>>
 where

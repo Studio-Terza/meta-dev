@@ -2,7 +2,7 @@ use std::fmt;
 
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
-use newtype::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use super::ignored::Ignored;
 

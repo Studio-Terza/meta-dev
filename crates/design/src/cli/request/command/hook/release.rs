@@ -4,7 +4,8 @@ mod follow;
 use console_ports::Shown;
 use file_ports::Text;
 use gh_ports::PullNumber;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, State, Tape};
+use machine::{Answerer, Boxed, Driven, Ended, Played, Read, Refusal, Tape};
+use machine_derive::{Edge, Next, State};
 
 use super::super::Ground;
 use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
@@ -41,13 +42,13 @@ enum Started {
 #[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply<'static>, Failure>>, by = Released::told)]
 struct Released(PullNumber);
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Unsettled {
     merged: PullNumber,
     failed: Option<Reason>,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Misread {
     path: Given,
     typed: Typed,

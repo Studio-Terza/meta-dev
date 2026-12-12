@@ -4,7 +4,8 @@ use claude_ports::{Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
-use machine::{Driven, Edge, Fanned, Next, State};
+use machine::{Driven, Edge, Fanned};
+use machine_derive::{Next, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;

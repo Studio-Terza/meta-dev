@@ -3,7 +3,7 @@ use std::error::Error;
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{Encode, Json};
-use newtype::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use super::ignored::Ignored;
 

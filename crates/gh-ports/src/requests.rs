@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use file_ports::Location;
 use git_ports::{Branch, CommitSha};
-use machine::Request;
+use machine_derive::Request;
 
 use crate::answers::{
     Attempted, Check, Closed, Compared, Described, Diff, Found, Head, JobId, Listed, Open, Opened, Run, Viewed,

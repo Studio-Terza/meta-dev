@@ -3,7 +3,9 @@ use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Newtype, Ours, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::Newtype;
 
 use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
 

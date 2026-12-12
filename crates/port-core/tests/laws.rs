@@ -2,7 +2,8 @@ use std::process::ExitCode;
 use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
-use newtype::{Display, Newtype, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Display, Newtype};
 use port_core::{
     Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
     Snapshot,
@@ -43,9 +44,14 @@ enum Lockable {
     Broken,
 }
 
-#[derive(Debug, Resource)]
+#[derive(Debug)]
 struct SessionLock {
     lockable: Lockable,
+}
+
+impl Resource for SessionLock {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::SessionLock"));
+    const RELEASE: OpName = OpName::new(concat!(module_path!(), "::SessionLock::release"));
 }
 
 impl SessionLock {
@@ -62,32 +68,25 @@ impl Release for SessionLock {
     }
 }
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = Vec<Session>)]
+#[derive(Debug)]
 struct Sessions;
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = Vec<Session>)]
+#[derive(Debug)]
 struct ReadFrom(Session, Offset);
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = Result<SessionLock, Gone>)]
+#[derive(Debug)]
 struct Lock(Session);
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = Option<SessionLock>)]
+#[derive(Debug)]
 struct TryLock(Session);
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = SessionLock)]
+#[derive(Debug)]
 struct LockBare(Session);
 
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = ())]
+#[derive(Debug)]
 struct Clear;
 
-#[derive(Ask, Debug)]
-#[ask(Answer = Q::Rows)]
+#[derive(Debug)]
 struct Queried<Q: Query>(Q);
 
 trait Query: Op {
@@ -96,11 +95,69 @@ trait Query: Op {
     fn answered(&self, rows: &[Session]) -> Self::Rows;
 }
 
-#[derive(Op)]
 struct Count;
 
-#[derive(Op)]
 struct Names;
+
+impl Op for Sessions {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::Sessions"));
+}
+
+impl Ask for Sessions {
+    type Answer = Vec<Session>;
+}
+
+impl Op for ReadFrom {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::ReadFrom"));
+}
+
+impl Ask for ReadFrom {
+    type Answer = Vec<Session>;
+}
+
+impl Op for Lock {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::Lock"));
+}
+
+impl Ask for Lock {
+    type Answer = Result<SessionLock, Gone>;
+}
+
+impl Op for TryLock {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::TryLock"));
+}
+
+impl Ask for TryLock {
+    type Answer = Option<SessionLock>;
+}
+
+impl Op for LockBare {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::LockBare"));
+}
+
+impl Ask for LockBare {
+    type Answer = SessionLock;
+}
+
+impl Op for Clear {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::Clear"));
+}
+
+impl Ask for Clear {
+    type Answer = ();
+}
+
+impl<Q: Query> Ask for Queried<Q> {
+    type Answer = Q::Rows;
+}
+
+impl Op for Count {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::Count"));
+}
+
+impl Op for Names {
+    const NAME: OpName = OpName::new(concat!(module_path!(), "::Names"));
+}
 
 #[derive(Debug, Default)]
 struct Memory {

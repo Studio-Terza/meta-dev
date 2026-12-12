@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use derive::Foreign;
 use invariants::Ignoring;
+use json_derive::Foreign;
 use logos::Logos;
 
 use crate::{Grammar, Unlexed, Unread};
