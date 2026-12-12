@@ -100,10 +100,17 @@ impl Case {
     fn drifted(&self, start: Wall) -> Option<Shown> {
         let arguments: Vec<Argument> = self.arguments.iter().map(Word::argument).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
+        let leaves: Vec<&Asked> = asked
+            .iter()
+            .flat_map(|ask| match ask {
+                Asked::All(each) => each.iter().collect(),
+                single => vec![single],
+            })
+            .collect();
         let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
-            asked
+            leaves
                 .iter()
-                .filter_map(|ask| match (ask, filing) {
+                .filter_map(|ask| match (*ask, filing) {
                     (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
                         Some((path.at(Named), Contents(text.read().to_owned())))
                     }
