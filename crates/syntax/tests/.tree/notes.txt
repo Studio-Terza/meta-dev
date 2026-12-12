@@ -1,1 +1,0 @@
-A file that is neither a source nor a manifest, so the walk passes it by.

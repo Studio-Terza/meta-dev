@@ -4,7 +4,7 @@ use std::io;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Location, Naming, Text};
+use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
 use newtype::{Deserialize, Newtype};
@@ -125,6 +125,19 @@ fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was
 }
 
 #[test]
+fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<ExitCode, Failed> {
+    let text = Location::from(WALKED).join(LIBRARY);
+    let undecoded = Location::from(WALKED).join(GONE);
+    let held = BTreeMap::from([
+        (text.clone(), Bytes::from(SAID)),
+        (undecoded.clone(), Bytes::new(Walked::UNDECODED.to_vec())),
+    ]);
+    let holding = Holding::from(held);
+    let said = Text::new(SAID.to_owned());
+    Passed::all([Passed::equal(&holding.text(&text), &Some(&said)), Passed::equal(&holding.text(&undecoded), &None)])
+}
+
+#[test]
 fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<ExitCode, Failed> {
     let given = Location::from(NOWHERE);
     let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
@@ -158,6 +171,8 @@ fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<ExitCod
 }
 
 impl Walked {
+    const UNDECODED: [u8; 2] = [0xf0, 0x9f];
+
     fn held(tree: &test_failure::Tree) -> Holding {
         Holding::from(tree.files().clone())
     }
