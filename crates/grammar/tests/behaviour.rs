@@ -16,7 +16,7 @@ use grammar::prose::Prose;
 use grammar::report::{AgentReport, BranchName, Cause, Ended, JobLink, Target as ReportTarget};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
-use grammar::shell::{Plain, Ran, Reach, Target};
+use grammar::shell::{Plain, Ran, Reach, Target, Unreadable};
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
@@ -188,10 +188,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             Lexed("verb", &texts.served)
                 .shown(|text| format!("{:?}", Served::read(text).map(|served| served.verb().to_owned()))),
         )
-        .chain(
-            Lexed("plain parts", &texts.shell)
-                .shown(|text| format!("{:?}", Plain::read(text, Reach::Plain).as_ref().map(Said::plain))),
-        )
+        .chain(Lexed("plain parts", &texts.shell).shown(|text| {
+            let read = Plain::read(text, Reach::Plain);
+            format!("{:?}", read.as_ref().map(Said::plain).map_err(Unreadable::span))
+        }))
         .chain(Lexed("worktrees", &texts.worktrees).shown(|text| {
             let listed: Vec<String> = Worktrees::from(text).listed().iter().map(Said::worktree).collect();
             format!("{listed:?}")

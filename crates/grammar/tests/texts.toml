@@ -389,7 +389,10 @@ detached
 prose = [
     "The sweep is green. Shall I merge it now?",
     "The sweep is green. I will hold.",
+    "Shall I merge it now? It is green.",
+    "Shall I merge it? Or hold? It is green.",
     "yes do it",
+    "yes\nmerge it",
     "one two three four five six seven eight",
     "Merge it?\nOr hold?",
     "",

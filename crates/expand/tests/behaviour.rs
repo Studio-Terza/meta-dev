@@ -80,6 +80,9 @@ fn a_query_is_cached_under_the_digest_of_the_sql_it_holds() -> Result<ExitCode, 
 fn a_statement_or_an_embedded_tree_that_reads_nothing_expands_to_the_error_it_names() -> Result<ExitCode, Failed> {
     let statement = Statement::read("#[statement(\"SELECT 1\")] struct Only;".parse::<TokenStream>()?, &Absent);
     let unmarked = Statement::read("struct Only;".parse::<TokenStream>()?, &Absent);
+    let rowed = Statement::read("#[statement(\"SELECT 1\", Row = Held)] struct Only;".parse::<TokenStream>()?, &Absent);
+    let miskeyed =
+        Statement::read("#[statement(\"SELECT 1\", Held = Held)] struct Only;".parse::<TokenStream>()?, &Absent);
     let embedded =
         Embedded::read("#[embedded(\"fixtures\")] struct Held;".parse::<TokenStream>()?, &Absent, &Location::from("."));
     let unnamed = Embedded::read("struct Held;".parse::<TokenStream>()?, &Absent, &Location::from("."));
@@ -88,6 +91,8 @@ fn a_statement_or_an_embedded_tree_that_reads_nothing_expands_to_the_error_it_na
         Passed::equal(&said(&statement).contains("compile_error"), &true),
         Passed::equal(&said(&statement).contains("regenerate the query cache"), &true),
         Passed::equal(&said(&unmarked).contains("a statement names its SQL"), &true),
+        Passed::equal(&said(&rowed).contains("regenerate the query cache"), &true),
+        Passed::equal(&said(&miskeyed).contains("a statement names its SQL"), &true),
         Passed::equal(&said(&embedded).contains("compile_error"), &true),
         Passed::equal(&said(&unnamed).contains("an embedded tree names its folder"), &true),
     ])

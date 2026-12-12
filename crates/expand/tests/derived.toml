@@ -21,6 +21,12 @@ arbitrary = [
     "#[newtype(strategy = \"[a-z]{1,8}\")] struct Uuid(String);",
     "#[newtype(checked, strategy = 0..=i64::MAX)] struct Counted(i64);",
     "enum Branches { One }",
+    "#[newtype(generate = Wall::now)] struct Stamp(i64);",
+    "#[newtype(from = Held::new)] struct Held { name: Name, at: Stamp }",
+    "#[newtype(from = Held::new)] struct Tupled(Name, Stamp);",
+    "#[newtype(checked, from = Held::try_new)] struct Checked { name: Name }",
+    "#[newtype(from = Held::new)] enum Unconstructed { One }",
+    "enum Nothing { }",
 ]
 display = ["struct Offset(i64);", "struct Named { said: String }", "enum Branches { One }"]
 deserialize = ["struct Offset(i64);", "struct Wrapped<T>(T);"]
@@ -94,6 +100,8 @@ request = [
     "#[request(program = \"gh\", words(\"pr\", \"view\", pull), timeout = 60, answer = json(Head))] struct PullHead { pull: u8, directory: PathBuf }",
     "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply))] struct Prompt { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), timeout = 120, answer = heard(Reply), failed)] struct Told { directory: PathBuf }",
+    "#[request(program = \"gh\", words(\"pr\", \"checks\"), timeout = 60, answer = json(Head), failed)] struct Checked { directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",
