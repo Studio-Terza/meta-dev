@@ -18,6 +18,7 @@ over = ["disk", "shell", "clock", "console", "sqlite"]
 
 [[abstraction]]
 name = "Transform"
+home = { path = "crates/ci/src/transform.rs", item = "Transform" }
 covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
 over = ["ci commands", "design batch commands"]
 
@@ -32,19 +33,6 @@ name = "Column"
 home = { path = "crates/store-ports/src/column/boundary.rs", item = "Column" }
 covers = ["turn a value into a stored cell", "read a stored cell back into a value"]
 over = ["newtypes", "primitives", "optional values", "spelled values"]
-
-[[proposal]]
-into = "Transform"
-covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
-merges = [
-    { path = "crates/ci/src/budgets.rs", item = "Budgets" },
-    { path = "crates/ci/src/cone.rs", item = "Cone" },
-    { path = "crates/ci/src/mutants.rs", item = "Plan" },
-    { path = "crates/ci/src/suites.rs", item = "Suites" },
-    { path = "crates/ci/src/timed.rs", item = "Timed" },
-    { path = "crates/design/src/cli/request/command/planting.rs", item = "Plant" },
-    { path = "crates/design/src/cli/request/command/memory.rs", item = "Remember" },
-]
 
 [[proposal]]
 into = "Column"
