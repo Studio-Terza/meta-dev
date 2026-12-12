@@ -6,10 +6,10 @@ use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use machine::{
     Absent, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock, Make,
-    Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Stores, Tail, Tape, Unlock, Unstored, Word, Write,
-    Written,
+    Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write, Written,
 };
 use newtype::{Newtype, Wrapping};
+use port_core::{Calls, Run};
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
@@ -135,15 +135,24 @@ impl State for Reading {
 }
 
 #[test]
-fn without_a_store_every_fetch_and_commit_is_refused_as_unrecorded() -> Result<ExitCode, Failed> {
+fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<ExitCode, Failed> {
     let at = Answers::at()?;
     let written = Answers::written();
     let statement = written.statements().first().cloned().ok_or("a batch asks for one statement")?;
     let Asked::Fetched(asked) = Fetch(statement).asked(at) else {
         return Err("a fetch asks the store for rows".into());
     };
-    let refused = (Unstored.fetched(asked), Unstored.committed(written));
-    Passed::equal(&refused, &(Err(Refusal::Unrecorded), Err(Refusal::Unrecorded)))
+    let run = Run::root();
+    let store = run.port(Unstored);
+    let unopened = String::from("cannot open the store: no store is open for this run");
+    let fetched = store.ask(store_ports::Read(asked)).map_err(|unread| unread.to_string());
+    let committed = store.ask(store_ports::Write(written)).map_err(|unwritten| unwritten.to_string());
+    let asking = run.finish();
+    Passed::all([
+        Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
+        Passed::equal(&committed.map(|rows| *rows.inner()), &Err(unopened)),
+        Passed::equal(&asking.calls::<machine::Statement>(), &Calls::new(1)),
+    ])
 }
 
 #[test]

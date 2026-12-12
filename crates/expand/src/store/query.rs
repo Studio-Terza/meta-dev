@@ -7,7 +7,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{DeriveInput, Error, Fields, LitStr, Token, Type};
 
-use file_ports::Files;
+use file_ports::{FileFailure, Location, Text};
 
 use crate::store::cache::{Entry, Unexpanded};
 use bound::Bound;
@@ -35,17 +35,17 @@ impl Statement {
     const UNNAMED: &'static str = "a statement binds its parameters from named fields, in order";
 
     #[must_use]
-    pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
-        match syn::parse2::<Statement>(tokens).and_then(|statement| statement.expansion(files)) {
+    pub fn read(tokens: TokenStream, cached: impl FnOnce(&Location) -> Result<Text, FileFailure>) -> TokenStream {
+        match syn::parse2::<Statement>(tokens).and_then(|statement| statement.expansion(cached)) {
             Ok(expansion) => expansion,
             Err(error) => error.to_compile_error(),
         }
     }
 
-    fn expansion(self, files: &impl Files) -> syn::Result<TokenStream> {
+    fn expansion(self, cached: impl FnOnce(&Location) -> Result<Text, FileFailure>) -> syn::Result<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
+        let entry: Entry<ColumnName> = Entry::found(&source.value(), cached).map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();

@@ -9,7 +9,7 @@ use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
 use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use machine::{Answered, Asked, Commit, Fetch, Request, Stores};
+use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use port_core::{Op, Port, Run};
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_ports::{
@@ -300,12 +300,13 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
         .map(|(session, lines)| -> Result<Written, Failed> {
             let named = SessionId::try_new(session.to_owned())?;
             let read = Read::complete(lines.as_bytes(), Cursor::default())?;
-            Ok(store.committed(Commit::of(SessionRecords::read(&named, &read, Reach::Workspace)))?)
+            let records = SessionRecords::read(&named, &read, Reach::Workspace);
+            Ok(store.ask(Write(Commit::of(records)))?)
         })
         .collect::<Result<_, _>>()?;
     let fetch = Fetch(DayCalls::from(None));
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
-    let calls = fetch.heard(&Answered::Rows(store.fetched(statement)), at)?;
+    let calls = fetch.heard(&Answered::Rows(store.ask(store_ports::Read(statement)).map_err(Refusal::said)), at)?;
     let opened: Vec<(String, Option<String>, Option<Trigger>)> = calls
         .iter()
         .map(|call| (call.session().to_string(), call.opening().map(ToString::to_string), call.trigger()))
@@ -333,9 +334,9 @@ fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Ex
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     let at = Wall::read("2026-12-02T00:00:00Z").ok_or("the start is not a time")?;
     let task = Body::try_new("worker".to_owned())?;
-    let written = store.committed(Commit::of(Overran::from(vec![task.clone()])));
+    let written = store.ask(Write(Commit::of(Overran::from(vec![task.clone()])))).map_err(Refusal::said);
     let fetch = Fetch(Overruns);
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
-    let heard = fetch.heard(&Answered::Rows(store.fetched(statement)), at);
+    let heard = fetch.heard(&Answered::Rows(store.ask(store_ports::Read(statement)).map_err(Refusal::said)), at);
     Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(vec![task])))
 }
