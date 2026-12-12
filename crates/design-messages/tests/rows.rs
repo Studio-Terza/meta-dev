@@ -367,8 +367,15 @@ fn a_session_s_records_are_written_as_the_rows_its_lines_and_steps_name() {
         assert_eq!(held(&kept, "INTO openings"), 1);
         assert_eq!(held(&kept, "cursors (session, read_to)"), 1);
         assert_eq!(held(&foreign, "INTO messages"), 0);
-        assert!(kept.iter().any(|shown| shown.read().contains(r#"Text("o1"), Text("a-session"), Null"#)));
+        let filed = |named: &str, under: &str| {
+            kept.iter().filter(|shown| shown.read().contains(named) && shown.read().contains(under)).count()
+        };
+        assert!(kept.iter().any(|shown| shown.read().contains(r#"Text("o1"), Text("elsewhere"), Null"#)));
         assert!(kept.iter().any(|shown| shown.read().contains(r#"Text("a-session"), Integer(1034)"#)));
+        assert_eq!(filed("calls (message, session", r#"Text("a-session")"#), 1);
+        assert_eq!(filed("INTO openings", r#"Text("a-session")"#), 1);
+        assert_eq!(filed("calls (message, session", r#"Text("elsewhere")"#), 0);
+        assert_eq!(filed("INTO openings", r#"Text("elsewhere")"#), 0);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

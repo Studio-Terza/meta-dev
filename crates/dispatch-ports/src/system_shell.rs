@@ -24,13 +24,6 @@ struct Running {
     deadline: Deadline,
     reading: Option<JoinHandle<io::Result<String>>>,
     complaining: Option<JoinHandle<io::Result<String>>>,
-    reaped: Reaped,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reaped {
-    Waiting,
-    Exited,
 }
 
 #[derive(Debug)]
@@ -95,7 +88,7 @@ impl SystemShell {
         let (sending, waiting) = mpsc::channel();
         thread::spawn(move || sending.send(child.wait()).ignoring(Ignored::Unsent));
         let deadline = Deadline::after(Wall::now(), call.timeout());
-        Ok(Running { pid, waiting, deadline, reading, complaining, reaped: Reaped::Waiting })
+        Ok(Running { pid, waiting, deadline, reading, complaining })
     }
 
     fn fed(input: String, mut stdin: ChildStdin) {
@@ -123,7 +116,6 @@ impl SystemShell {
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
         match SystemShell::waited(&running.waiting, running.deadline)? {
             Waited::Exited(status) => {
-                running.reap();
                 let printed = Printed::new(SystemShell::collected(running.reading.take())?);
                 let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
                 Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
@@ -154,27 +146,25 @@ impl SystemShell {
 impl Running {
     const REAPING: Timeout = Timeout::new(1);
 
-    fn reap(&mut self) {
-        self.reaped = Reaped::Exited;
-    }
-
     fn slain(pid: u32) -> io::Result<ExitStatus> {
         Command::new(SystemShell::KILL).args(SystemShell::SIGNAL).arg(format!("-{pid}")).stderr(Stdio::null()).status()
+    }
+
+    fn alive(&self) -> Option<Waited> {
+        match self.waiting.recv_timeout(Duration::ZERO) {
+            Err(RecvTimeoutError::Timeout) => Some(Waited::Overdue),
+            Ok(..) | Err(RecvTimeoutError::Disconnected) => None,
+        }
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
-        match self.reaped {
-            Reaped::Exited => {}
-            Reaped::Waiting => {
-                let signalled = Running::slain(self.pid).ignoring(Ignored::Unsignalled);
-                let reaping = Duration::from(Elapsed::from(Running::REAPING));
-                signalled.map_or_default(|_sent| {
-                    self.waiting.recv_timeout(reaping).ignoring(Ignored::Unreaped);
-                });
-            }
-        }
+        let signalled = self.alive().and_then(|_running| Running::slain(self.pid).ignoring(Ignored::Unsignalled));
+        let reaping = Duration::from(Elapsed::from(Running::REAPING));
+        signalled.map_or_default(|_sent| {
+            self.waiting.recv_timeout(reaping).ignoring(Ignored::Unreaped);
+        });
     }
 }
 
