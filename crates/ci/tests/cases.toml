@@ -140,9 +140,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -163,9 +162,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -186,9 +184,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -209,9 +206,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -231,9 +227,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@1"]},{"id":"j","dependencies":[]},{"id":"serde@1","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[{"id":"k","dependencies":["serde@2"]},{"id":"j","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -254,9 +249,8 @@ heard = [
     { Read = "" },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -276,9 +270,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -301,9 +294,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[{"name":"k","path":"/w/k"}]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["k","j"],"resolve":{"nodes":[]},"packages":[{"id":"k","name":"k","manifest_path":"/w/k/Cargo.toml","dependencies":[]},{"id":"j","name":"j","manifest_path":"/w/j/Cargo.toml","dependencies":[{"name":"k","path":"/w/k"}]}]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -456,9 +448,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -524,7 +515,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  { Unwritable = "Read-only file system (os error 30)" },
+  { All = [{ Unwritable = "Read-only file system (os error 30)" }, "Written"] },
 ]
 code = 1
 err = "cannot write unselected.txt: Read-only file system"
@@ -540,9 +531,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
     { Read = '{"workspace_root":"/w","workspace_members":[],"resolve":{"nodes":[]},"packages":[]}' },
   ] },
-  "Written",
-  "Written",
-  { Unwritable = "Read-only file system (os error 30)" },
+  { All = ["Written", "Written"] },
+  { All = [{ Unwritable = "Read-only file system (os error 30)" }] },
 ]
 code = 1
 err = "cannot write output: Read-only file system"
@@ -560,9 +550,8 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@1"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = '{"workspace_root":"/w","workspace_members":["m"],"resolve":{"nodes":[{"id":"m","dependencies":["serde@2"]}]},"packages":[{"id":"m","name":"m","manifest_path":"/w/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
   ] },
-  "Written",
-  "Written",
-  "Written",
+  { All = ["Written", "Written"] },
+  { All = ["Written"] },
 ]
 code = 0
 out = """
@@ -917,7 +906,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["a","b","c","d","e"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"c","path":"/w/c"},{"name":"serde"}]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"a","path":"/w/a"}]},{"id":"c","name":"c","manifest_path":"/w/c/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"b","path":"/w/b"}]},{"id":"d","name":"d","manifest_path":"/w/d/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"serde"}]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "2\t0\ta/src/x.rs\n" },
   ] },
-  "Written",
+  { All = ["Written"] },
 ]
 code = 0
 out = '::notice::{"changed":["a","b","c"],"depended":{}}'
@@ -931,7 +920,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["a","e","f"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"e","name":"e","manifest_path":"/w/a/e/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"f","name":"f","manifest_path":"/w/f/Cargo.toml","targets":[{"test":true}],"dependencies":[{"name":"e","path":"/w/a/e"}]}]}' },
     { Read = "1\t1\ta/e/src/y.rs\n" },
   ] },
-  "Written",
+  { All = ["Written"] },
 ]
 code = 0
 out = '::notice::{"changed":["e","f"],"depended":{}}'
@@ -945,7 +934,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[{"id":"a","dependencies":["serde@2"]},{"id":"b","dependencies":[]},{"id":"serde@2","dependencies":[]}]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "1\t1\tCargo.lock\n" },
   ] },
-  "Written",
+  { All = ["Written"] },
 ]
 code = 0
 out = '::notice::{"changed":[],"depended":{"a":["serde@1","serde@2"]}}'
@@ -959,7 +948,7 @@ heard = [
     { Read = '{"workspace_root":"/w","workspace_members":["a","b"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]},{"id":"b","name":"b","manifest_path":"/w/b/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
     { Read = "1\t1\tCargo.lock\n" },
   ] },
-  "Written",
+  { All = ["Written"] },
 ]
 code = 0
 out = "::notice::cone: the base metadata is unread, so every crate is checked: cannot read the cargo metadata: "
