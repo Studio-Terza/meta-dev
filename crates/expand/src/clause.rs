@@ -8,7 +8,13 @@ enum Clause {
     From(Type),
     On(Type),
     To(Type),
+    Step(Step),
+}
+
+#[derive(Debug)]
+pub(crate) enum Step {
     By(ExprPath),
+    Lent(ExprPath),
 }
 
 #[derive(Debug, Default)]
@@ -16,7 +22,7 @@ pub(crate) struct Clauses {
     pub from: Option<Type>,
     pub on: Option<Type>,
     pub to: Option<Type>,
-    pub by: Option<ExprPath>,
+    pub by: Option<Step>,
 }
 
 impl Clauses {
@@ -24,7 +30,8 @@ impl Clauses {
     const ON: &'static str = "on";
     const TO: &'static str = "to";
     const BY: &'static str = "by";
-    const UNKNOWN: &'static str = "a machine attribute names from, on, to and by";
+    const LENT: &'static str = "lent";
+    const UNKNOWN: &'static str = "a machine attribute names from, on, to, and by or lent";
 
     pub(crate) fn read(attribute: &Attribute) -> syn::Result<Clauses> {
         let clauses = attribute.parse_args_with(Punctuated::<Clause, Token![,]>::parse_terminated)?;
@@ -48,7 +55,7 @@ impl From<Clause> for Clauses {
             Clause::From(from) => Clauses { from: Some(from), ..empty },
             Clause::On(on) => Clauses { on: Some(on), ..empty },
             Clause::To(to) => Clauses { to: Some(to), ..empty },
-            Clause::By(by) => Clauses { by: Some(by), ..empty },
+            Clause::Step(by) => Clauses { by: Some(by), ..empty },
         }
     }
 }
@@ -64,7 +71,9 @@ impl Parse for Clause {
         } else if name == Clauses::TO {
             input.parse().map(Clause::To)
         } else if name == Clauses::BY {
-            input.parse().map(Clause::By)
+            input.parse().map(|by| Clause::Step(Step::By(by)))
+        } else if name == Clauses::LENT {
+            input.parse().map(|lent| Clause::Step(Step::Lent(lent)))
         } else {
             Err(Error::new_spanned(name, Clauses::UNKNOWN))
         }

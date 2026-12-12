@@ -1,11 +1,12 @@
-use file_ports::{FileFailure, Location};
+use file_ports::Location;
+use machine::Refusal;
 
 use crate::cited::{Behaviour, Named};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error("cannot read {path}: {source}", path = path.display())]
-    Read { path: Location, source: FileFailure },
+    Read { path: Location, source: Refusal },
     #[error("cannot parse {path}:{line}: {source}", path = path.display())]
     Parse { path: Location, line: usize, source: syn::Error },
     #[error("cannot parse {path}: {source}", path = path.display())]

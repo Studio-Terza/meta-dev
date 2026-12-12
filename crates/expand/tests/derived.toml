@@ -24,6 +24,7 @@ edge = [
     "#[edge(from = Absent, on = Opened, by = Absent::opened)] #[edge(on = Cleared, to = Absent, by = Absent::closed)] struct Opened { pull: u8 }",
     "#[edge(on = Option<Answers>, to = Ended<Reply<'brief>>, by = Rewriting::rewritten)] struct Rewriting<'brief> { body: &'brief str }",
     "#[edge(on = Cleared, by = Open::closed)] struct Open;",
+    "#[edge(on = Holding, to = Filing, lent = Judge::judged)] struct Judge;",
     "#[edge(on = Cleared, to = Absent)] struct Unstepped;",
     "#[edge(at = Cleared, by = Open::closed)] struct Misnamed;",
 ]

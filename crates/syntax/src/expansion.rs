@@ -6,7 +6,7 @@ use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Block, Expr, Macro, Stmt, Token};
+use syn::{Block, Expr, Ident, Macro, MetaList, Stmt, Token, Type};
 
 use crate::hooks::Expanded;
 use crate::ignored::Ignored;
@@ -22,6 +22,27 @@ pub(crate) enum Phase {
 
 #[derive(Debug)]
 pub(crate) struct Expansion(Vec<Stmt>);
+
+#[derive(Debug)]
+pub(crate) struct Assigned(Vec<Type>);
+
+impl Assigned {
+    pub(crate) fn of(list: &MetaList) -> Assigned {
+        let assignments = Punctuated::<Type, Token![,]>::parse_terminated_with;
+        let parsed = (|input: ParseStream| assignments(input, Assigned::assignment)).parse2(list.tokens.clone());
+        Assigned(parsed.ignoring(Ignored::Unparsed).map_or_default(|types| types.into_iter().collect()))
+    }
+
+    pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
+        let _walked: usize = self.0.iter().map(|written| visitor.visit_type(written)).count();
+    }
+
+    fn assignment(input: ParseStream) -> syn::Result<Type> {
+        let _key: Ident = input.parse()?;
+        let _assigned: Token![=] = input.parse()?;
+        input.parse()
+    }
+}
 
 impl Phase {
     pub(crate) fn admitted(self, expanded: Expanded) -> Option<Expanded> {

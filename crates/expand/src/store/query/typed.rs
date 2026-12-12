@@ -1,5 +1,4 @@
-use proc_macro2::{Ident, Span, TokenStream};
-use quote::{ToTokens, quote};
+use proc_macro2::{Ident, Span};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Token, Type};
@@ -91,14 +90,12 @@ impl Presence {
     }
 }
 
-impl ToTokens for Typed {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Typed { ident, column } = self;
-        let decoded = quote!(::store_ports::FromValue);
-        let written = quote! {
-            #tokens
-            #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
-        };
-        *tokens = written;
+impl Typed {
+    pub fn ident(&self) -> &Ident {
+        &self.ident
+    }
+
+    pub fn column(&self) -> &Type {
+        &self.column
     }
 }

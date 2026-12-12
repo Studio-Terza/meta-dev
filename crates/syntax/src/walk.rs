@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use rayon::prelude::*;
-use syn::Macro;
 use syn::visit::{self, Visit};
+use syn::{Macro, MetaList};
 
 use crate::afforded::Afforded;
 use crate::budget::{Budget, TestBudget};
 
 use crate::claims::{Claimed, Claims, Read};
-use crate::expansion::{Expansion, Phase};
+use crate::expansion::{Assigned, Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
@@ -412,6 +412,11 @@ macro_rules! walker {
                 let chosen = self.lineup.chose(node);
                 self.reading = within;
                 self.emitted(node, chosen);
+            }
+
+            fn visit_meta_list(&mut self, node: &'ast MetaList) {
+                visit::visit_meta_list(self, node);
+                Assigned::of(node).walk(self);
             }
         }
 

@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::io;
 use std::sync::{Arc, Mutex};
 use std::{iter, mem};
 
-use file_ports::{FileFailure, Location, Naming};
+use file_ports::{Location, Naming};
 use invariants::Unpoisoned;
+use machine::Refusal;
 use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
@@ -263,7 +263,7 @@ impl<'run> Reader<'run> {
             .find(|resolved| self.tree.text(resolved).is_some())
             .ok_or_else(|| Failure::Read {
                 path: candidates.first().map_or_default(|first| Location::clone(&self.tree.shown(first))),
-                source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
+                source: Refusal::Missing,
             })?;
         let nesting = if chosen.name(Naming::Whole) == Some(OsStr::new(Reader::MODULE_FILE)) {
             Nesting::Beside

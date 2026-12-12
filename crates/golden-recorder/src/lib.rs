@@ -1,6 +1,7 @@
 use console_ports::Shown;
-use file_ports::{Bytes, FileFailure, Files, Location};
+use file_ports::{Location, Text};
 use json_ports::{Json, JsonFailure};
+use machine::{Ended, File, Refusal, State, Write, Written as Filed};
 use newtype::{Deserialize, Display, Newtype, Ours, Serialize};
 
 #[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
@@ -17,6 +18,13 @@ struct Written(String);
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Records(Vec<Record>);
+
+#[derive(State, Debug)]
+#[state(Next = Ended<Result<Recorded, Refusal>>, by = Records::writing)]
+pub struct Writing {
+    #[asks]
+    writes: Vec<Write>,
+}
 
 impl From<Vec<Record>> for Records {
     fn from(records: Vec<Record>) -> Records {
@@ -49,16 +57,19 @@ impl Records {
         Ok(Records(marked.filter_map(Json::first::<Record>).collect::<Result<_, _>>()?))
     }
 
-    pub fn written(&self, files: &impl Files) -> Result<Recorded, FileFailure> {
-        let refused = self
-            .0
-            .iter()
-            .map(|record| {
-                let Record { path: Destination(path), text: Written(text) } = record;
-                files.write(&Location::from(path.as_str()), Bytes::new(text.clone().into_bytes())).map(|_filed| ())
+    #[must_use]
+    pub fn asked(self) -> Writing {
+        let Records(records) = self;
+        let writes = records
+            .into_iter()
+            .map(|Record { path: Destination(path), text: Written(text) }| {
+                Write(File::new(Location::from(path.as_str())), Text::new(text))
             })
-            .find(Result::is_err);
-        refused.transpose()?;
-        Ok(Recorded(self.0.len()))
+            .collect();
+        Writing { writes }
+    }
+
+    fn writing(_state: Writing, wrote: Vec<Result<Filed, Refusal>>) -> Ended<Result<Recorded, Refusal>> {
+        Ended(wrote.into_iter().collect::<Result<Vec<Filed>, Refusal>>().map(|filed| Recorded(filed.len())))
     }
 }
