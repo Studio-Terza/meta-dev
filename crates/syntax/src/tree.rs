@@ -73,6 +73,7 @@ pub(crate) enum Rooted {
 #[derive(Debug)]
 pub(crate) struct Tree {
     given: Location,
+    under: Location,
     canonical: Location,
     texts: BTreeMap<Location, Text>,
 }
@@ -161,7 +162,8 @@ impl Tree {
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
         let canonical =
             holding.canonical(&working.join(given)).map_err(|source| Failure::Read { path: given.clone(), source })?;
-        let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: BTreeMap::new() };
+        let under = given.normalized();
+        let outline = Tree { given: given.clone(), under, canonical: canonical.clone(), texts: BTreeMap::new() };
         let inside = holding.below(&canonical).map(|path| outline.read(holding, path).map(|text| (path, text)));
         let held = inside.collect::<Result<Vec<(&Location, Option<Text>)>, Failure>>()?;
         let manifests = canonical.ancestors().skip(1).map(|directory| directory.join(Tree::MANIFEST));
@@ -272,7 +274,7 @@ impl Tree {
     pub(crate) fn shown(&self, real: &Location) -> Arc<Location> {
         let shown = match real.inside(&self.canonical) {
             None => real.clone(),
-            Some(relative) => self.given.join(&relative).normalized(),
+            Some(relative) => self.under.components().chain(relative.components()).collect(),
         };
         Arc::new(shown)
     }
