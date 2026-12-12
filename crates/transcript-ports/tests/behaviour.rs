@@ -4,12 +4,14 @@ use std::ffi::OsStr;
 use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
+use file_ports::Location;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use newtype::Wrapping;
 use transcript_ports::{
-    AgentId, Authorship, Body, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Unrecognised,
+    AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
+    Skipped, Spend, Step, TaskId, Turn, Unrecognised,
 };
 
 ignored! {
@@ -52,6 +54,19 @@ impl Transcript {
             record.session(),
             record.stamp()
         )
+    }
+
+    fn called(call: &Call) -> String {
+        let spent =
+            [Spend::Fresh, Spend::Written, Spend::Read, Spend::Output].map(|spend| *call.usage().spent(spend).inner());
+        let tools: Vec<String> = call
+            .tools()
+            .iter()
+            .map(|tool| {
+                format!("{} {} {:?}", tool.id().inner(), tool.name().inner(), tool.target().map(ToString::to_string))
+            })
+            .collect();
+        format!("{} {spent:?} {tools:?} {:?}", call.message().inner(), call.place().map(|place| place.inner().clone()))
     }
 
     fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<String> {
@@ -97,6 +112,122 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Exit
     let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
     test_failure::golden!("tests/steps.txt").checked(shown.collect::<Result<String, Failed>>()?)
+}
+
+#[test]
+fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<ExitCode, Failed> {
+    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
+    let called = |step: &Step| match step {
+        Step::Called(call) => Some(Transcript::called(call)),
+        Step::Opened(_) => None,
+    };
+    let calls: Vec<String> = read.steps().iter().filter_map(called).collect();
+    Passed::all([
+        Passed::equal(&read.lines().len(), &34),
+        Passed::equal(
+            &calls,
+            &vec![
+                String::from("msg_1 [3, 200, 1000, 40] [] Some(\"/work/wt-ledger\")"),
+                String::from(
+                    "msg_1 [3, 200, 1000, 90] [\"t1 Bash Some(\\\"cargo test --workspace\\\")\"] Some(\"/work/wt-ledger\")",
+                ),
+                String::from(
+                    "msg_2 [1, 0, 0, 5] [\"t2 Read Some(\\\"/work/wt-ledger/src/lib.rs\\\")\", \"t3 Grep None\", \"t4 TaskList None\"] None",
+                ),
+                String::from("msg_5 [10, 0, 0, 7] [\"t5 Edit Some(\\\"/work/a.rs\\\")\"] Some(\"/work\")"),
+                String::from("msg_26 [0, 1, 0, 7] [] Some(\"/work/wt-ledger\")"),
+            ],
+        ),
+    ])
+}
+
+#[test]
+fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<ExitCode, Failed> {
+    let head = "\"uuid\":\"9\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:09Z\"";
+    let ended = format!(
+        "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}}}\n"
+    );
+    let going = format!(
+        "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"tool_use\"}}}}\n"
+    );
+    let trailing = format!("{{\"type\":\"attachment\",{head},\"attachment\":{{\"type\":\"prompt_snapshot\"}}}}\n");
+    let asked = format!("{{\"type\":\"user\",{head},\"message\":{{\"content\":\"and again\"}}}}\n");
+    Passed::all([
+        Passed::equal(&Turn::from(ended.as_str()), &Turn::Ended),
+        Passed::equal(&Turn::from(format!("{ended}{trailing}{trailing}").as_str()), &Turn::Ended),
+        Passed::equal(&Turn::from(going.as_str()), &Turn::Open),
+        Passed::equal(&Turn::from(format!("{ended}{asked}").as_str()), &Turn::Open),
+        Passed::equal(&Turn::from(trailing.as_str()), &Turn::Open),
+        Passed::equal(&Turn::from(""), &Turn::Open),
+    ])
+}
+
+#[test]
+fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<ExitCode, Failed> {
+    let said = |words: usize| Body::try_new(["yes"; 16].get(..words).unwrap_or_default().join(" "));
+    let lead = Body::try_new(String::from("The sweep is green. Shall I merge it now?"))?;
+    let answered = |words: usize| {
+        said(words).and_then(|reply| reply.answered(Some(&lead))).map(|asked| asked.map(|body| body.to_string()))
+    };
+    let unasked = Body::try_new(String::from("The sweep is green. I will hold."))?;
+    let alone = Body::try_new(String::from("yes"))?;
+    Passed::all([
+        Passed::equal(&answered(1).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
+        Passed::equal(&answered(7).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
+        Passed::equal(&answered(8).map_err(|why| why.to_string()), &Ok(None)),
+        Passed::equal(&answered(9).map_err(|why| why.to_string()), &Ok(None)),
+        Passed::equal(
+            &alone
+                .answered(Some(&unasked))
+                .map(|asked| asked.map(|body| body.to_string()))
+                .map_err(|why| why.to_string()),
+            &Ok(Some(String::from("I will hold."))),
+        ),
+        Passed::equal(
+            &alone.answered(None).map(|asked| asked.map(|body| body.to_string())).map_err(|why| why.to_string()),
+            &Ok(None),
+        ),
+    ])
+}
+
+#[test]
+fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
+    let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
+    Passed::all([
+        Passed::equal(&named("/p/-h-work/a-session.jsonl"), &Some(String::from("a-session"))),
+        Passed::equal(&named("/p/-h-work/a-session.txt"), &None),
+        Passed::equal(&named("/p/-h-work/a-session"), &None),
+        Passed::equal(&named("/p/-h-work/.jsonl"), &None),
+    ])
+}
+
+#[test]
+fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
+    let made = |count: i64| Offset::try_new(count).map(|offset| *offset.inner()).map_err(|why| why.to_string());
+    Passed::all([
+        Passed::equal(&made(7), &Ok(7)),
+        Passed::equal(&made(0), &Ok(0)),
+        Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
+        Passed::equal(
+            &Offset::try_new(7)
+                .map(|offset| offset.advanced(5).map(|ahead| *ahead.inner()))
+                .map_err(|why| why.to_string()),
+            &Ok(Some(12)),
+        ),
+    ])
+}
+
+#[test]
+fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
+    let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| AsRef::<str>::as_ref(&task).to_owned());
+    Passed::all([
+        Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
+        Passed::equal(
+            &named("a task that ran long").map_err(|why| why.to_string()),
+            &Ok(String::from("a task that ran long")),
+        ),
+        Passed::equal(&named("").is_err(), &true),
+    ])
 }
 
 #[test]

@@ -12,7 +12,7 @@ pub use asked::{
     Aged, Answered, Append, Asked, Both, Fanned, File, List, Lock, Make, Program, Read, ReadFrom, Reason, Refusal,
     Request, Say, Spawn, Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
 };
-pub use crew::{Crew, Stores, Unstored};
+pub use crew::{Crew, Unstored};
 pub use derive::{Edge, Keyed, Next, Patch, Request, State};
 pub use keyed::{Absent, Edge, Keyed, Patch};
 pub use state::{Answerer, Boxed, Driven, Ended, Heard, Played, State, Step, Tape};

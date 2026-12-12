@@ -272,9 +272,11 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "grammar",
  "invariants",
  "json-ports",
+ "machine",
  "newtype",
  "pipeline",
  "port-core",
@@ -282,6 +284,7 @@ dependencies = [
  "store-ports",
  "strum",
  "thiserror",
+ "timer-ports",
  "transcript-ports",
 ]
 
@@ -771,7 +774,6 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive",
- "design-messages",
  "dispatch-ports",
  "file-ports",
  "invariants",
@@ -783,7 +785,6 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
- "transcript-ports",
 ]
 
 [[package]]
@@ -1167,6 +1168,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "proptest",
+ "strum",
  "thiserror",
 ]
 
@@ -1352,6 +1354,7 @@ name = "toml-ports"
 version = "0.1.0"
 dependencies = [
  "json-ports",
+ "newtype",
  "serde",
  "thiserror",
  "toml",

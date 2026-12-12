@@ -1,7 +1,7 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
+use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
 
@@ -106,7 +106,8 @@ impl Cli {
         let wall = run.port(clock);
         let programs = run.port(shell);
         let said = run.port(console);
-        let crew = Crew::new(&wall, &programs, &said, files);
+        let unstored = run.port(Unstored);
+        let crew = Crew::new(&wall, &programs, &said, files, &unstored);
         Cli::answered(crew.played(|tape| self.clone().played(tape)).ended)
     }
 
