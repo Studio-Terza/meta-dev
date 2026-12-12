@@ -1,13 +1,14 @@
 use std::num::NonZeroU64;
 
 use file_ports::Location;
-use git_ports::Branch;
+use git_ports::{Branch, CommitSha};
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Open, Opened, Run, Viewed, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Diff, Found, Head, JobId, Listed, Open, Opened, Run, Viewed,
+    Workflowed,
 };
-use crate::names::{CommitSha, PullNumber, Repository, RunId};
+use crate::names::{PullNumber, Repository, RunId};
 
 #[derive(Debug)]
 struct Gh;
@@ -200,6 +201,14 @@ pub struct PullMerge {
     answer = ran,
 )]
 pub struct BranchUpdate {
+    pub pull: PullNumber,
+    pub repository: Repository,
+    pub directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(program = Gh::PROGRAM, words("pr", "diff", pull, Gh::REPO, repository), timeout = Gh::QUICK, answer = heard(Diff))]
+pub struct PullDiff {
     pub pull: PullNumber,
     pub repository: Repository,
     pub directory: Location,

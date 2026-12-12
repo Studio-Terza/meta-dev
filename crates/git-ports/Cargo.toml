@@ -15,11 +15,13 @@ bench = false
 
 [dependencies]
 derive = { path = "../derive" }
+digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 json-ports = { path = "../json-ports" }
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 machine = { path = "../machine" }
+newtype = { path = "../newtype" }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
