@@ -48,8 +48,9 @@ impl Statement {
         let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
-        let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
-        let values = quote!(::std::vec![#(#encoded),*]);
+        let (names, bound) = (bounds.iter().map(Bound::name), bounds.iter().map(Bound::column));
+        let (encode, raw) = (quote!(::store_ports::IntoArgument::into_argument), quote!(::store_ports::Column));
+        let values = quote!(::std::vec![#(#encode(<#bound as #raw>::raw(#names))),*]);
         let returned = row.as_ref().map_or_else(|| quote!(()), ToTokens::to_token_stream);
         let prepared = row.map_or_else(
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),
@@ -61,10 +62,16 @@ impl Statement {
                     let read = quote!(::store_ports::Prepared::read);
                     let taken = quote!(::store_ports::Values);
                     let rows = quote!(::store_ports::Columns);
+                    let decoded = quote!(::store_ports::FromValue);
+                    let (idents, kinds) = (typed.iter().map(Typed::ident), typed.iter().map(Typed::column));
                     quote! {
                         #read(#sql, #values, |values: &mut #taken| {
                             type __Raw = <#columns as #rows>::Raw;
-                            let raw = __Raw { #(#typed)* };
+                            let raw = __Raw {
+                                #(#idents: ::core::convert::Into::into(
+                                    <#kinds as #decoded>::from_value(values.taken()?)?
+                                ),)*
+                            };
                             <#columns as #rows>::from_raw(raw)
                         })
                     }

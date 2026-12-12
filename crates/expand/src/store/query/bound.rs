@@ -1,5 +1,3 @@
-use proc_macro2::TokenStream;
-use quote::quote;
 use syn::{Error, Field, Ident, Type};
 
 #[derive(Debug)]
@@ -24,10 +22,7 @@ impl Bound {
         &self.name
     }
 
-    pub fn encoded(&self) -> TokenStream {
-        let Bound { name, column } = self;
-        let encode = quote!(::store_ports::IntoArgument::into_argument);
-        let raw = quote!(::store_ports::Column);
-        quote!(#encode(<#column as #raw>::raw(#name)))
+    pub fn column(&self) -> &Type {
+        &self.column
     }
 }
