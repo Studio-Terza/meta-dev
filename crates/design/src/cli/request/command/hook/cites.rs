@@ -2,6 +2,7 @@ use gh_ports::{CommitMessage, PullBody};
 use grammar::detail::{Cited, Delivery};
 use grammar::repository::SpecTrailer;
 use grammar::spec_line::SpecLine;
+use pipeline::{Stepping, Walk};
 
 use crate::cli::request::Detail;
 
@@ -14,11 +15,22 @@ struct Citation {
     delivery: Delivery,
 }
 
+#[derive(Debug, Default)]
+struct Joining(Vec<Citation>);
+
+impl Stepping for Joining {
+    type Item = Citation;
+
+    fn stepped(self, cited: Citation) -> Joining {
+        Joining(Citation::joined(self.0, cited))
+    }
+}
+
 impl Cites {
     pub fn read(messages: &[CommitMessage]) -> Cites {
         let trailers = messages.iter().flat_map(|message| SpecTrailer::each(message.as_ref()));
         let cited = trailers.flat_map(|trailer| Cited::each(trailer.value()));
-        Cites(cited.map(Citation::from).fold(Vec::new(), Citation::joined))
+        Cites(Walk::stepped(Joining::default(), cited.map(Citation::from)).0)
     }
 
     pub fn first(&self) -> Option<&Detail> {

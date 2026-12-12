@@ -57,7 +57,7 @@ impl Installer {
         match ran {
             Some(Ran::Succeeded(printed)) => Ok(printed),
             Some(Ran::Failed(_printed, complained)) => {
-                let said = Some(complained.into_inner()).filter(|text| !text.is_empty()).map(Complaint::new);
+                let said = Some(complained.inner().clone()).filter(|text| !text.is_empty()).map(Complaint::new);
                 Err(Unmade::said(step, said))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),

@@ -1,3 +1,5 @@
+use std::{iter, mem};
+
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, WherePredicate, parse_quote};
@@ -89,11 +91,15 @@ impl Deserializing {
         let inner = field.inner();
         let (_, arguments, _) = generics.split_for_impl();
         let named = quote!(#ident #arguments);
-        let mut borrowing = generics;
-        borrowing.params.insert(0, GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype))));
+        let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
+        let params = iter::once(borrowed).chain(generics.params).collect();
+        let mut borrowing = Generics { params, ..generics };
         let predicates = &mut borrowing.make_where_clause().predicates;
-        predicates.push(parse_quote!(#inner: ::serde::Deserialize<'newtype>));
-        predicates.extend(required);
+        *predicates = mem::take(predicates)
+            .into_iter()
+            .chain([parse_quote!(#inner: ::serde::Deserialize<'newtype>)])
+            .chain(required)
+            .collect();
         let (implemented, _, bounds) = borrowing.split_for_impl();
         quote! {
             impl #implemented ::serde::Deserialize<'newtype> for #named #bounds {
@@ -141,11 +147,6 @@ impl Expansion for Input<Constructors> {
                 pub fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {
                     <Self as ::newtype::Guarded>::try_new(inner)
                 }
-
-                #[must_use]
-                pub fn into_inner(self) -> #inner {
-                    self.#member
-                }
             }
 
             impl #implemented ::newtype::Guarded for #name #arguments #bounds {
@@ -167,10 +168,6 @@ impl Expansion for Input<Constructors> {
             impl #implemented ::newtype::Wrapping for #name #arguments #bounds {
                 type Inner = #inner;
 
-                fn into_inner(self) -> Self::Inner {
-                    self.#member
-                }
-
                 fn inner(&self) -> &Self::Inner {
                     &self.#member
                 }
@@ -185,7 +182,8 @@ impl Expansion for Input<Strategy> {
         let name = &wrapped.ident;
         let inner = wrapped.field.inner();
         let required = wrapped.settings.required(inner);
-        wrapped.generics.make_where_clause().predicates.extend(required);
+        let predicates = &mut wrapped.generics.make_where_clause().predicates;
+        *predicates = mem::take(predicates).into_iter().chain(required).collect();
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
         let mapped = Strategy::mapped(wrapped.settings.checking());
         let parameters = wrapped.settings.parameters(inner);
@@ -211,7 +209,8 @@ impl Expansion for Input<Formatting> {
         let inner = wrapped.field.inner();
         let member = wrapped.field.member();
         let mut generics = wrapped.generics;
-        generics.make_where_clause().predicates.push(parse_quote!(#inner: ::core::fmt::Display));
+        let predicates = &mut generics.make_where_clause().predicates;
+        *predicates = mem::take(predicates).into_iter().chain([parse_quote!(#inner: ::core::fmt::Display)]).collect();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         Ok(quote! {
             impl #implemented ::core::fmt::Display for #name #arguments #bounds {
@@ -258,7 +257,8 @@ impl Expansion for Input<Serializing> {
         let member = wrapped.field.member();
         let written = wrapped.generics.clone();
         let mut generics = wrapped.generics;
-        generics.make_where_clause().predicates.push(parse_quote!(#inner: ::serde::Serialize));
+        let predicates = &mut generics.make_where_clause().predicates;
+        *predicates = mem::take(predicates).into_iter().chain([parse_quote!(#inner: ::serde::Serialize)]).collect();
         let (owned, owned_arguments, owned_bounds) = written.split_for_impl();
         let (implemented, arguments, bounds) = generics.split_for_impl();
         Ok(quote! {

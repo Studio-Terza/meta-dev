@@ -1,14 +1,29 @@
 name: kill-matrix
 
-# Which tests kill which mutants, over every mutant in the workspace (lint-rebuild D3). Each shard
-# runs its mutants with --no-fail-fast, so every test binary runs under every mutant and each log
-# names every test that failed. The reduce job reads the logs into a typed report. It runs on main
-# only, and its findings are queued work, never a gate (lint-rebuild D4).
+# Which tests kill which mutants, over every mutant in the workspace (lint-rebuild D3). A crate's own
+# tests kill its own mutants, so the plan job cuts every crate's mutants into pieces and packs them
+# into the sweep's twenty shards, and a mutant builds and tests the crate it sits in and no other
+# (architecture D10). Each shard runs its mutants with --no-fail-fast, so every test binary of that
+# crate runs under every mutant and each log names every test that failed. The reduce job reads the
+# logs into a typed report. It runs on main only, and its findings are queued work, never a gate
+# (lint-rebuild D4).
+#
+# A survivor or a timeout is one of those findings, so a shard reports it and carries on: the shard
+# bears a crate's own exit as a finding, every shard files the outcomes it reached, cancelled at the
+# cap included, and the reduce job always runs and writes the matrix of what the shards covered.
+#
+# It is also main's whole-workspace sweep: it runs weekly and on demand, never on a push, so a sweep
+# of main never holds a pull request's runners (architecture D9). A survivor or a timeout it finds is
+# fixed forward, never a gate on a pull request. A newer run supersedes the one it replaced.
 
 on:
   schedule:
     - cron: "17 3 * * 0"
   workflow_dispatch:
+
+concurrency:
+  group: kill-matrix
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: never
@@ -22,14 +37,42 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    env:
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolchain
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: every mutant of the workspace, its crates packed into the sweep's twenty shards
+        id: plan
+        run: |
+          PLAN=$RUNNER_TEMP/plan
+          mkdir -p "$PLAN"
+          cargo mutants --list --json > "$PLAN/workspace.json"
+          cargo run --locked -q --bin ci -- mutants-sweep "$PLAN/workspace.json" 20 "$PLAN/unselected.txt" "$PLAN/shards.json" "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sweep-plan
+          path: |
+            ${{ runner.temp }}/plan/unselected.txt
+            ${{ runner.temp }}/plan/shards.json
+
   shard:
     name: shard (${{ matrix.shard }})
+    needs: plan
+    if: ${{ needs.plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
@@ -37,16 +80,22 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
-      - name: every mutant of the shard, every test binary under each
-        run: cargo mutants --no-shuffle --output "$RUNNER_TEMP/out" --sharding round-robin --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -- --no-fail-fast
+      - uses: actions/download-artifact@v4
+        with:
+          name: sweep-plan
+          path: ${{ runner.temp }}/plan
+      - name: the runner, which leaves the shard's dependencies built for the mutants to reuse
+        run: cargo build --locked -q --bin ci
+      - name: every mutant of each crate the shard holds, every test binary of that crate under each
+        run: target/debug/ci mutants-shard sweep "$RUNNER_TEMP/plan/shards.json" "${{ matrix.shard }}" "$RUNNER_TEMP/plan/unselected.txt" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
-        if: success() || failure()
+        if: always()
         with:
           name: kill-shard-${{ matrix.shard }}
           path: |
-            ${{ runner.temp }}/out/mutants.out/outcomes.json
-            ${{ runner.temp }}/out/mutants.out/log/
-          if-no-files-found: error
+            ${{ runner.temp }}/out/*/mutants.out/outcomes.json
+            ${{ runner.temp }}/out/*/mutants.out/log/
+          if-no-files-found: ignore
 
   reduce:
     if: always()
@@ -61,7 +110,7 @@ jobs:
           pattern: kill-shard-*
           path: ${{ runner.temp }}/shards
       - name: the kill matrix, reduced to tautological, redundant and pinning tests and missed mutants
-        run: cargo run --locked -q --bin ci -- kill-matrix "$RUNNER_TEMP/kill-report.json" "$RUNNER_TEMP"/shards/*
+        run: cargo run --locked -q --bin ci -- kill-matrix "$RUNNER_TEMP/kill-report.json" "$RUNNER_TEMP"/shards/*/*/mutants.out
       - uses: actions/upload-artifact@v4
         with:
           name: kill-report

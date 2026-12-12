@@ -23,5 +23,10 @@ strum.workspace = true
 thiserror.workspace = true
 transcript-ports = { path = "../transcript-ports" }
 
+[dev-dependencies]
+file-ports = { path = "../file-ports" }
+machine = { path = "../machine" }
+timer-ports = { path = "../timer-ports" }
+
 [lints]
 workspace = true

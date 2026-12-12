@@ -93,12 +93,12 @@ impl Home {
     fn leaf(asked: &Asked) -> Text {
         let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
         Text(match asked {
-            Asked::Paused(pause) => format!("pause {}\n", pause.into_inner()),
+            Asked::Paused(pause) => format!("pause {}\n", pause.inner()),
             Asked::Said(line) => format!("say {}\n", line.read()),
             Asked::Read(file) => format!("read {}\n", rooted(file)),
-            Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.into_inner()),
+            Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.inner()),
             Asked::Tailed(file, length, bound) => {
-                format!("tail {} last {} within {}\n", rooted(file), length.into_inner(), bound.into_inner())
+                format!("tail {} last {} within {}\n", rooted(file), length.inner(), bound.inner())
             }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
             Asked::Listed(file) => format!("list {}\n", rooted(file)),
@@ -121,7 +121,7 @@ impl Home {
                     let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = call.timeout().into_inner();
+                    let after = *call.timeout().inner();
                     format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
                 })
                 .collect::<Vec<String>>()

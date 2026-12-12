@@ -79,12 +79,12 @@ impl Request {
     const UNKNOWN: &'static str = "a request setting is program, words, fed, detached, timeout, answer or failed";
 
     fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
-        attributes
+        let asked = attributes
             .iter()
             .filter(|attribute| attribute.path().is_ident(Request::ATTRIBUTE))
-            .try_fold(Requested::default(), |requested, attribute| {
-                Ok(requested.joined(attribute.parse_args::<Requested>()?))
-            })
+            .map(Attribute::parse_args::<Requested>)
+            .collect::<syn::Result<Vec<Requested>>>()?;
+        Ok(asked.into_iter().reduce(Requested::joined).unwrap_or_default())
     }
 
     fn named(fields: &Fields) -> syn::Result<Vec<&Ident>> {
@@ -195,7 +195,8 @@ impl Requested {
 impl Parse for Requested {
     fn parse(input: ParseStream<'_>) -> syn::Result<Requested> {
         let settings = Punctuated::<Asking, Token![,]>::parse_terminated(input)?;
-        Ok(settings.into_iter().fold(Requested::default(), |requested, Asking(setting)| requested.joined(setting)))
+        let asked = settings.into_iter().map(|Asking(setting)| setting);
+        Ok(asked.reduce(Requested::joined).unwrap_or_default())
     }
 }
 

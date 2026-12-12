@@ -1,6 +1,9 @@
 [package]
 name = "clock-ports"
 
+[package.metadata.port.owns]
+protocols = ["std::cell"]
+
 [lib]
 test = false
 doctest = false

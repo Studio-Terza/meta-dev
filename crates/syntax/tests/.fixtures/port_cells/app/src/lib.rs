@@ -19,4 +19,5 @@ mod sheet {
 pub struct Cursor {
     cell: u8,
     at: sheet::cell::Address,
+    held: sheets::cell::Address,
 }

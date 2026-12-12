@@ -1,4 +1,4 @@
-use std::io::{self, Write};
+use std::io::{self, Write, stdout};
 
 use port_core::{Pass, Serve};
 
@@ -9,7 +9,7 @@ pub struct Said(String);
 
 impl Serve<Shown> for Process {
     fn served(&self, _pass: Pass<'_, Shown>, line: Shown) -> io::Result<Said> {
-        let mut standard = io::stdout().lock();
+        let mut standard = stdout().lock();
         writeln!(standard, "{}", line.read()).and_then(|()| standard.flush())?;
         Ok(Said(line.read().to_owned()))
     }

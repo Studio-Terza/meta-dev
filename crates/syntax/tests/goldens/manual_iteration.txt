@@ -30,9 +30,7 @@ src/filtered.rs:2: for loop; drive the iterator with combinators, const fns exce
 src/filtered.rs:3: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 src/working.rs:2: for loop; drive the iterator with combinators, const fns excepted
 iterators are driven by combinators, not by hand:
-src/accumulating.rs:2: loop that only accumulates; extend or collect from an iterator instead
-src/filtered.rs:2: loop that only accumulates; extend or collect from an iterator instead
-src/mutable.rs:2: mutable iterator local; drive it with combinators such as format, collect, or fold
+src/mutable.rs:2: mutable iterator local; drive it with combinators such as format, collect, or sum
 a crate exports exactly what another crate uses:
 src/lib.rs:1: mutable is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: accumulating is exported but no other crate names it; export it when a user appears

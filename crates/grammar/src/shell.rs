@@ -4,6 +4,7 @@ mod spelled;
 mod walk;
 
 use file_ports::Location;
+use pipeline::{Stepping, Walk};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plain {
@@ -288,9 +289,7 @@ impl Directory {
     fn within(self, inner: Directory) -> Directory {
         match inner {
             Directory::Started => self,
-            Directory::Changed(steps) => {
-                steps.into_iter().fold(self, |directory, step| directory.changed(Changed::To(step)))
-            }
+            Directory::Changed(steps) => Walk::stepped(Stepped(self), steps.into_iter().map(Changed::To)).0,
             Directory::Unknown => Directory::Unknown,
         }
     }
@@ -306,5 +305,16 @@ impl Directory {
             }
             (Directory::Unknown, Changed::To(_)) | (_, Changed::Unknown) => Directory::Unknown,
         }
+    }
+}
+
+#[derive(Debug)]
+struct Stepped(Directory);
+
+impl Stepping for Stepped {
+    type Item = Changed;
+
+    fn stepped(self, changed: Changed) -> Stepped {
+        Stepped(self.0.changed(changed))
     }
 }

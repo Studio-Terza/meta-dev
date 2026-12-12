@@ -270,7 +270,7 @@ impl<'call> Pipeline for Accounting<'call> {
 impl<'call> Billed<'call> {
     fn each(turn: &[Charged<'call>], worktrees: &Worktrees, specs: &[Spec]) -> Vec<Billed<'call>> {
         let trigger = turn.first().and_then(|first| first.call.trigger());
-        let elapsed = |charged: &Charged<'_>| charged.call.elapsed().map_or(0, Millis::into_inner);
+        let elapsed = |charged: &Charged<'_>| charged.call.elapsed().map_or(0, |millis| *millis.inner());
         let cwd = |charged: &Charged<'_>| charged.call.place().map(|place| Location::from(place.inner().as_str()));
         let own: Vec<Option<Location>> = turn
             .iter()
@@ -416,7 +416,7 @@ impl Usage {
     }
 
     fn of(call: &CallSpent) -> Usage {
-        let spent = |spend: Spend| Sum(call.spent(spend).into_inner());
+        let spent = |spend: Spend| Sum(*call.spent(spend).inner());
         Usage {
             fresh: spent(Spend::Fresh),
             written: spent(Spend::Written),
@@ -443,7 +443,7 @@ impl Totals {
             .into_iter()
             .map(|(activity, each)| ActivityTotal {
                 activity,
-                calls: Count::new(each.iter().map(|share| share.calls.into_inner()).sum()),
+                calls: Count::new(each.iter().map(|share| *share.calls.inner()).sum()),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
             })
             .collect();
@@ -453,7 +453,7 @@ impl Totals {
             .map(|(value, each)| ValueTotal {
                 value,
                 turns: Count::new(each.len()),
-                calls: Count::new(each.iter().map(|share| share.calls.into_inner()).sum()),
+                calls: Count::new(each.iter().map(|share| *share.calls.inner()).sum()),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
                 wall: Sum::total(each.iter().map(|share| share.wall)),
             })
@@ -468,8 +468,8 @@ impl Totals {
             .map(|(details, cited)| FeatureTotal {
                 details,
                 pulls: cited.iter().map(|part| part.feature.pull()).collect(),
-                turns: Count::new(cited.iter().map(|part| part.total.turns.into_inner()).sum()),
-                calls: Count::new(cited.iter().map(|part| part.total.calls.into_inner()).sum()),
+                turns: Count::new(cited.iter().map(|part| *part.total.turns.inner()).sum()),
+                calls: Count::new(cited.iter().map(|part| *part.total.calls.inner()).sum()),
                 usage: Usage::total(cited.iter().map(|part| part.total.usage)),
             })
             .collect();
@@ -478,7 +478,7 @@ impl Totals {
                 activities
                     .iter()
                     .filter(|total| matches!(total.activity, Activity::Unclassified(_)))
-                    .map(|total| total.calls.into_inner())
+                    .map(|total| *total.calls.inner())
                     .sum(),
             ),
             turns_by_trigger: Count::new(

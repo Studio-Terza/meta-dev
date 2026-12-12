@@ -1,8 +1,10 @@
 use std::collections::BTreeSet;
 use std::mem;
 
-use crate::hooks::{Descent, Hooks};
-use crate::lint::Lint;
+use pipeline::Measure;
+
+use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
 
@@ -33,6 +35,8 @@ impl QueryFacts {
 }
 
 impl Hooks for StoreQueries {
+    const READS: Nodes = Nodes::of(&[Node::Struct]);
+
     fn structure(&mut self, item: Struct<'_>) -> Descent {
         let listed = item.attributes().named(StoreQueries::STATEMENT).filter_map(Attribute::listed);
         let written = listed.filter_map(|tokens| {
@@ -41,7 +45,7 @@ impl Hooks for StoreQueries {
                 Token::Word(_) | Token::Mark(_) | Token::Group(_) => None,
             })
         });
-        self.queries.extend(written);
+        self.queries.joining(written.collect());
         Descent::Into
     }
 }
@@ -49,11 +53,13 @@ impl Hooks for StoreQueries {
 impl<'file> Lint<'file> for StoreQueries {
     const HEADLINE: &'static str = "every store query is cached as the schema describes it";
 
-    type Fact = QueryFacts;
-
     fn new(_: &'file Source) -> StoreQueries {
         StoreQueries::default()
     }
+}
+
+impl<'file> Telling<'file> for StoreQueries {
+    type Fact = QueryFacts;
 
     fn fact(self, _: &'file Source) -> QueryFacts {
         QueryFacts { queries: self.queries }

@@ -24,6 +24,29 @@ impl Expanded {
     pub(crate) const INHERITED: Expanded = Expanded::Path;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Nodes(&'static [Node]);
+
+impl Nodes {
+    pub(crate) const fn of(read: &'static [Node]) -> Nodes {
+        Nodes(read)
+    }
+
+    pub(crate) const fn reads(self, node: Node) -> Option<&'static Node> {
+        Nodes::looked(self.0, node)
+    }
+
+    const fn looked(read: &'static [Node], node: Node) -> Option<&'static Node> {
+        match read {
+            [] => None,
+            [first, rest @ ..] => match first.same(node) {
+                Some(_found) => Some(first),
+                None => Nodes::looked(rest, node),
+            },
+        }
+    }
+}
+
 impl<Entered> From<Option<Entered>> for Descent {
     fn from(entered: Option<Entered>) -> Descent {
         entered.map_or(Descent::Over, |_entered| Descent::Into)
@@ -66,42 +89,44 @@ macro_rules! nodes {
                 module(Module) left_module,
             ]
             nodes [
-                visit_file(syn::File) file left_file,
-                visit_item(syn::Item) item left_item,
-                visit_item_impl(syn::ItemImpl) implementation left_implementation,
-                visit_item_trait(syn::ItemTrait) item_trait left_item_trait,
-                visit_item_fn(syn::ItemFn) function left_function,
-                visit_impl_item_fn(syn::ImplItemFn) function left_function,
-                visit_trait_item_fn(syn::TraitItemFn) function left_function,
-                visit_item_const(syn::ItemConst) constant left_constant,
-                visit_impl_item_const(syn::ImplItemConst) constant left_constant,
-                visit_item_struct(syn::ItemStruct) structure left_structure,
-                visit_item_enum(syn::ItemEnum) enumeration left_enumeration,
-                visit_item_type(syn::ItemType) alias left_alias,
-                visit_item_use(syn::ItemUse) import left_import,
-                visit_item_macro(syn::ItemMacro) macro_item left_macro_item,
-                visit_block(syn::Block) block left_block,
-                visit_expr(syn::Expr) expr left_expr,
-                visit_expr_if(syn::ExprIf) branch left_branch,
-                visit_expr_loop(syn::ExprLoop) looped left_looped,
-                visit_expr_for_loop(syn::ExprForLoop) looped left_looped,
-                visit_expr_while(syn::ExprWhile) looped left_looped,
-                visit_expr_assign(syn::ExprAssign) assign left_assign,
-                visit_expr_binary(syn::ExprBinary) binary left_binary,
-                visit_local(syn::Local) local left_local,
-                visit_lifetime_param(syn::LifetimeParam) lifetime left_lifetime,
-                visit_path(syn::Path) path left_path,
-                visit_field(syn::Field) field left_field,
-                visit_attribute(syn::Attribute) attribute left_attribute,
-                visit_type_trait_object(syn::TypeTraitObject) trait_object left_trait_object,
-                visit_signature(syn::Signature) signature left_signature,
-                visit_type_tuple(syn::TypeTuple) tuple left_tuple,
-                visit_type_path(syn::TypePath) type_path left_type_path,
-                visit_expr_method_call(syn::ExprMethodCall) method_call left_method_call,
-                visit_vis_restricted(syn::VisRestricted) restricted left_restricted,
+                visit_file(syn::File) File file left_file,
+                visit_item(syn::Item) Item item left_item,
+                visit_item_impl(syn::ItemImpl) Impl implementation left_implementation,
+                visit_item_trait(syn::ItemTrait) Trait item_trait left_item_trait,
+                visit_item_fn(syn::ItemFn) Function function left_function,
+                visit_impl_item_fn(syn::ImplItemFn) Function function left_function,
+                visit_trait_item_fn(syn::TraitItemFn) Function function left_function,
+                visit_item_const(syn::ItemConst) Constant constant left_constant,
+                visit_impl_item_const(syn::ImplItemConst) Constant constant left_constant,
+                visit_item_struct(syn::ItemStruct) Struct structure left_structure,
+                visit_item_enum(syn::ItemEnum) Enum enumeration left_enumeration,
+                visit_item_type(syn::ItemType) Alias alias left_alias,
+                visit_item_use(syn::ItemUse) Use import left_import,
+                visit_item_macro(syn::ItemMacro) MacroItem macro_item left_macro_item,
+                visit_expr(syn::Expr) Expr expr left_expr,
+                visit_expr_if(syn::ExprIf) If branch left_branch,
+                visit_expr_loop(syn::ExprLoop) Loop looped left_looped,
+                visit_expr_for_loop(syn::ExprForLoop) Loop looped left_looped,
+                visit_expr_while(syn::ExprWhile) Loop looped left_looped,
+                visit_expr_assign(syn::ExprAssign) Assign assign left_assign,
+                visit_expr_binary(syn::ExprBinary) Binary binary left_binary,
+                visit_local(syn::Local) Local local left_local,
+                visit_lifetime_param(syn::LifetimeParam) Lifetime lifetime left_lifetime,
+                visit_path(syn::Path) Path path left_path,
+                visit_field(syn::Field) Field field left_field,
+                visit_attribute(syn::Attribute) Attribute attribute left_attribute,
+                visit_type_trait_object(syn::TypeTraitObject) TraitObject trait_object left_trait_object,
+                visit_signature(syn::Signature) Signature signature left_signature,
+                visit_type_tuple(syn::TypeTuple) Tuple tuple left_tuple,
+                visit_type_path(syn::TypePath) TypePath type_path left_type_path,
+                visit_expr_method_call(syn::ExprMethodCall) MethodCall method_call left_method_call,
+                visit_vis_restricted(syn::VisRestricted) Restricted restricted left_restricted,
+            ]
+            barrier [
+                visit_block(syn::Block) Block block left_block,
             ]
             gated [
-                visit_item_mod(syn::ItemMod) module left_module,
+                visit_item_mod(syn::ItemMod) Module module left_module,
             ]
         }
     };
@@ -111,9 +136,28 @@ macro_rules! hooks {
     (
         hooks [$($hook:ident($view:ident) $left:ident),* $(,)?]
         nodes $nodes:tt
+        barrier $barrier:tt
         gated $gated:tt
     ) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub(crate) enum Node {
+            $($view,)*
+            Macro,
+        }
+
+        impl Node {
+            const fn same(self, other: Node) -> Option<Node> {
+                match (self, other) {
+                    $((Node::$view, Node::$view) => Some(other),)*
+                    (Node::Macro, Node::Macro) => Some(other),
+                    _other => None,
+                }
+            }
+        }
+
         pub(crate) trait Hooks {
+            const READS: Nodes;
+
             $(
                 fn $hook(&mut self, _: $view<'_>) -> Descent {
                     Descent::Into
@@ -139,8 +183,11 @@ macro_rules! hooks {
 macro_rules! nested {
     (
         hooks $hooks:tt
-        nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
-        gated [$($gated_visit:ident($gated_node:ty) $gated_hook:ident $gated_left:ident),* $(,)?]
+        nodes [$($visit:ident($node:ty) $read:ident $hook:ident $left:ident),* $(,)?]
+        barrier [$($barred:ident($barred_node:ty) $barred_read:ident $barred_hook:ident $barred_left:ident),* $(,)?]
+        gated [
+            $($gated_visit:ident($gated_node:ty) $gated_read:ident $gated_hook:ident $gated_left:ident),* $(,)?
+        ]
     ) => {
         impl<'ast, Walked: Hooks> Visit<'ast> for Nested<'_, Walked> {
             $(
@@ -148,6 +195,15 @@ macro_rules! nested {
                     let into = Some(Hooks::$hook(self.0, node.into())).filter(|descent| *descent == Descent::Into);
                     into.map_or_default(|_into| visit::$visit(self, node));
                     Hooks::$left(self.0, node.into());
+                }
+            )*
+
+            $(
+                fn $barred(&mut self, node: &'ast $barred_node) {
+                    let entered = Hooks::$barred_hook(self.0, node.into());
+                    let into = Some(entered).filter(|descent| *descent == Descent::Into);
+                    into.map_or_default(|_into| visit::$barred(self, node));
+                    Hooks::$barred_left(self.0, node.into());
                 }
             )*
 

@@ -1,4 +1,4 @@
-use std::env;
+use std::env::{args_os, var_os, vars_os};
 use std::ffi::{OsStr, OsString};
 
 use port_core::Real;
@@ -11,16 +11,16 @@ pub struct Inherited;
 impl Inherited {
     #[must_use]
     pub fn variable(self, name: &OsStr) -> Option<OsString> {
-        env::var_os(name)
+        var_os(name)
     }
 
     #[must_use]
     pub fn variables(self) -> Variables {
-        env::vars_os().map(|(name, value)| Variable::new(name, value)).collect()
+        vars_os().map(|(name, value)| Variable::new(name, value)).collect()
     }
 
     #[must_use]
     pub fn arguments(self) -> Vec<Argument> {
-        env::args_os().skip(1).map(Argument::new).collect()
+        args_os().skip(1).map(Argument::new).collect()
     }
 }

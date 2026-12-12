@@ -199,9 +199,9 @@ impl Pending {
     }
 
     fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
-        let Pending { stop, mut run } = self;
-        run.scored.push(Scored::of(&stop, &run.history, answers, bearing, judging));
-        run.next()
+        let Pending { stop, run } = self;
+        let scored = Scored::of(&stop, &run.history, answers, bearing, judging);
+        Run { scored: run.scored.into_iter().chain([scored]).collect(), ..run }.next()
     }
 
     pub fn judging(state: Judging, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {

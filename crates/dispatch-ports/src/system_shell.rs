@@ -1,14 +1,14 @@
 use std::io::{self, Read, Write};
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
 use newtype::Wrapping;
-use pipeline::{Frontier, Walk, Walked};
 use port_core::{Pass, Real, Serve};
-use timer_ports::{Deadline, Due, Wall};
+use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::ignored::Ignored;
 use crate::shell::Output;
@@ -19,7 +19,8 @@ pub struct SystemShell;
 
 #[derive(Debug)]
 struct Running {
-    child: Child,
+    pid: u32,
+    waiting: Receiver<io::Result<ExitStatus>>,
     deadline: Deadline,
     reading: Option<JoinHandle<io::Result<String>>>,
     complaining: Option<JoinHandle<io::Result<String>>>,
@@ -37,31 +38,7 @@ enum Waited {
     Overdue,
 }
 
-#[derive(Debug)]
-struct Polling<'child> {
-    child: &'child mut Child,
-    deadline: Deadline,
-}
-
-impl<'child> Frontier for Polling<'child> {
-    type Reached = Result<Waited, DispatchFailure>;
-
-    fn stepped(self) -> Walked<Polling<'child>, Result<Waited, DispatchFailure>> {
-        let Polling { child, deadline } = self;
-        match (deadline.due(Wall::now()), child.try_wait()) {
-            (Due::Passed, _) => Walked::Reached(Ok(Waited::Overdue)),
-            (Due::Pending, Ok(Some(status))) => Walked::Reached(Ok(Waited::Exited(status))),
-            (Due::Pending, Ok(None)) => {
-                thread::sleep(SystemShell::POLL);
-                Walked::Going(Polling { child, deadline })
-            }
-            (Due::Pending, Err(failure)) => Walked::Reached(Err(DispatchFailure::Collect(failure))),
-        }
-    }
-}
-
 impl SystemShell {
-    const POLL: Duration = Duration::from_millis(50);
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const CURRENT: &'static str = "PWD";
@@ -104,13 +81,14 @@ impl SystemShell {
             .stderr(stderr)
             .spawn()
             .map_err(DispatchFailure::Spawn)?;
-        call.input()
-            .zip(child.stdin.take())
-            .into_iter()
-            .for_each(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
+        call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);
-        Ok(Running { child, deadline: Deadline::after(Wall::now(), call.timeout()), reading, complaining })
+        let pid = child.id();
+        let (sending, waiting) = mpsc::channel();
+        thread::spawn(move || sending.send(child.wait()).ignoring(Ignored::Unsent));
+        let deadline = Deadline::after(Wall::now(), call.timeout());
+        Ok(Running { pid, waiting, deadline, reading, complaining })
     }
 
     fn fed(input: String, mut stdin: ChildStdin) {
@@ -136,18 +114,23 @@ impl SystemShell {
     }
 
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
-        match SystemShell::waited(&mut running.child, running.deadline)? {
+        match SystemShell::waited(&running.waiting, running.deadline)? {
             Waited::Exited(status) => {
-                let printed = Printed::new(SystemShell::collected(running.reading)?);
-                let complained = Complained::new(SystemShell::collected(running.complaining)?);
+                let printed = Printed::new(SystemShell::collected(running.reading.take())?);
+                let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
                 Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
             }
-            Waited::Overdue => SystemShell::killed(&mut running.child),
+            Waited::Overdue => Ok(Ran::Overdue),
         }
     }
 
-    fn waited(child: &mut Child, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        Walk::walked(Polling { child, deadline })
+    fn waited(waiting: &Receiver<io::Result<ExitStatus>>, deadline: Deadline) -> Result<Waited, DispatchFailure> {
+        match waiting.recv_timeout(Duration::from(deadline.left(Wall::now()))) {
+            Ok(Ok(status)) => Ok(Waited::Exited(status)),
+            Ok(Err(failure)) => Err(DispatchFailure::Collect(failure)),
+            Err(RecvTimeoutError::Timeout) => Ok(Waited::Overdue),
+            Err(RecvTimeoutError::Disconnected) => Err(DispatchFailure::Unjoined),
+        }
     }
 
     fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<String, DispatchFailure> {
@@ -158,16 +141,30 @@ impl SystemShell {
             .map_err(DispatchFailure::Collect)?;
         Ok(text.unwrap_or_default())
     }
+}
 
-    fn killed(child: &mut Child) -> Result<Ran, DispatchFailure> {
-        Command::new(SystemShell::KILL)
-            .args(SystemShell::SIGNAL)
-            .arg(format!("-{}", child.id()))
-            .stderr(Stdio::null())
-            .status()
-            .and_then(|_signalled| child.wait())
-            .map(|_reaped| Ran::Overdue)
-            .map_err(DispatchFailure::Kill)
+impl Running {
+    const REAPING: Timeout = Timeout::new(1);
+
+    fn slain(pid: u32) -> io::Result<ExitStatus> {
+        Command::new(SystemShell::KILL).args(SystemShell::SIGNAL).arg(format!("-{pid}")).stderr(Stdio::null()).status()
+    }
+
+    fn alive(&self) -> Option<Waited> {
+        match self.waiting.recv_timeout(Duration::ZERO) {
+            Err(RecvTimeoutError::Timeout) => Some(Waited::Overdue),
+            Ok(..) | Err(RecvTimeoutError::Disconnected) => None,
+        }
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let signalled = self.alive().and_then(|_running| Running::slain(self.pid).ignoring(Ignored::Unsignalled));
+        let reaping = Duration::from(Elapsed::from(Running::REAPING));
+        signalled.map_or_default(|_sent| {
+            self.waiting.recv_timeout(reaping).ignoring(Ignored::Unreaped);
+        });
     }
 }
 

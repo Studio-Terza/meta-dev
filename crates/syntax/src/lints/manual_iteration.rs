@@ -1,11 +1,11 @@
-use std::iter;
+use std::mem;
+
+use pipeline::Measure;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
-use crate::model::{
-    Block, Expr, ExprKind, Identity, Local, Loop, Looping, Macro, MethodCall, Mutability, PatternKind, Statement,
-};
+use crate::model::{Expr, Identity, Local, Macro, MethodCall, Mutability, PatternKind};
 
 #[derive(Debug, Default)]
 pub(crate) struct ManualIteration {
@@ -48,28 +48,6 @@ impl ManualIteration {
         "filter",
         "peekable",
     ];
-    const ACCUMULATORS: [&'static str; 4] = ["push", "extend", "insert", "push_str"];
-
-    fn only(body: Block<'_>) -> Option<Statement<'_>> {
-        Some(body.statements()).filter(|statements| statements.len() == 1).and_then(|mut statements| statements.next())
-    }
-
-    fn accumulator(block: Block<'_>) -> Option<MethodCall<'_>> {
-        let guarded =
-            iter::successors(ManualIteration::only(block), |statement| match statement.expr().map(Expr::kind) {
-                Some(ExprKind::If(branch)) if branch.otherwise().is_none() => {
-                    ManualIteration::only(branch.then_block())
-                }
-                _ => None,
-            });
-        match guarded.last()?.expr()?.kind() {
-            ExprKind::MethodCall(call) => Some(call)
-                .filter(|candidate| matches!(candidate.receiver().kind(), ExprKind::Path(_) | ExprKind::Field(_)))
-                .filter(|on_place| ManualIteration::ACCUMULATORS.iter().any(|name| on_place.method() == name)),
-            _ => None,
-        }
-    }
-
     fn read(&mut self, expr: Expr<'_>, reading: Reading) {
         let current = self.counting.last_mut().filter(|counting| counting.init == expr.id());
         current.map_or_default(|counting| counting.reached(reading));
@@ -85,16 +63,10 @@ impl ManualIteration {
 }
 
 impl Hooks for ManualIteration {
+    const READS: Nodes = Nodes::of(&[Node::Macro, Node::Local, Node::Expr, Node::MethodCall]);
+
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements
-    }
-
-    fn looped(&mut self, looped: Loop<'_>) -> Descent {
-        let accumulating = Some(looped).filter(|candidate| candidate.looping() == Looping::For);
-        self.found.extend(accumulating.and_then(|for_loop| ManualIteration::accumulator(for_loop.body())).map(|_| {
-            Found::at(looped.line(), "loop that only accumulates", "extend or collect from an iterator instead")
-        }));
-        Descent::Into
     }
 
     fn local(&mut self, local: Local<'_>) -> Descent {
@@ -106,7 +78,7 @@ impl Hooks for ManualIteration {
             calls: 0,
             reading: Reading::Waiting,
         });
-        self.counting.extend(counting);
+        self.counting.joining(Vec::from_iter(counting));
         Descent::Into
     }
 
@@ -116,9 +88,11 @@ impl Hooks for ManualIteration {
             let found = Found::at(
                 local.line(),
                 "mutable iterator local",
-                "drive it with combinators such as format, collect, or fold",
+                "drive it with combinators such as format, collect, or sum",
             );
-            self.found.insert(ended.at, found);
+            let mut earlier = mem::take(&mut self.found);
+            let later = earlier.split_off(ended.at);
+            self.found = earlier.into_iter().chain([found]).chain(later).collect();
         });
     }
 
@@ -133,7 +107,8 @@ impl Hooks for ManualIteration {
 
     fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
         let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method() == name);
-        self.counting.iter_mut().for_each(|counting| counting.counted(constructs));
+        let counting = mem::take(&mut self.counting);
+        self.counting = counting.into_iter().map(|each| each.counted(constructs)).collect();
         Descent::Into
     }
 }
@@ -143,8 +118,9 @@ impl Counting {
         self.reading = reading;
     }
 
-    fn counted(&mut self, constructs: bool) {
-        self.calls += usize::from(constructs && self.reading == Reading::Inside);
+    fn counted(self, constructs: bool) -> Counting {
+        let counted = usize::from(constructs && self.reading == Reading::Inside);
+        Counting { calls: self.calls.saturating_add(counted), ..self }
     }
 }
 

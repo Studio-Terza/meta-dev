@@ -1,6 +1,8 @@
+use pipeline::{Measure, Stepping, Walk};
+
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::Lint;
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::lint::{Lint, Telling};
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
 
@@ -125,10 +127,21 @@ impl Run {
     const COLON: char = ':';
 
     fn scanned(tokens: &Stream) -> Vec<Spelled> {
-        tokens.trees().into_iter().fold(Run::default(), Run::read).ended().found
+        Walk::stepped(Run::default(), tokens.trees()).ended().found
     }
 
-    fn read(self, tree: Token) -> Run {
+    fn ended(self) -> Run {
+        let Run { segments, line, colons, found } = self;
+        let whole = line.filter(|_| colons == 0 && segments.len() >= Run::SEPARATOR);
+        let spelled = whole.map(|at| Spelled { line: at, segments });
+        Run { found: found.into_iter().chain(spelled).collect(), ..Run::default() }
+    }
+}
+
+impl Stepping for Run {
+    type Item = Token;
+
+    fn stepped(self, tree: Token) -> Run {
         match tree {
             Token::Group(group) => {
                 let Run { found, .. } = self.ended();
@@ -148,19 +161,14 @@ impl Run {
             Token::Mark(_) | Token::Literal(_) => self.ended(),
         }
     }
-
-    fn ended(self) -> Run {
-        let Run { segments, line, colons, found } = self;
-        let whole = line.filter(|_| colons == 0 && segments.len() >= Run::SEPARATOR);
-        let spelled = whole.map(|at| Spelled { line: at, segments });
-        Run { found: found.into_iter().chain(spelled).collect(), ..Run::default() }
-    }
 }
 
 impl Hooks for ProcessStarters {
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Expr, Node::Macro]);
+
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
-        self.open.push(self.modules.len());
-        self.modules.push(Module::default());
+        self.open.joining(vec![self.modules.len()]);
+        self.modules.joining(vec![Module::default()]);
         Descent::Into
     }
 
@@ -170,13 +178,13 @@ impl Hooks for ProcessStarters {
 
     fn import(&mut self, item: Use<'_>) -> Descent {
         let imports = item.leaves().iter().filter_map(Bound::of_leaf).collect::<Vec<Bound>>();
-        self.current().map_or_default(|module| module.imports.extend(imports));
+        self.current().map_or_default(|module| module.imports.joining(imports));
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
         let spelled = Spelled { line: path.line(), segments: path.spelled() };
-        self.current().map_or_default(|module| module.spelled.push(spelled));
+        self.current().map_or_default(|module| module.spelled.joining(vec![spelled]));
         Descent::Into
     }
 
@@ -185,21 +193,19 @@ impl Hooks for ProcessStarters {
             ExprKind::Call(call) => self.own_binary(call),
             _ => None,
         };
-        self.wired.extend(wired);
+        self.wired.joining(Vec::from_iter(wired));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let spoken = Run::scanned(&invocation.tokens());
-        self.current().map_or_default(|module| module.spelled.extend(spoken));
+        self.current().map_or_default(|module| module.spelled.joining(spoken));
         Expanded::Nothing
     }
 }
 
 impl<'file> Lint<'file> for ProcessStarters {
     const HEADLINE: &'static str = "only ports start processes";
-
-    type Fact = Findings;
 
     fn new(source: &'file Source) -> ProcessStarters {
         let own = match source.place() {
@@ -208,6 +214,10 @@ impl<'file> Lint<'file> for ProcessStarters {
         };
         ProcessStarters::scanning(source.ported(), own)
     }
+}
+
+impl<'file> Telling<'file> for ProcessStarters {
+    type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
         let found = self.starts().into_iter().map(|line| {
@@ -217,6 +227,6 @@ impl<'file> Lint<'file> for ProcessStarters {
                 "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
             )
         });
-        Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect())
+        Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect::<Vec<Found>>())
     }
 }

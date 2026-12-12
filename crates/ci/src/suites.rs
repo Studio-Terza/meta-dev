@@ -7,6 +7,7 @@ use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape};
+use pipeline::Measure;
 
 use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
@@ -152,8 +153,8 @@ impl Running {
     }
 
     fn ran(self, suite: &Suite, ran: &Ran, took: Duration) -> Running {
-        let Running { stages, suites, mut spent, failed: before } = self;
-        *spent.entry(suite.name.clone()).or_default() += took;
+        let Running { stages, suites, spent: earlier, failed: before } = self;
+        let spent = earlier.joined(BTreeMap::from([(suite.name.clone(), took)]));
         let failed = match ran {
             Ran::Succeeded(_) => before,
             Ran::Failed(..) | Ran::Overdue => before.into_iter().chain([Measured::Test.stage(&suite.name)]).collect(),

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::fmt;
 use std::iter;
 use std::str::FromStr;
@@ -79,12 +80,17 @@ impl fmt::Display for Annotation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let level: &'static str = self.level.into();
         write!(formatter, "::{level}::")?;
-        self.message.0.chars().try_for_each(|letter| match letter {
-            '%' => formatter.write_str("%25"),
-            '\r' => formatter.write_str("%0D"),
-            '\n' => formatter.write_str("%0A"),
-            other => write!(formatter, "{other}"),
-        })?;
-        writeln!(formatter)
+        let escaped: String = self
+            .message
+            .0
+            .chars()
+            .map(|letter| match letter {
+                '%' => Cow::Borrowed("%25"),
+                '\r' => Cow::Borrowed("%0D"),
+                '\n' => Cow::Borrowed("%0A"),
+                other => Cow::Owned(other.to_string()),
+            })
+            .collect();
+        writeln!(formatter, "{escaped}")
     }
 }

@@ -1,36 +1,46 @@
 use std::collections::BTreeSet;
+use std::slice;
 use std::sync::Arc;
 
-use file_ports::Location;
+use newtype::Wrapping;
+use pipeline::Gathered;
 
+use crate::afforded::Afforded;
+use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Token};
+use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) enum DisplayFact {
-    Rendered { named: String, found: Finding },
+    Rendered(Claim),
     Lawful(String),
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct DisplayFacts(Vec<DisplayFact>);
 }
 
 #[derive(Debug)]
 pub(crate) struct HandDisplay {
-    shown: Arc<Location>,
-    facts: Vec<DisplayFact>,
+    krate: String,
+    facts: Gathered<DisplayFact>,
 }
 
 impl HandDisplay {
     const RENDERER: &'static str = "Display";
     const LAWS: &'static str = "round_trips";
     const KINDS: [&'static str; 3] = ["parsed", "spelled", "read"];
+
+    fn found(resolved: &Resolved, row: &Row) -> Finding {
+        let found = Found::at(
+            *row.line.inner(),
+            format_args!("hand-written Display for {}", resolved.item(row.subject).shown()),
+            "derive the output with serde through a port, or pair this renderer with its parser and hold the pair \
+             to its law with test_failure::round_trips! in a test",
+        );
+        found.in_file(HandDisplay::HEADLINE, &resolved.filing(row.file).path)
+    }
 
     fn lawful(tokens: &[Token]) -> Vec<DisplayFact> {
         tokens
@@ -47,26 +57,18 @@ impl HandDisplay {
 }
 
 impl Hooks for HandDisplay {
+    const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro]);
+
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text);
-        let ty = item.ty().last().map(|segment| segment.name().text());
-        let rendered = ty.filter(|_named| implemented.as_deref() == Some(HandDisplay::RENDERER));
-        self.facts.extend(rendered.map(|named| {
-            let found = Found::at(
-                item.line(),
-                format_args!("hand-written Display for {named}"),
-                "derive the output with serde through a port, or pair this renderer with its parser and hold the \
-                 pair to its law with test_failure::round_trips! in a test",
-            );
-            DisplayFact::Rendered { named, found: found.in_file(HandDisplay::HEADLINE, &self.shown) }
-        }));
+        let claimed = Claim::implemented(item, &self.krate);
+        self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let named = invocation.path().names().next_back().map(Name::text);
         let laws = named.filter(|name| name == HandDisplay::LAWS);
-        self.facts.extend(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
+        self.facts.gathering(laws.map_or_default(|_laws| HandDisplay::lawful(&invocation.tokens().trees())));
         Expanded::Nothing
     }
 }
@@ -74,33 +76,41 @@ impl Hooks for HandDisplay {
 impl<'file> Lint<'file> for HandDisplay {
     const HEADLINE: &'static str = "no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back";
 
-    type Fact = DisplayFacts;
-
     fn new(source: &'file Source) -> HandDisplay {
-        HandDisplay { shown: Arc::clone(source.shown()), facts: Vec::new() }
-    }
-
-    fn fact(self, _: &'file Source) -> DisplayFacts {
-        DisplayFacts(self.facts)
+        HandDisplay { krate: source.package().crate_name(), facts: Gathered::default() }
     }
 }
 
-impl Fact for DisplayFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let lawful: BTreeSet<String> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                DisplayFact::Lawful(named) => Some(named.clone()),
-                DisplayFact::Rendered { .. } => None,
-            })
-            .collect();
-        self.0
-            .into_iter()
-            .filter_map(|fact| match fact {
-                DisplayFact::Rendered { named, found } => (!lawful.contains(&named)).then_some(found),
-                DisplayFact::Lawful(_) => None,
-            })
-            .collect()
+impl<'file> Graph<'file> for HandDisplay {
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        HandDisplay::judging(afforded.resolved())
+    }
+
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let held = self.facts.iter().map(|fact| match fact {
+            DisplayFact::Rendered(claim) => claim.clone(),
+            DisplayFact::Lawful(named) => {
+                let lawful = Item::of(Kind::Macro, &krate, &[HandDisplay::LAWS.to_owned()]);
+                Claim::new(Item::of(Kind::Type, &krate, slice::from_ref(named)), Relation::Holds, lawful, 0)
+            }
+        });
+        Claims::of(held)
+    }
+}
+
+impl HandDisplay {
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let lawful = resolved.stated(Relation::Holds);
+        let holds = lawful
+            .filter(|row| resolved.item(row.object).named(HandDisplay::LAWS).is_some())
+            .map(|row| resolved.item(row.subject).shown());
+        let held: BTreeSet<&str> = holds.collect();
+        let rendered = resolved.stated(Relation::Implements);
+        let shown = rendered.filter(|row| resolved.item(row.object).named(HandDisplay::RENDERER).is_some());
+        let written = shown
+            .filter(|row| !held.contains(resolved.item(row.subject).shown()))
+            .map(|row| HandDisplay::found(resolved, row));
+        written.collect()
     }
 }

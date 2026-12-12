@@ -1,62 +1,49 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use file_ports::Location;
+use newtype::Wrapping;
+use pipeline::Gathered;
 
+use crate::afforded::Afforded;
+use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Hooks};
-use crate::lint::{Fact, Lint};
-use crate::model::{Attribute, Impl, Trait};
+use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::lint::{Graph, Lint};
+use crate::model::{Impl, Trait};
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Homed {
-    package: String,
-    name: String,
-}
-
-#[derive(Debug)]
-pub(crate) enum HomeFact {
-    Marker(Homed),
-    Implemented { at: Homed, path: Arc<Location>, line: usize },
-}
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct HomeFacts(Vec<HomeFact>);
-}
 
 #[derive(Debug)]
 pub(crate) struct MarkerHomes<'file> {
     source: &'file Source,
-    facts: Vec<HomeFact>,
+    claims: Gathered<Claim>,
 }
 
 impl MarkerHomes<'_> {
     const FIX: &'static str = "derive it, or implement it in the crate that defines the trait";
 
-    fn homed(&self, name: String) -> Homed {
-        Homed { package: self.source.package().name().to_owned(), name }
+    fn krate(&self) -> String {
+        self.source.package().crate_name()
     }
 }
 
 impl Hooks for MarkerHomes<'_> {
+    const READS: Nodes = Nodes::of(&[Node::Trait, Node::Impl]);
+
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let marker = (item.actions() == 0).then(|| item.name().text());
-        self.facts.extend(marker.map(|name| HomeFact::Marker(self.homed(name))));
+        let krate = self.krate();
+        let file = Item::file(&krate, self.source.shown());
+        let declared = marker.map(|name| {
+            Claim::new(file, Relation::Declares, Item::of(Kind::Trait, &krate, &[name]), item.name().line())
+        });
+        self.claims.gathering(Vec::from_iter(declared));
         Descent::Into
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let implemented = item.implemented().and_then(|path| path.names().next_back());
-        let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
-        let fact = implemented.map(|last| HomeFact::Implemented {
-            at: self.homed(last.text()),
-            path: Arc::clone(self.source.shown()),
-            line: opening,
-        });
-        self.facts.extend(fact);
+        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate())));
         Descent::Into
     }
 }
@@ -65,40 +52,40 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
     const HEADLINE: &'static str =
         "a trait with no fns and no consts is implemented by its derive or in the crate that defines it";
 
-    type Fact = HomeFacts;
-
     fn new(source: &'file Source) -> MarkerHomes<'file> {
-        MarkerHomes { source, facts: Vec::new() }
-    }
-
-    fn fact(self, _: &'file Source) -> HomeFacts {
-        HomeFacts(self.facts)
+        MarkerHomes { source, claims: Gathered::default() }
     }
 }
 
-impl Fact for HomeFacts {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        let markers: BTreeSet<Homed> = self
-            .0
-            .iter()
-            .filter_map(|fact| match fact {
-                HomeFact::Marker(homed) => Some(homed.clone()),
-                HomeFact::Implemented { .. } => None,
-            })
-            .collect();
-        let named: BTreeSet<&str> = markers.iter().map(|homed| homed.name.as_str()).collect();
-        self.0
-            .iter()
-            .filter_map(|fact| match fact {
-                HomeFact::Implemented { at, path, line } => {
-                    let away = named.contains(at.name.as_str()) && !markers.contains(at);
-                    away.then(|| {
-                        Found::at(*line, format_args!("impl {} by hand", at.name), MarkerHomes::FIX)
-                            .in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, path)
-                    })
-                }
-                HomeFact::Marker(_) => None,
-            })
-            .collect()
+impl<'file> Graph<'file> for MarkerHomes<'file> {
+    fn claimed(&self, _source: &'file Source) -> Claims {
+        Claims::of(self.claims.iter().cloned())
+    }
+
+    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
+        MarkerHomes::judging(afforded.resolved())
+    }
+}
+
+impl MarkerHomes<'_> {
+    fn traits(resolved: &Resolved, relation: Relation) -> impl Iterator<Item = &Item> {
+        let stated = resolved.stated(relation);
+        stated.filter_map(move |row| resolved.item(row.object).kinded(Kind::Trait))
+    }
+
+    fn judging(resolved: &Resolved) -> Vec<Finding> {
+        let markers: BTreeSet<&Item> = MarkerHomes::traits(resolved, Relation::Declares).collect();
+        let named: BTreeSet<&str> = markers.iter().copied().map(Item::shown).collect();
+        let implemented = resolved.stated(Relation::Implements);
+        let away = implemented.filter(|row| {
+            let marker = resolved.item(row.object).kinded(Kind::Trait);
+            marker.is_some_and(|at| named.contains(at.shown()) && !markers.contains(at))
+        });
+        let found = away.map(|row| {
+            let said = format_args!("impl {} by hand", resolved.item(row.object).shown());
+            let found = Found::at(*row.line.inner(), said, MarkerHomes::FIX);
+            found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path)
+        });
+        found.collect()
     }
 }

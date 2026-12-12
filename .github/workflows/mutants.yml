@@ -8,9 +8,22 @@ name: mutants
 # The run reports itself as the commit status `mutants` on the head it checks: pending when it
 # starts, then its verdict. Branch protection and the hook's check poll both read that status.
 #
+# A crate's own tests kill its own mutants, so a mutant builds and tests its own crate and no other
+# (architecture D10): the plan cuts each crate into pieces of at most its mutants a shard and packs
+# the pieces, largest first, into the shards the plan holds, so the shard count is what it always was
+# and a shard runs cargo mutants once for each crate it carries. A mutant only a dependent's test
+# kills is a survivor of its own crate, and that crate gains the test. A plan that selects no mutant
+# plans no shard, so no shard runs and the head passes on the plan alone: a pull request that reaches
+# no mutant holds no runner. A shard tests one mutant at a time: two at once, measured over the same
+# fifty shards and cap, ran 5,309 mutants against 5,250, because a cargo build already fills the
+# runner's cores.
+#
 # A run is incremental (ci-followups D15): it tests the mutants whose code changed since the pull
 # request's last head that passed mutants, and those its changed tests reach in main's kill matrix,
-# and carries the rest forward as killed; a change to the harness or this plan reruns every one.
+# and those in a crate whose resolved dependency closure moved since that head, and carries the rest
+# forward as killed; a base cargo metadata that will not read reruns every one. The harness and this
+# plan are code like any other, reaching the crates that hold them and their dependents, and the
+# whole workspace is swept on main weekly by kill-matrix, fix-forward (architecture D9).
 
 on:
   workflow_dispatch:
@@ -92,15 +105,21 @@ jobs:
           git diff --numstat --no-renames "$BASE" HEAD > "$PLAN/changed"
           cargo mutants --list --json > "$PLAN/workspace.json"
           cargo mutants --list --json --in-diff "$PLAN/changed.diff" > "$PLAN/diff.json"
-          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/unselected.txt" "$GITHUB_OUTPUT"
+          cargo metadata --locked --format-version 1 > "$PLAN/head.json"
+          mkdir -p "$PLAN/base" && git archive "$BASE" | tar -x -C "$PLAN/base"
+          cargo metadata --locked --format-version 1 --manifest-path "$PLAN/base/Cargo.toml" > "$PLAN/base.json" || true
+          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/kill-report.json" "$PLAN/base.json" "$PLAN/head.json" "$PLAN/unselected.txt" "$PLAN/shards.json" "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: mutants-plan
-          path: ${{ runner.temp }}/plan/unselected.txt
+          path: |
+            ${{ runner.temp }}/plan/unselected.txt
+            ${{ runner.temp }}/plan/shards.json
 
   mutants-shard:
     name: mutants-shard (${{ matrix.shard }})
     needs: mutants-plan
+    if: ${{ needs.mutants-plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -118,36 +137,35 @@ jobs:
         with:
           name: mutants-plan
           path: ${{ runner.temp }}/plan
-      - name: every selected mutant, the unselected passed to --iterate as caught
-        run: |
-          PLAN=$RUNNER_TEMP/plan OUT=$RUNNER_TEMP/out
-          mkdir -p "$OUT/mutants.out"
-          cp "$PLAN/unselected.txt" "$OUT/mutants.out/caught.txt"
-          cargo mutants --no-shuffle --iterate --output "$OUT" --sharding round-robin --shard "${{ matrix.shard }}/${{ strategy.job-total }}"
+      - name: the runner, which leaves the shard's dependencies built for the mutants to reuse
+        run: cargo build --locked -q --bin ci
+      - name: every selected mutant of each crate the shard holds, the unselected carried as caught
+        run: target/debug/ci mutants-shard gate "$RUNNER_TEMP/plan/shards.json" "${{ matrix.shard }}" "$RUNNER_TEMP/plan/unselected.txt" "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
-        if: success() || failure()
+        if: always()
         with:
           name: mutants-${{ matrix.shard }}
-          path: ${{ runner.temp }}/out/mutants.out/outcomes.json
+          path: ${{ runner.temp }}/out/*/mutants.out/outcomes.json
           if-no-files-found: ignore
 
   mutants:
     if: ${{ !cancelled() }}
-    needs: mutants-shard
+    needs: [mutants-plan, mutants-shard]
     runs-on: ubuntu-latest
+    env:
+      PLAN: ${{ needs.mutants-plan.result }}
+      SHARDS: ${{ needs.mutants-shard.result }}
+      NONE: skipped
     steps:
-      - name: the head's mutants status is the shards' verdict
+      - name: the head's mutants status is the plan's and its shards' verdict
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD: ${{ github.sha }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SHARDS: ${{ needs.mutants-shard.result }}
         run: |
           STATE=failure
-          if [ "$SHARDS" = success ]; then STATE=success; fi
+          if [ "$PLAN" = success ] && { [ "$SHARDS" = success ] || [ "$SHARDS" = "$NONE" ]; }; then STATE=success; fi
           gh api "repos/$REPOSITORY/statuses/$HEAD" -f state="$STATE" -f context=mutants -f target_url="$RUN"
-      - name: every shard succeeded
-        env:
-          SHARDS: ${{ needs.mutants-shard.result }}
-        run: test "$SHARDS" = success
+      - name: the plan read the head, and every shard it planned succeeded, a plan of none included
+        run: test "$PLAN" = success && { test "$SHARDS" = success || test "$SHARDS" = "$NONE"; }

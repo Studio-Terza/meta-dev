@@ -1,3 +1,5 @@
+use std::iter;
+
 use derive::Foreign;
 use invariants::Ignoring;
 use logos::Logos;
@@ -21,8 +23,9 @@ impl Grammar<'_> for Span {
     fn parsed(text: &str) -> Result<Span, Unread> {
         let pieces: Vec<Piece> = Whole::tokens(text).ok_or(Unread)?;
         let first = pieces.first().map(|_first| Some(0_u32));
-        let total = pieces.iter().fold(first.flatten(), |sum, Piece::Seconds(seconds)| sum?.checked_add(*seconds));
-        total.map(Span).ok_or(Unread)
+        let seconds = pieces.iter().map(|Piece::Seconds(seconds)| Some(*seconds));
+        let summed = iter::once(first.flatten()).chain(seconds).reduce(|sum, next| sum?.checked_add(next?));
+        summed.flatten().map(Span).ok_or(Unread)
     }
 }
 

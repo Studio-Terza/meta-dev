@@ -1,2 +1,2 @@
 [workspace]
-members = ["app", "clock-ports"]
+members = ["app", "clock-ports", "sheets"]

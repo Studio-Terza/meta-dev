@@ -1,4 +1,4 @@
-use std::iter;
+use std::{iter, slice};
 
 use pipeline::{Frontier, Walked};
 
@@ -33,6 +33,20 @@ struct Pushing<'words, 'word, 'walk> {
 }
 
 #[derive(Debug)]
+struct Walking<'simples, 'walk> {
+    walk: Walk,
+    rest: slice::Iter<'simples, Simple>,
+    scope: Scope<'walk>,
+}
+
+#[derive(Debug)]
+struct Executing<'words, 'word, 'walk> {
+    exec: Exec<'word>,
+    rest: slice::Iter<'words, &'word Word>,
+    scope: Scope<'walk>,
+}
+
+#[derive(Debug)]
 struct Commanded<'words, 'word> {
     at: Directory,
     verb: &'word Word,
@@ -61,6 +75,36 @@ impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
             },
             Some(Gitting::Valued) => going(rest.get(1..).unwrap_or_default(), at),
             Some(Gitting::Flag) => going(rest, at),
+        }
+    }
+}
+
+impl Frontier for Walking<'_, '_> {
+    type Reached = Result<Walk, Unreadable>;
+
+    fn stepped(self) -> Walked<Self, Result<Walk, Unreadable>> {
+        let Walking { walk, mut rest, scope } = self;
+        match rest.next() {
+            None => Walked::Reached(Ok(walk)),
+            Some(simple) => match walk.stepped(simple, scope) {
+                Ok(walked) => Walked::Going(Walking { walk: walked, rest, scope }),
+                Err(unreadable) => Walked::Reached(Err(unreadable)),
+            },
+        }
+    }
+}
+
+impl<'word> Frontier for Executing<'_, 'word, '_> {
+    type Reached = Result<Exec<'word>, Unreadable>;
+
+    fn stepped(self) -> Walked<Self, Result<Exec<'word>, Unreadable>> {
+        let Executing { exec, mut rest, scope } = self;
+        match rest.next() {
+            None => Walked::Reached(Ok(exec)),
+            Some(word) => match exec.read(word, scope) {
+                Ok(read) => Walked::Going(Executing { exec: read, rest, scope }),
+                Err(unreadable) => Walked::Reached(Err(unreadable)),
+            },
         }
     }
 }
@@ -116,7 +160,7 @@ impl Plain {
 
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
-        let walked = simples.iter().try_fold(first, |walk, simple| walk.stepped(simple, scope))?;
+        let walked = pipeline::Walk::walked(Walking { walk: first, rest: simples.iter(), scope })?;
         Ok(Plain {
             unruled: walked.unruled,
             interpreted: walked.interpreted,
@@ -284,7 +328,8 @@ impl Found {
                         Found::default()
                     };
                     let first = Exec { found: deleted, run: None };
-                    arguments.iter().try_fold(first, |exec, word| exec.read(word, scope))?.ended(scope)
+                    let executing = Executing { exec: first, rest: arguments.iter(), scope };
+                    pipeline::Walk::walked(executing)?.ended(scope)
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {

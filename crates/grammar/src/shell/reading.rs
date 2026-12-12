@@ -1,7 +1,6 @@
-use std::ops::ControlFlow;
 use std::vec;
 
-use logos::{Lexer, Logos};
+use logos::{Lexer, Logos, SpannedIter};
 use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
@@ -127,6 +126,13 @@ struct Pending {
 struct Bodied<'text> {
     text: &'text str,
     length: usize,
+}
+
+struct Scanning<'text, 'pending> {
+    scan: Scan<'text>,
+    rest: SpannedIter<'text, Line<'text>>,
+    text: &'text str,
+    awaited: &'pending Pending,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -506,23 +512,33 @@ impl<'text> Feeds<'text> {
 impl<'text> Bodied<'text> {
     fn read(text: &'text str, awaited: &Pending) -> Option<Bodied<'text>> {
         let first = Scan { start: 0, seen: Seen::Nothing };
-        let walked = Line::lexer(text).spanned().try_fold(first, |scan, (line, span)| match line {
-            Ok(Line::Tabs) => ControlFlow::Continue(Scan { seen: scan.seen.tabbed(), ..scan }),
-            Ok(Line::Text(read)) => ControlFlow::Continue(Scan { seen: scan.seen.texted(read), ..scan }),
+        Walk::walked(Scanning { scan: first, rest: Line::lexer(text).spanned(), text, awaited })
+    }
+}
+
+impl<'text> Frontier for Scanning<'text, '_> {
+    type Reached = Option<Bodied<'text>>;
+
+    fn stepped(self) -> Walked<Self, Option<Bodied<'text>>> {
+        let Scanning { scan, mut rest, text, awaited } = self;
+        let going = |next, left| Walked::Going(Scanning { scan: next, rest: left, text, awaited });
+        let Some((line, span)) = rest.next() else {
+            let unended = Some(scan).filter(|last| last.start < text.len() && last.ends(awaited).is_some());
+            let bodied =
+                unended.map(|last| Bodied { text: text.get(..last.start).unwrap_or_default(), length: text.len() });
+            return Walked::Reached(bodied);
+        };
+        match line {
+            Ok(Line::Tabs) => going(Scan { seen: scan.seen.tabbed(), ..scan }, rest),
+            Ok(Line::Text(read)) => going(Scan { seen: scan.seen.texted(read), ..scan }, rest),
             Ok(Line::End) => match scan.ends(awaited) {
                 Some(_delimiter) => {
-                    ControlFlow::Break(Bodied { text: text.get(..scan.start).unwrap_or_default(), length: span.end })
+                    let bodied = Bodied { text: text.get(..scan.start).unwrap_or_default(), length: span.end };
+                    Walked::Reached(Some(bodied))
                 }
-                None => ControlFlow::Continue(Scan { start: span.end, seen: Seen::Nothing }),
+                None => going(Scan { start: span.end, seen: Seen::Nothing }, rest),
             },
-            Err(()) => ControlFlow::Continue(scan),
-        });
-        match walked {
-            ControlFlow::Break(bodied) => Some(bodied),
-            ControlFlow::Continue(last) => Some(&last)
-                .filter(|unended| unended.start < text.len())
-                .and_then(|unended| unended.ends(awaited))
-                .map(|_delimiter| Bodied { text: text.get(..last.start).unwrap_or_default(), length: text.len() }),
+            Err(()) => going(scan, rest),
         }
     }
 }

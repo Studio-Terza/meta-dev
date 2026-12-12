@@ -1,4 +1,5 @@
 use logos::Logos;
+use pipeline::{Stepping, Walk};
 
 use crate::report::BranchName;
 use crate::{Grammar, Whole};
@@ -92,16 +93,17 @@ pub struct Blames<'text>(Vec<&'text str>);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Worktrees<'text>(Vec<Worktree<'text>>);
 
+#[derive(Debug)]
+struct Listing<'text>(Worktrees<'text>);
+
 impl<'text> From<&'text str> for Worktrees<'text> {
     fn from(listed: &'text str) -> Worktrees<'text> {
         let lines: Vec<Lined<'text>> = Whole::tokens(listed).unwrap_or_default();
-        lines
-            .into_iter()
-            .filter_map(|lined| match lined {
-                Lined::Line(line) => Some(Porcelain::of(line)),
-                Lined::Break => None,
-            })
-            .fold(Worktrees::default(), Worktrees::heard)
+        let read = lines.into_iter().filter_map(|lined| match lined {
+            Lined::Line(line) => Some(Porcelain::of(line)),
+            Lined::Break => None,
+        });
+        Walk::stepped(Listing(Worktrees::default()), read).0
     }
 }
 
@@ -118,6 +120,14 @@ impl<'text> Porcelain<'text> {
     }
 }
 
+impl<'text> Stepping for Listing<'text> {
+    type Item = Porcelain<'text>;
+
+    fn stepped(self, line: Porcelain<'text>) -> Listing<'text> {
+        Listing(self.0.heard(line))
+    }
+}
+
 impl<'text> Worktrees<'text> {
     fn heard(self, line: Porcelain<'text>) -> Worktrees<'text> {
         let Worktrees(mut listed) = self;
@@ -131,7 +141,9 @@ impl<'text> Worktrees<'text> {
         };
         Worktrees(listed.into_iter().chain(kept).collect())
     }
+}
 
+impl<'text> Worktrees<'text> {
     #[must_use]
     pub fn listed(&self) -> &[Worktree<'text>] {
         &self.0

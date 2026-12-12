@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::ops::Not;
 
 use console_ports::Shown;
@@ -475,7 +476,7 @@ impl<'ground> Identified<'ground> {
                 let place = ground.homed(Homed::Agent);
                 let agents = place.parent().map(|directory| Make(directory.file()));
                 let agent = Write(place.file(), listed);
-                let launch = Launch { agent: place.into_inner(), directory: workspace };
+                let launch = Launch { agent: place.inner().clone(), directory: workspace };
                 Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
             }
             Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
@@ -658,7 +659,7 @@ impl<'ground> Measuring<'ground> {
         match (opened, origin) {
             (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
                 Measured::Draining(Draining {
-                    listed: PullList { repository, directory: checkout.into_inner() },
+                    listed: PullList { repository, directory: checkout.inner().clone() },
                     stop,
                     held,
                     queue,
@@ -742,8 +743,9 @@ impl Queued<'_> {
         let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
         let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
         let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
-        let lines = items.chain(next).fold(format!("{}\n", Queued::HEADER), |shown, line| format!("{shown}{line}\n"));
-        Shown::said(lines)
+        let headed = iter::once(format!("{}\n", Queued::HEADER));
+        let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
+        Shown::said(lines.collect::<Vec<String>>().concat())
     }
 }
 

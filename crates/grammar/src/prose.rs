@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use invariants::Ignoring;
 use logos::Logos;
+use pipeline::{Stepping, Walk};
 
 use crate::Unlexed;
 
@@ -42,7 +43,25 @@ pub struct Prose<'text> {
 impl Reading {
     const UNREAD: Reading = Reading { words: 0, last: None, asked: None, sentence: Sentence::Closed };
 
-    fn read(self, piece: Piece, span: Range<usize>) -> Reading {
+    fn worded(self, span: Range<usize>, sentence: Sentence) -> Reading {
+        let start = match self.sentence {
+            Sentence::Open => self.last.as_ref().map_or(span.start, |open| open.start),
+            Sentence::Closed => span.start,
+        };
+        Reading { words: self.words.saturating_add(1), last: Some(start..span.end), sentence, ..self }
+    }
+}
+
+#[derive(Debug)]
+struct Lexed {
+    piece: Piece,
+    span: Range<usize>,
+}
+
+impl Stepping for Reading {
+    type Item = Lexed;
+
+    fn stepped(self, Lexed { piece, span }: Lexed) -> Reading {
         match piece {
             Piece::Word => self.worded(span, Sentence::Open),
             Piece::Ending => self.worded(span, Sentence::Closed),
@@ -54,22 +73,14 @@ impl Reading {
             Piece::Space => self,
         }
     }
-
-    fn worded(self, span: Range<usize>, sentence: Sentence) -> Reading {
-        let start = match self.sentence {
-            Sentence::Open => self.last.as_ref().map_or(span.start, |open| open.start),
-            Sentence::Closed => span.start,
-        };
-        Reading { words: self.words.saturating_add(1), last: Some(start..span.end), sentence, ..self }
-    }
 }
 
 impl<'text> From<&'text str> for Prose<'text> {
     fn from(text: &'text str) -> Prose<'text> {
-        let reading = Piece::lexer(text)
+        let pieces = Piece::lexer(text)
             .spanned()
-            .filter_map(|(lexed, span)| lexed.ignoring(Unlexed::NotThisGrammar).map(|piece| (piece, span)))
-            .fold(Reading::UNREAD, |reading, (piece, span)| reading.read(piece, span));
+            .filter_map(|(lexed, span)| lexed.ignoring(Unlexed::NotThisGrammar).map(|piece| Lexed { piece, span }));
+        let reading = Walk::stepped(Reading::UNREAD, pieces);
         let answered = reading.asked.or(reading.last).and_then(|span| text.get(span));
         Prose { words: reading.words, answered }
     }

@@ -6,8 +6,8 @@ after = "joined"
 name = "two loaders unified into one"
 owner = ["first"]
 members = [
-    { path = "src/lib.rs", line = 11 },
-    { path = "src/lib.rs", line = 17 },
+    { path = "src/lib.rs", line = 10 },
+    { path = "src/lib.rs", line = 16 },
 ]
 
 [[family]]
@@ -19,7 +19,7 @@ name = "two loaders left apart"
 owner = ["second", "third"]
 members = [
     { path = "src/lib.rs", line = 10 },
-    { path = "src/lib.rs", line = 18 },
+    { path = "src/lib.rs", line = 16 },
 ]
 
 [[family]]
@@ -42,8 +42,8 @@ after = "moved"
 name = "two loaders moved to a module of their own"
 owner = ["sixth"]
 members = [
-    { path = "src/lib.rs", line = 11 },
-    { path = "src/lib.rs", line = 17 },
+    { path = "src/lib.rs", line = 10 },
+    { path = "src/lib.rs", line = 16 },
 ]
 
 [[family]]

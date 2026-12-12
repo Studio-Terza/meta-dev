@@ -19,6 +19,7 @@ pub(crate) struct Spec {
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
+#[serde(try_from = "Spelled")]
 pub(crate) struct Entry {
     id: DetailNumber,
     title: Heading,
@@ -34,6 +35,30 @@ pub(crate) struct Entry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     question: Option<Question>,
 }
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Spelled {
+    id: DetailNumber,
+    title: Heading,
+    status: Status,
+    #[serde(default)]
+    after: Vec<DetailNumber>,
+    #[serde(default)]
+    said: Vec<Said>,
+    #[serde(default)]
+    feature: Option<Feature>,
+    #[serde(default)]
+    thesis: Option<Thesis>,
+    #[serde(default)]
+    record: Vec<Prose>,
+    #[serde(default)]
+    question: Option<Question>,
+}
+
+#[derive(Clone, Copy, Debug, thiserror::Error)]
+#[error("a detail is one of a feature or a thesis")]
+pub(crate) struct Unkinded;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -175,6 +200,20 @@ impl Spec {
 
     fn finished(&self, id: DetailNumber) -> Option<&Entry> {
         self.details.iter().find(|entry| entry.id == id && entry.status != Status::Open)
+    }
+}
+
+impl TryFrom<Spelled> for Entry {
+    type Error = Unkinded;
+
+    fn try_from(spelled: Spelled) -> Result<Entry, Unkinded> {
+        let Spelled { id, title, status, after, said, feature, thesis, record, question } = spelled;
+        let kind = match (feature, thesis) {
+            (Some(built), None) => Ok(Kind::Feature(built)),
+            (None, Some(argued)) => Ok(Kind::Thesis(argued)),
+            (Some(_), Some(_)) | (None, None) => Err(Unkinded),
+        }?;
+        Ok(Entry { id, title, status, after, said, kind, record, question })
     }
 }
 

@@ -1,10 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use std::{mem, slice};
 
+use pipeline::{Gathered, Measure};
+
+use crate::afforded::Afforded;
+use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
 use crate::finding::{Finding, Found};
-use crate::hooks::{Descent, Expanded, Hooks};
-use crate::lint::{Fact, Lint};
-use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Name, Path, Use};
+use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::lint::{Graph, Lint};
+use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
+use crate::resolved::Resolved;
 use crate::source::{Place, Source};
 use crate::workspace::{Claim, Claimed, Package};
 
@@ -15,17 +21,47 @@ pub(crate) enum Used {
     Protocol(String),
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct ClaimFacts(BTreeMap<String, BTreeSet<Used>>);
+impl Used {
+    fn item(&self, krate: &str) -> Item {
+        match self {
+            Used::Spelled(segments) => Item::of(Kind::Term, krate, segments),
+            Used::Program(name) => Item::of(Kind::Program, krate, slice::from_ref(name)),
+            Used::Protocol(name) => Item::of(Kind::Protocol, krate, slice::from_ref(name)),
+        }
+    }
+
+    fn anchor(&self) -> Anchor {
+        match self {
+            Used::Spelled(_names) => Anchor::Written(Writing::Below),
+            Used::Program(_named) | Used::Protocol(_named) => Anchor::Known,
+        }
+    }
+
+    fn of(item: &Item) -> Used {
+        let named = item.crated(Grain::Whole).shown().to_owned();
+        let spelled: Vec<String> = [named].into_iter().chain(item.spelled(Grain::Whole)).collect();
+        match item.kind() {
+            Kind::Program => Used::Program(item.shown().to_owned()),
+            Kind::Protocol => Used::Protocol(item.shown().to_owned()),
+            Kind::File
+            | Kind::Crate
+            | Kind::Module
+            | Kind::Type
+            | Kind::Trait
+            | Kind::Macro
+            | Kind::Term
+            | Kind::Local
+            | Kind::Shape
+            | Kind::Meta => Used::Spelled(spelled),
+        }
+    }
 }
 
 #[derive(Debug)]
 pub(crate) struct PortClaims {
     used: BTreeSet<Used>,
-    spelled: Vec<Vec<String>>,
-    imported: BTreeMap<String, Vec<String>>,
-    programs: Vec<Named>,
+    spelled: Gathered<Vec<String>>,
+    programs: Gathered<Named>,
     constants: BTreeMap<String, String>,
 }
 
@@ -72,22 +108,16 @@ impl Named {
 }
 
 impl PortClaims {
-    const OWN: &'static str = "self";
     const FIX: &'static str = "name what the port claims in its shipped code, or drop the claim";
     const SOLE: &'static str = "keep each foreign interface in one port crate, and have the others use that port";
-
-    fn resolved(&self, spelled: &[String]) -> Vec<String> {
-        let (first, rest) = spelled.split_first().map_or((None, spelled), |(head, tail)| (Some(head), tail));
-        let expanded = first.and_then(|head| self.imported.get(head)).cloned();
-        expanded.map_or_else(|| spelled.to_vec(), |full| full.into_iter().chain(rest.iter().cloned()).collect())
-    }
 
     fn valued(&mut self, name: String, value: Expr<'_>) {
         let text = match Named::of(value) {
             Some(Named::Text(text)) => Some(text),
             Some(Named::Constant(_)) | None => None,
         };
-        self.constants.extend(text.map(|found| (name, found)));
+        let earlier = mem::take(&mut self.constants);
+        self.constants = earlier.into_iter().chain(text.map(|found| (name, found))).collect();
     }
 
     fn unverified<'claim>(claim: &'claim Claim, used: &BTreeSet<Used>) -> Option<&'claim Claim> {
@@ -112,34 +142,17 @@ impl PortClaims {
 }
 
 impl Hooks for PortClaims {
-    fn import(&mut self, item: Use<'_>) -> Descent {
-        let bindings: Vec<(String, Vec<String>)> = item
-            .leaves()
-            .iter()
-            .filter_map(|leaf| {
-                let path: Vec<String> = leaf.path().iter().map(|name| name.text()).collect();
-                let end = leaf.end();
-                let original = end.original?.text();
-                let full =
-                    if original == PortClaims::OWN { path } else { path.into_iter().chain([original]).collect() };
-                let bound = end.bound.map(Name::text).filter(|name| name != PortClaims::OWN);
-                Some((bound.or_else(|| full.last().cloned())?, full))
-            })
-            .collect();
-        self.used.extend(bindings.iter().map(|(_bound, full)| Used::Spelled(full.clone())));
-        self.imported.extend(bindings);
-        Descent::Over
-    }
+    const READS: Nodes = Nodes::of(&[Node::Path, Node::Attribute, Node::Constant, Node::Macro]);
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        self.spelled.push(path.spelled());
+        self.spelled.gathering(vec![path.spelled()]);
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        self.programs.extend(Marker::PROGRAM.named(attribute));
+        self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
-        self.used.extend(protocol.map(Used::Protocol));
+        self.used.joining(BTreeSet::from_iter(protocol.map(Used::Protocol)));
         Descent::Into
     }
 
@@ -157,31 +170,61 @@ impl<'file> Lint<'file> for PortClaims {
     const HEADLINE: &'static str =
         "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it";
 
-    type Fact = ClaimFacts;
-
     fn new(_: &'file Source) -> PortClaims {
         PortClaims {
             used: BTreeSet::new(),
-            spelled: Vec::new(),
-            imported: BTreeMap::new(),
-            programs: Vec::new(),
+            spelled: Gathered::default(),
+            programs: Gathered::default(),
             constants: BTreeMap::new(),
         }
     }
+}
 
-    fn fact(self, source: &'file Source) -> ClaimFacts {
-        let resolved: Vec<Used> = self.spelled.iter().map(|spelled| Used::Spelled(self.resolved(spelled))).collect();
+impl<'file> Graph<'file> for PortClaims {
+    fn claimed(&self, source: &'file Source) -> Claims {
+        let krate = source.package().crate_name();
+        let spelled: Vec<Used> = self.spelled.iter().cloned().map(Used::Spelled).collect();
         let programs: Vec<Used> =
             self.programs.iter().filter_map(|named| named.text(&self.constants)).map(Used::Program).collect();
-        let used = match source.place() {
-            Place::Shipped => self.used.into_iter().chain(resolved).chain(programs).collect(),
+        let used: BTreeSet<Used> = match source.place() {
+            Place::Shipped => self.used.iter().cloned().chain(spelled).chain(programs).collect(),
             Place::Tests | Place::Elsewhere => BTreeSet::new(),
         };
-        ClaimFacts(BTreeMap::from([(source.package().crate_name(), used)]))
+        let whole = Item::of(Kind::Crate, &krate, &[]);
+        let held = used
+            .into_iter()
+            .map(|seen| Stated::new(whole.clone(), Relation::Names(seen.anchor()), seen.item(&krate), 0));
+        Claims::of(held)
+    }
+
+    fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
+        PortClaims::judging(&Seen::of(afforded.resolved()), packages)
     }
 }
 
-impl ClaimFacts {
+#[derive(Debug, Default)]
+struct Seen(BTreeMap<String, BTreeSet<Used>>);
+
+impl Seen {
+    fn of(held: &Resolved) -> Seen {
+        let stated = held.stated(Relation::Names(Anchor::Known));
+        let named = stated.filter(|row| held.item(row.subject).kinded(Kind::Crate).is_some()).map(|row| {
+            let krate = held.item(row.subject).shown().to_owned();
+            BTreeMap::from([(krate, BTreeSet::from([Used::of(held.item(row.object))]))])
+        });
+        let bound = held.stated(Relation::Binds(Anchor::Known)).filter_map(|row| {
+            let filing = held.filing(row.file);
+            let shipped = match filing.read {
+                Read::Shipped => Some(&filing.krate),
+                Read::Tests | Read::Elsewhere => None,
+            };
+            let reached = held.item(row.object).crated(Grain::Whole);
+            let foreign = shipped.filter(|krate| reached.named(krate).is_none());
+            foreign.map(|krate| BTreeMap::from([(krate.clone(), BTreeSet::from([Used::of(held.item(row.object))]))]))
+        });
+        Seen(Measure::total(named.chain(bound)))
+    }
+
     fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {
         let unused = BTreeSet::new();
         let named = |package: &Arc<Package>| match claim.claimed() {
@@ -195,6 +238,32 @@ impl ClaimFacts {
             package.claims().iter().any(|own| Overlap::of(own, claim) == Overlap::Shared) || named(package)
         };
         packages.iter().filter(holding).map(|package| package.name().to_owned()).collect()
+    }
+}
+
+impl PortClaims {
+    fn judging(seen: &Seen, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let unused = BTreeSet::new();
+        packages
+            .iter()
+            .flat_map(|package| {
+                let named = seen.0.get(&package.crate_name()).unwrap_or(&unused);
+                let unverified =
+                    package.claims().iter().filter_map(|claim| PortClaims::unverified(claim, named)).map(|claim| {
+                        let kind: &str = claim.claimed().into();
+                        let said = format_args!("claims {kind} {} but never names it", claim.name());
+                        Found::at(claim.line(), said, PortClaims::FIX)
+                    });
+                let shared = package.claims().iter().filter_map(|claim| {
+                    let holders = seen.holders(claim, packages);
+                    let kind: &str = claim.claimed().into();
+                    let listed = holders.join(", ");
+                    let said = format_args!("{kind} {} is held by {listed}", claim.name());
+                    holders.get(1).map(|_second| Found::at(claim.line(), said, PortClaims::SOLE))
+                });
+                unverified.chain(shared).map(|each| each.in_file(PortClaims::HEADLINE, package.manifest()))
+            })
+            .collect()
     }
 }
 
@@ -216,31 +285,5 @@ impl Overlap {
         let shorter = mine.len().min(theirs.len());
         let shared = kinds && mine.get(..shorter) == theirs.get(..shorter);
         if shared { Overlap::Shared } else { Overlap::Apart }
-    }
-}
-
-impl Fact for ClaimFacts {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
-        let unused = BTreeSet::new();
-        packages
-            .iter()
-            .flat_map(|package| {
-                let seen = self.0.get(&package.crate_name()).unwrap_or(&unused);
-                let unverified =
-                    package.claims().iter().filter_map(|claim| PortClaims::unverified(claim, seen)).map(|claim| {
-                        let kind: &str = claim.claimed().into();
-                        let said = format_args!("claims {kind} {} but never names it", claim.name());
-                        Found::at(claim.line(), said, PortClaims::FIX)
-                    });
-                let shared = package.claims().iter().filter_map(|claim| {
-                    let holders = self.holders(claim, packages);
-                    let kind: &str = claim.claimed().into();
-                    let listed = holders.join(", ");
-                    let said = format_args!("{kind} {} is held by {listed}", claim.name());
-                    holders.get(1).map(|_second| Found::at(claim.line(), said, PortClaims::SOLE))
-                });
-                unverified.chain(shared).map(|each| each.in_file(PortClaims::HEADLINE, package.manifest()))
-            })
-            .collect()
     }
 }

@@ -35,9 +35,11 @@ pub enum Due {
 }
 
 impl Wall {
+    const CLOCK: fn() -> SystemTime = SystemTime::now;
+
     #[must_use]
     pub fn now() -> Wall {
-        Wall::from(SystemTime::now())
+        Wall::from(Wall::CLOCK())
     }
 
     #[must_use]
@@ -130,5 +132,10 @@ impl Deadline {
     #[must_use]
     pub fn due(self, now: Wall) -> Due {
         if now < self.0 { Due::Pending } else { Due::Passed }
+    }
+
+    #[must_use]
+    pub fn left(self, now: Wall) -> Elapsed {
+        self.0.since(now)
     }
 }

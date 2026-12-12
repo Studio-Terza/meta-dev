@@ -1,7 +1,7 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape};
+use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
 
@@ -10,14 +10,19 @@ use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::File;
+use crate::named::{Count, File};
+use crate::shard::{Bearing, Shard};
 use crate::suites::Suites;
+use crate::sweep::Sweep;
 use crate::timed::Timed;
+use crate::transform::Transform;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
     Timed(Timed),
     Plan(Plan),
+    Sweep(Sweep),
+    Shard(Shard),
     Kills(Kills),
     Cone(Cone),
     Budgets(Budgets),
@@ -28,6 +33,8 @@ pub enum Cli {
 impl Cli {
     const TIMED: &'static str = "timed";
     const PLAN: &'static str = "mutants-plan";
+    const SWEEP: &'static str = "mutants-sweep";
+    const SHARD: &'static str = "mutants-shard";
     const KILLS: &'static str = "kill-matrix";
     const CONE: &'static str = "cone";
     const BUDGETS: &'static str = "crate-budgets";
@@ -43,14 +50,29 @@ impl Cli {
             [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, reach, unselected, output] if name == Cli::PLAN => {
-                Cli::Plan(Plan::new([workspace, diff, changed, reach, unselected, output].map(Cli::file)))
+            [name, workspace, diff, changed, reach, base, head, unselected, shards, output] if name == Cli::PLAN => {
+                let files = [workspace, diff, changed, reach, base, head, unselected, shards, output];
+                Cli::Plan(Plan::new(files.map(Cli::file)))
+            }
+            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
+                Some(holding) => {
+                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
+                }
+                None => Cli::Usage,
+            },
+            [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
+                match (Bearing::read(bearing), Cli::count(held)) {
+                    (Some(borne), Some(holding)) => {
+                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
+                    }
+                    _unread => Cli::Usage,
+                }
             }
             [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
             }
-            [name, metadata, changed, output] if name == Cli::CONE => {
-                Cli::Cone(Cone::new([metadata, changed, output].map(Cli::file)))
+            [name, base, head, changed, output] if name == Cli::CONE => {
+                Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
             }
             [name, limits, metadata, timings] if name == Cli::BUDGETS => {
                 Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
@@ -67,6 +89,13 @@ impl Cli {
         File::new(argument.path())
     }
 
+    fn count(argument: &Argument) -> Option<Count> {
+        match argument.lossy().parse() {
+            Ok(held) => Some(Count::new(held)),
+            Err(_unread) => None,
+        }
+    }
+
     pub fn answer(
         self,
         files: &impl Files,
@@ -78,7 +107,8 @@ impl Cli {
         let wall = run.port(clock);
         let programs = run.port(shell);
         let said = run.port(console);
-        let crew = Crew::new(&wall, &programs, &said, files);
+        let unstored = run.port(Unstored);
+        let crew = Crew::new(&wall, &programs, &said, files, &unstored);
         Cli::answered(crew.played(|tape| self.clone().played(tape)).ended)
     }
 
@@ -92,6 +122,8 @@ impl Cli {
         match self {
             Cli::Timed(timed) => timed.played(tape),
             Cli::Plan(plan) => plan.played(tape),
+            Cli::Sweep(sweep) => sweep.played(tape),
+            Cli::Shard(shard) => shard.played(tape),
             Cli::Kills(kills) => kills.played(tape),
             Cli::Cone(cone) => cone.played(tape),
             Cli::Budgets(budgets) => budgets.played(tape),

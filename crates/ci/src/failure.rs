@@ -6,12 +6,12 @@ use machine::Refusal;
 use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
-use crate::named::{File, Program, Row, StageName};
+use crate::named::{Count, File, Program, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error(
-        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <unselected> <output>\n       ci kill-matrix <report> <shard>...\n       ci cone <metadata> <changed> <output>\n       ci crate-budgets <limits> <metadata> <timings>\n       ci crate-tests <limits> <metadata> <artifacts> [<crate>...]"
+        "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <kill-report> <base> <head> <unselected> <shards> <output>\n       ci mutants-sweep <workspace> <shards-held> <unselected> <shards> <output>\n       ci mutants-shard (gate | sweep) <shards> <shard> <unselected> <output>\n       ci kill-matrix <report> <shard>...\n       ci cone <base> <head> <changed> <output>\n       ci crate-budgets <limits> <metadata> <timings>\n       ci crate-tests <limits> <metadata> <artifacts> [<crate>...]"
     )]
     Usage,
     #[error("cannot read {}: {said}", .path.inner().display())]
@@ -36,6 +36,10 @@ pub(crate) enum Failure {
     Unstarted { program: Program, said: Refusal },
     #[error("cannot read the mutants: {0}")]
     Mutants(#[from] JsonFailure),
+    #[error("cannot read the planned shards: {0}")]
+    Shards(JsonFailure),
+    #[error("the plan holds no shard {0}")]
+    Unplanned(Count),
     #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
     Outcomes { path: File, source: JsonFailure },
     #[error("cannot read the cargo metadata: {0}")]

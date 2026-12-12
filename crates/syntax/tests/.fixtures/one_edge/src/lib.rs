@@ -54,3 +54,45 @@ impl fmt::Debug for Gauge {
         write!(formatter, "Gauge({})", self.0)
     }
 }
+
+pub mod grouped {
+    pub struct Tally(usize);
+
+    impl Tally {
+        pub fn made() -> Tally {
+            Tally(0)
+        }
+    }
+}
+
+pub struct Tally(u8);
+
+impl Tally {
+    pub fn made() -> Tally {
+        Tally(1)
+    }
+}
+
+pub mod inner {
+    pub struct Held(pub u8);
+
+    impl Held {
+        pub fn one(&self) -> u8 {
+            self.0
+        }
+    }
+}
+
+use inner::*;
+
+pub struct Keeper(u8);
+
+impl Keeper {
+    pub fn held() -> Held {
+        Held(0)
+    }
+
+    pub fn kept() -> inner::Held {
+        inner::Held(1)
+    }
+}

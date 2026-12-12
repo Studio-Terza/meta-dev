@@ -22,6 +22,10 @@ src/in_macro.rs:1: primitive leaf in signature; wrap it in a newtype
 src/optional.rs:1: primitive leaf in signature; wrap it in a newtype
 src/out.rs:1: primitive leaf in signature; wrap it in a newtype
 src/out.rs:4: primitive leaf in signature; wrap it in a newtype
+test budget:
+Cargo.toml:1: 4 of 21 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+tests go through public APIs:
+src/fine.rs:4: test code in src; move it to the package's tests directory and call the public API from there
 a crate exports exactly what another crate uses:
 src/lib.rs:1: out is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: fine is exported but no other crate names it; export it when a user appears
@@ -29,7 +33,3 @@ src/lib.rs:3: trait_impl is exported but no other crate names it; export it when
 src/lib.rs:4: optional is exported but no other crate names it; export it when a user appears
 src/lib.rs:5: in_macro is exported but no other crate names it; export it when a user appears
 src/optional.rs:1: g is exported but no other crate names it; export it when a user appears
-tests go through public APIs:
-src/fine.rs:4: test code in src; move it to the package's tests directory and call the public API from there
-test budget:
-Cargo.toml:1: 4 of 21 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases

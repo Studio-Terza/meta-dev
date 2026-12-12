@@ -23,6 +23,6 @@ impl Permille {
 
     #[must_use]
     pub fn of(part: Count, whole: Count) -> Permille {
-        Permille((part.into_inner() * Permille::WHOLE).div_ceil(whole.into_inner().max(1)))
+        Permille((*part.inner() * Permille::WHOLE).div_ceil((*whole.inner()).max(1)))
     }
 }

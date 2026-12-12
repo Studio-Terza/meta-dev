@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::marker::PhantomData;
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
@@ -8,6 +9,7 @@ use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
+use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Raised;
 use toml_ports::Toml;
 
@@ -224,13 +226,13 @@ impl Queue {
     }
 
     pub fn raising(raised: &[Raised], missed: &[Misses], from: &Given) -> QueuePatch {
-        let escalated = raised.iter().fold(Queue::default(), |queue, fresh| {
-            queue.escalated(Some(Target::Pull(fresh.pull)), Cause::from(fresh.cause), from)
-        });
-        let barred = missed.iter().fold(escalated, |queue, misses| {
-            queue.escalated(Some(Target::Pull(misses.pull)), Cause::Missed(misses.missed.clone()), from)
-        });
-        Queue::between(&Queue::default(), &barred)
+        let fresh = raised.iter().map(|each| Raising { at: Target::Pull(each.pull), cause: Cause::from(each.cause) });
+        let barred = missed
+            .iter()
+            .map(|misses| Raising { at: Target::Pull(misses.pull), cause: Cause::Missed(misses.missed.clone()) });
+        let escalating = Escalating { queue: Queue::default(), from };
+        let escalated = Walk::stepped(escalating, fresh.chain(barred)).queue;
+        Queue::between(&Queue::default(), &escalated)
     }
 
     pub fn raised(&self) -> Vec<PullNumber> {
@@ -379,10 +381,35 @@ impl Queue {
         Queue: Keyed<S, K>,
         S: Edge<Cleared, Next = Absent>,
     {
-        keys.into_iter().fold(self, |mut queue, key| {
-            let _closed = Keyed::<S, K>::apply(&mut queue, key, Cleared);
-            queue
-        })
+        Walk::walked(Clearing { queue: self, rest: keys.into_iter(), cleared: PhantomData::<S> })
+    }
+}
+
+impl<State, Key, Keys> Frontier for Clearing<State, Keys>
+where
+    Queue: Keyed<State, Key>,
+    State: Edge<Cleared, Next = Absent>,
+    Keys: Iterator<Item = Key>,
+{
+    type Reached = Queue;
+
+    fn stepped(mut self) -> Walked<Self, Queue> {
+        match self.rest.next() {
+            None => Walked::Reached(self.queue),
+            Some(key) => {
+                let _closed = Keyed::<State, Key>::apply(&mut self.queue, key, Cleared);
+                Walked::Going(self)
+            }
+        }
+    }
+}
+
+impl<'given> Stepping for Escalating<'given> {
+    type Item = Raising;
+
+    fn stepped(self, raising: Raising) -> Escalating<'given> {
+        let Raising { at, cause } = raising;
+        Escalating { queue: self.queue.escalated(Some(at), cause, self.from), from: self.from }
     }
 }
 
@@ -390,6 +417,25 @@ impl Queue {
 struct Citation {
     detail: Detail,
     pull: PullNumber,
+}
+
+#[derive(Debug)]
+struct Clearing<State, Keys> {
+    queue: Queue,
+    rest: Keys,
+    cleared: PhantomData<State>,
+}
+
+#[derive(Debug)]
+struct Escalating<'given> {
+    queue: Queue,
+    from: &'given Given,
+}
+
+#[derive(Debug)]
+struct Raising {
+    at: Target,
+    cause: Cause,
 }
 
 #[derive(Debug)]

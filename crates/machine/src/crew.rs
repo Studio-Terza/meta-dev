@@ -6,8 +6,9 @@ use dispatch_ports::{Call, DispatchFailure, Fan};
 use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
-use port_core::{Port, Serve};
-use store_ports::{Read, Value, Write};
+use pipeline::Measure;
+use port_core::{Pass, Port, Serve};
+use store_ports::{Cause, Read, StoreFailure, Value, Write};
 use timer_ports::{Deadline, Due, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
@@ -16,37 +17,55 @@ use crate::state::{Answerer, Heard, Played, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
-pub struct Crew<'ports, C, G, T, F, D = Unstored> {
+pub struct Crew<'ports, C, G, T, F, D> {
     clock: &'ports Port<'ports, C>,
     shell: &'ports Port<'ports, G>,
     console: &'ports Port<'ports, T>,
     files: &'ports F,
-    store: &'ports D,
-    held: Mutex<BTreeMap<File, Locked>>,
-}
-
-pub trait Stores {
-    fn fetched(&self, statement: Statement) -> Result<Vec<Vec<Value>>, Refusal>;
-
-    fn committed(&self, commit: Commit) -> Result<store_ports::Written, Refusal>;
+    store: &'ports Port<'ports, D>,
+    held: Mutex<BTreeMap<File, Option<Locked>>>,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Unstored;
 
-impl<'ports, C, G, T, F: Files> Crew<'ports, C, G, T, F> {
+impl<'ports, C, G, T, F: Files, D> Crew<'ports, C, G, T, F, D> {
     pub fn new(
         clock: &'ports Port<'ports, C>,
         shell: &'ports Port<'ports, G>,
         console: &'ports Port<'ports, T>,
         files: &'ports F,
-    ) -> Crew<'ports, C, G, T, F> {
-        Crew { clock, shell, console, files, store: &Unstored, held: Mutex::default() }
+        store: &'ports Port<'ports, D>,
+    ) -> Crew<'ports, C, G, T, F, D> {
+        Crew { clock, shell, console, files, store, held: Mutex::default() }
     }
+}
 
-    pub fn stored<D: Stores>(self, store: &'ports D) -> Crew<'ports, C, G, T, F, D> {
-        let Crew { clock, shell, console, files, held, .. } = self;
-        Crew { clock, shell, console, files, store, held }
+impl Unstored {
+    const UNOPENED: &'static str = "no store is open for this run";
+
+    fn unopened() -> StoreFailure {
+        StoreFailure::Open(Cause::told(&Unstored::UNOPENED))
+    }
+}
+
+impl Serve<Read<Statement>> for Unstored {
+    fn served(
+        &self,
+        _pass: Pass<'_, Read<Statement>>,
+        _read: Read<Statement>,
+    ) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        Err(Unstored::unopened())
+    }
+}
+
+impl Serve<Write<Commit>> for Unstored {
+    fn served(
+        &self,
+        _pass: Pass<'_, Write<Commit>>,
+        _write: Write<Commit>,
+    ) -> Result<store_ports::Written, StoreFailure> {
+        Err(Unstored::unopened())
     }
 }
 
@@ -56,7 +75,7 @@ where
     G: Serve<Call> + Serve<Fan>,
     T: Serve<Shown>,
     F: Files,
-    D: Stores,
+    D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
     pub fn played<E>(&self, run: impl FnOnce(Tape<&Self>) -> Played<E>) -> Played<E> {
         run(Tape::new(self.clock.ask(Now), self))
@@ -76,13 +95,13 @@ where
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
             Asked::Read(file) => filed(self.files.read(file.inner())),
-            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), from.into_inner())),
+            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
                 let read = tail(0).and_then(|stamped| {
                     let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
                     match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
-                        Due::Pending => tail(length.into_inner()),
+                        Due::Pending => tail(*length.inner()),
                         Due::Passed => Ok(stamped),
                     }
                 });
@@ -100,16 +119,20 @@ where
             Asked::Appended(file, text) => {
                 filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
-            Asked::Fetched(statement) => Answered::Rows(self.store.fetched(statement.clone())),
-            Asked::Committed(statements) => Answered::Committed(self.store.committed(Commit::from(statements.clone()))),
+            Asked::Fetched(statement) => Answered::Rows(self.store.ask(Read(statement.clone())).map_err(Refusal::said)),
+            Asked::Committed(statements) => {
+                let commit = Write(Commit::from(statements.clone()));
+                Answered::Committed(self.store.ask(commit).map_err(Refusal::said))
+            }
             Asked::Locked(file) => {
                 Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::from).map(|locked| {
-                    let _replaced = self.held.lock().unpoisoned().insert(file.clone(), locked);
+                    self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
                     Bytes::default()
                 }))
             }
             Asked::Unlocked(file) => {
-                let unlocked = self.held.lock().unpoisoned().remove(file).ok_or(Refusal::Unrecorded);
+                let held = self.held.lock().unpoisoned().remove(file).flatten();
+                let unlocked = held.ok_or(Refusal::Unrecorded);
                 Answered::Filed(
                     unlocked
                         .and_then(|locked| locked.unlock().map_err(Refusal::said))
@@ -128,9 +151,7 @@ where
     fn refused(failure: DispatchFailure) -> Refusal {
         match failure {
             DispatchFailure::Spawn(source) => Refusal::said(source),
-            DispatchFailure::Collect(_) | DispatchFailure::Unjoined | DispatchFailure::Kill(_) => {
-                Refusal::said(failure)
-            }
+            DispatchFailure::Collect(_) | DispatchFailure::Unjoined => Refusal::said(failure),
         }
     }
 }
@@ -141,7 +162,7 @@ where
     G: Serve<Call> + Serve<Fan>,
     T: Serve<Shown>,
     F: Files,
-    D: Stores,
+    D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
     fn answered(self, asked: &Asked, now: Wall) -> Heard<Self> {
         let answered = match asked {
@@ -151,25 +172,5 @@ where
             single => self.heard(single, now),
         };
         Heard { answered: Some(answered), rest: self }
-    }
-}
-
-impl<S: Serve<Read<Statement>> + Serve<Write<Commit>>> Stores for Port<'_, S> {
-    fn fetched(&self, statement: Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        self.ask(Read(statement)).map_err(Refusal::said)
-    }
-
-    fn committed(&self, commit: Commit) -> Result<store_ports::Written, Refusal> {
-        self.ask(Write(commit)).map_err(Refusal::said)
-    }
-}
-
-impl Stores for Unstored {
-    fn fetched(&self, _: Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        Err(Refusal::Unrecorded)
-    }
-
-    fn committed(&self, _: Commit) -> Result<store_ports::Written, Refusal> {
-        Err(Refusal::Unrecorded)
     }
 }
