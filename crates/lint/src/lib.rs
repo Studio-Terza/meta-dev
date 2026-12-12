@@ -1,4 +1,5 @@
 mod cache;
+mod gathering;
 mod ignored;
 mod root;
 
@@ -14,6 +15,7 @@ use newtype::Wrapping;
 use syntax::{Families, Gold, Half, Judged, Scored, Shown};
 
 use cache::{Cache, Compared, Drift, Recording};
+use gathering::Gathering;
 use ignored::Ignored;
 pub use root::Root;
 pub use syntax::{Holding, Verdict};
@@ -119,7 +121,7 @@ impl Lint {
                     .map(|commit| {
                         let working = checkouts.inner().join(commit);
                         let roots = [Location::from(Lint::CURRENT)];
-                        let holding = Holding::read(files, &working, &roots);
+                        let holding = Gathering::read(files, &working, &roots);
                         (commit, Judged::read(&holding, &working, &roots, Shown::Families).families())
                     })
                     .collect();
@@ -149,7 +151,7 @@ impl Lint {
     pub fn gathered(&self, files: &impl Files, working: &Root) -> Holding {
         let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
         let cached: Vec<Location> = self.roots.iter().flat_map(|root| Cache::new(working, root).named(files)).collect();
-        Holding::read(files, working.inner(), &roots).added(files, &cached)
+        Gathering::read(files, working.inner(), &roots).added(Gathering::named(files, &cached))
     }
 
     pub fn verdict(&self, holding: &Holding, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {

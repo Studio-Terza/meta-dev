@@ -55,7 +55,7 @@ impl OneEdge<'_> {
             Writing::Rooted => written.names,
             Writing::Below | Writing::Global => self.current().into_iter().chain(written.names).collect(),
         };
-        let node = Item::rooted(Kind::Type, &self.krate(), self.source.module().crate_root(), &within);
+        let node = self.source.module().rooted(Kind::Type, &self.krate(), &within);
         let given = arguments.iter().filter_map(|leaf| leaf.path().spelled().pop());
         Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
     }

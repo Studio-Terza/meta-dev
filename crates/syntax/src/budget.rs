@@ -21,7 +21,6 @@ pipeline::measured! {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TestBudget {
     test_lines: usize,
-    gated: usize,
 }
 
 impl Budget {
@@ -54,16 +53,10 @@ impl Hooks for TestBudget {
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let skipped = module.attributes().gate().only(Gate::Skipped);
-        skipped.map_or_default(|_skipped| {
-            let outermost = (self.gated == 0).then(|| module.lines());
-            self.test_lines += outermost.unwrap_or_default();
-            self.gated += 1;
-        });
-        Descent::Into
-    }
-
-    fn left_module(&mut self, module: Module<'_>) {
-        self.gated -= usize::from(module.attributes().gate() == Gate::Skipped);
+        skipped.map_or(Descent::Into, |_skipped| {
+            self.test_lines += module.lines();
+            Descent::Over
+        })
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
