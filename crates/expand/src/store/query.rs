@@ -11,7 +11,7 @@ use file_ports::Files;
 
 use crate::store::cache::{Entry, Unexpanded};
 use bound::Bound;
-use typed::ColumnName;
+use typed::{ColumnName, Typed};
 
 #[derive(Debug)]
 pub struct Statement {
@@ -48,15 +48,15 @@ impl Statement {
         let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
-        let encoded: Vec<&TokenStream> = bounds.iter().map(Bound::encoded).collect();
+        let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
         let values = quote!(::std::vec![#(#encoded),*]);
         let returned = row.as_ref().map_or_else(|| quote!(()), ToTokens::to_token_stream);
         let prepared = row.map_or_else(
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),
             |columns| {
                 let described = entry.columns();
-                let columned: syn::Result<Vec<TokenStream>> =
-                    described.iter().map(|column| ColumnName::typed(column, source.span())).collect();
+                let columned: syn::Result<Vec<Typed>> =
+                    described.iter().map(|column| Typed::described(column, source.span())).collect();
                 columned.map(|typed| {
                     let read = quote!(::store_ports::Prepared::read);
                     let taken = quote!(::store_ports::Values);
