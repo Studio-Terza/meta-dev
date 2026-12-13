@@ -5,11 +5,9 @@ use std::process::ExitCode;
 use json_derive::Ours;
 
 use console_ports::{Answer, Shown};
-use file_ports::{Location, Naming, Part, Text};
+use file_ports::{Location, Part, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
-use grammar::mutant::MutantName;
 use json_ports::Json;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -17,7 +15,7 @@ use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};
 use crate::failure::Failure;
-use crate::kills::{Binary, BinaryName, Mutant, Package, Reach};
+use crate::kills::Mutant;
 use crate::named::{Count, File, Row, Word};
 use crate::transform::{Filing, Outputs, Transform};
 
@@ -34,7 +32,6 @@ pub struct Plan {
     workspace: File,
     diff: File,
     changed: File,
-    reach: File,
     base: File,
     head: File,
     unselected: File,
@@ -125,7 +122,6 @@ struct Tested(String);
 #[derive(Ours, Debug, serde::Serialize)]
 struct Picked {
     tested: Vec<Tested>,
-    reaching: Vec<Binary>,
     depended: Vec<Crate>,
 }
 
@@ -137,25 +133,17 @@ pipeline::measured! {
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Root(Location);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Key(String);
-
 #[derive(Debug)]
 struct Changed<'cone> {
     tested: BTreeSet<Root>,
-    binaries: BTreeSet<Binary>,
     depended: BTreeMap<Crate, Root>,
     cone: &'cone Reached,
 }
-
-#[derive(Debug, Default)]
-struct Killers(BTreeMap<Key, BTreeSet<Binary>>);
 
 #[derive(Debug)]
 struct Selecting<'plan> {
     in_diff: &'plan BTreeSet<Mutant>,
     changed: &'plan Changed<'plan>,
-    killers: &'plan Killers,
 }
 
 #[derive(Debug)]
@@ -169,20 +157,13 @@ struct Planned<'plan> {
 }
 
 impl Transform for Plan {
-    type Texts = [Text; 6];
+    type Texts = [Text; 5];
 
     fn inputs(&self) -> Vec<File> {
-        vec![
-            self.workspace.clone(),
-            self.diff.clone(),
-            self.changed.clone(),
-            self.reach.clone(),
-            self.base.clone(),
-            self.head.clone(),
-        ]
+        vec![self.workspace.clone(), self.diff.clone(), self.changed.clone(), self.base.clone(), self.head.clone()]
     }
 
-    fn judged(&self, texts: [Text; 6]) -> Result<Outputs, Failure> {
+    fn judged(&self, texts: [Text; 5]) -> Result<Outputs, Failure> {
         let Selection { names, planned, output, answer } = Plan::selection(texts)?;
         let unselected = Outputs::new(answer).filing(Filing::Written, self.unselected.clone(), names);
         let written = unselected.filing(Filing::Written, self.shards.clone(), planned);
@@ -193,20 +174,19 @@ impl Transform for Plan {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    pub(crate) fn new([workspace, diff, changed, reach, base, head, unselected, shards, output]: [File; 9]) -> Plan {
-        Plan { workspace, diff, changed, reach, base, head, unselected, shards, output }
+    pub(crate) fn new([workspace, diff, changed, base, head, unselected, shards, output]: [File; 8]) -> Plan {
+        Plan { workspace, diff, changed, base, head, unselected, shards, output }
     }
 
-    fn selection([listed, diff, numstat, reached, base, head]: [Text; 6]) -> Result<Selection, Failure> {
+    fn selection([listed, diff, numstat, base, head]: [Text; 5]) -> Result<Selection, Failure> {
         let workspace = Listed::all(&listed)?;
         let census = Census::of(&workspace);
         let in_diff: BTreeSet<Mutant> = Listed::all(&diff)?.into_iter().map(|mutant| mutant.name).collect();
-        let killers = Killers::from(&Json::first::<Reach>(reached.read()).unwrap_or_else(|| Ok(Reach::default()))?);
         let metadata = Metadata::read(&head)?;
         let cone = metadata.reached(&base, &numstat)?;
-        let changed = Changed::read(&numstat, &killers, &metadata, &cone)?;
+        let changed = Changed::read(&numstat, &metadata, &cone)?;
         let count = Tally(workspace.len());
-        let selecting = Selecting { in_diff: &in_diff, changed: &changed, killers: &killers };
+        let selecting = Selecting { in_diff: &in_diff, changed: &changed };
         let Partition { selected, unselected } =
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
@@ -248,10 +228,7 @@ impl Census {
 
 impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
-        let reached = match self.killers.of(&mutant.name) {
-            Some(killers) => killers.iter().any(|binary| self.changed.binaries.contains(binary)),
-            None => self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some()),
-        };
+        let reached = self.changed.tested.iter().any(|root| mutant.file.inner().under(&root.0).is_some());
         let depended = self.changed.depended.values().any(|root| mutant.file.inner().under(&root.0).is_some());
         let blind = matches!(self.changed.cone, Reached::Every { .. });
         if blind || self.in_diff.contains(&mutant.name) || reached || depended {
@@ -262,41 +239,10 @@ impl Selecting<'_> {
     }
 }
 
-impl Killers {
-    fn key(name: &Mutant) -> Key {
-        let read = MutantName::read(name.inner());
-        Key(read.map_or_else(|| name.inner().clone(), |placed| [placed.file, ":", placed.said].concat()))
-    }
-
-    fn of(&self, name: &Mutant) -> Option<&BTreeSet<Binary>> {
-        self.0.get(&Killers::key(name))
-    }
-
-    fn packaged(&self, package: &Package) -> BTreeSet<Binary> {
-        self.0.values().flatten().filter(|binary| binary.package() == package).cloned().collect()
-    }
-}
-
-impl From<&Reach> for Killers {
-    fn from(reach: &Reach) -> Killers {
-        let edges = reach.rows().flat_map(|row| {
-            let binary = row.test().binary();
-            row.killed().iter().map(move |mutant| (Killers::key(mutant), binary.clone()))
-        });
-        Killers(Measure::total(edges.map(|(key, binary)| BTreeMap::from([(key, BTreeSet::from([binary]))]))))
-    }
-}
-
 impl<'cone> Changed<'cone> {
     const TESTS: &'static str = "tests";
-    const SOURCE: &'static str = "rs";
 
-    fn read(
-        numstat: &Text,
-        killers: &Killers,
-        metadata: &Metadata,
-        cone: &'cone Reached,
-    ) -> Result<Changed<'cone>, Failure> {
+    fn read(numstat: &Text, metadata: &Metadata, cone: &'cone Reached) -> Result<Changed<'cone>, Failure> {
         let paths: Vec<Location> = Lines::from(numstat.read())
             .into_iter()
             .map(|line| match Fields::from(line.as_str()).as_ref() {
@@ -312,35 +258,9 @@ impl<'cone> Changed<'cone> {
             }
         };
         let tests = Part::Named(OsStr::new(Changed::TESTS));
-        let tested: Vec<(Root, Option<BinaryName>)> = paths
-            .iter()
-            .filter(|path| path.components().any(|part| part == tests))
-            .map(|path| {
-                let root: Location = path.components().take_while(|part| *part != tests).collect();
-                let below = path.components().skip_while(|part| *part != tests).nth(1);
-                let named = below.map(|part| Location::new(part.as_os_str()));
-                let binary = named.map(|first| {
-                    let source = first.name(Naming::Extension) == Some(OsStr::new(Changed::SOURCE));
-                    let stem = if source { first.name(Naming::Stem).unwrap_or_default() } else { first.as_os_str() };
-                    BinaryName::new(stem.to_string_lossy().into_owned())
-                });
-                (Root(root), binary)
-            })
-            .collect();
-        let binaries = tested
-            .iter()
-            .flat_map(|(root, binary)| {
-                let package =
-                    Package::new(root.0.name(Naming::Whole).unwrap_or_default().to_string_lossy().into_owned());
-                let all = killers.packaged(&package);
-                let named = binary.as_ref().map(|name| Binary::new(package.clone(), name.clone()));
-                match named.filter(|pair| all.contains(pair)) {
-                    Some(pair) => BTreeSet::from([pair]),
-                    None => all,
-                }
-            })
-            .collect();
-        Ok(Changed { tested: tested.into_iter().map(|(root, _binary)| root).collect(), binaries, depended, cone })
+        let inside_tests = paths.iter().filter(|path| path.components().any(|part| part == tests));
+        let tested = inside_tests.map(|path| Root(path.components().take_while(|part| *part != tests).collect()));
+        Ok(Changed { tested: tested.collect(), depended, cone })
     }
 }
 
@@ -352,12 +272,8 @@ impl Changed<'_> {
             Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
             Reached::Crates { .. } => {
                 let tested = self.tested.iter().map(|root| Tested(root.0.display().to_string())).collect();
-                let reaching = Picked {
-                    tested,
-                    reaching: self.binaries.iter().cloned().collect(),
-                    depended: self.depended.keys().cloned().collect(),
-                };
-                Json::Compact.written(&reaching).map(Message::new).map_err(Failure::Unserialized)
+                let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
+                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
             }
         }
     }

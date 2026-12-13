@@ -759,6 +759,7 @@ dependencies = [
  "json-ports",
  "newtype",
  "newtype-derive",
+ "pipeline",
  "serde",
  "sqlite-ports",
  "store-ports",
@@ -766,6 +767,7 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "variant-ports",
 ]
 
 [[package]]

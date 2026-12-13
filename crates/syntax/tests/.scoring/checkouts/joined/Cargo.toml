@@ -1,0 +1,9 @@
+[workspace]
+
+[package]
+name = "joined"
+
+[lib]
+test = false
+doctest = false
+bench = false

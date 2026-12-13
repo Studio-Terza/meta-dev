@@ -87,7 +87,7 @@ impl ModuleCycles<'_> {
     }
 
     fn item(&self, kind: Kind, within: &[String]) -> Item {
-        Item::rooted(kind, &self.krate(), self.source.module().crate_root(), within)
+        self.source.module().rooted(kind, &self.krate(), within)
     }
 
     fn declared(&self, within: &[String], line: usize) -> Claim {
