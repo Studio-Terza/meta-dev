@@ -139,6 +139,10 @@ disallowed-macros = [
   "std::include_str",
   "std::include_bytes",
   "std::include",
+  # No code exempts itself from the mutation gate (owner 46ae22cd, 54cbc53b; graph D12). The
+  # attribute is listed as the path the compiler would resolve it to, so the ban holds wherever the
+  # crate is reachable, and allow-invalid lets it be listed while nothing depends on it.
+  { path = "mutants::skip", allow-invalid = true },
 ]
 disallowed-types = [
   { path = "regex::Regex", allow-invalid = true },
