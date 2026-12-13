@@ -1,0 +1,5 @@
+[[abstraction]]
+name = "Kept"
+home = { path = "src/bad.rs", item = "Kept" }
+covers = ["keep one value"]
+over = ["values"]

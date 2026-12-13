@@ -15,9 +15,7 @@ use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::Encoded;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use invariants::Ignoring;
 
 #[derive(Debug)]
 struct Lifted {
@@ -231,11 +229,8 @@ impl Ingest {
         K::Next: Driven,
     {
         let Descending { known, sessions, persistence, then, .. } = state;
-        let nested = listed
-            .into_iter()
-            .filter_map(|files| files.ignoring(Ignored::Unnested))
-            .flatten()
-            .filter_map(move |file| Resumed::of(&known, file, Reach::Foreign));
+        let nested =
+            listed.into_iter().flatten().flatten().filter_map(move |file| Resumed::of(&known, file, Reach::Foreign));
         let every = sessions.map(|top| top.into_iter().chain(nested).collect());
         Ingest::chunked(every, Tally::default(), persistence, then)
     }

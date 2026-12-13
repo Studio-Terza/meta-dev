@@ -3,7 +3,6 @@ mod rerun;
 use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::Shown;
-use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 use newtype::{Newtype, Serialize, Wrapping};
 
@@ -15,7 +14,6 @@ use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, State, Tape};
 use super::super::Ground;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
 use rerun::{Gate, Merging};
@@ -169,7 +167,10 @@ impl<'ground> Judging<'ground> {
 
     fn locating(state: Locating<'ground>, read: Result<Text, machine::Refusal>) -> Gate {
         let Locating { judging, pull, repository, .. } = state;
-        let local = Local::heard(read);
+        let local = match Local::heard(read) {
+            Ok(local) => local,
+            Err(failure) => return Gate::Ended(Ended(Err(failure))),
+        };
         let ground = judging.ground;
         let checkout = local.checkout.map(|given| ground.resolved(&given)).unwrap_or(judging.cwd);
         let specs = local.specs.map(|given| ground.resolved(&given));
@@ -181,7 +182,7 @@ impl<'ground> Judging<'ground> {
     const REPOSITORY: &'static str = ".git";
 
     fn plain(input: &Input) -> Option<Plain> {
-        Plain::read(input.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unprobed)
+        Plain::read(input.command.as_ref()?.inner(), Reach::Plain).into_iter().next()
     }
 
     fn markers(&self, plain: &Plain) -> Vec<Place> {

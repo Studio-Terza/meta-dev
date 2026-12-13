@@ -4,10 +4,8 @@ use std::ffi::OsStr;
 use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
-use invariants::Ignoring;
 use variant_ports::Enumerated;
 
-use crate::ignored::Ignored;
 use crate::tree::Tree;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,7 +133,7 @@ enum Fixed {
     Binary,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, strum::EnumString, Clone, Copy, Debug)]
+#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Folder {
     #[strum(serialize = "src/bin")]
@@ -308,7 +306,7 @@ impl Workspace {
     }
 
     fn target_root(folder: &Location, path: &Location) -> Option<Location> {
-        let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
+        let inside = path.inside(folder)?;
         let parts: Vec<Part<'_>> = inside.components().collect();
         match parts.as_slice() {
             [Part::Named(file)] => Some(Location::new(file))
@@ -363,6 +361,10 @@ impl Fixed {
 impl Folder {
     fn spelled(self) -> &'static str {
         self.into()
+    }
+
+    pub(crate) fn named(part: &str) -> Option<Folder> {
+        Folder::VARIANTS.iter().copied().find(|folder| folder.spelled() == part)
     }
 }
 

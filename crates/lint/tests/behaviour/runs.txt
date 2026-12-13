@@ -49,8 +49,13 @@ $ design lint nowhere bad_manifest/notes
 Refused
 --- out
 --- err
+cannot parse ../.lint/bad_manifest/Cargo.toml: TOML parse error at line 1, column 5
+  |
+1 | not toml [[
+  |     ^
+key with no value, expected `=`
+
 cannot read nowhere: entity not found
-no Rust sources found under bad_manifest/notes
 $ design lint workspace/app workspace/store-ports
 Violations
 --- out

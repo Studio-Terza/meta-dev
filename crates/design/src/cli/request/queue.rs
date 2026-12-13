@@ -6,7 +6,6 @@ use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::spec_line::SpecLine;
-use invariants::Ignoring;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use newtype::{Deserialize, Newtype, Ours, Serialize, Wrapping};
 use pipeline::{Frontier, Stepping, Walk, Walked};
@@ -15,7 +14,6 @@ use toml_ports::Toml;
 
 use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
-use super::ignored::Ignored;
 use super::place::Given;
 use super::spec::{Entry, Heading, Lane, Missed, Spec};
 use super::words::Line;
@@ -209,8 +207,11 @@ pub(crate) enum Open {
 
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
-        let text = read.ignoring(Ignored::Unqueued);
-        text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
+        match read {
+            Ok(queued) => Toml::read(queued.read()).map_err(Failure::Unparsed),
+            Err(Refusal::Missing) => Ok(Queue::default()),
+            Err(refused) => Err(Failure::Unqueued(refused)),
+        }
     }
 
     pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {

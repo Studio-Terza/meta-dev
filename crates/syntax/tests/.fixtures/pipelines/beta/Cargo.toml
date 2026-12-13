@@ -5,3 +5,10 @@ name = "beta"
 test = false
 doctest = false
 bench = false
+
+[[bin]]
+name = "named"
+path = "tools/named.rs"
+test = false
+doctest = false
+bench = false

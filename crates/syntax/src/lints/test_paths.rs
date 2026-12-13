@@ -2,12 +2,10 @@ use std::collections::BTreeMap;
 use std::{iter, mem};
 
 use file_ports::{Location, Naming, Part};
-use invariants::Ignoring;
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
-use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
@@ -104,10 +102,9 @@ impl TestPaths {
 
 impl Base {
     fn of(source: &Source) -> Base {
-        let directory = source.real().parent().map(|parent| parent.strip_prefix(source.package().directory()));
-        let file = directory
-            .and_then(|inside| inside.ignoring(Ignored::Unhoused))
-            .map_or(0, |inside| inside.components().count());
+        let directory = source.real().parent();
+        let inside = directory.and_then(|parent| parent.inside(source.package().directory()));
+        let file = inside.map_or(0, |below| below.components().count());
         let module_file = source.real().name(Naming::Whole).filter(|name| *name == TestPaths::MODULE_FILE);
         let root = source.module().names().first().map_or(Some(0), |_named| None);
         let named = module_file.map(|_file| 0).or(root).unwrap_or(1);

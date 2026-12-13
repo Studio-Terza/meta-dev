@@ -3,12 +3,10 @@ mod boundary;
 use claude_ports::{Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
-use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned, Next, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
 pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
 
 #[derive(Next, Debug)]
@@ -51,7 +49,7 @@ impl Answers {
     {
         let Picking { reading, then, .. } = state;
         let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
+            fanned.iter().map(|reply| reply.as_ref().into_iter().next().cloned()).collect();
         let read = reading.quoted(&replies);
         let unread = Unread::of(fanned, &read);
         let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();

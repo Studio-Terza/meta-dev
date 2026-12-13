@@ -12,10 +12,8 @@ use super::value::{Featured, Laned, Value, Worktrees};
 use crate::cli::failure::Failure;
 use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::Spec;
-use crate::cli::{Axis, Count, Permille};
-use invariants::Ignoring;
+use crate::cli::{Axis, Count, Counting, Permille};
 
 pipeline::measured! {
     #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -183,7 +181,7 @@ struct Accounting<'call> {
 struct Accounted {
     turns: Vec<Turn>,
     totals: Totals,
-    targets: Targets,
+    targets: Result<Targets, Failure>,
     judged: Result<Outcome, Failure>,
 }
 
@@ -262,8 +260,14 @@ impl<'call> Pipeline for Accounting<'call> {
 
     fn act(&self, accounted: Accounted) -> Ledger {
         let Accounted { turns, totals, targets, judged } = accounted;
-        let closing = [Row::Totals(totals), Row::Targets(targets)];
-        Ledger { rows: turns.into_iter().map(Row::Turn).chain(closing).collect(), judged }
+        let rows = turns.into_iter().map(Row::Turn);
+        match targets {
+            Ok(read) => {
+                let closing = [Row::Totals(totals), Row::Targets(read)];
+                Ledger { rows: rows.chain(closing).collect(), judged }
+            }
+            Err(unsized_count) => Ledger { rows: rows.collect(), judged: Err(unsized_count) },
+        }
     }
 }
 
@@ -350,9 +354,12 @@ impl<Measure: Ord + Copy> Bound<Measure> {
 }
 
 impl Bound<Permille> {
-    fn share(part: Sum, whole: Sum, at_most: Permille) -> Bound<Permille> {
-        let count = |sum: Sum| Count::new(usize::try_from(sum.0).ignoring(Ignored::Unsized).unwrap_or_default());
-        Bound::of(Permille::of(count(part), count(whole)), at_most)
+    fn share(part: Sum, whole: Sum, at_most: Permille) -> Result<Bound<Permille>, Failure> {
+        let count = |sum: Sum| match usize::try_from(sum.0) {
+            Ok(counted) => Ok(Count::new(counted)),
+            Err(_unsized) => Err(Failure::Unsized { what: Counting::Tokens }),
+        };
+        Ok(Bound::of(Permille::of(count(part)?, count(whole)?), at_most))
     }
 }
 
@@ -363,7 +370,7 @@ impl Targets {
     const PRIMARY: Permille = Permille::new(100);
     const OPUS_NAMED: &'static str = "opus";
 
-    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>) -> Targets {
+    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>) -> Result<Targets, Failure> {
         let primary: BTreeSet<&SessionId> =
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
@@ -380,7 +387,10 @@ impl Targets {
             })
             .filter_map(|turn| turn.iter().map(|each| Usage { output: Sum(0), ..Usage::of(each.call) }.summed()).max())
             .collect();
-        let count = i64::try_from(agent.len()).ignoring(Ignored::Unsized).unwrap_or_default();
+        let count = match i64::try_from(agent.len()) {
+            Ok(counted) => counted,
+            Err(_unsized) => return Err(Failure::Unsized { what: Counting::Turns }),
+        };
         let per_turn = Sum(Sum::total(agent.iter().copied()).0.checked_div(count).unwrap_or_default());
         let turned: BTreeMap<PullId, Count> = BTreeMap::total(turns.iter().flat_map(|turn| {
             let pulls: BTreeSet<PullId> = turn.values.iter().filter_map(|share| share.value.pull()).collect();
@@ -397,12 +407,12 @@ impl Targets {
                 }
             })
             .collect();
-        Targets {
+        Ok(Targets {
             pulls,
-            opus: Bound::share(opus, whole, Targets::OPUS),
-            primary: Bound::share(led, whole, Targets::PRIMARY),
+            opus: Bound::share(opus, whole, Targets::OPUS)?,
+            primary: Bound::share(led, whole, Targets::PRIMARY)?,
             context_per_agent_turn: per_turn,
-        }
+        })
     }
 }
 

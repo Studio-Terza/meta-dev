@@ -1,10 +1,8 @@
 use gh_ports::PullNumber;
 use grammar::shell::{Plain, Reach};
-use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 
 use super::super::super::Ground;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place, ShellLine};
 use newtype::Wrapping;
 
@@ -70,7 +68,7 @@ impl Input {
     }
 
     fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
+        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).into_iter().next()
     }
 }
 

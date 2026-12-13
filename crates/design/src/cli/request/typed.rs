@@ -23,6 +23,8 @@ pub enum Unread {
     Unreadable(#[source] Refusal),
     #[error(transparent)]
     Toml(TomlFailure),
+    #[error("the workspace local.toml does not read as its typed TOML, so what this file is typed as is unknown")]
+    Unconfigured,
 }
 
 impl Typed {

@@ -104,8 +104,9 @@ impl Golden {
         let covered = best.as_ref().map_or(0, |(covered, _family)| *covered);
         let files: BTreeSet<&str> = members.iter().map(|member| member.path.inner().as_str()).collect();
         let found = best.map(|(_covered, family)| family.key()).filter(|_shape| covered >= Family::LEAST);
+        let sited: BTreeMap<&Shape, usize> = after.iter().map(|later| (later.key(), later.within(&files))).collect();
         let standing = match found {
-            Some(shape) if after.iter().any(|later| later.key() == shape && later.within(&files) >= Family::LEAST) => {
+            Some(shape) if sited.get(shape).is_some_and(|within| *within >= Family::LEAST) => {
                 Standing::Kept(shape.clone())
             }
             Some(shape) => Standing::Gone(shape.clone()),

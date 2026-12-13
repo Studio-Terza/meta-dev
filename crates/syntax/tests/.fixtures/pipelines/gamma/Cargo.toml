@@ -1,0 +1,7 @@
+[package]
+name = "gamma"
+
+[lib]
+test = false
+doctest = false
+bench = false

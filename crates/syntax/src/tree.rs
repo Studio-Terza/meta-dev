@@ -4,13 +4,11 @@ use std::io;
 use std::sync::Arc;
 
 use file_ports::{Bytes, FileFailure, Location, Naming, Text};
-use invariants::Ignoring;
 use json_ports::Decode;
 use syn::Attribute;
 use toml_ports::Toml;
 
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 use crate::model::Attributes;
 
 #[derive(Debug, Default)]
@@ -33,6 +31,7 @@ pub enum Rooted {
 #[derive(Debug)]
 pub(crate) struct Tree {
     given: Location,
+    under: Location,
     canonical: Location,
     texts: BTreeMap<Location, Text>,
 }
@@ -103,9 +102,8 @@ impl Holding {
         Holding { roots, ..self }
     }
 
-    #[must_use]
-    pub fn text(&self, path: &Location) -> Option<&Text> {
-        self.held(path).and_then(|held| held.ignoring(Ignored::Unread))
+    pub fn text(&self, path: &Location) -> Result<Option<&Text>, FileFailure> {
+        self.held(path).transpose()
     }
 
     fn held(&self, path: &Location) -> Option<Result<&Text, FileFailure>> {
@@ -127,34 +125,47 @@ impl Holding {
 }
 
 impl Tree {
-    const CURRENT: &'static str = ".";
     const PATH_ATTRIBUTE: &'static str = "path";
 
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
         let canonical =
             holding.canonical(&working.join(given)).map_err(|source| Failure::Read { path: given.clone(), source })?;
-        let manifests = Reads::above(&canonical).into_iter();
-        let above = manifests.filter_map(|path| holding.text(&path).map(|text| (path, text.clone())));
-        let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: above.collect() };
-        let below = holding.below(&canonical).filter_map(|path| Tree::kept(holding, &canonical, path));
-        let reads =
-            below.filter_map(|path| holding.held(path).map(|held| (path, held))).map(|(path, held)| match held {
-                Ok(text) => Ok((path.clone(), text.clone())),
-                Err(source) => Err(Failure::Read { path: Location::clone(&outline.shown(path)), source }),
-            });
-        let read = reads.collect::<Result<Vec<(Location, Text)>, Failure>>()?;
-        Ok(Tree { texts: outline.texts.into_iter().chain(read).collect(), ..outline })
+        let under = given.normalized();
+        let outline = Tree { given: given.clone(), under, canonical: canonical.clone(), texts: BTreeMap::new() };
+        let inside = holding.below(&canonical).map(|path| outline.read(holding, path).map(|text| (path, text)));
+        let held = inside.collect::<Result<Vec<(&Location, Option<Text>)>, Failure>>()?;
+        let read_above = Reads::above(&canonical)
+            .into_iter()
+            .map(|path| outline.read(holding, &path).map(|text| text.map(|read| (path, read))));
+        let above = read_above.collect::<Result<Vec<Option<(Location, Text)>>, Failure>>()?;
+        let keeping = held.into_iter().map(|(path, text)| outline.keeping(holding, path).map(|kept| kept.zip(text)));
+        let below = keeping.collect::<Result<Vec<Option<(&Location, Text)>>, Failure>>()?;
+        let read = below.into_iter().flatten().map(|(path, text)| (path.clone(), text));
+        let texts = above.into_iter().flatten().chain(read).collect();
+        Ok(Tree { texts, ..outline })
     }
 
-    fn kept<'path>(holding: &Holding, top: &Location, path: &'path Location) -> Option<&'path Location> {
+    fn read(&self, holding: &Holding, path: &Location) -> Result<Option<Text>, Failure> {
+        let held =
+            holding.text(path).map_err(|source| Failure::Read { path: Location::clone(&self.shown(path)), source })?;
+        Ok(held.cloned())
+    }
+
+    fn keeping<'path>(&self, holding: &Holding, path: &'path Location) -> Result<Option<&'path Location>, Failure> {
+        let top = &self.canonical;
         let directories = path.ancestors().skip(1).take_while(|directory| directory.under(top).is_some());
         let inside: Vec<Location> = directories.filter(|directory| directory != top).collect();
-        let entered = |directory: &Location| {
-            let beside = directory.parent().map(|parent| parent.join(Reads::MANIFEST));
-            let manifest = beside.filter(|manifest| holding.text(manifest).is_some());
-            Reads::entered(directory, manifest.as_ref()).is_some()
-        };
-        Reads::source(path).filter(|source| *source != top && inside.iter().all(entered))
+        let entering = inside.iter().map(|directory| self.opened(holding, directory));
+        let entered = entering.collect::<Result<Vec<Option<Location>>, Failure>>()?;
+        let every = entered.iter().all(Option::is_some);
+        Ok(Reads::source(path).filter(|source| *source != top && every))
+    }
+
+    fn opened(&self, holding: &Holding, directory: &Location) -> Result<Option<Location>, Failure> {
+        let beside = directory.parent().map(|parent| parent.join(Reads::MANIFEST));
+        let read = beside.as_ref().map(|path| self.read(holding, path)).transpose()?;
+        let manifest = read.flatten().and(beside);
+        Ok(Reads::entered(directory, manifest.as_ref()).cloned())
     }
 
     pub(crate) fn text(&self, path: &Location) -> Option<&str> {
@@ -180,20 +191,17 @@ impl Tree {
         rooted: Rooted,
     ) -> Result<Document, Failure> {
         let path = self.canonical.join(rooted.as_ref());
-        let parsed = holding.text(&path).map(|read| Toml::read(read.read()));
+        let parsed = self.read(holding, &path)?.map(|read| Toml::read(read.read()));
         parsed
             .unwrap_or_else(|| Ok(Document::default()))
             .map_err(|source| Failure::Manifest { path: Location::clone(&self.shown(&path)), source })
     }
 
     pub(crate) fn shown(&self, real: &Location) -> Arc<Location> {
-        let inside = real.strip_prefix(&self.canonical).ignoring(Ignored::Outside);
-        let shown = inside.map_or_else(
-            || real.clone(),
-            |relative| {
-                if self.given == Location::from(Tree::CURRENT) { relative } else { self.given.join(&relative) }
-            },
-        );
+        let shown = match real.inside(&self.canonical) {
+            None => real.clone(),
+            Some(relative) => self.under.components().chain(relative.components()).collect(),
+        };
         Arc::new(shown)
     }
 

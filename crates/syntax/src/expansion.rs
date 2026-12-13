@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use invariants::Ignoring;
 use proc_macro2::{Punct, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
@@ -9,7 +8,6 @@ use syn::visit::Visit;
 use syn::{Block, Expr, Macro, Stmt, Token};
 
 use crate::hooks::Expanded;
-use crate::ignored::Ignored;
 use crate::model::Invoked;
 use crate::tokens::{Rebuilt, Tokens};
 
@@ -62,21 +60,21 @@ impl Expansion {
     }
 
     fn statements(tokens: TokenStream) -> Vec<Stmt> {
-        Expansion::parsed.parse2(tokens).ignoring(Ignored::Unparsed).unwrap_or_default()
+        Expansion::parsed.parse2(tokens).into_iter().flatten().collect()
     }
 
     fn parsed(input: ParseStream) -> syn::Result<Vec<Stmt>> {
         let attempt = input.fork();
-        Block::parse_within(&attempt).ignoring(Ignored::Unparsed).map_or_else(
-            || {
-                let arguments = Punctuated::<Expr, Token![,]>::parse_terminated(input)?;
-                Ok(arguments.into_iter().map(|argument| Stmt::Expr(argument, None)).collect())
-            },
-            |statements| {
+        match Block::parse_within(&attempt) {
+            Ok(statements) => {
                 input.advance_to(&attempt);
                 Ok(statements)
-            },
-        )
+            }
+            Err(_unblocked) => {
+                let arguments = Punctuated::<Expr, Token![,]>::parse_terminated(input)?;
+                Ok(arguments.into_iter().map(|argument| Stmt::Expr(argument, None)).collect())
+            }
+        }
     }
 
     fn unvaried(body: TokenStream) -> TokenStream {

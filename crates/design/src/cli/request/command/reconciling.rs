@@ -14,7 +14,6 @@ use gh_ports::{
 };
 use git_ports::{Blame, Blamed, Branch, BranchDelete, Fetch, Listing, Log, Logged, WorktreeList, WorktreeRemove};
 use grammar::git::Worktree;
-use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Next, Played, Read, Refusal, State, Tape, Unlock, Written};
 use newtype::Wrapping;
@@ -26,7 +25,6 @@ use super::super::persistence::Persistence;
 use super::emit::{Applied, Applying, Emitted as Emission, Patched};
 use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
     Barred, Diffed, Given, InstallStep, Judgment, Kept, Local, Measuring, Misses, Origin, Place, Queue, Spec, Traced,
 };
@@ -124,7 +122,7 @@ impl Reconciling {
     }
 
     fn mergeable(open: &Open, compared: Result<Compared, Unanswered<JsonFailure>>) -> Mergeable {
-        let behind = compared.ignoring(Ignored::Uncompared).and_then(Compared::behind);
+        let behind = compared.into_iter().next().and_then(Compared::behind);
         match (open.mergeable(), behind) {
             (Mergeability::Conflicting, _behind) => Mergeable::Conflicting,
             (Mergeability::Clean | Mergeability::Unknown, Some(_lacking)) => Mergeable::Behind,
@@ -133,7 +131,7 @@ impl Reconciling {
     }
 
     fn run(listed: &Workflowed, now: Wall) -> Option<Run> {
-        let branch = Branch::try_from(listed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+        let branch = Branch::try_from(listed.branch().as_ref().to_owned()).into_iter().next()?;
         Some(Run {
             id: listed.id(),
             branch,
@@ -146,7 +144,7 @@ impl Reconciling {
     }
 
     fn landed(closed: &Closed, now: Wall) -> Option<Landed> {
-        let branch = Branch::try_from(closed.branch().as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+        let branch = Branch::try_from(closed.branch().as_ref().to_owned()).into_iter().next()?;
         let merged = closed.merged().map(|at| now.since(at));
         Some(Landed { number: closed.number(), branch, head: closed.head(), merged })
     }
@@ -154,7 +152,7 @@ impl Reconciling {
     fn checkouts(listing: &Listing) -> Vec<Checkout> {
         let worktrees = listing.worktrees();
         let checkout = |listed: &Worktree<'_>| -> Option<Checkout> {
-            let head = listed.head()?.parse().ignoring(Ignored::Unheaded)?;
+            let head = listed.head()?.parse().into_iter().next()?;
             Some(Checkout { path: Location::from(listed.path()), branch: Branch::from(listed.branch()?), head })
         };
         worktrees.listed().iter().filter_map(checkout).collect()
@@ -243,14 +241,14 @@ where
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
         let unread = main.iter().any(Result::is_err).then(|| Unmade::from(InstallStep::Observe));
         let Seen { installed, closed: read_closed, worktrees: read_worktrees } = seen;
-        let closed = read_closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
-        let worktrees = read_worktrees.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved));
+        let closed = read_closed.into_iter().flatten().flatten();
+        let worktrees = read_worktrees.into_iter().flatten();
         let heads = Heads {
             main: main.into_iter().find_map(|read| match read {
                 Ok(found) => found.head(),
                 Err(_unread) => None,
             }),
-            installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
+            installed: installed.into_iter().flatten().next().map(Versioned::head),
             landed: closed.filter_map(|landed| Reconciling::landed(&landed, self.now)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
         };
@@ -555,7 +553,10 @@ where
 
 impl Reconciling {
     fn locating(Locating { ground, persistence, .. }: Locating<'_>, read: Result<Text, Refusal>) -> Located<Telling> {
-        let local = Local::heard(read);
+        let local = match Local::heard(read) {
+            Ok(local) => local,
+            Err(failure) => return Located::Ended(Telling(persistence).take(Err(failure))),
+        };
         let merges = Merges::Taken { specs: local.specs.as_ref().map(|folder| ground.resolved(folder)) };
         Reconciling::located(ground, local, persistence, merges, Telling(persistence))
     }
@@ -690,14 +691,21 @@ impl Reconciling {
     where
         K::Next: Driven,
     {
-        let Reading { reconciles, planned, barred, measuring, .. } = state;
-        let specs = Barred::specs(read);
-        let traced = measuring.traced(blamed);
-        let logs = traced.logs(reconciles.origin.checkout.inner());
-        if logs.is_empty() {
-            reconciles.judging(planned, &barred, &specs)
-        } else {
-            Judged::Logging(Boxed::new(Logging { logs, traced, reconciles, planned, barred, specs }))
+        let Reading { reconciles, planned, barred, measuring, specs: asked, .. } = state;
+        match Barred::specs(&asked, read) {
+            Ok(specs) => {
+                let traced = measuring.traced(blamed);
+                let logs = traced.logs(reconciles.origin.checkout.inner());
+                if logs.is_empty() {
+                    reconciles.judging(planned, &barred, &specs)
+                } else {
+                    Judged::Logging(Boxed::new(Logging { logs, traced, reconciles, planned, barred, specs }))
+                }
+            }
+            Err(_unbarred) => {
+                let unjudged: Vec<PullNumber> = barred.iter().map(Barred::pull).collect();
+                reconciles.advanced(planned.barred(&unjudged))
+            }
         }
     }
 

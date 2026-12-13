@@ -7,10 +7,8 @@ use gh_ports::{CommitSha, Diff, PullNumber};
 use git_ports::{Blame, Blamed, Log, Logged};
 use grammar::detail::Cited;
 use grammar::repository::SpecTrailer;
-use invariants::Ignoring;
 
 use super::bars::Barred;
-use super::ignored::Ignored;
 use super::queue::{Churned, Detail, Queue};
 
 #[derive(Debug)]
@@ -72,7 +70,7 @@ impl Measuring {
         let measured: Vec<Measured> = diffed
             .into_iter()
             .filter_map(|Diffed { pull, diff }| {
-                Some(Measured { pull, areas: open(pull)?, diff: diff.ignoring(Ignored::Unblamed)? })
+                Some(Measured { pull, areas: open(pull)?, diff: diff.into_iter().next()? })
             })
             .collect();
         let asked = main.map_or_default(|base| {
@@ -101,14 +99,12 @@ impl Measuring {
 
     pub fn traced(self, answered: Vec<Result<Blamed, Unanswered<Infallible>>>) -> Traced {
         let Measuring { areas, asked } = self;
-        let read = asked
-            .into_iter()
-            .zip(answered)
-            .filter_map(|(each, heard)| Some((each.pull, heard.ignoring(Ignored::Unblamed)?)));
+        let read =
+            asked.into_iter().zip(answered).filter_map(|(each, heard)| Some((each.pull, heard.into_iter().next()?)));
         let changed = read
             .flat_map(|(pull, heard)| {
                 let blames = heard.blames();
-                let shas = blames.read().iter().filter_map(|sha| sha.parse().ignoring(Ignored::Unblamed));
+                let shas = blames.read().iter().filter_map(|sha| sha.parse().into_iter().next());
                 shas.map(|last| Changed { pull, last }).collect::<Vec<Changed>>()
             })
             .collect();
@@ -123,8 +119,7 @@ impl Traced {
     }
 
     pub fn churned(self, logs: &[Log], logged: Vec<Result<Logged, Unanswered<Infallible>>>) -> Vec<Churned> {
-        let read =
-            logs.iter().zip(logged).filter_map(|(log, heard)| Some((log.commit, heard.ignoring(Ignored::Unblamed)?)));
+        let read = logs.iter().zip(logged).filter_map(|(log, heard)| Some((log.commit, heard.into_iter().next()?)));
         let cited: BTreeSet<Citing> = read
             .flat_map(|(commit, message)| {
                 let trailers = SpecTrailer::each(message.as_ref());

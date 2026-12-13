@@ -10,7 +10,6 @@ use dispatch_ports::Unanswered;
 use file_ports::{Location, Naming, Text};
 use grammar::Grammar;
 use grammar::memory::{Citations, Memory};
-use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write, Written};
 use newtype::{Display, Newtype, Wrapping};
@@ -20,7 +19,6 @@ use super::super::{Given, Ground, Homed, Kept, Place};
 use super::hook::tree::Tree;
 use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 
 #[derive(Debug)]
@@ -247,7 +245,11 @@ impl Held {
         let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
         let shown = Shown::said(told);
         let place = self.spots.folder.joined(&Given::new(Location::from(Remember::INDEX)));
-        let json = grown.and_then(|planted| Json::Compact.written(planted).ignoring(Ignored::Ungrafted));
+        let json = match grown.map(|planted| Json::Compact.written(planted)) {
+            Some(Ok(written)) => Some(written),
+            Some(Err(_ungrafted)) => None,
+            None => None,
+        };
         let rewrite = json.map(|written| Write(self.spots.tree.file(), Text::new(written)));
         Remembering::Writing(Writing { index: Write(place.file(), Text::new(listed)), grown: rewrite, shown })
     }
@@ -256,7 +258,7 @@ impl Held {
 impl Held {
     pub fn filing(state: Filing, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
         let Filing { unfiled, held, .. } = state;
-        let reply = attached.ignoring(Ignored::Unreplied);
+        let reply = attached.into_iter().next();
         let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, &unfiled));
         held.written(grown.as_ref())
     }

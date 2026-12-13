@@ -12,9 +12,7 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
 use crate::cli::Count;
-use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
-use invariants::Ignoring;
+use crate::cli::request::{Encoded, Place};
 
 #[derive(Debug)]
 pub struct Asked {
@@ -97,8 +95,8 @@ impl Asked {
     }
 
     fn said(&self, history: &[Said]) -> Shown {
-        let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Shown::said(format!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
+        let json = Encoded::lines([&history]);
+        Shown::said(format!("{}\n{}\n\n{}\n\n{}", Asked::STOPPED, self.question, Asked::SELECTING, json.read()))
     }
 }
 
@@ -151,7 +149,7 @@ impl Replied<'_> {
     }
 
     pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
-        Json::read(self.braced().read()).ignoring(Ignored::Unpicked)
+        Json::read(self.braced().read()).into_iter().next()
     }
 
     fn braced(self) -> Shown {
@@ -192,8 +190,7 @@ impl Answers {
                                    that bear on it, such as [\"uuid\"]. Reply [] if none do.";
 
     pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
-        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
+        let excerpts = format!("{}\n", Encoded::lines(&self.quotes).read());
         let asked = format!("{}\n{said}\n\n{}\n\n{excerpts}", Asked::STOPPED, Answers::JUDGING);
         self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
     }

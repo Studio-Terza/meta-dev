@@ -2,11 +2,8 @@ use std::collections::BTreeSet;
 
 use design_messages::Said;
 use file_ports::Text;
-use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
 use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, Uuid};
-
-use crate::cli::request::ignored::Ignored;
 
 #[derive(Debug)]
 pub struct Stop {
@@ -27,7 +24,7 @@ impl Log {
     const OFFSET: usize = 1;
 
     pub fn read(log: &Text) -> Log {
-        let read = Read::complete(log.read().as_bytes(), Cursor::default()).ignoring(Ignored::Unlogged);
+        let read = Read::complete(log.read().as_bytes(), Cursor::default());
         Walk::stepped(Log::default(), read.into_iter().flatten())
     }
 

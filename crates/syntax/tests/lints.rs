@@ -4,7 +4,7 @@ use std::io;
 use std::process::ExitCode;
 
 use console_ports::Argument;
-use file_ports::{Bytes, Location, Naming, Text};
+use file_ports::{Bytes, FileFailure, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
 use newtype::{Deserialize, Newtype};
@@ -18,6 +18,10 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const FAMILIES: &str = "--families";
 const PIPELINES: &str = "pipelines";
+const BROKEN: &str = "broken";
+const MANIFEST: &str = "Cargo.toml";
+const SMELLS_FILE: &str = "smells.toml";
+const UNREADABLE: [u8; 2] = [0xff, 0xfe];
 const EXCLUDED: &str = "members/libs/skipped";
 const SKIPPED: &str = "members_skipped";
 const WALKED: &str = ".tree";
@@ -105,6 +109,49 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
 }
 
 #[test]
+fn a_file_the_lint_cannot_read_refuses_the_run_instead_of_reading_as_absent() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::tree();
+    let unreadable = |path: &Location| {
+        let held = fixtures.files().iter().map(|(at, text)| (at.clone(), Bytes::from(text.read())));
+        let bytes: BTreeMap<Location, Bytes> = held.chain([(path.clone(), Bytes::new(UNREADABLE.to_vec()))]).collect();
+        Holding::from(bytes)
+    };
+    let workspace = Location::from(FIXTURES).join(PIPELINES);
+    let smelled = Location::from(FIXTURES).join(SMELLED);
+    let runs = [
+        (workspace.join("alpha"), workspace.join(MANIFEST), workspace.join(MANIFEST)),
+        (smelled.clone(), smelled.join(SMELLS_FILE), Location::from(SMELLS_FILE)),
+    ];
+    let read = runs
+        .iter()
+        .map(|(root, unread, shown)| {
+            let linted = Linted::of(&unreadable(unread), root, SMELLS)?;
+            Ok((linted.verdict, linted.err, format!("cannot read {}: invalid data\n", shown.display())))
+        })
+        .collect::<Result<Vec<(Verdict, String, String)>, Failed>>()?;
+    let told: Vec<(Verdict, String)> = read.iter().map(|(verdict, _err, shown)| (*verdict, shown.clone())).collect();
+    let shown: Vec<(Verdict, String)> = read.iter().map(|(verdict, err, _told)| (*verdict, err.clone())).collect();
+    Passed::all([Passed::equal(&shown, &told), Passed::equal(&shown.len(), &runs.len())])
+}
+
+#[test]
+fn a_root_named_as_itself_shows_each_path_it_holds_below_that_name() -> Result<ExitCode, Failed> {
+    let fixtures = Fixtures::tree();
+    let holding = Holding::from(fixtures.files().clone());
+    let root = Location::from(FIXTURES).join(BROKEN);
+    let named = [Argument::new(OsString::from(SMELLS)), Argument::new(OsString::from(root.as_os_str()))];
+    let mut err = Vec::new();
+    let verdict = Lint::from_args(&named).verdict(&holding, &Root::new(Location::default()), &mut Vec::new(), &mut err);
+    let told = String::from_utf8(err)?;
+    let here = Linted::of(&holding, &root, SMELLS)?;
+    Passed::all([
+        Passed::equal(&told.contains(".fixtures/broken/src/bad.rs:1"), &true),
+        Passed::equal(&here.err.contains("src/bad.rs:1"), &true),
+        Passed::equal(&(verdict, here.verdict), &(Verdict::Refused, Verdict::Refused)),
+    ])
+}
+
+#[test]
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
@@ -119,13 +166,14 @@ fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was
     let absent = Location::from(WALKED).join(GONE);
     let text = Text::new(SAID.to_owned());
     let missing = io::Error::from(io::ErrorKind::NotFound);
-    let read = BTreeMap::from([(held.clone(), Ok(text.clone())), (absent.clone(), Err(missing.into()))]);
-    let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(read);
-    Passed::all([Passed::equal(&holding.text(&held), &Some(&text)), Passed::equal(&holding.text(&absent), &None)])
+    let handed = BTreeMap::from([(held.clone(), Ok(text.clone())), (absent.clone(), Err(missing.into()))]);
+    let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(handed);
+    let read = [holding.text(&held), holding.text(&absent)].map(Walked::said);
+    Passed::equal(&read, &[text.read().to_owned(), String::new()])
 }
 
 #[test]
-fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<ExitCode, Failed> {
+fn a_file_held_as_bytes_is_text_when_it_decodes_and_refuses_the_run_when_it_does_not() -> Result<ExitCode, Failed> {
     let text = Location::from(WALKED).join(LIBRARY);
     let undecoded = Location::from(WALKED).join(GONE);
     let held = BTreeMap::from([
@@ -133,8 +181,8 @@ fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() ->
         (undecoded.clone(), Bytes::new(Walked::UNDECODED.to_vec())),
     ]);
     let holding = Holding::from(held);
-    let said = Text::new(SAID.to_owned());
-    Passed::all([Passed::equal(&holding.text(&text), &Some(&said)), Passed::equal(&holding.text(&undecoded), &None)])
+    let read = [holding.text(&text), holding.text(&undecoded)].map(Walked::said);
+    Passed::equal(&read, &[SAID.to_owned(), String::from("invalid data")])
 }
 
 #[test]
@@ -185,6 +233,14 @@ impl Walked {
 
     fn named(said: &[&str]) -> BTreeSet<Named> {
         said.iter().map(|word| Named::new((*word).to_owned())).collect()
+    }
+
+    fn said(read: Result<Option<&Text>, FileFailure>) -> String {
+        match read {
+            Ok(Some(text)) => text.read().to_owned(),
+            Ok(None) => String::new(),
+            Err(failure) => failure.to_string(),
+        }
     }
 
     fn asked(queries: &[&str]) -> BTreeSet<String> {

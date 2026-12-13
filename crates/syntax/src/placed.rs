@@ -1,7 +1,6 @@
 use std::ops::RangeInclusive;
 
 use file_ports::Location;
-use invariants::Ignoring;
 use newtype::Wrapping;
 use pipeline::Measure;
 use proc_macro2::Ident;
@@ -10,7 +9,7 @@ use syn::visit::{self, Visit};
 use syn::{ImplItem, Item, TraitItem, Type};
 
 use crate::cited::{Named, Placed};
-use crate::ignored::Ignored;
+use crate::failure::Failure;
 use crate::tokens::Tokens;
 use crate::tree::Tree;
 
@@ -24,11 +23,16 @@ struct Placing<'name> {
 }
 
 impl Named {
-    pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Spans {
+    pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Result<Spans, Failure> {
         let mut placing = Placing { name: self, spans: Vec::new() };
-        let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
+        let attempt = tree.text(real).map(syn::parse_file).transpose();
+        let parsed = attempt.map_err(|source| Failure::Parse {
+            path: Location::clone(&tree.shown(real)),
+            line: source.span().start().line,
+            source,
+        })?;
         parsed.map_or_default(|file| placing.visit_file(&file));
-        Spans(placing.spans)
+        Ok(Spans(placing.spans))
     }
 }
 
