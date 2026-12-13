@@ -1,4 +1,4 @@
-use newtype::{Checked, Wrapping};
+use newtype::{Checked, Passed, Wrapping};
 use newtype_derive::{Display, Newtype};
 use store_derive::{Columns, Statement};
 use store_ports::{ColumnFailure, Columns, Prepared, Statement};
@@ -48,8 +48,8 @@ struct Spelled;
 impl Checked for Task {
     type Error = Unnamed;
 
-    fn checked(name: &Self::Inner) -> Result<&Self::Inner, Unnamed> {
-        name.chars().next().map(|_first| name).ok_or(Unnamed)
+    fn checked(name: &Self::Inner) -> Result<Passed, Unnamed> {
+        name.chars().next().map(|_first| Passed).ok_or(Unnamed)
     }
 }
 

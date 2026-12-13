@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use json_ports::{Decode, Encode, Json, JsonFailure};
-use newtype::{Checked, Spelled, Stored, Wrapping};
+use newtype::{Checked, Passed, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
 use proptest::arbitrary::Arbitrary as Generated;
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
@@ -115,24 +115,24 @@ struct Spelling;
 impl Checked for Said {
     type Error = Refusal;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Refusal> {
-        text.chars().next().map(|_first| text).ok_or(Refusal)
+    fn checked(text: &Self::Inner) -> Result<Passed, Refusal> {
+        text.chars().next().map(|_first| Passed).ok_or(Refusal)
     }
 }
 
 impl Checked for Small {
     type Error = Refusal;
 
-    fn checked(number: &Self::Inner) -> Result<&Self::Inner, Refusal> {
-        Some(number).filter(|candidate| **candidate < 1000).ok_or(Refusal)
+    fn checked(number: &Self::Inner) -> Result<Passed, Refusal> {
+        Some(number).filter(|candidate| **candidate < 1000).map(|_small| Passed).ok_or(Refusal)
     }
 }
 
 impl Checked for Digest {
     type Error = Refusal;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Refusal> {
-        Some(text).filter(|candidate| candidate.len() == 40).ok_or(Refusal)
+    fn checked(text: &Self::Inner) -> Result<Passed, Refusal> {
+        Some(text).filter(|candidate| candidate.len() == 40).map(|_digest| Passed).ok_or(Refusal)
     }
 }
 

@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use design_messages::DetailId;
 use grammar::detail::{Cited, Citing, Delivery};
 use json_derive::Ours;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 use transcript_ports::Uuid;
 
@@ -71,16 +71,16 @@ impl MessageRef {
 impl Checked for MessageRef {
     type Error = Unreferenced;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unreferenced> {
+    fn checked(text: &Self::Inner) -> Result<Passed, Unreferenced> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
+        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(Passed).ok_or(Unreferenced)
     }
 }
 
 impl Checked for Project {
     type Error = Unprojected;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unprojected> {
-        Cited::new(text, NonZeroU32::MIN, Delivery::Complete).map(|_cited| text).ok_or(Unprojected)
+    fn checked(text: &Self::Inner) -> Result<Passed, Unprojected> {
+        Cited::new(text, NonZeroU32::MIN, Delivery::Complete).map(|_cited| Passed).ok_or(Unprojected)
     }
 }

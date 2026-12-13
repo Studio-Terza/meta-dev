@@ -2,7 +2,7 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{Newtype, Spelled};
 use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
@@ -99,9 +99,9 @@ struct Binding;
 impl Checked for Area {
     type Error = Unareaed;
 
-    fn checked(inner: &Self::Inner) -> Result<&Self::Inner, Unareaed> {
+    fn checked(inner: &Self::Inner) -> Result<Passed, Unareaed> {
         let lettered = inner.chars().all(char::is_alphabetic);
-        (lettered && !inner.is_empty()).then_some(inner).ok_or(Unareaed)
+        (lettered && !inner.is_empty()).then_some(Passed).ok_or(Unareaed)
     }
 }
 

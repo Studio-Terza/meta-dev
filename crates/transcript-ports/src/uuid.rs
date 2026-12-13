@@ -1,6 +1,6 @@
 use grammar::Grammar;
 use grammar::bare::Bare;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -22,7 +22,7 @@ impl Uuid {
 impl Checked for Uuid {
     type Error = Unbare;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unbare> {
-        Bare::read(text).map(|_bare| text).ok_or_else(|| Unbare(text.clone()))
+    fn checked(text: &Self::Inner) -> Result<Passed, Unbare> {
+        Bare::read(text).map(|_bare| Passed).ok_or_else(|| Unbare(text.clone()))
     }
 }

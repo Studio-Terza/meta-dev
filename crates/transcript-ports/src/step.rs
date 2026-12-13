@@ -1,5 +1,5 @@
 use json_derive::Ours;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Spelled};
 
 use crate::{Body, Instant, SessionId, Uuid};
@@ -129,8 +129,8 @@ impl Opening {
 impl Checked for Tokens {
     type Error = Overdrawn;
 
-    fn checked(inner: &Self::Inner) -> Result<&Self::Inner, Overdrawn> {
-        u64::try_from(*inner).map(|_unsigned| inner).map_err(|_signed| Overdrawn(*inner))
+    fn checked(inner: &Self::Inner) -> Result<Passed, Overdrawn> {
+        u64::try_from(*inner).map(|_unsigned| Passed).map_err(|_signed| Overdrawn(*inner))
     }
 }
 

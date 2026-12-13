@@ -1,5 +1,5 @@
 use grammar::prose::Prose;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -17,9 +17,9 @@ pub struct Body(String);
 impl Checked for Body {
     type Error = Malformed;
 
-    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Malformed> {
+    fn checked(text: &Self::Inner) -> Result<Passed, Malformed> {
         u32::try_from(text.len()).map_err(|_oversized| Malformed::Oversized)?;
-        text.chars().find(|letter| *letter == '\0').map_or(Ok(text), |_nul| Err(Malformed::Nul))
+        text.chars().find(|letter| *letter == '\0').map_or(Ok(Passed), |_nul| Err(Malformed::Nul))
     }
 }
 
