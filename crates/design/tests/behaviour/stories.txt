@@ -2917,7 +2917,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a"
+search = "94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8"
 cases = 1
 injected = 1
 bearing = 1
@@ -3150,13 +3150,13 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 55cf2110cf06836071655989f09c0f4d8595f13e28c8b93e30c790dd9c70a08a; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af, but the search now digests to 94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged
