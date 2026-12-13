@@ -2505,6 +2505,21 @@ Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 
+## a command that starts a session of its own is refused toward design session, wherever in the command list it is and whatever path it is spelled with, while design session itself and a session named only as an argument pass
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"claude -p \"do the work\" --model opus"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && /usr/local/bin/claude -p \"do the work\""},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat brief.md | claude -p"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
+Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"design session --for 90m --brief .meta/work-session.md \"do the work\""},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn claude /h/.claude/settings.json"},"tool_name":"Bash"}
+Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+
 ## in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i 's/a/b/' x"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"in-place\":\"sed -i\"}"}}

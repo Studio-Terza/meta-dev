@@ -2676,6 +2676,35 @@ input = '''
 {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}'''
 
 [[story]]
+name = '''
+a command that starts a session of its own is refused toward design session, wherever in the command list it is and whatever path it is spelled with, while design session itself and a session named only as an argument pass'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"claude -p \"do the work\" --model opus"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && /usr/local/bin/claude -p \"do the work\""},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat brief.md | claude -p"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"design session --for 90m --brief .meta/work-session.md \"do the work\""},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn claude /h/.claude/settings.json"},"tool_name":"Bash"}'''
+
+[[story]]
 name = 'in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools'
 
 [[story.step]]
