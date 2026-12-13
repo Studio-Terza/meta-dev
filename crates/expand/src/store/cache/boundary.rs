@@ -31,7 +31,7 @@ impl<Name: Decode> Entry<Name> {
         let file = CacheFile::from(sql);
         let path = file.located(Self::DIRECTORY);
         let text = files.read_text(&path).map_err(|failed| match failed {
-            FileFailure::Missing(_) => Unexpanded::Uncached(file),
+            FileFailure::Missing(_) => Unexpanded::Uncached(path.clone()),
             FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
         })?;
         let entry: Entry<Name> =

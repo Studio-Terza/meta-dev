@@ -8,10 +8,10 @@ pub struct CacheFile(String);
 #[derive(Debug, thiserror::Error)]
 pub enum Unexpanded {
     #[error(
-        "no query-{}.json in any .sqlx above this crate; regenerate the query cache with design lint --record-queries",
-        .0.0
+        "no {} in any .sqlx above this crate; regenerate the query cache with design lint --record-queries",
+        .0.display()
     )]
-    Uncached(CacheFile),
+    Uncached(Location),
     #[error("cannot read the cached query {}: {source}", path.display())]
     Unread { path: Location, source: FileFailure },
     #[error("cannot parse the cached query {}: {source}", path.display())]

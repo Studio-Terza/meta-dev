@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::{CacheFile, Described, Entry, Nullable, Storage, Unexpanded};
+pub use boundary::{Described, Entry, Nullable, Storage, Unexpanded};
