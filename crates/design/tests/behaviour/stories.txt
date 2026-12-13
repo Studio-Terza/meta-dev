@@ -590,9 +590,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
 
-## a shell started over twenty minutes ago and silent for twenty overruns
+## a shell whose output has stopped growing is over, since a shell writes its own exit notice, so the output file a finished foreground command leaves behind is not a job to stop and the stop stalls instead
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them: bsilent"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -621,7 +621,9 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n"), arguments: [Text("bsilent")] }
+lock placed/queue.toml
+read placed/queue.toml
+unlock placed/queue.toml
 
 ## an agent quiet under twenty minutes passes
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
