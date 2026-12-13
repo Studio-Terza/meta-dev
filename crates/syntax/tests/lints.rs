@@ -4,10 +4,11 @@ use std::io;
 use std::process::ExitCode;
 
 use console_ports::Argument;
+use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
-use newtype::{Deserialize, Newtype};
+use newtype_derive::{Deserialize, Newtype};
 use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 

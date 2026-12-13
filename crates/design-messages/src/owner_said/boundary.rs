@@ -3,10 +3,13 @@ use std::collections::BTreeMap;
 use grammar::Grammar;
 use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
-use newtype::{Display, Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
-use port_core::Op;
-use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
+use port_derive::Op;
+use store_derive::{Columns, Statement};
+use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
 
 use crate::boundary::ignored::Ignored;

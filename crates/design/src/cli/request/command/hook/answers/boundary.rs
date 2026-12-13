@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 use std::iter;
 
 use design_messages::{Quote, Said};
+use json_derive::Ours;
 use json_ports::{Decode, Json};
-use newtype::{Display, Newtype, Ours, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 

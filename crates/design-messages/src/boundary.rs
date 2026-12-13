@@ -1,7 +1,8 @@
 pub(crate) mod ignored;
 
 use newtype::Wrapping;
-use store_ports::{Columns, Fetches, Statement, StoreFailure};
+use store_derive::{Columns, Statement};
+use store_ports::{Fetches, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
 
 #[derive(Debug, Statement)]

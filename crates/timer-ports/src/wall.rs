@@ -4,8 +4,8 @@ use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use invariants::Ignoring;
-use newtype::{Arbitrary, Deserialize, Newtype};
-use port_core::{Ask, Op};
+use newtype_derive::{Arbitrary, Deserialize, Newtype};
+use port_derive::{Ask, Op};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;

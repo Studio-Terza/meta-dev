@@ -5,7 +5,8 @@ use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumbe
 use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Driven, Edge, Next, State};
+use machine::{Driven, Edge};
+use machine_derive::{Next, State};
 use newtype::Wrapping;
 
 use super::super::cites::Cites;

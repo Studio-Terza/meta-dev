@@ -2,12 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
-use derive::Ours;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
+use json_derive::Ours;
 use json_ports::Json;
-use newtype::{Deserialize, Display, Newtype, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;

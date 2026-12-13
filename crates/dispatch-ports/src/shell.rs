@@ -1,6 +1,6 @@
 use file_ports::Location;
-use newtype::{Deserialize, Display, Newtype};
-use port_core::{Ask, Op};
+use newtype_derive::{Deserialize, Display, Newtype};
+use port_derive::{Ask, Op};
 
 use timer_ports::Timeout;
 

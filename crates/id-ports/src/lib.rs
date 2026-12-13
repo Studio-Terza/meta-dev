@@ -2,12 +2,12 @@
 
 use std::num::ParseIntError;
 
-use derive::Foreign;
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::lines::Lines;
-use machine::Request;
-use newtype::{Display, Newtype};
+use json_derive::Foreign;
+use machine_derive::Request;
+use newtype_derive::{Display, Newtype};
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "id", words("-u"), timeout = 60, answer = heard(Uid))]

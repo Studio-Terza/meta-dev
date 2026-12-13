@@ -1,6 +1,6 @@
 mod boundary;
 
-use port_core::Op;
+use port_derive::Op;
 use transcript_ports::Body;
 
 #[derive(Clone, Copy, Debug, Op)]

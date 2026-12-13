@@ -1,3 +1,4 @@
+use store_derive::Statement;
 use store_ports::{Prepared, Statement};
 use transcript_ports::{
     Body, Call, Instant, MessageId, ModelName, Opening, SessionId, Spend, Step, Tokens, Tool, ToolName, ToolUseId,

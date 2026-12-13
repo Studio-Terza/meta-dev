@@ -3,8 +3,11 @@ use std::time::Duration;
 use console_ports::Shown;
 use file_ports::{Size, Stamp};
 use invariants::Ignoring;
-use machine::{Answerer, Driven, Ended, Next, Played, Refusal, Say, State, Tail, Tailed, Tape};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use machine::{Answerer, Driven, Ended, Played, Refusal, Say, Tail, Tailed, Tape};
+use machine_derive::{Next, State};
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::Outcome;

@@ -14,13 +14,15 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
