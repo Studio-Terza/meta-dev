@@ -7,6 +7,7 @@ use pipeline::Gathered;
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
 use crate::finding::Finding;
+use crate::foreign::Foreign;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Token};
@@ -27,7 +28,6 @@ pub(crate) struct HandDisplay {
 }
 
 impl HandDisplay {
-    const RENDERER: &'static str = "Display";
     const LAWS: &'static str = "round_trips";
     const KINDS: [&'static str; 3] = ["parsed", "spelled", "read"];
 
@@ -105,7 +105,7 @@ impl HandDisplay {
             .map(|row| resolved.item(row.subject).shown());
         let held: BTreeSet<&str> = holds.collect();
         let rendered = resolved.stated(Relation::Implements);
-        let shown = rendered.filter(|row| resolved.item(row.object).named(HandDisplay::RENDERER).is_some());
+        let shown = rendered.filter(|row| Foreign::Display.resolved(resolved.item(row.object)).is_some());
         let written = shown
             .filter(|row| !held.contains(resolved.item(row.subject).shown()))
             .map(|row| HandDisplay::found(resolved, row));

@@ -8,7 +8,7 @@ use json_derive::Ours;
 use newtype_derive::Newtype;
 
 use crate::finding::Found;
-use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
+use crate::model::{Attribute, Impl, Mutability, Path, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Named(String);
@@ -436,10 +436,10 @@ impl Claim {
     }
 
     pub(crate) fn implemented(item: Impl<'_>, krate: &str) -> Option<Claim> {
-        let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text)?;
+        let written = item.implemented().map(Path::spelled).filter(|spelled| !spelled.is_empty())?;
         let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let ty = Item::typed(item.ty(), krate);
-        Some(Claim::new(ty, Relation::Implements, Item::of(Kind::Trait, krate, &[implemented]), opening))
+        Some(Claim::new(ty, Relation::Implements, Item::of(Kind::Trait, krate, &written), opening))
     }
 }
 
