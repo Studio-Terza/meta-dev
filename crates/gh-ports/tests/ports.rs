@@ -128,8 +128,8 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking = PullDiff { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
-        let spoken = ["gh", "60", "pr", "diff", "851", "--repo", "Studio-Terza/meta-dev"];
-        assert_eq!(gh.spoken(&asking), spoken.map(String::from));
+        let spoken = "+60 gh pr diff 851 --repo Studio-Terza/meta-dev in /w\n";
+        assert_eq!(gh.spoken(&asking), vec![String::from(spoken)]);
         let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
         let read = gh.heard(&asking, printed).map(|diff| {
             let hunks = diff.hunks();
