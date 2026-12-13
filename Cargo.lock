@@ -134,7 +134,6 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
- "grammar",
  "json-derive",
  "json-ports",
  "machine",
@@ -143,7 +142,6 @@ dependencies = [
  "strum",
  "thiserror",
  "timer-ports",
- "transcript-ports",
 ]
 
 [[package]]

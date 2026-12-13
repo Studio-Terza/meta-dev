@@ -8,7 +8,6 @@ use std::convert::Infallible;
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::git::{Blames, Range, Worktrees};
-use grammar::lines::Lines;
 use json_derive::Foreign;
 use machine_derive::Request;
 
@@ -59,26 +58,6 @@ pub struct WorktreeList {
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Listing(String);
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("status", "--short"), timeout = Git::QUICK, answer = heard(Changes))]
-pub struct StatusShort {
-    pub directory: Location,
-}
-
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Changes(Vec<String>);
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Git::PROGRAM,
-    words("rev-parse", "--verify", "--quiet", "MERGE_HEAD"),
-    timeout = Git::QUICK,
-    answer = ran,
-)]
-pub struct MergeHead {
-    pub directory: Location,
-}
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("branch", "-D", branch), timeout = Git::QUICK, answer = ran)]
@@ -185,25 +164,5 @@ impl Listing {
     #[must_use]
     pub fn worktrees(&self) -> Worktrees<'_> {
         Worktrees::from(self.0.as_str())
-    }
-}
-
-impl Grammar<'_> for Changes {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Changes, Infallible> {
-        Ok(Changes(Lines::from(printed).into_iter().collect()))
-    }
-}
-
-impl Changes {
-    #[must_use]
-    pub fn dirty(self) -> Option<Changes> {
-        (!self.0.is_empty()).then_some(self)
-    }
-
-    #[must_use]
-    pub fn lines(&self) -> &[String] {
-        &self.0
     }
 }

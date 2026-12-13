@@ -17,7 +17,6 @@ use json_derive::Ours;
 #[strum(serialize_all = "kebab-case")]
 pub enum HookEvent {
     Stop,
-    SubagentStop,
     PreToolUse,
     PostToolUse,
 }

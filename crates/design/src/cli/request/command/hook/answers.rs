@@ -10,7 +10,6 @@ use transcript_ports::Body;
 
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-pub(crate) use boundary::Moment;
 pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
 
 #[derive(Next, Debug)]
@@ -35,12 +34,12 @@ where
 }
 
 impl Answers {
-    pub fn searched<K>(scratch: &Place, said: &Body, moment: Moment, history: &[Said], then: K) -> Search<K>
+    pub fn searched<K>(scratch: &Place, said: &Body, history: &[Said], then: K) -> Search<K>
     where
         K: Edge<Answers>,
         K::Next: Driven,
     {
-        let reading = Asked::new(said, moment).reading(history, scratch);
+        let reading = Asked::new(said).reading(history, scratch);
         match reading.prompts().first() {
             Some(_first) => Search::Picking(Picking { fanned: Fanned(reading.prompts().to_vec()), reading, then }),
             None => Search::Found(then.take(Answers::none())),

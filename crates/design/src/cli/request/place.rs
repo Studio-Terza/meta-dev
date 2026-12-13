@@ -34,11 +34,6 @@ impl Place {
     }
 
     #[must_use]
-    pub fn under(&self, root: &Place) -> Option<&Place> {
-        self.0.under(&root.0).map(|_under| self)
-    }
-
-    #[must_use]
     pub fn parent(&self) -> Option<Place> {
         self.0.parent().map(Place)
     }

@@ -1,6 +1,6 @@
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
-use git_ports::{Blame, Branch, Changes, CommitSha, Listing, Log, Remote, Unbranched, Unhexed};
+use git_ports::{Blame, Branch, CommitSha, Listing, Log, Remote, Unbranched, Unhexed};
 use grammar::Grammar;
 use grammar::git::{Hunks, Worktree};
 use grammar::report::BranchName;
@@ -38,19 +38,6 @@ fn a_worktree_listing_names_each_checkout_with_the_head_and_branch_it_is_on() {
         ])
     );
     assert_eq!(Listing::read("").map(|listing| listing.worktrees().listed().len()), Some(0));
-}
-
-#[test]
-fn a_status_is_dirty_when_git_printed_a_line_and_clean_when_it_printed_none() {
-    let lines = |printed: &str| Changes::read(printed).map(|changes| changes.lines().to_vec());
-    assert_eq!(
-        lines(" M crates/ci/src/mutants.rs\n?? crates/ci/tests/cases.toml\n"),
-        Some(vec![String::from(" M crates/ci/src/mutants.rs"), String::from("?? crates/ci/tests/cases.toml")])
-    );
-    assert_eq!(lines(""), Some(Vec::new()));
-    let dirty = |printed: &str| Changes::read(printed).and_then(Changes::dirty).map(|changes| changes.lines().len());
-    assert_eq!(dirty(" M a\n"), Some(1));
-    assert_eq!(dirty(""), None);
 }
 
 #[test]

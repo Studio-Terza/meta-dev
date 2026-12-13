@@ -13,7 +13,7 @@ use machine_derive::{Next, State};
 use pipeline::Measure;
 use transcript_ports::Body;
 
-use super::answers::{Answers, Asked, Moment, Picking, Reading, Search, Shelf, Unread};
+use super::answers::{Answers, Asked, Picking, Reading, Search, Shelf, Unread};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use boundary::Picks;
@@ -55,7 +55,6 @@ pub struct Seen {
 pub struct Looking<'asked> {
     pub scratch: &'asked Place,
     pub said: &'asked Body,
-    pub moment: Moment,
     pub history: &'asked [Said],
     pub file: &'asked Place,
 }
@@ -169,23 +168,23 @@ impl Grove {
         K: Edge<Answers>,
         K::Next: Driven,
     {
-        let Looking { scratch, said, moment, history, file } = asked;
+        let Looking { scratch, said, history, file } = asked;
         match tree.filter(|planted| planted.planted().is_some()) {
             Some(planted) => {
                 let fresh = planted.since(history);
                 let attaching = fresh.first().map(|_first| planted.attaching(&fresh, scratch));
-                let searching = planted.searching(said, moment, scratch);
+                let searching = planted.searching(said, scratch);
                 let seen = Seen {
                     tree: planted,
                     history: history.to_vec(),
                     fresh,
-                    asked: Asked::new(said, moment),
+                    asked: Asked::new(said),
                     scratch: scratch.clone(),
                     file: file.clone(),
                 };
                 Looked::Seeking(Boxed::new(Seeking { searching, attaching, seen, then }))
             }
-            None => match Answers::searched(scratch, said, moment, history, then) {
+            None => match Answers::searched(scratch, said, history, then) {
                 Search::Picking(picking) => Looked::Picking(picking),
                 Search::Found(next) => Looked::Found(next),
             },

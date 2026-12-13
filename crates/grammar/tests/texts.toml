@@ -11,20 +11,6 @@ cited = [
     "(part) graph#D6",
     "graph#D6 (whole)",
 ]
-# Brief lines bounding where a subagent's commands may reach.
-bounds = ["Worktree: /w/wt-store", "Shared: /w/specs", "Worktree /w/wt-store, branch b", "Worktree: w/rel", "Shared: /a\n/b", ""]
-# Lines opening and closing a teammate message as the harness delivers it to a subagent.
-envelopes = [
-    '<teammate-message teammate_id="team-lead" summary="Fix D13">',
-    '<teammate-message teammate_id="queuehooks">',
-    '<teammate-message teammate_id="">',
-    "</teammate-message>",
-    '<teammate-message teammate_id="team-lead"> Worktree: /w/x',
-    '<teammate-message teammate_id="team-lead">\n</teammate-message>',
-    "<teammate-message>",
-    "said <teammate-message teammate_id=\"team-lead\">",
-    "",
-]
 # Durations for design wait --for.
 spans = ["90s", "45m", "2h", "1h30m", "0s", "5", "m", "1d", "", "4294967295s", "4294967295h", "1h 5m"]
 # First lines of pull request bodies: only a spec line closes the spec items it cites.
@@ -397,23 +383,29 @@ prose = [
     "Merge it?\nOr hold?",
     "",
 ]
-# Agent report lines, read for what ended, what it aimed at and the head it left.
-reports = [
-    "DONE #851 0123456789abcdef0123456789abcdef01234567",
-    "DONE architecture/own-tests 0123456789abcdef0123456789abcdef01234567",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 ci",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 design Cone::words",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567 question architecture#D10",
-    "BLOCKED #851 0123456789abcdef0123456789abcdef01234567",
-    "DONE #851",
-    "",
-]
 # Check links, read for the job that logged the check.
 links = [
     "https://github.com/Studio-Terza/meta-dev/actions/runs/4242/job/8484",
     "https://github.com/o/n/actions/runs/1/job/2?pr=3",
     "/job/0",
     "https://github.com/o/n/actions/runs/4242",
+    "",
+]
+# Paths inside the workspace, as an agent's findings name them: steps of letters, digits, dots,
+# dashes and underscores, each holding one that is not a dot, so no step climbs out or stands still.
+paths = [
+    "crates/design/src/cli/request/findings.rs",
+    "Cargo.toml",
+    ".github/workflows/ci.yml",
+    "crates/design/",
+    "/crates/design/src/cli.rs",
+    "crates/../outside.rs",
+    "crates/./here.rs",
+    "..",
+    ".",
+    "crates//design",
+    "crates/design src/cli.rs",
+    "crates/design/src/$cli.rs",
     "",
 ]
 # Message uuids, read for the eight hex digits a reader looks one up by.

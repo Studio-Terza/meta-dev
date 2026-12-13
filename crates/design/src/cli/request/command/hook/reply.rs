@@ -1,7 +1,7 @@
 use console_ports::{Heard, Shown};
 use invariants::Ignoring;
 use json_derive::Ours;
-use json_ports::{Decode, Fields, Json};
+use json_ports::{Decode, Json};
 use machine::{Answerer, Ended, Played, Tape};
 use machine_derive::Edge;
 use newtype::Wrapping;
@@ -23,54 +23,35 @@ pub trait Hook: Decode {
         &'hook self,
         ground: &'hook Ground,
         tape: Tape<A>,
-    ) -> Played<Result<Reply<'hook>, Failure>>;
+    ) -> Played<Result<Reply, Failure>>;
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Concluding::concluded)]
+#[edge(on = Applied, to = Ended<Result<Reply, Failure>>, by = Concluding::concluded)]
 pub struct Concluding {
-    reply: Result<Reply<'static>, Failure>,
+    reply: Result<Reply, Failure>,
 }
 
 impl Concluding {
-    pub fn new(reply: Result<Reply<'static>, Failure>) -> Concluding {
+    pub fn new(reply: Result<Reply, Failure>) -> Concluding {
         Concluding { reply }
     }
 
-    fn concluded(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
+    fn concluded(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
         let Applied { queued, stored } = applied;
         let _stored = stored.ignoring(Ignored::Unremembered);
         Ended(queued.and(self.reply))
     }
 }
 
-#[derive(Debug, serde::Serialize, Ours)]
-pub struct Told<'hook> {
-    #[serde(flatten)]
-    said: Telling,
-    #[serde(flatten)]
-    rest: &'hook Fields,
-}
-
-#[derive(Debug, serde::Serialize, Ours)]
-#[serde(rename_all = "lowercase")]
-pub enum Telling {
-    Prompt(Briefing),
-    Message(Briefing),
-}
-
-#[derive(Newtype, Serialize, Debug)]
-pub struct Briefing(String);
-
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Reason<'reply>(&'reply str);
 
 #[derive(Debug)]
-pub enum Reply<'hook> {
+pub enum Reply {
     Pass(Outcome),
     Block { reason: Shown },
     Deny { reason: Shown },
-    Rewrite { input: Told<'hook> },
     Context { told: Shown, outcome: Outcome },
 }
 
@@ -104,12 +85,6 @@ enum Specific<'reply> {
         #[serde(rename = "permissionDecisionReason")]
         reason: Reason<'reply>,
     },
-    Rewritten {
-        #[serde(rename = "hookEventName")]
-        event: HookEvent,
-        #[serde(rename = "updatedInput")]
-        input: &'reply Told<'reply>,
-    },
     Contextual {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
@@ -124,13 +99,7 @@ enum Permission {
     Deny,
 }
 
-impl<'hook> Told<'hook> {
-    pub fn new(said: Telling, rest: &'hook Fields) -> Told<'hook> {
-        Told { said, rest }
-    }
-}
-
-impl Reply<'_> {
+impl Reply {
     pub fn uttered(&self) -> Result<Uttered, Failure> {
         self.envelope().map_or_else(
             || Ok(Uttered::silent(Ok(self.outcome()))),
@@ -145,7 +114,6 @@ impl Reply<'_> {
         match self {
             Reply::Pass(outcome) | Reply::Context { outcome, .. } => outcome.clone(),
             Reply::Block { .. } | Reply::Deny { .. } => Outcome::Blocked,
-            Reply::Rewrite { .. } => Outcome::Briefed,
         }
     }
 
@@ -162,9 +130,6 @@ impl Reply<'_> {
                     reason: Reason(reason.read()),
                 },
             }),
-            Reply::Rewrite { input } => {
-                Some(Envelope::Specific { output: Specific::Rewritten { event: HookEvent::PreToolUse, input } })
-            }
             Reply::Context { told, .. } => Some(Envelope::Specific {
                 output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) },
             }),

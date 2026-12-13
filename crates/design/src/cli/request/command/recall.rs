@@ -14,7 +14,7 @@ use claude_ports::{Prompt, Reply, Unreplied};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 
-use super::hook::answers::{Answers, Moment, Unread};
+use super::hook::answers::{Answers, Unread};
 use super::hook::tree::{Grove, Looked, Looking, Tree};
 use crate::Outcome;
 use crate::cli::Count;
@@ -187,8 +187,7 @@ impl Pending {
         let among = pending.stop.before(&pending.run.history);
         let said = pending.stop.said().clone();
         let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
-        let looking =
-            Looking { scratch: &scratch, said: &said, moment: Moment::Stopping, history: &among, file: &file };
+        let looking = Looking { scratch: &scratch, said: &said, history: &among, file: &file };
         Scoring::Looking(Boxed::new(Grove::looked(looking, Tree::read(planted), pending)))
     }
 
