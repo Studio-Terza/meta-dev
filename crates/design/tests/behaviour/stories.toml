@@ -477,10 +477,39 @@ words = ['wait', '--for']
 words = ['wait', '--since', '1h']
 
 [[story.step]]
+words = ['wait', '--for', '2m', '--log']
+
+[[story.step]]
 words = ['ingest', '--for', '1h']
 
 [[story.step]]
 words = ['ingest', 'stop']
+
+[[story]]
+name = '''
+a wait on the log of a job pauses while the log is being written and ends as stalled the moment nothing has written it for twenty minutes, so a session cannot keep waiting on a job that died'''
+
+[[story.step]]
+words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
+heard = [
+  'Said',
+  { All = [{ Paused = 60 }, { Tailed = { born = 2, text = 'reading the first half', touched = 0 } }] },
+  { All = [{ Paused = 60 }, { Tailed = { born = 3, text = 'reading the second half', touched = 1 } }] },
+]
+
+[[story.step]]
+words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
+heard = [
+  'Said',
+  { All = [{ Paused = 60 }, { Tailed = { born = 40, text = 'reading the first half', touched = 25 } }] },
+]
+
+[[story.step]]
+words = ['wait', '--for', '2m', '--log', '.meta/runs/gone.log']
+heard = [
+  'Said',
+  { All = [{ Paused = 60 }, 'Missing'] },
+]
 
 [[story]]
 name = 'a continuing stop passes at once'
