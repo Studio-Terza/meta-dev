@@ -1,4 +1,4 @@
-use design_ports::{Agent, Versioned};
+use design_ports::{Agent, Label, Versioned};
 use file_ports::{Location, Text};
 use gh_ports::CommitSha;
 use grammar::Grammar;
@@ -17,7 +17,7 @@ fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
     assert_eq!(held("<key>PATH</key>\n\t\t<string>/usr/bin:/bin</string>"), Ok(true));
     assert_eq!(held("<string>/usr/bin/env</string>\n\t\t<string>design</string>"), Ok(true));
     assert_eq!(held("<string>--workspace</string>\n\t\t<string>/w</string>\n\t\t<string>reconcile</string>"), Ok(true));
-    assert_eq!(Agent::LABEL, "design.reconcile");
+    assert_eq!(Label::Reconcile.to_string(), "design.reconcile");
 }
 
 #[test]

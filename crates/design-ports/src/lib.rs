@@ -2,7 +2,7 @@
 
 mod agent;
 
-pub use agent::{Agent, AgentLoad, AgentUnload, Unlisted};
+pub use agent::{Agent, AgentLoad, AgentUnload, Label, Unlisted};
 
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};

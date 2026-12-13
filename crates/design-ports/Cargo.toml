@@ -23,8 +23,11 @@ gh-ports = { path = "../gh-ports" }
 grammar = { path = "../grammar" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 plist = { version = "1.10.1", default-features = false, features = ["serde"] }
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

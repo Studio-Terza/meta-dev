@@ -307,8 +307,11 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
+ "newtype",
+ "newtype-derive",
  "plist",
  "serde",
+ "strum",
  "thiserror",
  "timer-ports",
 ]

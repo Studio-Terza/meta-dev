@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
-use design_ports::Agent;
+use design_ports::Label;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
@@ -156,7 +156,7 @@ impl Ground {
         match homed {
             Homed::Memory => self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY))),
             Homed::Agent => {
-                let file = format!("{}.{}", Agent::LABEL, Ground::LISTED);
+                let file = format!("{}.{}", Label::Reconcile, Ground::LISTED);
                 self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
             }
         }
