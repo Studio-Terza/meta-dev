@@ -1,4 +1,4 @@
-use newtype::Ours;
+use json_derive::Ours;
 
 #[derive(
     strum::Display,

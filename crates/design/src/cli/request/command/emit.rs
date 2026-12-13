@@ -1,5 +1,6 @@
 use file_ports::Text;
-use machine::{Commit, Driven, Edge, Lock, Next, Patch, Read, Refusal, State, Unlock, Write, Written};
+use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, Unlock, Write, Written};
+use machine_derive::{Next, State};
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;

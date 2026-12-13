@@ -7,7 +7,9 @@ use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 use transcript_ports::{Body, ToolName};
 
 use super::value::Worktrees;

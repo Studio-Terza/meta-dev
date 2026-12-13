@@ -1,0 +1,25 @@
+[package]
+name = "port-derive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+expand = { path = "../expand" }
+
+[dev-dependencies]
+invariants = { path = "../invariants" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+port-core = { path = "../port-core" }
+thiserror.workspace = true
+
+[lints]
+workspace = true

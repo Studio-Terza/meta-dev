@@ -19,8 +19,10 @@ bench = false
 [dependencies]
 console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 serde.workspace = true
 
 [dev-dependencies]

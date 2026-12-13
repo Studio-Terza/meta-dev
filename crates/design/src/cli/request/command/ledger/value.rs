@@ -6,7 +6,9 @@ use file_ports::Location;
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Wrapping};
+use json_derive::Ours;
+use newtype::Wrapping;
+use newtype_derive::Newtype;
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 

@@ -18,8 +18,10 @@ bench = false
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
 proptest.workspace = true
 serde.workspace = true
 thiserror.workspace = true

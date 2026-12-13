@@ -2,7 +2,9 @@ use std::num::NonZeroU32;
 
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
 use super::cited::{Detail, MessageRef};
 

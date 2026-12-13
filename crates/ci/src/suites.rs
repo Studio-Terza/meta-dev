@@ -6,7 +6,8 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Tape};
+use machine_derive::{Next, State};
 use pipeline::Measure;
 
 use crate::budgets::{Budgets, Measured};

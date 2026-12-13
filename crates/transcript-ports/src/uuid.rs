@@ -1,6 +1,7 @@
 use grammar::Grammar;
 use grammar::bare::Bare;
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype::Checked;
+use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0:?} is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'")]

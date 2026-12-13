@@ -1,4 +1,3 @@
-use derive::Next;
 use timer_ports::Wall;
 
 use crate::asked::{Answered, Asked, Request};
@@ -44,10 +43,21 @@ pub struct Played<E> {
 #[derive(Debug)]
 pub struct Ended<O>(pub O);
 
-#[derive(Next, Debug)]
+#[derive(Debug)]
 pub enum Step<S: Driven<Ended = O>, O> {
     Next(S),
     Ended(Ended<O>),
+}
+
+impl<S: Driven<Ended = O>, O> Driven for Step<S, O> {
+    type Ended = O;
+
+    fn driven<A: Answerer>(self, tape: Tape<A>) -> Played<O> {
+        match self {
+            Step::Next(next) => Driven::driven(next, tape),
+            Step::Ended(next) => Driven::driven(next, tape),
+        }
+    }
 }
 
 impl<A: Answerer> Tape<A> {

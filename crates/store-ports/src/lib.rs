@@ -14,7 +14,6 @@ mod written;
 pub use busy::Busy;
 pub use cause::Cause;
 pub use column::{Column, ColumnFailure, Columns, Encoding, Primitive};
-pub use derive::{Columns, Statement};
 pub use opens::Opens;
 pub use prepared::{Batch, Execute, Fetches, Prepared, Values};
 pub use query::{Query, Statement};

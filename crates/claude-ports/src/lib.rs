@@ -2,10 +2,10 @@
 
 use std::fmt;
 
-use derive::Foreign;
 use file_ports::Location;
+use json_derive::Foreign;
 use json_ports::{Grammar, Json, JsonFailure};
-use machine::Request;
+use machine_derive::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(

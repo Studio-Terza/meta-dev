@@ -12,12 +12,12 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
-derive = { path = "../derive" }
 file-ports = { path = "../file-ports" }
 golden-recorder = { path = "../golden-recorder" }
 grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 proptest.workspace = true
 toml-ports = { path = "../toml-ports" }
 

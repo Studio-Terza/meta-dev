@@ -1,5 +1,5 @@
 [package]
-name = "derive"
+name = "newtype-derive"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,13 @@ bench = false
 
 [dependencies]
 expand = { path = "../expand" }
-file-ports = { path = "../file-ports" }
+
+[dev-dependencies]
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+proptest.workspace = true
+serde.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

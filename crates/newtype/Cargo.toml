@@ -11,16 +11,8 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 invariants = { path = "../invariants" }
 variant-ports = { path = "../variant-ports" }
-
-[dev-dependencies]
-json-ports = { path = "../json-ports" }
-proptest.workspace = true
-serde.workspace = true
-test-failure = { path = "../test-failure" }
-thiserror.workspace = true
 
 [lints]
 workspace = true

@@ -8,7 +8,8 @@ use machine::{
     Absent, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock, Make,
     Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write, Written,
 };
-use newtype::{Newtype, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::Newtype;
 use port_core::{Calls, Run};
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
