@@ -4,7 +4,6 @@ use grammar::Grammar;
 use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::Wrapping;
 use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;
@@ -188,33 +187,18 @@ impl Said {
     }
 }
 
-impl AsRef<Uuid> for Said {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
+impl Said {
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held Uuid, &'held Instant, &'held Body) -> Held,
+    ) -> Held {
+        built(&self.uuid, &self.at, &self.body)
     }
 }
 
-impl AsRef<Instant> for Said {
-    fn as_ref(&self) -> &Instant {
-        &self.at
-    }
-}
-
-impl AsRef<Body> for Said {
-    fn as_ref(&self) -> &Body {
-        &self.body
-    }
-}
-
-impl AsRef<Uuid> for Quote {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
-    }
-}
-
-impl AsRef<Instant> for Quote {
-    fn as_ref(&self) -> &Instant {
-        &self.at
+impl Quote {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Uuid, &'held Instant) -> Held) -> Held {
+        built(&self.uuid, &self.at)
     }
 }
 
@@ -235,13 +219,11 @@ pub struct Citation(String);
 impl Cited {
     #[must_use]
     pub fn short(uuid: &Uuid) -> Citation {
-        let whole: &str = uuid.inner();
-        Citation::new(Short::read(whole).map_or(whole, |short| short.head).to_owned())
+        uuid.said(|whole| Citation::new(Short::read(whole).map_or(whole, |short| short.head).to_owned()))
     }
 
     #[must_use]
     pub fn day(at: &Instant) -> Citation {
-        let whole: &str = at.inner();
-        Citation::new(Stamp::read(whole).map_or(whole, |stamp| stamp.day).to_owned())
+        at.said(|whole| Citation::new(Stamp::read(whole).map_or(whole, |stamp| stamp.day).to_owned()))
     }
 }

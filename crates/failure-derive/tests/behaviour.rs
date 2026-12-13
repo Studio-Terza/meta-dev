@@ -12,11 +12,11 @@ struct Shown;
 
 impl Shown {
     fn paths(tree: &Tree) -> Vec<Location> {
-        tree.files().keys().cloned().collect()
+        tree.held().map(|held| held.path).collect()
     }
 
     fn read(tree: &Tree, relative: &Location) -> Option<Text> {
-        tree.files().get(relative).cloned()
+        tree.held().find(|held| &held.path == relative).map(|held| held.text)
     }
 }
 

@@ -95,9 +95,8 @@ impl<'text> Grammar<'text> for TaskNotice<'text> {
 }
 
 impl<'text> TaskNotice<'text> {
-    #[must_use]
-    pub fn task(&self) -> &'text str {
-        self.0
+    pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Held {
+        built(self.0)
     }
 }
 

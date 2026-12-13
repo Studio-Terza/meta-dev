@@ -42,9 +42,8 @@ impl<Name> Described<Name> {
         self.column.type_info
     }
 
-    #[must_use]
-    pub fn nullable(&self) -> Nullable {
-        self.nullable
+    pub fn made<Held>(&self, built: impl FnOnce(Nullable) -> Held) -> Held {
+        built(self.nullable)
     }
 }
 

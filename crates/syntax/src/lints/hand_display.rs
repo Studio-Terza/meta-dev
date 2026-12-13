@@ -2,12 +2,11 @@ use std::collections::BTreeSet;
 use std::slice;
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Relation};
-use crate::finding::{Finding, Found};
+use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Token};
@@ -33,8 +32,7 @@ impl HandDisplay {
     const KINDS: [&'static str; 3] = ["parsed", "spelled", "read"];
 
     fn found(resolved: &Resolved, row: &Row) -> Finding {
-        let found = Found::at(
-            *row.line.inner(),
+        let found = row.line.found(
             format_args!("hand-written Display for {}", resolved.item(row.subject).shown()),
             "derive the output with serde through a port, or pair this renderer with its parser and hold the pair \
              to its law with test_failure::round_trips! in a test",

@@ -9,17 +9,17 @@ use machine::{
 };
 use machine_derive::{Edge, Keyed, Next, Patch, Request, State};
 use newtype::Wrapping;
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use timer_ports::{Elapsed, Wall};
 
-#[derive(Newtype, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
 
 #[derive(Newtype, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Turns(u8);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = "echo", words("said", said.inner()), timeout = 30, answer = ran)]
+#[request(program = "echo", words("said", said), timeout = 30, answer = ran)]
 struct Echoed {
     said: Named,
     directory: Location,
@@ -78,7 +78,7 @@ struct Said;
 
 impl Opened {
     fn shut(self, _turned: Turned) -> Shut {
-        Shut { turns: Turns::new(self.turns.inner().saturating_add(1)) }
+        Shut { turns: Turns::new(self.turns.taken().saturating_add(1)) }
     }
 }
 
@@ -141,7 +141,9 @@ impl Said {
 fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
     let asked = Said::at().map(|now| Said::echoed().asked(now));
     let words = match asked {
-        Some(Asked::Ran(calls)) => calls.first().map(|call| (call.program().to_owned(), call.arguments().to_vec())),
+        Some(Asked::Ran(calls)) => {
+            calls.first().map(|call| call.made(|program, arguments| (program.to_owned(), arguments.to_vec())))
+        }
         _unran => None,
     };
     let heard = Said::at().map(|now| Said::echoed().heard(&Said::ran(), now));

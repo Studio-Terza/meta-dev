@@ -5,8 +5,6 @@ use std::sync::Arc;
 use file_ports::Location;
 use pipeline::{Gathered, Measure, Stepping, Walk};
 
-use newtype::Wrapping;
-
 use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
@@ -240,7 +238,7 @@ impl PublicApiTests<'_> {
             resolved.item(row.object).kinded(Kind::Macro).is_some_and(|called| emitters.contains(called.shown()))
         });
         let called = calls.map(|row| {
-            let found = Found::at(*row.line.inner(), PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX);
+            let found = row.line.found(PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX);
             found.in_file(PublicApiTests::HEADLINE, &resolved.filing(row.file).path)
         });
         called.collect()

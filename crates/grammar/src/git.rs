@@ -242,14 +242,8 @@ impl<'text> Blames<'text> {
 }
 
 impl<'text> Hunk<'text> {
-    #[must_use]
-    pub fn path(&self) -> &'text str {
-        self.path
-    }
-
-    #[must_use]
-    pub fn range(&self) -> Range {
-        self.range
+    pub fn made<Held>(&self, built: impl FnOnce(&'text str, Range) -> Held) -> Held {
+        built(self.path, self.range)
     }
 }
 
@@ -273,18 +267,10 @@ impl fmt::Display for Range {
 }
 
 impl<'text> Worktree<'text> {
-    #[must_use]
-    pub fn path(&self) -> &'text str {
-        self.path
-    }
-
-    #[must_use]
-    pub fn head(&self) -> Option<&'text str> {
-        self.head
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> Option<BranchName<'text>> {
-        self.branch
+    pub fn made<Held>(
+        &self,
+        built: impl FnOnce(&'text str, Option<&'text str>, Option<BranchName<'text>>) -> Held,
+    ) -> Held {
+        built(self.path, self.head, self.branch)
     }
 }

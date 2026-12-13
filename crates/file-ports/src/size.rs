@@ -1,3 +1,5 @@
+use std::io::SeekFrom;
+
 use invariants::Ignoring;
 
 use crate::Bytes;
@@ -15,8 +17,13 @@ impl Size {
     }
 
     #[must_use]
-    pub fn inner(&self) -> &u64 {
-        &self.0
+    pub fn sought(self) -> SeekFrom {
+        SeekFrom::Start(self.0)
+    }
+
+    #[must_use]
+    pub fn before(self, length: Size) -> Size {
+        Size(self.0.saturating_sub(length.0))
     }
 }
 

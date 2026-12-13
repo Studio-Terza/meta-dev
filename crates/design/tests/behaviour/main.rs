@@ -4,11 +4,10 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 use test_failure::Failed;
 
-use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
+use console_ports::{Argument, Heard, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Asked};
-use newtype::Wrapping;
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
@@ -81,24 +80,31 @@ impl Home {
             .map(|word| Argument::new(OsString::from(word)));
         let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
-        let shown = AsRef::<Shown>::as_ref(&uttered).clone();
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
         let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
-        let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
-        let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
-        let complaint: &Complaint = answer.as_ref();
-        Text(format!("{}{ended:?} {:?} {:?}\n{calls}", shown.read(), answer.code(), complaint.read()))
+        uttered.made(|shown, outcome| {
+            let ended = outcome.map_err(|failure: Failure| failure.to_string());
+            let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
+            let told = answer.made(|_shown, complaint, code| format!("{code:?} {:?}", complaint.read()));
+            Text(format!("{}{ended:?} {told}\n{calls}", shown.read()))
+        })
+    }
+
+    fn placed(at: &Location) -> Location {
+        let Spot(shown) = Spot(at.clone()).rooted();
+        let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
+        elsewhere.unwrap_or_default()
     }
 
     fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
+        let rooted = |file: &machine::File| file.at(|at| Spot(at).rooted().0).display().to_string();
         Text(match asked {
-            Asked::Paused(pause) => format!("pause {}\n", pause.inner()),
+            Asked::Paused(pause) => format!("pause {pause}\n"),
             Asked::Said(line) => format!("say {}\n", line.read()),
             Asked::Read(file) => format!("read {}\n", rooted(file)),
-            Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.inner()),
+            Asked::ReadFrom(file, from) => format!("read {} from {from:?}\n", rooted(file)),
             Asked::Tailed(file, length, bound) => {
-                format!("tail {} last {} within {}\n", rooted(file), length.inner(), bound.inner())
+                format!("tail {} last {length:?} within {bound}\n", rooted(file))
             }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
             Asked::Listed(file) => format!("list {}\n", rooted(file)),
@@ -111,21 +117,9 @@ impl Home {
                 statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
             }
             Asked::All(_flattened) => String::new(),
-            Asked::Ran(calls) => calls
-                .iter()
-                .map(|call| {
-                    let spoken = [call.program().to_owned()].into_iter().chain(
-                        call.arguments().iter().map(|word| Spot(Location::new(word)).rooted().0.display().to_string()),
-                    );
-                    let Spot(shown) = Spot(call.directory().clone()).rooted();
-                    let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
-                    let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
-                    let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = *call.timeout().inner();
-                    format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
-                })
-                .collect::<Vec<String>>()
-                .concat(),
+            Asked::Ran(calls) => {
+                calls.iter().map(|call| call.shown(Home::placed).to_string()).collect::<Vec<String>>().concat()
+            }
         })
     }
 }

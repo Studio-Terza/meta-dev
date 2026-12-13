@@ -65,8 +65,7 @@ impl Grammar<'_> for JobLink {
 }
 
 impl JobLink {
-    #[must_use]
-    pub fn job(self) -> NonZeroU64 {
-        self.0
+    pub fn made<Held>(self, built: impl FnOnce(NonZeroU64) -> Held) -> Held {
+        built(self.0)
     }
 }

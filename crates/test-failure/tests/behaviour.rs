@@ -75,12 +75,13 @@ fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_golden
         BTreeMap::from([said("a/one.txt", "first"), said("a/b/two.txt", "second"), said("c/three.txt", "third")]);
     let tree = Tree::new(Location::from("base"), files.clone());
     let folders = |named: &str| tree.folders(&Location::from(named));
+    let kept = |held: &Tree| held.held().map(|one| (one.path, one.text)).collect::<BTreeMap<Location, Text>>();
     Passed::all([
-        Passed::equal(tree.files(), &files),
+        Passed::equal(&kept(&tree), &files),
         Passed::equal(&folders("a"), &BTreeSet::from([Location::from("a/one.txt"), Location::from("a/b")])),
         Passed::equal(&folders("c"), &BTreeSet::from([Location::from("c/three.txt")])),
         Passed::equal(&folders("z"), &BTreeSet::new()),
-        Passed::equal(&Tree::new(Location::from("base"), BTreeMap::new()).files(), &&BTreeMap::new()),
+        Passed::equal(&kept(&Tree::new(Location::from("base"), BTreeMap::new())), &BTreeMap::new()),
         tree.golden(&Location::from("a/one.txt")).checked("first"),
         Passed::equal(&tree.golden(&Location::from("a/one.txt")).checked("second").is_err(), &true),
         tree.golden(&Location::from("nothing.txt")).checked(""),

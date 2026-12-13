@@ -5,7 +5,6 @@ use dispatch_ports::Unanswered;
 use file_ports::Location;
 use gh_ports::{CommitSha, Diff, PullNumber};
 use git_ports::{Blame, Blamed, Log, Logged};
-use grammar::detail::Cited;
 use grammar::repository::SpecTrailer;
 use invariants::Ignoring;
 
@@ -65,7 +64,7 @@ impl Measuring {
         directory: &Location,
     ) -> Measuring {
         let open = |pull: PullNumber| {
-            let cited = barred.iter().find(|bars| bars.pull() == pull).map_or_default(Barred::cited);
+            let cited = barred.iter().find(|bars| bars.made(|held| held == pull)).map_or_default(Barred::cited);
             let areas: Vec<Detail> = cited.iter().filter_map(|detail| queue.awaiting(detail)).cloned().collect();
             Some(areas).filter(|held| !held.is_empty())
         };
@@ -80,12 +79,13 @@ impl Measuring {
                 .iter()
                 .flat_map(|each| {
                     let hunks = each.diff.hunks();
-                    let path = |hunk: &grammar::git::Hunk<'_>| Location::from(hunk.path());
-                    let blames = hunks.read().iter().map(|hunk| Blame {
-                        range: hunk.range(),
-                        base,
-                        path: path(hunk),
-                        directory: directory.clone(),
+                    let blames = hunks.read().iter().map(|hunk| {
+                        hunk.made(|path, range| Blame {
+                            range,
+                            base,
+                            path: Location::from(path),
+                            directory: directory.clone(),
+                        })
                     });
                     blames.map(|blame| Asked { pull: each.pull, blame }).collect::<Vec<Asked>>()
                 })
@@ -128,7 +128,7 @@ impl Traced {
         let cited: BTreeSet<Citing> = read
             .flat_map(|(commit, message)| {
                 let trailers = SpecTrailer::each(message.as_ref());
-                let details = trailers.iter().flat_map(|trailer| Cited::each(trailer.value())).map(Detail::from);
+                let details = trailers.iter().flat_map(SpecTrailer::cited).map(|cited| cited.made());
                 details.map(|area| Citing { commit, area }).collect::<Vec<Citing>>()
             })
             .collect();

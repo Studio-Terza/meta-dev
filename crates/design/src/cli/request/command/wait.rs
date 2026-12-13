@@ -1,12 +1,11 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use file_ports::{Size, Stamp};
+use file_ports::Size;
 use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Answerer, Driven, Ended, Played, Refusal, Say, Tail, Tailed, Tape};
 use machine_derive::{Next, State};
-use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -66,7 +65,7 @@ impl Growing {
 
 impl Waiting {
     pub fn waited<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let start = tape.now();
+        let start = tape.made(|now| now);
         let watch = match self {
             Waiting::Until(wall) => Watch { deadline: Deadline::new(wall), told: start, start, log: None },
             Waiting::For(span) => Watch { deadline: Deadline::after(start, span), told: start, start, log: None },
@@ -111,7 +110,7 @@ impl Watch {
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
-                let left = self.deadline.inner().since(now);
+                let left = self.deadline.left(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 let tails = self.log.iter().map(|log| Tail(log.file(), Size::new(0), Watch::PROGRESS)).collect();
@@ -134,12 +133,12 @@ impl Watch {
     fn pausing(Pausing { watch, .. }: Pausing, now: Wall, read: Vec<Result<Tailed, Refusal>>) -> Watched {
         let quiet = Duration::from(Elapsed::from(Watch::PROGRESS));
         let silent = |heard: Result<Tailed, Refusal>| match heard {
-            Ok(tailed) => Duration::from(tailed.aged.since(Stamp::Touched)) >= quiet,
+            Ok(tailed) => Duration::from(tailed.aged.made(|_born, touched| touched)) >= quiet,
             Err(_gone) => true,
         };
         let stalled = read.into_iter().any(silent).then(|| watch.log.clone()).flatten();
         match stalled {
-            Some(log) => Watched::Passed(Ended(Err(Failure::Stalled(log.inner().clone())))),
+            Some(log) => Watched::Passed(Ended(Err(Failure::Stalled(log.at(|at| at))))),
             None => watch.watched(now),
         }
     }

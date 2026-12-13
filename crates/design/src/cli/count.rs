@@ -1,4 +1,3 @@
-use newtype::Wrapping;
 use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Serialize};
 
 pipeline::measured! {
@@ -12,6 +11,9 @@ pub struct Permille(usize);
 #[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Sought(String);
 
+#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Missed(Count);
+
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Axis {
@@ -24,6 +26,6 @@ impl Permille {
 
     #[must_use]
     pub fn of(part: Count, whole: Count) -> Permille {
-        Permille((*part.inner() * Permille::WHOLE).div_ceil((*whole.inner()).max(1)))
+        Permille((part.0 * Permille::WHOLE).div_ceil(whole.0.max(1)))
     }
 }

@@ -22,3 +22,5 @@ src/renamed.rs:3: Counted is exported but no other crate names it; export it whe
 src/renamed.rs:5: Counter is exported but no other crate names it; export it when a user appears
 src/untyped.rs:4: Loose is exported but no other crate names it; export it when a user appears
 src/untyped.rs:21: After is exported but no other crate names it; export it when a user appears
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+src/untyped.rs:12: absent hands out Value, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

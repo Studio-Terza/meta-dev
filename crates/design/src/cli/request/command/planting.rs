@@ -3,7 +3,6 @@ use file_ports::Text;
 use json_ports::Json;
 use machine::{Boxed, Ended, Fetch, Make, Refusal, Write, Written};
 use machine_derive::{Edge, Next, State};
-use newtype::Wrapping;
 use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};
@@ -51,7 +50,7 @@ impl Plant {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
                 let cutoff = Instant::try_new(Plant::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
-                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
+                let before = |said: &&Said| said.made(|_uuid, at, _body| at < &cutoff);
                 Ok(history.iter().filter(before).cloned().collect())
             }
         }
@@ -100,9 +99,8 @@ impl Plant {
 
 impl Filing {
     fn filed(self, planted: Planted) -> Planting {
-        match *planted.unread().summed().inner() {
-            0 => {
-                let tree = planted.tree();
+        planted.made(|tree, unread| match unread.whole() {
+            Some(_whole) => {
                 let census = tree.census();
                 match Json::Compact.written(&tree) {
                     Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),
@@ -110,6 +108,6 @@ impl Filing {
                 }
             }
             _failed => Planting::Ended(Ended(Err(Failure::Unbuilt))),
-        }
+        })
     }
 }

@@ -1,6 +1,9 @@
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+use invariants::Ignoring;
 
 use crate::Bytes;
+use crate::ignored::Ignored;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trailing {
@@ -27,7 +30,16 @@ impl Stamps {
     }
 
     #[must_use]
-    pub const fn dated(self, stamp: Stamp) -> SystemTime {
+    pub fn since(self, stamp: Stamp, now: SystemTime) -> Duration {
+        now.duration_since(self.dated(stamp)).ignoring(Ignored::Reversed).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn after(self, stamp: Stamp, earlier: SystemTime) -> Option<Stamp> {
+        Some(stamp).filter(|held| self.dated(*held) > earlier)
+    }
+
+    const fn dated(self, stamp: Stamp) -> SystemTime {
         match stamp {
             Stamp::Born => self.born,
             Stamp::Touched => self.touched,

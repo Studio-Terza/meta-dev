@@ -172,7 +172,7 @@ impl Parity {
 
 impl From<Count> for Parity {
     fn from(number: Count) -> Parity {
-        Some(number).filter(|candidate| candidate.inner().is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
+        Some(number).filter(|candidate| candidate.taken().is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
     }
 }
 
@@ -216,17 +216,17 @@ impl Spelling {
     }
 
     fn read<Value: Decode>(text: Spelt) -> Result<Value, JsonFailure> {
-        Json::read(text.inner())
+        Json::read(text.taken())
     }
 }
 
 #[test]
 fn a_derived_newtype_wraps_what_it_holds_and_hands_it_back() {
     const THREE: Rounds = Rounds::new(3);
-    assert_eq!(*THREE.inner(), 3);
-    assert_eq!(Label::new(String::from("said")).inner().as_str(), "said");
-    assert_eq!(*Wrapper::new(7u16).inner(), 7);
-    assert_eq!(Said::try_new(String::from("a")).map(|said| said.inner().clone()), Ok(String::from("a")));
+    assert_eq!(THREE.taken(), 3);
+    assert_eq!(Label::new(String::from("said")).taken(), String::from("said"));
+    assert_eq!(Wrapper::new(7u16).taken(), 7);
+    assert_eq!(Said::try_new(String::from("a")).map(Said::taken), Ok(String::from("a")));
     assert_eq!(Said::try_new(String::new()), Err(Refusal));
 }
 
@@ -282,10 +282,11 @@ fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
-    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(|word| Said::checked(word.inner()).is_ok()));
-    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| *number.inner() < 1000));
-    let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.inner().len() == 40));
-    let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.inner().is_multiple_of(2)));
+    let checked = |word: &Said| Said::checked(&word.clone().taken()).is_ok();
+    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(checked));
+    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| number.taken() < 1000));
+    let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.clone().taken().len() == 40));
+    let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.taken().is_multiple_of(2)));
     assert_eq!(said, Ok(true));
     assert_eq!(small, Ok(true));
     assert_eq!(digest, Ok(true));

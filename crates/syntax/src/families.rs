@@ -4,7 +4,6 @@ use std::ops::RangeInclusive;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 
@@ -234,7 +233,7 @@ impl Family {
 
 impl Site {
     pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<usize>> {
-        let named = *self.path.inner() == Location::from(file);
-        named.then(|| *self.start.inner()..=*self.end.inner())
+        let named = self.path.0 == Location::from(file);
+        named.then_some(self.start.0..=self.end.0)
     }
 }

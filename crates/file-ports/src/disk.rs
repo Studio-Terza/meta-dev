@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Seek, SeekFrom, Write};
+use std::io::{self, Seek, Write};
 use std::time::SystemTime;
 
 use invariants::Ignoring;
@@ -24,18 +24,19 @@ impl Files for Disk {
         Ok(Text::new(fs::read_to_string(path)?))
     }
 
-    fn read_from(&self, path: &Location, position: u64) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, path: &Location, position: Size) -> Result<Bytes, FileFailure> {
         let mut file = File::open(path)?;
-        file.seek(SeekFrom::Start(position))?;
+        file.seek(position.sought())?;
         let mut bytes = Vec::new();
         io::copy(&mut file, &mut bytes)?;
         Ok(Bytes::new(bytes))
     }
 
-    fn tail(&self, path: &Location, length: u64) -> Result<Trailing, FileFailure> {
+    fn tail(&self, path: &Location, length: Size) -> Result<Trailing, FileFailure> {
         let metadata = fs::metadata(path)?;
         let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
-        Ok(Trailing { bytes: self.read_from(path, metadata.len().saturating_sub(length))?, stamps })
+        let from = Size::new(metadata.len()).before(length);
+        Ok(Trailing { bytes: self.read_from(path, from)?, stamps })
     }
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {
