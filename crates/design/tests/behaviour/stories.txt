@@ -3086,10 +3086,11 @@ $ recall --check <
 Err("the recall record measured search 00, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11, but the search now digests to ea5a1301882554767f8d6046328a3a2ac9de882a3c70da711352f6b7471220db; run design recall on the held-out slice and commit its record\n"
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged
