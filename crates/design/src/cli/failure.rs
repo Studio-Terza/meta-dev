@@ -3,6 +3,8 @@ use std::io;
 use design_ports::Unlisted;
 use json_ports::JsonFailure;
 use machine::Refusal;
+use newtype::Wrapping;
+use timer_ports::Timeout;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
@@ -13,7 +15,7 @@ use super::count::{Axis, Count, Permille, Sought};
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
@@ -84,6 +86,12 @@ pub enum Failure {
         "nothing has written {} for twenty minutes, so the job this wait watches is gone; read where it got to from git, gh and the queue", .0.display()
     )]
     Stalled(Location),
+    #[error(
+        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", .0.inner()
+    )]
+    Capped(Timeout),
+    #[error("the session could not be started, or ended without finishing its turn")]
+    Unspawned,
     #[error("cannot read the recall record crates/design/recall.toml: {0}")]
     Unfiled(#[source] Refusal),
     #[error("the recall record does not read as its typed TOML: {0}")]

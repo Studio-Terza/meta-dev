@@ -7,6 +7,55 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+resource = ["struct Shell;", "struct Held<T>(T);"]
+constructors = [
+    "struct Rounds(usize);",
+    "struct Label { text: String }",
+    "struct Wrapper<Wrapped>(Wrapped);",
+    "#[newtype(checked)] struct Said(String);",
+    "struct Tupled(u8, u8);",
+    "enum Kinds { One }",
+]
+generating = [
+    "struct Rounds(usize);",
+    "#[newtype(checked)] struct Said(String);",
+    "#[newtype(checked, strategy = \"[0-9a-f]{40}\")] struct Digest(String);",
+    "#[newtype(strategy = Strategy::prop_map(0u32..100, |half| half * 2))] struct Even(u32);",
+    "#[newtype(strategy)] struct Unsaid(u32);",
+    "enum Shape<Mark> { Dot, Line(Mark) }",
+    "#[newtype(generate = Parity::sampled)] struct Parity(bool);",
+    "#[newtype(from = Span::ordered)] struct Span { from: u32, to: u32 }",
+    "#[newtype(checked, from = Said::new)] struct Held(String);",
+    "#[newtype(from = Refused::new)] enum Refused { One }",
+    "enum Empty {}",
+]
+formatting = ["struct Shown(u32);", "struct Tagged<Tag>(Tag);", "enum Kinds { One }"]
+deserializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
+checked_deserializing = ["#[newtype(checked)] struct Said(String);", "struct Unchecked(String);"]
+serializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
+parsed = ["struct Port(u16);", "struct Unwrapped { port: u16 }"]
+spelled = ["enum Kind { Dot, Line, Box }", "struct Unspelt(u8);"]
+columns = [
+    "struct Row { name: Body, at: Instant }",
+    "struct Tupled(Body);",
+    "enum Rows { One }",
+]
+statement = [
+    "#[statement(\"SELECT 1\")] struct One { directory: PathBuf }",
+    "#[statement(\"SELECT 1\", Row = Read)] struct Named { said: Body }",
+    "#[statement(Row = Read)] struct Sourceless { said: Body }",
+    "#[statement(\"SELECT 1\", Rows = Read)] struct Miskeyed { said: Body }",
+    "struct Unmarked { said: Body }",
+]
+embedded = [
+    "#[embedded(\"goldens\")] struct Tree;",
+    "struct Unmarked;",
+]
+cached = [
+    "#[statement(\"SELECT said\")] struct One { said: Body }",
+    "#[statement(\"SELECT said\", Row = Read)] struct Named { said: Body }",
+    "#[statement(\"SELECT said\")] struct Two { said: Body, at: Instant }",
+]
 ask = [
     "#[ask(Answer = Wall)] struct Now;",
     "#[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);",
@@ -67,9 +116,11 @@ next = [
 request = [
     "#[request(program = \"gh\", words(\"pr\", \"view\", pull), timeout = 60, answer = json(Head))] struct PullHead { pull: u8, directory: PathBuf }",
     "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
-    "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply))] struct Prompt { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply), failed)] struct Prompt { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), fed = said, inherited, timeout = *cap.inner(), answer = ran)] struct Sat { said: String, cap: Timeout, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), inherited, answer = ran)] struct Uncapped { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Unplaced { pull: u8 }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Placeless;",

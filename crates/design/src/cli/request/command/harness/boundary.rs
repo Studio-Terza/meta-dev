@@ -31,10 +31,16 @@ enum Runner {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Status {
-    Finished,
     Live,
     Hung,
-    Gone,
+    Done,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Grown {
+    Lately,
+    Quiet,
+    Long,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,18 +124,14 @@ impl Runner {
         }
     }
 
-    fn status(self, ending: Option<Ended>, aged: Aged) -> Status {
-        let within = |stamp: Stamp, limit: Timeout| aged.since(stamp) < Elapsed::from(limit);
-        let open = || {
-            (within(Stamp::from(self), Task::QUIET) || within(Stamp::Touched, Task::QUIET))
-                .then_some(Status::Live)
-                .or_else(|| within(Stamp::Touched, Task::GONE).then_some(Status::Hung))
-                .unwrap_or(Status::Gone)
-        };
-        let grown = self == Runner::Agent && within(Stamp::Touched, Task::QUIET);
-        match ending {
-            Some(Ended) if !grown => Status::Finished,
-            Some(Ended) | None => open(),
+    fn status(self, ending: Option<Ended>, grown: Grown) -> Status {
+        match (self, ending, grown) {
+            (Runner::Shell, None, Grown::Lately) | (Runner::Agent, None | Some(Ended), Grown::Lately) => Status::Live,
+            (Runner::Agent, None, Grown::Quiet) => Status::Hung,
+            (Runner::Shell, Some(Ended), Grown::Lately)
+            | (Runner::Shell, None | Some(Ended), Grown::Quiet | Grown::Long)
+            | (Runner::Agent, Some(Ended), Grown::Quiet | Grown::Long)
+            | (Runner::Agent, None, Grown::Long) => Status::Done,
         }
     }
 }
@@ -150,11 +152,13 @@ impl Output {
     }
 }
 
-impl From<Runner> for Stamp {
-    fn from(runner: Runner) -> Stamp {
-        match runner {
-            Runner::Shell => Stamp::Born,
-            Runner::Agent => Stamp::Touched,
+impl Grown {
+    fn of(aged: Aged) -> Grown {
+        let within = |limit: Timeout| aged.since(Stamp::Touched) < Elapsed::from(limit);
+        match (within(Task::QUIET), within(Task::GONE)) {
+            (true, true | false) => Grown::Lately,
+            (false, true) => Grown::Quiet,
+            (false, false) => Grown::Long,
         }
     }
 }
@@ -170,7 +174,7 @@ impl Task {
         let whole: Vec<u8> =
             tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
         let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
-        Some(Task { runner, status: runner.status(runner.ending(&text), aged), name })
+        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(aged)), name })
     }
 }
 
@@ -209,7 +213,7 @@ impl From<Task> for Tasks {
             (Status::Live, Runner::Shell) => Tasks { shells: Count::new(1), ..Tasks::default() },
             (Status::Live, Runner::Agent) => Tasks { agents: Count::new(1), ..Tasks::default() },
             (Status::Hung, _) => Tasks { hung: BTreeSet::from([task.name]), ..Tasks::default() },
-            (Status::Finished | Status::Gone, _) => Tasks::default(),
+            (Status::Done, _) => Tasks::default(),
         }
     }
 }

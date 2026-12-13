@@ -1,4 +1,5 @@
 use std::io::{self, Read, Write};
+use std::iter;
 use std::os::unix::process::CommandExt;
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -43,6 +44,7 @@ impl SystemShell {
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const CURRENT: &'static str = "PWD";
+    const SLICE: Timeout = Timeout::new(60);
 
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
         match call.output() {
@@ -126,11 +128,19 @@ impl SystemShell {
     }
 
     fn waited(waiting: &Receiver<io::Result<ExitStatus>>, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        match waiting.recv_timeout(Duration::from(deadline.left(Wall::now()))) {
-            Ok(Ok(status)) => Ok(Waited::Exited(status)),
-            Ok(Err(failure)) => Err(DispatchFailure::Collect(failure)),
-            Err(RecvTimeoutError::Timeout) => Ok(Waited::Overdue),
-            Err(RecvTimeoutError::Disconnected) => Err(DispatchFailure::Unjoined),
+        let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
+            .map_while(|now| deadline.slice(now, SystemShell::SLICE))
+            .find_map(|left| SystemShell::sliced(waiting, left));
+        heard.unwrap_or(Ok(Waited::Overdue))
+    }
+
+    fn sliced(waiting: &Receiver<io::Result<ExitStatus>>, left: Elapsed) -> Option<Result<Waited, DispatchFailure>> {
+        let slice = Duration::from(left).min(Duration::from(Elapsed::from(SystemShell::SLICE)));
+        match waiting.recv_timeout(slice) {
+            Ok(Ok(status)) => Some(Ok(Waited::Exited(status))),
+            Ok(Err(failure)) => Some(Err(DispatchFailure::Collect(failure))),
+            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Disconnected) => Some(Err(DispatchFailure::Unjoined)),
         }
     }
 

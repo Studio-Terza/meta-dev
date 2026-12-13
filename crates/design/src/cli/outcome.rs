@@ -12,6 +12,7 @@ pub enum Outcome {
     Released,
     Respelled,
     Waited,
+    Spawned,
     Reconciled,
     Versioned,
     Recalled,
