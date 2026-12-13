@@ -1,4 +1,4 @@
-use newtype::Ours;
+use json_derive::Ours;
 
 #[derive(
     strum::Display,
@@ -17,7 +17,6 @@ use newtype::Ours;
 #[strum(serialize_all = "kebab-case")]
 pub enum HookEvent {
     Stop,
-    SubagentStop,
     PreToolUse,
     PostToolUse,
 }

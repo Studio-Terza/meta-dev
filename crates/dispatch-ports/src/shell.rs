@@ -3,8 +3,8 @@ use std::os::unix::process::CommandExt;
 use std::process::Command;
 
 use file_ports::Location;
-use newtype::{Deserialize, Display, Newtype};
-use port_core::{Ask, Op};
+use newtype_derive::{Deserialize, Display, Newtype};
+use port_derive::{Ask, Op};
 
 use timer_ports::{Deadline, Timeout, Wall};
 
@@ -69,6 +69,10 @@ impl Call {
     #[must_use]
     pub fn program(&self) -> &str {
         &self.program
+    }
+
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held str, &'held [String]) -> Held) -> Held {
+        built(&self.program, &self.arguments)
     }
 
     pub(crate) fn output(&self) -> Output {

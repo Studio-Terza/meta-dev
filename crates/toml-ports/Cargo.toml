@@ -20,7 +20,9 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+json-derive = { path = "../json-derive" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 
 [lints]
 workspace = true

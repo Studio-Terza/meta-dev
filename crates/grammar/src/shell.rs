@@ -7,7 +7,6 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use invariants::Ignoring;
-use newtype::{Display, Newtype};
 use pipeline::{Stepping, Walk};
 
 use crate::Unlexed;
@@ -36,9 +35,6 @@ pub struct Ran {
     program: String,
     spoken: Vec<String>,
 }
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Spoken(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
@@ -214,10 +210,9 @@ impl Ran {
         &self.program
     }
 
-    #[must_use]
-    pub fn shown(&self) -> Spoken {
+    pub fn said<Held>(&self, built: impl FnOnce(&str) -> Held) -> Held {
         let said = self.spoken.first().map_or_else(|| self.program.clone(), |verb| format!("{} {verb}", self.program));
-        Spoken(said)
+        built(&said)
     }
 
     #[must_use]

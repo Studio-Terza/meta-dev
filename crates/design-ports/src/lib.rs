@@ -4,12 +4,12 @@ mod agent;
 
 pub use agent::{Agent, AgentLoad, AgentUnload, Unlisted};
 
-use derive::Foreign;
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
 use grammar::Grammar;
 use grammar::lines::Lines;
-use machine::Request;
+use json_derive::Foreign;
+use machine_derive::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "design", words("--workspace", ".", "hook", "--install"), timeout = 120, answer = ran)]

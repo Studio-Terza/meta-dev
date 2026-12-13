@@ -1,4 +1,6 @@
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize, Spelled};
+use json_derive::Ours;
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Spelled};
 
 use crate::{Body, Instant, SessionId, Uuid};
 

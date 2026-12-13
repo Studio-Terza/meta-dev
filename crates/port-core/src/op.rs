@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use newtype::{Display, Newtype};
+use newtype_derive::{Display, Newtype};
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct OpName(&'static str);

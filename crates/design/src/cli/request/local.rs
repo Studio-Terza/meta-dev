@@ -3,7 +3,6 @@ use gh_ports::Repository;
 use invariants::Ignoring;
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
-use transcript_ports::SessionId;
 
 use super::ignored::Ignored;
 use super::place::{Given, Place};
@@ -14,14 +13,6 @@ pub struct Local {
     pub repository: Option<Repository>,
     pub queue: Option<Given>,
     pub specs: Option<Given>,
-    pub work: Option<Worker>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Worker {
-    pub session: SessionId,
-    pub transcript: Given,
-    pub brief: Given,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

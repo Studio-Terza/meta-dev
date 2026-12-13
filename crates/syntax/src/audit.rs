@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 use std::ops::Not;
 
 use file_ports::Location;
-use newtype::{Deserialize, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::{Behaviour, Cited, Named};
 use crate::failure::Failure;

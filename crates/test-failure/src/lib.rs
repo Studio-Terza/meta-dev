@@ -4,12 +4,11 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 use console_ports::Shown;
-pub use derive::Embedded;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
-use newtype::Newtype;
+use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
 use proptest::option;

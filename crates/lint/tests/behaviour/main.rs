@@ -6,10 +6,11 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode, Output, Stdio};
 
 use console_ports::Argument;
+use failure_derive::Embedded;
 use file_ports::{Bytes, Location};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
-use newtype::{Deserialize, Display, Newtype};
+use newtype_derive::{Deserialize, Display, Newtype};
 use test_failure::{Embedded, Failed, Passed, Tree};
 use transcript_ports::ProjectSlug;
 

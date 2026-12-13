@@ -3,8 +3,9 @@ use std::io::{self, Write};
 use std::mem;
 use std::time::Duration;
 
+use json_derive::Ours;
 use json_ports::Json;
-use newtype::{Newtype, Ours, Serialize};
+use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use timer_ports::Wall;
 use variant_ports::Meaning;

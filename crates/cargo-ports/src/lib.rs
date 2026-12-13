@@ -2,7 +2,7 @@
 
 use file_ports::Location;
 use gh_ports::CommitSha;
-use machine::Request;
+use machine_derive::Request;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(

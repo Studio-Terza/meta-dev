@@ -4,7 +4,8 @@ use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::{Newtype, Ours};
+use json_derive::Ours;
+use newtype_derive::Newtype;
 
 use crate::finding::Found;
 use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
@@ -470,14 +471,6 @@ pub(crate) enum Read {
 }
 
 impl Read {
-    pub(crate) fn of(place: crate::source::Place) -> Read {
-        match place {
-            crate::source::Place::Shipped => Read::Shipped,
-            crate::source::Place::Tests => Read::Tests,
-            crate::source::Place::Elsewhere => Read::Elsewhere,
-        }
-    }
-
     pub(crate) fn mark(self) -> Mark {
         match self {
             Read::Shipped => Mark::Shipped,

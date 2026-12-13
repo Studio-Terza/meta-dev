@@ -2,16 +2,15 @@ mod log;
 mod outcomes;
 mod report;
 
-pub(crate) use log::{Binary, BinaryName, Package};
 pub(crate) use outcomes::Mutant;
-pub(crate) use report::Reach;
 
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Next, Played, Read, Refusal, State, Tape, Write, Written};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, Write, Written};
+use machine_derive::{Next, State};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;

@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
-use newtype::{Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Newtype, Serialize};
 use pipeline::{Measure, Pipeline};
 use transcript_ports::{MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 

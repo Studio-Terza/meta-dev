@@ -26,13 +26,17 @@ file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+pipeline = { path = "../pipeline" }
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
+variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 serde.workspace = true
 tempfile.workspace = true
 test-failure = { path = "../test-failure" }

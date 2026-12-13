@@ -1,8 +1,4 @@
-use file_ports::Location;
-
-use gh_ports::{CommitSha, PullNumber};
-use git_ports::Branch;
-use grammar::git::Worktree;
+use gh_ports::PullNumber;
 use grammar::shell::{Plain, Reach};
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
@@ -43,13 +39,6 @@ pub struct Edited {
     file_path: Given,
 }
 
-#[derive(Debug)]
-pub struct Checkout {
-    path: Place,
-    head: Option<CommitSha>,
-    branch: Option<Branch>,
-}
-
 impl TryFrom<Raw> for Used {
     type Error = JsonFailure;
 
@@ -84,29 +73,5 @@ impl Input {
 impl Edited {
     pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Given) -> Held) -> Held {
         built(&self.file_path)
-    }
-}
-
-impl Checkout {
-    pub fn new(listed: &Worktree<'_>, ground: &Ground) -> Checkout {
-        listed.made(|path, head, branch| Checkout {
-            path: ground.resolved(&Given::new(Location::from(path))),
-            head: head.and_then(|sha| sha.parse().ignoring(Ignored::Unheaded)),
-            branch: branch.map(Branch::from),
-        })
-    }
-
-    pub fn on(self, branch: &Branch) -> Option<Checkout> {
-        (self.branch.as_ref() == Some(branch)).then_some(self)
-    }
-
-    pub fn at(&self, head: CommitSha) -> Option<&Checkout> {
-        Some(self).filter(|checkout| checkout.head == Some(head))
-    }
-}
-
-impl Checkout {
-    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Place, Option<CommitSha>) -> Held) -> Held {
-        built(&self.path, self.head)
     }
 }

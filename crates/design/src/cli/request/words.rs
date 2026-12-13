@@ -3,8 +3,8 @@ use std::error::Error;
 use console_ports::Shown;
 use grammar::shell::{Plain, Reach, Unreadable};
 use invariants::Ignoring;
-use json_ports::{Encode, Grammar, Json};
-use newtype::{Deserialize, Display, Newtype, Serialize};
+use json_ports::{Encode, Json};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use super::ignored::Ignored;
 
@@ -13,9 +13,6 @@ pub struct ShellLine(String);
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Sha(String);
-
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
-pub struct Job(String);
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line(String);
@@ -35,13 +32,6 @@ impl Reason {
 impl ShellLine {
     pub fn plain(&self, reach: Reach) -> Result<Plain, Unreadable> {
         Plain::read(&self.0, reach)
-    }
-}
-
-impl Line {
-    #[must_use]
-    pub fn reads<'read, Read: Grammar<'read>>(&'read self) -> Option<Read> {
-        Read::read(&self.0)
     }
 }
 

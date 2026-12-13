@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use newtype::{Deserialize, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use toml_ports::Toml;
 
 use crate::families::{Families, Family, Shape};

@@ -1,6 +1,8 @@
 mod bars;
+mod churn;
 mod cited;
 mod command;
+mod findings;
 mod ground;
 pub(crate) mod ignored;
 mod local;
@@ -16,17 +18,18 @@ use timer_ports::Wall;
 
 use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment, Misses};
+pub(crate) use churn::{Diffed, Measuring, Traced};
 use command::Command;
+pub(crate) use findings::Findings;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
-    Blocker, BranchName, Cause, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
-    UnreadStep,
+    BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
 };
 pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;
-pub use words::{Encoded, Job, Line, Reason, Sha, ShellLine};
+pub use words::{Encoded, Line, Reason, Sha, ShellLine};
 
 #[derive(Debug)]
 pub struct Request {

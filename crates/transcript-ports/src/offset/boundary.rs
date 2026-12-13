@@ -1,5 +1,6 @@
 use invariants::Ignoring;
-use newtype::{Arbitrary, Checked, Display, Newtype};
+use newtype::Checked;
+use newtype_derive::{Arbitrary, Display, Newtype};
 
 use super::ignored::Ignored;
 

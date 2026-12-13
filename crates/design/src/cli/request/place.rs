@@ -3,7 +3,7 @@ use std::fmt;
 use console_ports::Shown;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
-use newtype::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use super::ignored::Ignored;
 
@@ -57,11 +57,6 @@ impl Place {
     #[must_use]
     pub fn spec_file(&self) -> Option<&Place> {
         self.0.name(Naming::Extension).filter(|extension| *extension == Given::SPEC).map(|_spec| self)
-    }
-
-    #[must_use]
-    pub fn under(&self, root: &Place) -> Option<&Place> {
-        self.0.under(&root.0).map(|_under| self)
     }
 
     #[must_use]

@@ -1,8 +1,8 @@
 use std::num::{NonZeroU32, ParseIntError};
 
-use derive::Foreign;
+use json_derive::Foreign;
 use json_ports::Grammar;
-use newtype::{Display, Newtype, Serialize};
+use newtype_derive::{Display, Newtype, Serialize};
 
 #[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pid(NonZeroU32);

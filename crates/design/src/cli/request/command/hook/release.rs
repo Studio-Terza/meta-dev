@@ -4,7 +4,8 @@ mod follow;
 use console_ports::Shown;
 use file_ports::Text;
 use gh_ports::PullNumber;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Next, Played, Read, Refusal, State, Tape};
+use machine::{Answerer, Boxed, Driven, Ended, Played, Read, Refusal, Tape};
+use machine_derive::{Edge, Next, State};
 
 use super::super::Ground;
 use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
@@ -14,7 +15,7 @@ use crate::cli::request::persistence::Persistence;
 use crate::cli::request::{Encoded, Given, Kept, Local, Place, Reason, Typed};
 use crate::{HookEvent, Outcome};
 use boundary::Tool;
-pub use boundary::{Checkout, Used};
+pub use boundary::Used;
 use follow::{Pushes, Pushing, Respelled};
 
 #[derive(Edge, Debug)]
@@ -33,21 +34,21 @@ struct Merged {
 
 #[derive(Next, Debug)]
 enum Started {
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
     Reconciling(Boxed<Located<Released>>),
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply<'static>, Failure>>, by = Released::told)]
+#[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply, Failure>>, by = Released::told)]
 struct Released(PullNumber);
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Unsettled {
     merged: PullNumber,
     failed: Option<Reason>,
 }
 
-#[derive(newtype::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Misread {
     path: Given,
     typed: Typed,
@@ -59,7 +60,7 @@ impl Hook for Used {
         &'hook self,
         ground: &'hook Ground,
         tape: Tape<A>,
-    ) -> Played<Result<Reply<'hook>, Failure>> {
+    ) -> Played<Result<Reply, Failure>> {
         let local = Read(ground.kept(Kept::Local).file());
         self.made(|tool, cwd| match tool {
             Tool::Bash(input) => {
@@ -96,7 +97,7 @@ impl<'ground> Merging<'ground> {
 }
 
 impl Released {
-    fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply<'static>, Failure>> {
+    fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply, Failure>> {
         let Released(pull) = self;
         Ended(Ok(match reconciled {
             Ok(done) if done.completed().is_ok() && done.installed().is_ok() => match done.said() {
@@ -110,7 +111,7 @@ impl Released {
 }
 
 impl Unsettled {
-    fn blocked(&self, steps: &Shown) -> Reply<'static> {
+    fn blocked(&self, steps: &Shown) -> Reply {
         let told = Encoded::told(&Shown::said(Unsettled::TOLD), [self]);
         Reply::Block { reason: Shown::said(format!("{}\n{}", told.read(), steps.read())) }
     }
@@ -120,7 +121,7 @@ impl Unsettled {
 }
 
 #[derive(State, Debug)]
-#[state(Next = Ended<Result<Reply<'static>, Failure>>, by = Merging::rereading)]
+#[state(Next = Ended<Result<Reply, Failure>>, by = Merging::rereading)]
 struct Rereading<'ground> {
     #[asks]
     local: Read,
@@ -144,7 +145,7 @@ impl<'ground> Merging<'ground> {
         state: Rereading<'ground>,
         local: Result<Text, Refusal>,
         edited: Option<Result<Text, Refusal>>,
-    ) -> Ended<Result<Reply<'static>, Failure>> {
+    ) -> Ended<Result<Reply, Failure>> {
         let Rereading { ground, path, .. } = state;
         let reread = edited.unwrap_or_else(|| local.clone());
         Ended(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {

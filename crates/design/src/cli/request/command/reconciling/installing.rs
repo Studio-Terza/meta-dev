@@ -4,7 +4,8 @@ use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
-use machine::{Boxed, Driven, Edge, Make, Next, Refusal, State, Written};
+use machine::{Boxed, Driven, Edge, Make, Refusal, Written};
+use machine_derive::{Next, State};
 
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
 use crate::cli::failure::Failure;
@@ -70,7 +71,7 @@ where
     K::Next: Driven,
 {
     pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
-        let Site { scratch, workspace, .. } = site;
+        let Site { scratch, workspace } = site;
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
         let fetch = reconciles.origin.checkout.at(|directory| Fetch { directory });
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }

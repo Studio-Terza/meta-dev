@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::Newtype;
+use newtype_derive::Newtype;
 use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::prelude::*;
 

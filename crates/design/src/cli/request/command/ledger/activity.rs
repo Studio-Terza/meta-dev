@@ -7,7 +7,8 @@ use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
 use invariants::Ignoring;
-use newtype::{Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Newtype, Serialize};
 use transcript_ports::{Body, ToolName};
 
 use super::value::Worktrees;
@@ -451,7 +452,7 @@ impl Activity {
 
     fn ran(ran: &Ran) -> Option<Activity> {
         let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
-        let said = ran.shown().to_string();
+        let said = ran.said(str::to_owned);
         let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
         match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
             Some(Program::Builds) => Some(Activity::Verify),

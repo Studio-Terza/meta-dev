@@ -9,7 +9,7 @@ use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
-use transcript_ports::{AgentId, ProjectSlug, SessionId};
+use transcript_ports::{ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
@@ -73,10 +73,7 @@ impl Ground {
     const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
     const TRANSCRIPT: &'static str = "jsonl";
-    const AGENT: &'static str = "agent-";
     const SUBAGENTS: &'static str = "subagents";
-    const SCRATCHPAD: &'static str = "scratchpad";
-    const TASKS: &'static str = "tasks";
     const MEMORY: &'static str = "memory";
     const AGENTS_FOLDER: &'static str = "Library/LaunchAgents";
     const LISTED: &'static str = "plist";
@@ -163,29 +160,6 @@ impl Ground {
                 self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
             }
         }
-    }
-
-    pub fn subagent(&self, session: &SessionId, agent: &AgentId) -> Place {
-        let named = format!("{}{agent}.{}", Ground::AGENT, Ground::TRANSCRIPT);
-        let within = [session.to_string().as_str(), Ground::SUBAGENTS, named.as_str()].iter().collect::<Location>();
-        self.transcripts.joined(&Given::new(within))
-    }
-
-    pub fn own(&self, session: &SessionId) -> Vec<Place> {
-        let transcripts = self.transcripts.placed();
-        let base = self.harness.as_ref().zip(transcripts.named(Naming::Whole).map(|named| named.shown()));
-        base.map_or_default(|(root, slug)| {
-            let named = session.to_string();
-            let harness = root.placed();
-            [Ground::SCRATCHPAD, Ground::TASKS]
-                .into_iter()
-                .map(|own| {
-                    let parts = [OsStr::new(slug.read()), OsStr::new(&named), OsStr::new(own)];
-                    let within = parts.iter().collect::<Location>();
-                    harness.joined(&Given::new(within))
-                })
-                .collect()
-        })
     }
 
     pub fn kept(&self, kept: Kept) -> Place {

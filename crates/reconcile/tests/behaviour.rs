@@ -3,14 +3,12 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use design_ports::Versioned;
-use dispatch_ports::Pid;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use grammar::Grammar;
 use reconcile::{
-    Attempt, Cause, Checkout, Decision, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Queued, Raised,
-    Removal, Restart, Run, Session, Working,
+    Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run,
 };
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Elapsed;
@@ -98,10 +96,6 @@ impl Ran {
         }
     }
 
-    fn aged(self, since: Elapsed) -> Ran {
-        Ran { since, ..self }
-    }
-
     fn rerun(self) -> Ran {
         Ran { attempt: Attempt::new(NonZeroU32::MIN.saturating_add(1)), ..self }
     }
@@ -154,13 +148,11 @@ impl Fixtures {
             pulls: pulls.collect(),
             runs: runs.collect(),
             escalated: Vec::new(),
-            queued: Queued::Empty,
             held: Vec::new(),
             main: Some(self.main),
             installed: Versioned::read(&self.main.to_string()),
             landed: Vec::new(),
             checkouts: Vec::new(),
-            work: None,
         }
     }
 
@@ -179,7 +171,7 @@ impl Fixtures {
     }
 
     fn applied(&self, observed: Observed, plan: &Plan) -> Observed {
-        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts, work, queued } = observed;
+        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts } = observed;
         let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new).skip(runs.len());
         let started = plan.dispatches.iter().zip(ids).filter_map(|(Dispatch { pull, branch }, id)| {
             let head = pulls.iter().find(|open| open.number == *pull).map(|open| open.head)?;
@@ -207,19 +199,15 @@ impl Fixtures {
         let merged = |open: &Pull| plan.merges.iter().any(|merge| merge.pull == open.number);
         let tips = plan.merges.iter().filter_map(|merge| Lane::of(merge.pull));
         let removed = |kept: &Checkout| plan.removals.iter().any(|removal| removal.checkout == kept.path);
-        let resumed =
-            Session { running: vec![Pid::new(NonZeroU32::MAX)], quiet: Elapsed::default(), working: Working::Idle };
         Observed {
             landed: landed.into_iter().chain(lands).collect(),
             pulls: current.iter().filter(|open| !merged(open)).cloned().collect(),
             runs: ran,
-            queued,
             escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
             held,
             main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
             installed: plan.install.and_then(|head| Versioned::read(&head.to_string())).or(installed),
             checkouts: checkouts.into_iter().filter(|kept| !removed(kept)).collect(),
-            work: plan.restart.as_ref().map(|_restarted| resumed).or(work),
         }
     }
 
@@ -257,7 +245,6 @@ impl Plans {
             escalations: Plans::shared(&first.escalations, &again.escalations),
             merges: Plans::shared(&first.merges, &again.merges),
             removals: Plans::shared(&first.removals, &again.removals),
-            restart: first.restart.clone().filter(|_restarted| again.restart.is_some()),
         }
     }
 
@@ -327,21 +314,14 @@ fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Resu
         Drawn::<bool>::any(),
         Placed::some(),
         Placed::some(),
-        Drawn::of((Drawn::of((Drawn::<bool>::any(), Drawn::<bool>::any())), Drawn::chosen(Ran::ages()))).maybe(),
     ));
-    Passed::always(&cases, |(openings, runs, current, landings, checkouts, work)| {
+    Passed::always(&cases, |(openings, runs, current, landings, checkouts)| {
         let fixtures = Fixtures::new()?;
         let seen = fixtures.observed(&openings, &runs);
-        let session = |((live, working), quiet): ((bool, bool), Elapsed)| Session {
-            running: live.then_some(Pid::new(NonZeroU32::MIN)).into_iter().collect(),
-            quiet,
-            working: if working { Working::Live } else { Working::Idle },
-        };
         let observed = Observed {
             installed: Versioned::read(&if current { fixtures.main } else { fixtures.moved }.to_string()),
             landed: landings.iter().map(|placed| fixtures.landed(placed.lane, placed.head)).collect(),
             checkouts: checkouts.iter().map(|placed| fixtures.checkout(placed.lane, placed.head)).collect(),
-            work: work.map(session),
             ..seen
         };
         let first = observed.reconciled();
@@ -530,114 +510,5 @@ fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_an
             Plan { install: Some(fixtures.main), ..Plans::none() },
             Plans::none(),
         ],
-    )
-}
-
-#[test]
-fn a_quiet_work_session_wakes_only_for_a_failure_it_has_not_heard_and_a_live_one_with_no_check_running_is_replaced()
--> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let pid = Pid::new(NonZeroU32::MIN);
-    let opening = [Opening { head: Head::New, merge: Mergeable::Clean }];
-    let observed = |ran: Ran| fixtures.observed(&opening, &[ran]);
-    let minutes = |count| Elapsed::from(Duration::from_mins(count));
-    let failed = Ran::first(Head::New, Workflow::Ci, Status::Failed);
-    let active = Ran::first(Head::New, Workflow::Ci, Status::Active);
-    let [fresh, heard, spoken, checking] =
-        [failed.aged(minutes(5)), failed.aged(minutes(25)), failed.aged(minutes(20)), active].map(observed);
-    let restarts = [Vec::new(), vec![pid]].map(|running| {
-        [minutes(19), minutes(20)].map(|quiet| {
-            let session = Session { running: running.clone(), quiet, working: Working::Idle };
-            [&fresh, &heard, &spoken, &checking]
-                .map(|seen| Observed { work: Some(session.clone()), ..seen.clone() }.reconciled().restart)
-        })
-    });
-    let woken = Decision::Failed { pull: Lane::One.number(), head: fixtures.head(Head::New), workflow: Workflow::Ci };
-    let replaced = Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] });
-    Passed::equal(
-        &restarts,
-        &[
-            [[None, None, None, None], [Some(Restart::Resume(vec![woken])), None, None, None]],
-            [[None, None, None, None], [replaced, None, None, None]],
-        ],
-    )
-}
-
-#[test]
-fn a_live_session_whose_task_still_writes_is_never_replaced_an_exited_one_is_finished_whatever_it_left_behind_and_none_is_woken_with_nothing_to_decide()
--> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let pid = Pid::new(NonZeroU32::MIN);
-    let minutes = |count| Elapsed::from(Duration::from_mins(count));
-    let opening = [Opening { head: Head::New, merge: Mergeable::Clean }];
-    let failed = Ran::first(Head::New, Workflow::Ci, Status::Failed);
-    let decided = fixtures.observed(&opening, &[failed.aged(minutes(5))]);
-    let settled = fixtures.observed(&opening, &[failed.aged(minutes(25))]);
-    let restart = |seen: &Observed, running: Vec<Pid>, working| {
-        let session = Session { running, quiet: minutes(20), working };
-        Observed { work: Some(session), ..seen.clone() }.reconciled().restart
-    };
-    let woken = Decision::Failed { pull: Lane::One.number(), head: fixtures.head(Head::New), workflow: Workflow::Ci };
-    Passed::equal(
-        &[
-            restart(&decided, vec![pid], Working::Live),
-            restart(&settled, vec![pid], Working::Idle),
-            restart(&settled, Vec::new(), Working::Idle),
-            restart(&decided, vec![pid], Working::Idle),
-            restart(&decided, Vec::new(), Working::Live),
-        ],
-        &[
-            None,
-            None,
-            None,
-            Some(Restart::Replace { pids: vec![pid], decisions: vec![woken] }),
-            Some(Restart::Resume(vec![woken])),
-        ],
-    )
-}
-
-#[test]
-fn an_exited_session_wakes_to_carry_on_with_queued_work_no_escalation_blocks_and_a_live_one_is_left_alone()
--> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let pid = Pid::new(NonZeroU32::MIN);
-    let minutes = |count| Elapsed::from(Duration::from_mins(count));
-    let seen = fixtures.observed(&[], &[]);
-    let restart = |running: Vec<Pid>, queued, quiet| {
-        let session = Session { running, quiet, working: Working::Idle };
-        Observed { work: Some(session), queued, ..seen.clone() }.reconciled().restart
-    };
-    Passed::equal(
-        &[
-            restart(Vec::new(), Queued::Waiting, minutes(20)),
-            restart(Vec::new(), Queued::Empty, minutes(20)),
-            restart(vec![pid], Queued::Waiting, minutes(20)),
-            restart(Vec::new(), Queued::Waiting, minutes(19)),
-        ],
-        &[Some(Restart::Resume(vec![Decision::Continue])), None, None, None],
-    )
-}
-
-#[test]
-fn a_quiet_work_session_wakes_for_a_merge_made_now_or_landed_since_it_last_spoke() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let minutes = |count| Elapsed::from(Duration::from_mins(count));
-    let quiet = Session { running: Vec::new(), quiet: minutes(20), working: Working::Idle };
-    let green =
-        [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
-    let merging = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &green);
-    let landed = |age: Elapsed| Observed {
-        landed: vec![Landed { merged: Some(age), ..fixtures.landed(Lane::Two, Head::New) }],
-        work: Some(quiet.clone()),
-        ..fixtures.observed(&[], &[])
-    };
-    let merged = |lane: Lane| Some(Restart::Resume(vec![Decision::Merged { pull: lane.number() }]));
-    Passed::equal(
-        &[
-            Observed { work: Some(quiet.clone()), ..merging }.reconciled().restart,
-            landed(minutes(5)).reconciled().restart,
-            landed(minutes(25)).reconciled().restart,
-        ],
-        &[merged(Lane::One), merged(Lane::Two), None],
     )
 }

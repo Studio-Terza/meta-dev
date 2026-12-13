@@ -9,7 +9,7 @@ use machine::{
     Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write,
     Written,
 };
-use newtype::Newtype;
+use newtype_derive::Newtype;
 use port_core::{Calls, Run};
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};

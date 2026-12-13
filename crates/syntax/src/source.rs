@@ -3,6 +3,7 @@ use std::sync::Arc;
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 
+use crate::claims::{Item, Kind, Read};
 use crate::gate::Gate;
 use crate::ignored::Ignored;
 use crate::model::Reach;
@@ -13,6 +14,16 @@ pub(crate) enum Place {
     Shipped,
     Tests,
     Elsewhere,
+}
+
+impl Place {
+    pub(crate) fn read(self) -> Read {
+        match self {
+            Place::Shipped => Read::Shipped,
+            Place::Tests => Read::Tests,
+            Place::Elsewhere => Read::Elsewhere,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,8 +88,8 @@ impl ModulePath {
         self.gate
     }
 
-    pub(crate) fn crate_root(&self) -> &Arc<Location> {
-        &self.root
+    pub(crate) fn rooted(&self, kind: Kind, krate: &str, within: &[String]) -> Item {
+        Item::rooted(kind, krate, &self.root, within)
     }
 
     pub(crate) fn names(&self) -> &[String] {

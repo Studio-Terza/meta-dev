@@ -48,6 +48,10 @@ impl Barred {
         built(self.pull)
     }
 
+    pub fn cited(&self) -> &[Detail] {
+        &self.cited
+    }
+
     pub fn files(&self) -> BTreeSet<Given> {
         self.cited.iter().map(|detail| detail.made(|project, _number| Given::default().spec(project))).collect()
     }

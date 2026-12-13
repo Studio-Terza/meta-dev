@@ -1,5 +1,3 @@
-mod work;
-
 use std::iter;
 use std::num::NonZeroU32;
 
@@ -7,9 +5,8 @@ use design_ports::Versioned;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use newtype::{Newtype, Serialize};
+use newtype_derive::{Newtype, Serialize};
 use timer_ports::Elapsed;
-pub use work::{Decision, Queued, Restart, Session, Working};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observed {
@@ -21,8 +18,6 @@ pub struct Observed {
     pub installed: Option<Versioned>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
-    pub work: Option<Session>,
-    pub queued: Queued,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,7 +97,6 @@ pub struct Plan {
     pub escalations: Vec<Raised>,
     pub merges: Vec<Merge>,
     pub removals: Vec<Removal>,
-    pub restart: Option<Restart>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,27 +134,7 @@ impl Observed {
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
         let started = iter::once(Plan { install, removals, ..Plan::default() });
-        let plan = started.chain(settled).reduce(Plan::joined).unwrap_or_default();
-        let statuses = self.runs.iter().map(|run| run.status);
-        let restart = self.work.as_ref().and_then(|work| work.restart(statuses, &self.decisions(work, &plan)));
-        Plan { restart, ..plan }
-    }
-
-    fn decisions(&self, work: &Session, plan: &Plan) -> Vec<Decision> {
-        let failed = self.pulls.iter().flat_map(|pull| {
-            [Workflow::Ci, Workflow::Mutants].into_iter().filter_map(move |workflow| {
-                let latest = self.latest(pull, workflow)?;
-                let failing = self.gate(pull, workflow) == Gate::Failing;
-                let decision = failing.then_some(Decision::Failed { pull: pull.number, head: pull.head, workflow })?;
-                work.unheard(decision, latest.since)
-            })
-        });
-        let merged = plan.merges.iter().map(|merge| Decision::Merged { pull: merge.pull });
-        let landed = self
-            .landed
-            .iter()
-            .filter_map(|landed| work.unheard(Decision::Merged { pull: landed.number }, landed.merged?));
-        failed.chain(merged).chain(landed).chain(work.waiting(self.queued)).collect()
+        started.chain(settled).reduce(Plan::joined).unwrap_or_default()
     }
 
     fn released(&self, checkout: &Checkout) -> Option<Removal> {
@@ -213,7 +187,6 @@ impl Plan {
             escalations: Plan::chained(self.escalations, more.escalations),
             merges: Plan::chained(self.merges, more.merges),
             removals: Plan::chained(self.removals, more.removals),
-            restart: self.restart.or(more.restart),
         }
     }
 

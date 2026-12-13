@@ -1,8 +1,9 @@
 use std::fmt;
 use std::str::FromStr;
 
-use newtype::{Arbitrary, Checked, Newtype};
-use port_core::Protocol;
+use newtype::Checked;
+use newtype_derive::{Arbitrary, Newtype};
+use port_derive::Protocol;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unassignable {

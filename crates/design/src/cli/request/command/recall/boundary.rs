@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use design_messages::Said;
 use digest_ports::Digested;
-use newtype::Ours;
+use json_derive::Ours;
 use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};

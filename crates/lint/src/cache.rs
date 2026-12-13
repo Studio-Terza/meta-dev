@@ -4,7 +4,7 @@ use digest_ports::Digested;
 use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
-use newtype::Newtype;
+use newtype_derive::Newtype;
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
 use syntax::{Holding, Judged};

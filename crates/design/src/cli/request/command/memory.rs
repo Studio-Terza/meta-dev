@@ -12,8 +12,9 @@ use grammar::Grammar;
 use grammar::memory::{Citations, Memory};
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Ended, Fetch, File, List, Make, Next, Read, Refusal, State, Write, Written};
-use newtype::{Display, Newtype};
+use machine::{Ended, Fetch, File, List, Make, Read, Refusal, Write, Written};
+use machine_derive::{Next, State};
+use newtype_derive::{Display, Newtype};
 use transcript_ports::Uuid;
 
 use super::super::{Given, Ground, Homed, Kept, Place};

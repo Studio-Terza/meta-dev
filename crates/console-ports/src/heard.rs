@@ -1,5 +1,5 @@
 use json_ports::{Decode, Json, JsonFailure};
-use newtype::{Arbitrary, Display, Newtype};
+use newtype_derive::{Arbitrary, Display, Newtype};
 
 #[derive(Newtype, Arbitrary, Display, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heard(String);

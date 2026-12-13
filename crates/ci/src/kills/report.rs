@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use derive::Ours;
 use grammar::test_log::Verdict;
-use newtype::{Newtype, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
 use crate::kills::log::Test;
@@ -49,16 +49,10 @@ pub(crate) struct Summary {
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Count(usize);
 
-#[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Row {
+#[derive(Ours, Debug, serde::Serialize)]
+struct Row {
     test: Test,
     killed: Vec<Mutant>,
-}
-
-#[derive(Debug, Default, serde::Deserialize)]
-pub(crate) struct Reach {
-    #[serde(default)]
-    kills: Vec<Row>,
 }
 
 impl Matrix {
@@ -112,22 +106,6 @@ impl From<Matrix> for Report {
                 .map(|test| Row { test: test.clone(), killed: killed(test).into_iter().collect() })
                 .collect(),
         }
-    }
-}
-
-impl Reach {
-    pub(crate) fn rows(&self) -> impl Iterator<Item = &Row> {
-        self.kills.iter()
-    }
-}
-
-impl Row {
-    pub(crate) fn test(&self) -> &Test {
-        &self.test
-    }
-
-    pub(crate) fn killed(&self) -> &[Mutant] {
-        &self.killed
     }
 }
 

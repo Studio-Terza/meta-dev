@@ -2,7 +2,9 @@ use std::num::NonZeroU32;
 
 use design_messages::DetailId;
 use grammar::detail::{Cited, Citing, Delivery};
-use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
+use json_derive::Ours;
+use newtype::Checked;
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 use transcript_ports::Uuid;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]

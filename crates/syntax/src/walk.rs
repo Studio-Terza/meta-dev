@@ -7,7 +7,7 @@ use syn::visit::{self, Visit};
 use crate::afforded::Afforded;
 use crate::budget::{Budget, TestBudget};
 
-use crate::claims::{Claimed, Claims, Read};
+use crate::claims::{Claimed, Claims};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
@@ -226,7 +226,7 @@ macro_rules! lineup {
                 });
                 spent.timed(Stage::Claim, || {
                     let claims = Claims::of(held.into_iter().flat_map(Claims::into_held));
-                    let read = Read::of(source.place());
+                    let read = source.place().read();
                     let own = source.own_crate();
                     let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, own, claims);
                     Facts {

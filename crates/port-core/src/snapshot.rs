@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::mem;
 
-use newtype::{Display, Newtype};
+use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 
 use super::calls::Calls;

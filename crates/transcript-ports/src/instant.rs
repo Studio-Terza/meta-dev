@@ -1,4 +1,5 @@
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype::Checked;
+use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;
 

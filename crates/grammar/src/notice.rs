@@ -1,5 +1,5 @@
-use derive::Foreign;
 use invariants::Ignoring;
+use json_derive::Foreign;
 use logos::{Lexer, Logos};
 
 use crate::{Grammar, Unlexed, Unread, Whole};

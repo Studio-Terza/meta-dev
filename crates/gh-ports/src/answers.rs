@@ -1,14 +1,17 @@
+use std::convert::Infallible;
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
-use git_ports::Branch;
+use git_ports::{Branch, CommitSha};
 use grammar::Grammar;
+use grammar::git::Hunks;
 use grammar::lines::Lines;
 use grammar::report::JobLink;
-use newtype::{Display, Newtype};
+use json_derive::Foreign;
+use newtype_derive::{Display, Newtype};
 use timer_ports::Wall;
 
-use crate::names::{CheckName, CommitSha, PullNumber, RunId};
+use crate::names::{CheckName, PullNumber, RunId};
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Head {
@@ -17,6 +20,9 @@ pub struct Head {
     #[serde(rename = "headRefOid")]
     head: CommitSha,
 }
+
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Diff(String);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Viewed {
@@ -108,7 +114,7 @@ pub struct Workflowed {
 #[derive(
     serde::Deserialize,
     serde::Serialize,
-    newtype::Ours,
+    json_derive::Ours,
     strum::VariantArray,
     strum::Display,
     Clone,
@@ -136,7 +142,7 @@ enum Progress {
     Unfinished,
 }
 
-#[derive(serde::Serialize, newtype::Ours, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, json_derive::Ours, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum RunStatus {
     Active,
@@ -292,6 +298,21 @@ enum Conclusion {
     StartupFailure,
     #[serde(other)]
     Unfinished,
+}
+
+impl Grammar<'_> for Diff {
+    type Unread = Infallible;
+
+    fn parsed(printed: &str) -> Result<Diff, Infallible> {
+        Ok(Diff(printed.to_owned()))
+    }
+}
+
+impl Diff {
+    #[must_use]
+    pub fn hunks(&self) -> Hunks<'_> {
+        Hunks::from(self.0.as_str())
+    }
 }
 
 impl Viewed {
