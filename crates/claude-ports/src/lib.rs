@@ -8,6 +8,7 @@ use json_ports::{Grammar, Json, JsonFailure};
 use machine_derive::Request;
 use newtype::Wrapping;
 use timer_ports::Timeout;
+use transcript_ports::SessionId;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
@@ -49,7 +50,8 @@ pub struct Long {
 #[request(
     program = "claude",
     words(
-        "-p", "--model", model, "--permission-mode", "bypassPermissions",
+        "-p", opened.flag(), opened.session(), "--model", model,
+        "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
         "--append-system-prompt-file", brief.display(),
         "--output-format", "stream-json", "--verbose",
@@ -61,10 +63,17 @@ pub struct Long {
 )]
 pub struct Session {
     said: String,
+    opened: Opened,
     model: Model,
     brief: Location,
     cap: Timeout,
     directory: Location,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Opened {
+    Fresh(SessionId),
+    Resumed(SessionId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
@@ -132,8 +141,39 @@ impl Long {
 
 impl Session {
     #[must_use]
-    pub fn new(said: &impl fmt::Display, brief: &Location, cap: Timeout, directory: &Location) -> Session {
-        Session { said: said.to_string(), model: Model::Opus, brief: brief.clone(), cap, directory: directory.clone() }
+    pub fn new(
+        said: &impl fmt::Display,
+        opened: Opened,
+        brief: &Location,
+        cap: Timeout,
+        directory: &Location,
+    ) -> Session {
+        Session {
+            said: said.to_string(),
+            opened,
+            model: Model::Opus,
+            brief: brief.clone(),
+            cap,
+            directory: directory.clone(),
+        }
+    }
+}
+
+impl Opened {
+    const FRESH: &'static str = "--session-id";
+    const RESUMED: &'static str = "--resume";
+
+    fn flag(&self) -> &'static str {
+        match self {
+            Opened::Fresh(_session) => Opened::FRESH,
+            Opened::Resumed(_session) => Opened::RESUMED,
+        }
+    }
+
+    fn session(&self) -> &SessionId {
+        match self {
+            Opened::Fresh(session) | Opened::Resumed(session) => session,
+        }
     }
 }
 

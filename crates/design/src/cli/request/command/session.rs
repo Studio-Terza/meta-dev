@@ -1,4 +1,4 @@
-use claude_ports::Session;
+use claude_ports::{Opened, Session};
 use dispatch_ports::Ran;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 use machine_derive::State;
@@ -15,6 +15,7 @@ use crate::cli::uttered::Uttered;
 pub struct Spawning {
     cap: Timeout,
     brief: Given,
+    opened: Opened,
     said: Body,
 }
 
@@ -28,14 +29,14 @@ struct Sitting {
 
 impl Spawning {
     #[must_use]
-    pub fn new(cap: Timeout, brief: Given, said: Body) -> Spawning {
-        Spawning { cap, brief, said }
+    pub fn new(cap: Timeout, brief: Given, opened: Opened, said: Body) -> Spawning {
+        Spawning { cap, brief, opened, said }
     }
 
     pub fn spawned<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let Spawning { cap, brief, said } = self;
+        let Spawning { cap, brief, opened, said } = self;
         let read = ground.resolved(&brief);
-        let session = Session::new(&said, read.inner(), cap, ground.workspace().inner());
+        let session = Session::new(&said, opened, read.inner(), cap, ground.workspace().inner());
         Sitting { session, cap }.driven(tape)
     }
 

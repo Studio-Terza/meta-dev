@@ -15,7 +15,7 @@ use super::count::{Axis, Count, Permille, Sought};
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do> | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]

@@ -143,6 +143,7 @@ dependencies = [
  "strum",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]
