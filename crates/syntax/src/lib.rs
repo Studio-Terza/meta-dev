@@ -31,4 +31,4 @@ pub use families::Families;
 pub use judged::{Judged, Shown, Verdict};
 pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;
-pub use tree::Holding;
+pub use tree::{Holding, Reads, Rooted};

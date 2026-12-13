@@ -15,7 +15,7 @@ use super::count::{Axis, Count, Counting, Permille, Sought};
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | subagent-stop | pre-tool-use | post-tool-use | --install) | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
@@ -38,6 +38,14 @@ pub enum Failure {
     Unplaced,
     #[error("the queue does not read as its typed TOML, so it is left as it is: {0}")]
     Unparsed(#[source] TomlFailure),
+    #[error("cannot read the findings file: {0}")]
+    Unfound(#[source] Refusal),
+    #[error(
+        "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each \
+         with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and \
+         a spec detail: {0}"
+    )]
+    Unfindable(#[source] TomlFailure),
     #[error("cannot render the queue as TOML: {0}")]
     Unwritten(#[source] TomlFailure),
     #[error("cannot read the user id that names the harness folder")]

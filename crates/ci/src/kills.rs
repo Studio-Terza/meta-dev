@@ -2,9 +2,7 @@ mod log;
 mod outcomes;
 mod report;
 
-pub(crate) use log::{Binary, BinaryName, Package};
 pub(crate) use outcomes::Mutant;
-pub(crate) use report::Reach;
 
 use std::process::ExitCode;
 

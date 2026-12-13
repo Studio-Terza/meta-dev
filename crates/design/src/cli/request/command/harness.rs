@@ -7,7 +7,7 @@ use machine::{File, List, Refusal};
 use newtype::Wrapping;
 
 use crate::cli::request::{Given, Place};
-pub use boundary::{Halt, Output, Stopped, Task, Tasks, Watch};
+pub use boundary::{Halt, Output, Stopped, Task, Tasks};
 
 #[derive(Debug)]
 pub struct Harness;

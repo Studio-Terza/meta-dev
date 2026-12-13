@@ -1,0 +1,7 @@
+[package]
+name = "zzz"
+
+[lib]
+test = false
+doctest = false
+bench = false

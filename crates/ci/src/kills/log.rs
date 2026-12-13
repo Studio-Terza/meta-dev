@@ -53,12 +53,6 @@ struct Reading {
     differed: BTreeSet<Test>,
 }
 
-impl Test {
-    pub(crate) fn binary(&self) -> Binary {
-        Binary { package: self.package.clone(), binary: self.binary.clone() }
-    }
-}
-
 impl Log {
     pub(crate) fn read(text: &Text) -> Log {
         let lines = Lines::from(text.read()).into_iter().map(Logged);
@@ -96,14 +90,6 @@ impl Stepping for Reading {
 }
 
 impl Binary {
-    pub(crate) fn new(package: Package, binary: BinaryName) -> Binary {
-        Binary { package, binary }
-    }
-
-    pub(crate) fn package(&self) -> &Package {
-        &self.package
-    }
-
     fn test(&self, name: TestName) -> Test {
         Test { package: self.package.clone(), binary: self.binary.clone(), name }
     }

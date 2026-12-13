@@ -89,7 +89,7 @@ impl<'run> Cache<'run> {
     }
 
     fn shown(&self, path: &Cached) -> Cached {
-        let inside = path.0.strip_prefix(self.working.inner()).ignoring(Ignored::Outside);
+        let inside = path.0.inside(self.working.inner());
         Cached(inside.unwrap_or_else(|| path.0.clone()))
     }
 

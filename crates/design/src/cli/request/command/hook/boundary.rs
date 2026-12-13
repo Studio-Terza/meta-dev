@@ -21,9 +21,9 @@ use transcript_ports::{Body, SessionId, TaskId, Uuid};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
-use super::super::harness::{Halt, Harness, Listing, Output, Stopped, Task, Tasks, Watch};
+use super::super::harness::{Halt, Harness, Listing, Output, Stopped, Task, Tasks};
 use super::super::ingest::{Ingest, Tally};
-use super::answers::{Answers, Moment};
+use super::answers::Answers;
 use super::reply::{Hook, Reply};
 use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
@@ -49,8 +49,6 @@ struct Matcher {
 #[derive(serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
     Bash,
-    #[serde(rename = "Agent|SendMessage")]
-    Briefs,
     #[serde(rename = "Edit|MultiEdit|Write")]
     Edits,
 }
@@ -95,13 +93,13 @@ struct Opening<'ground> {
 #[derive(Next, Debug)]
 enum Ingested<'ground> {
     Gathering(Gathering<'ground>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
 }
 
 #[derive(Next, Debug)]
 enum Gathered<'ground> {
     Tailing(Boxed<Tailing<'ground>>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
 }
 
 #[derive(Debug)]
@@ -110,7 +108,6 @@ struct Stop<'ground> {
     local: Local,
     owners: Vec<Said>,
     said: Option<Body>,
-    watch: Watch,
     fresh: Vec<Body>,
     lines: Vec<Shown>,
     unlooked: Vec<Unlooked>,
@@ -167,7 +164,7 @@ struct Measuring<'ground> {
 
 #[derive(Next, Debug)]
 enum Measured<'ground> {
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
     Locking(Locking<'ground>),
     Draining(Draining<'ground>),
     Settling(Settling<'ground>),
@@ -175,7 +172,7 @@ enum Measured<'ground> {
 }
 
 #[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Reply<'static>, Failure>>, by = Finishing::finished)]
+#[edge(on = Applied, to = Ended<Result<Reply, Failure>>, by = Finishing::finished)]
 struct Finishing {
     lines: Vec<Shown>,
 }
@@ -400,8 +397,8 @@ impl Settings {
 
     const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
         match event {
-            HookEvent::Stop | HookEvent::SubagentStop => &[None],
-            HookEvent::PreToolUse => &[Some(Tool::Bash), Some(Tool::Briefs)],
+            HookEvent::Stop => &[None],
+            HookEvent::PreToolUse => &[Some(Tool::Bash)],
             HookEvent::PostToolUse => &[Some(Tool::Bash), Some(Tool::Edits)],
         }
     }
@@ -420,14 +417,10 @@ impl Settings {
     const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
         Seconds(match event {
             HookEvent::Stop => 3600,
-            HookEvent::SubagentStop => 1500,
-            HookEvent::PreToolUse => match matcher {
-                Some(Tool::Briefs) => 300,
-                Some(Tool::Bash | Tool::Edits) | None => 30,
-            },
+            HookEvent::PreToolUse => 30,
             HookEvent::PostToolUse => match matcher {
                 Some(Tool::Edits) => 30,
-                Some(Tool::Bash | Tool::Briefs) | None => 1800,
+                Some(Tool::Bash) | None => 1800,
             },
         })
     }
@@ -552,7 +545,7 @@ impl Hook for Stopping {
         &'hook self,
         ground: &'hook Ground,
         tape: Tape<A>,
-    ) -> Played<Result<Reply<'hook>, Failure>> {
+    ) -> Played<Result<Reply, Failure>> {
         Ingest::begun(ground, Persistence::File, Opening { stopping: self, ground }).driven(tape)
     }
 }
@@ -563,7 +556,7 @@ impl Stopping {
     const OVERRUN: &'static str =
         "OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them:";
 
-    fn decided(lines: &[Shown]) -> Reply<'static> {
+    fn decided(lines: &[Shown]) -> Reply {
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
         let joined = || lines.iter().map(Shown::read).collect::<Vec<&str>>().join("\n");
         lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
@@ -575,12 +568,6 @@ impl Stopping {
             Halt::Stalled => Some(Shown::said(Self::STALLED)),
             Halt::Live => None,
         }
-    }
-
-    fn watch(&self, local: &Local) -> Watch {
-        let named = local.work.as_ref().map(|worker| &worker.session);
-        let woken = named.zip(self.session.as_ref()).filter(|(work, session)| work == session);
-        woken.map_or(Watch::Tasks, |_woken| Watch::Reconciler)
     }
 
     fn overran(fresh: &[Body]) -> Shown {
@@ -642,9 +629,8 @@ impl<'ground> Measuring<'ground> {
                     Err(_unread) => (Vec::new(), Some(Unlooked::Owners)),
                 };
                 let said = stopping.said.clone().or(last);
-                let watch = stopping.watch(&local);
                 let unlooked = unsaid.into_iter().chain(unheard).chain(unlisted).collect();
-                let stop = Stop { ground, local, owners, said, watch, fresh: Vec::new(), lines: Vec::new(), unlooked };
+                let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new(), unlooked };
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
                     overruns: Fetch(Overruns),
@@ -681,10 +667,7 @@ impl<'ground> Measuring<'ground> {
         });
         let fresh: Vec<Body> =
             tasks.iter().flat_map(Tasks::hung).filter(|task| reported.contains(task).not()).cloned().collect();
-        let halt = fresh
-            .first()
-            .map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun)
-            .watched(stop.watch);
+        let halt = fresh.first().map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun);
         let history = stop.owners.clone();
         let (scratch, file) = (stop.ground.kept(Kept::Agents), stop.ground.kept(Kept::Tree));
         let said = stop.said.clone();
@@ -693,13 +676,7 @@ impl<'ground> Measuring<'ground> {
         match (made, said) {
             (Err(refused), _said) => Looked::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
             (Ok(_made), Some(last)) => {
-                let looking = Looking {
-                    scratch: &scratch,
-                    said: &last,
-                    moment: Moment::Stopping,
-                    history: &history,
-                    file: &file,
-                };
+                let looking = Looking { scratch: &scratch, said: &last, history: &history, file: &file };
                 Grove::looked(looking, Tree::read(planted), measuring)
             }
             (Ok(_made), None) => Looked::Found(measuring.take(Answers::none())),
@@ -707,10 +684,10 @@ impl<'ground> Measuring<'ground> {
     }
 
     fn measured(self, answers: Answers) -> Measured<'ground> {
-        let Measuring { stop: Stop { ground, local, owners, said, watch, fresh, unlooked, .. }, halt } = self;
+        let Measuring { stop: Stop { ground, local, owners, said, fresh, unlooked, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
         let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
-        let stop = Stop { ground, local, owners, said, watch, fresh, lines, unlooked };
+        let stop = Stop { ground, local, owners, said, fresh, lines, unlooked };
         match queued {
             Some(file) => Measured::Locking(Locking { lock: Lock(file.file()), read: Read(file.file()), stop, file }),
             None => Measured::Rewriting(stop.finished(None, Emitted::default())),
@@ -796,7 +773,7 @@ impl<'ground> Measuring<'ground> {
 }
 
 impl Finishing {
-    fn finished(self, applied: Applied) -> Ended<Result<Reply<'static>, Failure>> {
+    fn finished(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
         let Applied { queued, stored } = applied;
         let unwritten = match queued {
             Ok(()) => None,

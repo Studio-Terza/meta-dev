@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::io::{self, Write};
-use std::process::ExitCode;
 
 use file_ports::Location;
 use json_ports::Json;
@@ -139,15 +138,6 @@ impl Judged {
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
             Shown::Gate | Shown::Smells(_) | Shown::Families => Ok(decided),
-        }
-    }
-}
-
-impl From<Verdict> for ExitCode {
-    fn from(verdict: Verdict) -> ExitCode {
-        match verdict {
-            Verdict::Clean => ExitCode::SUCCESS,
-            Verdict::Violations | Verdict::Refused => ExitCode::FAILURE,
         }
     }
 }

@@ -7,7 +7,7 @@ pub enum Outcome {
     Settings,
     Hooked(HookEvent),
     Blocked,
-    Briefed,
+    Found,
     Escalated,
     Released,
     Respelled,

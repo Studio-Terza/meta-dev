@@ -1,4 +1,5 @@
 mod emit;
+mod finding;
 mod harness;
 mod hook;
 mod ingest;
@@ -16,13 +17,14 @@ use machine::{Answerer, Driven, Ended, Played, Tape};
 use newtype::Enumerated;
 use timer_ports::{Timeout, Wall};
 
-use super::Ground;
 use super::persistence::Persistence;
+use super::{Given, Ground};
 use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use design_messages::Day;
+use finding::Found;
 use hook::Hooked;
 pub use ingest::Ingest;
 use ingest::Told;
@@ -42,6 +44,7 @@ pub enum Command {
     Plant(Rooting),
     Remember,
     Hook(Hooked),
+    Findings(Given),
     Wait(Waiting),
     Reconcile(Persistence),
     Version,
@@ -67,6 +70,8 @@ enum Word {
     Memory,
     #[strum(serialize = "hook")]
     Hook,
+    #[strum(serialize = "findings")]
+    Findings,
     #[strum(serialize = "wait")]
     Wait,
     #[strum(serialize = "reconcile")]
@@ -114,6 +119,7 @@ impl Command {
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
+            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(file.path()))),
             _ => Err(Failure::Usage),
         }
     }
@@ -127,6 +133,7 @@ impl Command {
             | Command::Plant(_)
             | Command::Remember
             | Command::Hook(Hooked::Install)
+            | Command::Findings(_)
             | Command::Wait(_)
             | Command::Reconcile(_)
             | Command::Version => Ok(None),
@@ -150,6 +157,7 @@ impl Command {
             Command::Plant(rooting) => Plant::begun(ground, rooting).driven(tape),
             Command::Remember => Remember::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
+            Command::Findings(given) => Found::begun(ground, &given).driven(tape),
             Command::Wait(waiting) => waiting.waited(tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
             Command::Version => Ended(built.uttered()).driven(tape),

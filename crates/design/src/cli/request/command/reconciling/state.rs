@@ -1,28 +1,21 @@
 use console_ports::Shown;
-use dispatch_ports::{Pid, Ran};
+use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber, RunId};
 use machine::{Driven, Edge, Refusal, Unlock, Written};
-use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal, Session};
+use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal};
 use timer_ports::Wall;
 
 use super::super::super::persistence::Persistence;
 use super::super::emit::Applied;
-use super::tending::{Restarting, State, Tended, Work};
 use crate::cli::failure::Failure;
 use crate::cli::request::{
-    BranchName, Cause, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
+    BranchName, Cause, Churned, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Merges {
     Taken { specs: Option<Place> },
     Withheld,
-}
-
-#[derive(Debug)]
-pub enum Installs {
-    Withheld,
-    Taken(Site),
 }
 
 #[derive(Debug)]
@@ -41,7 +34,6 @@ pub struct Ledger {
 pub struct Site {
     pub scratch: Place,
     pub workspace: Place,
-    pub work: Option<Work>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -50,7 +42,6 @@ pub struct Heads {
     pub installed: Option<CommitSha>,
     pub landed: Vec<Landed>,
     pub checkouts: Vec<Checkout>,
-    pub work: Option<Session>,
 }
 
 #[derive(Clone, Debug)]
@@ -68,11 +59,12 @@ pub struct Reconciles<K> {
     pub queue: Queue,
     pub persistence: Persistence,
     pub merges: Merges,
-    pub installs: Installs,
+    pub installs: Site,
     pub escalations: Escalations,
     pub heads: Heads,
     pub unmade: Option<Unmade>,
     pub missed: Vec<Misses>,
+    pub churned: Vec<Churned>,
     pub then: K,
 }
 
@@ -112,7 +104,6 @@ pub struct Carrying {
     escalations: Vec<Carried<Raised, Queued>>,
     merges: Vec<Carried<Merge, Merged>>,
     removals: Vec<Carried<Removal, Made>>,
-    restart: Option<Carried<Restarting, Made>>,
 }
 
 #[derive(Debug)]
@@ -155,20 +146,12 @@ pub enum Made {
     Planned,
     Done,
     Refused,
-    Withheld,
 }
 
 pub(super) trait Outcome: Copy + PartialEq {
     const PLANNED: Self;
     const DONE: Self;
     const REFUSED: Self;
-}
-
-#[derive(newtype::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Followed {
-    Updated(PullNumber),
-    Behind(PullNumber),
 }
 
 #[derive(newtype::Ours, serde::Serialize, Debug)]
@@ -181,7 +164,6 @@ enum Told {
     Escalate { pull: PullNumber, cause: Cause, carried: Queued },
     Merge { pull: PullNumber, head: Sha, carried: Merged },
     Remove { pull: PullNumber, checkout: Given, carried: Made },
-    Restart { replaced: Vec<Pid>, carried: Made },
     Unmade { step: InstallStep, said: Option<Complaint> },
 }
 
@@ -249,17 +231,7 @@ impl<E, O: Outcome> Carried<E, O> {
 }
 
 impl Carrying {
-    pub(super) fn new(
-        plan: Plan,
-        state: State,
-        merges: &Merges,
-        installs: &Installs,
-        escalations: &Escalations,
-    ) -> Carrying {
-        let site = match installs {
-            Installs::Taken(_) => Made::Planned,
-            Installs::Withheld => Made::Withheld,
-        };
+    pub(super) fn new(plan: Plan, merges: &Merges, escalations: &Escalations) -> Carrying {
         let landing = match merges {
             Merges::Taken { .. } => Merged::Planned,
             Merges::Withheld => Merged::Withheld,
@@ -269,14 +241,13 @@ impl Carrying {
             Escalations::Withheld => Queued::Withheld,
         };
         Carrying {
-            install: plan.install.map(|head| Carried::planned(head, site)),
+            install: plan.install.map(|head| Carried::planned(head, Made::Planned)),
             cancels: Carried::all(plan.cancels, Attempted::Planned),
             updates: Carried::all(plan.updates, Attempted::Planned),
             dispatches: Carried::all(plan.dispatches, Attempted::Planned),
             escalations: Carried::all(plan.escalations, ledger),
             merges: Carried::all(plan.merges, landing),
-            removals: Carried::all(plan.removals, site),
-            restart: plan.restart.map(|restart| Carried::planned(Restarting { restart, state }, site)),
+            removals: Carried::all(plan.removals, Made::Planned),
         }
     }
 
@@ -306,10 +277,6 @@ impl Carrying {
 
     pub(super) fn removals(&self) -> impl Iterator<Item = &Removal> {
         Carried::pending(&self.removals)
-    }
-
-    pub(super) fn restart(&self) -> Option<&Restarting> {
-        self.restart.as_ref().filter(|restart| restart.outcome == Made::Planned).map(|restart| &restart.effect)
     }
 
     pub(super) fn heard(self, heard: Heard) -> Carrying {
@@ -346,21 +313,9 @@ impl Carrying {
     fn installed(self, outcome: Made) -> Carrying {
         let install = self.install.map(|carried| match carried.outcome {
             Made::Planned => Carried { outcome, ..carried },
-            Made::Done | Made::Refused | Made::Withheld => carried,
+            Made::Done | Made::Refused => carried,
         });
         Carrying { install, ..self }
-    }
-
-    pub(super) fn restarted(self, tended: Tended) -> Carrying {
-        let outcome = match tended {
-            Tended::Resumed => Made::Done,
-            Tended::Refused => Made::Refused,
-        };
-        let restart = self.restart.map(|carried| match carried.outcome {
-            Made::Planned => Carried { outcome, ..carried },
-            Made::Done | Made::Refused | Made::Withheld => carried,
-        });
-        Carrying { restart, ..self }
     }
 
     fn told(&self) -> Vec<Told> {
@@ -390,10 +345,6 @@ impl Carrying {
             checkout: Given::new(carried.effect.checkout.clone()),
             carried: carried.outcome,
         });
-        let restart = self
-            .restart
-            .iter()
-            .map(|carried| Told::Restart { replaced: carried.effect.pids(), carried: carried.outcome });
         install
             .chain(cancels)
             .chain(updates)
@@ -401,7 +352,6 @@ impl Carrying {
             .chain(escalations)
             .chain(merges)
             .chain(removals)
-            .chain(restart)
             .collect()
     }
 
@@ -413,8 +363,7 @@ impl Carrying {
             || self.dispatches.iter().any(|carried| carried.refused().is_some())
             || self.escalations.iter().any(|carried| carried.refused().is_some())
             || self.merges.iter().any(|carried| carried.refused().is_some())
-            || self.removals.iter().any(|carried| carried.refused().is_some())
-            || self.restart.iter().any(|carried| carried.refused().is_some());
+            || self.removals.iter().any(|carried| carried.refused().is_some());
         if refused { Err(Refused) } else { Ok(Completed) }
     }
 }
@@ -468,11 +417,6 @@ impl Reconciled {
         self.carrying.completed()
     }
 
-    pub fn dispatch(&self, pull: PullNumber) -> Option<Attempted> {
-        let found = self.carrying.dispatches.iter().find(|carried| carried.effect.pull == pull);
-        found.map(|carried| carried.outcome)
-    }
-
     pub fn said(&self) -> Option<Shown> {
         (!self.carrying.told().is_empty() || self.unmade.is_some()).then(|| self.shown())
     }
@@ -484,22 +428,8 @@ impl Reconciled {
         Shown::said(lines.collect::<String>())
     }
 
-    pub fn escalation(&self, pull: PullNumber) -> Option<&Raised> {
-        let done = self.carrying.escalations.iter().filter(|carried| carried.outcome == Queued::Done);
-        done.map(|carried| &carried.effect).find(|raised| raised.pull == pull)
-    }
-
     pub fn installed(&self) -> Result<Installed, Unmade> {
         self.unmade.clone().map_or(Ok(Installed), Err)
-    }
-
-    pub fn followed(&self) -> Vec<Followed> {
-        let followed = self.carrying.updates.iter().filter_map(|carried| match carried.outcome {
-            Attempted::Done => Some(Followed::Updated(carried.effect)),
-            Attempted::Refused => Some(Followed::Behind(carried.effect)),
-            Attempted::Planned => None,
-        });
-        followed.collect()
     }
 }
 
@@ -512,13 +442,5 @@ impl Unmade {
 impl From<InstallStep> for Unmade {
     fn from(step: InstallStep) -> Unmade {
         Unmade { step, said: None }
-    }
-}
-
-impl Followed {
-    pub fn pull(self) -> PullNumber {
-        match self {
-            Followed::Updated(pull) | Followed::Behind(pull) => pull,
-        }
     }
 }

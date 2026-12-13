@@ -2,7 +2,6 @@ use file_ports::Text;
 use gh_ports::Repository;
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
-use transcript_ports::SessionId;
 
 use super::place::{Given, Place};
 use crate::cli::failure::Failure;
@@ -13,14 +12,6 @@ pub struct Local {
     pub repository: Option<Repository>,
     pub queue: Option<Given>,
     pub specs: Option<Given>,
-    pub work: Option<Worker>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Worker {
-    pub session: SessionId,
-    pub transcript: Given,
-    pub brief: Given,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

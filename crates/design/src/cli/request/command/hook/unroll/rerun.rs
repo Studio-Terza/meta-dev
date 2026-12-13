@@ -23,7 +23,7 @@ pub(super) enum Gate {
     Checking(Checking),
     Reading(Reading),
     Applying(Applying<Concluding>),
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
 }
 
 #[derive(Clone, Debug)]
