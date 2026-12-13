@@ -17,7 +17,6 @@ use newtype::Ours;
 #[strum(serialize_all = "kebab-case")]
 pub enum HookEvent {
     Stop,
-    SubagentStop,
     PreToolUse,
     PostToolUse,
 }

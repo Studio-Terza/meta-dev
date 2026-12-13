@@ -128,7 +128,6 @@ pub(crate) enum Target {
 pub(crate) enum Cause {
     Blocked,
     Blocker(Blocker),
-    Unread(UnreadStep),
     Repeated(Workflow),
     Rerun(Workflow),
     Cancelled(Workflow),
@@ -160,29 +159,6 @@ pub(crate) enum Blocker {
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(transparent)]
 pub(crate) struct Function(Vec<Segment>);
-
-#[derive(
-    strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
-)]
-#[strum(serialize_all = "kebab-case")]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum UnreadStep {
-    Ending,
-    Head,
-    Dispatch,
-    Overdue,
-    Checks,
-    NoCheckout,
-    NoSpecs,
-    Remote,
-    Commits,
-    Spec,
-    Detail,
-    Open,
-    Worktrees,
-    Status,
-    Unscheduled,
-}
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Edge, Ours, PartialEq, Eq)]
 #[edge(from = Absent, on = Kept, by = Absent::opened)]
@@ -266,11 +242,6 @@ impl Queue {
             .collect()
     }
 
-    pub fn clearing(passed: &[Target]) -> QueuePatch {
-        let escalations = passed.iter().map(|target| (Scope::Target(target.clone()), None)).collect();
-        QueuePatch { escalations, ..QueuePatch::default() }
-    }
-
     pub fn directories(&self) -> Vec<Given> {
         let escalated = self.escalations.keys().filter_map(Scope::directory);
         let directories: BTreeSet<Given> =
@@ -335,11 +306,6 @@ impl Queue {
     pub fn installed(self) -> Queue {
         let merged: Vec<PullNumber> = self.uninstalled.keys().copied().collect();
         self.closed::<Uninstalled, PullNumber>(merged)
-    }
-
-    pub fn unblocked(&self) -> Option<Detail> {
-        let asked = |detail: &Detail| self.escalations.keys().any(|scope| *scope == Scope::Question(detail.clone()));
-        self.specs.keys().find(|detail| !asked(detail)).cloned()
     }
 
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
@@ -560,7 +526,6 @@ impl From<&Escalated> for Scope {
                 None,
                 Cause::Blocked
                 | Cause::Blocker(Blocker::Design(_) | Blocker::Infrastructure)
-                | Cause::Unread(_)
                 | Cause::Repeated(_)
                 | Cause::Rerun(_)
                 | Cause::Cancelled(_)
@@ -618,29 +583,11 @@ impl From<reconcile::Cause> for Cause {
 }
 
 impl Detail {
-    pub fn titled(&self, spec: &Text) -> Result<Heading, UnreadStep> {
-        let read = Toml::read::<Spec>(spec.read()).ignoring(Ignored::Untitled).ok_or(UnreadStep::Spec)?;
-        let entry = read.entry(self).ok_or(UnreadStep::Detail)?;
-        entry.open().map(|open| open.title().clone()).ok_or(UnreadStep::Unscheduled)
-    }
-
     fn entry<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Entry> {
         specs.iter().find_map(|spec| spec.entry(self))
     }
 
     pub fn heading<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Heading> {
         self.entry(specs).map(Entry::title)
-    }
-}
-
-impl From<grammar::report::Cause<'_>> for Blocker {
-    fn from(cause: grammar::report::Cause<'_>) -> Blocker {
-        match cause {
-            grammar::report::Cause::Design(function) => Blocker::Design(Function(
-                function.segments().into_iter().map(|named| Segment(named.to_owned())).collect(),
-            )),
-            grammar::report::Cause::Question(cited) => Blocker::Question(Detail::from(cited)),
-            grammar::report::Cause::Infrastructure => Blocker::Infrastructure,
-        }
     }
 }

@@ -11,11 +11,8 @@ use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
 use machine::{Answerer, Driven, Ended, Next, Played, Read, Stat, State, Tape};
-use transcript_ports::{AgentId, SessionId};
 
 use super::super::Ground;
-use super::bounds::Bounds;
-use super::brief::Brief;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -27,19 +24,13 @@ use rerun::{Gate, Merging};
 #[serde(try_from = "Arrived")]
 pub struct Running {
     cwd: Given,
-    agent: Option<AgentId>,
-    session: Option<SessionId>,
-    tool: Tool,
+    input: Input,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Arrived {
     #[serde(default)]
     cwd: Given,
-    #[serde(rename = "agent_id", default)]
-    agent: Option<AgentId>,
-    #[serde(rename = "session_id", default)]
-    session: Option<SessionId>,
     tool_name: Named,
     tool_input: Raw,
 }
@@ -47,15 +38,6 @@ struct Arrived {
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 enum Named {
     Bash,
-    Agent,
-    SendMessage,
-}
-
-#[derive(Debug)]
-enum Tool {
-    Bash(Input),
-    Agent(Brief),
-    SendMessage(Brief),
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -97,21 +79,6 @@ enum Denial {
                          that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute \
                          paths, or edit files with the Edit or Write tools.")]
     Unresolved { written: Written },
-    #[strum(serialize = "Refused: the path below is outside your worktree, your scratchpad, your background task \
-                         outputs and the shared paths your brief names. Work only inside them.")]
-    Outside { path: Given, worktree: Given },
-    #[strum(serialize = "Refused: the path below cannot be worked out (a variable that is not set, a ~ or command \
-                         output), so it may reach outside your worktree. Write the path out absolutely.")]
-    Unbounded { written: Written, worktree: Given },
-    #[strum(serialize = "Refused: no lead message carries a `Worktree: /absolute/path` line, and there is none in \
-                         this transcript, so where your commands may reach is unknown. End your turn with BLOCKED \
-                         and ask the lead to send that line, with a `Shared: /absolute/path` line for each read-only \
-                         shared path.")]
-    Unbriefed,
-    #[strum(serialize = "Refused: a new agent's brief must carry a `Worktree: /absolute/path` line naming the one \
-                         directory its commands may work in, and a `Shared: /absolute/path` line for each read-only \
-                         shared path it may read. Add them and spawn it again.")]
-    Unscoped,
     #[strum(serialize = "Refused: the merge of the pull request below names no repository it can read, so the gate \
                          cannot tell whose pull request it would check. Name it: gh pr merge <number> -R \
                          <owner>/<name>.")]
@@ -128,7 +95,6 @@ struct Placed {
 struct Judging<'ground> {
     ground: &'ground Ground,
     cwd: Place,
-    scope: Scope,
     markers: BTreeMap<Place, Kind>,
 }
 
@@ -141,28 +107,16 @@ enum Verdict {
 
 #[derive(Next, Debug)]
 enum Probed<'ground> {
-    Ended(Ended<Result<Reply<'static>, Failure>>),
+    Ended(Ended<Result<Reply, Failure>>),
     Locating(Locating<'ground>),
-}
-
-#[derive(Debug)]
-enum Scope {
-    Lead,
-    Bounded(Bounds),
-    Unbriefed,
 }
 
 impl TryFrom<Arrived> for Running {
     type Error = JsonFailure;
 
     fn try_from(arrived: Arrived) -> Result<Running, JsonFailure> {
-        let Arrived { cwd, agent, session, tool_name, tool_input } = arrived;
-        let tool = match tool_name {
-            Named::Bash => Tool::Bash(tool_input.decoded()?),
-            Named::Agent => Tool::Agent(tool_input.decoded()?),
-            Named::SendMessage => Tool::SendMessage(tool_input.decoded()?),
-        };
-        Ok(Running { cwd, agent, session, tool })
+        let Arrived { cwd, tool_name: Named::Bash, tool_input } = arrived;
+        Ok(Running { cwd, input: tool_input.decoded()? })
     }
 }
 
@@ -171,23 +125,11 @@ impl Hook for Running {
         &'hook self,
         ground: &'hook Ground,
         tape: Tape<A>,
-    ) -> Played<Result<Reply<'hook>, Failure>> {
-        match &self.tool {
-            Tool::Bash(input) => {
-                let judging =
-                    Judging { ground, cwd: ground.resolved(&self.cwd), scope: Scope::Lead, markers: BTreeMap::new() };
-                let briefing = self.session.as_ref().zip(self.agent.as_ref());
-                let read = briefing.map(|(session, agent)| Read(ground.subagent(session, agent).file()));
-                let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
-                let stats = markers.iter().map(|marker| Stat(marker.file())).collect();
-                Probing { briefing: read, markers: stats, running: self, input, judging }.driven(tape)
-            }
-            Tool::Agent(brief) => match brief.bounded() {
-                Some(_briefed) => brief.told(ground, tape),
-                None => Ended(Ok(Reply::Deny { reason: Denial::Unscoped.shown() })).driven(tape),
-            },
-            Tool::SendMessage(brief) => brief.told(ground, tape),
-        }
+    ) -> Played<Result<Reply, Failure>> {
+        let judging = Judging { ground, cwd: ground.resolved(&self.cwd), markers: BTreeMap::new() };
+        let markers = Judging::plain(&self.input).map_or_default(|plain| judging.markers(&plain));
+        let stats = markers.iter().map(|marker| Stat(marker.file())).collect();
+        Probing { markers: stats, input: &self.input, judging }.driven(tape)
     }
 }
 
@@ -195,10 +137,7 @@ impl Hook for Running {
 #[state(Next = Probed<'ground>, by = Judging::probing)]
 struct Probing<'ground> {
     #[asks]
-    briefing: Option<Read>,
-    #[asks]
     markers: Vec<Stat>,
-    running: &'ground Running,
     input: &'ground Input,
     judging: Judging<'ground>,
 }
@@ -214,23 +153,10 @@ struct Locating<'ground> {
 }
 
 impl<'ground> Judging<'ground> {
-    fn probing(
-        state: Probing<'ground>,
-        briefing: Option<Result<Text, machine::Refusal>>,
-        kinds: Vec<Kind>,
-    ) -> Probed<'ground> {
-        let Probing { running, input, judging, .. } = state;
-        let scope = match (&running.agent, briefing, &running.session) {
-            (Some(_agent), Some(read), Some(session)) => {
-                let bounds =
-                    read.ignoring(Ignored::Unbriefed).and_then(|text| Bounds::briefed(&text, judging.ground, session));
-                bounds.map_or(Scope::Unbriefed, Scope::Bounded)
-            }
-            (Some(_agent), _, _) => Scope::Unbriefed,
-            (None, _, _) => Scope::Lead,
-        };
+    fn probing(state: Probing<'ground>, kinds: Vec<Kind>) -> Probed<'ground> {
+        let Probing { input, judging, .. } = state;
         let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
-        let judged = Judging { scope, markers: markers.into_iter().zip(kinds).collect(), ..judging };
+        let judged = Judging { markers: markers.into_iter().zip(kinds).collect(), ..judging };
         match judged.judged(input) {
             Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: denial.shown() }))),
             Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
@@ -284,12 +210,7 @@ impl<'ground> Judging<'ground> {
             .first()
             .map(|deletion| Denial::Unruled(Line::new(deletion.to_string())))
             .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(program.to_string()))))
-            .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)))
-            .or_else(|| match &self.scope {
-                Scope::Lead => None,
-                Scope::Bounded(bounds) => self.escaped(bounds, plain.named()),
-                Scope::Unbriefed => Some(Denial::Unbriefed),
-            });
+            .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)));
         let merging = || {
             let (pull, merged) =
                 plain.merges().iter().find_map(|merged| Some((self.ground.merged(merged)?, merged)))?;
@@ -299,19 +220,6 @@ impl<'ground> Judging<'ground> {
             })
         };
         refused.map_or_else(|| merging().unwrap_or(Verdict::Passed), Verdict::Denied)
-    }
-
-    fn escaped(&self, bounds: &Bounds, named: &[Target]) -> Option<Denial> {
-        let worktree = || self.ground.rendered(bounds.worktree());
-        named.iter().find_map(|written| match self.expanded(written) {
-            Some(given) => {
-                let absolute = given.absolute()?.normalised();
-                bounds
-                    .outside(&absolute)
-                    .map(|outside| Denial::Outside { path: self.ground.rendered(outside), worktree: worktree() })
-            }
-            None => Some(Denial::Unbounded { written: Written(written.text().to_owned()), worktree: worktree() }),
-        })
     }
 
     fn refusal(&self, edited: &Edited) -> Option<Denial> {

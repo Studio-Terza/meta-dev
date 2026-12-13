@@ -5,8 +5,7 @@ use git_ports::{Branch, CommitSha};
 use machine::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Diff, Found, Head, JobId, Listed, Open, Opened, Run, Viewed,
-    Workflowed,
+    Attempted, Check, Closed, Compared, Described, Diff, Found, Head, Listed, Open, Opened, Run, Viewed, Workflowed,
 };
 use crate::names::{PullNumber, Repository, RunId};
 
@@ -74,23 +73,6 @@ pub struct BranchPull {
     answer = json(Vec<Listed>),
 )]
 pub struct PullList {
-    pub repository: Repository,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words(
-        "pr", "create", Gh::REPO, repository, "--head", branch, "--base", Gh::BASE, "--title", title, "--body", body,
-    ),
-    timeout = Gh::QUICK,
-    answer = ran,
-)]
-pub struct PullCreate {
-    pub branch: Branch,
-    pub title: String,
-    pub body: String,
     pub repository: Repository,
     pub directory: Location,
 }
@@ -316,19 +298,6 @@ pub struct RunAttempt {
     number: u32,
     repository: Repository,
     directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("run", "view", "--job", job, Gh::REPO, repository, "--log-failed"),
-    timeout = Gh::QUICK,
-    answer = ran,
-)]
-pub struct JobLog {
-    pub job: JobId,
-    pub repository: Repository,
-    pub directory: Location,
 }
 
 impl Run {

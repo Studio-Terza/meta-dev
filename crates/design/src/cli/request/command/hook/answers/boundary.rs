@@ -19,15 +19,6 @@ use invariants::Ignoring;
 #[derive(Debug)]
 pub struct Asked {
     question: Body,
-    moment: Moment,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-pub(crate) enum Moment {
-    #[strum(serialize = "An AI agent just ended its turn with this message to its owner:")]
-    Stopping,
-    #[strum(serialize = "An AI agent is about to send this brief or message to another agent, who will act on it:")]
-    Briefing,
 }
 
 #[derive(Debug)]
@@ -80,6 +71,7 @@ pipeline::measured! {
 pub struct Replied<'reply>(&'reply Reply);
 
 impl Asked {
+    pub(crate) const STOPPED: &'static str = "An AI agent just ended its turn with this message to its owner:";
     const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
                                      its timestamp, its body and, when it replied to the lead, the lead's message \
                                      it answered.\nList every passage that bears on the message: an earlier answer \
@@ -90,8 +82,8 @@ impl Asked {
                                      excerpt of its body copied exactly, character for character, one or two \
                                      sentences}. Reply [] if none bear on it.";
 
-    pub fn new(said: &Body, moment: Moment) -> Asked {
-        Asked { question: said.clone(), moment }
+    pub fn new(said: &Body) -> Asked {
+        Asked { question: said.clone() }
     }
 
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
@@ -106,8 +98,7 @@ impl Asked {
 
     fn said(&self, history: &[Said]) -> Shown {
         let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        let moment: &'static str = self.moment.into();
-        Shown::said(format!("{moment}\n{}\n\n{}\n\n{json}", self.question, Asked::SELECTING))
+        Shown::said(format!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
     }
 }
 
@@ -203,8 +194,7 @@ impl Answers {
     pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
         let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
         let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
-        let moment: &'static str = Moment::Stopping.into();
-        let asked = format!("{moment}\n{said}\n\n{}\n\n{excerpts}", Answers::JUDGING);
+        let asked = format!("{}\n{said}\n\n{}\n\n{excerpts}", Asked::STOPPED, Answers::JUDGING);
         self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
     }
 

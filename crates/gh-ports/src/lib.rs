@@ -11,7 +11,7 @@ pub use answers::{
 pub use git_ports::{CommitSha, Unhexed};
 pub use names::{CheckName, Named, Owner, PullNumber, Repository, RunId, Unnamed, Unowned};
 pub use requests::{
-    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, ClosedPulls, Compare, JobLog,
-    MainHead, MutantsDispatch, OpenPulls, PullCreate, PullDiff, PullFiles, PullHead, PullList, PullMerge, RecentRuns,
-    RemoteHead, RunAttempt, RunCancel, RunList,
+    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, ClosedPulls, Compare, MainHead,
+    MutantsDispatch, OpenPulls, PullDiff, PullFiles, PullHead, PullList, PullMerge, RecentRuns, RemoteHead, RunAttempt,
+    RunCancel, RunList,
 };
