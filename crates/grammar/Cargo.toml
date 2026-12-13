@@ -29,6 +29,7 @@ thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 proptest.workspace = true
 serde.workspace = true
 test-failure = { path = "../test-failure" }

@@ -9,8 +9,14 @@ use expand::state::Next;
 use expand::step::Step;
 use expand::store::{Entry, Nullable};
 use expand::{Expansion, Input};
+use failure_derive::Embedded;
+use file_ports::Location;
 use proc_macro2::TokenStream;
-use test_failure::{Failed, Passed};
+use test_failure::{Embedded, Failed, Passed};
+
+#[derive(Embedded)]
+#[embedded("derived.toml", "derived.txt")]
+struct Goldens;
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
@@ -53,7 +59,7 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
 
 #[test]
 fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
-    let derived: Derived = test_failure::cases!("tests/derived.toml")?;
+    let derived: Derived = Goldens::tree().cases(&Location::from("derived.toml"))?;
     let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
         Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
     };
@@ -72,5 +78,5 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
         .collect::<Result<String, Failed>>()?;
-    test_failure::golden!("tests/derived.txt").checked(&shown)
+    Goldens::tree().golden(&Location::from("derived.txt")).checked(&shown)
 }

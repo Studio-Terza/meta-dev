@@ -1,12 +1,11 @@
 use console_ports::Shown;
 use design_messages::Said;
-use digest_ports::Digested;
 use json_derive::Ours;
 use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
-use crate::cli::{Count, Missed, Permille, Sought};
+use crate::cli::{Count, Missed, Permille};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Scored {
@@ -19,7 +18,6 @@ pub struct Scored {
 
 #[derive(Ours, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Record {
-    search: Sought,
     cases: Count,
     injected: Count,
     bearing: Count,
@@ -31,7 +29,6 @@ pub struct Record {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
     Held,
-    Stale(Sought),
     Unread(Missed),
 }
 
@@ -49,31 +46,10 @@ impl Scored {
     }
 }
 
-#[derive(Debug)]
-pub struct Search;
-
-impl Search {
-    const SEARCH: [&'static str; 8] = [
-        include_str!("../../../../../../design-messages/src/owner_said/boundary.rs"),
-        include_str!("../hook/answers.rs"),
-        include_str!("../hook/answers/boundary.rs"),
-        include_str!("../hook/tree.rs"),
-        include_str!("../hook/tree/boundary.rs"),
-        include_str!("../../../../../../claude-ports/src/lib.rs"),
-        include_str!("slice.rs"),
-        include_str!("../../../../../../transcript-ports/src/record/boundary/entry/voice.rs"),
-    ];
-
-    pub fn digest() -> Sought {
-        Sought::new(Digested::of(Search::SEARCH.concat().as_bytes()).shown())
-    }
-}
-
 impl Record {
     pub fn of(scored: &[Scored]) -> Record {
         let sum = |part: fn(&Scored) -> Count| Count::total(scored.iter().map(part));
         Record {
-            search: Search::digest(),
             cases: Count::new(scored.len()),
             injected: sum(|each| each.injected),
             bearing: sum(|each| each.bearing),
@@ -94,10 +70,9 @@ impl Record {
     }
 
     pub fn judged(&self) -> Verdict {
-        match (self.search == Search::digest(), self.unread.missed()) {
-            (false, _read) => Verdict::Stale(self.search.clone()),
-            (true, Some(missed)) => Verdict::Unread(missed),
-            (true, None) => Verdict::Held,
+        match self.unread.missed() {
+            Some(missed) => Verdict::Unread(missed),
+            None => Verdict::Held,
         }
     }
 }

@@ -4,13 +4,18 @@ use std::process::ExitCode;
 use ci::Cli;
 use console_ports::{Argument, Shown};
 use dispatch_ports::Call;
+use failure_derive::Embedded;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype_derive::{Deserialize, Newtype};
-use test_failure::{Failed, Passed};
+use test_failure::{Embedded, Failed, Passed};
 use timer_ports::Wall;
 
 use ports::Word;
+
+#[derive(Embedded)]
+#[embedded("cases.toml")]
+struct Goldens;
 
 #[derive(Debug, serde::Deserialize)]
 struct Fixture {
@@ -55,7 +60,7 @@ enum Filing {
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!("tests/cases.toml")?;
+    let cases: Fixture = Goldens::tree().cases(&Location::from("cases.toml"))?;
     let start = Wall::now();
     let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
     Passed::equal(&drifted, &Vec::new())

@@ -1,13 +1,18 @@
 use std::process::ExitCode;
 use std::sync::Mutex;
 
+use failure_derive::Embedded;
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype_derive::{Display, Newtype};
 use port_core::{
     Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
     Snapshot,
 };
-use test_failure::Failed;
+use test_failure::{Embedded, Failed, Location};
+
+#[derive(Embedded)]
+#[embedded("laws.txt")]
+struct Goldens;
 
 ignored! {
     enum Ignored {
@@ -322,5 +327,5 @@ impl Session {
 #[test]
 fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<ExitCode, Failed> {
     let shown: String = Scenario::ALL.iter().map(|scenario| scenario.shown().0).collect();
-    test_failure::golden!("tests/laws.txt").checked(shown)
+    Goldens::tree().golden(&Location::from("laws.txt")).checked(shown)
 }

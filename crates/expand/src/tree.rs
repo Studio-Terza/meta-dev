@@ -1,28 +1,31 @@
 use std::iter;
 
-use file_ports::{Files, Kind, Location};
+use file_ports::{Files, Kind, Location, Text};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Error, Ident, LitStr};
+use syn::punctuated::Punctuated;
+use syn::{DeriveInput, Error, Ident, LitStr, Token};
 
 #[derive(Debug)]
 pub struct Embedded {
     name: Ident,
-    relative: LitStr,
+    named: Punctuated<LitStr, Token![,]>,
 }
 
 impl syn::parse::Parse for Embedded {
     fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Embedded> {
         let derived = input.parse::<DeriveInput>()?;
         let marked = derived.attrs.iter().find(|attribute| attribute.path().is_ident(Embedded::ATTRIBUTE));
-        let relative = marked.ok_or_else(|| Error::new_spanned(&derived.ident, Embedded::UNMARKED))?.parse_args()?;
-        Ok(Embedded { name: derived.ident, relative })
+        let listed = marked.ok_or_else(|| Error::new_spanned(&derived.ident, Embedded::UNMARKED))?;
+        let named = listed.parse_args_with(Punctuated::parse_terminated)?;
+        Ok(Embedded { name: derived.ident, named })
     }
 }
 
 impl Embedded {
     const ATTRIBUTE: &'static str = "embedded";
-    const UNMARKED: &'static str = "an embedded tree names its folder: #[embedded(\"folder\")]";
+    const UNMARKED: &'static str =
+        "an embedded tree names the files and folders it holds: #[embedded(\"folder\", \"file.txt\")]";
 
     #[must_use]
     pub fn read(tokens: TokenStream, files: &impl Files, base: &Location) -> TokenStream {
@@ -35,9 +38,15 @@ impl Embedded {
     fn expansion(self, files: &impl Files, base: &Location) -> syn::Result<TokenStream> {
         let mut found = self.walked(files, base)?;
         found.sort();
-        let entries = found.iter().map(|path| {
-            let shown = path.display().to_string();
-            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::new(::std::string::String::from(include_str!(#shown)))))
+        let span = self.name.span();
+        let read = found.iter().map(|path| {
+            let text = files.read_text(&base.join(path.display().to_string()));
+            text.map(|held| (path, held)).map_err(|unread| Error::new(span, unread))
+        });
+        let held: Vec<(&Location, Text)> = read.collect::<syn::Result<_>>()?;
+        let entries = held.iter().map(|(path, text)| {
+            let (shown, spelled) = (path.display().to_string(), text.read());
+            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::new(::std::string::String::from(#spelled))))
         });
         let shown = base.display().to_string();
         let name = &self.name;
@@ -54,14 +63,16 @@ impl Embedded {
     }
 
     fn walked(&self, files: &impl Files, base: &Location) -> syn::Result<Vec<Location>> {
-        let span = self.relative.span();
+        let span = self.name.span();
         let listed = |directories: Vec<&Location>| -> syn::Result<Vec<Location>> {
             let lists = directories.into_iter().map(|directory| files.entries(directory));
             let entries = lists.collect::<Result<Vec<Vec<Location>>, _>>();
             Ok(entries.map_err(|failure| Error::new(span, failure))?.into_iter().flatten().collect())
         };
-        let root = base.join(self.relative.value());
-        let levels = iter::successors(Some(listed(vec![&root])), |level| match level {
+        let held = |entry: &Location| matches!(files.kind(entry), Kind::File | Kind::Link);
+        let roots: Vec<Location> = self.named.iter().map(|named| base.join(named.value())).collect();
+        let (named, folders): (Vec<&Location>, Vec<&Location>) = roots.iter().partition(|root| held(root));
+        let levels = iter::successors(Some(listed(folders)), |level| match level {
             Ok(entries) => {
                 let directories: Vec<&Location> =
                     entries.iter().filter(|entry| matches!(files.kind(entry), Kind::Directory)).collect();
@@ -70,7 +81,8 @@ impl Embedded {
             Err(_unlisted) => None,
         });
         let entries: Vec<Vec<Location>> = levels.collect::<syn::Result<_>>()?;
-        let kept = entries.into_iter().flatten().filter(|entry| matches!(files.kind(entry), Kind::File | Kind::Link));
-        kept.map(|entry| entry.strip_prefix(base).map_err(|outside| Error::new(span, outside))).collect()
+        let kept = entries.into_iter().flatten().filter(|entry| held(entry));
+        let found = kept.chain(named.into_iter().cloned());
+        found.map(|entry| entry.strip_prefix(base).map_err(|outside| Error::new(span, outside))).collect()
     }
 }

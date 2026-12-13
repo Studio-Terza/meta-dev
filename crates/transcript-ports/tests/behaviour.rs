@@ -2,9 +2,10 @@
 
 use std::ffi::OsStr;
 use std::process::ExitCode;
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Drawn, Embedded, Failed, Passed};
 
-use file_ports::Location;
+use failure_derive::Embedded;
+use file_ports::{Location, Text};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
@@ -19,8 +20,16 @@ ignored! {
     }
 }
 
-const FIXTURE: &str = include_str!("lines.jsonl");
-const STEPS: &str = include_str!("steps.jsonl");
+#[derive(Embedded)]
+#[embedded("lines.jsonl", "steps.jsonl", "slugs.toml", "slugs.txt", "lines.txt", "steps.txt")]
+struct Goldens;
+
+impl Goldens {
+    fn read(named: &str) -> Result<Text, Failed> {
+        let held = Goldens::tree().at(&Location::from(named));
+        Ok(held.ok_or_else(|| Failed::from(format!("{named} is not embedded")))?.text)
+    }
+}
 
 struct Transcript;
 
@@ -83,7 +92,7 @@ struct Slugs {
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
-    let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
+    let slugs: Slugs = Goldens::tree().cases(&Location::from("slugs.toml"))?;
     let shown: Vec<String> = slugs
         .workspaces
         .iter()
@@ -93,27 +102,30 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
             format!("{workspace:?}: {}\n", named.display())
         })
         .collect();
-    test_failure::golden!("tests/slugs.txt").checked(shown.concat())
+    Goldens::tree().golden(&Location::from("slugs.txt")).checked(shown.concat())
 }
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
+    let fixture = Goldens::read("lines.jsonl")?;
+    let read = Read::complete(fixture.read().as_bytes(), Cursor::default())?;
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    test_failure::golden!("tests/lines.txt").checked(shown)
+    Goldens::tree().golden(&Location::from("lines.txt")).checked(shown)
 }
 
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<ExitCode, Failed> {
-    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
+    let steps = Goldens::read("steps.jsonl")?;
+    let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
-    test_failure::golden!("tests/steps.txt").checked(shown.collect::<Result<String, Failed>>()?)
+    Goldens::tree().golden(&Location::from("steps.txt")).checked(shown.collect::<Result<String, Failed>>()?)
 }
 
 #[test]
 fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<ExitCode, Failed> {
-    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
+    let steps = Goldens::read("steps.jsonl")?;
+    let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
     let called = |step: &Step| match step {
         Step::Called(call) => Some(Transcript::called(call)),
         Step::Opened(_) => None,
@@ -229,7 +241,8 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
+    let fixture = Goldens::read("lines.jsonl")?;
+    let lines: Vec<String> = KeptLines::from(fixture.read()).into_iter().take(4).collect();
     let text = lines.concat();
     Passed::all((0..=text.len()).map(|cut| {
         let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;

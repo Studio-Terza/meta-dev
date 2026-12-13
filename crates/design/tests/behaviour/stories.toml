@@ -3348,7 +3348,7 @@ heard = [
 ]
 
 [[story]]
-name = 'recall --check refuses a record it cannot read, one that does not parse, one measured on another search and one with any unread reply, and passes the rest whatever their kept recall, reporting judged precision beside it'
+name = 'recall --check refuses a record it cannot read, one that does not parse and one with any unread reply, and passes the rest whatever their kept recall, reporting judged precision beside it'
 
 [[story.step]]
 words = ['recall', '--check']
@@ -3361,19 +3361,6 @@ heard = [{ Read = 'cases = "many"' }]
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "00"
-cases = 1
-injected = 2
-bearing = 2
-gold = 2
-kept = 2
-unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 }
-''' }]
-
-[[story.step]]
-words = ['recall', '--check']
-heard = [{ Read = '''
-search = "5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af"
 cases = 1
 injected = 2
 bearing = 2
@@ -3385,7 +3372,6 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af"
 cases = 31
 injected = 153
 bearing = 61

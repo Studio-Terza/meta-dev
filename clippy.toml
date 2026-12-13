@@ -132,6 +132,14 @@ disallowed-methods = [
   { path = "syn::punctuated::Punctuated::insert", allow-invalid = true },
   { path = "proc_macro2::TokenStream::extend", allow-invalid = true },
 ]
+# The embedded-text ban (owner 8be338e6, 7c7aa46b; graph D12). A file's text reaches code as data a
+# derive reads through the Files port, never as text the compiler splices in: the Embedded derive
+# names the files and folders a tree holds, and the Schema derive the statements a store opens with.
+disallowed-macros = [
+  "std::include_str",
+  "std::include_bytes",
+  "std::include",
+]
 disallowed-types = [
   { path = "regex::Regex", allow-invalid = true },
   { path = "regex::bytes::Regex", allow-invalid = true },

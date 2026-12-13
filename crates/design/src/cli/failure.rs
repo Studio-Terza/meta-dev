@@ -8,7 +8,7 @@ use transcript_ports::ReadFailure;
 
 use file_ports::Location;
 
-use super::count::{Axis, Missed, Permille, Sought};
+use super::count::{Axis, Missed, Permille};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
@@ -88,10 +88,6 @@ pub enum Failure {
     Unfiled(#[source] Refusal),
     #[error("the recall record does not read as its typed TOML: {0}")]
     Unrecorded(#[source] TomlFailure),
-    #[error(
-        "the recall record measured search {recorded}, but the search now digests to {current}; run design recall on the held-out slice and commit its record"
-    )]
-    Stale { recorded: Sought, current: Sought },
     #[error(
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]

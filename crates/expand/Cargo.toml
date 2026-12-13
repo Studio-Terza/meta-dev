@@ -30,6 +30,7 @@ thiserror.workspace = true
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 serde_json.workspace = true
 test-failure = { path = "../test-failure" }
 

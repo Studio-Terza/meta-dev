@@ -1,8 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use failure_derive::Embedded;
 use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
-use test_failure::Failed;
+use test_failure::{Embedded, Failed};
 
 use console_ports::{Argument, Heard, Variable, Variables};
 use design::{Built, Cli, Failure};
@@ -19,6 +20,10 @@ const HARNESS: &str = "tmp";
 const AGENT: &str = "work/agent";
 const START: &str = "2026-12-02T00:00:00Z";
 const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
+
+#[derive(Embedded)]
+#[embedded("stories.toml", "stories.txt")]
+struct Goldens;
 
 mod words {
     use file_ports::Location;
@@ -135,7 +140,7 @@ impl Spot {
 
 impl Story {
     fn all() -> Result<Vec<Story>, Failed> {
-        Ok(test_failure::cases!("tests/behaviour/stories.toml").map(|stories: Stories| stories)?.story)
+        Ok(Goldens::tree().cases(&Location::from("stories.toml")).map(|stories: Stories| stories)?.story)
     }
 
     fn shown(&self, home: &Home) -> Text {
@@ -155,5 +160,5 @@ impl Story {
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
     let shown: String = Story::all()?.iter().map(|story| story.shown(&home).0).collect();
-    test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
+    Goldens::tree().golden(&Location::from("stories.txt")).checked(shown)
 }

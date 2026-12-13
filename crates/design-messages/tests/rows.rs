@@ -3,9 +3,11 @@ use design_messages::{
     Overran, Overruns, OwnerHistory, ProjectName, PullDetail, PullDetails, PullId, PullRow, Pulls, Reach, Said,
     SessionCursors, SessionRecords, Standing, ToolSpent, Undated, Worked,
 };
-use file_ports::Text;
+use failure_derive::Embedded;
+use file_ports::{Location, Text};
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
 use store_ports::{Batch, Query, Value};
+use test_failure::Embedded;
 use timer_ports::Wall;
 use transcript_ports::{
     Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, ReadFailure, SessionId, Unbare, Uuid,
@@ -13,7 +15,9 @@ use transcript_ports::{
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
-const TRANSCRIPT: &str = include_str!("said.jsonl");
+#[derive(Embedded)]
+#[embedded("said.jsonl")]
+struct Fixtures;
 
 #[derive(Debug, thiserror::Error)]
 enum Unheld {
@@ -72,7 +76,8 @@ impl Stored {
     }
 
     fn transcript() -> Result<Read, Unheld> {
-        Ok(Read::complete(TRANSCRIPT.as_bytes(), Cursor::new(Offset::try_new(0)?))?)
+        let held = Fixtures::tree().at(&Location::from("said.jsonl")).ok_or(Unheld::Absent)?;
+        Ok(Read::complete(held.text.read().as_bytes(), Cursor::new(Offset::try_new(0)?))?)
     }
 }
 

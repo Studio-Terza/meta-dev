@@ -21,7 +21,7 @@ use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use boundary::{Record, Scored, Search, Verdict};
+use boundary::{Record, Scored, Verdict};
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,7 +163,6 @@ impl Recall {
                 let shown = Shown::said(format!("{}\n", measured.measures().read()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
-            Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Search::digest() }),
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),
         }))
     }

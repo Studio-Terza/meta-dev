@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use dispatch_ports::{Printed, Ran};
+use failure_derive::Embedded;
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
     Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
@@ -12,12 +13,16 @@ use machine::{
 use newtype_derive::Newtype;
 use port_core::{Calls, Run};
 use store_ports::{Argument, Prepared, Value};
-use test_failure::{Failed, Passed};
+use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
 const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
+
+#[derive(Embedded)]
+#[embedded("answers.toml")]
+struct Goldens;
 
 #[derive(Debug, serde::Deserialize)]
 struct Answers {
@@ -62,7 +67,7 @@ struct Shut {
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
-        test_failure::cases!("tests/answers.toml")
+        Goldens::tree().cases(&Location::from("answers.toml"))
     }
 
     fn at() -> Result<Wall, Failed> {

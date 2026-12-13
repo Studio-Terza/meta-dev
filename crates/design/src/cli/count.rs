@@ -8,9 +8,6 @@ pipeline::measured! {
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Permille(usize);
 
-#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Sought(String);
-
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Missed(Count);
 

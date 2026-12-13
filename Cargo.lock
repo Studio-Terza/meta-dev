@@ -109,6 +109,7 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "dispatch-ports",
+ "failure-derive",
  "file-ports",
  "github-ports",
  "grammar",
@@ -241,6 +242,7 @@ dependencies = [
  "design-ports",
  "digest-ports",
  "dispatch-ports",
+ "failure-derive",
  "file-ports",
  "gh-ports",
  "git-ports",
@@ -271,6 +273,7 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
+ "failure-derive",
  "file-ports",
  "grammar",
  "invariants",
@@ -286,6 +289,7 @@ dependencies = [
  "store-derive",
  "store-ports",
  "strum",
+ "test-failure",
  "thiserror",
  "timer-ports",
  "transcript-ports",
@@ -331,6 +335,7 @@ dependencies = [
 name = "dispatch-ports"
 version = "0.1.0"
 dependencies = [
+ "failure-derive",
  "file-ports",
  "invariants",
  "json-derive",
@@ -373,6 +378,7 @@ name = "expand"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
+ "failure-derive",
  "file-ports",
  "invariants",
  "json-ports",
@@ -580,6 +586,7 @@ dependencies = [
 name = "grammar"
 version = "0.1.0"
 dependencies = [
+ "failure-derive",
  "file-ports",
  "invariants",
  "json-derive",
@@ -823,6 +830,7 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "dispatch-ports",
+ "failure-derive",
  "file-ports",
  "invariants",
  "newtype",
@@ -936,6 +944,7 @@ dependencies = [
 name = "port-core"
 version = "0.1.0"
 dependencies = [
+ "failure-derive",
  "file-ports",
  "invariants",
  "newtype",
@@ -1227,6 +1236,7 @@ version = "0.1.0"
 dependencies = [
  "design-messages",
  "digest-ports",
+ "failure-derive",
  "file-ports",
  "gh-ports",
  "invariants",
@@ -1498,6 +1508,7 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 name = "transcript-ports"
 version = "0.1.0"
 dependencies = [
+ "failure-derive",
  "file-ports",
  "grammar",
  "invariants",

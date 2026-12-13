@@ -79,9 +79,6 @@ pub struct Golden {
     path: Location,
 }
 
-#[derive(Debug)]
-pub struct Cases;
-
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Root(Location);
 
@@ -90,26 +87,6 @@ pub struct Pattern(&'static str);
 
 #[derive(Debug)]
 struct Machine;
-
-#[macro_export]
-macro_rules! golden {
-    ($relative:literal) => {
-        $crate::Golden::embedded(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            $crate::Location::from(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-        )
-    };
-}
-
-#[macro_export]
-macro_rules! cases {
-    ($relative:literal) => {
-        $crate::Cases::parsed(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            &$crate::Location::from($relative),
-        )
-    };
-}
 
 #[macro_export]
 macro_rules! round_trips {
@@ -185,6 +162,19 @@ impl Tree {
         let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
         Golden { held: Shown::said(held), path: self.base.join(relative) }
     }
+
+    #[must_use]
+    pub fn at(&self, relative: &Location) -> Option<Held> {
+        let text = self.files.get(relative)?;
+        Some(Held { path: self.base.join(relative), text: text.clone() })
+    }
+
+    pub fn cases<Read: Decode>(&self, relative: &Location) -> Result<Read, Failed> {
+        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
+        let shown = Shown::said(held);
+        let vetted: &str = Machine::unleaked(relative, &shown)?.read();
+        Ok(Toml::read(vetted)?)
+    }
 }
 
 impl Root {
@@ -219,11 +209,6 @@ impl Machine {
 }
 
 impl Golden {
-    #[must_use]
-    pub fn embedded(held: impl fmt::Display, path: Location) -> Golden {
-        Golden { held: Shown::said(held), path }
-    }
-
     pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
         let rendered = Shown::said(shown);
         let text: &str = Machine::unleaked(&self.path, &rendered)?.read();
@@ -236,14 +221,6 @@ impl Golden {
                 rendered.read()
             ))))])),
         }
-    }
-}
-
-impl Cases {
-    pub fn parsed<Read: Decode>(text: impl fmt::Display, named: &Location) -> Result<Read, Failed> {
-        let shown = Shown::said(text);
-        let vetted: &str = Machine::unleaked(named, &shown)?.read();
-        Ok(Toml::read(vetted)?)
     }
 }
 

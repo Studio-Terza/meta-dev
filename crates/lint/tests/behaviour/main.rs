@@ -52,6 +52,10 @@ struct Fixtures(Tree);
 #[embedded("../.lint")]
 struct Linted;
 
+#[derive(Embedded)]
+#[embedded("read.txt", "pipelines.txt", "runs.txt")]
+struct Goldens;
+
 #[derive(Debug)]
 struct Ran {
     verdict: Verdict,
@@ -102,7 +106,7 @@ fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output(
     let fixtures = Fixtures(Linted::tree());
     let ran = fixtures.ran(&[Text("queries".to_owned())])?;
     let shown = format!("--- out\n{}--- err\n{}", ran.out, ran.err);
-    Passed::all([test_failure::golden!("tests/behaviour/read.txt").checked(shown)])
+    Passed::all([Goldens::tree().golden(&Location::from("read.txt")).checked(shown)])
 }
 
 #[test]
@@ -113,9 +117,9 @@ fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts()
         let spoken = words(said);
         Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
     });
-    Passed::all([
-        test_failure::golden!("tests/behaviour/pipelines.txt").checked(shown.collect::<Result<String, Failed>>()?)
-    ])
+    Passed::all([Goldens::tree()
+        .golden(&Location::from("pipelines.txt"))
+        .checked(shown.collect::<Result<String, Failed>>()?)])
 }
 
 #[test]
@@ -164,7 +168,8 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
         let spoken = words(arguments);
         Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
     });
-    let golden = test_failure::golden!("tests/behaviour/runs.txt").checked(shown.collect::<Result<String, Failed>>()?);
+    let golden =
+        Goldens::tree().golden(&Location::from("runs.txt")).checked(shown.collect::<Result<String, Failed>>()?);
     let timing = fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?;
     let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
     let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];

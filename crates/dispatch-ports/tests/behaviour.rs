@@ -1,11 +1,16 @@
 use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
+use failure_derive::Embedded;
 use file_ports::Location;
 use json_ports::Grammar;
 use port_core::{Calls, Run};
-use test_failure::{Failed, Passed};
+use test_failure::{Embedded, Failed, Passed};
 use timer_ports::Timeout;
+
+#[derive(Embedded)]
+#[embedded("calls.toml", "ran.txt")]
+struct Goldens;
 
 #[derive(Debug, serde::Deserialize)]
 struct Fixture {
@@ -52,7 +57,7 @@ impl Spoken {
 #[test]
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
 -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!("tests/calls.toml")?;
+    let cases: Fixture = Goldens::tree().cases(&Location::from("calls.toml"))?;
     let run = Run::root();
     let shown = {
         let shell = run.port(SystemShell);
@@ -90,7 +95,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let snapshot = run.finish();
     let counted = [snapshot.calls::<Fan>(), snapshot.calls::<Call>()];
     assert_eq!(counted, [Calls::new(1); 2]);
-    test_failure::golden!("tests/ran.txt").checked(shown)
+    Goldens::tree().golden(&Location::from("ran.txt")).checked(shown)
 }
 
 #[test]

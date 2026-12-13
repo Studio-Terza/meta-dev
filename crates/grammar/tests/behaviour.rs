@@ -3,6 +3,8 @@
 use std::num::NonZeroU32;
 use std::process::ExitCode;
 
+use failure_derive::Embedded;
+use file_ports::Location;
 use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::detail::{Cited, Delivery};
@@ -21,7 +23,11 @@ use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Drawn, Embedded, Failed, Passed};
+
+#[derive(Embedded)]
+#[embedded("texts.toml", "lexed.txt")]
+struct Goldens;
 
 test_failure::round_trips! {
     read SpecLine => "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?";
@@ -135,7 +141,7 @@ impl Lexed<'_> {
 
 #[test]
 fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
-    let texts: Texts = test_failure::cases!("tests/texts.toml")?;
+    let texts: Texts = Goldens::tree().cases(&Location::from("texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
@@ -211,5 +217,5 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
                 .shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.made(str::to_owned)))),
         )
         .collect();
-    test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
+    Goldens::tree().golden(&Location::from("lexed.txt")).checked(shown.join("\n"))
 }
