@@ -48,7 +48,7 @@ struct Spelled;
 impl Checked for Task {
     type Error = Unnamed;
 
-    fn checked(name: &String) -> Result<&String, Unnamed> {
+    fn checked(name: &Self::Inner) -> Result<&Self::Inner, Unnamed> {
         name.chars().next().map(|_first| name).ok_or(Unnamed)
     }
 }

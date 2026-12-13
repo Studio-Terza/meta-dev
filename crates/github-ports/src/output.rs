@@ -34,7 +34,7 @@ pub struct StepOutput {
 impl Checked for OutputName {
     type Error = Unassignable;
 
-    fn checked(text: &String) -> Result<&String, Unassignable> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unassignable> {
         let named = text.chars().enumerate().all(|(at, letter)| {
             letter.is_ascii_alphabetic() || letter == '_' || (at > 0 && (letter.is_ascii_digit() || letter == '-'))
         });
@@ -45,7 +45,7 @@ impl Checked for OutputName {
 impl Checked for OutputValue {
     type Error = Unassignable;
 
-    fn checked(text: &String) -> Result<&String, Unassignable> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unassignable> {
         Some(text).filter(|value| !value.contains('\n')).ok_or(Unassignable::Value)
     }
 }

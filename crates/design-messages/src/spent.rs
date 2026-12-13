@@ -111,7 +111,7 @@ pub struct ToolSpent {
 impl Checked for Day {
     type Error = Undated;
 
-    fn checked(text: &String) -> Result<&String, Undated> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Undated> {
         Dated::read(text).map(|_day| text).ok_or(Undated)
     }
 }

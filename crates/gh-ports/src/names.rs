@@ -86,7 +86,7 @@ impl fmt::Display for Repository {
 impl Checked for CheckName {
     type Error = Unnamed;
 
-    fn checked(text: &String) -> Result<&String, Unnamed> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unnamed> {
         let named = text.chars().next().is_some() && text.chars().all(|letter| !letter.is_control());
         named.then_some(text).ok_or(Unnamed)
     }

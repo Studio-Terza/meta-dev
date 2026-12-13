@@ -15,7 +15,7 @@ pub struct Negative(i64);
 impl Checked for Offset {
     type Error = Negative;
 
-    fn checked(inner: &i64) -> Result<&i64, Negative> {
+    fn checked(inner: &Self::Inner) -> Result<&Self::Inner, Negative> {
         u64::try_from(*inner).map(|_unsigned| inner).map_err(|_signed| Negative(*inner))
     }
 }

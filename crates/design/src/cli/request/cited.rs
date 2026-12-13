@@ -71,7 +71,7 @@ impl MessageRef {
 impl Checked for MessageRef {
     type Error = Unreferenced;
 
-    fn checked(text: &String) -> Result<&String, Unreferenced> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unreferenced> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
         (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
     }
@@ -80,7 +80,7 @@ impl Checked for MessageRef {
 impl Checked for Project {
     type Error = Unprojected;
 
-    fn checked(text: &String) -> Result<&String, Unprojected> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unprojected> {
         Cited::new(text, NonZeroU32::MIN, Delivery::Complete).map(|_cited| text).ok_or(Unprojected)
     }
 }

@@ -10,7 +10,7 @@ pub struct AgentId(String);
 impl Checked for AgentId {
     type Error = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Blank> {
         text.chars().next().map(|_first| text).ok_or(Blank)
     }
 }

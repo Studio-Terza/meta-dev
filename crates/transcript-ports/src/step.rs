@@ -129,7 +129,7 @@ impl Opening {
 impl Checked for Tokens {
     type Error = Overdrawn;
 
-    fn checked(inner: &i64) -> Result<&i64, Overdrawn> {
+    fn checked(inner: &Self::Inner) -> Result<&Self::Inner, Overdrawn> {
         u64::try_from(*inner).map(|_unsigned| inner).map_err(|_signed| Overdrawn(*inner))
     }
 }

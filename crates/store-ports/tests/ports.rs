@@ -99,7 +99,7 @@ struct Binding;
 impl Checked for Area {
     type Error = Unareaed;
 
-    fn checked(inner: &String) -> Result<&String, Unareaed> {
+    fn checked(inner: &Self::Inner) -> Result<&Self::Inner, Unareaed> {
         let lettered = inner.chars().all(char::is_alphabetic);
         (lettered && !inner.is_empty()).then_some(inner).ok_or(Unareaed)
     }

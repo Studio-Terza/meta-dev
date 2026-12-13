@@ -115,7 +115,7 @@ struct Spelling;
 impl Checked for Said {
     type Error = Refusal;
 
-    fn checked(text: &String) -> Result<&String, Refusal> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Refusal> {
         text.chars().next().map(|_first| text).ok_or(Refusal)
     }
 }
@@ -123,7 +123,7 @@ impl Checked for Said {
 impl Checked for Small {
     type Error = Refusal;
 
-    fn checked(number: &u128) -> Result<&u128, Refusal> {
+    fn checked(number: &Self::Inner) -> Result<&Self::Inner, Refusal> {
         Some(number).filter(|candidate| **candidate < 1000).ok_or(Refusal)
     }
 }
@@ -131,7 +131,7 @@ impl Checked for Small {
 impl Checked for Digest {
     type Error = Refusal;
 
-    fn checked(text: &String) -> Result<&String, Refusal> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Refusal> {
         Some(text).filter(|candidate| candidate.len() == 40).ok_or(Refusal)
     }
 }

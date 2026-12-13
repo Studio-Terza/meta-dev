@@ -143,7 +143,7 @@ impl TryFrom<Spanned> for Site {
 impl Checked for WorkPath {
     type Error = Unpathed;
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unpathed> {
         Stepped::read(text).map(|_steps| text).ok_or(Unpathed)
     }
 }
@@ -155,7 +155,7 @@ impl Commit {
 impl Checked for Commit {
     type Error = Unhashed;
 
-    fn checked(text: &String) -> Result<&String, Unhashed> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unhashed> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
         (hexadecimal && text.len() == Commit::DIGITS).then_some(text).ok_or(Unhashed)
     }

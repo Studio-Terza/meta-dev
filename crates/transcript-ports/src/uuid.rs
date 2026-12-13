@@ -22,7 +22,7 @@ impl Uuid {
 impl Checked for Uuid {
     type Error = Unbare;
 
-    fn checked(text: &String) -> Result<&String, Unbare> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Unbare> {
         Bare::read(text).map(|_bare| text).ok_or_else(|| Unbare(text.clone()))
     }
 }

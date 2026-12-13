@@ -28,7 +28,7 @@ impl SessionId {
 impl Checked for SessionId {
     type Error = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
+    fn checked(text: &Self::Inner) -> Result<&Self::Inner, Blank> {
         text.chars().next().map(|_first| text).ok_or(Blank)
     }
 }
