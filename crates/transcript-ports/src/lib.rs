@@ -39,7 +39,7 @@ pub use record::Record;
 pub use session_id::SessionId;
 pub use skipped::Skipped;
 pub use step::{
-    Call, MessageId, ModelName, Opening, Overdrawn, Spend, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage,
+    Call, MessageId, ModelName, Opening, Overdrawn, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage,
     WorkingDirectory,
 };
 pub use task_id::TaskId;

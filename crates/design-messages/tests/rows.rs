@@ -5,11 +5,10 @@ use design_messages::{
 };
 use file_ports::Text;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
-use newtype::Wrapping;
 use store_ports::{Batch, Query, Value};
 use timer_ports::Wall;
 use transcript_ports::{
-    Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, ReadFailure, SessionId, Spend, Unbare, Uuid,
+    Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, ReadFailure, SessionId, Unbare, Uuid,
 };
 
 const SESSION: &str = "a-session";
@@ -129,12 +128,7 @@ fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered
             row("o2", "2026-12-11T00:02:00Z", "owner", "and the sweep stays weekly, on demand only"),
         ];
         let history = stored.read(OwnerHistory, rows)?;
-        let shown = |owned: &Said| {
-            let uuid: &Uuid = owned.as_ref();
-            let at: &Instant = owned.as_ref();
-            let spoken: &Body = owned.as_ref();
-            format!("{uuid} {at} {spoken}")
-        };
+        let shown = |owned: &Said| owned.made(|uuid, at, spoken| format!("{uuid} {at} {spoken}"));
         let first = Uuid::try_new(String::from("o1"))?;
         let second = Uuid::try_new(String::from("o2"))?;
         let excerpt = body("do it")?;
@@ -173,8 +167,8 @@ fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_i
         let excerpt = body("do it")?;
         let cited = |history: &[Said]| {
             history.first().and_then(|owned| {
-                let uuid: &Uuid = owned.as_ref();
-                owned.quoted(uuid, &excerpt).map(|quote| quote.cited().to_string())
+                let quoted = owned.made(|uuid, _at, _spoken| owned.quoted(uuid, &excerpt));
+                quoted.map(|quote| quote.cited().to_string())
             })
         };
         assert_eq!(cited(&long), None);
@@ -246,32 +240,31 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
             vec![vec![text("m1"), text("Bash"), text("git worktree add")], vec![text("m2"), text("Read"), Value::Null]],
         )?;
         let shown = |call: &CallSpent| {
-            format!(
-                "{} {} {} {} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-                call.message().inner(),
-                call.session(),
-                call.at(),
-                call.model().inner(),
-                call.spent(Spend::Fresh),
-                call.spent(Spend::Written),
-                call.spent(Spend::Read),
-                call.spent(Spend::Output),
-                call.place().map(|place| place.inner().clone()),
-                call.opening().map(ToString::to_string),
-                call.trigger().map(|trigger| trigger.to_string()),
-                call.elapsed()
-            )
+            let tokens = call.spending(|fresh, written, read, output| {
+                [fresh, written, read, output].map(|held| format!("{held:?}"))
+            });
+            let placed = call.placed(|place, opening, trigger, elapsed| {
+                format!(
+                    "{:?} {:?} {:?} {elapsed:?}",
+                    place.map(ToString::to_string),
+                    opening.map(ToString::to_string),
+                    trigger.map(|held| held.to_string())
+                )
+            });
+            call.made(|message, session, at, model| format!("{message} {session} {at} {model} {tokens:?} {placed}"))
         };
         let used_by = |tool: &ToolSpent| {
-            format!("{} {} {:?}", tool.message().inner(), tool.name().inner(), tool.target().map(ToString::to_string))
+            tool.made(|message, name, target| format!("{message} {name} {:?}", target.map(ToString::to_string)))
         };
         assert_eq!(
             spent.iter().map(shown).collect::<Vec<String>>(),
             vec![
                 format!(
-                    "m1 {SESSION} {AT} claude-opus-5 Tokens(11) Tokens(22) Tokens(33) Tokens(44) Some(\"/w\") Some(\"o1\") Some(\"owner\") Some(Millis(5000))"
+                    "m1 {SESSION} {AT} claude-opus-5 [\"Tokens(11)\", \"Tokens(22)\", \"Tokens(33)\", \"Tokens(44)\"] Some(\"/w\") Some(\"o1\") Some(\"owner\") Some(Millis(5000))"
                 ),
-                format!("m2 {SESSION} {AT} claude-opus-5 Tokens(1) Tokens(2) Tokens(3) Tokens(4) None None None None"),
+                format!(
+                    "m2 {SESSION} {AT} claude-opus-5 [\"Tokens(1)\", \"Tokens(2)\", \"Tokens(3)\", \"Tokens(4)\"] None None None None"
+                ),
             ]
         );
         assert_eq!(
@@ -282,11 +275,20 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
         assert!(stored.asked(DayTools::from(None))?.read().contains("arguments: [Null]"));
         assert!(Day::try_new(String::from("not a day")).is_err());
         assert!(Day::try_new(String::from("2026-13-41")).is_err());
-        assert_eq!(day.inner(), &String::from("2026-12-11"));
+        assert_eq!(day.to_string(), String::from("2026-12-11"));
         assert_eq!(Millis::default(), Millis::new(0));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() {
+    let spent = Millis::new(900);
+    assert_eq!(spent.after(&[]), Millis::new(900));
+    assert_eq!(spent.after(&[Millis::new(100), Millis::new(400), Millis::new(250)]), Millis::new(500));
+    assert_eq!(spent.after(&[Millis::new(900)]), Millis::new(0));
+    assert_eq!(spent.after(&[Millis::new(1500)]), Millis::new(0));
 }
 
 #[test]
@@ -301,10 +303,8 @@ fn the_pulls_and_details_the_store_holds_read_back_as_the_rows_they_were_written
         let details = vec![vec![Value::Integer(851), text("architecture"), Value::Integer(10)]];
         let read = stored.read(Pulls, pulls)?;
         let detailed = stored.read(PullDetails, details)?;
-        let shown = |pull: &PullRow| format!("{} {} {}", pull.number().inner(), pull.branch().inner(), pull.state());
-        let detailing = |detail: &PullDetail| {
-            format!("{} {} {}", detail.pull().inner(), detail.project().inner(), detail.detail().inner())
-        };
+        let shown = |pull: &PullRow| pull.made(|number, branch, state| format!("{number} {branch} {state}"));
+        let detailing = |detail: &PullDetail| detail.made(|pull, project, held| format!("{pull} {project} {held}"));
         assert_eq!(
             read.iter().map(shown).collect::<Vec<String>>(),
             vec![String::from("851 architecture/own-tests open"), String::from("850 architecture/own-crate merged")]
@@ -324,7 +324,7 @@ fn every_branching_the_store_holds_says_where_and_when_a_worktree_was_made() {
         let branchings = stored.read(Branchings, row)?;
         let shown = branchings
             .iter()
-            .map(|branching| format!("{} {} {}", branching.place().inner(), branching.at(), branching.target()))
+            .map(|branching| branching.made(|place, at, target| format!("{place} {at} {target}")))
             .collect::<Vec<String>>();
         assert_eq!(shown, vec![format!("/w {AT} git worktree add --detach /w/wt-tests origin/main")]);
         Ok(())
@@ -344,7 +344,7 @@ fn the_lines_and_steps_of_a_session_are_the_authors_the_kinds_and_the_rows_they_
         assert_eq!(kinds, vec![String::from("brand-new-kind")]);
         assert_eq!(foreign.authors().count(), 0);
         assert_eq!(foreign.unrecognised().len(), 0);
-        assert_eq!(read.cursor().to_string(), String::from("1034"));
+        assert_eq!(read.reached(|cursor| cursor.to_string()), String::from("1034"));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

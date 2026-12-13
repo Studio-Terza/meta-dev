@@ -10,13 +10,12 @@ use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
-use newtype::Wrapping;
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
 
 pub use built::Built;
-pub use count::{Axis, Count, Permille, Sought};
+pub use count::{Axis, Count, Missed, Permille, Sought};
 pub use failure::Failure;
 use request::{Ground, Kept, Request};
 use uttered::{Settled, Uttered};
@@ -80,7 +79,8 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let console = run.port(agents.console);
         let uttered = match self.invoked(arguments, clock.ask(Now)) {
             Ok(invoked) => {
-                let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).inner().clone());
+                let kept = invoked.ground.kept(Kept::Store);
+                let opened = kept.at(|at| agents.opener.file::<StreamSchema>(at));
                 let store = run.port(opened);
                 let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
                 Invoked::uttered(crew.played(|tape| invoked.played(tape)))
@@ -107,7 +107,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
     fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
         let ground = request.ground(self.environment.variables(), now)?;
-        let heard = request.command().heard(self.environment)?;
+        let heard = request.made(|command| command.clone().heard(self.environment))?;
         Ok(Invoked { request, ground, heard, built: self.built })
     }
 }
@@ -115,7 +115,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 impl Invoked {
     fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let Invoked { request, ground, heard, built } = self;
-        request.command().written(heard.as_ref(), ground, *built, tape)
+        request.made(|command| command.clone().written(heard.as_ref(), ground, *built, tape))
     }
 
     fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {

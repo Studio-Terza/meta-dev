@@ -14,8 +14,14 @@ impl Digested {
     }
 
     #[must_use]
-    pub fn bytes(self) -> [u8; 32] {
-        self.0
+    pub fn shown(self) -> String {
+        Hex::encoded(self.0)
+    }
+
+    #[must_use]
+    pub fn leading(self) -> i32 {
+        let [first, second, third, fourth, ..] = self.0;
+        i32::from_be_bytes([first, second, third, fourth])
     }
 }
 

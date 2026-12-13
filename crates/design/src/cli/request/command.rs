@@ -15,7 +15,7 @@ use grammar::Grammar;
 use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 use newtype::Enumerated;
-use timer_ports::{Timeout, Wall};
+use timer_ports::Wall;
 
 use super::persistence::Persistence;
 use super::{Given, Ground};
@@ -116,11 +116,11 @@ impl Command {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Span::read).map(Span::timeout);
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Span::read).map(Span::timeout);
                 let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }

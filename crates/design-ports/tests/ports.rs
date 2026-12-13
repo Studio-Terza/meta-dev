@@ -1,8 +1,10 @@
 use design_ports::{Agent, Versioned};
 use file_ports::{Location, Text};
+use gh_ports::CommitSha;
 use grammar::Grammar;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
+const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
 #[test]
 fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
@@ -20,11 +22,15 @@ fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
 
 #[test]
 fn the_installed_head_is_the_commit_sha_design_version_printed_on_its_first_line() {
-    let read = |printed: &str| {
-        Versioned::parsed(printed).map(|read| read.head().to_string()).map_err(|unversioned| unversioned.to_string())
+    let held = |spelled: &str| spelled.parse::<CommitSha>().map_err(|unhexed| unhexed.to_string());
+    let read = |printed: &str, sha: &str| {
+        let installed = Versioned::parsed(printed).map_err(|unversioned| unversioned.to_string());
+        let wanted = held(sha)?;
+        installed.map(|read| read.is(wanted).is_some())
     };
-    assert_eq!(read(&format!("{HEAD}\n")), Ok(String::from(HEAD)));
-    assert_eq!(read(&format!("{HEAD}\nand more\n")), Ok(String::from(HEAD)));
-    assert_eq!(read(""), Err(String::from("design version printed nothing")));
-    assert_eq!(read("not a sha\n"), Err(String::from("design version printed no commit sha")));
+    assert_eq!(read(&format!("{HEAD}\n"), HEAD), Ok(true));
+    assert_eq!(read(&format!("{HEAD}\nand more\n"), HEAD), Ok(true));
+    assert_eq!(read(&format!("{HEAD}\n"), OTHER), Ok(false));
+    assert_eq!(read("", HEAD), Err(String::from("design version printed nothing")));
+    assert_eq!(read("not a sha\n", HEAD), Err(String::from("design version printed no commit sha")));
 }

@@ -25,8 +25,7 @@ fn a_worktree_listing_names_each_checkout_with_the_head_and_branch_it_is_on() {
         "worktree /scraps/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /scraps/wt-spill\nHEAD {OTHER}\ndetached\n"
     );
     let shown = |worktree: &Worktree<'_>| {
-        let branch = worktree.branch().map(|branch| branch.to_string());
-        format!("{} {:?} {branch:?}", worktree.path(), worktree.head())
+        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(|named| named.to_string())))
     };
     let read = Listing::read(&listed);
     let trees = read.as_ref().map(|listing| listing.worktrees().listed().iter().map(shown).collect::<Vec<String>>());
@@ -86,7 +85,11 @@ impl Git {
         match asking.asked(self.now) {
             Asked::Ran(calls) => calls
                 .iter()
-                .flat_map(|call| [call.program().to_owned()].into_iter().chain(call.arguments().iter().cloned()))
+                .flat_map(|call| {
+                    call.made(|program, arguments| {
+                        [program.to_owned()].into_iter().chain(arguments.iter().cloned()).collect::<Vec<String>>()
+                    })
+                })
                 .collect(),
             Asked::Paused(..)
             | Asked::Said(..)
@@ -123,12 +126,13 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
         let git = Git::of()?;
         let hunks = Hunks::from("--- a/crates/one.rs\n@@ -12,3 +12,4 @@\n");
         let hunk = hunks.read().first().ok_or(Unread::Absent("hunk"))?;
-        let blame = Blame {
-            range: hunk.range(),
-            base: BASE.parse()?,
-            path: Location::from(hunk.path()),
+        let based = BASE.parse()?;
+        let blame = hunk.made(|path, range| Blame {
+            range,
+            base: based,
+            path: Location::from(path),
             directory: Location::from("/w"),
-        };
+        });
         let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
         assert_eq!(git.spoken(&blame), spoken.map(String::from));
         let printed = format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\n");

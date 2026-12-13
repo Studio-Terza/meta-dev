@@ -2,7 +2,6 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::{Named, Placed};
@@ -29,6 +28,12 @@ struct Smell {
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Said(String);
+
+impl Said {
+    fn read(&self) -> &str {
+        &self.0
+    }
+}
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Pull(NonZeroU32);
@@ -80,7 +85,7 @@ impl Smells {
             };
             Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing }
         };
-        self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
+        self.smell.into_iter().filter(|smell| Half::of(smell.owner.read()) == half).map(judged).collect()
     }
 }
 

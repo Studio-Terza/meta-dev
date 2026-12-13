@@ -7,7 +7,6 @@ use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Step, Tape};
 use machine_derive::{Next, State};
-use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::Wall;
 
@@ -119,12 +118,8 @@ impl Timed {
         match limited {
             Ok(limit) => {
                 let spawn = Spawn {
-                    program: machine::Program::new(timed.program.inner().clone()),
-                    arguments: timed
-                        .arguments
-                        .iter()
-                        .map(|argument| machine::Word::new(argument.inner().clone()))
-                        .collect(),
+                    program: timed.program.said(),
+                    arguments: timed.arguments.iter().map(Word::said).collect(),
                     directory: machine::File::new(Location::from(Timed::CURRENT)),
                 };
                 Step::Next(Spawning { spawn, timed, limit })

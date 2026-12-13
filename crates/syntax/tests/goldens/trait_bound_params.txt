@@ -20,3 +20,12 @@ src/lib.rs:102: Report has 2 edges of one shape: Shape area at src/lib.rs:102, S
 an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait:
 src/lib.rs:72: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
 src/lib.rs:76: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+src/lib.rs:24: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:28: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:34: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:38: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:44: side hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:50: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:54: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:60: drawn hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

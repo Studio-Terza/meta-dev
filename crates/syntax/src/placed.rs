@@ -2,7 +2,6 @@ use std::ops::RangeInclusive;
 
 use file_ports::Location;
 use invariants::Ignoring;
-use newtype::Wrapping;
 use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
@@ -34,7 +33,7 @@ impl Named {
 
 impl Placed {
     pub(crate) fn real(&self, tree: &Tree) -> Location {
-        tree.root().join(self.inner())
+        self.under(tree.root())
     }
 }
 
@@ -47,7 +46,7 @@ impl Spans {
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
         let span = whole.span();
-        let matched = ident.filter(|named| *named == self.name.inner().as_str());
+        let matched = ident.filter(|named| *named == self.name.read());
         self.spans.joining(Vec::from_iter(matched.map(|_| span.start().line..=span.end().line)));
     }
 
@@ -74,7 +73,7 @@ impl<'ast> Visit<'ast> for Placing<'_> {
             Item::Union(named) => Some(&named.ident),
             Item::Impl(block) => {
                 let traited = block.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-                let ty = Placing::last(&block.self_ty).filter(|ident| *ident == self.name.inner().as_str());
+                let ty = Placing::last(&block.self_ty).filter(|ident| *ident == self.name.read());
                 ty.or(traited.map(|segment| &segment.ident))
             }
             _ => None,

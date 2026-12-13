@@ -572,6 +572,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "serde",
+ "tempfile",
  "test-failure",
 ]
 
@@ -584,12 +585,14 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
+ "newtype",
  "pipeline",
  "proptest",
  "serde",
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]
@@ -762,9 +765,11 @@ dependencies = [
  "sqlite-ports",
  "store-ports",
  "syntax",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
  "variant-ports",
 ]
 
@@ -1068,10 +1073,12 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "design-ports",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
  "git-ports",
+ "grammar",
  "json-ports",
  "newtype",
  "newtype-derive",

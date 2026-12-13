@@ -14,9 +14,8 @@ impl Read {
         Read { lines, steps, cursor }
     }
 
-    #[must_use]
-    pub fn cursor(&self) -> Cursor {
-        self.cursor
+    pub fn reached<Held>(&self, built: impl FnOnce(Cursor) -> Held) -> Held {
+        built(self.cursor)
     }
 
     #[must_use]

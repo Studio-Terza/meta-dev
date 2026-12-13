@@ -78,7 +78,8 @@ struct Linted {
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
         goldens
@@ -91,7 +92,8 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
 }
@@ -100,7 +102,8 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
 fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let holding = Holding::from(texts);
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
 }
@@ -109,7 +112,7 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let holding = Scoring::holding(&fixtures);
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted.shown())
 }
@@ -175,7 +178,7 @@ impl Walked {
     const UNDECODED: [u8; 2] = [0xf0, 0x9f];
 
     fn held(tree: &test_failure::Tree) -> Holding {
-        Holding::from(tree.files().clone())
+        Scoring::holding(tree)
     }
 
     fn verdict(holding: &Holding, root: &Location) -> Result<Verdict, Failed> {
@@ -212,15 +215,20 @@ impl Timed {
 fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<ExitCode, Failed> {
     let scoring = Scoring::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(scoring.files().clone());
-    let read = scoring.files().get(&Location::from(GOLD)).ok_or("the gold is embedded beside its checkouts")?;
-    let gold = Gold::read(read.read())?;
+    let holding = Scoring::holding(&scoring);
+    let golden = Location::from(GOLD);
+    let read = scoring.held().find(|held| held.path == golden).ok_or("the gold is embedded beside its checkouts")?;
+    let gold = Gold::read(read.text.read())?;
     let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
     let said = shown.collect::<Result<String, Failed>>()?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
 }
 
 impl Scoring {
+    fn holding(tree: &test_failure::Tree) -> Holding {
+        Holding::from(tree.held().map(|held| (held.path, held.text)).collect::<BTreeMap<Location, Text>>())
+    }
+
     fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<String, Failed> {
         let roots = [Location::from(HERE)];
         let flagged: BTreeMap<&str, Families> = gold
@@ -228,7 +236,8 @@ impl Scoring {
             .into_iter()
             .map(|commit| {
                 let working = Location::from(CHECKOUTS).join(commit);
-                (commit, Judged::read(holding, &working, &roots, Shown::Families).families())
+                let judged = Judged::read(holding, &working, &roots, Shown::Families);
+                judged.made(|families| (commit, families))
             })
             .collect();
         let scored = gold.scored(half, &flagged);

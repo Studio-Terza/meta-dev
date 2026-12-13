@@ -83,8 +83,8 @@ impl Stamp {
         Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
     }
 
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
+    pub fn rooted(&self) -> Option<&Stamp> {
+        Some(self).filter(|stamp| stamp.parent.is_none())
     }
 }
 

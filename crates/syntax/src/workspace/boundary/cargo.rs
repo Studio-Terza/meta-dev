@@ -203,8 +203,8 @@ impl Members {
         let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
         let found: Vec<Part<'_>> = relative.components().collect();
         let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
-            let letters: Vec<char> = expected.as_os_str().to_string_lossy().chars().collect();
-            let spelled: Vec<char> = part.as_os_str().to_string_lossy().chars().collect();
+            let letters: Vec<char> = expected.spelled().chars().collect();
+            let spelled: Vec<char> = part.spelled().chars().collect();
             Members::fits(&letters, &spelled).is_some()
         });
         (wanted.len() == found.len() && fitting).then_some(pattern)

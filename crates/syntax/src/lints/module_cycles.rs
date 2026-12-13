@@ -3,7 +3,6 @@ use std::iter;
 use std::sync::Arc;
 
 use file_ports::Location;
-use newtype::Wrapping;
 use pipeline::{Gathered, Measure};
 
 use crate::afforded::Afforded;
@@ -296,7 +295,7 @@ impl Crates {
     fn absorbed(resolved: &Resolved, pass: Pass) -> Crates {
         let held = resolved.stated(pass.relation()).filter_map(|row| {
             let (named, object) = (resolved.item(row.subject), resolved.item(row.object));
-            let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: *row.line.inner() };
+            let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: row.line.number() };
             match pass {
                 Pass::Declared => object.kinded(Kind::Module).map(|module| {
                     let declared =

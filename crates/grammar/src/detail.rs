@@ -82,27 +82,26 @@ impl<'text> Cited<'text> {
     }
 
     #[must_use]
-    pub fn delivery(&self) -> Delivery {
-        self.delivery
+    pub fn delivered(&self, deliveries: &[Delivery]) -> Option<&Cited<'text>> {
+        Some(self).filter(|cited| deliveries.contains(&cited.delivery))
+    }
+
+    #[must_use]
+    pub fn made<Held: Citing<'text>>(&self) -> Held {
+        Held::cited(self.project, self.detail, self.delivery)
     }
 
     fn numbered(digits: &str) -> Option<NonZeroU32> {
         digits.parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange)
     }
+}
 
-    #[must_use]
-    pub fn project(&self) -> &'text str {
-        self.project
-    }
-
-    #[must_use]
-    pub fn detail(&self) -> NonZeroU32 {
-        self.detail
-    }
+pub trait Citing<'text>: Sized {
+    fn cited(project: &'text str, detail: NonZeroU32, delivery: Delivery) -> Self;
 }
 
 impl fmt::Display for Cited<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}#D{}", self.project, self.detail)
+        write!(formatter, "{}#D{}{}", self.project, self.detail, self.delivery)
     }
 }

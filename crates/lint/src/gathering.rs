@@ -21,9 +21,14 @@ pub struct Gathering<'files, Held> {
 }
 
 impl<Held: Files> Gathering<'_, Held> {
-    pub fn read(files: &Held, working: &Location, roots: &[Location]) -> Holding {
+    pub fn read<Read>(
+        files: &Held,
+        working: &Location,
+        roots: &[Location],
+        built: impl FnOnce(Holding) -> Read,
+    ) -> Read {
         let given = roots.iter().map(|root| working.join(root));
-        Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding
+        built(Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding)
     }
 
     pub fn named(files: &Held, paths: &[Location]) -> BTreeMap<Location, Result<Text, FileFailure>> {

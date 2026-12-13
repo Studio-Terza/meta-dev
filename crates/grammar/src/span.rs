@@ -3,6 +3,7 @@ use std::iter;
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
+use timer_ports::Timeout;
 
 use crate::{Grammar, Unlexed, Unread, Whole};
 
@@ -36,7 +37,7 @@ impl Span {
     }
 
     #[must_use]
-    pub fn seconds(self) -> u32 {
-        self.0
+    pub fn timeout(self) -> Timeout {
+        Timeout::new(self.0)
     }
 }

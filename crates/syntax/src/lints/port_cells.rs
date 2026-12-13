@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use newtype::Wrapping;
-
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Grain, Item, Kind, Read, Relation};
-use crate::finding::{Finding, Found};
+use crate::finding::Finding;
 use crate::workspace::{Charter, Package};
 
 #[derive(Debug)]
@@ -39,7 +37,7 @@ impl PortCells {
         let cells = outside.filter_map(|row| PortCells::celled(resolved.item(row.object)).map(|_cell| row));
         cells
             .map(|row| {
-                let found = Found::at(*row.line.inner(), "a cell from std::cell outside a port crate", PortCells::FIX);
+                let found = row.line.found("a cell from std::cell outside a port crate", PortCells::FIX);
                 found.in_file(PortCells::HEADLINE, &resolved.filing(row.file).path)
             })
             .collect()
