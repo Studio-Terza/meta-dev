@@ -2,6 +2,9 @@ use std::process::ExitCode;
 
 use expand::edge::Edge;
 use expand::machine::Keyed;
+use expand::newtype::{
+    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
+};
 use expand::patch::Patch;
 use expand::port::{Ask, Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
@@ -34,6 +37,14 @@ struct Derived {
     patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
+    newtype: Vec<String>,
+    spelled: Vec<String>,
+    parsed: Vec<String>,
+    generating: Vec<String>,
+    formatting: Vec<String>,
+    serializing: Vec<String>,
+    deserializing: Vec<String>,
+    checked_deserializing: Vec<String>,
 }
 
 #[test]
@@ -77,6 +88,21 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
+        .chain(derived.newtype.iter().map(|item| expanded("newtype", item, Input::<Constructors>::derived)))
+        .chain(derived.spelled.iter().map(|item| expanded("spelled", item, Input::<Spelled>::derived)))
+        .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Input::<Parsed>::derived)))
+        .chain(derived.generating.iter().map(|item| expanded("generating", item, Input::<Generating>::derived)))
+        .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Input::<Formatting>::derived)))
+        .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Input::<Serializing>::derived)))
+        .chain(
+            derived.deserializing.iter().map(|item| expanded("deserializing", item, Input::<Deserializing>::derived)),
+        )
+        .chain(
+            derived
+                .checked_deserializing
+                .iter()
+                .map(|item| expanded("checked deserializing", item, Input::<CheckedDeserializing>::derived)),
+        )
         .collect::<Result<String, Failed>>()?;
     Goldens::tree().golden(&Location::from("derived.txt")).checked(&shown)
 }

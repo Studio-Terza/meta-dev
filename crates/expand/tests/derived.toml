@@ -82,3 +82,16 @@ request = [
     "#[request(program = \"gh\", words(\"pr\"), retries = 2, answer = ran)] struct Unknown { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\"), timeout = 60, answer = ran)] union Merged { directory: u8 }",
 ]
+newtype = [
+    "struct Said(String);",
+    "#[newtype(checked)] struct Named(String);",
+    "struct Held<T: Clone>(T);",
+    "struct Fielded { held: u8 }",
+]
+spelled = ["struct Shown(String);", "enum Kind { Owner, Lead }"]
+parsed = ["struct Read(String);", "#[newtype(checked)] struct Guarded(String);"]
+generating = ["struct Drawn(u8);", "#[newtype(checked)] struct Filtered(String);", "enum Chosen { First, Second }"]
+formatting = ["struct Shown(String);", "struct Wrapped<T>(T);"]
+serializing = ["struct Written(String);", "struct Nested<T>(T);"]
+deserializing = ["struct Read(String);", "struct Nested<T>(T);"]
+checked_deserializing = ["#[newtype(checked)] struct Guarded(String);", "struct Unchecked(String);"]
