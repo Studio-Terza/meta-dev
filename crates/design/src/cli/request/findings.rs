@@ -1,6 +1,7 @@
 use std::num::NonZeroU32;
 
-use file_ports::{Location, Part};
+use grammar::Grammar;
+use grammar::path::WorkPath as Stepped;
 use newtype::{Checked, CheckedDeserialize, Deserialize, Display, Newtype, Ours, Serialize};
 
 use super::cited::{Detail, MessageRef};
@@ -141,15 +142,7 @@ impl Checked for WorkPath {
     type Error = Unpathed;
 
     fn checked(text: &String) -> Result<&String, Unpathed> {
-        let spelled = |letter: char| letter.is_ascii_alphanumeric() || ".-_/".contains(letter);
-        let shaped = text.chars().next().is_some() && text.chars().all(spelled);
-        let named = |part: &Part<'_>| match part {
-            Part::Named(_) => true,
-            Part::Root | Part::Current | Part::Up => false,
-        };
-        let within = Location::new(text.as_str());
-        let walked = within.components().all(|part| named(&part)) && within.normalized() == within;
-        (shaped && walked).then_some(text).ok_or(Unpathed)
+        Stepped::read(text).map(|_steps| text).ok_or(Unpathed)
     }
 }
 

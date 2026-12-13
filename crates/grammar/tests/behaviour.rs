@@ -11,6 +11,7 @@ use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
 use grammar::notice::{TaskFile, TaskNotice};
+use grammar::path::WorkPath;
 use grammar::prose::Prose;
 use grammar::report::{BranchName, JobLink};
 use grammar::repository::SpecTrailer;
@@ -72,6 +73,7 @@ struct Texts {
     worktrees: Vec<String>,
     prose: Vec<String>,
     links: Vec<String>,
+    paths: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -194,6 +196,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             Lexed("link", &texts.links)
                 .shown(|text| format!("{:?}", JobLink::read(text).map(|linked| linked.job().to_string()))),
         )
+        .chain(Lexed("path", &texts.paths).shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.steps()))))
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))
 }

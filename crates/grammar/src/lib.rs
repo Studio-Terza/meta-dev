@@ -9,6 +9,7 @@ pub mod lines;
 pub mod memory;
 pub mod notice;
 pub mod opening;
+pub mod path;
 pub mod prose;
 pub mod report;
 pub mod repository;

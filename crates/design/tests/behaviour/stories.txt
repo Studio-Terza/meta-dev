@@ -1142,7 +1142,7 @@ unlock placed/queue.toml
 
 ## a stalled stop drains the queue in code and shows only what stays open
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 20, column 56\n   |\n20 | escalation = { at = { branch = \"design/x\" }, cause = { unread = \"open\" }, from = \"agent\" }\n   |                                                        ^^^^^^\nunknown variant `unread`, expected one of `blocked`, `blocker`, `repeated`, `rerun`, `cancelled`, `conflicting`, `missed`, `churn`\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":3,\"landed\":[]},\"title\":\"Hook rules only when missed\"}\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":4,\"landed\":[]},\"title\":\"Rules are triggers\"}\n{\"spec\":{\"project\":\"tools-retirement\",\"detail\":5,\"landed\":[]},\"title\":\"One reader per file\"}\n{\"pull\":43,\"title\":\"Lint additions\"}\n{\"pull\":99,\"title\":null}\n{\"escalation\":{\"at\":{\"pull\":43},\"cause\":{\"blocker\":{\"question\":{\"project\":\"tools-retirement\",\"detail\":3}}},\"from\":\"agent\"},\"title\":\"Lint additions\"}\n{\"escalation\":{\"at\":{\"branch\":\"design/queue\"},\"cause\":\"blocked\",\"from\":\"agent\"},\"title\":null}\n{\"worktree\":{\"path\":\"placed\",\"held\":\"unpushed\",\"merged\":41},\"title\":\"D3 The queue drains itself\"}\n{\"ruling\":{\"asked\":\"4c371128\"},\"said\":\"what clears the queue?\"}\n{\"next\":{\"project\":\"tools-retirement\",\"detail\":3},\"title\":\"Hook rules only when missed\"}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1174,6 +1174,71 @@ Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uu
 
 lock placed/queue.toml
 read placed/queue.toml
++60 gh pr list --repo Studio-Terza/meta-dev --state all --limit 100 --json number,state,title,headRefName,body in work/main
+stat placed
+stat placed/gone
+read placed/specs/tools-retirement.toml
+file placed/queue.toml:
+[[item]]
+
+[item.spec]
+project = "tools-retirement"
+detail = 3
+landed = []
+
+[[item]]
+
+[item.spec]
+project = "tools-retirement"
+detail = 4
+landed = []
+
+[[item]]
+
+[item.spec]
+project = "tools-retirement"
+detail = 5
+landed = []
+
+[[item]]
+pull = 43
+
+[[item]]
+pull = 99
+
+[[item]]
+
+[item.escalation]
+from = "agent"
+
+[item.escalation.at]
+pull = 43
+
+[item.escalation.cause.blocker.question]
+project = "tools-retirement"
+detail = 3
+
+[[item]]
+
+[item.escalation]
+cause = "blocked"
+from = "agent"
+
+[item.escalation.at]
+branch = "design/queue"
+
+[[item]]
+
+[item.worktree]
+path = "placed"
+held = "unpushed"
+merged = 41
+
+[[item]]
+
+[item.ruling]
+asked = "4c371128"
+
 unlock placed/queue.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
 Err("no answer is recorded for the call it made next") ExitCode(unix_exit_status(1)) "no answer is recorded for the call it made next\n"
@@ -3021,10 +3086,11 @@ $ recall --check <
 Err("the recall record measured search 00, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record\n"
+Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 5a1461af5a70758758d9d76b20ca4733186fb107d5391b9c20c4ecff810844fc, but the search now digests to a9ecf8a955f48abb6f0fe67614b7714897e5b8c96a5bb0cab081e57a3ceadd11; run design recall on the held-out slice and commit its record\n"
+judged precision 399 per mille: 61 of 153 passages shown over 31 stops bear on their stop; kept recall 324 per mille of the old hook's 247 injected passages, heuristic evidence only
+Ok(Recalled) ExitCode(unix_exit_status(0)) ""
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged

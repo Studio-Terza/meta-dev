@@ -391,6 +391,23 @@ links = [
     "https://github.com/o/n/actions/runs/4242",
     "",
 ]
+# Paths inside the workspace, as an agent's findings name them: steps of letters, digits, dots,
+# dashes and underscores, each holding one that is not a dot, so no step climbs out or stands still.
+paths = [
+    "crates/design/src/cli/request/findings.rs",
+    "Cargo.toml",
+    ".github/workflows/ci.yml",
+    "crates/design/",
+    "/crates/design/src/cli.rs",
+    "crates/../outside.rs",
+    "crates/./here.rs",
+    "..",
+    ".",
+    "crates//design",
+    "crates/design src/cli.rs",
+    "crates/design/src/$cli.rs",
+    "",
+]
 # Message uuids, read for the eight hex digits a reader looks one up by.
 shorts = [
     "5cac85ba-9070-4428-8bf1-c7b62215cee6",
