@@ -512,6 +512,35 @@ heard = [
 ]
 
 [[story]]
+name = '''
+a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git, gh and the queue'''
+
+[[story.step]]
+words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', '--fresh', 's', 'Do architecture D14 in one pull.']
+heard = [{ Succeeded = '' }]
+
+[[story.step]]
+words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', '--resume', 's', 'Usage has reset; go on.']
+heard = [{ Succeeded = '' }]
+
+[[story.step]]
+words = ['session', '--for', '30m', '--brief', '.meta/work-session.md', '--fresh', 's', 'Do architecture D14 in one pull.']
+heard = ['Overdue']
+
+[[story.step]]
+words = ['session', '--for', '30m', '--brief', '.meta/work-session.md', '--fresh', 's', 'Do architecture D14 in one pull.']
+heard = [{ Failed = '' }]
+
+[[story.step]]
+words = ['session', '--for', '90m', '--fresh', 's', 'Do architecture D14 in one pull.']
+
+[[story.step]]
+words = ['session', '--for', 'soon', '--brief', '.meta/work-session.md', '--fresh', 's', 'Do architecture D14 in one pull.']
+
+[[story.step]]
+words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', '--log', 's', 'Do architecture D14 in one pull.']
+
+[[story]]
 name = 'a continuing stop passes at once'
 
 [[story.step]]
@@ -638,7 +667,8 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story]]
-name = 'a shell started over twenty minutes ago and silent for twenty overruns'
+name = '''
+a shell whose output has stopped growing is over, since a shell writes its own exit notice, so the output file a finished foreground command leaves behind is not a job to stop and the stop stalls instead'''
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -656,11 +686,12 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
-  { All = [{ Tailed = { born = 45, text = '''
-building
-''', touched = 20 } }, { Rows = [] }, 'Written'] },
+  { All = [{ Tailed = { born = 35, text = '''
+{"waited":120}
+''', touched = 33 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","result":"[]"}' },
-  { All = [{ Committed = 1 }] },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
 ]
 
 [[story]]
@@ -2652,6 +2683,35 @@ input = '''
 {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}'''
 
 [[story]]
+name = '''
+a command that starts a session of its own is refused toward design session, wherever in the command list it is and whatever path it is spelled with, while design session itself and a session named only as an argument pass'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"claude -p \"do the work\" --model opus"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && /usr/local/bin/claude -p \"do the work\""},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat brief.md | claude -p"},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"design session --for 90m --brief .meta/work-session.md \"do the work\""},"tool_name":"Bash"}'''
+
+[[story.step]]
+words = ['hook', 'pre-tool-use']
+input = '''
+{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn claude /h/.claude/settings.json"},"tool_name":"Bash"}'''
+
+[[story]]
 name = 'in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools'
 
 [[story.step]]
@@ -3373,7 +3433,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af"
+search = "94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8"
 cases = 1
 injected = 2
 bearing = 2
@@ -3385,7 +3445,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "5f1cb451e7695d9c67fbba99b624bc0019c3dd920d2d04474d7d3a8ad869a3af"
+search = "94262c603b47090023cd73c5f9a7a8105749341e3dd2f637dd67475c1f919ac8"
 cases = 31
 injected = 153
 bearing = 61
