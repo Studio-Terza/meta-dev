@@ -24,12 +24,6 @@ pub enum Halt {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Watch {
-    Tasks,
-    Reconciler,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Runner {
     Shell,
     Agent,
@@ -194,15 +188,6 @@ impl Stopped {
 impl From<Vec<TaskId>> for Stopped {
     fn from(tasks: Vec<TaskId>) -> Stopped {
         Stopped(tasks.into_iter().collect())
-    }
-}
-
-impl Halt {
-    pub fn watched(self, watch: Watch) -> Halt {
-        match (self, watch) {
-            (Halt::Stalled, Watch::Reconciler) => Halt::Live,
-            (halt, Watch::Tasks | Watch::Reconciler) => halt,
-        }
     }
 }
 

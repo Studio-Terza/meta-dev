@@ -1,8 +1,4 @@
-use file_ports::Location;
-
-use gh_ports::{CommitSha, PullNumber};
-use git_ports::Branch;
-use grammar::git::Worktree;
+use gh_ports::PullNumber;
 use grammar::shell::{Plain, Reach};
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
@@ -44,13 +40,6 @@ pub struct Edited {
     file_path: Given,
 }
 
-#[derive(Debug)]
-pub struct Checkout {
-    path: Place,
-    head: Option<CommitSha>,
-    branch: Option<Branch>,
-}
-
 impl TryFrom<Raw> for Used {
     type Error = JsonFailure;
 
@@ -88,29 +77,5 @@ impl Input {
 impl Edited {
     pub fn file(&self) -> &Given {
         &self.file_path
-    }
-}
-
-impl Checkout {
-    pub fn new(listed: &Worktree<'_>, ground: &Ground) -> Checkout {
-        Checkout {
-            path: ground.resolved(&Given::new(Location::from(listed.path()))),
-            head: listed.head().and_then(|head| head.parse().ignoring(Ignored::Unheaded)),
-            branch: listed.branch().map(Branch::from),
-        }
-    }
-
-    pub fn on(self, branch: &Branch) -> Option<Checkout> {
-        (self.branch.as_ref() == Some(branch)).then_some(self)
-    }
-
-    pub fn head(&self) -> Option<CommitSha> {
-        self.head
-    }
-}
-
-impl Checkout {
-    pub fn place(&self) -> &Place {
-        &self.path
     }
 }
