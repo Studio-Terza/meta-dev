@@ -163,12 +163,6 @@ impl Tree {
         Golden { held: Shown::said(held), path: self.base.join(relative) }
     }
 
-    #[must_use]
-    pub fn at(&self, relative: &Location) -> Option<Held> {
-        let text = self.files.get(relative)?;
-        Some(Held { path: self.base.join(relative), text: text.clone() })
-    }
-
     pub fn cases<Read: Decode>(&self, relative: &Location) -> Result<Read, Failed> {
         let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
         let shown = Shown::said(held);

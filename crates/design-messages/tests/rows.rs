@@ -76,7 +76,8 @@ impl Stored {
     }
 
     fn transcript() -> Result<Read, Unheld> {
-        let held = Fixtures::tree().at(&Location::from("said.jsonl")).ok_or(Unheld::Absent)?;
+        let at = Location::from("said.jsonl");
+        let held = Fixtures::tree().held().find(|held| held.path == at).ok_or(Unheld::Absent)?;
         Ok(Read::complete(held.text.read().as_bytes(), Cursor::new(Offset::try_new(0)?))?)
     }
 }

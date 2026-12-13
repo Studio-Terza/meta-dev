@@ -1,7 +1,11 @@
 use newtype::{Checked, Passed, Wrapping};
 use newtype_derive::{Display, Newtype};
-use store_derive::{Columns, Statement};
-use store_ports::{ColumnFailure, Columns, Prepared, Statement};
+use store_derive::{Columns, Schema, Statement};
+use store_ports::{ColumnFailure, Columns, Prepared, Schema, Statement};
+
+#[derive(Schema, Debug)]
+#[schema("schema.sql")]
+struct Tasks;
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
@@ -82,6 +86,11 @@ fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() 
     let shown = Spelled::of(&read);
     assert!(shown.to_string().contains("SELECT"));
     assert!(shown.to_string().contains("arguments: []"));
+}
+
+#[test]
+fn a_derived_schema_opens_a_store_with_the_statements_its_file_holds() {
+    assert_eq!(<Tasks as Schema>::SQL, "CREATE TABLE IF NOT EXISTS tasks (name TEXT PRIMARY KEY) STRICT;\n");
 }
 
 #[test]

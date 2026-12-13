@@ -26,7 +26,8 @@ struct Goldens;
 
 impl Goldens {
     fn read(named: &str) -> Result<Text, Failed> {
-        let held = Goldens::tree().at(&Location::from(named));
+        let at = Location::from(named);
+        let held = Goldens::tree().held().find(|held| held.path == at);
         Ok(held.ok_or_else(|| Failed::from(format!("{named} is not embedded")))?.text)
     }
 }
