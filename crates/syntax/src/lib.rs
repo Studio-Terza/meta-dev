@@ -7,6 +7,7 @@ mod expansion;
 mod failure;
 mod families;
 mod finding;
+mod foreign;
 mod gate;
 mod hooks;
 mod ignored;

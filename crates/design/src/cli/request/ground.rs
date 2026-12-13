@@ -2,19 +2,18 @@ use std::ffi::OsStr;
 use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
-use design_ports::Agent;
+use design_ports::Label;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
-use newtype::Wrapping;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
-use super::place::{Given, Place};
+use super::place::{Given, Place, Root};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
@@ -23,10 +22,10 @@ struct Joining(Place);
 
 #[derive(Debug)]
 pub struct Ground {
-    home: Place,
-    transcripts: Place,
-    workspace: Place,
-    harness: Option<Place>,
+    home: Root,
+    transcripts: Root,
+    workspace: Root,
+    harness: Option<Root>,
     variables: Variables,
     now: Wall,
 }
@@ -96,20 +95,21 @@ impl Ground {
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalised();
-        let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
+        let slugged = |at: Location| at.to_str().map(ProjectSlug::of);
+        let slug = root.at(slugged).ok_or(Failure::Unreadable)?;
         let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
         Ok(Ground {
-            transcripts: home.joined(&Given::new(projects)),
-            workspace: root,
-            harness: harness.map(|given| home.joined(given)),
-            home,
+            transcripts: Root::of(&home.joined(&Given::new(projects))),
+            workspace: Root::of(&root),
+            harness: harness.map(|given| Root::of(&home.joined(given))),
+            home: Root::of(&home),
             variables,
             now,
         })
     }
 
-    pub fn now(&self) -> Wall {
-        self.now
+    pub fn made<Held>(&self, built: impl FnOnce(Wall) -> Held) -> Held {
+        built(self.now)
     }
 
     pub fn searched(&self) -> Option<Location> {
@@ -133,7 +133,7 @@ impl Ground {
 
     pub fn listing(&self, transcripts: Transcripts) -> machine::List {
         match transcripts {
-            Transcripts::Workspace => machine::List(self.transcripts.file()),
+            Transcripts::Workspace => machine::List(self.transcripts.placed().file()),
             Transcripts::Every => {
                 let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
                 machine::List(self.home.joined(&Given::new(projects)).file())
@@ -142,11 +142,10 @@ impl Ground {
     }
 
     pub fn subagents(entry: &machine::File) -> Option<machine::List> {
-        let session = entry.inner();
-        session
-            .name(Naming::Extension)
-            .is_none()
-            .then(|| machine::List(machine::File::new(session.join(Ground::SUBAGENTS))))
+        entry.at(|at| {
+            let folded = at.name(Naming::Extension).is_none();
+            folded.then(|| machine::List(machine::File::new(at.join(Ground::SUBAGENTS))))
+        })
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
@@ -157,7 +156,7 @@ impl Ground {
         match homed {
             Homed::Memory => self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY))),
             Homed::Agent => {
-                let file = format!("{}.{}", Agent::LABEL, Ground::LISTED);
+                let file = format!("{}.{}", Label::Reconcile, Ground::LISTED);
                 self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
             }
         }
@@ -167,12 +166,12 @@ impl Ground {
         self.workspace.joined(&kept.within())
     }
 
-    pub fn workspace(&self) -> &Place {
-        &self.workspace
+    pub fn workspace(&self) -> Place {
+        self.workspace.placed()
     }
 
-    pub fn harness(&self) -> Option<&Place> {
-        self.harness.as_ref()
+    pub fn harness(&self) -> Option<Place> {
+        self.harness.as_ref().map(Root::placed)
     }
 
     pub fn resolved(&self, given: &Given) -> Place {
@@ -180,17 +179,17 @@ impl Ground {
     }
 
     pub fn rendered(&self, place: &Place) -> Given {
-        place.rendered(&self.home)
+        place.rendered(&self.home.placed())
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let written = self.expanded(merged.pull.as_ref()?)?;
-        written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        let written = self.expanded(merged.pull.as_ref()?)?.shown();
+        written.read().parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {
-        let written = self.expanded(merged.repository.as_ref()?)?;
-        written.inner().to_str()?.parse::<Repository>().ignoring(Ignored::Unowned)
+        let written = self.expanded(merged.repository.as_ref()?)?.shown();
+        written.read().parse::<Repository>().ignoring(Ignored::Unowned)
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {

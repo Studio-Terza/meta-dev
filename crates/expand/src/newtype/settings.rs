@@ -55,7 +55,7 @@ impl Settings {
         }
     }
 
-    pub fn checking(&self) -> Checking {
-        self.checking
+    pub fn made<Held>(&self, built: impl FnOnce(Checking) -> Held) -> Held {
+        built(self.checking)
     }
 }

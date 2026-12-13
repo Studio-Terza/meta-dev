@@ -5,9 +5,22 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
 use proptest::strategy::Strategy;
-use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
+use test_failure::{Bound, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
+
+#[derive(Debug)]
+struct Held;
+
+impl Held {
+    fn tree(named: &Location, text: &Text) -> Tree {
+        Tree::new(Location::default(), BTreeMap::from([(named.clone(), text.clone())]))
+    }
+
+    fn golden(named: &Location, text: &Text) -> Golden {
+        Held::tree(named, text).golden(named)
+    }
+}
 
 #[test]
 fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
@@ -75,12 +88,13 @@ fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_golden
         BTreeMap::from([said("a/one.txt", "first"), said("a/b/two.txt", "second"), said("c/three.txt", "third")]);
     let tree = Tree::new(Location::from("base"), files.clone());
     let folders = |named: &str| tree.folders(&Location::from(named));
+    let kept = |held: &Tree| held.held().map(|one| (one.path, one.text)).collect::<BTreeMap<Location, Text>>();
     Passed::all([
-        Passed::equal(tree.files(), &files),
+        Passed::equal(&kept(&tree), &files),
         Passed::equal(&folders("a"), &BTreeSet::from([Location::from("a/one.txt"), Location::from("a/b")])),
         Passed::equal(&folders("c"), &BTreeSet::from([Location::from("c/three.txt")])),
         Passed::equal(&folders("z"), &BTreeSet::new()),
-        Passed::equal(&Tree::new(Location::from("base"), BTreeMap::new()).files(), &&BTreeMap::new()),
+        Passed::equal(&kept(&Tree::new(Location::from("base"), BTreeMap::new())), &BTreeMap::new()),
         tree.golden(&Location::from("a/one.txt")).checked("first"),
         Passed::equal(&tree.golden(&Location::from("a/one.txt")).checked("second").is_err(), &true),
         tree.golden(&Location::from("nothing.txt")).checked(""),
@@ -89,14 +103,15 @@ fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_golden
 
 #[test]
 fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {
-    let golden = Golden::embedded("recorded", Location::from("golden.txt"));
-    Passed::equal(&(golden.checked("recorded").is_ok(), golden.checked("shown").is_ok()), &(true, false))
+    let recorded = Held::golden(&Location::from("golden.txt"), &Text::new(String::from("recorded")));
+    Passed::equal(&(recorded.checked("recorded").is_ok(), recorded.checked("shown").is_ok()), &(true, false))
 }
 
 #[test]
 fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and_what_was_shown()
 -> Result<ExitCode, Failed> {
-    let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {
+    let recorded = Held::golden(&Location::from("golden.txt"), &Text::new(String::from("recorded")));
+    let said = match recorded.checked("shown") {
         Ok(_held) => String::new(),
         Err(failure) => format!("{failure:?}"),
     };
@@ -115,8 +130,10 @@ fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and
 fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<ExitCode, Failed> {
     let home = HOME.ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
-    let checked = Golden::embedded(&shown, Location::from("cases.toml")).checked(&shown);
-    let read = Cases::parsed::<BTreeMap<String, String>>(&shown, &Location::from("cases.toml"));
+    let named = Location::from("cases.toml");
+    let cases = Held::tree(&named, &Text::new(shown.clone()));
+    let checked = cases.golden(&named).checked(&shown);
+    let read = cases.cases::<BTreeMap<String, String>>(&named);
     Passed::equal(&(checked.is_err(), read.is_err()), &(true, true))
 }
 
@@ -125,7 +142,7 @@ fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Re
     let home = HOME.ok_or("the build names its home")?;
     let padding = " ".repeat(home.len());
     let shown = format!("nested = /h{home}/x\nsibling = {home}-x\n{padding}{home}x\n");
-    Golden::embedded(&shown, Location::from("golden.txt")).checked(&shown)
+    Held::golden(&Location::from("golden.txt"), &Text::new(shown.clone())).checked(&shown)
 }
 
 #[test]

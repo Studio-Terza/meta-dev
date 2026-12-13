@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,20 +38,20 @@ pub struct Named(String);
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
 pub struct Unowned;
 
-impl Repository {
-    #[must_use]
-    pub fn owner(&self) -> &Owner {
-        &self.owner
+impl PullNumber {
+    pub fn counted<Held>(self, built: impl FnOnce(NonZeroU32) -> Held) -> Held {
+        built(self.0)
     }
+}
 
-    #[must_use]
-    pub fn name(&self) -> &Named {
-        &self.name
+impl Repository {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Owner, &'held Named) -> Held) -> Held {
+        built(&self.owner, &self.name)
     }
 
     #[must_use]
     pub fn remote(url: &str) -> Option<Repository> {
-        Remote::read(url).map(|remote| Repository::from(remote.slug()))
+        Remote::read(url).map(|remote| remote.made(Repository::from))
     }
 }
 
@@ -86,8 +86,8 @@ impl fmt::Display for Repository {
 impl Checked for CheckName {
     type Error = Unnamed;
 
-    fn checked(text: &String) -> Result<&String, Unnamed> {
+    fn checked(text: &Self::Inner) -> Result<Passed, Unnamed> {
         let named = text.chars().next().is_some() && text.chars().all(|letter| !letter.is_control());
-        named.then_some(text).ok_or(Unnamed)
+        named.then_some(Passed).ok_or(Unnamed)
     }
 }

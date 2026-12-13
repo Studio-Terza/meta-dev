@@ -8,7 +8,6 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
 use json_ports::Decode;
-use newtype::Wrapping;
 use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
@@ -64,6 +63,12 @@ pub struct Tree {
     files: BTreeMap<Location, Text>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Held {
+    pub path: Location,
+    pub text: Text,
+}
+
 pub trait Embedded {
     fn tree() -> Tree;
 }
@@ -74,9 +79,6 @@ pub struct Golden {
     path: Location,
 }
 
-#[derive(Debug)]
-pub struct Cases;
-
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Root(Location);
 
@@ -85,26 +87,6 @@ pub struct Pattern(&'static str);
 
 #[derive(Debug)]
 struct Machine;
-
-#[macro_export]
-macro_rules! golden {
-    ($relative:literal) => {
-        $crate::Golden::embedded(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            $crate::Location::from(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-        )
-    };
-}
-
-#[macro_export]
-macro_rules! cases {
-    ($relative:literal) => {
-        $crate::Cases::parsed(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            &$crate::Location::from($relative),
-        )
-    };
-}
 
 #[macro_export]
 macro_rules! round_trips {
@@ -164,22 +146,28 @@ impl Tree {
         Tree { base, files }
     }
 
-    #[must_use]
-    pub fn files(&self) -> &BTreeMap<Location, Text> {
-        &self.files
+    pub fn held(&self) -> impl Iterator<Item = Held> {
+        self.files.iter().map(|(path, text)| Held { path: path.clone(), text: text.clone() })
     }
 
     #[must_use]
     pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
         let depth = directory.components().count();
         let inside = self.files.keys().filter_map(|path| path.under(directory));
-        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.as_os_str()))).collect()
+        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.spelled()))).collect()
     }
 
     #[must_use]
     pub fn golden(&self, relative: &Location) -> Golden {
         let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
         Golden { held: Shown::said(held), path: self.base.join(relative) }
+    }
+
+    pub fn cases<Read: Decode>(&self, relative: &Location) -> Result<Read, Failed> {
+        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
+        let shown = Shown::said(held);
+        let vetted: &str = Machine::unleaked(relative, &shown)?.read();
+        Ok(Toml::read(vetted)?)
     }
 }
 
@@ -202,7 +190,7 @@ impl Machine {
     const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
 
     fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).components().collect()));
+        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).normalized()));
         let leaked = roots.filter(|root| root.0.parent().is_some()).find(|root| root.started(shown).is_some());
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
@@ -215,11 +203,6 @@ impl Machine {
 }
 
 impl Golden {
-    #[must_use]
-    pub fn embedded(held: impl fmt::Display, path: Location) -> Golden {
-        Golden { held: Shown::said(held), path }
-    }
-
     pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
         let rendered = Shown::said(shown);
         let text: &str = Machine::unleaked(&self.path, &rendered)?.read();
@@ -232,14 +215,6 @@ impl Golden {
                 rendered.read()
             ))))])),
         }
-    }
-}
-
-impl Cases {
-    pub fn parsed<Read: Decode>(text: impl fmt::Display, named: &Location) -> Result<Read, Failed> {
-        let shown = Shown::said(text);
-        let vetted: &str = Machine::unleaked(named, &shown)?.read();
-        Ok(Toml::read(vetted)?)
     }
 }
 
@@ -359,7 +334,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     #[must_use]
     pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
+        let [deepest, largest, widest] = [depth, size, branch].map(|bound| bound.0);
         Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
     }
 
@@ -378,7 +353,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
 impl Drawn<Text> {
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
     }
 }
 
@@ -402,7 +377,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: runs.0, ..config },
         })
     }
 }

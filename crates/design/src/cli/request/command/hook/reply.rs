@@ -4,7 +4,6 @@ use json_derive::Ours;
 use json_ports::{Decode, Json};
 use machine::{Answerer, Ended, Played, Tape};
 use machine_derive::Edge;
-use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 
 use super::super::Ground;
@@ -16,7 +15,7 @@ use crate::{HookEvent, Outcome};
 
 pub trait Hook: Decode {
     fn heard(heard: Heard) -> Result<Self, Failure> {
-        Json::read(heard.inner()).map_err(Failure::Unheard)
+        heard.read().map_err(Failure::Unheard)
     }
 
     fn answered<'hook, A: Answerer>(

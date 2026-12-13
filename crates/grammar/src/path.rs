@@ -24,8 +24,7 @@ impl<'text> Grammar<'text> for WorkPath<'text> {
 }
 
 impl<'text> WorkPath<'text> {
-    #[must_use]
-    pub fn steps(&self) -> &'text str {
-        self.0
+    pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Held {
+        built(self.0)
     }
 }

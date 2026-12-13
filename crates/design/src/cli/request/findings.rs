@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
 use json_derive::Ours;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
 use super::cited::{Detail, MessageRef};
@@ -143,8 +143,8 @@ impl TryFrom<Spanned> for Site {
 impl Checked for WorkPath {
     type Error = Unpathed;
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
-        Stepped::read(text).map(|_steps| text).ok_or(Unpathed)
+    fn checked(text: &Self::Inner) -> Result<Passed, Unpathed> {
+        Stepped::read(text).map(|_steps| Passed).ok_or(Unpathed)
     }
 }
 
@@ -155,8 +155,8 @@ impl Commit {
 impl Checked for Commit {
     type Error = Unhashed;
 
-    fn checked(text: &String) -> Result<&String, Unhashed> {
+    fn checked(text: &Self::Inner) -> Result<Passed, Unhashed> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() == Commit::DIGITS).then_some(text).ok_or(Unhashed)
+        (hexadecimal && text.len() == Commit::DIGITS).then_some(Passed).ok_or(Unhashed)
     }
 }

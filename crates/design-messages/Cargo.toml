@@ -28,8 +28,10 @@ thiserror.workspace = true
 transcript-ports = { path = "../transcript-ports" }
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 file-ports = { path = "../file-ports" }
 machine = { path = "../machine" }
+test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 
 [lints]

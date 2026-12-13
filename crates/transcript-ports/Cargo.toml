@@ -29,6 +29,7 @@ strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 test-failure = { path = "../test-failure" }
 
 [lints]

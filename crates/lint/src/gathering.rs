@@ -2,16 +2,18 @@ use std::collections::BTreeMap;
 
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
-use pipeline::{Stepping, Walk};
+use pipeline::{Measure, Stepping, Walk};
 use syntax::{Holding, Reads, Rooted};
 use variant_ports::Enumerated;
 
 use crate::ignored::Ignored;
 
-#[derive(Debug, Default)]
-struct Level {
-    directories: Vec<Location>,
-    sources: Vec<Location>,
+pipeline::measured! {
+    #[derive(Debug)]
+    struct Level {
+        directories: Vec<Location>,
+        sources: Vec<Location>,
+    }
 }
 
 #[derive(Debug)]
@@ -21,9 +23,14 @@ pub struct Gathering<'files, Held> {
 }
 
 impl<Held: Files> Gathering<'_, Held> {
-    pub fn read(files: &Held, working: &Location, roots: &[Location]) -> Holding {
+    pub fn read<Read>(
+        files: &Held,
+        working: &Location,
+        roots: &[Location],
+        built: impl FnOnce(Holding) -> Read,
+    ) -> Read {
         let given = roots.iter().map(|root| working.join(root));
-        Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding
+        built(Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding)
     }
 
     pub fn named(files: &Held, paths: &[Location]) -> BTreeMap<Location, Result<Text, FileFailure>> {
@@ -35,7 +42,7 @@ impl<Held: Files> Gathering<'_, Held> {
         let levels = std::iter::successors(Some(first), |level| {
             level.directories.first().map(|_entering| {
                 let entered = level.directories.iter().map(|directory| Gathering::entered(files, directory));
-                entered.reduce(Level::joined).unwrap_or_default()
+                Measure::total(entered)
             })
         });
         levels.flat_map(|level| level.sources).collect()
@@ -61,15 +68,6 @@ impl<Held: Files> Gathering<'_, Held> {
 struct Entry {
     path: Location,
     kind: Kind,
-}
-
-impl Level {
-    fn joined(self, other: Level) -> Level {
-        Level {
-            directories: self.directories.into_iter().chain(other.directories).collect(),
-            sources: self.sources.into_iter().chain(other.sources).collect(),
-        }
-    }
 }
 
 impl<'files, Held: Files> Stepping for Gathering<'files, Held> {

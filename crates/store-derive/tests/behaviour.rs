@@ -1,7 +1,11 @@
-use newtype::{Checked, Wrapping};
-use newtype_derive::Newtype;
-use store_derive::{Columns, Statement};
-use store_ports::{ColumnFailure, Columns, Prepared, Statement};
+use newtype::{Checked, Passed, Wrapping};
+use newtype_derive::{Display, Newtype};
+use store_derive::{Columns, Schema, Statement};
+use store_ports::{ColumnFailure, Columns, Prepared, Schema, Statement};
+
+#[derive(Schema, Debug)]
+#[schema("schema.sql")]
+struct Tasks;
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
@@ -11,7 +15,7 @@ struct Unnamed;
 #[newtype(checked)]
 struct Task(String);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 struct Shown(String);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,8 +52,8 @@ struct Spelled;
 impl Checked for Task {
     type Error = Unnamed;
 
-    fn checked(name: &String) -> Result<&String, Unnamed> {
-        name.chars().next().map(|_first| name).ok_or(Unnamed)
+    fn checked(name: &Self::Inner) -> Result<Passed, Unnamed> {
+        name.chars().next().map(|_first| Passed).ok_or(Unnamed)
     }
 }
 
@@ -63,7 +67,7 @@ impl Spelled {
     }
 
     fn read(task: Said) -> Result<Task, ColumnFailure> {
-        let raw = OverrunRowRaw { task: String::from(*task.inner()) };
+        let raw = OverrunRowRaw { task: String::from(task.taken()) };
         OverrunRow::from_raw(raw).map(|row| row.task)
     }
 }
@@ -72,22 +76,27 @@ impl Spelled {
 fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
     let named = Task::try_new(String::from("a worker"));
     let prepared = named.map(|task| Spelled::of(&Spelled::row(task).prepared()));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.inner().contains("OR IGNORE INTO overruns (task)")));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.inner().contains(r#"Text("a worker")"#)));
+    assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains("OR IGNORE INTO overruns (task)")));
+    assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains(r#"Text("a worker")"#)));
 }
 
 #[test]
 fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() {
     let read: Prepared<OverrunRow> = OverrunTasks.prepared();
     let shown = Spelled::of(&read);
-    assert!(shown.inner().contains("SELECT"));
-    assert!(shown.inner().contains("arguments: []"));
+    assert!(shown.to_string().contains("SELECT"));
+    assert!(shown.to_string().contains("arguments: []"));
+}
+
+#[test]
+fn a_derived_schema_opens_a_store_with_the_statements_its_file_holds() {
+    assert_eq!(<Tasks as Schema>::SQL, "CREATE TABLE IF NOT EXISTS tasks (name TEXT PRIMARY KEY) STRICT;\n");
 }
 
 #[test]
 fn a_derived_columns_row_reads_back_from_the_raw_columns_the_store_stored() {
     let read = Spelled::read(Said::new("a worker"));
     let refused = Spelled::read(Said::new(""));
-    assert!(read.is_ok_and(|task| task.inner().as_str() == "a worker"));
+    assert!(read.is_ok_and(|task| task.taken() == "a worker"));
     assert!(refused.is_err());
 }

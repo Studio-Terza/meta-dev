@@ -7,7 +7,7 @@ use file_ports::{Location, Text};
 use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
 use machine_derive::{Edge, Next, State};
 use toml_ports::Toml;
-use transcript_ports::{Instant, SessionId};
+use transcript_ports::{Body, Instant, SessionId};
 
 use super::super::{Given, Ground, Kept, Place};
 use claude_ports::{Prompt, Reply, Unreplied};
@@ -140,7 +140,7 @@ impl Recall {
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
                 Some(_rooted) => {
-                    let mut rest = Log::read(&text).held_out(&cutoff);
+                    let mut rest: Vec<Stop> = Log::read(&text).held_out(&cutoff).collect();
                     rest.reverse();
                     let run = Run { rest, history, scored: Vec::new(), scratch: place, file };
                     run.next()
@@ -163,7 +163,6 @@ impl Recall {
                 let shown = Shown::said(format!("{}\n", measured.measures().read()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
-            Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Record::digest() }),
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),
         }))
     }
@@ -185,14 +184,14 @@ impl Pending {
     pub fn seeing(state: Seeing, planted: Result<Text, Refusal>) -> Scoring {
         let pending = state.pending;
         let among = pending.stop.before(&pending.run.history);
-        let said = pending.stop.said().clone();
+        let said = pending.stop.made(Body::clone);
         let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
         let looking = Looking { scratch: &scratch, said: &said, history: &among, file: &file };
         Scoring::Looking(Boxed::new(Grove::looked(looking, Tree::read(planted), pending)))
     }
 
     fn scored(self, answers: Answers) -> Scoring {
-        match answers.judge(self.stop.said(), &self.run.scratch) {
+        match self.stop.made(|said| answers.judge(said, &self.run.scratch)) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
             None => self.judged(answers, Count::new(0), Unread::default()),
         }

@@ -43,6 +43,7 @@ toml-ports = { path = "../toml-ports" }
 transcript-ports = { path = "../transcript-ports" }
 
 [dev-dependencies]
+failure-derive = { path = "../failure-derive" }
 test-failure = { path = "../test-failure" }
 
 [lints]

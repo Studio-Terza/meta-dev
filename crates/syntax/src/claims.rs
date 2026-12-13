@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::mem::discriminant;
 use std::sync::Arc;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
 use newtype_derive::Newtype;
 
-use crate::model::{Attribute, Impl, Mutability, Name, Receiver, Rooting, Type};
+use crate::finding::Found;
+use crate::model::{Attribute, Impl, Mutability, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Named(String);
@@ -58,6 +59,7 @@ pub(crate) enum Mark {
     Mutated,
     Returned,
     Coloured,
+    Held,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -100,7 +102,7 @@ pub(crate) enum Relation {
     Exports,
     Mentions,
     Calls,
-    Implements,
+    Implements(Anchor),
     Fills(Anchor),
     Builds,
     Returns,
@@ -128,6 +130,22 @@ pipeline::measured! {
     #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub(crate) struct Claims {
         held: Vec<Claim>,
+    }
+}
+
+impl Named {
+    pub(crate) fn read(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Line {
+    pub(crate) fn found(self, problem: impl fmt::Display, fix: &'static str) -> Found {
+        Found::at(self.0, problem, fix)
+    }
+
+    pub(crate) fn number(self) -> usize {
+        self.0
     }
 }
 
@@ -167,7 +185,7 @@ impl Step {
 
     pub(crate) fn shown(&self) -> &str {
         match self {
-            Step::Named { name, .. } => name.inner(),
+            Step::Named { name, .. } => name.read(),
             Step::Marked(mark) => (*mark).into(),
         }
     }
@@ -222,7 +240,7 @@ impl Item {
     }
 
     pub(crate) fn shown(&self) -> &str {
-        self.path.last().map_or_else(|| self.krate.inner().as_str(), Step::shown)
+        self.path.last().map_or_else(|| self.krate.read(), Step::shown)
     }
 
     pub(crate) fn steps(&self) -> &[Step] {
@@ -236,10 +254,10 @@ impl Item {
 
     pub(crate) fn crated(&self, grain: Grain) -> Item {
         match grain {
-            Grain::Whole => Item::stepped(self.krate.inner(), Vec::new()),
+            Grain::Whole => Item::stepped(self.krate.read(), Vec::new()),
             Grain::Rooted => {
                 let root = self.path.first().map_or_default(|first| vec![first.clone()]);
-                Item::stepped(self.krate.inner(), root)
+                Item::stepped(self.krate.read(), root)
             }
         }
     }
@@ -259,7 +277,7 @@ impl Item {
 
     pub(crate) fn exported(&self) -> Item {
         let named: Vec<String> = self.path.last().map(|last| last.shown().to_owned()).into_iter().collect();
-        Item::of(self.kind(), self.krate.inner(), &named)
+        Item::of(self.kind(), self.krate.read(), &named)
     }
 
     pub(crate) fn placed(&self) -> Option<&Item> {
@@ -269,6 +287,12 @@ impl Item {
     pub(crate) fn plain(&self) -> Item {
         let steps = self.path.iter().take_while(|step| step.mark().is_none());
         Item { krate: self.krate.clone(), path: steps.cloned().collect() }
+    }
+
+    pub(crate) fn declared(&self) -> Item {
+        let modules = self.path.iter().take_while(|step| step.kind() == Kind::Module).count();
+        let steps = self.path.iter().take(modules + 1).cloned();
+        Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
     pub(crate) fn under(&self) -> Option<&Item> {
@@ -361,11 +385,11 @@ impl Relation {
             Relation::Names(_anchor) => Relation::Names(Anchor::Known),
             Relation::Binds(_anchor) => Relation::Binds(Anchor::Known),
             Relation::Fills(_anchor) => Relation::Fills(Anchor::Known),
+            Relation::Implements(_anchor) => Relation::Implements(Anchor::Known),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -378,11 +402,11 @@ impl Relation {
             Relation::Names(_stated) => Relation::Names(anchor),
             Relation::Binds(_stated) => Relation::Binds(anchor),
             Relation::Fills(_stated) => Relation::Fills(anchor),
+            Relation::Implements(_stated) => Relation::Implements(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -392,12 +416,14 @@ impl Relation {
 
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
-            Relation::Names(anchor) | Relation::Binds(anchor) | Relation::Fills(anchor) => Some(anchor),
+            Relation::Names(anchor)
+            | Relation::Binds(anchor)
+            | Relation::Fills(anchor)
+            | Relation::Implements(anchor) => Some(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -411,11 +437,13 @@ impl Claim {
         Claim { subject, relation, object, line: Line::new(line) }
     }
 
-    pub(crate) fn implemented(item: Impl<'_>, krate: &str) -> Option<Claim> {
-        let implemented = item.implemented().and_then(|path| path.names().next_back()).map(Name::text)?;
+    pub(crate) fn implemented(item: Impl<'_>, krate: &str, within: &[String]) -> Option<Claim> {
+        let path = item.implemented()?;
+        let reached = Written::spelling(path.rooting(), &path.spelled(), within)?;
         let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let ty = Item::typed(item.ty(), krate);
-        Some(Claim::new(ty, Relation::Implements, Item::of(Kind::Trait, krate, &[implemented]), opening))
+        let anchor = Anchor::Written(reached.writing);
+        Some(Claim::new(ty, Relation::Implements(anchor), reached.item(Kind::Trait, krate), opening))
     }
 }
 
@@ -511,7 +539,7 @@ pub(crate) struct Filed<'held> {
 
 impl Filed<'_> {
     pub(crate) fn shown(&self) -> Arc<Location> {
-        Arc::new(Location::from(self.file.inner().as_str()))
+        Arc::new(Location::from(self.file.read()))
     }
 
     pub(crate) fn situation(&self) -> Read {
@@ -521,7 +549,7 @@ impl Filed<'_> {
 
     pub(crate) fn krate(&self) -> &str {
         let mut stated = self.claims.stated(Relation::Situates);
-        stated.find_map(|claim| claim.subject.kinded(Kind::File)).map_or("", |file| file.krate.inner().as_str())
+        stated.find_map(|claim| claim.subject.kinded(Kind::File)).map_or("", |file| file.krate.read())
     }
 
     pub(crate) fn compiled(&self) -> Option<&Item> {

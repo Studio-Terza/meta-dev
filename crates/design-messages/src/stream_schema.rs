@@ -1,8 +1,5 @@
-use store_ports::Schema;
+use store_derive::Schema;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Schema, Clone, Copy, Debug)]
+#[schema("schema.sql")]
 pub struct StreamSchema;
-
-impl Schema for StreamSchema {
-    const SQL: &'static str = include_str!("schema.sql");
-}

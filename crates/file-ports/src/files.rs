@@ -9,9 +9,9 @@ pub trait Files {
 
     fn read_text(&self, path: &Location) -> Result<Text, FileFailure>;
 
-    fn read_from(&self, path: &Location, position: u64) -> Result<Bytes, FileFailure>;
+    fn read_from(&self, path: &Location, position: Size) -> Result<Bytes, FileFailure>;
 
-    fn tail(&self, path: &Location, length: u64) -> Result<Trailing, FileFailure>;
+    fn tail(&self, path: &Location, length: Size) -> Result<Trailing, FileFailure>;
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure>;
 

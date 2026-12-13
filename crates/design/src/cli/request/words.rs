@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use console_ports::Shown;
+use grammar::shell::{Plain, Reach, Unreadable};
 use invariants::Ignoring;
 use json_ports::{Encode, Json};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -25,6 +26,12 @@ pub struct Encoded;
 impl Reason {
     pub fn of(failure: &impl Error) -> Reason {
         Reason(failure.to_string())
+    }
+}
+
+impl ShellLine {
+    pub fn plain(&self, reach: Reach) -> Result<Plain, Unreadable> {
+        Plain::read(&self.0, reach)
     }
 }
 

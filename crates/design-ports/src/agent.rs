@@ -2,21 +2,45 @@ use std::string::FromUtf8Error;
 
 use file_ports::{Location, Text};
 use machine_derive::Request;
+use newtype_derive::{Newtype, Serialize};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]
 pub struct Agent {
-    label: &'static str,
+    label: Label,
     program_arguments: Vec<Word>,
-    start_interval: u32,
+    start_interval: Interval,
     working_directory: Location,
     environment_variables: Searched,
 }
 
+#[derive(strum::Display, strum::IntoStaticStr, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(into = "&'static str")]
+pub enum Label {
+    #[strum(serialize = "design.reconcile")]
+    Reconcile,
+}
+
+#[derive(strum::IntoStaticStr, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(into = "&'static str")]
+enum Fixed {
+    #[strum(serialize = "/usr/bin/env")]
+    Env,
+    #[strum(serialize = "design")]
+    Design,
+    #[strum(serialize = "--workspace")]
+    Workspace,
+    #[strum(serialize = "reconcile")]
+    Reconcile,
+}
+
+#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+struct Interval(u32);
+
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum Word {
-    Fixed(&'static str),
+    Fixed(Fixed),
     Placed(Location),
 }
 
@@ -49,15 +73,14 @@ pub struct AgentLoad {
 }
 
 impl Agent {
-    pub const LABEL: &'static str = "design.reconcile";
-    const INTERVAL: u32 = 60;
+    const INTERVAL: Interval = Interval(60);
 
     #[must_use]
     pub fn reconciling(workspace: Location, path: Location) -> Agent {
-        let words = [Word::Fixed("/usr/bin/env"), Word::Fixed("design"), Word::Fixed("--workspace")];
-        let arguments = words.into_iter().chain([Word::Placed(workspace.clone()), Word::Fixed("reconcile")]);
+        let words = [Word::Fixed(Fixed::Env), Word::Fixed(Fixed::Design), Word::Fixed(Fixed::Workspace)];
+        let arguments = words.into_iter().chain([Word::Placed(workspace.clone()), Word::Fixed(Fixed::Reconcile)]);
         Agent {
-            label: Agent::LABEL,
+            label: Label::Reconcile,
             program_arguments: arguments.collect(),
             start_interval: Agent::INTERVAL,
             working_directory: workspace,

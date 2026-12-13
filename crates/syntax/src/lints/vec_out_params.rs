@@ -25,8 +25,8 @@ impl VecOutParams {
 impl Hooks for VecOutParams {
     const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro, Node::Signature]);
 
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
+    fn implementation(&mut self, _: Impl<'_>) -> Descent {
+        Descent::Into
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {

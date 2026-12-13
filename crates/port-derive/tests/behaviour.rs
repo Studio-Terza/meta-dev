@@ -52,7 +52,7 @@ impl Release for SessionLock {
     type Failure = Gone;
 
     fn release(&mut self, pass: Pass<'_, Released<SessionLock>>) -> Result<ReleaseReceipt, Gone> {
-        let held = !self.held.inner().is_empty();
+        let held = !self.held.clone().taken().is_empty();
         held.then_some(pass).map(Pass::released).ok_or(Gone)
     }
 }
@@ -65,7 +65,7 @@ impl Serve<Sessions> for Memory {
 
 impl Serve<Counted> for Memory {
     fn served(&self, _pass: Pass<'_, Counted>, Counted(session): Counted) -> Tally {
-        Tally::new(session.inner().len())
+        Tally::new(session.taken().len())
     }
 }
 

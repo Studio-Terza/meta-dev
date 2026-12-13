@@ -1,15 +1,15 @@
 use grammar::Grammar;
 use grammar::day::Day as Dated;
-use newtype::Checked;
-use newtype_derive::{Newtype, Serialize};
+use newtype::{Checked, Passed};
+use newtype_derive::{Display, Newtype, Serialize};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{
-    Body, Instant, MessageId, ModelName, SessionId, Spend, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
+    Body, Instant, MessageId, ModelName, SessionId, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct Day(String);
 
@@ -17,8 +17,10 @@ pub struct Day(String);
 #[error("a day is written YYYY-MM-DD")]
 pub struct Undated;
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Millis(i64);
+pipeline::measured! {
+    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct Millis(i64);
+}
 
 #[derive(Clone, Debug, Op, Statement)]
 #[statement(
@@ -109,8 +111,8 @@ pub struct ToolSpent {
 impl Checked for Day {
     type Error = Undated;
 
-    fn checked(text: &String) -> Result<&String, Undated> {
-        Dated::read(text).map(|_day| text).ok_or(Undated)
+    fn checked(text: &Self::Inner) -> Result<Passed, Undated> {
+        Dated::read(text).map(|_day| Passed).ok_or(Undated)
     }
 }
 
@@ -143,70 +145,38 @@ impl Query for DayTools {
 }
 
 impl CallSpent {
-    #[must_use]
-    pub fn message(&self) -> &MessageId {
-        &self.message
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held MessageId, &'held SessionId, &'held Instant, &'held ModelName) -> Held,
+    ) -> Held {
+        built(&self.message, &self.session, &self.at, &self.model)
     }
 
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
+    pub fn spending<Held>(&self, built: impl FnOnce(Tokens, Tokens, Tokens, Tokens) -> Held) -> Held {
+        built(self.fresh, self.written, self.read, self.output)
     }
 
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
+    pub fn placed<'held, Held>(
+        &'held self,
+        built: impl FnOnce(Option<&'held WorkingDirectory>, Option<&'held Uuid>, Option<Trigger>, Option<Millis>) -> Held,
+    ) -> Held {
+        built(self.place.as_ref(), self.opening.as_ref(), self.trigger, self.elapsed)
     }
+}
 
+impl Millis {
     #[must_use]
-    pub fn model(&self) -> &ModelName {
-        &self.model
-    }
-
-    #[must_use]
-    pub fn spent(&self, spend: Spend) -> Tokens {
-        match spend {
-            Spend::Fresh => self.fresh,
-            Spend::Written => self.written,
-            Spend::Read => self.read,
-            Spend::Output => self.output,
-        }
-    }
-
-    #[must_use]
-    pub fn place(&self) -> Option<&WorkingDirectory> {
-        self.place.as_ref()
-    }
-
-    #[must_use]
-    pub fn opening(&self) -> Option<&Uuid> {
-        self.opening.as_ref()
-    }
-
-    #[must_use]
-    pub fn trigger(&self) -> Option<Trigger> {
-        self.trigger
-    }
-
-    #[must_use]
-    pub fn elapsed(&self) -> Option<Millis> {
-        self.elapsed
+    pub fn after(self, before: &[Millis]) -> Millis {
+        let latest = before.iter().copied().max().unwrap_or_default();
+        Millis(self.0.saturating_sub(latest.0).max(0))
     }
 }
 
 impl ToolSpent {
-    #[must_use]
-    pub fn message(&self) -> &MessageId {
-        &self.message
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &ToolName {
-        &self.name
-    }
-
-    #[must_use]
-    pub fn target(&self) -> Option<&Body> {
-        self.target.as_ref()
+    pub fn made<'held, Held>(
+        &'held self,
+        built: impl FnOnce(&'held MessageId, &'held ToolName, Option<&'held Body>) -> Held,
+    ) -> Held {
+        built(&self.message, &self.name, self.target.as_ref())
     }
 }

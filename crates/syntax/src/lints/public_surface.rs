@@ -3,13 +3,12 @@ use std::sync::Arc;
 use std::{iter, slice};
 
 use file_ports::Location;
-use newtype::Wrapping;
 
 use pipeline::{Edges, Gathered, Measure};
 
 use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
-use crate::finding::{Finding, Found};
+use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{
@@ -416,12 +415,13 @@ impl<'held> Surface<'held> {
                 let name = exported.named.shown();
                 let unnamed = live.get(&exported.krate).filter(|names| !names.contains(name));
                 unnamed.map(|_unnamed| {
-                    Found::at(
-                        *exported.line.inner(),
-                        format_args!("{name} is exported but no other crate names it"),
-                        "export it when a user appears",
-                    )
-                    .in_file(PublicSurface::HEADLINE, &exported.path)
+                    exported
+                        .line
+                        .found(
+                            format_args!("{name} is exported but no other crate names it"),
+                            "export it when a user appears",
+                        )
+                        .in_file(PublicSurface::HEADLINE, &exported.path)
                 })
             })
             .collect()

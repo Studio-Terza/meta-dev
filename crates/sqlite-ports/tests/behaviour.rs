@@ -1,8 +1,9 @@
+use failure_derive::Embedded;
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
@@ -13,7 +14,7 @@ use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
-use store_derive::Statement;
+use store_derive::{Schema, Statement};
 use store_ports::{
     Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
 };
@@ -86,11 +87,13 @@ impl Batch for HalfWritten {
     }
 }
 
+#[derive(Schema)]
+#[schema("altered.sql")]
 struct Altered;
 
-impl Schema for Altered {
-    const SQL: &'static str = include_str!("altered.sql");
-}
+#[derive(Embedded)]
+#[embedded("described.json")]
+struct Goldens;
 
 struct Place {
     directory: TempDir,
@@ -311,7 +314,10 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
     let calls = fetch.heard(&Answered::Rows(store.ask(store_ports::Read(statement)).map_err(Refusal::said)), at)?;
     let opened: Vec<(String, Option<String>, Option<Trigger>)> = calls
         .iter()
-        .map(|call| (call.session().to_string(), call.opening().map(ToString::to_string), call.trigger()))
+        .map(|call| {
+            let session = call.made(|_message, session, _at, _model| session.to_string());
+            call.placed(|_place, opening, trigger, _elapsed| (session, opening.map(ToString::to_string), trigger))
+        })
         .collect();
     let continued = |session: &str| (session.to_owned(), Some("o1".to_owned()), Some(Trigger::Continued));
     Passed::equal(&opened, &vec![continued("agent-a"), continued("agent-b")])
@@ -327,7 +333,7 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
     ];
     let described = Described::all(schema, &queries)?;
     let shown = Json::Pretty.written(&described)?;
-    test_failure::golden!("tests/described.json").checked(shown)
+    Goldens::tree().golden(&Location::from("described.json")).checked(shown)
 }
 
 #[test]

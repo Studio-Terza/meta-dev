@@ -2,7 +2,7 @@
 
 mod agent;
 
-pub use agent::{Agent, AgentLoad, AgentUnload, Unlisted};
+pub use agent::{Agent, AgentLoad, AgentUnload, Label, Unlisted};
 
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
@@ -36,8 +36,8 @@ pub enum Unversioned {
 
 impl Versioned {
     #[must_use]
-    pub fn head(self) -> CommitSha {
-        self.0
+    pub fn is(&self, head: CommitSha) -> Option<&Versioned> {
+        Some(self).filter(|versioned| versioned.0 == head)
     }
 }
 

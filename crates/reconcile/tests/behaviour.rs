@@ -2,9 +2,11 @@ use std::num::{NonZeroU32, NonZeroU64};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use design_ports::Versioned;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
+use grammar::Grammar;
 use reconcile::{
     Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run,
 };
@@ -148,7 +150,7 @@ impl Fixtures {
             escalated: Vec::new(),
             held: Vec::new(),
             main: Some(self.main),
-            installed: Some(self.main),
+            installed: Versioned::read(&self.main.to_string()),
             landed: Vec::new(),
             checkouts: Vec::new(),
         }
@@ -204,7 +206,7 @@ impl Fixtures {
             escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
             held,
             main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
-            installed: plan.install.or(installed),
+            installed: plan.install.and_then(|head| Versioned::read(&head.to_string())).or(installed),
             checkouts: checkouts.into_iter().filter(|kept| !removed(kept)).collect(),
         }
     }
@@ -317,7 +319,7 @@ fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Resu
         let fixtures = Fixtures::new()?;
         let seen = fixtures.observed(&openings, &runs);
         let observed = Observed {
-            installed: Some(if current { fixtures.main } else { fixtures.moved }),
+            installed: Versioned::read(&if current { fixtures.main } else { fixtures.moved }.to_string()),
             landed: landings.iter().map(|placed| fixtures.landed(placed.lane, placed.head)).collect(),
             checkouts: checkouts.iter().map(|placed| fixtures.checkout(placed.lane, placed.head)).collect(),
             ..seen
@@ -497,7 +499,7 @@ fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_an
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let observed = fixtures.observed(&[], &[]);
-    let stale = Observed { installed: Some(fixtures.moved), ..observed.clone() };
+    let stale = Observed { installed: Versioned::read(&fixtures.moved.to_string()), ..observed.clone() };
     let unversioned = Observed { installed: None, ..observed.clone() };
     let unseen = Observed { main: None, ..stale.clone() };
     Passed::equal(

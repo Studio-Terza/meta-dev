@@ -2,12 +2,12 @@ use std::collections::BTreeSet;
 use std::slice;
 use std::sync::Arc;
 
-use newtype::Wrapping;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
-use crate::claims::{Claim, Claims, Item, Kind, Relation};
-use crate::finding::{Finding, Found};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation};
+use crate::finding::Finding;
+use crate::foreign::Foreign;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Token};
@@ -24,17 +24,16 @@ pub(crate) enum DisplayFact {
 #[derive(Debug)]
 pub(crate) struct HandDisplay {
     krate: String,
+    within: Vec<String>,
     facts: Gathered<DisplayFact>,
 }
 
 impl HandDisplay {
-    const RENDERER: &'static str = "Display";
     const LAWS: &'static str = "round_trips";
     const KINDS: [&'static str; 3] = ["parsed", "spelled", "read"];
 
     fn found(resolved: &Resolved, row: &Row) -> Finding {
-        let found = Found::at(
-            *row.line.inner(),
+        let found = row.line.found(
             format_args!("hand-written Display for {}", resolved.item(row.subject).shown()),
             "derive the output with serde through a port, or pair this renderer with its parser and hold the pair \
              to its law with test_failure::round_trips! in a test",
@@ -60,7 +59,7 @@ impl Hooks for HandDisplay {
     const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro]);
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let claimed = Claim::implemented(item, &self.krate);
+        let claimed = Claim::implemented(item, &self.krate, &self.within);
         self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
         Descent::Into
     }
@@ -77,7 +76,8 @@ impl<'file> Lint<'file> for HandDisplay {
     const HEADLINE: &'static str = "no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back";
 
     fn new(source: &'file Source) -> HandDisplay {
-        HandDisplay { krate: source.package().crate_name(), facts: Gathered::default() }
+        let within = source.module().names().to_vec();
+        HandDisplay { krate: source.package().crate_name(), within, facts: Gathered::default() }
     }
 }
 
@@ -106,8 +106,8 @@ impl HandDisplay {
             .filter(|row| resolved.item(row.object).named(HandDisplay::LAWS).is_some())
             .map(|row| resolved.item(row.subject).shown());
         let held: BTreeSet<&str> = holds.collect();
-        let rendered = resolved.stated(Relation::Implements);
-        let shown = rendered.filter(|row| resolved.item(row.object).named(HandDisplay::RENDERER).is_some());
+        let rendered = resolved.stated(Relation::Implements(Anchor::Known));
+        let shown = rendered.filter(|row| Foreign::Display.resolved(resolved.item(row.object)).is_some());
         let written = shown
             .filter(|row| !held.contains(resolved.item(row.subject).shown()))
             .map(|row| HandDisplay::found(resolved, row));

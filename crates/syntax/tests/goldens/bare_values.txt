@@ -1,0 +1,14 @@
+Violations
+--- out
+--- err
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
+src/lib.rs:5: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+src/lib.rs:9: then_some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
+tests/forged.rs:7: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+test budget:
+Cargo.toml:1: 13 of 28 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+a crate exports exactly what another crate uses:
+src/lib.rs:1: Reading is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+tests/forged.rs:10: Checks has 2 edges of one shape: inherent forged at tests/forged.rs:10, inherent succeeded at tests/forged.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait

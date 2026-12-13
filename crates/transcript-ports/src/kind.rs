@@ -1,4 +1,4 @@
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype};
 
 use crate::blank::Blank;
@@ -10,7 +10,7 @@ pub struct Kind(String);
 impl Checked for Kind {
     type Error = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn checked(text: &Self::Inner) -> Result<Passed, Blank> {
+        text.chars().next().map(|_first| Passed).ok_or(Blank)
     }
 }

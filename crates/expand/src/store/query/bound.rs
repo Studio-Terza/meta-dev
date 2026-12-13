@@ -8,6 +8,12 @@ pub struct Bound {
     column: Type,
 }
 
+#[derive(Debug)]
+pub struct Quoted {
+    pub bound: TokenStream,
+    pub encoded: TokenStream,
+}
+
 impl Bound {
     const UNNAMED: &'static str = "a statement binds its parameters from named fields, in order";
 
@@ -20,14 +26,10 @@ impl Bound {
         Ok(Bound { name, column })
     }
 
-    pub fn name(&self) -> &Ident {
-        &self.name
-    }
-
-    pub fn encoded(&self) -> TokenStream {
+    pub fn quoted(&self) -> Quoted {
         let Bound { name, column } = self;
         let encode = quote!(::store_ports::IntoArgument::into_argument);
         let raw = quote!(::store_ports::Column);
-        quote!(#encode(<#column as #raw>::raw(#name)))
+        Quoted { bound: quote!(#name), encoded: quote!(#encode(<#column as #raw>::raw(#name))) }
     }
 }

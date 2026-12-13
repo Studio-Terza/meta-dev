@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 use std::iter;
 
 use design_messages::{Quote, Said};
+use file_ports::Location;
 use json_derive::Ours;
 use json_ports::{Decode, Json};
-use newtype::Wrapping;
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
@@ -13,9 +13,9 @@ use claude_ports::{Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
-use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::{Count, Missed};
 use invariants::Ignoring;
 
 #[derive(Debug)]
@@ -93,8 +93,10 @@ impl Asked {
         let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
-        let prompts =
-            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, scratch.inner())).collect();
+        let asked = |at: Location| {
+            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, &at)).collect()
+        };
+        let prompts = scratch.at(asked);
         Reading { chunks, prompts }
     }
 
@@ -139,7 +141,15 @@ impl Unread {
         }
     }
 
-    pub fn summed(self) -> Count {
+    pub fn whole(&self) -> Option<&Unread> {
+        Some(self).filter(|unread| unread.summed() == Count::new(0))
+    }
+
+    pub fn missed(&self) -> Option<Missed> {
+        self.whole().map_or_else(|| Some(Missed::new(self.summed())), |_whole| None)
+    }
+
+    fn summed(&self) -> Count {
         Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted])
     }
 }
@@ -181,7 +191,8 @@ impl Answers {
     }
 
     pub fn parts(self) -> Parts {
-        Parts { kept: self.quotes.iter().map(AsRef::<Uuid>::as_ref).cloned().collect(), unread: self.unread }
+        let kept = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
+        Parts { kept, unread: self.unread }
     }
 }
 
@@ -197,7 +208,7 @@ impl Answers {
         let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
         let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
         let asked = format!("{}\n{said}\n\n{}\n\n{excerpts}", Asked::STOPPED, Answers::JUDGING);
-        self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
+        self.quotes.first().map(|_first| scratch.at(|at| Prompt::new(&asked, Model::Opus, &at)))
     }
 
     pub fn bearing(&self, reply: &Reply) -> Option<Count> {
@@ -206,7 +217,7 @@ impl Answers {
 
     pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
         let named: Vec<Uuid> = Replied(reply).listed()?;
-        let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
+        let shown: BTreeSet<Uuid> = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
         Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
 }
@@ -224,7 +235,7 @@ impl Answers {
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
         let home =
-            |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
+            |quote: &Quote| quote.made(|uuid, _at| self.shelves.iter().position(|shelf| shelf.quotes.contains(uuid)));
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
             let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();

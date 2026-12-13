@@ -2,15 +2,37 @@ use std::process::ExitCode;
 
 use expand::edge::Edge;
 use expand::machine::Keyed;
+use expand::newtype::{
+    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
+};
 use expand::patch::Patch;
-use expand::port::{Ask, Protocol, Real, Request};
+use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
-use expand::store::Entry;
+use expand::store::{Columns, Entry, Nullable, Schema, Statement};
 use expand::{Expansion, Input};
+use failure_derive::Embedded;
+use file_ports::{Absent, Location};
 use proc_macro2::TokenStream;
-use test_failure::{Failed, Passed};
+use test_failure::{Embedded, Failed, Passed};
+
+#[derive(Embedded)]
+#[embedded("derived.toml", "derived.txt")]
+struct Goldens;
+
+#[derive(Debug)]
+struct Unread;
+
+impl Unread {
+    fn statement(tokens: TokenStream) -> TokenStream {
+        Statement::read(tokens, &Absent)
+    }
+
+    fn schema(tokens: TokenStream) -> TokenStream {
+        Schema::read(tokens, &Absent, &Location::default())
+    }
+}
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
@@ -28,6 +50,18 @@ struct Derived {
     patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
+    newtype: Vec<String>,
+    spelled: Vec<String>,
+    parsed: Vec<String>,
+    generating: Vec<String>,
+    formatting: Vec<String>,
+    serializing: Vec<String>,
+    deserializing: Vec<String>,
+    checked_deserializing: Vec<String>,
+    columns: Vec<String>,
+    resource: Vec<String>,
+    statement: Vec<String>,
+    schema: Vec<String>,
 }
 
 #[test]
@@ -41,7 +75,8 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         .columns()
         .iter()
         .map(|column| {
-            format!("{} {:?} {:?}", column.as_ref(), column.storage().spelled(), column.nullable().possible())
+            let possible = column.made(Nullable::possible);
+            format!("{} {:?} {possible:?}", column.as_ref(), column.storage().spelled())
         })
         .collect();
     Passed::equal(
@@ -52,7 +87,7 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
 
 #[test]
 fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
-    let derived: Derived = test_failure::cases!("tests/derived.toml")?;
+    let derived: Derived = Goldens::tree().cases(&Location::from("derived.toml"))?;
     let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
         Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
     };
@@ -70,6 +105,25 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
+        .chain(derived.newtype.iter().map(|item| expanded("newtype", item, Input::<Constructors>::derived)))
+        .chain(derived.spelled.iter().map(|item| expanded("spelled", item, Input::<Spelled>::derived)))
+        .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Input::<Parsed>::derived)))
+        .chain(derived.generating.iter().map(|item| expanded("generating", item, Input::<Generating>::derived)))
+        .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Input::<Formatting>::derived)))
+        .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Input::<Serializing>::derived)))
+        .chain(
+            derived.deserializing.iter().map(|item| expanded("deserializing", item, Input::<Deserializing>::derived)),
+        )
+        .chain(
+            derived
+                .checked_deserializing
+                .iter()
+                .map(|item| expanded("checked deserializing", item, Input::<CheckedDeserializing>::derived)),
+        )
+        .chain(derived.columns.iter().map(|item| expanded("columns", item, Columns::derived)))
+        .chain(derived.resource.iter().map(|item| expanded("resource", item, Input::<Resource>::derived)))
+        .chain(derived.statement.iter().map(|item| expanded("statement", item, Unread::statement)))
+        .chain(derived.schema.iter().map(|item| expanded("schema", item, Unread::schema)))
         .collect::<Result<String, Failed>>()?;
-    test_failure::golden!("tests/derived.txt").checked(&shown)
+    Goldens::tree().golden(&Location::from("derived.txt")).checked(&shown)
 }

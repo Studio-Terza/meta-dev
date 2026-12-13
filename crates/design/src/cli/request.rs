@@ -63,14 +63,14 @@ impl Request {
         Ground::new(variables, now, self.workspace.as_ref(), self.harness.as_ref())
     }
 
-    pub fn command(&self) -> Command {
-        self.command.clone()
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Command) -> Held) -> Held {
+        built(&self.command)
     }
 }
 
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word == <&str>::from(flag));
+        let found = given.iter().position(|word| word.spells(flag).is_some());
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {

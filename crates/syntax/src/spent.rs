@@ -77,7 +77,7 @@ pipeline::measured! {
 
 impl Timing {
     fn of(stage: Stage, spent: Duration) -> Timing {
-        let said = Said::new(stage.meaning().to_owned());
+        let said = Said::new(stage.meaning().to_string());
         Timing { stage, micros: Micros::new(spent.as_micros()), said }
     }
 }

@@ -1,5 +1,5 @@
 use grammar::prose::Prose;
-use newtype::Checked;
+use newtype::{Checked, Passed};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -17,9 +17,9 @@ pub struct Body(String);
 impl Checked for Body {
     type Error = Malformed;
 
-    fn checked(text: &String) -> Result<&String, Malformed> {
+    fn checked(text: &Self::Inner) -> Result<Passed, Malformed> {
         u32::try_from(text.len()).map_err(|_oversized| Malformed::Oversized)?;
-        text.chars().find(|letter| *letter == '\0').map_or(Ok(text), |_nul| Err(Malformed::Nul))
+        text.chars().find(|letter| *letter == '\0').map_or(Ok(Passed), |_nul| Err(Malformed::Nul))
     }
 }
 
@@ -31,9 +31,9 @@ impl Body {
     }
 
     pub fn answered(&self, lead: Option<&Body>) -> Result<Option<Body>, Malformed> {
-        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).words() < Body::SHORT);
-        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered());
-        sentence.map(|answered| Body::try_new(String::from(answered))).transpose()
+        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).shorter(Body::SHORT).is_some());
+        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).made(String::from));
+        sentence.map(Body::try_new).transpose()
     }
 }
 
