@@ -40,6 +40,11 @@ unnameable_types = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+# Two pedantic lints ask every fallible or panicking function for a prose doc section. No code here
+# can satisfy them, because the no-comments lint refuses every comment, doc comments included (owner
+# 8d4b93b6, prose is a smell): a failure is an enum whose variants say what failed, and panicking is
+# denied outright above. So these are off for the whole workspace, not for any part of it; turning
+# one off is the only way to drop a lint the pedantic group brings in (graph D12, carve-out audit A).
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 unwrap_used = "deny"
