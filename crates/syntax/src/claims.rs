@@ -8,7 +8,7 @@ use json_derive::Ours;
 use newtype_derive::Newtype;
 
 use crate::finding::Found;
-use crate::model::{Attribute, Impl, Mutability, Path, Receiver, Rooting, Type};
+use crate::model::{Attribute, Impl, Mutability, Receiver, Rooting, Type};
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Named(String);
@@ -102,7 +102,7 @@ pub(crate) enum Relation {
     Exports,
     Mentions,
     Calls,
-    Implements,
+    Implements(Anchor),
     Fills(Anchor),
     Builds,
     Returns,
@@ -385,11 +385,11 @@ impl Relation {
             Relation::Names(_anchor) => Relation::Names(Anchor::Known),
             Relation::Binds(_anchor) => Relation::Binds(Anchor::Known),
             Relation::Fills(_anchor) => Relation::Fills(Anchor::Known),
+            Relation::Implements(_anchor) => Relation::Implements(Anchor::Known),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -402,11 +402,11 @@ impl Relation {
             Relation::Names(_stated) => Relation::Names(anchor),
             Relation::Binds(_stated) => Relation::Binds(anchor),
             Relation::Fills(_stated) => Relation::Fills(anchor),
+            Relation::Implements(_stated) => Relation::Implements(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -416,12 +416,14 @@ impl Relation {
 
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
-            Relation::Names(anchor) | Relation::Binds(anchor) | Relation::Fills(anchor) => Some(anchor),
+            Relation::Names(anchor)
+            | Relation::Binds(anchor)
+            | Relation::Fills(anchor)
+            | Relation::Implements(anchor) => Some(anchor),
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
             | Relation::Calls
-            | Relation::Implements
             | Relation::Builds
             | Relation::Returns
             | Relation::Holds
@@ -435,11 +437,13 @@ impl Claim {
         Claim { subject, relation, object, line: Line::new(line) }
     }
 
-    pub(crate) fn implemented(item: Impl<'_>, krate: &str) -> Option<Claim> {
-        let written = item.implemented().map(Path::spelled).filter(|spelled| !spelled.is_empty())?;
+    pub(crate) fn implemented(item: Impl<'_>, krate: &str, within: &[String]) -> Option<Claim> {
+        let path = item.implemented()?;
+        let reached = Written::spelling(path.rooting(), &path.spelled(), within)?;
         let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let ty = Item::typed(item.ty(), krate);
-        Some(Claim::new(ty, Relation::Implements, Item::of(Kind::Trait, krate, &written), opening))
+        let anchor = Anchor::Written(reached.writing);
+        Some(Claim::new(ty, Relation::Implements(anchor), reached.item(Kind::Trait, krate), opening))
     }
 }
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
-use crate::claims::{Claim, Claims, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation};
 use crate::finding::Finding;
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
@@ -42,7 +42,8 @@ impl Hooks for MarkerHomes<'_> {
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate())));
+        let within = self.source.module().names();
+        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate(), within)));
         Descent::Into
     }
 }
@@ -74,11 +75,11 @@ impl MarkerHomes<'_> {
 
     fn judging(resolved: &Resolved) -> Vec<Finding> {
         let markers: BTreeSet<&Item> = MarkerHomes::traits(resolved, Relation::Declares).collect();
-        let named: BTreeSet<&str> = markers.iter().copied().map(Item::shown).collect();
-        let implemented = resolved.stated(Relation::Implements);
+        let implemented = resolved.stated(Relation::Implements(Anchor::Known));
         let away = implemented.filter(|row| {
             let marker = resolved.item(row.object).kinded(Kind::Trait);
-            marker.is_some_and(|at| named.contains(at.shown()) && !markers.contains(at))
+            let home = Item::of(Kind::Crate, &resolved.filing(row.file).krate, &[]);
+            marker.is_some_and(|at| markers.contains(at) && at.sibling(&home).is_none())
         });
         let found = away.map(|row| {
             let said = format_args!("impl {} by hand", resolved.item(row.object).shown());

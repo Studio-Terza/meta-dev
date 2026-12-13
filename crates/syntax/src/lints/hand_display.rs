@@ -5,7 +5,7 @@ use std::sync::Arc;
 use pipeline::Gathered;
 
 use crate::afforded::Afforded;
-use crate::claims::{Claim, Claims, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation};
 use crate::finding::Finding;
 use crate::foreign::Foreign;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
@@ -24,6 +24,7 @@ pub(crate) enum DisplayFact {
 #[derive(Debug)]
 pub(crate) struct HandDisplay {
     krate: String,
+    within: Vec<String>,
     facts: Gathered<DisplayFact>,
 }
 
@@ -58,7 +59,7 @@ impl Hooks for HandDisplay {
     const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro]);
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let claimed = Claim::implemented(item, &self.krate);
+        let claimed = Claim::implemented(item, &self.krate, &self.within);
         self.facts.gathering(Vec::from_iter(claimed.map(DisplayFact::Rendered)));
         Descent::Into
     }
@@ -75,7 +76,8 @@ impl<'file> Lint<'file> for HandDisplay {
     const HEADLINE: &'static str = "no hand-written Display except a renderer held to a round-trip law with its parser: output is serde-derived or a format that reads back";
 
     fn new(source: &'file Source) -> HandDisplay {
-        HandDisplay { krate: source.package().crate_name(), facts: Gathered::default() }
+        let within = source.module().names().to_vec();
+        HandDisplay { krate: source.package().crate_name(), within, facts: Gathered::default() }
     }
 }
 
@@ -104,7 +106,7 @@ impl HandDisplay {
             .filter(|row| resolved.item(row.object).named(HandDisplay::LAWS).is_some())
             .map(|row| resolved.item(row.subject).shown());
         let held: BTreeSet<&str> = holds.collect();
-        let rendered = resolved.stated(Relation::Implements);
+        let rendered = resolved.stated(Relation::Implements(Anchor::Known));
         let shown = rendered.filter(|row| Foreign::Display.resolved(resolved.item(row.object)).is_some());
         let written = shown
             .filter(|row| !held.contains(resolved.item(row.subject).shown()))
