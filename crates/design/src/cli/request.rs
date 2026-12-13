@@ -70,7 +70,7 @@ impl Request {
 
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word == <&str>::from(flag));
+        let found = given.iter().position(|word| word.spells(flag).is_some());
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {

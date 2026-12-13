@@ -158,6 +158,7 @@ dependencies = [
  "port-derive",
  "proptest",
  "serde",
+ "strum",
 ]
 
 [[package]]
@@ -774,6 +775,7 @@ dependencies = [
  "serde",
  "sqlite-ports",
  "store-ports",
+ "strum",
  "syntax",
  "tempfile",
  "test-failure",

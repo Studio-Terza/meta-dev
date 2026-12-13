@@ -168,3 +168,23 @@ checked deserializing #[newtype(checked)] struct Guarded(String);
   impl < 'newtype > :: serde :: Deserialize < 'newtype > for Guarded where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
 checked deserializing struct Unchecked(String);
   impl < 'newtype > :: serde :: Deserialize < 'newtype > for Unchecked where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
+columns struct Row { name: Task, count: Count }
+  # [derive (Debug)] struct RowRaw { name : < Task as :: store_ports :: Column > :: Raw , count : < Count as :: store_ports :: Column > :: Raw , } impl :: store_ports :: Columns for Row { type Raw = RowRaw ; fn from_raw (raw : RowRaw) -> :: core :: result :: Result < Row , :: store_ports :: ColumnFailure > { :: core :: result :: Result :: Ok (Row { name : < Task as :: store_ports :: Column > :: from_raw (raw . name) ? , count : < Count as :: store_ports :: Column > :: from_raw (raw . count) ? , }) } }
+columns struct Tupled(Task);
+  :: core :: compile_error ! { "a row of columns is a struct with named fields" }
+columns enum Rowed { First }
+  :: core :: compile_error ! { "a row of columns is a struct with named fields" }
+resource struct Held;
+  impl :: port_core :: Resource for Held { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held::release")) ; }
+resource struct Pooled<T: Send>(T);
+  impl < T : Send > :: port_core :: Resource for Pooled < T > { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Pooled")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Pooled::release")) ; }
+statement #[statement("SELECT name FROM tasks", Row = Row)] struct Tasks;
+  :: core :: compile_error ! { "no query-adc09ee473ec03faefd82712251625cd835f94e4f27caa6f25cbe9a57850932e.json in any .sqlx above this crate; regenerate the query cache with design lint --record-queries" }
+statement #[statement("INSERT INTO tasks (name) VALUES (?1)")] struct Added { name: Task }
+  :: core :: compile_error ! { "no query-dd96d0a3fbc566833056c03ab392370e6ff55dd497bad6ac17c25335d553534c.json in any .sqlx above this crate; regenerate the query cache with design lint --record-queries" }
+statement struct Unmarked;
+  :: core :: compile_error ! { "a statement names its SQL: #[statement(\"SQL\")], or #[statement(\"SQL\", Row = Type)]" }
+schema #[schema("schema.sql")] struct Tasks;
+  :: core :: compile_error ! { "entity not found" }
+schema struct Unmarked;
+  :: core :: compile_error ! { "a schema names the file holding its statements: #[schema(\"schema.sql\")]" }

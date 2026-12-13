@@ -30,6 +30,7 @@ newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
+strum.workspace = true
 syntax = { path = "../syntax" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }

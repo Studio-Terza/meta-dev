@@ -19,6 +19,12 @@ use ignored::Ignored;
 pub use root::Root;
 pub use syntax::{Holding, Verdict};
 
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+enum Verb {
+    #[strum(serialize = "lint")]
+    Lint,
+}
+
 #[derive(Debug)]
 struct Judging<'run> {
     judged: Judged,
@@ -34,7 +40,6 @@ pub struct Lint {
 }
 
 impl Lint {
-    const LINT: &'static str = "lint";
     const TIMINGS: &'static str = "--timings";
     const RECORD: &'static str = "--record-queries";
     const SMELLS: &'static str = "--smells";
@@ -48,7 +53,7 @@ impl Lint {
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if first == Lint::LINT => Some(Lint::from_args(rest)),
+            [first, rest @ ..] if first.spells(Verb::Lint).is_some() => Some(Lint::from_args(rest)),
             [..] => None,
         }
     }

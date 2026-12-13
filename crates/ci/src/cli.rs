@@ -30,37 +30,61 @@ pub enum Cli {
     Usage,
 }
 
-impl Cli {
-    const TIMED: &'static str = "timed";
-    const PLAN: &'static str = "mutants-plan";
-    const SWEEP: &'static str = "mutants-sweep";
-    const SHARD: &'static str = "mutants-shard";
-    const KILLS: &'static str = "kill-matrix";
-    const CONE: &'static str = "cone";
-    const BUDGETS: &'static str = "crate-budgets";
-    const SUITES: &'static str = "crate-tests";
-    const SINCE: &'static str = "--since";
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+enum Verb {
+    #[strum(serialize = "timed")]
+    Timed,
+    #[strum(serialize = "mutants-plan")]
+    Plan,
+    #[strum(serialize = "mutants-sweep")]
+    Sweep,
+    #[strum(serialize = "mutants-shard")]
+    Shard,
+    #[strum(serialize = "kill-matrix")]
+    Kills,
+    #[strum(serialize = "cone")]
+    Cone,
+    #[strum(serialize = "crate-budgets")]
+    Budgets,
+    #[strum(serialize = "crate-tests")]
+    Suites,
+}
 
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+enum Since {
+    #[strum(serialize = "--since")]
+    Mark,
+}
+
+impl Cli {
     #[must_use]
     pub fn from_args(arguments: &[Argument]) -> Cli {
         match arguments {
-            [name, limits, stage, flag, mark, program, rest @ ..] if name == Cli::TIMED && flag == Cli::SINCE => {
+            [name, limits, stage, flag, mark, program, rest @ ..]
+                if name.spells(Verb::Timed).is_some() && flag.spells(Since::Mark).is_some() =>
+            {
                 Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
             }
-            [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
+            [name, limits, stage, program, rest @ ..] if name.spells(Verb::Timed).is_some() => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, base, head, unselected, shards, output] if name == Cli::PLAN => {
+            [name, workspace, diff, changed, base, head, unselected, shards, output]
+                if name.spells(Verb::Plan).is_some() =>
+            {
                 let files = [workspace, diff, changed, base, head, unselected, shards, output];
                 Cli::Plan(Plan::new(files.map(Cli::file)))
             }
-            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
-                Some(holding) => {
-                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
+            [name, workspace, count, unselected, shards, output] if name.spells(Verb::Sweep).is_some() => {
+                match Cli::count(count) {
+                    Some(holding) => Cli::Sweep(Sweep::new(
+                        Cli::file(workspace),
+                        holding,
+                        [unselected, shards, output].map(Cli::file),
+                    )),
+                    None => Cli::Usage,
                 }
-                None => Cli::Usage,
-            },
-            [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
+            }
+            [name, bearing, shards, held, carried, output] if name.spells(Verb::Shard).is_some() => {
                 match (Bearing::read(bearing), Cli::count(held)) {
                     (Some(borne), Some(holding)) => {
                         Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
@@ -68,19 +92,21 @@ impl Cli {
                     _unread => Cli::Usage,
                 }
             }
-            [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
+            [name, report, shards @ ..] if name.spells(Verb::Kills).is_some() && !shards.is_empty() => {
                 Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
             }
-            [name, base, head, changed, output] if name == Cli::CONE => {
+            [name, base, head, changed, output] if name.spells(Verb::Cone).is_some() => {
                 Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
             }
-            [name, limits, metadata, timings] if name == Cli::BUDGETS => {
+            [name, limits, metadata, timings] if name.spells(Verb::Budgets).is_some() => {
                 Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
             }
-            [name, limits, metadata, artifacts, cone @ ..] if name == Cli::SUITES => Cli::Suites(Suites::new(
-                [limits, metadata, artifacts].map(Cli::file),
-                cone.iter().map(|named| Crate::new(named.lossy())).collect(),
-            )),
+            [name, limits, metadata, artifacts, cone @ ..] if name.spells(Verb::Suites).is_some() => {
+                Cli::Suites(Suites::new(
+                    [limits, metadata, artifacts].map(Cli::file),
+                    cone.iter().map(|named| Crate::new(named.lossy())).collect(),
+                ))
+            }
             _ => Cli::Usage,
         }
     }

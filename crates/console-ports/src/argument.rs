@@ -32,8 +32,9 @@ impl Argument {
     }
 }
 
-impl PartialEq<str> for Argument {
-    fn eq(&self, other: &str) -> bool {
-        self.0 == other
+impl Argument {
+    #[must_use]
+    pub fn spells<Named: Into<&'static str>>(&self, named: Named) -> Option<&Argument> {
+        Some(self).filter(|argument| argument.0 == named.into())
     }
 }

@@ -2,8 +2,16 @@ use std::ffi::{OsStr, OsString};
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Environment, Inherited, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Environment, Inherited, Process, Shown, Variable, Variables};
 use port_core::{Calls, Run};
+
+#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+enum Flag {
+    #[strum(serialize = "--workspace")]
+    Workspace,
+    #[strum(serialize = "--harness")]
+    Harness,
+}
 
 #[test]
 fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
@@ -34,6 +42,15 @@ fn the_process_reads_its_variables() {
     assert!(Process.variable(OsStr::new("PATH")).is_some());
     assert_eq!(Process.variables().variable(OsStr::new("PATH")), Process.variable(OsStr::new("PATH")));
     assert_eq!(Process.variable(OsStr::new("CONSOLE_PORTS_SURELY_UNSET")), None);
+}
+
+#[test]
+fn an_argument_spells_the_named_value_it_was_given_and_nothing_else() {
+    let argument = Argument::new(OsString::from("--workspace"));
+    assert!(argument.spells(Flag::Workspace).is_some());
+    assert!(argument.spells(Flag::Harness).is_none());
+    assert!(Argument::new(OsString::from("--workspac")).spells(Flag::Workspace).is_none());
+    assert!(Argument::new(OsString::new()).spells(Flag::Workspace).is_none());
 }
 
 #[test]

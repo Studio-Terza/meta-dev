@@ -6,20 +6,33 @@ use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
 use expand::patch::Patch;
-use expand::port::{Ask, Protocol, Real, Request};
+use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
-use expand::store::{Entry, Nullable};
+use expand::store::{Columns, Entry, Nullable, Schema, Statement};
 use expand::{Expansion, Input};
 use failure_derive::Embedded;
-use file_ports::Location;
+use file_ports::{Absent, Location};
 use proc_macro2::TokenStream;
 use test_failure::{Embedded, Failed, Passed};
 
 #[derive(Embedded)]
 #[embedded("derived.toml", "derived.txt")]
 struct Goldens;
+
+#[derive(Debug)]
+struct Unread;
+
+impl Unread {
+    fn statement(tokens: TokenStream) -> TokenStream {
+        Statement::read(tokens, &Absent)
+    }
+
+    fn schema(tokens: TokenStream) -> TokenStream {
+        Schema::read(tokens, &Absent, &Location::default())
+    }
+}
 
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
@@ -45,6 +58,10 @@ struct Derived {
     serializing: Vec<String>,
     deserializing: Vec<String>,
     checked_deserializing: Vec<String>,
+    columns: Vec<String>,
+    resource: Vec<String>,
+    statement: Vec<String>,
+    schema: Vec<String>,
 }
 
 #[test]
@@ -103,6 +120,10 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
                 .iter()
                 .map(|item| expanded("checked deserializing", item, Input::<CheckedDeserializing>::derived)),
         )
+        .chain(derived.columns.iter().map(|item| expanded("columns", item, Columns::derived)))
+        .chain(derived.resource.iter().map(|item| expanded("resource", item, Input::<Resource>::derived)))
+        .chain(derived.statement.iter().map(|item| expanded("statement", item, Unread::statement)))
+        .chain(derived.schema.iter().map(|item| expanded("schema", item, Unread::schema)))
         .collect::<Result<String, Failed>>()?;
     Goldens::tree().golden(&Location::from("derived.txt")).checked(&shown)
 }

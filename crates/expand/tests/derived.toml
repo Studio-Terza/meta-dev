@@ -95,3 +95,11 @@ formatting = ["struct Shown(String);", "struct Wrapped<T>(T);"]
 serializing = ["struct Written(String);", "struct Nested<T>(T);"]
 deserializing = ["struct Read(String);", "struct Nested<T>(T);"]
 checked_deserializing = ["#[newtype(checked)] struct Guarded(String);", "struct Unchecked(String);"]
+columns = ["struct Row { name: Task, count: Count }", "struct Tupled(Task);", "enum Rowed { First }"]
+resource = ["struct Held;", "struct Pooled<T: Send>(T);"]
+statement = [
+    "#[statement(\"SELECT name FROM tasks\", Row = Row)] struct Tasks;",
+    "#[statement(\"INSERT INTO tasks (name) VALUES (?1)\")] struct Added { name: Task }",
+    "struct Unmarked;",
+]
+schema = ["#[schema(\"schema.sql\")] struct Tasks;", "struct Unmarked;"]

@@ -173,7 +173,7 @@ impl Command {
 
 impl Word {
     fn heard(spoken: &Argument) -> Option<Word> {
-        Word::VARIANTS.iter().find(|known| spoken == <&str>::from(**known)).copied()
+        Word::VARIANTS.iter().find(|known| spoken.spells(**known).is_some()).copied()
     }
 }
 
@@ -181,7 +181,7 @@ impl Hooked {
     fn named(event: &Argument) -> Result<Hooked, Failure> {
         HookEvent::VARIANTS
             .iter()
-            .find(|known| event == <&str>::from(**known))
+            .find(|known| event.spells(**known).is_some())
             .map(|known| Hooked::On(*known))
             .ok_or(Failure::Usage)
     }
