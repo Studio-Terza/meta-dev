@@ -23,6 +23,11 @@ generating = [
     "#[newtype(strategy = Strategy::prop_map(0u32..100, |half| half * 2))] struct Even(u32);",
     "#[newtype(strategy)] struct Unsaid(u32);",
     "enum Shape<Mark> { Dot, Line(Mark) }",
+    "#[newtype(generate = Parity::sampled)] struct Parity(bool);",
+    "#[newtype(from = Span::ordered)] struct Span { from: u32, to: u32 }",
+    "#[newtype(checked, from = Said::new)] struct Held(String);",
+    "#[newtype(from = Refused::new)] enum Refused { One }",
+    "enum Empty {}",
 ]
 formatting = ["struct Shown(u32);", "struct Tagged<Tag>(Tag);", "enum Kinds { One }"]
 deserializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
