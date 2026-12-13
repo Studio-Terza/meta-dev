@@ -1,3 +1,5 @@
+use std::fmt;
+
 use strum::{EnumMessage, VariantArray};
 
 pub trait Enumerated: Sized + 'static {
@@ -5,15 +7,15 @@ pub trait Enumerated: Sized + 'static {
 }
 
 pub trait Meaning {
-    fn meaning(&self) -> &'static str;
+    fn meaning(&self) -> impl fmt::Display;
 }
 
 impl<Listed: VariantArray> Enumerated for Listed {
     const VARIANTS: &'static [Listed] = <Listed as VariantArray>::VARIANTS;
 }
 
-impl<Meant: EnumMessage> Meaning for Meant {
-    fn meaning(&self) -> &'static str {
+impl<Message: EnumMessage> Meaning for Message {
+    fn meaning(&self) -> impl fmt::Display {
         self.get_message().unwrap_or_default()
     }
 }
