@@ -14,13 +14,15 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
 machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 

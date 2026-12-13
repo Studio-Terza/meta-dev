@@ -10,8 +10,10 @@ use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
-use port_core::{Op, Port, Run};
+use port_core::{Port, Run};
+use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
+use store_derive::Statement;
 use store_ports::{
     Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
 };

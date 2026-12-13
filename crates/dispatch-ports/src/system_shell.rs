@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use invariants::Ignoring;
 use newtype::Wrapping;
-use port_core::{Pass, Real, Serve};
+use port_core::{Pass, Serve};
+use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::ignored::Ignored;

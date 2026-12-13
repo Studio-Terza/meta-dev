@@ -1,6 +1,7 @@
 use std::thread;
 
-use port_core::{Ask, Op, Pass, Real, Serve};
+use port_core::{Pass, Serve};
+use port_derive::{Ask, Op, Real};
 
 use crate::{Pause, Wall};
 

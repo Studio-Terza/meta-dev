@@ -1,4 +1,5 @@
-use port_core::{Ask, Op, OpName};
+use port_core::{Op, OpName};
+use port_derive::{Ask, Op};
 
 use crate::store_lock::StoreLock;
 use crate::{Batch, Busy, Query, StoreFailure};

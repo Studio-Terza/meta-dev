@@ -16,7 +16,8 @@ use git_ports::{Blame, Blamed, Branch, BranchDelete, Fetch, Listing, Log, Logged
 use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Next, Played, Read, Refusal, State, Tape, Unlock, Written};
+use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
+use machine_derive::{Edge, Next, State};
 use newtype::Wrapping;
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;

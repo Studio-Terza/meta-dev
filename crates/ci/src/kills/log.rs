@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use derive::Ours;
 use file_ports::Text;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::{TestLine, Verdict};
-use newtype::{Deserialize, Display, Newtype, Serialize};
+use json_derive::Ours;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]

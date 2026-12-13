@@ -23,7 +23,7 @@ const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
 
 mod words {
     use file_ports::Location;
-    use newtype::{Deserialize, Display, Newtype};
+    use newtype_derive::{Deserialize, Display, Newtype};
 
     #[derive(Newtype, Deserialize, Display, Clone, Debug, Default, PartialEq, Eq)]
     pub struct Text(pub String);

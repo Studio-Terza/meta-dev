@@ -4,9 +4,8 @@ use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
-use machine::{
-    Answerer, Driven, Ended, Make, Next, Played, Read, Refusal, Spawn, Spawned, State, Tape, Write, Written,
-};
+use machine::{Answerer, Driven, Ended, Make, Played, Read, Refusal, Spawn, Spawned, Tape, Write, Written};
+use machine_derive::{Next, State};
 use newtype::Wrapping;
 
 use crate::failure::Failure;

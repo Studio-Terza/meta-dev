@@ -14,11 +14,12 @@ doctest = false
 bench = false
 
 [dependencies]
-derive = { path = "../derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
 serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true

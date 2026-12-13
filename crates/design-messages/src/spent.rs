@@ -1,8 +1,10 @@
 use grammar::Grammar;
 use grammar::day::Day as Dated;
-use newtype::{Checked, Newtype, Serialize};
-use port_core::Op;
-use store_ports::{Columns, Fetches, Query, Statement, StoreFailure};
+use newtype::Checked;
+use newtype_derive::{Newtype, Serialize};
+use port_derive::Op;
+use store_derive::{Columns, Statement};
+use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{
     Body, Instant, MessageId, ModelName, SessionId, Spend, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };

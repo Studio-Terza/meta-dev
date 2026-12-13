@@ -1,4 +1,5 @@
-use newtype::{Arbitrary, Deserialize, Display, Newtype, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Serialize};
 
 pipeline::measured! {
     #[derive(Newtype, Arbitrary, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

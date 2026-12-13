@@ -1,7 +1,8 @@
 use design_messages::{OwnerHistory, Said};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Boxed, Edge, Ended, Fetch, Make, Next, Refusal, State, Write, Written};
+use machine::{Boxed, Ended, Fetch, Make, Refusal, Write, Written};
+use machine_derive::{Edge, Next, State};
 use newtype::Wrapping;
 use transcript_ports::Instant;
 

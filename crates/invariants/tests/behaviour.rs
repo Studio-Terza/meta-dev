@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use console_ports::Shown;
 use invariants::{Ignoring, Rejoined, Unpoisoned, ignored, invariant, invariants};
-use newtype::Newtype;
+use newtype_derive::Newtype;
 use pipeline::Measure;
 
 invariants! {

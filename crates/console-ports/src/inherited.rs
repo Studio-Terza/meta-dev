@@ -1,7 +1,7 @@
 use std::env::{args_os, var_os, vars_os};
 use std::ffi::{OsStr, OsString};
 
-use port_core::Real;
+use port_derive::Real;
 
 use crate::{Argument, Variable, Variables};
 

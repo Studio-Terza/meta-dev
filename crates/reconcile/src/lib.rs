@@ -4,7 +4,8 @@ use std::num::NonZeroU32;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use newtype::{Newtype, Serialize, Wrapping};
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 use timer_ports::Elapsed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

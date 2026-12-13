@@ -2,8 +2,11 @@ use std::time::Duration;
 
 use console_ports::Shown;
 use invariants::Ignoring;
-use machine::{Answerer, Driven, Ended, Next, Played, Say, State, Tape};
-use newtype::{Newtype, Ours, Serialize, Wrapping};
+use json_derive::Ours;
+use machine::{Answerer, Driven, Ended, Played, Say, Tape};
+use machine_derive::{Next, State};
+use newtype::Wrapping;
+use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::Outcome;

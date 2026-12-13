@@ -1,5 +1,6 @@
 use grammar::prose::Prose;
-use newtype::{Arbitrary, Checked, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype::Checked;
+use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Malformed {

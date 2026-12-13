@@ -1,6 +1,7 @@
 use console_ports::Shown;
 use file_ports::Text;
-use machine::{Ended, Read, Refusal, State};
+use machine::{Ended, Read, Refusal};
+use machine_derive::State;
 use toml_ports::Toml;
 
 use super::super::{Encoded, Findings, Given, Ground};

@@ -1,4 +1,5 @@
-use store_ports::{Batch, Columns, Execute, Fetches, Query, Statement, StoreFailure, Written};
+use store_derive::{Columns, Statement};
+use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::Body;
 
 use super::{Overran, Overruns};
