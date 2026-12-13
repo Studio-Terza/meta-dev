@@ -36,7 +36,7 @@ use recall::Recall;
 
 use super::ignored::Ignored;
 use reconciling::Reconciling;
-use wait::Waiting;
+use wait::{Growing, Waiting};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -88,6 +88,8 @@ enum Word {
     Until,
     #[strum(serialize = "--for")]
     For,
+    #[strum(serialize = "--log")]
+    Log,
 }
 
 impl Command {
@@ -116,6 +118,11 @@ impl Command {
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
                 let timeout = span.text().and_then(Span::read).map(Span::timeout);
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
+            }
+            ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
+                let timeout = span.text().and_then(Span::read).map(Span::timeout);
+                let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
+                watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
             ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(file.path()))),
@@ -157,7 +164,7 @@ impl Command {
             Command::Remember => Remember::begun(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Findings(given) => Found::begun(ground, &given).driven(tape),
-            Command::Wait(waiting) => waiting.waited(tape),
+            Command::Wait(waiting) => waiting.waited(ground, tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
             Command::Version => Ended(built.uttered()).driven(tape),
         }

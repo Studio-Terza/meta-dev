@@ -6,12 +6,14 @@ use machine::Refusal;
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
+use file_ports::Location;
+
 use super::count::{Axis, Missed, Permille, Sought};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m>) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
@@ -78,6 +80,10 @@ pub enum Failure {
     Unversioned,
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
+    #[error(
+        "nothing has written {} for twenty minutes, so the job this wait watches is gone; read where it got to from git, gh and the queue", .0.display()
+    )]
+    Stalled(Location),
     #[error("cannot read the recall record crates/design/recall.toml: {0}")]
     Unfiled(#[source] Refusal),
     #[error("the recall record does not read as its typed TOML: {0}")]
