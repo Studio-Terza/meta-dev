@@ -138,6 +138,7 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
+ "newtype",
  "serde",
  "strum",
  "thiserror",

@@ -6,6 +6,8 @@ use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::{Grammar, Json, JsonFailure};
 use machine_derive::Request;
+use newtype::Wrapping;
+use timer_ports::Timeout;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
@@ -40,6 +42,28 @@ pub struct Prompt {
 pub struct Long {
     said: String,
     model: Model,
+    directory: Location,
+}
+
+#[derive(Request, Clone, Debug, PartialEq, Eq)]
+#[request(
+    program = "claude",
+    words(
+        "-p", "--model", model, "--permission-mode", "bypassPermissions",
+        "--disallowed-tools", "SendMessage", "Agent", "Workflow",
+        "--append-system-prompt-file", brief.display(),
+        "--output-format", "stream-json", "--verbose",
+    ),
+    fed = said,
+    timeout = *cap.inner(),
+    inherited,
+    answer = ran,
+)]
+pub struct Session {
+    said: String,
+    model: Model,
+    brief: Location,
+    cap: Timeout,
     directory: Location,
 }
 
@@ -103,6 +127,13 @@ impl Prompt {
 impl Long {
     pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long {
         Long { said: shown.to_string(), model, directory: directory.clone() }
+    }
+}
+
+impl Session {
+    #[must_use]
+    pub fn new(said: &impl fmt::Display, brief: &Location, cap: Timeout, directory: &Location) -> Session {
+        Session { said: said.to_string(), model: Model::Opus, brief: brief.clone(), cap, directory: directory.clone() }
     }
 }
 

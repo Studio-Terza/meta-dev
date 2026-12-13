@@ -512,6 +512,28 @@ heard = [
 ]
 
 [[story]]
+name = '''
+a headless session is spawned with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git, gh and the queue'''
+
+[[story.step]]
+words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', 'Do architecture D14 in one pull.']
+heard = [{ Succeeded = '' }]
+
+[[story.step]]
+words = ['session', '--for', '30m', '--brief', '.meta/work-session.md', 'Do architecture D14 in one pull.']
+heard = ['Overdue']
+
+[[story.step]]
+words = ['session', '--for', '30m', '--brief', '.meta/work-session.md', 'Do architecture D14 in one pull.']
+heard = [{ Failed = '' }]
+
+[[story.step]]
+words = ['session', '--for', '90m', 'Do architecture D14 in one pull.']
+
+[[story.step]]
+words = ['session', '--for', 'soon', '--brief', '.meta/work-session.md', 'Do architecture D14 in one pull.']
+
+[[story]]
 name = 'a continuing stop passes at once'
 
 [[story.step]]

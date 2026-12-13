@@ -70,6 +70,8 @@ request = [
     "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply))] struct Prompt { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), fed = said, inherited, timeout = *cap.inner(), answer = ran)] struct Sat { said: String, cap: Timeout, directory: PathBuf }",
+    "#[request(program = \"claude\", words(\"-p\"), inherited, answer = ran)] struct Uncapped { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Unplaced { pull: u8 }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), timeout = 60, answer = ran)] struct Placeless;",

@@ -8,6 +8,7 @@ mod memory;
 mod planting;
 mod recall;
 mod reconciling;
+mod session;
 mod wait;
 
 use console_ports::{Argument, Environment, Heard};
@@ -36,6 +37,8 @@ use recall::Recall;
 
 use super::ignored::Ignored;
 use reconciling::Reconciling;
+use session::Spawning;
+use transcript_ports::Body;
 use wait::{Growing, Waiting};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +51,7 @@ pub enum Command {
     Hook(Hooked),
     Findings(Given),
     Wait(Waiting),
+    Session(Spawning),
     Reconcile(Persistence),
     Version,
 }
@@ -76,6 +80,10 @@ enum Word {
     Findings,
     #[strum(serialize = "wait")]
     Wait,
+    #[strum(serialize = "session")]
+    Session,
+    #[strum(serialize = "--brief")]
+    Brief,
     #[strum(serialize = "reconcile")]
     Reconcile,
     #[strum(serialize = "version")]
@@ -124,6 +132,13 @@ impl Command {
                 let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
+            ([Some(Word::Session), Some(Word::For), _, Some(Word::Brief), None, _], [_, _, span, _, brief, said]) => {
+                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let appended = Given::new(brief.path());
+                let text = said.text().and_then(|spoken| Body::try_new(spoken.to_owned()).ignoring(Ignored::Unspoken));
+                let spawning = timeout.zip(text).map(|(cap, spoken)| Spawning::new(cap, appended, spoken));
+                spawning.map(Command::Session).ok_or(Failure::Usage)
+            }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
             ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(file.path()))),
             _ => Err(Failure::Usage),
@@ -141,6 +156,7 @@ impl Command {
             | Command::Hook(Hooked::Install)
             | Command::Findings(_)
             | Command::Wait(_)
+            | Command::Session(_)
             | Command::Reconcile(_)
             | Command::Version => Ok(None),
         }
@@ -165,6 +181,7 @@ impl Command {
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Findings(given) => Found::begun(ground, &given).driven(tape),
             Command::Wait(waiting) => waiting.waited(ground, tape),
+            Command::Session(spawning) => spawning.spawned(ground, tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
             Command::Version => Ended(built.uttered()).driven(tape),
         }

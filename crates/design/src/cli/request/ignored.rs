@@ -40,5 +40,6 @@ invariants::ignored! {
         Unclassed => "a tool, program or verb the ledger does not name falls to its default activity: an unnamed tool coordinates, an unnamed program reads",
         Unnested => "a session the lead spawned no agent in has no subagents folder, so the ledger reads none for it",
         Unsized => "a token or turn count past the machine's integer range reads as zero in the ledger's targets, a signal and not a gate",
+        Unspoken => "a session spawn whose brief does not read as message text is a usage failure, so no session is spawned",
     }
 }

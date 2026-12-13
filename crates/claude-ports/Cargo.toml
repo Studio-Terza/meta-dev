@@ -20,6 +20,7 @@ json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
+newtype = { path = "../newtype" }
 serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true
