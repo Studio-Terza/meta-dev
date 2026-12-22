@@ -33,36 +33,31 @@ src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:150: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:151: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
-src/lib.rs:13: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/lib.rs:14: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:16: assignment to a local; build the value in one expression or give its type an updater method
-src/lib.rs:17: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/lib.rs:18: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:19: assignment to a local; build the value in one expression or give its type an updater method
-src/lib.rs:20: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/lib.rs:21: compound assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:24: if or match whose value is dropped; let it produce the value the function returns
 src/lib.rs:26: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 src/lib.rs:29: if or match whose value is dropped; let it produce the value the function returns
-src/lib.rs:38: loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:41: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/lib.rs:34: loop; drive an iterator with combinators
+src/lib.rs:38: loop; drive an iterator with combinators
 src/lib.rs:46: assignment to a local; build the value in one expression or give its type an updater method
-src/lib.rs:49: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:52: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:79: loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:86: loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:92: loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:97: while loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:124: loop; drive an iterator with combinators, const fns excepted
-src/lib.rs:133: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:136: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:143: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:152: for loop; drive the iterator with combinators, const fns excepted
-src/lib.rs:159: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/lib.rs:49: for loop; drive an iterator with combinators
+src/lib.rs:52: for loop; drive an iterator with combinators
+src/lib.rs:70: loop; drive an iterator with combinators
+src/lib.rs:74: loop; drive an iterator with combinators
+src/lib.rs:79: loop; drive an iterator with combinators
+src/lib.rs:86: loop; drive an iterator with combinators
+src/lib.rs:92: loop; drive an iterator with combinators
+src/lib.rs:97: while loop; drive an iterator with combinators
+src/lib.rs:124: loop; drive an iterator with combinators
+src/lib.rs:133: for loop; drive an iterator with combinators
+src/lib.rs:136: for loop; drive an iterator with combinators
+src/lib.rs:143: for loop; drive an iterator with combinators
+src/lib.rs:152: for loop; drive an iterator with combinators
 src/lib.rs:160: assignment to a local; build the value in one expression or give its type an updater method
-iterators are driven by combinators, not by hand:
-src/lib.rs:59: mutable iterator local; drive it with combinators such as format, collect, or sum
-src/lib.rs:60: mutable iterator local; drive it with combinators such as format, collect, or sum
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
 src/lib.rs:115: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
 src/lib.rs:123: fn inner_flag -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type

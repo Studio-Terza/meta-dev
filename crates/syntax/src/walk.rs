@@ -14,10 +14,9 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
-    HiddenTypes, ManualIteration, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills,
-    NoTestOnlyApi, OneEdge, PortCells, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface,
-    QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape,
-    VecOutParams,
+    HiddenTypes, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi,
+    OneEdge, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters,
+    StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::resolved::Resolved;
@@ -445,7 +444,6 @@ nodes!(walker {
         named_lifetimes: NamedLifetimes => Findings,
         type_shape: TypeShape => Findings,
         expression_flow: ExpressionFlow => Findings,
-        manual_iteration: ManualIteration => Findings,
         process_starters: ProcessStarters => Findings,
         bare_values: BareValues<'file> => Findings,
         no_dyn: NoDyn => Findings,
@@ -474,7 +472,6 @@ nodes!(walker {
         store_queries: StoreQueries => QueryFacts,
     ]
     judges [
-        PortCells,
         PortModel,
         HandMachines,
         TraitBoundParams,

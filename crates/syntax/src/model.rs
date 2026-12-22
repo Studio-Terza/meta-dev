@@ -1,6 +1,5 @@
 use std::iter;
 use std::marker::PhantomData;
-use std::ptr;
 
 use invariants::Ignoring;
 use pipeline::Measure;
@@ -132,7 +131,6 @@ views! {
 
     Signature(signature: syn::Signature) {
         name -> Name<'node> = Name(&signature.ident);
-        constness -> Constness = signature.constness.map_or(Constness::Runtime, |_const| Constness::Const);
         parameters -> impl Iterator<Item = Parameter<'node>> =
             signature.inputs.iter().filter_map(|input| match input {
                 syn::FnArg::Typed(typed) => Some(Parameter(typed)),
@@ -177,17 +175,9 @@ views! {
         line -> usize = statement.span().start().line;
     }
 
-    Local(local: syn::Local) {
-        pattern -> Pattern<'node> = Pattern(&local.pat);
-        init -> Option<Expr<'node>> = local.init.as_ref().map(|init| Expr(&init.expr));
-        line -> usize = local.let_token.span.start().line;
-        id -> Identity = Identity::of(local);
-    }
-
     Expr(expr: syn::Expr) {
         kind -> ExprKind<'node> = ExprKind::of(expr);
         line -> usize = expr.span().start().line;
-        id -> Identity = Identity::of(expr);
     }
 
     Call(call: syn::ExprCall) {
@@ -196,7 +186,6 @@ views! {
     }
 
     MethodCall(call: syn::ExprMethodCall) {
-        receiver -> Expr<'node> = Expr(&call.receiver);
         method -> Name<'node> = Name(&call.method);
         args -> impl ExactSizeIterator<Item = Expr<'node>> = call.args.iter().map(Expr);
     }
@@ -212,7 +201,6 @@ views! {
 
     Reference(reference: syn::ExprReference) {
         expr -> Expr<'node> = Expr(&reference.expr);
-        mutability -> Mutability = Mutability::of(reference.mutability);
     }
 
     Elements(elements: Punctuated<syn::Expr, Token![,]>) {
@@ -266,16 +254,10 @@ views! {
 
     Pattern(pattern: syn::Pat) {
         kind -> PatternKind<'node> = match pattern {
-            syn::Pat::Ident(binding) => PatternKind::Binding(Binding(binding)),
             syn::Pat::Path(path) => PatternKind::Path(Path(&path.path)),
             syn::Pat::Or(alternatives) => PatternKind::Or(Alternatives(alternatives)),
             _ => PatternKind::Other,
         };
-    }
-
-    Binding(binding: syn::PatIdent) {
-        name -> Name<'node> = Name(&binding.ident);
-        mutability -> Mutability = Mutability::of(binding.mutability);
     }
 
     Alternatives(alternatives: syn::PatOr) {
@@ -402,7 +384,6 @@ pub(crate) enum LiteralKind {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum PatternKind<'node> {
-    Binding(Binding<'node>),
     Path(Path<'node>),
     Or(Alternatives<'node>),
     Other,
@@ -431,10 +412,13 @@ pub(crate) enum Held {
     Declared,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
 pub(crate) enum Looping {
     Loop,
+    #[strum(serialize = "for loop")]
     For,
+    #[strum(serialize = "while loop")]
     While,
 }
 
@@ -448,12 +432,6 @@ pub(crate) enum Mutability {
 pub(crate) struct Leaf<'node> {
     borrows: Vec<Mutability>,
     path: Path<'node>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Constness {
-    Const,
-    Runtime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -508,9 +486,6 @@ pub(crate) enum Taken {
     Named,
     Whole,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Identity(*const ());
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Name<'node>(&'node Ident);
@@ -716,12 +691,6 @@ impl Rooting {
     }
 }
 
-impl Identity {
-    fn of<Node>(node: &Node) -> Identity {
-        Identity(ptr::from_ref(node).cast())
-    }
-}
-
 impl Name<'_> {
     pub(crate) fn line(self) -> usize {
         self.0.span().start().line
@@ -828,14 +797,6 @@ impl<'node> Function<'node> {
             Defined::Free(function) => Signature(&function.sig),
             Defined::Member(function) => Signature(&function.sig),
             Defined::Declared(function) => Signature(&function.sig),
-        }
-    }
-
-    pub(crate) fn body(self) -> Option<Block<'node>> {
-        match self.0 {
-            Defined::Free(function) => Some(Block(&function.block)),
-            Defined::Member(function) => Some(Block(&function.block)),
-            Defined::Declared(function) => function.default.as_ref().map(Block),
         }
     }
 }
@@ -1067,12 +1028,6 @@ impl Attribute<'_> {
 }
 
 impl Macro<'_> {
-    pub(crate) fn arguments<Read>(self, read: impl FnOnce(Vec<Expr<'_>>) -> Option<Read>) -> Option<Read> {
-        let parsed =
-            self.0.parse_body_with(Punctuated::<syn::Expr, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
-        read(parsed.iter().map(Expr).collect())
-    }
-
     pub(crate) fn text(self) -> Option<String> {
         self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
     }

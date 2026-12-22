@@ -39,7 +39,7 @@ impl Variant {
                 .map(Variant::matched)
                 .collect::<Option<Vec<_>>>()
                 .map(|nested| nested.into_iter().flatten().collect()),
-            PatternKind::Binding(_) | PatternKind::Other => None,
+            PatternKind::Other => None,
         }
     }
 

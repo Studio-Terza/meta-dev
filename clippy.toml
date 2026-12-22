@@ -145,6 +145,13 @@ disallowed-macros = [
   { path = "mutants::skip", allow-invalid = true },
 ]
 disallowed-types = [
+  # The hidden-mutation ban (graph D12, replacing the port-cells lint): the state value is the
+  # cursor, moved with each step, so no cell hides a change behind a shared borrow, in any crate.
+  "std::cell::Cell",
+  "std::cell::RefCell",
+  "std::cell::OnceCell",
+  "std::cell::LazyCell",
+  "std::cell::UnsafeCell",
   { path = "regex::Regex", allow-invalid = true },
   { path = "regex::bytes::Regex", allow-invalid = true },
   { path = "regex::RegexSet", allow-invalid = true },

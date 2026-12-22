@@ -28,15 +28,12 @@ src/early.rs:2: if or match whose value is dropped; let it produce the value the
 src/early.rs:2: if without else yields nothing; use then_some, filter, or an else branch that produces the value
 src/lonely.rs:2: if or match whose value is dropped; let it produce the value the function returns
 src/lonely.rs:2: if without else yields nothing; use then_some, filter, or an else branch that produces the value
-src/loops.rs:2: for loop; drive the iterator with combinators, const fns excepted
-src/loops.rs:3: while loop; drive an iterator with combinators, const fns excepted
-src/loops.rs:4: loop; drive an iterator with combinators, const fns excepted
-src/loops.rs:7: for loop; drive the iterator with combinators, const fns excepted
-src/reassigned.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
+src/loops.rs:2: for loop; drive an iterator with combinators
+src/loops.rs:3: while loop; drive an iterator with combinators
+src/loops.rs:4: loop; drive an iterator with combinators
+src/loops.rs:7: for loop; drive an iterator with combinators
 src/reassigned.rs:3: assignment to a local; build the value in one expression or give its type an updater method
-src/reassigned.rs:7: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/reassigned.rs:8: compound assignment to a local; build the value in one expression or give its type an updater method
-src/traited.rs:3: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/traited.rs:4: assignment to a local; build the value in one expression or give its type an updater method
 a crate exports exactly what another crate uses:
 src/lib.rs:1: early is exported but no other crate names it; export it when a user appears

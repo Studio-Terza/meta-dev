@@ -3,7 +3,7 @@ use pipeline::Gathered;
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
-use crate::model::{Macro, Token, TraitObject};
+use crate::model::{Macro, TraitObject};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoDyn {
@@ -11,8 +11,6 @@ pub(crate) struct NoDyn {
 }
 
 impl NoDyn {
-    const KEYWORD: &'static str = "dyn";
-
     fn flagged(line: usize) -> Found {
         Found::at(line, "dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
     }
@@ -26,13 +24,8 @@ impl Hooks for NoDyn {
         Descent::Into
     }
 
-    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let written = invocation.tokens().levels().into_iter().flatten().filter_map(|token| match token {
-            Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
-            Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
-        });
-        self.found.gathering(written.collect());
-        Expanded::Nothing
+    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
+        Expanded::Statements
     }
 }
 

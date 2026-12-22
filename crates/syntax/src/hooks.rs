@@ -2,8 +2,8 @@ use syn::visit::{self, Visit};
 
 use crate::model::{
     Alias, Assign, Attribute, Binary, Block, Constant, Enum, Expr, Field, File, Function, If, Impl, Item, Lifetime,
-    Local, Loop, Macro, MacroItem, MethodCall, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, Tuple,
-    TypePath, Use, Walkable,
+    Loop, Macro, MacroItem, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, Tuple, TypePath, Use,
+    Walkable,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +75,6 @@ macro_rules! nodes {
                 looped(Loop) left_looped,
                 assign(Assign) left_assign,
                 binary(Binary) left_binary,
-                local(Local) left_local,
                 lifetime(Lifetime) left_lifetime,
                 path(Path) left_path,
                 field(Field) left_field,
@@ -84,7 +83,6 @@ macro_rules! nodes {
                 signature(Signature) left_signature,
                 tuple(Tuple) left_tuple,
                 type_path(TypePath) left_type_path,
-                method_call(MethodCall) left_method_call,
                 restricted(Restricted) left_restricted,
                 module(Module) left_module,
             ]
@@ -110,7 +108,6 @@ macro_rules! nodes {
                 visit_expr_while(syn::ExprWhile) Loop looped left_looped,
                 visit_expr_assign(syn::ExprAssign) Assign assign left_assign,
                 visit_expr_binary(syn::ExprBinary) Binary binary left_binary,
-                visit_local(syn::Local) Local local left_local,
                 visit_lifetime_param(syn::LifetimeParam) Lifetime lifetime left_lifetime,
                 visit_path(syn::Path) Path path left_path,
                 visit_field(syn::Field) Field field left_field,
@@ -119,7 +116,6 @@ macro_rules! nodes {
                 visit_signature(syn::Signature) Signature signature left_signature,
                 visit_type_tuple(syn::TypeTuple) Tuple tuple left_tuple,
                 visit_type_path(syn::TypePath) TypePath type_path left_type_path,
-                visit_expr_method_call(syn::ExprMethodCall) MethodCall method_call left_method_call,
                 visit_vis_restricted(syn::VisRestricted) Restricted restricted left_restricted,
             ]
             barrier [
