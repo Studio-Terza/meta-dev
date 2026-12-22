@@ -23,13 +23,13 @@ workspace/app/tests/suite/ports.rs:1: fn spawn; make it an associated function o
 workspace/linked/src/lib.rs:1: fn linked; make it an associated function or a method
 workspace/scratch/target/kept/src/lib.rs:1: fn kept; make it an associated function or a method
 control flow is an expression; every branch yields the value the function returns:
-workspace/app/benches/timed.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/examples/shown.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
-workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+workspace/app/benches/timed.rs:2: loop; drive an iterator with combinators
+workspace/app/examples/shown.rs:2: loop; drive an iterator with combinators
+workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators
+workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators
+workspace/app/src/main.rs:3: loop; drive an iterator with combinators
+workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
+workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
 only ports start processes:
 workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 shipped code has no test-only API:
@@ -74,13 +74,13 @@ workspace/app/tests/flows.rs:9: fn listed; make it an associated function or a m
 workspace/app/tests/suite/main.rs:2: fn suite; make it an associated function or a method
 workspace/app/tests/suite/ports.rs:1: fn spawn; make it an associated function or a method
 control flow is an expression; every branch yields the value the function returns:
-workspace/app/benches/timed.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/examples/shown.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/src/main.rs:3: loop; drive an iterator with combinators, const fns excepted
-workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators, const fns excepted
-workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators, const fns excepted
+workspace/app/benches/timed.rs:2: loop; drive an iterator with combinators
+workspace/app/examples/shown.rs:2: loop; drive an iterator with combinators
+workspace/app/src/bin/multi/main.rs:2: loop; drive an iterator with combinators
+workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators
+workspace/app/src/main.rs:3: loop; drive an iterator with combinators
+workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
+workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
 only ports start processes:
 workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 shipped code has no test-only API:
