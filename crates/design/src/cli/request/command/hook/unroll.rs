@@ -1,6 +1,7 @@
 mod rerun;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
 use console_ports::Shown;
 use invariants::Ignoring;
@@ -9,7 +10,7 @@ use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
-use grammar::shell::{Directory, Edit, Edited, Plain, Reach, Target};
+use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
 use machine::{Answerer, Driven, Ended, Played, Read, Stat, Tape};
 use machine_derive::{Next, State};
 
@@ -50,6 +51,12 @@ struct Input {
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
+#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+enum Spawner {
+    Claude,
+}
+
 #[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Denial {
@@ -67,6 +74,10 @@ enum Denial {
                          only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, \
                          ls and git.")]
     Interpreted(Line),
+    #[strum(serialize = "Refused: the program below starts a session of its own, and a session runs under a \
+                         wall-time cap it is given at spawn. Spawn it through design: design session --for <span \
+                         such as 1h30m> --brief <file appended to the system prompt> <what to do>.")]
+    Unspawned(Line),
     #[strum(serialize = "Refused: the program below edits a file in place. Edit files only with the Edit or Write \
                          tools.")]
     InPlace(Line),
@@ -181,6 +192,11 @@ impl<'ground> Judging<'ground> {
 
     const REPOSITORY: &'static str = ".git";
 
+    fn spawner(ran: &Ran) -> Option<Denial> {
+        let spawned = Spawner::from_str(ran.program()).ignoring(Ignored::Unplain)?;
+        Some(Denial::Unspawned(Line::new(spawned.to_string())))
+    }
+
     fn plain(input: &Input) -> Option<Plain> {
         input.command.as_ref()?.plain(Reach::Plain).ignoring(Ignored::Unprobed)
     }
@@ -214,6 +230,7 @@ impl<'ground> Judging<'ground> {
             .first()
             .map(|deletion| Denial::Unruled(Line::new(deletion.to_string())))
             .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(program.to_string()))))
+            .or_else(|| plain.ran().iter().find_map(Judging::spawner))
             .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)));
         let merging = || {
             let (pull, merged) =

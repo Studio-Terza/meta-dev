@@ -8,6 +8,7 @@ mod memory;
 mod planting;
 mod recall;
 mod reconciling;
+mod session;
 mod wait;
 
 use console_ports::{Argument, Environment, Heard};
@@ -35,7 +36,10 @@ use planting::{Plant, Rooting};
 use recall::Recall;
 
 use super::ignored::Ignored;
+use claude_ports::Opened;
 use reconciling::Reconciling;
+use session::Spawning;
+use transcript_ports::{Body, SessionId};
 use wait::{Growing, Waiting};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +52,7 @@ pub enum Command {
     Hook(Hooked),
     Findings(Given),
     Wait(Waiting),
+    Session(Spawning),
     Reconcile(Persistence),
     Version,
 }
@@ -76,6 +81,14 @@ enum Word {
     Findings,
     #[strum(serialize = "wait")]
     Wait,
+    #[strum(serialize = "session")]
+    Session,
+    #[strum(serialize = "--brief")]
+    Brief,
+    #[strum(serialize = "--fresh")]
+    Fresh,
+    #[strum(serialize = "--resume")]
+    Resume,
     #[strum(serialize = "reconcile")]
     Reconcile,
     #[strum(serialize = "version")]
@@ -124,6 +137,18 @@ impl Command {
                 let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
+            (
+                [Some(Word::Session), Some(Word::For), _, Some(Word::Brief), None, Some(opening), None, _],
+                [_, _, span, _, brief, _, session, said],
+            ) => {
+                let timeout = span.text().and_then(Span::read).map(Span::timeout);
+                let appended = Given::new(brief.path());
+                let opened = Word::opened(*opening, session);
+                let text = said.text().and_then(|spoken| Body::try_new(spoken.to_owned()).ignoring(Ignored::Unspoken));
+                let spoken = timeout.zip(opened).zip(text);
+                let spawning = spoken.map(|((cap, how), told)| Spawning::new(cap, appended, how, told));
+                spawning.map(Command::Session).ok_or(Failure::Usage)
+            }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
             ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(file.path()))),
             _ => Err(Failure::Usage),
@@ -141,6 +166,7 @@ impl Command {
             | Command::Hook(Hooked::Install)
             | Command::Findings(_)
             | Command::Wait(_)
+            | Command::Session(_)
             | Command::Reconcile(_)
             | Command::Version => Ok(None),
         }
@@ -165,6 +191,7 @@ impl Command {
             Command::Hook(hook) => hook.answered(heard, ground, tape),
             Command::Findings(given) => Found::begun(ground, &given).driven(tape),
             Command::Wait(waiting) => waiting.waited(ground, tape),
+            Command::Session(spawning) => spawning.spawned(ground, tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
             Command::Version => Ended(built.uttered()).driven(tape),
         }
@@ -174,6 +201,34 @@ impl Command {
 impl Word {
     fn heard(spoken: &Argument) -> Option<Word> {
         Word::VARIANTS.iter().find(|known| spoken.spells(**known).is_some()).copied()
+    }
+
+    fn opened(opening: Word, session: &Argument) -> Option<Opened> {
+        let named = session.text().and_then(|text| SessionId::try_new(text.to_owned()).ignoring(Ignored::Unspoken))?;
+        match opening {
+            Word::Fresh => Some(Opened::Fresh(named)),
+            Word::Resume => Some(Opened::Resumed(named)),
+            Word::Ingest
+            | Word::Ledger
+            | Word::Day
+            | Word::Recall
+            | Word::Check
+            | Word::Measured
+            | Word::Tree
+            | Word::Memory
+            | Word::Hook
+            | Word::Findings
+            | Word::Wait
+            | Word::Session
+            | Word::Brief
+            | Word::Reconcile
+            | Word::Version
+            | Word::DryRun
+            | Word::Install
+            | Word::Until
+            | Word::For
+            | Word::Log => None,
+        }
     }
 }
 

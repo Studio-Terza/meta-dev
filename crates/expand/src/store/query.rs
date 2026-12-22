@@ -1,6 +1,8 @@
 mod bound;
 mod typed;
 
+pub use typed::ColumnName;
+
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
@@ -11,7 +13,7 @@ use file_ports::Files;
 
 use crate::store::cache::{Entry, Unexpanded};
 use bound::{Bound, Quoted};
-use typed::{ColumnName, Typed};
+use typed::Typed;
 
 #[derive(Debug)]
 pub struct Statement {
@@ -36,16 +38,21 @@ impl Statement {
 
     #[must_use]
     pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
-        match syn::parse2::<Statement>(tokens).and_then(|statement| statement.expansion(files)) {
+        let found = |statement: &Statement| Entry::found(&statement.source.value(), files);
+        let expanded = syn::parse2::<Statement>(tokens).and_then(|statement| {
+            let entry = found(&statement);
+            statement.expanded(entry)
+        });
+        match expanded {
             Ok(expansion) => expansion,
             Err(error) => error.to_compile_error(),
         }
     }
 
-    fn expansion(self, files: &impl Files) -> syn::Result<TokenStream> {
+    pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> syn::Result<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = Entry::found(&source.value(), files).map_err(failed)?;
+        let entry: Entry<ColumnName> = found.map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let quoted: Vec<Quoted> = bounds.iter().map(Bound::quoted).collect();

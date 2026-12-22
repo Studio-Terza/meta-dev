@@ -139,10 +139,12 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
+ "newtype",
  "serde",
  "strum",
  "thiserror",
  "timer-ports",
+ "transcript-ports",
 ]
 
 [[package]]

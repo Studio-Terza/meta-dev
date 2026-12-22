@@ -51,6 +51,18 @@ fn a_span_is_within_its_timeout_until_the_timeout_is_reached_and_passed_from_it_
 }
 
 #[test]
+fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_passed() {
+    let start = Wall::new(100 * SECOND);
+    let deadline = Deadline::after(start, Timeout::new(90));
+    let cut =
+        [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), Timeout::new(60)));
+    assert_eq!(
+        cut.map(|slice| slice.map(|span| Duration::from(span).as_secs())),
+        [Some(60), Some(60), Some(59), Some(1), None, None]
+    );
+}
+
+#[test]
 fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     assert_eq!(Duration::from(Pause::new(3)), Duration::from_secs(3));
     let run = Run::root();
