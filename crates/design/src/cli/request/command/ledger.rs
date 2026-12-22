@@ -13,7 +13,7 @@ use grammar::Grammar;
 use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
 use machine::{Commit, Ended, Fetch, File, List, Read, Refusal};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
@@ -44,25 +44,25 @@ pub struct Spent {
     runs: Vec<Workflowed>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Surveyed {
     Listing(Listing<Spending>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Tallied {
     Pulling(Pulling),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Recorded {
     Querying(Querying),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Queried {
     Valuing(Valuing),
     Ended(Ended<Result<Uttered, Failure>>),

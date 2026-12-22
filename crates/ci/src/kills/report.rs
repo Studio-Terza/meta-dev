@@ -8,15 +8,13 @@ use pipeline::{Edges, Measure};
 use crate::kills::log::Test;
 use crate::kills::outcomes::{Fate, Mutant, Ran};
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct Matrix {
-        kills: Edges<Test, Mutant>,
-        caught: BTreeSet<Mutant>,
-        missed: BTreeSet<Mutant>,
-        unviable: BTreeSet<Mutant>,
-        golden: BTreeSet<Test>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct Matrix {
+    kills: Edges<Test, Mutant>,
+    caught: BTreeSet<Mutant>,
+    missed: BTreeSet<Mutant>,
+    unviable: BTreeSet<Mutant>,
+    golden: BTreeSet<Test>,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]

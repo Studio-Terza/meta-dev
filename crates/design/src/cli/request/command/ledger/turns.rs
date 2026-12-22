@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
 use json_derive::Ours;
-use newtype_derive::{Newtype, Serialize};
+use newtype_derive::{Measure, Newtype, Serialize};
 use pipeline::{Measure, Pipeline};
 use transcript_ports::{MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 
@@ -18,19 +18,15 @@ use crate::cli::request::spec::Spec;
 use crate::cli::{Axis, Count, Permille};
 use invariants::Ignoring;
 
-pipeline::measured! {
-    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    struct Sum(i64);
-}
+#[derive(Newtype, Measure, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Sum(i64);
 
-pipeline::measured! {
-    #[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-    struct Usage {
-        fresh: Sum,
-        written: Sum,
-        read: Sum,
-        output: Sum,
-    }
+#[derive(Measure, Ours, serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Usage {
+    fresh: Sum,
+    written: Sum,
+    read: Sum,
+    output: Sum,
 }
 
 #[derive(Ours, serde::Serialize, Debug)]

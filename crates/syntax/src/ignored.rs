@@ -1,6 +1,7 @@
 invariants::ignored! {
     pub(crate) enum Ignored {
         Unparsed => "tokens that do not parse as the syntax asked for are not that syntax, so they name nothing here",
+        Unknown => "a word neither the language nor a derive of ours gives a meaning is only a name",
         BeyondRange => "a token longer than usize ends the scan of comment lines",
         Unlisted => "a directory that cannot be listed holds no packages to read",
         Outside => "a path outside the tree is shown as it is",

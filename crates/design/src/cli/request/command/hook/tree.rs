@@ -9,7 +9,7 @@ use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Refusal, Write, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use pipeline::Measure;
 use transcript_ports::Body;
 
@@ -19,7 +19,7 @@ use crate::cli::request::ignored::Ignored;
 use boundary::Picks;
 pub use boundary::{Census, Planted, Tree};
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Looked<K: Edge<Answers>>
 where
     K::Next: Driven,
@@ -29,7 +29,7 @@ where
     Found(K::Next),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Quoted<K: Edge<Answers>>
 where
     K::Next: Driven,
@@ -74,7 +74,7 @@ where
     then: K,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Grown<K: Edge<Planted>>
 where
     K::Next: Driven,

@@ -1,4 +1,3 @@
-use std::fmt;
 use std::num::NonZeroU32;
 
 use invariants::Ignoring;
@@ -32,7 +31,8 @@ pub enum Delivery {
     Partial,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[display("{project}#D{detail}{delivery}")]
 pub struct Cited<'text> {
     project: &'text str,
     detail: NonZeroU32,
@@ -98,10 +98,4 @@ impl<'text> Cited<'text> {
 
 pub trait Citing<'text>: Sized {
     fn cited(project: &'text str, detail: NonZeroU32, delivery: Delivery) -> Self;
-}
-
-impl fmt::Display for Cited<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}#D{}{}", self.project, self.detail, self.delivery)
-    }
 }

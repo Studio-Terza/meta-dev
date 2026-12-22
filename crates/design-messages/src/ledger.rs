@@ -65,13 +65,11 @@ pub(crate) struct OpeningRow {
     trigger: Trigger,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct Ledger {
-        calls: Vec<CallRow>,
-        tools: Vec<ToolRow>,
-        openings: Vec<OpeningRow>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct Ledger {
+    calls: Vec<CallRow>,
+    tools: Vec<ToolRow>,
+    openings: Vec<OpeningRow>,
 }
 
 impl From<&Step> for Ledger {

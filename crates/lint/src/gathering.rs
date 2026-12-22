@@ -8,12 +8,10 @@ use variant_ports::Enumerated;
 
 use crate::ignored::Ignored;
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Level {
-        directories: Vec<Location>,
-        sources: Vec<Location>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Level {
+    directories: Vec<Location>,
+    sources: Vec<Location>,
 }
 
 #[derive(Debug)]

@@ -1,7 +1,7 @@
 use grammar::Grammar;
 use grammar::day::Day as Dated;
 use newtype::{Checked, Passed};
-use newtype_derive::{Display, Newtype, Serialize};
+use newtype_derive::{Display, Measure, Newtype, Serialize};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
@@ -17,10 +17,8 @@ pub struct Day(String);
 #[error("a day is written YYYY-MM-DD")]
 pub struct Undated;
 
-pipeline::measured! {
-    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Millis(i64);
-}
+#[derive(Newtype, Measure, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Millis(i64);
 
 #[derive(Clone, Debug, Op, Statement)]
 #[statement(

@@ -7,7 +7,7 @@ use json_ports::Json;
 use machine::{
     Absent, Answered, Asked, Driven, Edge, Ended, File, Keyed, Patch, Played, Read, Refusal, Request, State, Tape,
 };
-use machine_derive::{Edge, Keyed, Next, Patch, Request, State};
+use machine_derive::{Driven, Edge, Keyed, Patch, Request, State};
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use timer_ports::{Elapsed, Wall};
@@ -59,7 +59,7 @@ struct Reading {
     file: Read,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Stepped {
     Read(Boxed),
     Ended(Ended<Result<Text, Refusal>>),

@@ -10,12 +10,10 @@ use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
 use crate::workspace::Package;
 
-pipeline::measured! {
-    #[derive(Clone, Copy, Debug)]
-    pub(crate) struct Budget {
-        lines: usize,
-        test_lines: usize,
-    }
+#[derive(newtype_derive::Measure, Clone, Copy, Debug, Default)]
+pub(crate) struct Budget {
+    lines: usize,
+    test_lines: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default)]

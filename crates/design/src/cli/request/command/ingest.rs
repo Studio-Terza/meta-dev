@@ -5,7 +5,7 @@ use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
 use file_ports::{Bytes, Size};
 use json_derive::Ours;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use store_ports::Written;
@@ -83,20 +83,18 @@ pub enum Nesting {
     Subagents,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub struct Tally {
-        ends: Vec<ReadTo>,
-        authorship: BTreeMap<Authorship, Count>,
-        unrecognised: BTreeMap<Kind, Count>,
-        written: Written,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub struct Tally {
+    ends: Vec<ReadTo>,
+    authorship: BTreeMap<Authorship, Count>,
+    unrecognised: BTreeMap<Kind, Count>,
+    written: Written,
 }
 
 #[derive(Debug)]
 pub struct Ingest;
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Chunked<K: Edge<Result<Tally, Failure>>>
 where
     K::Next: Driven,

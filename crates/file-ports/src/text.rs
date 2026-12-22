@@ -1,8 +1,7 @@
 use std::convert::Infallible;
-use std::fmt;
 use std::str::FromStr;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(derive_more::Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
 
 impl Text {
@@ -14,12 +13,6 @@ impl Text {
     #[must_use]
     pub fn read(&self) -> &str {
         &self.0
-    }
-}
-
-impl fmt::Display for Text {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
     }
 }
 

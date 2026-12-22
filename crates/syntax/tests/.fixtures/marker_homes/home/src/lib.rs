@@ -14,6 +14,10 @@ pub trait Acting {
     fn acted(&self) -> Self::Output;
 }
 
+pub trait Joining {
+    fn joined(self, other: Self) -> Self;
+}
+
 pub enum Ours {}
 
 impl Tagged for String {

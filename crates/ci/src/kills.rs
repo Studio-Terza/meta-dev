@@ -10,7 +10,7 @@ use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, Write, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -40,7 +40,7 @@ struct Gathered {
     ran: Vec<Ran>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Followed {
     Opening(Opening),
     Logging(Logging),

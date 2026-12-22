@@ -1,9 +1,22 @@
-use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Arbitrary, Deserialize, Display, Measure, Newtype, Serialize};
 
-pipeline::measured! {
-    #[derive(Newtype, Arbitrary, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Count(usize);
-}
+#[derive(
+    Newtype,
+    Measure,
+    Arbitrary,
+    Display,
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+)]
+pub struct Count(usize);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Permille(usize);

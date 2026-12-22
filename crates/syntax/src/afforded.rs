@@ -53,12 +53,10 @@ pub(crate) struct Shaped<Held> {
     taken: Vec<Taken<Held>>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Stated {
-        borne: BTreeSet<Id>,
-        taken: BTreeMap<Id, BTreeMap<Id, BTreeSet<Id>>>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Stated {
+    borne: BTreeSet<Id>,
+    taken: BTreeMap<Id, BTreeMap<Id, BTreeSet<Id>>>,
 }
 
 #[derive(Debug)]

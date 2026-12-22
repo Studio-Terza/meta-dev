@@ -1,6 +1,6 @@
 use file_ports::Text;
 use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, Unlock, Write, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
@@ -43,7 +43,7 @@ pub struct Applied {
     pub stored: Result<(), Refusal>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Applying<K: Edge<Applied>>
 where
     K::Next: Driven,

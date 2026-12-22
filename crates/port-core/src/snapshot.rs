@@ -7,10 +7,8 @@ use pipeline::Measure;
 use super::calls::Calls;
 use super::op::{Op, OpName};
 
-pipeline::measured! {
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub struct Snapshot(BTreeMap<OpName, Calls>);
-}
+#[derive(newtype_derive::Measure, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Snapshot(BTreeMap<OpName, Calls>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Counted {

@@ -11,6 +11,8 @@ app/tests/story.rs:2: a test fills clock_ports::Files, a port's trait or op, out
 app/tests/story.rs:2: a test fills clock_ports::Now, a port's trait or op, outside its crate; record the input and feed it through the production pipeline
 app/tests/story.rs:2: a test fills store_ports::Lock, a port's trait or op, outside its crate; record the input and feed it through the production pipeline
 expander/src/reading.rs:1: names clock_ports::SystemFiles, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs
-a trait with no fns and no consts is implemented by its derive or in the crate that defines it:
+a trait a derive writes, or one with no fns and no consts, is implemented by its derive or in the crate that defines it:
 app/tests/story.rs:2: impl Clock by hand; derive it, or implement it in the crate that defines the trait
 app/tests/story.rs:2: impl Files by hand; derive it, or implement it in the crate that defines the trait
+clock-ports/src/lib.rs:1: impl Ask by hand; derive it, or implement it in the crate that defines the trait
+clock-ports/src/lib.rs:17: impl Real by hand; derive it, or implement it in the crate that defines the trait

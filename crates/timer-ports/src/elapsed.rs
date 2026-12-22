@@ -1,9 +1,7 @@
 use std::time::Duration;
 
-pipeline::measured! {
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Elapsed(Duration);
-}
+#[derive(newtype_derive::Measure, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Elapsed(Duration);
 
 impl From<Duration> for Elapsed {
     fn from(span: Duration) -> Elapsed {

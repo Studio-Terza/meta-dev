@@ -1,6 +1,6 @@
 use console_ports::Shown;
 use file_ports::Location;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Measure, Newtype, Serialize};
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct File(Location);
@@ -14,10 +14,8 @@ pub(crate) struct Program(String);
 #[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Word(String);
 
-pipeline::measured! {
-    #[derive(Newtype, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub(crate) struct Count(usize);
-}
+#[derive(Newtype, Measure, Serialize, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Count(usize);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row(String);

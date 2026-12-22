@@ -5,14 +5,14 @@ use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Search<K: Edge<Answers>>
 where
     K::Next: Driven,

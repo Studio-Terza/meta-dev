@@ -5,16 +5,15 @@ use pipeline::{Gathered, Measure};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct TestOnlyFacts {
-        found: Findings,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct TestOnlyFacts {
+    found: Findings,
 }
 
 #[derive(Debug)]
@@ -33,13 +32,15 @@ enum Hidden {
 impl Hidden {
     fn of(attributes: Attributes<'_>) -> Option<Hidden> {
         let gated = attributes.gate().only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
-        gated.or_else(|| attributes.named("doc").find_map(Hidden::hiding))
+        gated.or_else(|| attributes.named(Known::Doc).find_map(Hidden::hiding))
     }
 
     fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
-        let hidden =
-            attribute.listed()?.trees().into_iter().find(|tree| matches!(tree, Token::Word(word) if word == "hidden"));
-        hidden.map(|_| Hidden::DocHidden)
+        let mut words = attribute.listed()?.trees().into_iter().filter_map(|tree| match tree {
+            Token::Word(word) => word.known(),
+            Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
+        });
+        words.find_map(|word| word.only(Known::Hidden)).map(|_hidden| Hidden::DocHidden)
     }
 
     fn found(self, visibility: Visibility) -> Option<Found> {
@@ -58,8 +59,6 @@ impl Hidden {
 
 impl NoTestOnlyApi<'_> {
     const TEST_WORDS: [&'static str; 5] = ["test", "tests", "testing", "mock", "mocks"];
-    const CONDITIONS: [&'static str; 2] = ["cfg", "cfg_attr"];
-    const FEATURE: &'static str = "feature";
     const FEATURE_FIX: &'static str = "remove the feature and test through the API every build has";
 
     fn testing(feature: &str) -> Option<String> {
@@ -84,7 +83,7 @@ impl NoTestOnlyApi<'_> {
 
     fn keyed(named: &Token, valued: &Token) -> Option<Found> {
         match (named, valued) {
-            (Token::Word(key), Token::Literal(value)) if *key == NoTestOnlyApi::FEATURE => {
+            (Token::Word(key), Token::Literal(value)) if key.known() == Some(Known::Feature) => {
                 value.text().and_then(|name| {
                     NoTestOnlyApi::testing(&name).map(|_word| {
                         Found::at(key.line(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
@@ -104,10 +103,6 @@ impl NoTestOnlyApi<'_> {
         self.shown()
             .and_then(|_shown| Hidden::of(head.attributes).or(enclosing))
             .and_then(|hidden| hidden.found(head.visibility))
-    }
-
-    fn conditional(path: crate::model::Path<'_>) -> Option<Name<'_>> {
-        path.single().filter(|name| NoTestOnlyApi::CONDITIONS.iter().any(|condition| name == condition))
     }
 }
 
@@ -144,15 +139,16 @@ impl Hooks for NoTestOnlyApi<'_> {
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let conditional = NoTestOnlyApi::conditional(attribute.path()).and(attribute.listed());
+        let conditional = attribute.known().and_then(Known::conditional).and(attribute.listed());
         self.found.gathering(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let conditional = NoTestOnlyApi::conditional(invocation.path()).map(|_| invocation.tokens());
+        let known = invocation.path().single().and_then(Name::known);
+        let conditional = known.and_then(Known::conditional).map(|_| invocation.tokens());
         self.found.gathering(NoTestOnlyApi::features(conditional));
-        Expanded::Nothing
+        Expanded::Statements
     }
 }
 

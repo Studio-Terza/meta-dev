@@ -17,7 +17,7 @@ use grammar::git::Worktree;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
 
@@ -49,7 +49,7 @@ struct Seen {
     worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Located<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -59,7 +59,7 @@ where
     Locking(Boxed<Locking<K>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Queued<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -68,7 +68,7 @@ where
     Locking(Boxed<Locking<K>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Seized<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -77,7 +77,7 @@ where
     Observing(Boxed<Observing<K>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Judged<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,

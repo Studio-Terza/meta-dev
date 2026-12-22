@@ -41,18 +41,14 @@ struct Edge {
     to: Vec<String>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Crate {
-        modules: BTreeSet<Vec<String>>,
-        namings: Gathered<Naming>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Crate {
+    modules: BTreeSet<Vec<String>>,
+    namings: Gathered<Naming>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Crates(BTreeMap<Item, Crate>);
-}
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Crates(BTreeMap<Item, Crate>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pass {

@@ -53,10 +53,8 @@ pub(crate) struct Family {
     sites: Vec<Site>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub struct Families(Vec<Family>);
-}
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub struct Families(Vec<Family>);
 
 #[derive(Clone, Copy, Debug)]
 struct Joint {

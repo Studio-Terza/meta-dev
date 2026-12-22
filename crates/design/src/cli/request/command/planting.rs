@@ -2,7 +2,7 @@ use design_messages::{OwnerHistory, Said};
 use file_ports::Text;
 use json_ports::Json;
 use machine::{Boxed, Ended, Fetch, Make, Refusal, Write, Written};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};
@@ -14,7 +14,7 @@ use crate::cli::uttered::Uttered;
 #[derive(Debug)]
 pub struct Plant;
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Planting {
     Building(Boxed<Building<Filing>>),
     Writing(Writing),

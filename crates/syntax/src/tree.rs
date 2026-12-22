@@ -11,6 +11,7 @@ use toml_ports::Toml;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
+use crate::known::Known;
 use crate::model::Attributes;
 
 #[derive(Debug, Default)]
@@ -128,7 +129,6 @@ impl Holding {
 
 impl Tree {
     const CURRENT: &'static str = ".";
-    const PATH_ATTRIBUTE: &'static str = "path";
 
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
         let canonical =
@@ -202,6 +202,6 @@ impl Tree {
     }
 
     pub(crate) fn path_attribute(attributes: &[Attribute]) -> Option<String> {
-        Attributes::from(attributes).text(Tree::PATH_ATTRIBUTE).map(|text| text.value)
+        Attributes::from(attributes).text(Known::Path).map(|text| text.value)
     }
 }

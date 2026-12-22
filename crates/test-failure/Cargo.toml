@@ -12,6 +12,7 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
+derive_more.workspace = true
 file-ports = { path = "../file-ports" }
 golden-recorder = { path = "../golden-recorder" }
 grammar = { path = "../grammar" }

@@ -1,4 +1,3 @@
-use std::fmt;
 use std::str::FromStr;
 
 use newtype::{Checked, Passed};
@@ -15,15 +14,16 @@ pub enum Unassignable {
     Line,
 }
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Arbitrary, derive_more::Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked, strategy = "[A-Za-z_][A-Za-z0-9_-]{0,12}")]
 pub struct OutputName(String);
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Arbitrary, derive_more::Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked, strategy = "[^\n]{0,24}")]
 pub struct OutputValue(String);
 
-#[derive(Arbitrary, Protocol, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Protocol, derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("{name}={value}\n")]
 #[newtype(from = StepOutput::new)]
 #[protocol(name = "github-actions")]
 pub struct StepOutput {
@@ -68,11 +68,5 @@ impl FromStr for StepOutput {
             Some(_) | None => Err(Unassignable::Line),
         }?;
         Ok(StepOutput { name: OutputName::try_new(name)?, value: OutputValue::try_new(value)? })
-    }
-}
-
-impl fmt::Display for StepOutput {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "{}={}", self.name.0, self.value.0)
     }
 }

@@ -63,12 +63,10 @@ pub(crate) struct Census {
     kinds: BTreeMap<Genre, Count>,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Partition {
-        selected: Vec<Listed>,
-        unselected: Vec<Listed>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Partition {
+    selected: Vec<Listed>,
+    unselected: Vec<Listed>,
 }
 
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

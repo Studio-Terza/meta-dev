@@ -1,4 +1,3 @@
-use std::fmt;
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
@@ -10,7 +9,10 @@ use port_derive::{Ask, Op};
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Newtype, Arbitrary, derive_more::Display, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
+)]
+#[display("{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 #[serde(try_from = "String")]
 pub struct Wall(i64);
 
@@ -68,12 +70,6 @@ impl Wall {
 
     fn at(self) -> DateTime<Utc> {
         DateTime::from_timestamp_nanos(self.0)
-    }
-}
-
-impl fmt::Display for Wall {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))
     }
 }
 

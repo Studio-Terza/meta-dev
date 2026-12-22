@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype_derive::Newtype;
+use newtype_derive::{Measure, Newtype};
 
 use crate::finding::Found;
 use crate::model::{Attribute, Impl, Mutability, Receiver, Rooting, Type};
@@ -126,11 +126,9 @@ pub(crate) struct Claim {
     pub line: Line,
 }
 
-pipeline::measured! {
-    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub(crate) struct Claims {
-        held: Vec<Claim>,
-    }
+#[derive(Measure, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Claims {
+    held: Vec<Claim>,
 }
 
 impl Named {
@@ -508,11 +506,9 @@ impl Claims {
     }
 }
 
-pipeline::measured! {
-    #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub(crate) struct Claimed {
-        files: BTreeMap<Named, Claims>,
-    }
+#[derive(Measure, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Claimed {
+    files: BTreeMap<Named, Claims>,
 }
 
 impl Claimed {

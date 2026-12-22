@@ -19,13 +19,11 @@ use crate::tree::Tree;
 use crate::walk::{Facts, Walker};
 use crate::workspace::{CrateKind, CrateRoot, Package};
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub struct Read {
-        pub failures: Vec<Failure>,
-        pub facts: Facts,
-        pub spent: Spent,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub struct Read {
+    pub failures: Vec<Failure>,
+    pub facts: Facts,
+    pub spent: Spent,
 }
 
 impl Read {

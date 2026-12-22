@@ -9,6 +9,7 @@ use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Mark as Marking, Relation, Written};
 use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Name, Struct, Trait};
 use crate::resolved::{Id, Resolved, Row};
@@ -128,7 +129,6 @@ impl Mark {
 }
 
 impl RealAdapters<'_> {
-    const DERIVE: &'static str = "derive";
     const SERVE: &'static str = "Serve";
     const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs";
     const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
@@ -169,7 +169,7 @@ impl Hooks for RealAdapters<'_> {
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
         let crate_name = self.source.package().crate_name();
-        let derived = item.attributes().derives(RealAdapters::DERIVE);
+        let derived = item.attributes().derives(Known::Derive);
         let marked = self
             .ported()
             .filter(|mark| derived.iter().any(|derive| *derive == mark.text()))

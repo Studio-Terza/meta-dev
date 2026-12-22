@@ -12,6 +12,7 @@ use syn::{LitStr, Token};
 
 use crate::gate::{Gate, TestMark};
 use crate::ignored::Ignored;
+use crate::known::Known;
 use crate::tokens::Tokens;
 
 macro_rules! views {
@@ -333,7 +334,8 @@ views! {
     }
 
     Attribute(attribute: syn::Attribute) {
-        path -> Path<'node> = Path(attribute.path());
+        known -> Option<Known> = Known::sole(attribute.path());
+        ending -> Option<Known> = Known::last(attribute.path());
         listed -> Option<Stream> = match &attribute.meta {
             syn::Meta::List(list) => Some(Stream(list.tokens.clone())),
             syn::Meta::Path(_) | syn::Meta::NameValue(_) => None,
@@ -496,6 +498,13 @@ pub(crate) struct Word(Ident);
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
     pub value: String,
+    pub line: usize,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Spelling {
+    pub names: Vec<String>,
+    pub rooting: Rooting,
     pub line: usize,
 }
 
@@ -691,9 +700,19 @@ impl Rooting {
     }
 }
 
+impl From<Path<'_>> for Spelling {
+    fn from(path: Path<'_>) -> Spelling {
+        Spelling { names: path.spelled(), rooting: path.rooting(), line: path.line() }
+    }
+}
+
 impl Name<'_> {
     pub(crate) fn line(self) -> usize {
         self.0.span().start().line
+    }
+
+    pub(crate) fn known(self) -> Option<Known> {
+        Known::word(self.0)
     }
 
     pub(crate) fn text(self) -> String {
@@ -710,6 +729,10 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Name<'_> {
 impl Word {
     pub(crate) fn line(&self) -> usize {
         self.0.span().start().line
+    }
+
+    pub(crate) fn known(&self) -> Option<Known> {
+        Known::word(&self.0)
     }
 
     pub(crate) fn text(&self) -> String {
@@ -909,10 +932,11 @@ impl Walkable for Generics<'_> {
 }
 
 impl Invoked {
-    const RULES: &'static str = "macro_rules";
-
     pub(crate) fn of(invocation: &syn::Macro) -> Invoked {
-        if invocation.path.is_ident(Invoked::RULES) { Invoked::Defining } else { Invoked::Calling }
+        match Known::sole(&invocation.path) {
+            Some(Known::MacroRules) => Invoked::Defining,
+            Some(_) | None => Invoked::Calling,
+        }
     }
 }
 
@@ -991,36 +1015,45 @@ impl Path<'_> {
 }
 
 impl<'node> Attributes<'node> {
-    pub(crate) fn named(self, name: &str) -> impl Iterator<Item = Attribute<'node>> {
-        self.iter().filter(move |attribute| attribute.0.path().is_ident(name))
+    pub(crate) fn named(self, name: Known) -> impl Iterator<Item = Attribute<'node>> {
+        self.iter().filter(move |attribute| attribute.known() == Some(name))
     }
 
-    pub(crate) fn derives(self, name: &str) -> Vec<Word> {
+    pub(crate) fn derives(self, name: Known) -> Vec<Word> {
         self.named(name).flat_map(Attribute::names).collect()
     }
 
-    pub(crate) fn text(self, name: &str) -> Option<Text> {
+    pub(crate) fn text(self, name: Known) -> Option<Text> {
         self.iter().find_map(|attribute| attribute.text(name))
     }
 }
 
 impl Attribute<'_> {
-    pub(crate) fn text(self, name: &str) -> Option<Text> {
+    pub(crate) fn derived(self) -> Vec<Spelling> {
+        let paths =
+            Some(self.0).filter(|attribute| Known::sole(attribute.path()) == Some(Known::Derive)).and_then(|listed| {
+                let parsed = listed.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated);
+                parsed.ignoring(Ignored::Unparsed)
+            });
+        paths.map_or_default(|each| each.iter().map(|path| Spelling::from(Path(path))).collect())
+    }
+
+    pub(crate) fn text(self, name: Known) -> Option<Text> {
         match &self.0.meta {
             syn::Meta::NameValue(syn::MetaNameValue {
                 path,
                 value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
                 ..
-            }) if path.is_ident(name) => Some(Text::of(text)),
+            }) if Known::sole(path) == Some(name) => Some(Text::of(text)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
         }
     }
 
-    pub(crate) fn assigned<Read>(self, key: &str, read: impl FnMut(Expr<'_>) -> Option<Read>) -> Option<Read> {
+    pub(crate) fn assigned<Read>(self, key: Known, read: impl FnMut(Expr<'_>) -> Option<Read>) -> Option<Read> {
         let metas =
             self.0.parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
         let values = metas.iter().filter_map(|meta| match meta {
-            syn::Meta::NameValue(pair) if pair.path.is_ident(key) => Some(Expr(&pair.value)),
+            syn::Meta::NameValue(pair) if Known::sole(&pair.path) == Some(key) => Some(Expr(&pair.value)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
         });
         values.into_iter().find_map(read)

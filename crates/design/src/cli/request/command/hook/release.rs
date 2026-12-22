@@ -5,7 +5,7 @@ use console_ports::Shown;
 use file_ports::Text;
 use gh_ports::PullNumber;
 use machine::{Answerer, Boxed, Driven, Ended, Played, Read, Refusal, Tape};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 
 use super::super::Ground;
 use super::super::reconciling::{Located, Merges, Reconciled, Reconciling};
@@ -32,7 +32,7 @@ struct Merged {
     local: Local,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Started {
     Ended(Ended<Result<Reply, Failure>>),
     Reconciling(Boxed<Located<Released>>),

@@ -7,7 +7,7 @@ use gh_ports::{
 };
 use json_ports::JsonFailure;
 use machine::{Ended, Read, Refusal};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 
 use super::super::super::emit::{Applying, Emitted, Patched};
 use super::super::reply::{Concluding, Reply};
@@ -15,7 +15,7 @@ use crate::cli::failure::Failure;
 use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Missed, Place, Queue, Target};
 use crate::{HookEvent, Outcome};
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub(super) enum Gate {
     Heading(Heading),
     Listing(Listing),

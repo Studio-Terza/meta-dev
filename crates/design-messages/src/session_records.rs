@@ -20,13 +20,11 @@ pub enum Reach {
     Foreign,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    struct Lifted {
-        messages: Vec<MessageRow>,
-        ended: Vec<EndedRow>,
-        unrecognised: Vec<Kind>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+struct Lifted {
+    messages: Vec<MessageRow>,
+    ended: Vec<EndedRow>,
+    unrecognised: Vec<Kind>,
 }
 
 impl SessionRecords {

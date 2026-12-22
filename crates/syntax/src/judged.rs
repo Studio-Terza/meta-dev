@@ -19,16 +19,14 @@ use crate::tree::{Holding, Rooted, Tree};
 use crate::walk::{Facts, Walker};
 use crate::workspace::Workspace;
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub struct Judged {
-        failures: Vec<Failure>,
-        findings: Findings,
-        queries: QueryFacts,
-        families: Families,
-        smelled: Vec<Smelled>,
-        spent: Spent,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub struct Judged {
+    failures: Vec<Failure>,
+    findings: Findings,
+    queries: QueryFacts,
+    families: Families,
+    smelled: Vec<Smelled>,
+    spent: Spent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

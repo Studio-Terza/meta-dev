@@ -1,3 +1,4 @@
+use expand::measured::Measured;
 use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
@@ -32,6 +33,11 @@ pub fn derive_checked_deserialize(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Serialize, attributes(newtype))]
 pub fn derive_serialize(input: TokenStream) -> TokenStream {
     Input::<Serializing>::derived(input.into()).into()
+}
+
+#[proc_macro_derive(Measure)]
+pub fn derive_measure(input: TokenStream) -> TokenStream {
+    Input::<Measured>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Parsed)]

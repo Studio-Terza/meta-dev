@@ -13,10 +13,10 @@ use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
-    BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandDisplay, HandMachines, HandMeasures,
-    HiddenTypes, MarkerHomes, ModuleCycles, NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi,
-    OneEdge, PortClaims, PortModel, ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters,
-    StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HiddenTypes, MarkerHomes, ModuleCycles,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi, OneEdge, PortClaims, PortModel,
+    ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts,
+    TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::resolved::Resolved;
@@ -123,7 +123,7 @@ impl<'file> Walker<'file> {
     }
 
     pub(crate) fn headlines() -> Vec<&'static str> {
-        Lineup::headlines().into_iter().chain([TargetOptouts::HEADLINE]).collect()
+        Lineup::headlines()
     }
 
     fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
@@ -198,14 +198,12 @@ macro_rules! lineup {
             $($report: Option<Expanded>,)*
         }
 
-        pipeline::measured! {
-            #[derive(Debug)]
-            pub(crate) struct Facts {
-                pub claimed: Claimed,
-                $(pub $lint: $fact,)*
-                $(pub $graphed: $stated,)*
-                $(pub $report: $gathered,)*
-            }
+        #[derive(newtype_derive::Measure, Debug, Default)]
+        pub(crate) struct Facts {
+            pub claimed: Claimed,
+            $(pub $lint: $fact,)*
+            $(pub $graphed: $stated,)*
+            $(pub $report: $gathered,)*
         }
 
         impl<$life> Lineup<$life> {
@@ -297,7 +295,6 @@ macro_rules! lineup {
                 let held = [
                     $(Fact::findings($lint, packages),)*
                     $(Fact::findings($graphed, packages),)*
-                    Fact::findings(TargetOptouts::default(), packages),
                 ];
                 held.into_iter().flatten().collect()
             }
@@ -451,7 +448,6 @@ nodes!(walker {
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
         no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
-        hand_measures: HandMeasures => Findings,
         test_paths: TestPaths => Findings,
         test_budget: TestBudget => Budget,
     ]
@@ -463,7 +459,6 @@ nodes!(walker {
         public_surface: PublicSurface<'file>,
         real_adapters: RealAdapters<'file>,
         module_cycles: ModuleCycles<'file>,
-        hand_display: HandDisplay,
         marker_homes: MarkerHomes<'file>,
         port_claims: PortClaims,
         one_edge: OneEdge<'file>,
@@ -473,8 +468,8 @@ nodes!(walker {
     ]
     judges [
         PortModel,
-        HandMachines,
         TraitBoundParams,
         NoSpills,
+        TargetOptouts,
     ]
 });

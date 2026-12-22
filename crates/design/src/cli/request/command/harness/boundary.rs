@@ -60,13 +60,11 @@ pub struct Task {
 #[derive(Debug, Default)]
 pub struct Stopped(BTreeSet<TaskId>);
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub struct Tasks {
-        shells: Count,
-        agents: Count,
-        hung: BTreeSet<Body>,
-    }
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub struct Tasks {
+    shells: Count,
+    agents: Count,
+    hung: BTreeSet<Body>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

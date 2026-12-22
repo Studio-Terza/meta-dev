@@ -58,15 +58,15 @@ pub struct Parts {
     pub unread: Unread,
 }
 
-pipeline::measured! {
-    #[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-    pub struct Unread {
-        unrun: Count,
-        malformed: Count,
-        errored: Count,
-        unsucceeded: Count,
-        unlisted: Count,
-    }
+#[derive(
+    newtype_derive::Measure, Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize,
+)]
+pub struct Unread {
+    unrun: Count,
+    malformed: Count,
+    errored: Count,
+    unsucceeded: Count,
+    unlisted: Count,
 }
 
 #[derive(Clone, Copy, Debug)]

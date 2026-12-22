@@ -2,8 +2,9 @@ use pipeline::Gathered;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::style;
-use crate::model::{Function, Held, Macro, Name};
+use crate::model::{Attribute, Function, Held, Macro, Name};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoFreeFns {
@@ -11,17 +12,14 @@ pub(crate) struct NoFreeFns {
 }
 
 impl NoFreeFns {
-    const REQUIRED_FREE: [&'static str; 4] = ["test", "proc_macro", "proc_macro_derive", "proc_macro_attribute"];
     const FIX: &'static str = "make it an associated function or a method";
 
     fn stray(function: Function<'_>) -> Option<Name<'_>> {
         let name = (function.held() == Held::Free).then_some(function.signature().name());
-        let required = function
-            .attributes()
-            .iter()
-            .filter_map(|attribute| attribute.path().names().next_back())
-            .find(|mark| NoFreeFns::REQUIRED_FREE.iter().any(|known| mark == known));
-        name.filter(|stray| *stray != "main" && required.is_none())
+        let mut marks = function.attributes().iter().filter_map(Attribute::ending);
+        let required = marks.find_map(Known::freeing);
+        let entry = name.and_then(Name::known).and_then(|known| known.only(Known::Main));
+        name.filter(|_stray| required.or(entry).is_none())
     }
 }
 

@@ -10,6 +10,7 @@ use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Line, Read, Relation};
 use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Visibility,
@@ -92,8 +93,6 @@ impl Reader {
 }
 
 impl PublicSurface<'_> {
-    const DERIVE: &'static str = "proc_macro_derive";
-
     fn sighting(&self, first: Option<String>, reached: String, line: usize) -> Option<SurfaceFact> {
         let foreign = first.filter(|named| Some(named) != self.own_crate.as_ref());
         foreign.map(|crate_name| SurfaceFact::Sighting { crate_name, reached, line })
@@ -126,7 +125,7 @@ impl PublicSurface<'_> {
             let bound = used.leaves().into_iter().filter_map(|leaf| leaf.end().bound);
             bound.map(|name| export(name.text(), name.line())).collect()
         });
-        let derived = head.and_then(|exported| exported.attributes.derives(PublicSurface::DERIVE).into_iter().next());
+        let derived = head.and_then(|exported| exported.attributes.derives(Known::ProcMacroDerive).into_iter().next());
         let named = derived
             .map(|word| export(word.text(), word.line()))
             .or_else(|| head.and_then(|exported| exported.name).map(|name| export(name.text(), name.line())));

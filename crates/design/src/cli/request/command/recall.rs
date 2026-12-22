@@ -5,7 +5,7 @@ use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::{Location, Text};
 use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use toml_ports::Toml;
 use transcript_ports::{Body, Instant, SessionId};
 
@@ -30,7 +30,7 @@ pub enum Recall {
     Checked,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Scoring {
     Seeing(Seeing),
     Looking(Boxed<Looked<Pending>>),
@@ -82,7 +82,7 @@ impl Recall {
     }
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Recalling {
     Gathering(Gathering),
     Checking(Checking),

@@ -1,4 +1,3 @@
-use std::fmt;
 use std::str::FromStr;
 
 use grammar::Grammar;
@@ -6,7 +5,7 @@ use grammar::lines::Lines;
 use grammar::report::BranchName;
 use json_derive::Foreign;
 
-#[derive(Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(try_from = "String")]
 pub struct Branch(String);
 
@@ -41,11 +40,5 @@ impl FromStr for Branch {
 
     fn from_str(text: &str) -> Result<Branch, Unbranched> {
         Branch::try_from(text.to_owned())
-    }
-}
-
-impl fmt::Display for Branch {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
     }
 }

@@ -1,6 +1,6 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
-use syn::{DeriveInput, Generics, Ident, LitStr};
+use syn::{Data, DataStruct, DeriveInput, Fields, Generics, Ident, LitStr, Type};
 use variant_ports::Enumerated;
 
 use crate::{Expansion, Input};
@@ -27,6 +27,7 @@ pub struct Resource;
 struct Named {
     ident: Ident,
     generics: Generics,
+    held: Option<Ident>,
 }
 
 impl Constant {
@@ -65,8 +66,9 @@ impl Derived {
 
 impl<Kind> From<Input<Kind>> for Named {
     fn from(input: Input<Kind>) -> Named {
-        let DeriveInput { ident, generics, .. } = input.into_inner();
-        Named { ident, generics }
+        let DeriveInput { ident, generics, data, .. } = input.into_inner();
+        let held = Named::held(&data, &generics);
+        Named { ident, generics, held }
     }
 }
 
@@ -78,11 +80,20 @@ impl Expansion for Input<Op> {
 
 impl Expansion for Input<Resource> {
     fn expansion(self) -> syn::Result<TokenStream> {
-        Ok(Named::from(self).implementing(Derived::Resource))
+        Ok(Named { held: None, ..Named::from(self) }.implementing(Derived::Resource))
     }
 }
 
 impl Named {
+    fn held(data: &Data, generics: &Generics) -> Option<Ident> {
+        let Data::Struct(DataStruct { fields: Fields::Unnamed(fields), .. }) = data else { return None };
+        let parameters = generics.type_params().map(|parameter| &parameter.ident);
+        let mut held = parameters.filter(|parameter| {
+            fields.unnamed.iter().any(|field| matches!(&field.ty, Type::Path(typed) if typed.path.is_ident(*parameter)))
+        });
+        held.next().cloned()
+    }
+
     fn implementing(&self, derived: Derived) -> TokenStream {
         let name = &self.ident;
         let (parameters, arguments, bounds) = self.generics.split_for_impl();
@@ -98,6 +109,8 @@ impl Named {
     fn constant(&self, constant: Constant) -> TokenStream {
         let declared = constant.declared();
         let path = constant.path(&self.ident);
-        quote! { const #declared: ::port_core::OpName = ::port_core::OpName::new(concat!(module_path!(), #path)); }
+        let own = quote!(::port_core::OpName::new(concat!(module_path!(), #path)));
+        let named = self.held.as_ref().map_or(own, |held| quote!(<#held as ::port_core::Op>::#declared));
+        quote! { const #declared: ::port_core::OpName = #named; }
     }
 }

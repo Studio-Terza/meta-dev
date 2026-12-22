@@ -6,7 +6,7 @@ use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Step, Tape};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use pipeline::Verdict;
 use timer_ports::Wall;
 
@@ -34,7 +34,7 @@ pub(crate) struct Judged<'timed> {
 #[derive(Debug)]
 pub(crate) struct Unfinished<'timed>(&'timed StageName);
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Finished {
     Marking(Marking),
     Ended(Ended<Result<Answer, Failure>>),

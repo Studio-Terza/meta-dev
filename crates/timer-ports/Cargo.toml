@@ -16,6 +16,7 @@ bench = false
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+derive_more.workspace = true
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }

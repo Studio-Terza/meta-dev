@@ -2,7 +2,6 @@ mod edges;
 mod gathered;
 mod limit;
 mod measure;
-mod measured;
 mod stages;
 mod walk;
 

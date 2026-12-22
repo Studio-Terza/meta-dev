@@ -6,7 +6,7 @@ use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 
 use super::super::cites::Cites;
 use crate::cli::request::ignored::Ignored;
@@ -22,7 +22,7 @@ pub struct Pushes<K> {
     then: K,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Pushing<K: Edge<Respelled>>
 where
     K::Next: Driven,

@@ -10,6 +10,7 @@ use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::resolved::{Resolved, Row};
@@ -49,7 +50,6 @@ impl<'file> PublicApiTests<'file> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
     const SOURCE_DIRECTORY: &'static str = "src";
-    const PATH_ATTRIBUTE: &'static str = "path";
 
     fn in_source(&mut self, line: usize) {
         let fact = self.found_in_source(line);
@@ -95,7 +95,7 @@ impl<'file> PublicApiTests<'file> {
         let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned().map(Inline)).0;
         let reaching = module
             .attributes()
-            .text(PublicApiTests::PATH_ATTRIBUTE)
+            .text(Known::Path)
             .filter(|path| directory.join(&within).join(&path.value).normalized().under(&source).is_some());
         let fact = reaching.map(|_| {
             let found = Found::at(

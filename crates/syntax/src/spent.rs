@@ -70,10 +70,8 @@ pub(crate) struct Timing {
     said: Said,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct Spent(BTreeMap<Stage, Duration>);
-}
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct Spent(BTreeMap<Stage, Duration>);
 
 impl Timing {
     fn of(stage: Stage, spent: Duration) -> Timing {

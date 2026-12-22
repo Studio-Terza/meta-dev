@@ -1,5 +1,3 @@
-use std::fmt;
-
 use json_derive::Foreign;
 use logos::Logos;
 
@@ -13,7 +11,8 @@ enum Head {
     Spec,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("spec: {}", cited.iter().map(Cited::to_string).collect::<Vec<String>>().join(", "))]
 pub struct SpecLine<'text> {
     cited: Vec<Cited<'text>>,
 }
@@ -36,20 +35,5 @@ impl<'text> SpecLine<'text> {
     #[must_use]
     pub fn cited(&self) -> &[Cited<'text>] {
         &self.cited
-    }
-}
-
-impl fmt::Display for SpecLine<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let shown: Vec<String> = self
-            .cited
-            .iter()
-            .enumerate()
-            .map(|(at, cited)| {
-                let comma = if at == 0 { "" } else { ", " };
-                format!("{comma}{cited}")
-            })
-            .collect();
-        write!(formatter, "spec: {}", shown.concat())
     }
 }

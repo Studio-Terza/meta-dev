@@ -27,8 +27,8 @@ pub fn derive_patch(input: TokenStream) -> TokenStream {
     Input::<Patch>::derived(input.into()).into()
 }
 
-#[proc_macro_derive(Next)]
-pub fn derive_next(input: TokenStream) -> TokenStream {
+#[proc_macro_derive(Driven)]
+pub fn derive_driven(input: TokenStream) -> TokenStream {
     Input::<Next>::derived(input.into()).into()
 }
 

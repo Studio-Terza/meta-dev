@@ -22,3 +22,30 @@ impl Acting for Hand {
         Hand
     }
 }
+
+mod renamed {
+    use home::Joining as Joins;
+
+    #[derive(home::Joining)]
+    pub struct Written;
+
+    pub struct Hand;
+
+    impl Joins for Hand {
+        fn joined(self, _: Hand) -> Hand {
+            self
+        }
+    }
+}
+
+mod local {
+    pub trait Joining {
+        fn joined(self);
+    }
+
+    pub struct Hand;
+
+    impl Joining for Hand {
+        fn joined(self) {}
+    }
+}

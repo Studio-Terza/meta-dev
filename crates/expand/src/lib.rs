@@ -2,6 +2,7 @@ mod clause;
 pub mod edge;
 mod expanded;
 pub mod machine;
+pub mod measured;
 pub mod newtype;
 pub mod patch;
 pub mod port;

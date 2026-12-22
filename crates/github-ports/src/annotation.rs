@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::fmt;
 use std::iter;
 use std::str::FromStr;
 
@@ -11,7 +10,7 @@ use port_derive::Protocol;
 #[error("not a workflow annotation line of the form ::level::message")]
 pub struct Unannotated;
 
-#[derive(Arbitrary, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Level {
     Notice,
@@ -28,7 +27,8 @@ enum Unescaping<'letters> {
     Done(Option<Message>),
 }
 
-#[derive(Arbitrary, Protocol, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Protocol, derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("::{level}::{}\n", message.escaped())]
 #[newtype(from = Annotation::new)]
 #[protocol(name = "github-actions")]
 pub struct Annotation {
@@ -44,6 +44,16 @@ impl Annotation {
 }
 
 impl Message {
+    fn escaped(&self) -> String {
+        let letters = self.0.chars().map(|letter| match letter {
+            '%' => Cow::Borrowed("%25"),
+            '\r' => Cow::Borrowed("%0D"),
+            '\n' => Cow::Borrowed("%0A"),
+            other => Cow::Owned(other.to_string()),
+        });
+        letters.collect()
+    }
+
     fn unescaped(letters: &[char]) -> Option<Message> {
         let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
             Unescaping::Going(rest, read) => Some(match rest {
@@ -68,30 +78,11 @@ impl FromStr for Annotation {
 
     fn from_str(line: &str) -> Result<Annotation, Unannotated> {
         let read = Level::VARIANTS.iter().find_map(|level| {
-            let command = format!("::{}::", <&'static str>::from(*level));
+            let command = format!("::{level}::");
             let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
             let letters: Vec<char> = escaped.chars().collect();
             Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
         });
         read.ok_or(Unannotated)
-    }
-}
-
-impl fmt::Display for Annotation {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let level: &'static str = self.level.into();
-        write!(formatter, "::{level}::")?;
-        let escaped: String = self
-            .message
-            .0
-            .chars()
-            .map(|letter| match letter {
-                '%' => Cow::Borrowed("%25"),
-                '\r' => Cow::Borrowed("%0D"),
-                '\n' => Cow::Borrowed("%0A"),
-                other => Cow::Owned(other.to_string()),
-            })
-            .collect();
-        writeln!(formatter, "{escaped}")
     }
 }

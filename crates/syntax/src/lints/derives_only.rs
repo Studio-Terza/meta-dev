@@ -2,8 +2,9 @@ use pipeline::Gathered;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::style;
-use crate::model::{Function, Macro};
+use crate::model::{Attribute, Function, Macro};
 
 #[derive(Debug, Default)]
 pub(crate) struct DerivesOnly {
@@ -11,7 +12,6 @@ pub(crate) struct DerivesOnly {
 }
 
 impl DerivesOnly {
-    const UNDERIVED: [&'static str; 2] = ["proc_macro", "proc_macro_attribute"];
     const FIX: &'static str =
         "make it a trait derive, #[proc_macro_derive], whose helper attributes carry what the macro reads";
 }
@@ -21,7 +21,7 @@ impl Hooks for DerivesOnly {
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();
-        let marked = DerivesOnly::UNDERIVED.into_iter().find(|kind| function.attributes().named(kind).next().is_some());
+        let marked = function.attributes().iter().filter_map(Attribute::known).find_map(Known::expanding);
         let found =
             marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {}", name.text()), DerivesOnly::FIX));
         self.found.gathering(Vec::from_iter(found));

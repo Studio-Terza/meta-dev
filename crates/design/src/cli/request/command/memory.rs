@@ -13,7 +13,7 @@ use grammar::memory::{Citations, Memory};
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Ended, Fetch, File, List, Make, Read, Refusal, Write, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use newtype_derive::{Display, Newtype};
 use transcript_ports::Uuid;
 
@@ -52,7 +52,7 @@ pub struct Held {
     spots: Spots,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Remembering {
     Reading(Reading),
     Filing(Filing),

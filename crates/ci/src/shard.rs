@@ -8,7 +8,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Driven, Ended, Make, Played, Read, Refusal, Spawn, Spawned, Tape, Write, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bearing {
@@ -33,7 +33,7 @@ struct Running {
     done: Vec<Ran>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Followed {
     Making(Making),
     Filing(Filing),

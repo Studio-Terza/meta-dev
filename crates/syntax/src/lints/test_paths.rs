@@ -8,6 +8,7 @@ use pipeline::Gathered;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::ignored::Ignored;
+use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
@@ -32,7 +33,6 @@ impl TestPaths {
     const FIX: &'static str =
         "a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture";
     const MODULE_FILE: &'static str = "mod.rs";
-    const PATH_ATTRIBUTE: &'static str = "path";
     const JOIN: &'static str = "join";
     const FILES: &'static str = "fs";
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
@@ -132,7 +132,7 @@ impl Hooks for TestPaths {
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
+        let tested = attribute.text(Known::Path).filter(|_| self.place == Place::Tests);
         let base = self.from.attributed();
         self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
         Descent::Over

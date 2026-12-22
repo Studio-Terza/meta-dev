@@ -2,6 +2,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
@@ -122,7 +123,6 @@ impl Hooks for Shapes {
 
 impl TypeShape {
     const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
-    const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
     fn take(&mut self, line: usize, shapes: Shapes) {
         self.found.gathering(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
@@ -159,7 +159,7 @@ impl TypeShape {
     }
 
     fn wrapping(attributes: Attributes<'_>) -> Leaves {
-        let derived = attributes.derives(TypeShape::DERIVE);
+        let derived = attributes.derives(Known::Derive);
         let newtype = derived.iter().find(|derive| TypeShape::WRAPPERS.iter().any(|named| *derive == named));
         newtype.map_or(Leaves::Refused(Position::Field), |_newtype| Leaves::Wrapped)
     }

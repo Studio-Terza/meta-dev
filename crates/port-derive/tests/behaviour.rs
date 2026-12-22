@@ -28,6 +28,10 @@ struct Counted(Session);
 #[ask(Answer = SessionLock)]
 struct Locking(Session);
 
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = Asked::Answer)]
+struct Relayed<Asked: Ask>(Asked);
+
 #[derive(Resource, Debug)]
 struct SessionLock {
     held: Session,
@@ -93,6 +97,7 @@ impl Spoken {
 fn a_derived_op_names_itself_by_the_module_and_type_that_declare_it() {
     assert_eq!(Spoken::answer::<Sessions>(), OpName::new("behaviour::Sessions"));
     assert_eq!(Spoken::answer::<Counted>(), OpName::new("behaviour::Counted"));
+    assert_eq!(Spoken::answer::<Relayed<Sessions>>(), Spoken::answer::<Sessions>());
     assert_eq!(SessionLock::NAME, OpName::new("behaviour::SessionLock"));
     assert_eq!(SessionLock::RELEASE, OpName::new("behaviour::SessionLock::release"));
     assert_eq!(Released::<SessionLock>::NAME, OpName::new("behaviour::SessionLock::release"));

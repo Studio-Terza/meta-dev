@@ -5,7 +5,7 @@ use file_ports::Size;
 use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Answerer, Driven, Ended, Played, Refusal, Say, Tail, Tailed, Tape};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
@@ -36,7 +36,7 @@ struct Watch {
     log: Option<Place>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Watched {
     Passed(Ended<Result<Uttered, Failure>>),
     Telling(Telling),

@@ -1,4 +1,3 @@
-use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::str::FromStr;
 
@@ -21,7 +20,8 @@ pub struct CheckName(String);
 #[error("a check name is blank or holds a control character")]
 pub struct Unnamed;
 
-#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(derive_more::Display, serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[display("{owner}/{name}")]
 #[serde(try_from = "String")]
 pub struct Repository {
     owner: Owner,
@@ -74,12 +74,6 @@ impl FromStr for Repository {
 
     fn from_str(text: &str) -> Result<Repository, Unowned> {
         Slug::read(text).map(Repository::from).ok_or(Unowned)
-    }
-}
-
-impl fmt::Display for Repository {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}/{}", self.owner, self.name)
     }
 }
 

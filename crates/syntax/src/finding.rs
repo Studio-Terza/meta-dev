@@ -34,10 +34,8 @@ pub(crate) struct Finding {
     found: Found,
 }
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct Findings(Vec<Finding>);
-}
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct Findings(Vec<Finding>);
 
 impl Findings {
     pub(crate) fn found(

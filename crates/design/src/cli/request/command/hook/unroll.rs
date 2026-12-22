@@ -12,7 +12,7 @@ use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
 use machine::{Answerer, Driven, Ended, Played, Read, Stat, Tape};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 
 use super::super::Ground;
 use super::reply::{Hook, Reply};
@@ -117,7 +117,7 @@ enum Verdict {
     Merging(PullNumber, Repository),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Probed<'ground> {
     Ended(Ended<Result<Reply, Failure>>),
     Locating(Locating<'ground>),

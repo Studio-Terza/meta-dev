@@ -5,7 +5,7 @@ use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, Refusal, Written};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
 use crate::cli::failure::Failure;
@@ -23,7 +23,7 @@ pub struct Steps<K> {
     workspace: Place,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Fetched<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -32,7 +32,7 @@ where
     Adding(Boxed<Adding<K>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Added<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -41,7 +41,7 @@ where
     Building(Boxed<Building<K>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 pub enum Cleaned<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,

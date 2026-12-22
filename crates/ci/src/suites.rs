@@ -7,7 +7,7 @@ use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Tape};
-use machine_derive::{Next, State};
+use machine_derive::{Driven, State};
 use pipeline::Measure;
 
 use crate::budgets::{Budgets, Measured};
@@ -60,7 +60,7 @@ struct Running {
     failed: Vec<StageName>,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Gathered {
     Spawning(Spawning),
     Ended(Ended<Result<Answer, Failure>>),

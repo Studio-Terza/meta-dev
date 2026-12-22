@@ -5,6 +5,7 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, Meta, MetaList, Token};
 
 use crate::ignored::Ignored;
+use crate::known::Known;
 use crate::tokens::Tokens;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,16 +29,17 @@ impl Gate {
 
     fn of_attribute(attribute: &Attribute) -> Gate {
         Some(attribute)
-            .filter(|candidate| candidate.path().is_ident("cfg"))
+            .filter(|candidate| Known::sole(candidate.path()) == Some(Known::Cfg))
             .and_then(|cfg| cfg.parse_args::<Meta>().ignoring(Ignored::Unparsed))
             .map_or(Gate::Entered, |condition| Gate::of_condition(&condition))
     }
 
     fn of_condition(condition: &Meta) -> Gate {
         match condition {
-            Meta::Path(path) => {
-                Some(path).filter(|named| named.is_ident("test")).map_or(Gate::Entered, |_| Gate::Skipped)
-            }
+            Meta::Path(path) => match Known::sole(path) {
+                Some(Known::Test) => Gate::Skipped,
+                Some(_) | None => Gate::Entered,
+            },
             Meta::List(list) => list
                 .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
                 .ignoring(Ignored::Unparsed)
@@ -55,8 +57,11 @@ impl Gate {
     }
 
     fn deciding(list: &MetaList) -> Option<Gate> {
-        let all = list.path.is_ident("all").then_some(Gate::Skipped);
-        all.or_else(|| list.path.is_ident("any").then_some(Gate::Entered))
+        match Known::sole(&list.path)? {
+            Known::All => Some(Gate::Skipped),
+            Known::Any => Some(Gate::Entered),
+            _other => None,
+        }
     }
 }
 
@@ -64,11 +69,8 @@ impl Gate {
 pub(crate) struct TestMark;
 
 impl TestMark {
-    const NAMES: [&'static str; 3] = ["test", "rstest", "test_case"];
-
     pub(crate) fn on(attribute: &Attribute) -> Option<&Attribute> {
-        let last = attribute.path().segments.last();
-        last.filter(|segment| TestMark::NAMES.iter().any(|name| segment.ident == name)).map(|_| attribute)
+        Known::last(attribute.path()).and_then(Known::testing).map(|_marked| attribute)
     }
 
     pub(crate) fn among(attributes: &[Attribute]) -> Option<&Attribute> {

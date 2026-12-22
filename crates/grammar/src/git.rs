@@ -1,4 +1,3 @@
-use std::fmt;
 use std::num::NonZeroU32;
 
 use invariants::Ignoring;
@@ -84,7 +83,8 @@ pub struct Hunk<'text> {
     range: Range,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[display("{from},+{lines}")]
 pub struct Range {
     from: NonZeroU32,
     lines: NonZeroU32,
@@ -257,12 +257,6 @@ impl Grammar<'_> for Range {
             }
             _unranged => Err(Unread),
         }
-    }
-}
-
-impl fmt::Display for Range {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{},+{}", self.from, self.lines)
     }
 }
 

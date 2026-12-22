@@ -8,6 +8,7 @@ use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Read, Relation, Writing};
 use crate::finding::{Finding, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
 use crate::resolved::Resolved;
@@ -73,16 +74,16 @@ enum Named {
 
 #[derive(Clone, Copy, Debug)]
 struct Marker {
-    attribute: &'static str,
-    key: &'static str,
+    attribute: Known,
+    key: Known,
 }
 
 impl Marker {
-    const PROGRAM: Marker = Marker { attribute: "request", key: "program" };
-    const PROTOCOL: Marker = Marker { attribute: "protocol", key: "name" };
+    const PROGRAM: Marker = Marker { attribute: Known::Request, key: Known::Program };
+    const PROTOCOL: Marker = Marker { attribute: Known::Protocol, key: Known::Name };
 
     fn named(self, attribute: Attribute<'_>) -> Option<Named> {
-        attribute.path().single().filter(|marked| *marked == self.attribute)?;
+        attribute.known()?.only(self.attribute)?;
         attribute.assigned(self.key, Named::of)
     }
 }

@@ -1,10 +1,10 @@
-use std::fmt;
 use std::str::FromStr;
 
 use digest_ports::Hex;
 use newtype_derive::{Parsed, Spelled};
 
-#[derive(Spelled, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Spelled, Parsed, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[display("{}", Hex::encoded(self.0))]
 pub struct CommitSha([u8; 20]);
 
 #[derive(Debug, thiserror::Error)]
@@ -16,11 +16,5 @@ impl FromStr for CommitSha {
 
     fn from_str(text: &str) -> Result<CommitSha, Unhexed> {
         Hex::decoded(text).map(CommitSha).ok_or(Unhexed)
-    }
-}
-
-impl fmt::Display for CommitSha {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&Hex::encoded(self.0))
     }
 }

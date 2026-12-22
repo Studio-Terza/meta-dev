@@ -17,7 +17,7 @@ use machine::{
     Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Played, Read, Refusal, Stat, Tail,
     Tailed, Tape, Write, Written,
 };
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Driven, Edge, State};
 use newtype::Enumerated;
 use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
@@ -95,13 +95,13 @@ struct Opening<'ground> {
     ground: &'ground Ground,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Ingested<'ground> {
     Gathering(Gathering<'ground>),
     Ended(Ended<Result<Reply, Failure>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Gathered<'ground> {
     Tailing(Boxed<Tailing<'ground>>),
     Ended(Ended<Result<Reply, Failure>>),
@@ -124,7 +124,7 @@ struct Measuring<'ground> {
     halt: Halt,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Measured<'ground> {
     Ended(Ended<Result<Reply, Failure>>),
     Locking(Locking<'ground>),
@@ -159,13 +159,13 @@ struct Naming<'shown> {
     owners: &'shown [Said],
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Identified<'ground> {
     Locating(Locating<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Saved {
     Saving(Saving),
     Rewriting(Rewriting<Clearing>),
@@ -183,7 +183,7 @@ struct Launch {
     directory: Location,
 }
 
-#[derive(Next, Debug)]
+#[derive(Driven, Debug)]
 enum Cleared {
     Ended(Ended<Result<Uttered, Failure>>),
     Unloading(Unloading),

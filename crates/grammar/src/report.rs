@@ -1,4 +1,3 @@
-use std::fmt;
 use std::num::NonZeroU64;
 
 use invariants::Ignoring;
@@ -23,7 +22,7 @@ enum Linked {
     Slash,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BranchName<'text>(&'text str);
 
 #[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,12 +33,6 @@ impl<'text> Grammar<'text> for BranchName<'text> {
 
     fn parsed(text: &'text str) -> Result<BranchName<'text>, Unread> {
         Whole::exactly(text).map(|[Branched::Branch(branch)]: [Branched<'text>; 1]| BranchName(branch)).ok_or(Unread)
-    }
-}
-
-impl fmt::Display for BranchName<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.0)
     }
 }
 
