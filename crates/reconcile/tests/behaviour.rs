@@ -9,7 +9,7 @@ use grammar::Grammar;
 use reconcile::{
     Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run,
 };
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Drawn, Failed, Passed, Pattern};
 use timer_ports::Elapsed;
 use variant_ports::Enumerated;
 
@@ -294,10 +294,15 @@ impl Placed {
     }
 }
 
-test_failure::round_trips! {
-    spelled CommitSha => "[0-9a-f]{40}";
-    spelled Repository => "[A-Za-z0-9_-]{1,8}/[A-Za-z0-9_-]{1,8}(\\.[A-Za-z0-9_-]{1,4}){0,2}";
-    spelled Branch => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
+#[test]
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    Passed::all([
+        Passed::spelled::<CommitSha>(Pattern::new("[0-9a-f]{40}")),
+        Passed::spelled::<Repository>(Pattern::new(
+            "[A-Za-z0-9_-]{1,8}/[A-Za-z0-9_-]{1,8}(\\.[A-Za-z0-9_-]{1,4}){0,2}",
+        )),
+        Passed::spelled::<Branch>(Pattern::new("[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}")),
+    ])
 }
 
 #[test]

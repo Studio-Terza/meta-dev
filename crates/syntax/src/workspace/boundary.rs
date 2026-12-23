@@ -58,7 +58,6 @@ impl Workspace {
             name: named.to_owned(),
             krate: Item::krate(named),
             manifest: tree.shown(manifest),
-            features: cargo.features(text),
             dependencies: cargo.dependencies(text),
             proc_macro: cargo.proc_macro(),
             claims: cargo.claims(text),

@@ -2,8 +2,7 @@ use syn::visit::{self, Visit};
 
 use crate::model::{
     Alias, Assign, Attribute, Binary, Block, Constant, Enum, Expr, Field, File, Function, Generics, If, Impl, Item,
-    Lifetime, Loop, Macro, MacroItem, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, TypePath, Use,
-    Walkable,
+    Lifetime, Loop, Macro, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, TypePath, Use, Walkable,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,7 +67,6 @@ macro_rules! nodes {
                 enumeration(Enum) left_enumeration,
                 alias(Alias) left_alias,
                 import(Use) left_import,
-                macro_item(MacroItem) left_macro_item,
                 block(Block) left_block,
                 expr(Expr) left_expr,
                 branch(If) left_branch,
@@ -100,7 +98,6 @@ macro_rules! nodes {
                 visit_item_enum(syn::ItemEnum) Enum enumeration left_enumeration,
                 visit_item_type(syn::ItemType) Alias alias left_alias,
                 visit_item_use(syn::ItemUse) Use import left_import,
-                visit_item_macro(syn::ItemMacro) MacroItem macro_item left_macro_item,
                 visit_expr(syn::Expr) Expr expr left_expr,
                 visit_expr_if(syn::ExprIf) If branch left_branch,
                 visit_expr_loop(syn::ExprLoop) Loop looped left_looped,

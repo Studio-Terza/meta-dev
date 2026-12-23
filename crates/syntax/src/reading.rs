@@ -12,8 +12,9 @@ use syn::{Item, ItemMod, parse_file};
 
 use crate::failure::Failure;
 use crate::finding::Line;
+use crate::model::{Reach, Visibility};
 use crate::named::Named;
-use crate::source::{ModulePath, Source, Standing};
+use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
 use crate::walk::{Facts, Walker};
@@ -51,8 +52,7 @@ enum Nesting {
 struct Declared {
     name: Named,
     inline: Vec<Named>,
-    path: Option<String>,
-    standing: Standing,
+    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -92,7 +92,7 @@ impl<'items> Nest<'items> {
             .filter_map(|module| {
                 let (_, inner) = module.content.as_ref()?;
                 let within = self.within.iter().cloned().chain([Named::from(&module.ident)]).collect();
-                Some(Nest { items: inner, within, standing: self.standing.and(Standing::from(module)) })
+                Some(Nest { items: inner, within, reach: self.reach.and(Visibility::of(&module.vis).reach()) })
             })
             .collect()
     }
@@ -114,8 +114,7 @@ impl<'items> Nest<'items> {
             .map(|module| Declared {
                 name: Named::from(&module.ident),
                 inline: self.within.clone(),
-                path: Tree::path_attribute(&module.attrs),
-                standing: self.standing.and(Standing::from(module)),
+                reach: self.reach.and(Visibility::of(&module.vis).reach()),
             })
             .collect()
     }
@@ -143,7 +142,7 @@ impl<'reader, 'run> Frontier for Round<'reader, 'run> {
 struct Nest<'items> {
     items: &'items [Item],
     within: Vec<Named>,
-    standing: Standing,
+    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -205,7 +204,7 @@ impl<'run> Reader<'run> {
         let parsed = spent.timed(Stage::Parse, || parse_file(&text));
         match parsed {
             Ok(file) => {
-                let declared = Nest { items: &file.items, within: Vec::new(), standing: module.path.standing }.below();
+                let declared = Nest { items: &file.items, within: Vec::new(), reach: module.path.reach }.below();
                 let children: Vec<Result<Module, Failure>> =
                     declared.iter().map(|declaration| self.child(module, declaration)).collect();
                 let source = Source::new(
@@ -234,18 +233,12 @@ impl<'run> Reader<'run> {
         let real = &parent.real;
         let directory = real.parent().unwrap_or_default();
         let own = match parent.nesting {
-            Nesting::Beside => directory.clone(),
+            Nesting::Beside => directory,
             Nesting::Below => directory.join(real.name(Naming::Stem).unwrap_or_default()),
         };
         let nested = Walk::stepped(Nested(own), declared.inline.iter().cloned()).0;
-        let candidates: Vec<Location> = match &declared.path {
-            Some(path) if declared.inline.is_empty() => vec![directory.join(path)],
-            Some(path) => vec![nested.join(path)],
-            None => vec![
-                nested.join(format!("{}.rs", declared.name)),
-                nested.join(declared.name.read()).join(Reader::MODULE_FILE),
-            ],
-        };
+        let candidates =
+            [nested.join(format!("{}.rs", declared.name)), nested.join(declared.name.read()).join(Reader::MODULE_FILE)];
         let chosen = candidates
             .iter()
             .map(Location::normalized)
@@ -262,7 +255,7 @@ impl<'run> Reader<'run> {
         let below: Vec<Named> = declared.inline.iter().chain([&declared.name]).cloned().collect();
         Ok(Module {
             real: Arc::new(chosen),
-            path: parent.path.child(&below, declared.standing),
+            path: parent.path.child(&below, declared.reach),
             package: Arc::clone(&parent.package),
             kind: parent.kind,
             nesting,

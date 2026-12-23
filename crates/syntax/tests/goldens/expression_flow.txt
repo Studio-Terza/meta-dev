@@ -35,9 +35,6 @@ src/loops.rs:7: for loop; drive an iterator with combinators
 src/reassigned.rs:3: assignment to a local; build the value in one expression or give its type an updater method
 src/reassigned.rs:8: compound assignment to a local; build the value in one expression or give its type an updater method
 src/traited.rs:4: assignment to a local; build the value in one expression or give its type an updater method
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-src/lonely.rs:1: f holds a bool; an enum names both cases, and one port reads the bool into it
-src/tail.rs:1: f holds a bool; an enum names both cases, and one port reads the bool into it
 a crate exports exactly what another crate uses:
 src/lib.rs:1: early is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: loops is exported but no other crate names it; export it when a user appears
@@ -48,3 +45,6 @@ src/lib.rs:6: tail is exported but no other crate names it; export it when a use
 src/lib.rs:7: mutated is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: traited is exported but no other crate names it; export it when a user appears
 src/traited.rs:1: Summed is exported but no other crate names it; export it when a user appears
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/lonely.rs:1: f holds a bool; an enum names both cases, and one port reads the bool into it
+src/tail.rs:1: f holds a bool; an enum names both cases, and one port reads the bool into it

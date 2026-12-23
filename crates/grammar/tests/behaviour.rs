@@ -22,17 +22,31 @@ use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
-use test_failure::{Drawn, Embedded, Failed, Passed};
+use test_failure::{Drawn, Embedded, Failed, Passed, Pattern, Text};
 
 #[derive(Embedded)]
 #[embedded("texts.toml", "lexed.txt")]
 struct Goldens;
 
-test_failure::round_trips! {
-    read SpecLine => "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?";
-    read Cited => "[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}";
-    read BranchName => "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}";
-    read Range => "[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}";
+#[test]
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    Passed::all([
+        Passed::read(
+            Pattern::new(
+                "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?",
+            ),
+            |text| SpecLine::read(text.read()).map(|line| Text::new(line.to_string())),
+        ),
+        Passed::read(Pattern::new("[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}"), |text| {
+            Cited::read(text.read()).map(|cited| Text::new(cited.to_string()))
+        }),
+        Passed::read(Pattern::new("[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}"), |text| {
+            BranchName::read(text.read()).map(|branch| Text::new(branch.to_string()))
+        }),
+        Passed::read(Pattern::new("[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}"), |text| {
+            Range::read(text.read()).map(|range| Text::new(range.to_string()))
+        }),
+    ])
 }
 
 #[test]

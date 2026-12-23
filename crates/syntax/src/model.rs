@@ -5,22 +5,22 @@ use invariants::Ignoring;
 use pipeline::Measure;
 use proc_macro2::{Ident, Literal as RawLiteral, TokenStream, TokenTree};
 use quote::ToTokens;
+use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
     Arm as RawArm, Attribute as RawAttribute, BinOp, Block as RawBlock, Expr as RawExpr, ExprAssign, ExprBinary,
-    ExprCall, ExprForLoop, ExprIf, ExprLit, ExprLoop, ExprMatch, ExprMethodCall, ExprReference, ExprStruct, ExprWhile,
-    Field as RawField, File as RawFile, FnArg, GenericArgument, GenericParam, Generics as RawGenerics, ImplItem,
-    ImplItemConst, ImplItemFn, Item as RawItem, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMacro, ItemMod, ItemStruct,
-    ItemTrait, ItemType, ItemUse, LifetimeParam, Lit, LitStr, Macro as RawMacro, Meta, MetaNameValue, Pat, PatOr,
-    PatType, Path as RawPath, PathArguments, PathSegment, ReturnType, Signature as RawSignature, Stmt, Token,
-    TraitBound, TraitItem, TraitItemFn, Type as RawType, TypeArray, TypePath as RawTypePath, TypeReference, TypeSlice,
-    TypeTraitObject, TypeTuple, UseTree, VisRestricted, Visibility as RawVisibility, parse_str,
+    ExprForLoop, ExprIf, ExprLit, ExprLoop, ExprMatch, ExprStruct, ExprWhile, Field as RawField, File as RawFile,
+    FnArg, GenericArgument, GenericParam, Generics as RawGenerics, ImplItem, ImplItemConst, ImplItemFn,
+    Item as RawItem, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMod, ItemStruct, ItemTrait, ItemType, ItemUse,
+    LifetimeParam, Lit, Macro as RawMacro, Meta, Pat, PatOr, PatType, Path as RawPath, PathArguments, PathSegment,
+    ReturnType, Signature as RawSignature, Stmt, Token, TraitBound, TraitItem, TraitItemFn, Type as RawType, TypeArray,
+    TypePath as RawTypePath, TypeReference, TypeSlice, TypeTraitObject, TypeTuple, UseTree, VisRestricted,
+    Visibility as RawVisibility, parse_str,
 };
 
 use crate::finding::Line;
-use crate::gate::{Gate, TestMark};
 use crate::ignored::Ignored;
 use crate::known::Known;
 use crate::named::Named;
@@ -74,11 +74,9 @@ views! {
     }
 
     Module(module: ItemMod) {
-        attributes -> Attributes<'node> = Attributes(&module.attrs);
         visibility -> Visibility = Visibility::of(&module.vis);
         name -> Name<'node> = Name(&module.ident);
         items -> Option<Items<'node>> = module.content.as_ref().map(|(_, items)| Items(items));
-        lines -> usize = module.span().end().line - module.span().start().line + 1;
     }
 
     Use(item: ItemUse) {
@@ -92,7 +90,6 @@ views! {
         attributes -> Attributes<'node> = Attributes(&item.attrs);
         implemented -> Option<Path<'node>> = item.trait_.as_ref().map(|(_, path, _)| Path(path));
         ty -> Type<'node> = Type(&item.self_ty);
-        members -> impl Iterator<Item = Head<'node>> = item.items.iter().filter_map(Head::member);
         associated -> impl Iterator<Item = Type<'node>> = item.items.iter().filter_map(|member| match member {
             ImplItem::Type(associated) => Some(Type(&associated.ty)),
             _ => None,
@@ -133,7 +130,6 @@ views! {
     }
 
     Field(field: RawField) {
-        attributes -> Attributes<'node> = Attributes(&field.attrs);
         visibility -> Visibility = Visibility::of(&field.vis);
         ty -> Type<'node> = Type(&field.ty);
         line -> Line = Line::from(field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span));
@@ -143,11 +139,6 @@ views! {
         name -> Name<'node> = Name(&item.ident);
         header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
         ty -> Type<'node> = Type(&item.ty);
-    }
-
-    MacroItem(item: ItemMacro) {
-        name -> Option<Name<'node>> = item.ident.as_ref().map(Name);
-        invocation -> Macro<'node> = Macro(&item.mac);
     }
 
     Signature(signature: RawSignature) {
@@ -211,27 +202,12 @@ views! {
         line -> Line = Line::from(expr.span());
     }
 
-    Call(call: ExprCall) {
-        func -> Expr<'node> = Expr(&call.func);
-        args -> impl ExactSizeIterator<Item = Expr<'node>> = call.args.iter().map(Expr);
-    }
-
-    MethodCall(call: ExprMethodCall) {
-        method -> Name<'node> = Name(&call.method);
-        args -> impl ExactSizeIterator<Item = Expr<'node>> = call.args.iter().map(Expr);
-    }
-
     Literal(literal: ExprLit) {
         kind -> LiteralKind = match &literal.lit {
-            Lit::Str(text) => LiteralKind::Text(Text::of(text)),
-            Lit::Int(integer) => LiteralKind::Integer(integer.base10_digits().to_owned()),
+            Lit::Str(text) => LiteralKind::Text(text.value()),
             Lit::Bool(_) => LiteralKind::Flag,
             _ => LiteralKind::Other,
         };
-    }
-
-    Reference(reference: ExprReference) {
-        expr -> Expr<'node> = Expr(&reference.expr);
     }
 
     Elements(elements: Punctuated<RawExpr, Token![,]>) {
@@ -343,8 +319,6 @@ views! {
     }
 
     Attributes(attributes: [RawAttribute]) {
-        gate -> Gate = Gate::of(attributes);
-        test_mark -> Option<TestMark> = TestMark::among(attributes).map(|_marked| TestMark);
         iter -> impl Iterator<Item = Attribute<'node>> = attributes.iter().map(Attribute);
     }
 
@@ -367,18 +341,14 @@ views! {
         path -> Path<'node> = Path(&invocation.path);
         tokens -> Stream = Stream(invocation.tokens.clone());
         line -> Line = Line::from(invocation.bang_token.span);
-        invoked -> Invoked = Invoked::of(invocation);
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum ExprKind<'node> {
     Path(Path<'node>),
-    Call(Call<'node>),
-    MethodCall(MethodCall<'node>),
     Lit(Literal<'node>),
     Paren(Expr<'node>),
-    Reference(Reference<'node>),
     Field(Expr<'node>),
     Index(Expr<'node>),
     Tuple(Elements<'node>),
@@ -391,8 +361,7 @@ pub(crate) enum ExprKind<'node> {
 
 #[derive(Clone, Debug)]
 pub(crate) enum LiteralKind {
-    Text(Text),
-    Integer(String),
+    Text(String),
     Flag,
     Other,
 }
@@ -538,12 +507,6 @@ pub(crate) struct Name<'node>(&'node Ident);
 pub(crate) struct Word(Ident);
 
 #[derive(Clone, Debug)]
-pub(crate) struct Text {
-    pub value: String,
-    pub line: Line,
-}
-
-#[derive(Clone, Debug)]
 pub(crate) struct Spelling {
     pub names: Vec<Named>,
     pub rooting: Rooting,
@@ -607,11 +570,8 @@ impl<'node> ExprKind<'node> {
     fn of(expr: &'node RawExpr) -> ExprKind<'node> {
         match expr {
             RawExpr::Path(path) => ExprKind::Path(Path(&path.path)),
-            RawExpr::Call(call) => ExprKind::Call(Call(call)),
-            RawExpr::MethodCall(call) => ExprKind::MethodCall(MethodCall(call)),
             RawExpr::Lit(literal) => ExprKind::Lit(Literal(literal)),
             RawExpr::Paren(paren) => ExprKind::Paren(Expr(&paren.expr)),
-            RawExpr::Reference(reference) => ExprKind::Reference(Reference(reference)),
             RawExpr::Field(field) => ExprKind::Field(Expr(&field.base)),
             RawExpr::Index(index) => ExprKind::Index(Expr(&index.expr)),
             RawExpr::Tuple(tuple) => ExprKind::Tuple(Elements(&tuple.elems)),
@@ -644,20 +604,6 @@ impl<'node> Head<'node> {
             attributes: Attributes(attributes),
             visibility: Visibility::of(visibility),
             name: name.map(Name),
-        })
-    }
-
-    fn member(member: &'node ImplItem) -> Option<Head<'node>> {
-        let head = match member {
-            ImplItem::Const(constant) => Some((&constant.attrs, &constant.vis, &constant.ident)),
-            ImplItem::Fn(function) => Some((&function.attrs, &function.vis, &function.sig.ident)),
-            ImplItem::Type(alias) => Some((&alias.attrs, &alias.vis, &alias.ident)),
-            _ => None,
-        };
-        head.map(|(attributes, visibility, name)| Head {
-            attributes: Attributes(attributes),
-            visibility: Visibility::of(visibility),
-            name: Some(Name(name)),
         })
     }
 }
@@ -808,12 +754,6 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Word {
     }
 }
 
-impl Text {
-    fn of(literal: &LitStr) -> Text {
-        Text { value: literal.value(), line: Line::from(literal.span()) }
-    }
-}
-
 impl Stream {
     pub(crate) fn text(&self) -> String {
         self.0.to_string()
@@ -827,8 +767,18 @@ impl Stream {
         Tokens::streams(self.0.clone()).into_iter().map(|stream| stream.into_iter().map(Token::of).collect()).collect()
     }
 
-    pub(crate) fn test_mark(&self) -> Option<TestMark> {
-        TestMark::among(&TestMark::written(self.0.clone())).map(|_marked| TestMark)
+    pub(crate) fn attributed<Made>(&self, made: impl Fn(Attribute<'_>) -> Option<Made>) -> Vec<Made> {
+        let levels = Tokens::streams(self.0.clone()).into_iter();
+        let written = levels.flat_map(|level| {
+            let trees: Vec<TokenTree> = level.into_iter().collect();
+            let pairs = trees.iter().zip(trees.iter().skip(1));
+            let marks = pairs.filter_map(|(mark, body)| {
+                let tokens = TokenStream::from_iter([mark.clone(), body.clone()]);
+                RawAttribute::parse_outer.parse2(tokens).ignoring(Ignored::Unparsed)
+            });
+            marks.flatten().collect::<Vec<RawAttribute>>()
+        });
+        written.filter_map(|attribute| made(Attribute(&attribute))).collect()
     }
 }
 
@@ -1085,10 +1035,6 @@ impl<'node> Attributes<'node> {
     pub(crate) fn derives(self, name: Known) -> Vec<Word> {
         self.named(name).flat_map(Attribute::names).collect()
     }
-
-    pub(crate) fn text(self, name: Known) -> Option<Text> {
-        self.iter().find_map(|attribute| attribute.text(name))
-    }
 }
 
 impl Attribute<'_> {
@@ -1099,15 +1045,6 @@ impl Attribute<'_> {
                 parsed.ignoring(Ignored::Unparsed)
             });
         paths.map_or_default(|each| each.iter().map(|path| Spelling::from(Path(path))).collect())
-    }
-
-    pub(crate) fn text(self, name: Known) -> Option<Text> {
-        match &self.0.meta {
-            Meta::NameValue(MetaNameValue {
-                path, value: RawExpr::Lit(ExprLit { lit: Lit::Str(text), .. }), ..
-            }) if Known::of(path) == Some(name) => Some(Text::of(text)),
-            Meta::NameValue(_) | Meta::Path(_) | Meta::List(_) => None,
-        }
     }
 
     pub(crate) fn assigned<Read>(self, key: Known, read: impl FnMut(Expr<'_>) -> Option<Read>) -> Option<Read> {

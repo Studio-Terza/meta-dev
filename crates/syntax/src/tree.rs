@@ -6,13 +6,10 @@ use std::sync::Arc;
 use file_ports::{Bytes, FileFailure, Location, Naming, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
-use syn::Attribute;
 use toml_ports::Toml;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
-use crate::known::Known;
-use crate::model::Attributes;
 
 #[derive(Debug, Default)]
 pub struct Holding {
@@ -222,9 +219,5 @@ impl Tree {
 
     pub(crate) fn empty(&self) -> Failure {
         Failure::NoSources { path: self.given.clone() }
-    }
-
-    pub(crate) fn path_attribute(attributes: &[Attribute]) -> Option<String> {
-        Attributes::from(attributes).text(Known::Path).map(|text| text.value)
     }
 }

@@ -80,28 +80,6 @@ pub struct Scratch(TempDir);
 #[derive(Debug)]
 struct Machine;
 
-#[macro_export]
-macro_rules! round_trips {
-    ($($kind:ident $spelled:ty => $strategy:expr;)+) => {
-        #[test]
-        fn every_rendered_value_reads_back_as_it_was_rendered()
-        -> ::std::result::Result<$crate::Passed, $crate::Failed> {
-            $crate::Passed::all([$($crate::round_trips!(@ $kind $spelled, $strategy)),+])
-        }
-    };
-    (@ parsed $spelled:ty, $strategy:expr) => {
-        $crate::Passed::parsed::<$spelled>(&$strategy)
-    };
-    (@ spelled $spelled:ty, $strategy:expr) => {
-        $crate::Passed::spelled::<$spelled>($crate::Pattern::new($strategy))
-    };
-    (@ read $spelled:ty, $strategy:expr) => {
-        $crate::Passed::read($crate::Pattern::new($strategy), |text: &$crate::Text| {
-            <$spelled as ::grammar::Grammar>::read(text.read()).map(|read| $crate::Text::new(read.to_string()))
-        })
-    };
-}
-
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
         Failed::said(failure)

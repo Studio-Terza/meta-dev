@@ -167,11 +167,7 @@ impl Hooks for PublicSurface<'_> {
     ]);
 
     fn file(&mut self, file: File<'_>) -> Descent {
-        let exporting = match self.source.opened().standing().reach {
-            Reach::Exported => self.own_crate.clone(),
-            Reach::Internal => None,
-        };
-        exporting.map_or_default(|krate| self.exports(&krate, file.items()));
+        self.source.exported(|krate| self.exports(krate, file.items()));
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
 

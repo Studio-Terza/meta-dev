@@ -5,13 +5,11 @@ use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 use json_ports::Switch;
 use pipeline::Measure;
-use syn::ItemMod;
 
 use crate::claims::{Claim, Claimed, Claims, Item, Kind, Place, Relation, Writing, Written};
 use crate::finding::{Findings, Found, Line};
-use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::model::{Module, Reach, Rooting, Visibility};
+use crate::model::{Module, Reach, Rooting};
 use crate::named::Named;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
 
@@ -21,17 +19,11 @@ pub(crate) enum Seat {
     Nested,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Standing {
-    pub gate: Gate,
-    pub reach: Reach,
-}
-
 #[derive(Clone, Debug)]
 pub(crate) struct ModulePath {
     pub root: Item,
     pub own: Item,
-    pub standing: Standing,
+    pub reach: Reach,
 }
 
 #[derive(Debug)]
@@ -52,29 +44,15 @@ pub(crate) struct Opened<'file> {
     open: Vec<Item>,
 }
 
-impl Standing {
-    pub(crate) const OPEN: Standing = Standing { gate: Gate::Entered, reach: Reach::Exported };
-
-    pub(crate) fn and(self, inner: Standing) -> Standing {
-        Standing { gate: self.gate.and(inner.gate), reach: self.reach.and(inner.reach) }
-    }
-}
-
-impl From<&ItemMod> for Standing {
-    fn from(module: &ItemMod) -> Standing {
-        Standing { gate: Gate::of(&module.attrs), reach: Visibility::of(&module.vis).reach() }
-    }
-}
-
 impl ModulePath {
-    pub(crate) fn child(&self, below: &[Named], standing: Standing) -> ModulePath {
-        ModulePath { root: self.root.clone(), own: self.own.below(Kind::Module, below), standing }
+    pub(crate) fn child(&self, below: &[Named], reach: Reach) -> ModulePath {
+        ModulePath { root: self.root.clone(), own: self.own.below(Kind::Module, below), reach }
     }
 
     pub(crate) fn rooted(package: &Package, shown: &Location) -> ModulePath {
         let spelled = Named::from(shown.display().to_string().as_str());
         let root = package.krate.below(Kind::Module, &[spelled]);
-        ModulePath { own: root.clone(), root, standing: Standing::OPEN }
+        ModulePath { own: root.clone(), root, reach: Reach::Exported }
     }
 }
 
@@ -108,10 +86,6 @@ impl Source {
 
     pub(crate) fn text(&self) -> &str {
         &self.text
-    }
-
-    pub(crate) fn inside(&self) -> Option<Location> {
-        self.package.inside(&self.real)
     }
 
     pub(crate) fn item(&self, kind: Kind, path: &[Named]) -> Item {
@@ -159,6 +133,11 @@ impl Source {
         started.then_some(&*self.real)
     }
 
+    pub(crate) fn exported(&self, shown: impl FnOnce(&Item)) {
+        let open = self.compiled().filter(|_krate| self.module.reach == Reach::Exported);
+        open.as_ref().map_or_default(shown);
+    }
+
     pub(crate) fn compiled(&self) -> Option<Item> {
         (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.krate.clone())
     }
@@ -171,10 +150,6 @@ impl Source {
 impl Opened<'_> {
     fn module(&self) -> &Item {
         self.open.last().unwrap_or(&self.source.module.own)
-    }
-
-    pub(crate) fn standing(&self) -> Standing {
-        self.source.module.standing
     }
 
     pub(crate) fn entered(&mut self, module: Module<'_>) -> Option<Item> {

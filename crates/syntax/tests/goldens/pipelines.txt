@@ -68,13 +68,9 @@ beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-alpha/src/lib.rs:15: load holds a Result with a string error; errors are an enum with thiserror
-alpha/src/lib.rs:53: load holds a Result with a string error; errors are an enum with thiserror
-alpha/src/nested.rs:16: load holds a Result with a string error; errors are an enum with thiserror
-tests go through public APIs:
-alpha/src/lib.rs:148: test code in src; move it to the package's tests directory and call the public API from there
-beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there
+the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
+alpha/src/lib.rs:147: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+beta/src/lib.rs:74: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
 a crate exports exactly what another crate uses:
 alpha/src/lib.rs:8: Reader is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:10: Writer is exported but no other crate names it; export it when a user appears
@@ -92,6 +88,10 @@ alpha/src/lib.rs:199: Words is exported but no other crate names it; export it w
 beta/src/lib.rs:6: Total is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
 beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:31, inherent sweep at beta/src/lib.rs:19; keep one method per shape: merge them, or name what differs in a type or a trait
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+alpha/src/lib.rs:15: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/lib.rs:53: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/nested.rs:16: load holds a Result with a string error; errors are an enum with thiserror
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 beta/src/lib.rs:19: sweep hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 beta/src/lib.rs:31: shown hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

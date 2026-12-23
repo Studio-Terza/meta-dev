@@ -1,6 +1,9 @@
-Violations
+Refused
 --- out
 --- err
+cannot read tests/common.rs: entity not found
+cannot read tests/direct.rs: entity not found
+cannot read tests/outer/inner.rs: entity not found
 free functions are not allowed; make them associated functions or methods:
 src/lib.rs:41: fn gated_free; make it an associated function or a method
 src/lib.rs:44: fn inside; make it an associated function or a method
@@ -18,47 +21,41 @@ src/lib.rs:91: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-src/lib.rs:91: probe holds a bool; an enum names both cases, and one port reads the bool into it
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
-shipped code has no test-only API:
-Cargo.toml:5: test feature testing; remove the feature and test through the API every build has
-Cargo.toml:6: test feature mocks_extra; remove the feature and test through the API every build has
-src/lib.rs:10: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:12: #[doc(hidden)] on a visible item; document it as real API, or make it private
-src/lib.rs:21: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:23: #[doc(hidden)] on a visible item; document it as real API, or make it private
-src/lib.rs:27: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:43: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:54: test feature mock; remove the feature and test through the API every build has
-src/lib.rs:55: test feature testing; remove the feature and test through the API every build has
-src/lib.rs:60: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:62: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:64: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:66: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:68: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:70: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:72: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:76: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:79: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:87: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:89: visible item gated on test; remove the gate and test through the real public API
-src/lib.rs:92: test feature test-utils; remove the feature and test through the API every build has
-tests/helpers/common.rs:1: test feature mock; remove the feature and test through the API every build has
-test budget:
-Cargo.toml:1: 30 of 111 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
-tests go through public APIs:
-src/lib.rs:7: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:16: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:20: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:27: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:32: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:36: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:41: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:43: test code in src; move it to the package's tests directory and call the public API from there
-tests/reach.rs:3: test file includes a module from src with #[path]; call the public API instead
-tests/reach.rs:8: test file includes a module from src with #[path]; call the public API instead
+the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
+src/lib.rs:3: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:9: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:11: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:15: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:19: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:22: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:26: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:33: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:40: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:42: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:45: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:49: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:54: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:55: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:57: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:59: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:61: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:63: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:65: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:67: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:69: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:71: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:75: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:78: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:83: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:86: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:88: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:92: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:92: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+tests/reach.rs:2: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+tests/reach.rs:5: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+tests/reach.rs:7: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
 a crate exports exactly what another crate uses:
 src/lib.rs:8: Shown is exported but no other crate names it; export it when a user appears
 src/lib.rs:43: tests is exported but no other crate names it; export it when a user appears
@@ -81,3 +78,5 @@ src/lib.rs:84: Targeted is exported but no other crate names it; export it when 
 src/lib.rs:91: probe is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:27: Shown has 6 edges of one shape: inherent gated at src/lib.rs:27, inherent gated_member at src/lib.rs:21, inherent helper at src/lib.rs:17, inherent hidden_member at src/lib.rs:23, inherent real at src/lib.rs:29, inherent wrapped at src/lib.rs:31; keep one method per shape: merge them, or name what differs in a type or a trait
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/lib.rs:91: probe holds a bool; an enum names both cases, and one port reads the bool into it

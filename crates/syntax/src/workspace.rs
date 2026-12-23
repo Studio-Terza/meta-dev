@@ -123,7 +123,6 @@ pub(crate) struct Package {
     pub declared: Vec<Target>,
     pub name: String,
     pub krate: Item,
-    pub features: Vec<Feature>,
     pub dependencies: Vec<Dependency>,
     pub claims: Vec<Claim>,
     pub unopted: Vec<Feature>,

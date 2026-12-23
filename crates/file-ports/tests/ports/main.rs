@@ -100,8 +100,9 @@ fn disk_names_a_link() -> Result<Passed, Failed> {
     Passed::equal(&Disk.kind(&link), &Kind::Link)
 }
 
-test_failure::round_trips! {
-    parsed Text => Drawn::of("(?s).{0,40}").mapped(Text::new);
+#[test]
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    Passed::parsed(&Drawn::of("(?s).{0,40}").mapped(Text::new))
 }
 
 #[test]

@@ -1,18 +1,16 @@
 Violations
 --- out
 --- err
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-src/checks.rs:4: shapes_start_empty holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/checks.rs:4: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 src/shapes.rs:4: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
-test budget:
-Cargo.toml:1: 10 of 19 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
-tests go through public APIs:
-src/checks.rs:4: test code in src; move it to the package's tests directory and call the public API from there
-src/lib.rs:4: test code in src; move it to the package's tests directory and call the public API from there
+the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
+src/checks.rs:3: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:3: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
 a crate exports exactly what another crate uses:
 src/lib.rs:1: shapes is exported but no other crate names it; export it when a user appears
 src/shapes.rs:1: Shape is exported but no other crate names it; export it when a user appears
 src/shapes.rs:3: Shapes is exported but no other crate names it; export it when a user appears
 src/shapes.rs:7: NAMED is exported but no other crate names it; export it when a user appears
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/checks.rs:4: shapes_start_empty holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect

@@ -75,8 +75,8 @@ impl Valued {
     fn of(value: Expr<'_>) -> Option<Valued> {
         match value.kind() {
             ExprKind::Lit(literal) => match literal.kind() {
-                LiteralKind::Text(text) => Some(Valued::Text(Named::from(text.value.as_str()))),
-                LiteralKind::Integer(_) | LiteralKind::Flag | LiteralKind::Other => None,
+                LiteralKind::Text(text) => Some(Valued::Text(Named::from(text.as_str()))),
+                LiteralKind::Flag | LiteralKind::Other => None,
             },
             ExprKind::Path(path) => path.names().next_back().map(|last| Valued::Constant(last.text())),
             _ => None,

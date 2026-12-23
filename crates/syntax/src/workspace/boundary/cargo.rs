@@ -6,9 +6,7 @@ use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
 use variant_ports::Enumerated;
 
-use super::super::{
-    Claim, Claimed, CrateKind, Dependency, Feature, Fixed, Folder, Requires, Section, Target, Workspace,
-};
+use super::super::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target, Workspace};
 use crate::claims::Item;
 use crate::finding::Line;
 use crate::model::Path;
@@ -40,8 +38,6 @@ pub(super) struct Cargo {
     dev_dependencies: Requirements,
     #[serde(default)]
     build_dependencies: Requirements,
-    #[serde(default)]
-    features: BTreeMap<Placed<String>, Vec<String>>,
     lib: Option<Placed<Targeted>>,
     #[serde(default)]
     bin: Vec<Placed<Targeted>>,
@@ -158,11 +154,6 @@ impl Cargo {
                 })
             })
             .collect()
-    }
-
-    pub(super) fn features(&self, text: &str) -> Vec<Feature> {
-        let named = self.features.keys();
-        named.map(|name| Feature { name: name.read().clone(), line: Line::new(name.line(text)) }).collect()
     }
 
     pub(super) fn local(&self, section: Requires) -> Vec<String> {

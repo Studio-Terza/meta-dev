@@ -27,37 +27,8 @@ src/out.rs:1: primitive leaf in signature; wrap it in a newtype
 src/out.rs:4: primitive leaf in signature; wrap it in a newtype
 src/renamed.rs:17: primitive leaf in type-argument; wrap it in a newtype
 src/trait_impl.rs:4: primitive leaf in signature; wrap it in a newtype
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-src/in_macro.rs:1: free holds a &mut Vec any caller can push to; give it a type that owns its rules
-src/lib.rs:15: is_on holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:16: is_off holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:17: saved holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
-src/lib.rs:18: written holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
-src/lib.rs:19: nested holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
-src/lib.rs:20: flagged holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:21: refusal holds an Option of a failure; a Result carries the value that passed beside its error
-src/lib.rs:26: present holds an Option of nothing, a bool in disguise; carry the thing that was found
-src/lib.rs:26: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
-src/lib.rs:27: then_some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
-src/lib.rs:29: flags holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:30: pair holds a tuple; values that travel together are a struct
-src/lib.rs:38: after holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:42: Marked holds an Option of nothing, a bool in disguise; carry the thing that was found
-src/lib.rs:50: passes holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:54: tested holds a bool; an enum names both cases, and one port reads the bool into it
-src/optional.rs:1: g holds a &mut Vec any caller can push to; give it a type that owns its rules
-src/out.rs:1: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
-src/out.rs:4: push holds a &mut Vec any caller can push to; give it a type that owns its rules
-src/renamed.rs:8: told holds a Result with a string error; errors are an enum with thiserror
-src/renamed.rs:9: unit holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
-src/renamed.rs:12: Told holds a conversion that can fail from a standard type; parse the text once, through FromStr or a Grammar
-src/renamed.rs:17: Told holds a bool; an enum names both cases, and one port reads the bool into it
-src/trait_impl.rs:4: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
-src/trait_impl.rs:8: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
-tests/forged.rs:6: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests/forged.rs:11: ExitCode::from written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests go through public APIs:
-src/lib.rs:54: test code in src; move it to the package's tests directory and call the public API from there
+the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
+src/lib.rs:53: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
 a crate exports exactly what another crate uses:
 src/lib.rs:1: in_macro is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: optional is exported but no other crate names it; export it when a user appears
@@ -77,6 +48,31 @@ src/trait_impl.rs:3: Filling is exported but no other crate names it; export it 
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:16: Switch has 2 edges of one shape: inherent is_off at src/lib.rs:16, inherent is_on at src/lib.rs:15; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:27: Switch has 2 edges of one shape: inherent found at src/lib.rs:27, inherent witnessed at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/in_macro.rs:1: free holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/lib.rs:15: is_on holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:16: is_off holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:17: saved holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
+src/lib.rs:18: written holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
+src/lib.rs:19: nested holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
+src/lib.rs:20: flagged holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:21: refusal holds an Option of a failure; a Result carries the value that passed beside its error
+src/lib.rs:26: present holds an Option of nothing, a bool in disguise; carry the thing that was found
+src/lib.rs:29: flags holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:30: pair holds a tuple; values that travel together are a struct
+src/lib.rs:38: after holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:42: Marked holds an Option of nothing, a bool in disguise; carry the thing that was found
+src/lib.rs:50: passes holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:54: tested holds a bool; an enum names both cases, and one port reads the bool into it
+src/optional.rs:1: g holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/out.rs:1: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/out.rs:4: push holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/renamed.rs:8: told holds a Result with a string error; errors are an enum with thiserror
+src/renamed.rs:9: unit holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
+src/renamed.rs:12: Told holds a conversion that can fail from a standard type; parse the text once, through FromStr or a Grammar
+src/renamed.rs:17: Told holds a bool; an enum names both cases, and one port reads the bool into it
+src/trait_impl.rs:4: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/trait_impl.rs:8: fill holds a &mut Vec any caller can push to; give it a type that owns its rules
 a check parses: no affordance gives back the type it was given behind an Option or a Result:
 src/lib.rs:27: found gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value
 src/lib.rs:28: witnessed gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

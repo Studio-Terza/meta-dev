@@ -40,27 +40,12 @@ src/variants.rs:3: primitive leaf in field; wrap it in a newtype
 src/variants.rs:3: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
-a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
-src/errors.rs:1: f holds a Result with a string error; errors are an enum with thiserror
-src/fields.rs:4: A holds a bool; an enum names both cases, and one port reads the bool into it
-src/fine.rs:6: B holds a bool; an enum names both cases, and one port reads the bool into it
-src/macros.rs:1: f holds a tuple; values that travel together are a struct
-src/primitives.rs:5: Flagged holds a bool; an enum names both cases, and one port reads the bool into it
-src/real.rs:3: S holds a bool; an enum names both cases, and one port reads the bool into it
-src/spellings.rs:1: f holds a Result with a string error; errors are an enum with thiserror
-src/spellings.rs:2: A holds a bool; an enum names both cases, and one port reads the bool into it
-src/spellings.rs:3: R holds a Result with a string error; errors are an enum with thiserror
-src/spellings.rs:4: P holds a tuple; values that travel together are a struct
-src/tuples.rs:1: f holds a tuple; values that travel together are a struct
-src/tuples.rs:2: g holds a tuple; values that travel together are a struct
-src/variants.rs:2: Cmd holds a bool; an enum names both cases, and one port reads the bool into it
-src/variants.rs:3: Cmd holds a tuple; values that travel together are a struct
-src/variants.rs:4: Cmd holds a Result with a string error; errors are an enum with thiserror
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
 src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype
-tests go through public APIs:
-src/fine.rs:5: test code in src; move it to the package's tests directory and call the public API from there
+the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
+src/fine.rs:4: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/real.rs:1: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
 a crate exports exactly what another crate uses:
 src/lib.rs:1: fields is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: tuples is exported but no other crate names it; export it when a user appears
@@ -82,3 +67,19 @@ src/spellings.rs:2: A is exported but no other crate names it; export it when a 
 src/spellings.rs:3: R is exported but no other crate names it; export it when a user appears
 src/spellings.rs:4: P is exported but no other crate names it; export it when a user appears
 src/variants.rs:1: Cmd is exported but no other crate names it; export it when a user appears
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/errors.rs:1: f holds a Result with a string error; errors are an enum with thiserror
+src/fields.rs:4: A holds a bool; an enum names both cases, and one port reads the bool into it
+src/fine.rs:6: B holds a bool; an enum names both cases, and one port reads the bool into it
+src/macros.rs:1: f holds a tuple; values that travel together are a struct
+src/primitives.rs:5: Flagged holds a bool; an enum names both cases, and one port reads the bool into it
+src/real.rs:3: S holds a bool; an enum names both cases, and one port reads the bool into it
+src/spellings.rs:1: f holds a Result with a string error; errors are an enum with thiserror
+src/spellings.rs:2: A holds a bool; an enum names both cases, and one port reads the bool into it
+src/spellings.rs:3: R holds a Result with a string error; errors are an enum with thiserror
+src/spellings.rs:4: P holds a tuple; values that travel together are a struct
+src/tuples.rs:1: f holds a tuple; values that travel together are a struct
+src/tuples.rs:2: g holds a tuple; values that travel together are a struct
+src/variants.rs:2: Cmd holds a bool; an enum names both cases, and one port reads the bool into it
+src/variants.rs:3: Cmd holds a tuple; values that travel together are a struct
+src/variants.rs:4: Cmd holds a Result with a string error; errors are an enum with thiserror

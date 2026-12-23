@@ -2,9 +2,9 @@ use github_ports::{Annotation, OutputName, OutputValue, StepOutput};
 use port_core::Protocol;
 use test_failure::{Drawn, Failed, Passed};
 
-test_failure::round_trips! {
-    parsed Annotation => Drawn::any();
-    parsed StepOutput => Drawn::any();
+#[test]
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    Passed::all([Passed::parsed::<Annotation>(&Drawn::any()), Passed::parsed::<StepOutput>(&Drawn::any())])
 }
 
 #[test]

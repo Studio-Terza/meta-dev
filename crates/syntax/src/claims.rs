@@ -35,7 +35,6 @@ pub(crate) enum Mark {
     Shipped,
     Tests,
     Elsewhere,
-    Tested,
     RealAdapter,
     Port,
     AdmitsEverything,
@@ -106,7 +105,6 @@ pub(crate) enum Relation {
     Declares,
     Exports,
     Mentions,
-    Calls,
     Implements(Anchor),
     Fills(Anchor),
     Builds,
@@ -363,7 +361,6 @@ impl Relation {
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
-            | Relation::Calls
             | Relation::Builds
             | Relation::Holds
             | Relation::Situates => self,
@@ -379,7 +376,6 @@ impl Relation {
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
-            | Relation::Calls
             | Relation::Builds
             | Relation::Holds
             | Relation::Situates => self,
@@ -395,7 +391,6 @@ impl Relation {
             Relation::Declares
             | Relation::Exports
             | Relation::Mentions
-            | Relation::Calls
             | Relation::Builds
             | Relation::Holds
             | Relation::Situates => None,

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use pipeline::Measure;
 use port_core::{Calls, Run};
-use test_failure::Drawn;
+use test_failure::{Drawn, Failed, Passed};
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
@@ -16,8 +16,9 @@ fn walls_measure_never_negative_spans_that_add() {
     assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
 }
 
-test_failure::round_trips! {
-    parsed Wall => Drawn::any();
+#[test]
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    Passed::parsed::<Wall>(&Drawn::any())
 }
 
 #[test]

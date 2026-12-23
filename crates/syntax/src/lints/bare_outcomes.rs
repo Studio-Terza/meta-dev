@@ -44,8 +44,6 @@ pub(crate) struct BareOutcomes<'held> {
 
 impl BareOutcomes<'_> {
     pub(crate) const HEADLINE: &'static str = "a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type";
-    pub(crate) const WITNESS: &'static str =
-        "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
 
     pub(crate) fn judged(graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
         let slots = || graph.slots().iter();

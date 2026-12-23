@@ -6,13 +6,10 @@ use crate::ignored::Ignored;
 #[derive(strum::EnumString, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Known {
-    All,
-    Any,
     Cfg,
     CfgAttr,
     Derive,
     Doc,
-    Feature,
     Hidden,
     MacroRules,
     Main,
@@ -34,10 +31,8 @@ pub(crate) enum Known {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Role {
-    Testing,
     Expanding,
     Deriving,
-    Conditional,
 }
 
 impl Known {
@@ -51,10 +46,8 @@ impl Known {
 
     pub(crate) fn role(self) -> Option<Role> {
         match self {
-            Known::Test | Known::Rstest | Known::TestCase => Some(Role::Testing),
             Known::ProcMacro | Known::ProcMacroAttribute => Some(Role::Expanding),
             Known::ProcMacroDerive => Some(Role::Deriving),
-            Known::Cfg | Known::CfgAttr => Some(Role::Conditional),
             _unmarked => None,
         }
     }

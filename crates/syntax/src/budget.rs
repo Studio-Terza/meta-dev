@@ -4,10 +4,8 @@ use pipeline::{Limit, Verdict};
 
 use crate::claims::Place;
 use crate::finding::{Findings, Line};
-use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Hooks, Nodes};
 use crate::lint::{Fact, Lint, Telling};
-use crate::model::{Macro, Module};
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -17,10 +15,8 @@ pub(crate) struct Budget {
     test_lines: usize,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct TestBudget {
-    test_lines: usize,
-}
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TestBudget;
 
 impl Budget {
     const PERCENT_OF_LINES: usize = 18;
@@ -47,28 +43,14 @@ impl Fact for Budget {
 }
 
 impl Hooks for TestBudget {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Macro]);
-
-    fn module(&mut self, module: Module<'_>) -> Descent {
-        match module.attributes().gate() {
-            Gate::Entered => Descent::Into,
-            Gate::Skipped => {
-                self.test_lines += module.lines();
-                Descent::Over
-            }
-        }
-    }
-
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Nothing
-    }
+    const READS: Nodes = Nodes::of(&[]);
 }
 
 impl<'file> Lint<'file> for TestBudget {
     const HEADLINE: &'static str = "test budget";
 
     fn new(_: &'file Source) -> TestBudget {
-        TestBudget::default()
+        TestBudget
     }
 }
 
@@ -77,9 +59,9 @@ impl<'file> Telling<'file> for TestBudget {
 
     fn fact(self, source: &'file Source) -> Budget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
-        let test_lines = match (source.opened().standing().gate, source.place()) {
-            (Gate::Entered, Place::Shipped) => self.test_lines,
-            (Gate::Entered | Gate::Skipped, _) => lines,
+        let test_lines = match source.place() {
+            Place::Shipped => 0,
+            Place::Tests | Place::Elsewhere => lines,
         };
         Budget { lines, test_lines }
     }
