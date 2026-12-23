@@ -18,8 +18,12 @@ pub trait Driven: Sized {
 }
 
 pub trait Answerer: Sized {
-    fn answered(&mut self, asked: &Asked, now: Wall) -> Option<Answered>;
+    fn answered(&mut self, asked: &Asked, now: Wall) -> Result<Answered, Unanswered>;
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("no answer is left for what was asked")]
+pub struct Unanswered;
 
 #[derive(Debug)]
 pub struct Tape<A> {
@@ -75,11 +79,11 @@ impl<A: Answerer> Tape<A> {
                 let answered = answers.answered(&asking, now);
                 let asked = before.into_iter().chain([asking]).collect();
                 match answered {
-                    Some(first) => {
+                    Ok(first) => {
                         let later = first.ended(now);
                         state.next(asks.heard(&first, later)).driven(Tape { now: later, answers, asked })
                     }
-                    None => Played { asked, ended: None },
+                    Err(Unanswered) => Played { asked, ended: None },
                 }
             }
         }
@@ -87,8 +91,8 @@ impl<A: Answerer> Tape<A> {
 }
 
 impl Answerer for &[Answered] {
-    fn answered(&mut self, _: &Asked, _: Wall) -> Option<Answered> {
-        self.split_off_first().cloned()
+    fn answered(&mut self, _: &Asked, _: Wall) -> Result<Answered, Unanswered> {
+        self.split_off_first().cloned().ok_or(Unanswered)
     }
 }
 

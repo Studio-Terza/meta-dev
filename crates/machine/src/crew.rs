@@ -12,7 +12,7 @@ use timer_ports::{Due, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
-use crate::state::{Answerer, Played, Tape};
+use crate::state::{Answerer, Played, Tape, Unanswered};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
@@ -153,8 +153,8 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    fn answered(&mut self, asked: &Asked, now: Wall) -> Option<Answered> {
-        Some(match asked {
+    fn answered(&mut self, asked: &Asked, now: Wall) -> Result<Answered, Unanswered> {
+        Ok(match asked {
             Asked::All(leaves) => {
                 Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
             }

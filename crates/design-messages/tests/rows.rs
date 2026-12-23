@@ -10,7 +10,7 @@ use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
 use number_ports::{Count, Ordinal};
 use store_ports::{Query, Value};
 use test_failure::{Embedded, Failed, Passed};
-use timer_ports::Wall;
+use timer_ports::{Elapsed, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
 use transcript_ports::{Body, Cursor, Read, SessionId, Uuid};
@@ -125,11 +125,11 @@ struct Store;
 
 impl Store {
     fn read<Asking: Query + Clone>(query: Asking, rows: &[Vec<Value>]) -> Result<Asking::Rows, Refusal> {
-        Fetch(query).heard(&Answered::Rows(Ok(rows.to_vec())), Wall::default())
+        Fetch(query).heard(&Answered::Rows(Ok(rows.to_vec())), Wall::unix(Elapsed::default()))
     }
 
     fn asked<Asking: Query + Clone>(query: Asking) -> Vec<Statement> {
-        match Fetch(query).asked(Wall::default()) {
+        match Fetch(query).asked(Wall::unix(Elapsed::default())) {
             Asked::Fetched(statement) => vec![statement],
             _unfetched => Vec::new(),
         }

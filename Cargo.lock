@@ -450,7 +450,9 @@ dependencies = [
 name = "dispatch-derive"
 version = "0.1.0"
 dependencies = [
+ "dispatch-ports",
  "expand",
+ "file-ports",
 ]
 
 [[package]]

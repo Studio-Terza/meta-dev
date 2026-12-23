@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Lasting, Output, Ran, Started, SystemShell};
+use dispatch_ports::{Built, Call, DispatchFailure, Fan, Lasting, Output, Ran, Started, SystemShell};
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use json_ports::Grammar;
@@ -41,6 +41,16 @@ enum Here {
     Place,
     #[display("env")]
     Program,
+    #[display("echo")]
+    Echo,
+}
+
+struct Echo;
+
+impl Built for Echo {
+    fn built() -> Text {
+        Text::told(&Here::Echo)
+    }
 }
 
 impl Spoken {
@@ -97,6 +107,12 @@ fn a_call_gives_back_what_it_asks_and_shows_it_as_one_line() {
     assert_eq!(call.shown(Location::clone).to_string(), "+3 env sort -u in work fed:\nb\n\n");
     let hidden = call.shown(|_path| Location::default()).to_string();
     assert!(!hidden.contains("work"), "{hidden}");
+}
+
+#[test]
+fn a_built_program_runs_in_the_place_of_the_one_its_call_names() -> Result<Passed, Failed> {
+    let asked = Call::new(Text::from("false"), vec![Text::from("said")], Here::at(), Lasting::Unbounded);
+    Passed::equal(&Echo.ran(asked)?, &Ran::Succeeded(Text::from("said\n")))
 }
 
 #[test]

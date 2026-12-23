@@ -11,8 +11,19 @@ test = false
 doctest = false
 bench = false
 
+[[bin]]
+name = "silent"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false
+
 [dependencies]
 expand = { path = "../expand" }
+
+[dev-dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 
 [lints]
 workspace = true

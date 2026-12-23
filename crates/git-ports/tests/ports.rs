@@ -142,9 +142,9 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
 
 #[test]
 fn a_commit_sha_is_forty_hexadecimal_digits_and_shows_them_back() {
-    let read = |text: &str| text.parse::<CommitSha>().map(|sha| sha.to_string()).map_err(|why| why.to_string());
+    let read = |text: &str| text.parse::<CommitSha>().map(Text::from).map_err(|why| why.to_string());
     let spelled = [Named::Newest, Named::Oldest].map(|said| said.to_string());
-    assert_eq!(spelled.each_ref().map(|sha| read(sha)), spelled.map(Ok));
+    assert_eq!(spelled.each_ref().map(|sha| read(sha)), spelled.map(Text::new).map(Ok));
     assert!(read("0123456789abcdef").is_err());
     assert!(read("the head of the branch").is_err());
 }

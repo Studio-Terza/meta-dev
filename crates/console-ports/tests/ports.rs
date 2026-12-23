@@ -100,5 +100,5 @@ fn a_rehearsed_environment_answers_with_what_it_was_given() {
     let rehearsed = Rehearsed { variables: vec![named], input: Text::from("heard") };
     assert_eq!(rehearsed.variables().variable("CI"), Some(&Spoken::word("true")));
     assert_eq!(rehearsed.variables().variable("HOME"), None);
-    assert!(rehearsed.input().is_ok_and(|heard| heard == Text::from("heard")));
+    assert!(rehearsed.input().is_ok_and(|heard: Text| heard == Text::from("heard")));
 }

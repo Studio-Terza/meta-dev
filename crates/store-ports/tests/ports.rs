@@ -5,8 +5,8 @@ use newtype::Checked;
 use newtype_derive::{Deserialize, Newtype, Spelled};
 use number_ports::{Count, Ordinal};
 use store_ports::{
-    Cause, Column, ColumnFailure, Columns, Execute, Fetches, Integer, Prepared, Raw, Sql, StoreFailure, Value, Values,
-    Written,
+    Cause, Column, ColumnFailure, Columns, Execute, Fetches, Integer, Prepared, Query, Raw, Sql, Statement,
+    StoreFailure, Value, Values, Written,
 };
 use toml_derive::Configured;
 use toml_ports::{Configured, Unread};
@@ -72,6 +72,17 @@ struct HeldRaw {
     area: <Area as Column>::Raw,
     gate: <Gate as Column>::Raw,
     spare: <Option<Name> as Column>::Raw,
+}
+
+#[derive(Debug)]
+struct Alike(Sql, Held);
+
+impl Statement for Alike {
+    type Row = Held;
+
+    fn prepared(&self) -> Prepared<Held> {
+        Prepared::read(self.0, self.1.arguments(), Held::decoded)
+    }
 }
 
 impl Columns for Held {
@@ -194,7 +205,7 @@ fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
         let mut store = Store::holding(vec![held.arguments(), bare.arguments()]);
         let mut empty = Store::holding(Vec::new());
         let select = Sql::new("SELECT name, tally, slots, area, gate, spare FROM held");
-        let read = store.rows(Prepared::read(select, held.arguments(), Held::decoded));
+        let read = Alike(select, held.clone()).rows(&mut store);
         let none = empty.rows(Prepared::read(select, Vec::new(), Held::decoded));
         assert_eq!(read.map_err(|unread| unread.to_string()), Ok(vec![held.clone(), bare]));
         assert_eq!(store.asked, [Asked { sql: select, arguments: held.arguments() }]);

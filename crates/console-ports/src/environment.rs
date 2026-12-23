@@ -9,7 +9,7 @@ use crate::Argument;
 pub trait Environment {
     fn variables(&self) -> Variables;
 
-    fn input(&self) -> Result<Text, Fault>;
+    fn input<Heard: From<Text>>(&self) -> Result<Heard, Fault>;
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,7 +45,7 @@ impl Environment for Rehearsed {
         self.variables.iter().cloned().collect()
     }
 
-    fn input(&self) -> Result<Text, Fault> {
-        Ok(self.input.clone())
+    fn input<Heard: From<Text>>(&self) -> Result<Heard, Fault> {
+        Ok(self.input.clone().into())
     }
 }

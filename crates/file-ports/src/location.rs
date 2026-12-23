@@ -171,21 +171,15 @@ impl AsRef<Path> for Location {
     }
 }
 
-impl From<&Location> for Location {
-    fn from(path: &Location) -> Location {
-        path.clone()
+impl<Named: AsRef<Path> + ?Sized> From<&Named> for Location {
+    fn from(path: &Named) -> Location {
+        Location(path.as_ref().to_path_buf())
     }
 }
 
 impl From<&Text> for Location {
     fn from(path: &Text) -> Location {
         Location(PathBuf::from(path.as_ref()))
-    }
-}
-
-impl From<&str> for Location {
-    fn from(path: &str) -> Location {
-        Location(PathBuf::from(path))
     }
 }
 
@@ -204,11 +198,5 @@ impl From<OsString> for Location {
 impl From<PathBuf> for Location {
     fn from(path: PathBuf) -> Location {
         Location(path)
-    }
-}
-
-impl From<&Path> for Location {
-    fn from(path: &Path) -> Location {
-        Location(path.to_path_buf())
     }
 }

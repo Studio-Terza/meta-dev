@@ -56,7 +56,7 @@ impl FromStr for Elapsed {
 
 impl From<Minutes> for Elapsed {
     fn from(minutes: Minutes) -> Elapsed {
-        Elapsed(Duration::from_secs(u64::from(minutes.0) * 60))
+        Elapsed(Duration::from_mins(minutes.0.into()))
     }
 }
 

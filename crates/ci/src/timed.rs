@@ -163,7 +163,7 @@ impl Timed {
         let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
             let first = Lines::from(&text).into_iter().next().unwrap_or_default();
             let marked = first.as_ref().parse::<Elapsed>().map_err(|_unspanned| unmarked())?;
-            let start = Wall::default().after(marked);
+            let start = Wall::unix(marked);
             (start <= ended).then_some(start).ok_or_else(unmarked)
         });
         Ended(started.map(|start| timed.judged(&limit, &ran, ended.since(start))))

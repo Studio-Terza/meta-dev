@@ -6,8 +6,8 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 
 use file_ports::{
-    Bytes, Directory, Disk, FileFailure, Files, Fit, Held, Kind, Location, LockFailure, Moment, Naming, Part, Pattern,
-    Renaming, Rooting, Sight, Size, Text,
+    Bytes, Directory, Disk, FileFailure, Files, Fit, Held, Joint, Kind, Location, LockFailure, Moment, Naming, Part,
+    Pattern, Renaming, Rooting, Sight, Size, Text,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,23 @@ fn every_rendered_text_reads_back_as_it_was_rendered() {
 }
 
 #[test]
+fn bytes_end_at_their_last_line_and_read_as_text_with_each_lost_run_marked() {
+    let ended = ["one\ntwo\nthr", "one"].map(|bytes| Bytes::ended(&Bytes::from(bytes)));
+    let torn = Bytes::new(vec![b'a', 0xff, b'b']);
+    assert_eq!(ended, ["one\ntwo\n", ""].map(Bytes::from));
+    assert_eq!([&torn, &Bytes::from("ab")].map(Text::mended), ["a\u{fffd}b", "ab"].map(Text::from));
+    assert!(Text::try_from(&torn).is_err());
+    assert!(Text::try_from(&Bytes::from("ab")).is_ok_and(|read| read == Text::from("ab")));
+}
+
+#[test]
+fn a_joint_stands_between_the_parts_it_joins_and_is_found_in_the_whole() {
+    let joined = [Joint::Listed, Joint::Lines].map(|joint| joint.joining(["a", "b"]));
+    assert_eq!(joined, ["a, b", "a\nb\n"].map(Text::from));
+    assert_eq!(Joint::Listed.within(&Text::from("a, b, c")), [", ", ", "].map(Text::from));
+}
+
+#[test]
 fn a_location_names_its_parts_its_parents_and_what_it_is_under() {
     let path = Location::from("/w/crates/ci/src/mutants.rs");
     let base = Location::from("/w/crates");
@@ -161,7 +178,7 @@ fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() {
     assert_eq!(renamed(Renaming::Extension, "json"), Location::from("/w/crates/ci/src/mutants.json"));
     assert_eq!(renamed(Renaming::AddedExtension, "bak"), Location::from("/w/crates/ci/src/mutants.rs.bak"));
     assert_eq!(renamed(Renaming::Suffix, "-old"), Location::from("/w/crates/ci/src/mutants.rs-old"));
-    assert_eq!(Location::from(OsString::from("/w")), Location::from("/w"));
+    assert_eq!(Location::from(OsString::from("/w")), Location::from(&Text::from("/w")));
     assert_eq!(Size::from(&Bytes::from("abcd")), Size::new(4));
 }
 

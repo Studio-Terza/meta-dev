@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use number_ports::Count;
 use pipeline::Measure;
 use port_core::Serve;
 use test_failure::{Drawn, Failed, Passed};
-use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Unspanned, Wall};
+use timer_ports::{Deadline, Due, Elapsed, Minutes, Now, Pause, SystemClock, Timeout, Unit, Unspanned, Wall};
 
 #[test]
 fn walls_measure_never_negative_spans_that_add() {
@@ -12,8 +13,15 @@ fn walls_measure_never_negative_spans_that_add() {
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
     assert_eq!(spans.map(Duration::from), [3000, 0, 3040].map(Duration::from_millis));
-    assert_eq!("2.5".parse::<Elapsed>().map(|span| Wall::default().after(span)), Ok(Wall::new(5 * second / 2)));
+    assert_eq!("2.5".parse::<Elapsed>().map(Wall::unix), Ok(Wall::new(5 * second / 2)));
     assert_eq!("-1".parse::<Elapsed>(), Err(Unspanned));
+}
+
+#[test]
+fn a_span_counts_the_whole_units_it_holds_and_a_minute_holds_sixty_seconds() {
+    let span = Elapsed::from(Duration::from_millis(2_900));
+    assert_eq!([Unit::Seconds, Unit::Micros].map(|unit| span.whole(unit)), [2, 2_900_000].map(Count::new));
+    assert_eq!(Elapsed::from(Minutes::new(2)).whole(Unit::Seconds), Count::new(120));
 }
 
 #[test]

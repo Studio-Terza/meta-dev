@@ -3,10 +3,11 @@
 use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use failure_derive::Embedded;
-use file_ports::{Bytes, Joint, Location, Text};
+use file_ports::{Bytes, Joint, Location, Size, Text};
 use grammar::lines::KeptLines;
 use invariants::Ignoring;
 use json_ports::Json;
+use number_ports::Count;
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Step,
     TaskId, Turn, Unrecognised,
@@ -241,6 +242,19 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
         ),
         Passed::equal(&named("").is_err(), &true),
     ])
+}
+
+#[test]
+fn a_body_gives_the_words_quoted_from_it_and_no_others() -> Result<Passed, Failed> {
+    let said = Body::try_new(Text::from("Shall I merge it now?"))?;
+    let [within, beyond, silent] = ["merge it", "merge them", ""].map(|words| Body::try_new(Text::from(words)));
+    let quoted = [within?, beyond?, silent?].map(|quote| said.excerpt(&quote).map(|body| body.to_string()));
+    Passed::equal(&quoted, &[Some(String::from("merge it")), None, None])
+}
+
+#[test]
+fn a_cursor_is_the_size_already_read() -> Result<Passed, Failed> {
+    Passed::equal(&Size::from(Cursor::new(Count::new(7))), &Size::new(7))
 }
 
 #[test]

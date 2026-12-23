@@ -10,9 +10,7 @@ use port_derive::Ask;
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(
-    Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-)]
+#[derive(Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[display("{}", DateTime::<Utc>::from(*self).to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 pub struct Wall(i64);
 
@@ -40,6 +38,11 @@ impl Wall {
     #[must_use]
     pub fn now() -> Wall {
         Wall::from(SystemTime::now())
+    }
+
+    #[must_use]
+    pub fn unix(since: Elapsed) -> Wall {
+        Wall(0).after(since)
     }
 
     #[must_use]

@@ -1,4 +1,3 @@
-use std::borrow::Borrow;
 use std::convert::Infallible;
 use std::fmt::Display;
 use std::str::FromStr;
@@ -43,8 +42,9 @@ impl Joint {
             Joint::Lines => Some(Text::default()),
             Joint::Run | Joint::Words | Joint::Listed | Joint::Path | Joint::Rows => None,
         };
-        let told: Vec<Text> = parts.into_iter().map(|part| Text::told(&part)).chain(ending).collect();
-        Text(told.join(self.to_string().as_str()))
+        let told = parts.into_iter().map(|part| Text::told(&part)).chain(ending);
+        let spelled: Vec<_> = told.map(|part| part.0).collect();
+        Text(spelled.join(self.to_string().as_str()))
     }
 
     #[must_use]
@@ -77,21 +77,9 @@ impl Text {
     }
 }
 
-impl Borrow<str> for Text {
-    fn borrow(&self) -> &str {
-        &self.0
-    }
-}
-
 impl AsRef<str> for Text {
     fn as_ref(&self) -> &str {
         &self.0
-    }
-}
-
-impl From<Text> for String {
-    fn from(text: Text) -> String {
-        text.0
     }
 }
 

@@ -12,6 +12,14 @@ fn counts_join_without_passing_the_largest_count() {
 }
 
 #[test]
+fn a_count_is_how_many_are_held_and_the_largest_number_stands_for_all_beyond_it() {
+    assert_eq!(Count::of(["a", "b", "a"]), Count::new(3));
+    assert_eq!([7, u128::MAX].map(Count::capped), [7, usize::MAX].map(Count::new));
+    assert_eq!([7, usize::MAX].map(|counted| i64::from(Count::new(counted))), [7, i64::MAX]);
+    assert_eq!(i64::from(Ordinal::past(Count::new(7))), 8);
+}
+
+#[test]
 fn a_count_shared_among_some_rounds_up_and_among_none_stays_whole() {
     assert_eq!(Count::shared(Count::new(7), Count::new(2)), Count::new(4));
     assert_eq!(Count::shared(Count::new(6), Count::new(2)), Count::new(3));

@@ -27,7 +27,7 @@ impl Environment for Process {
         named.map(|[name, value]| Variable { name, value }).collect()
     }
 
-    fn input(&self) -> Result<Text, Fault> {
-        Ok(Text::new(io::read_to_string(stdin())?))
+    fn input<Heard: From<Text>>(&self) -> Result<Heard, Fault> {
+        Ok(Text::new(io::read_to_string(stdin())?).into())
     }
 }

@@ -8,7 +8,7 @@ fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
     let agent = Agent::reconciling(Location::from("/w"), Location::from("/usr/bin:/bin"));
     let listed = agent
         .map_err(|unread| unread.to_string())
-        .and_then(|read| read.listed().map(String::from).map_err(|unlisted| unlisted.to_string()));
+        .and_then(|read| read.listed().map(|plist| plist.to_string()).map_err(|unlisted| unlisted.to_string()));
     let held = |fragment: &str| listed.as_ref().map(|shown| shown.contains(fragment)).map_err(ToString::to_string);
     assert_eq!(held("<key>Label</key>\n\t<string>design.reconcile</string>"), Ok(true));
     assert_eq!(held("<key>StartInterval</key>\n\t<integer>60</integer>"), Ok(true));
