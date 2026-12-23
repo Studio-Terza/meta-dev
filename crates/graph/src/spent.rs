@@ -24,7 +24,7 @@ use variant_ports::Meaning;
 )]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Stage {
+pub enum Stage {
     #[strum(message = "the wall time of the whole run")]
     Run,
     #[strum(message = "read the tree once and list its packages and crate roots")]
@@ -48,17 +48,17 @@ pub(crate) enum Stage {
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
-pub(crate) struct Timing {
+pub struct Timing {
     stage: Stage,
     micros: Count,
     said: Text,
 }
 
 #[derive(newtype_derive::Measure, Debug, Default)]
-pub(crate) struct Spent(BTreeMap<Stage, Elapsed>);
+pub struct Spent(BTreeMap<Stage, Elapsed>);
 
 impl Spent {
-    pub(crate) fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
+    pub fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
         let start = Wall::now();
         let made = work();
         let spent = Spent(BTreeMap::from([(stage, Wall::now().since(start))]));
@@ -66,7 +66,7 @@ impl Spent {
         made
     }
 
-    pub(crate) fn timings(&self) -> impl Iterator<Item = Timing> {
+    pub fn timings(&self) -> impl Iterator<Item = Timing> {
         self.0.iter().map(|(stage, spent)| Timing {
             stage: *stage,
             micros: spent.whole(Unit::Micros),

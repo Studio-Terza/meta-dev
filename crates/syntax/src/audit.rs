@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
 use std::ops::Not;
 
-use file_ports::Location;
+use file_ports::{Location, Text};
+use graph::Program;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
+use workspace::{Spotted, Tree};
 
-use crate::cited::{Behaviour, Named};
+use crate::cited::{Behaviour, Named, Placed};
 use crate::failure::Failure;
-use crate::spans::Placed;
-use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,7 +44,7 @@ struct Cited {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Domain(String);
+struct Domain(Text);
 
 #[derive(Debug)]
 enum Target<'audit> {
@@ -54,14 +54,14 @@ enum Target<'audit> {
 }
 
 impl Audit {
-    pub(crate) fn unplaced(self, tree: &Tree) -> Vec<Failure> {
+    pub(crate) fn unplaced(self, tree: &Tree, program: &Program) -> Vec<Failure> {
         let Audit { abstraction, proposal } = self;
         let homes = abstraction.iter().filter_map(|named| named.home.as_ref());
         let merged = proposal.iter().flat_map(|each| each.merges.iter());
         let missing = homes.chain(merged).filter_map(|cited| {
-            let Spotted { real, shown } = cited.path.spotted(tree);
+            let Spotted { shown, .. } = cited.path.spotted(tree);
             let unplaced = || Failure::Unplaced { path: Location::clone(&shown), item: cited.item.clone() };
-            cited.item.placed(tree, &real).is_empty().then(unplaced)
+            cited.item.placed(program, &shown).is_empty().then(unplaced)
         });
         let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
             Target::Covered => None,

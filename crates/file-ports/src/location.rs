@@ -50,6 +50,12 @@ pub enum Naming {
     Extension,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sight {
+    Plain,
+    Dotted,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Renaming {
     Extension(Text),
@@ -76,6 +82,12 @@ impl Location {
             Naming::Extension => self.0.extension(),
         };
         named.map(|name| Location(PathBuf::from(name)))
+    }
+
+    #[must_use]
+    pub fn sight(&self) -> Sight {
+        let first = self.0.file_name().and_then(|name| name.as_encoded_bytes().first());
+        if first == Some(&b'.') { Sight::Dotted } else { Sight::Plain }
     }
 
     #[must_use]

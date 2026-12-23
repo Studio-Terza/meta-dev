@@ -15,7 +15,7 @@ use toml_ports::Unread;
 use cache::{Cache, Compared, Drift, Recording};
 use gathering::Gathering;
 pub use root::Root;
-pub use syntax::Holding;
+use workspace::Holding;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {

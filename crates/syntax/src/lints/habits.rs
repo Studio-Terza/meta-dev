@@ -2,21 +2,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{
+    Item, Kind, Known, Literal, Looping, Named, Place, Program, Said, Seen, Speech, Standard, Trim, Utterance,
+};
 use variant_ports::Enumerated;
+use workspace::{Charter, Package};
 
-use crate::claims::{Item, Kind, Trim};
-use crate::finding::{Finding, Found};
-use crate::heard::{Looping, Place, Said, Utterance};
-use crate::known::Known;
-use crate::model::Written;
-use crate::named::Named;
-use crate::program::{Program, Speech};
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::standard::{Seen, Standard};
-use crate::workspace::{Charter, Package};
 
-#[derive(Debug)]
-pub(crate) struct Habits;
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Habits<'held> {
+    speech: &'held Speech,
+    charter: Charter,
+}
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
 enum Aside {
@@ -128,65 +127,66 @@ enum Spoken {
     Primitive { held: Text },
 }
 
-impl Habits {
-    pub(crate) fn judged(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+impl<'held> Habits<'held> {
+    pub(crate) fn judged(program: &'held Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let known: BTreeMap<&Item, Charter> =
             packages.iter().map(|package| (&package.krate, package.charter())).collect();
         let primitive = Standard::every().into_iter().filter(|held| held.seen() == Seen::Primitive);
         let primitives: BTreeSet<Item> = primitive.map(|held| held.item(Kind::Type)).collect();
         let speeches = program.bodies.iter().flat_map(|speech| {
             let charter = known.get(&speech.filing.krate).copied().unwrap_or(Charter::Plain);
-            let said = speech.said.iter().filter_map(move |heard| speech.judged(charter, heard));
-            said.chain(speech.primitive(charter, &primitives))
+            let habits = Habits { speech, charter };
+            let said = speech.said.iter().filter_map(move |heard| habits.found(heard));
+            said.chain(habits.primitive(&primitives))
         });
         speeches.collect()
     }
-}
 
-impl Speech {
-    fn primitive(&self, charter: Charter, primitives: &BTreeSet<Item>) -> Vec<Finding> {
-        let judged = match (self.filing.place, charter) {
-            (Place::Shipped, Charter::Plain) => self.claims.as_slice(),
+    fn primitive(self, primitives: &BTreeSet<Item>) -> Vec<Finding> {
+        let Habits { speech, charter } = self;
+        let judged = match (speech.filing.place, charter) {
+            (Place::Shipped, Charter::Plain) => speech.claims.as_slice(),
             (Place::Shipped, Charter::Port) | (Place::Tests, _) => &[],
         };
         let named = judged.iter().filter_map(|claim| {
             let held = primitives.get(&claim.object.trimmed(Trim::Declared))?;
-            Some(claim.line.found(&Spoken::Primitive { held: Text::from(held) }))
+            let spoken = Spoken::Primitive { held: Text::from(held) };
+            Some(Rule::WrittenLeaves.found(&speech.filing.path, claim.line, &spoken))
         });
-        named.map(|found| found.in_file(Rule::WrittenLeaves, &self.filing.path)).collect()
+        named.collect()
     }
 
-    fn judged(&self, charter: Charter, heard: &Utterance) -> Option<Finding> {
-        let place = self.filing.place;
-        let Utterance { said, line } = heard;
-        let (rule, found): (Rule, Found) = match said {
-            Said::Commented => (Rule::NoComments, line.found(&Aside::Comment)),
-            Said::Lifetime(name) => {
-                let letter = Some(name).filter(|word| word.as_ref().chars().nth(1).is_none())?;
-                (Rule::NamedLifetimes, line.found(&Unnamed::Letter(letter)))
+    fn found(self, heard: &Utterance) -> Option<Finding> {
+        let filing = &self.speech.filing;
+        let (path, place, line) = (&filing.path, filing.place, heard.line);
+        let stated = |stated: Stated| Rule::ExpressionFlow.found(path, line, &stated);
+        match &heard.said {
+            Said::Commented => Some(Rule::NoComments.found(path, line, &Aside::Comment)),
+            Said::Lettered(name) => Some(Rule::NamedLifetimes.found(path, line, &Unnamed::Letter(name))),
+            Said::Dropped => Some(stated(Stated::Dropped)),
+            Said::Unanswered => Some(stated(Stated::Unanswered)),
+            Said::Looped(looping) => Some(stated(Stated::Looped(*looping))),
+            Said::Assigned => Some(stated(Stated::Assigned)),
+            Said::Compounded => Some(stated(Stated::Compounded)),
+            Said::Erased => Some(Rule::NoDyn.found(path, line, &Erased::Object)),
+            Said::Nested => Some(Rule::HiddenTypes.found(path, line, &Buried::Item)),
+            Said::Attributed(known) => Apart::of(*known, place).map(|apart| Rule::OneBuild.found(path, line, &apart)),
+            Said::Wrote(literal) => {
+                let wrote = Wrote::of(*literal, self.charter, place);
+                wrote.map(|written| Rule::WrittenLeaves.found(path, line, &written))
             }
-            Said::Dropped => (Rule::ExpressionFlow, line.found(&Stated::Dropped)),
-            Said::Unanswered => (Rule::ExpressionFlow, line.found(&Stated::Unanswered)),
-            Said::Looped(looping) => (Rule::ExpressionFlow, line.found(&Stated::Looped(*looping))),
-            Said::Assigned => (Rule::ExpressionFlow, line.found(&Stated::Assigned)),
-            Said::Compounded => (Rule::ExpressionFlow, line.found(&Stated::Compounded)),
-            Said::Erased => (Rule::NoDyn, line.found(&Erased::Object)),
-            Said::Nested => (Rule::HiddenTypes, line.found(&Buried::Item)),
-            Said::Attributed(known) => (Rule::OneBuild, line.found(&Apart::of(*known, place)?)),
-            Said::Wrote(written) => (Rule::WrittenLeaves, line.found(&Wrote::of(*written, charter, place)?)),
-        };
-        Some(found.in_file(rule, &self.filing.path))
+        }
     }
 }
 
 impl Wrote {
-    fn of(written: Written, charter: Charter, place: Place) -> Option<Wrote> {
-        match (place, charter, written) {
-            (Place::Shipped, _, Written::Constant) => Some(Wrote::Constant),
-            (Place::Shipped, Charter::Plain, Written::Flag) => Some(Wrote::Flag),
-            (Place::Shipped, Charter::Plain, Written::Number) => Some(Wrote::Number),
-            (Place::Shipped, Charter::Plain, Written::Text) => Some(Wrote::Text),
-            (Place::Shipped, Charter::Port, Written::Flag | Written::Number | Written::Text) | (Place::Tests, _, _) => {
+    fn of(literal: Literal, charter: Charter, place: Place) -> Option<Wrote> {
+        match (place, charter, literal) {
+            (Place::Shipped, _, Literal::Constant) => Some(Wrote::Constant),
+            (Place::Shipped, Charter::Plain, Literal::Flag) => Some(Wrote::Flag),
+            (Place::Shipped, Charter::Plain, Literal::Number) => Some(Wrote::Number),
+            (Place::Shipped, Charter::Plain, Literal::Text) => Some(Wrote::Text),
+            (Place::Shipped, Charter::Port, Literal::Flag | Literal::Number | Literal::Text) | (Place::Tests, _, _) => {
                 None
             }
         }

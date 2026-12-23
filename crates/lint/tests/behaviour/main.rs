@@ -7,12 +7,13 @@ use dispatch_ports::{Call, Ran as Spoke, SystemShell};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Directory, Disk, Files, Joint, Location, Text};
 use json_ports::{Json, JsonFailure};
-use lint::{Holding, Lint, Root};
+use lint::{Lint, Root};
 use number_ports::Count;
 use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed, Scratch};
 use timer_ports::Timeout;
 use transcript_ports::ProjectSlug;
+use workspace::Holding;
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";

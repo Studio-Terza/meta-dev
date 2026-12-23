@@ -1,0 +1,29 @@
+[package]
+name = "graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
+pipeline = { path = "../pipeline" }
+serde.workspace = true
+strum.workspace = true
+thread-ports = { path = "../thread-ports" }
+timer-ports = { path = "../timer-ports" }
+variant-ports = { path = "../variant-ports" }
+
+[lints]
+workspace = true

@@ -487,6 +487,7 @@ version = "0.1.0"
 dependencies = [
  "derive_more",
  "invariants",
+ "json-ports",
  "pipeline",
  "proptest",
  "serde",
@@ -550,6 +551,7 @@ dependencies = [
  "proptest",
  "test-failure",
  "timer-ports",
+ "workspace",
 ]
 
 [[package]]
@@ -671,6 +673,25 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+]
+
+[[package]]
+name = "graph"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "invariants",
+ "json-derive",
+ "json-ports",
+ "newtype",
+ "newtype-derive",
+ "number-ports",
+ "pipeline",
+ "serde",
+ "strum",
+ "thread-ports",
+ "timer-ports",
+ "variant-ports",
 ]
 
 [[package]]
@@ -858,6 +879,7 @@ dependencies = [
  "toml-ports",
  "transcript-ports",
  "variant-ports",
+ "workspace",
 ]
 
 [[package]]
@@ -1442,8 +1464,10 @@ name = "syntax"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive_more",
  "failure-derive",
  "file-ports",
+ "graph",
  "invariants",
  "json-derive",
  "json-ports",
@@ -1455,15 +1479,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "ra-ap-rustc_lexer",
- "rayon",
  "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
- "timer-ports",
+ "thread-ports",
  "toml-ports",
  "variant-ports",
+ "workspace",
 ]
 
 [[package]]
@@ -1515,6 +1539,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "thread-ports"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "thiserror",
 ]
 
 [[package]]
@@ -1601,7 +1633,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "number-ports",
- "pipeline",
  "serde",
  "thiserror",
  "toml",
@@ -1825,6 +1856,22 @@ name = "winnow"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
+
+[[package]]
+name = "workspace"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "graph",
+ "invariants",
+ "json-ports",
+ "pipeline",
+ "serde",
+ "strum",
+ "thiserror",
+ "toml-ports",
+ "variant-ports",
+]
 
 [[package]]
 name = "zmij"

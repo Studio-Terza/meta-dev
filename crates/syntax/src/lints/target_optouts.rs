@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
-use file_ports::Text;
+use graph::Program;
+use workspace::{Lacking, Package, Unopted};
 
 use crate::finding::Finding;
-use crate::program::Program;
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct TargetOptouts;
@@ -13,14 +12,15 @@ pub(crate) struct TargetOptouts;
 #[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
 enum Building<'held> {
     #[strum(to_string = "{0}", message = "declare the target with test = false, doctest = false and bench = false")]
-    Unopted(&'held Text),
+    Unopted(&'held Unopted),
 }
 
 impl TargetOptouts {
     pub(crate) fn judged(_: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let unopted = packages.iter().flat_map(|package| {
-            let found = package.unopted.iter().map(|target| target.line.found(&Building::Unopted(&target.name)));
-            found.map(|each| package.flagged(Rule::TargetOptouts, each))
+            package.lacking.iter().map(|Lacking { problem, line }| {
+                Rule::TargetOptouts.found(&package.manifest, *line, &Building::Unopted(problem))
+            })
         });
         unopted.collect()
     }

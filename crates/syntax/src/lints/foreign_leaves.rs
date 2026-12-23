@@ -2,13 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Author, Id, Item, Kind, Mark, Program, Resolved, Slot};
+use workspace::{Charter, Package};
 
-use crate::claims::{Item, Kind, Mark};
 use crate::finding::Finding;
-use crate::program::Program;
-use crate::resolved::{Author, Id, Resolved, Slot};
 use crate::rule::Rule;
-use crate::workspace::{Charter, Package};
 
 #[derive(Debug)]
 pub(crate) struct ForeignLeaves<'held> {
@@ -32,10 +30,25 @@ enum Side {
     Core,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wrapping {
+    Newtype,
+    Several,
+}
+
+impl Wrapping {
+    fn of(graph: &Resolved, owner: Id) -> Wrapping {
+        match graph.fields(owner).collect::<Vec<&Slot>>().as_slice() {
+            [_alone] => Wrapping::Newtype,
+            [] | [_, ..] => Wrapping::Several,
+        }
+    }
+}
+
 impl<'held> ForeignLeaves<'held> {
     pub(crate) fn judged(program: &'held Program, packages: &'held [Arc<Package>]) -> Vec<Finding> {
         let graph = &program.graph;
-        let wrapping = graph.owners().filter(|owned| graph.fields(owned.owner).count() == 1);
+        let wrapping = graph.owners().filter(|owned| Wrapping::of(graph, owned.owner) == Wrapping::Newtype);
         let constructing = wrapping.flat_map(|owned| {
             let detached = owned.members.iter().map(|member| member.method);
             detached.filter(move |method| {
@@ -61,21 +74,20 @@ impl<'held> ForeignLeaves<'held> {
             leaf: Text::from(self.graph.item(*held)),
         });
         let path = &self.graph.filing(slot.file).path;
-        leaked.map(|leaf| slot.line.found(&leaf).in_file(Rule::ForeignLeaves, path)).collect()
+        leaked.map(|leaf| Rule::ForeignLeaves.found(path, slot.line, &leaf)).collect()
     }
 
     fn placed(&self, slot: &Slot) -> Side {
         let charter = self.known.get(&self.graph.filing(slot.file).krate).copied().unwrap_or(Charter::Plain);
         let above = self.graph.item(slot.above);
-        let place = self.graph.item(slot.held).marks().last().copied();
-        let free = above.steps().iter().all(|step| matches!(Kind::from(step), Kind::Module | Kind::Term));
-        let bordering = match (charter, place) {
-            (Charter::Plain, _) => false,
-            (Charter::Port, Some(Mark::Held)) => self.graph.fields(slot.above).count() == 1,
-            (Charter::Port, _signature) => {
-                free || self.graph.author(slot.above) == Author::Theirs || self.constructors.contains(&slot.above)
+        let bordering = || match self.graph.item(slot.held).marks().last() {
+            Some(Mark::Held) => Wrapping::of(self.graph, slot.above) == Wrapping::Newtype,
+            _signature => {
+                above.steps().iter().all(|step| matches!(Kind::from(step), Kind::Module | Kind::Term))
+                    || self.graph.author(slot.above) == Author::Theirs
+                    || self.constructors.contains(&slot.above)
             }
         };
-        if bordering { Side::Boundary } else { Side::Core }
+        if charter == Charter::Port && bordering() { Side::Boundary } else { Side::Core }
     }
 }

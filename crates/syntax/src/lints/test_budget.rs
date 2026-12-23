@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
+use graph::{Line, Place, Program};
 use number_ports::{Count, Permille};
 use pipeline::Measure;
+use workspace::Package;
 
-use crate::finding::{Finding, Line};
-use crate::heard::Place;
-use crate::program::Program;
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct TestBudget;
@@ -28,9 +27,7 @@ impl TestBudget {
         let tests = Count::total(files().filter(|filing| filing.place == Place::Tests).map(|filing| filing.lines));
         let most = Permille::new(180);
         let over = packages.first().filter(|_package| Permille::of(tests, lines) > most);
-        let first = Line::new(Count::new(1));
-        let found = over
-            .map(|package| package.flagged(Rule::TestBudget, first.found(&Overspent::Tests { lines, tests, most })));
-        Vec::from_iter(found)
+        let spent = Overspent::Tests { lines, tests, most };
+        Vec::from_iter(over.map(|package| Rule::TestBudget.found(&package.manifest, Line::default(), &spent)))
     }
 }

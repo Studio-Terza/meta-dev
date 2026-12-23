@@ -1,16 +1,16 @@
-use std::{fmt, iter};
+use std::iter;
+use std::sync::Arc;
 
 use file_ports::Text;
 use json_derive::Ours;
 use number_ports::Ordinal;
 
-use crate::finding::Line;
 use crate::known::Known;
-use crate::named::{Named, Shared};
-use crate::spelling::{Rooting, Spelling};
+use crate::line::Line;
+use crate::named::Named;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Kind {
+pub enum Kind {
     Crate,
     Module,
     Type,
@@ -28,7 +28,7 @@ pub(crate) enum Kind {
 #[derive(strum::Display, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Mark {
+pub enum Mark {
     UsedWhole,
     Exported,
     Consumed,
@@ -51,7 +51,7 @@ pub(crate) enum Mark {
 }
 
 #[derive(strum::Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Step {
+pub enum Step {
     #[strum(to_string = "{name}")]
     Named { kind: Kind, name: Named },
     #[strum(to_string = "{0}")]
@@ -61,57 +61,57 @@ pub(crate) enum Step {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Along {
+pub enum Along {
     Above,
     Within,
     Apart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Item {
+pub struct Item {
     krate: Named,
-    path: Shared<[Step]>,
+    path: Arc<[Step]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Node<'held> {
+pub struct Node<'held> {
     krate: &'held Named,
     path: &'held [Step],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Kin {
+pub enum Kin {
     Own,
     Foreign,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Grain {
+pub enum Grain {
     Whole,
     Rooted,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Trim {
+pub enum Trim {
     Unmarked,
     Declared,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Writing {
+pub enum Writing {
     Rooted,
     Below,
     Global,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Anchor {
+pub enum Anchor {
     Written { writing: Writing, opened: Ordinal },
     Known,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Relation {
+pub enum Relation {
     Declares,
     Exports,
     Holds,
@@ -120,14 +120,8 @@ pub(crate) enum Relation {
     Binds(Anchor),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Written {
-    pub names: Vec<Named>,
-    pub writing: Writing,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Claim {
+pub struct Claim {
     pub subject: Item,
     pub relation: Relation,
     pub object: Item,
@@ -135,11 +129,13 @@ pub(crate) struct Claim {
 }
 
 impl Step {
-    pub(crate) fn of(kind: Kind, name: &Named) -> Step {
+    #[must_use]
+    pub fn of(kind: Kind, name: &Named) -> Step {
         Step::Named { kind, name: name.clone() }
     }
 
-    pub(crate) fn mark(&self) -> Option<Mark> {
+    #[must_use]
+    pub fn mark(&self) -> Option<Mark> {
         match self {
             Step::Marked(held) => Some(*held),
             Step::Named { .. } | Step::Spot(_) => None,
@@ -164,25 +160,32 @@ impl From<&Item> for Text {
             Kind::Term | Kind::Module => item.path.last(),
             _node => inside.find(|step| !matches!(Kind::from(*step), Kind::Module | Kind::Meta)),
         };
-        shown.map_or_else(|| Text::told(&item.krate), Text::told)
+        shown.map_or_else(|| Text::from(&item.krate), Text::told)
     }
 }
 
 impl Item {
-    pub(crate) fn krate(name: &(impl fmt::Display + ?Sized)) -> Item {
-        let spelled: String = name.to_string().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
-        Item { krate: Named::from(spelled.as_str()), path: iter::empty().collect() }
+    #[must_use]
+    pub fn krate(krate: Named) -> Item {
+        Item { krate, path: iter::empty().collect() }
     }
 
-    pub(crate) fn standard() -> Item {
-        Item::krate("std")
+    #[must_use]
+    pub fn packaged(name: &Text) -> Item {
+        Item::krate(Named::told(&name.identifier()))
+    }
+
+    #[must_use]
+    pub fn standard() -> Item {
+        Item::krate(Named::told(&Known::Std))
     }
 
     pub(crate) fn preluded(step: Step) -> Item {
         Item::standard().stepping([Step::Marked(Mark::Prelude), step])
     }
 
-    pub(crate) fn below(&self, kind: Kind, path: &[Named]) -> Item {
+    #[must_use]
+    pub fn below(&self, kind: Kind, path: &[Named]) -> Item {
         let within = path.split_last().map(|(last, under)| {
             let steps = under.iter().map(|step| Step::of(Kind::Module, step));
             steps.chain([Step::of(kind, last)]).collect::<Vec<Step>>()
@@ -190,19 +193,23 @@ impl Item {
         self.stepping(within.unwrap_or_default())
     }
 
-    pub(crate) fn mark(&self) -> Option<Mark> {
+    #[must_use]
+    pub fn mark(&self) -> Option<Mark> {
         self.path.last().and_then(Step::mark)
     }
 
     pub(crate) fn shaping(&self) -> Option<&Step> {
-        self.path.iter().rev().take(2).find(|step| matches!(step, Step::Spot(_) | Step::Marked(_)))
+        match &*self.path {
+            [.., shape @ (Step::Spot(_) | Step::Marked(_))] | [.., shape @ (Step::Spot(_) | Step::Marked(_)), _] => {
+                Some(shape)
+            }
+            _named => None,
+        }
     }
 
-    pub(crate) fn along(&self, path: &[Named]) -> Along {
-        let named = |step: &'_ Step, other: &Named| match step {
-            Step::Named { name, .. } => name == other,
-            Step::Marked(_) | Step::Spot(_) => false,
-        };
+    #[must_use]
+    pub fn along(&self, path: &[Named]) -> Along {
+        let named = |step: &Step, other: &Named| matches!(step, Step::Named { name, .. } if name == other);
         match path.split_first() {
             Some((krate, below))
                 if self.krate == *krate && self.path.iter().zip(below).all(|(at, to)| named(at, to)) =>
@@ -213,19 +220,23 @@ impl Item {
         }
     }
 
-    pub(crate) fn parameter(at: Ordinal) -> Item {
-        Item::preluded(Step::of(Kind::Local, &Named::from(at.to_string().as_str())))
+    #[must_use]
+    pub fn parameter(at: Ordinal) -> Item {
+        Item::preluded(Step::of(Kind::Local, &Named::told(&at)))
     }
 
-    pub(crate) fn kind(&self) -> Kind {
+    #[must_use]
+    pub fn kind(&self) -> Kind {
         self.path.last().map_or(Kind::Crate, Kind::from)
     }
 
-    pub(crate) fn steps(&self) -> &[Step] {
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
         &self.path
     }
 
-    pub(crate) fn crated(&self, grain: Grain) -> Item {
+    #[must_use]
+    pub fn crated(&self, grain: Grain) -> Item {
         let kept = match grain {
             Grain::Whole => None,
             Grain::Rooted => self.path.first().cloned(),
@@ -233,28 +244,37 @@ impl Item {
         Item { krate: self.krate.clone(), path: kept.into_iter().collect() }
     }
 
-    pub(crate) fn kin(&self, other: &Item) -> Kin {
+    #[must_use]
+    pub fn kin(&self, other: &Item) -> Kin {
         if other.krate == self.krate { Kin::Own } else { Kin::Foreign }
     }
 
-    pub(crate) fn marking(&self, mark: Mark) -> Item {
+    #[must_use]
+    pub fn marking(&self, mark: Mark) -> Item {
         self.stepping([Step::Marked(mark)])
     }
 
-    pub(crate) fn stepping(&self, deeper: impl IntoIterator<Item = Step>) -> Item {
+    #[must_use]
+    pub fn stepping(&self, deeper: impl IntoIterator<Item = Step>) -> Item {
         let steps = self.path.iter().cloned().chain(deeper);
         Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
-    pub(crate) fn node(&self, trim: Trim) -> Node<'_> {
-        let kept = match trim {
-            Trim::Unmarked => self.path.iter().take_while(|step| step.mark().is_none()).count(),
-            Trim::Declared => self.path.iter().take_while(|step| Kind::from(*step) == Kind::Module).count() + 1,
+    #[must_use]
+    pub fn node(&self, trim: Trim) -> Node<'_> {
+        let ending = match trim {
+            Trim::Unmarked => self.path.iter().position(|step| step.mark().is_some()),
+            Trim::Declared => self.path.iter().position(|step| Kind::from(step) != Kind::Module),
         };
-        Node { krate: &self.krate, path: self.path.get(..kept).unwrap_or(&self.path) }
+        let kept = ending.and_then(|at| match trim {
+            Trim::Unmarked => self.path.get(..at),
+            Trim::Declared => self.path.get(..=at),
+        });
+        Node { krate: &self.krate, path: kept.unwrap_or(&self.path) }
     }
 
-    pub(crate) fn trimmed(&self, trim: Trim) -> Item {
+    #[must_use]
+    pub fn trimmed(&self, trim: Trim) -> Item {
         Item::from(self.node(trim))
     }
 
@@ -263,21 +283,24 @@ impl Item {
         home.stepping(self.path.iter().skip(owner).cloned())
     }
 
-    pub(crate) fn marks(&self) -> Vec<Mark> {
+    #[must_use]
+    pub fn marks(&self) -> Vec<Mark> {
         self.path.iter().filter_map(Step::mark).collect()
     }
 
-    pub(crate) fn inside(&self) -> Vec<Named> {
-        let within = self.path.iter().skip(1).take_while(|step| Kind::from(*step) == Kind::Module);
-        within.map(Named::from).collect()
+    #[must_use]
+    pub fn inside(&self) -> Vec<Named> {
+        let below = self.path.split_first().into_iter().flat_map(|(_root, below)| below);
+        below.take_while(|step| Kind::from(*step) == Kind::Module).map(Named::from).collect()
     }
 
-    pub(crate) fn spelled(&self, grain: Grain) -> Vec<Named> {
-        let above = match grain {
-            Grain::Whole => 0,
-            Grain::Rooted => 1,
+    #[must_use]
+    pub fn spelled(&self, grain: Grain) -> Vec<Named> {
+        let steps = match (grain, self.path.split_first()) {
+            (Grain::Rooted, Some((_root, below))) => below,
+            (Grain::Rooted, None) | (Grain::Whole, _) => &*self.path,
         };
-        self.path.iter().skip(above).map(Named::from).collect()
+        steps.iter().map(Named::from).collect()
     }
 }
 
@@ -288,11 +311,13 @@ impl From<Node<'_>> for Item {
 }
 
 impl Node<'_> {
-    pub(crate) fn kin(self, other: Node<'_>) -> Kin {
+    #[must_use]
+    pub fn kin(self, other: Node<'_>) -> Kin {
         if other.krate == self.krate { Kin::Own } else { Kin::Foreign }
     }
 
-    pub(crate) fn kind(&self) -> Kind {
+    #[must_use]
+    pub fn kind(&self) -> Kind {
         self.path.last().map_or(Kind::Crate, Kind::from)
     }
 }
@@ -301,7 +326,7 @@ impl From<&Step> for Named {
     fn from(step: &Step) -> Named {
         match step {
             Step::Named { name, .. } => name.clone(),
-            Step::Marked(_) | Step::Spot(_) => Named::from(step.to_string().as_str()),
+            Step::Marked(_) | Step::Spot(_) => Named::told(step),
         }
     }
 }
@@ -309,39 +334,6 @@ impl From<&Step> for Named {
 impl From<&Item> for Named {
     fn from(item: &Item) -> Named {
         item.path.last().map_or_else(|| item.krate.clone(), Named::from)
-    }
-}
-
-impl Written {
-    pub(crate) fn of(names: Vec<Named>, writing: Writing) -> Written {
-        Written { names, writing }
-    }
-
-    pub(crate) fn spelling(spelling: &Spelling, from: &[Named]) -> Option<Written> {
-        let segments = &spelling.names;
-        let above = |named: &&Named| named.known() == Some(Known::Super);
-        match (spelling.rooting, segments.split_first()) {
-            (Rooting::Global, _) => Some(Written::of(segments.clone(), Writing::Global)),
-            (Rooting::Relative, None) => None,
-            (Rooting::Relative, Some((first, rest))) => match first.known() {
-                Some(Known::Crate) => Some(Written::of(rest.to_vec(), Writing::Rooted)),
-                Some(Known::Own) => Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted)),
-                Some(Known::Super) => {
-                    let climbed = segments.iter().take_while(above).count();
-                    from.len().checked_sub(climbed).map(|kept| {
-                        let base = from.iter().take(kept);
-                        let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
-                        Written::of(names, Writing::Rooted)
-                    })
-                }
-                _named => Some(Written::of(segments.clone(), Writing::Below)),
-            },
-        }
-    }
-
-    pub(crate) fn longer(&self, tail: &[Named]) -> Written {
-        let names = self.names.iter().chain(tail).cloned().collect();
-        Written { names, writing: self.writing }
     }
 }
 
@@ -364,7 +356,8 @@ impl Relation {
 }
 
 impl Claim {
-    pub(crate) fn new(subject: Item, relation: Relation, object: Item, line: Line) -> Claim {
+    #[must_use]
+    pub fn new(subject: Item, relation: Relation, object: Item, line: Line) -> Claim {
         Claim { subject, relation, object, line }
     }
 }

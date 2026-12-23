@@ -2,15 +2,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Id, Kind, Known, Mark, Named, Program, Relation, Resolved, Row};
+use workspace::Package;
 
-use crate::claims::{Kind, Mark, Relation};
 use crate::finding::Finding;
-use crate::known::Known;
-use crate::named::Named;
-use crate::program::Program;
-use crate::resolved::{Id, Resolved, Row};
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct Functions;
@@ -60,6 +56,6 @@ impl Functions {
     }
 
     fn finding(graph: &Resolved, row: &Row, rule: Rule, stray: &Stray) -> Finding {
-        row.line.found(stray).in_file(rule, &graph.filing(row.file).path)
+        rule.found(&graph.filing(row.file).path, row.line, stray)
     }
 }

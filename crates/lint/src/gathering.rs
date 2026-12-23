@@ -4,8 +4,8 @@ use std::iter;
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
 use pipeline::{Measure, Stepping, Walk};
-use syntax::{Filed, Holding, Reading, Reads, Rooted};
 use variant_ports::Enumerated;
+use workspace::{Holding, Reading, Reads, Rooted};
 
 use crate::ignored::Ignored;
 
@@ -48,28 +48,22 @@ impl<Held: Files> Gathering<'_, Held> {
     }
 
     fn entered(files: &Held, directory: &Location) -> Level {
-        let beside = directory.join(Filed::Manifest);
-        let manifest = Some(&beside).filter(|manifest| files.kind(manifest) == Kind::File);
         let entries = files.entries(directory).ignoring(Ignored::Unlisted).unwrap_or_default();
-        let kinded: Vec<Entry> =
-            entries.into_iter().map(|entry| Entry { kind: files.kind(&entry), path: entry }).collect();
-        let directories = kinded
-            .iter()
-            .filter(|entry| entry.kind == Kind::Directory)
-            .filter(|entry| Reads::directory(&entry.path, manifest) == Reading::Read);
-        let held = kinded.iter().filter(|entry| entry.kind == Kind::File);
-        let sources = held.filter(|entry| Reads::file(&entry.path) == Reading::Read);
-        Level {
-            directories: directories.map(|entry| entry.path.clone()).collect(),
-            sources: sources.map(|entry| entry.path.clone()).collect(),
+        match Reads::entered(&entries) {
+            Reading::Passed => Level::default(),
+            Reading::Read => Measure::total(entries.into_iter().map(|entry| Level::of(files.kind(&entry), entry))),
         }
     }
 }
 
-#[derive(Debug)]
-struct Entry {
-    path: Location,
-    kind: Kind,
+impl Level {
+    fn of(kind: Kind, entry: Location) -> Level {
+        match (kind, Reads::file(&entry)) {
+            (Kind::Directory, _) => Level { directories: vec![entry], sources: Vec::new() },
+            (Kind::File, Reading::Read) => Level { directories: Vec::new(), sources: vec![entry] },
+            _unread => Level::default(),
+        }
+    }
 }
 
 impl<'files, Held: Files> Stepping for Gathering<'files, Held> {

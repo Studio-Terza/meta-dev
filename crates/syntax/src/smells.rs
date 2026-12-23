@@ -1,12 +1,12 @@
 use file_ports::{Location, Text};
+use graph::Program;
 use json_derive::Ours;
 use number_ports::Ordinal;
+use workspace::{Spotted, Tree};
 
-use crate::cited::Named;
+use crate::cited::{Named, Placed};
 use crate::finding::Findings;
 use crate::rule::Rule;
-use crate::spans::Placed;
-use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,10 +53,10 @@ pub(crate) struct Smelled {
 }
 
 impl Smells {
-    pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
+    pub(crate) fn judged(self, half: Half, tree: &Tree, program: &Program, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
             let Spotted { real, shown } = smell.path.spotted(tree);
-            let placed = smell.item.as_ref().map(|named| named.placed(tree, &real));
+            let placed = smell.item.as_ref().map(|named| named.placed(program, &shown));
             let standing = match (smell.fixed, tree.below(&real).next(), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, None, _) => Standing::Gone,

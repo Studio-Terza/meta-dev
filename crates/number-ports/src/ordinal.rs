@@ -22,6 +22,14 @@ impl Ordinal {
     }
 
     #[must_use]
+    pub fn past(earlier: Count) -> Ordinal {
+        match u64::try_from(earlier.taken()) {
+            Ok(counted) => Ordinal(NonZeroU64::MIN.saturating_add(counted)),
+            Err(_beyond) => Ordinal(NonZeroU64::MAX),
+        }
+    }
+
+    #[must_use]
     pub fn next(self) -> Ordinal {
         Ordinal(self.0.saturating_add(1))
     }

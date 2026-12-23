@@ -38,6 +38,7 @@ thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
+workspace = { path = "../workspace" }
 
 [dev-dependencies]
 failure-derive = { path = "../failure-derive" }

@@ -2,14 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Author, Id, Item, Kin, Kind, Mark, Program, Resolved, Slot, Standard, Typed};
+use workspace::{Charter, Package};
 
-use crate::claims::{Item, Kin, Kind, Mark};
 use crate::finding::Finding;
-use crate::program::Program;
-use crate::resolved::{Author, Id, Resolved, Slot, Typed};
 use crate::rule::Rule;
-use crate::standard::Standard;
-use crate::workspace::{Charter, Package};
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
 enum Holding {
@@ -55,7 +52,10 @@ impl BareOutcomes<'_> {
         let graph = &program.graph;
         let slots = || graph.slots().iter();
         let outcomes = slots().flat_map(Slot::types).filter(|made| made.known(graph) == Some(Standard::Outcome));
-        let erring = outcomes.filter_map(|made| made.within.get(1));
+        let erring = outcomes.filter_map(|made| match made.within.as_slice() {
+            [_passed, error, ..] => Some(error),
+            [] | [_] => None,
+        });
         let named = erring.flat_map(|error| error.leaf.held.iter().copied());
         let judge = BareOutcomes {
             graph,
@@ -80,21 +80,21 @@ impl BareOutcomes<'_> {
         let read = self.constructing(slot).filter(|constructed| *constructed == Standard::Flag);
         let typed = slot.types().filter(|typed| read.is_none() || typed.known(self.graph) != read);
         let held = typed.flat_map(|refused| self.holding(self.graph.item(slot.above), refused));
-        held.map(|holding| slot.line.found(&holding).in_file(Rule::BareOutcomes, &self.graph.filing(slot.file).path))
-            .collect()
+        let path = &self.graph.filing(slot.file).path;
+        held.map(|holding| Rule::BareOutcomes.found(path, slot.line, &holding)).collect()
     }
 
     fn holding(&self, above: &Item, typed: &Typed) -> Vec<Holding> {
         let named = || Text::from(above);
-        let inner = |at: usize| typed.within.get(at).and_then(|within| within.known(self.graph));
-        let nothing = (inner(0) == Some(Standard::Unit)).then(named);
+        let mut inner = typed.within.iter().map(|within| within.known(self.graph));
+        let nothing = (inner.next() == Some(Some(Standard::Unit))).then(named);
         let found = match typed.known(self.graph) {
             Some(Standard::Flag) => [Some(Holding::Flag(named())), None],
             Some(Standard::Tuple) => [Some(Holding::Tuple(named())), None],
             Some(Standard::Formatted) => [Some(Holding::Emptied(named())), None],
             Some(Standard::Performed | Standard::Threaded) => [nothing.map(Holding::Emptied), None],
             Some(Standard::Outcome) => {
-                let told = matches!(inner(1), Some(Standard::Text | Standard::Str));
+                let told = matches!(inner.next().flatten(), Some(Standard::Text | Standard::Str));
                 [nothing.map(Holding::Emptied), told.then(|| Holding::Told(named()))]
             }
             Some(Standard::Optional) => {
@@ -104,7 +104,7 @@ impl BareOutcomes<'_> {
             }
             Some(Standard::List) => [typed.leaf.marks.contains(&Mark::Mutated).then(|| Holding::Filled(named())), None],
             Some(Standard::TryFrom | Standard::TryInto) => {
-                let leaves = typed.types().skip(1).filter(|within| within.within.is_empty());
+                let leaves = typed.types().filter(|within| within.within.is_empty());
                 let mut read = leaves.flat_map(|within| &within.leaf.held).map(|held| self.graph.item(*held));
                 let standard = Item::standard();
                 let foreign = read.any(|item| item.kind() == Kind::Type && item.kin(&standard) == Kin::Own);

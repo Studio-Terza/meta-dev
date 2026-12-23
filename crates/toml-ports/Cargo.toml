@@ -17,7 +17,6 @@ bench = false
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 number-ports = { path = "../number-ports" }
-pipeline = { path = "../pipeline" }
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true

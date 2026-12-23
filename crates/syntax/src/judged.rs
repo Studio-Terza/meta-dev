@@ -2,22 +2,19 @@ use std::collections::BTreeSet;
 
 use console_ports::Told;
 use file_ports::{Location, Text};
+use graph::{Program, Queries, Spent, Stage, Timing};
 use json_ports::{Json, JsonFailure};
 use pipeline::Measure;
+use thread_ports::Threads;
+use workspace::{Holding, Rooted, Tree, Workspace};
 
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::families::Families;
 use crate::finding::Findings;
 use crate::lints::Judge;
-use crate::pool::Pool;
-use crate::program::Program;
 use crate::reading::{Read, Reader};
-use crate::resolved::Queries;
 use crate::smells::{Half, Smelled, Smells};
-use crate::spent::{Spent, Stage, Timing};
-use crate::tree::{Holding, Rooted, Tree};
-use crate::workspace::Workspace;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub struct Judged {
@@ -53,9 +50,9 @@ impl Judged {
             let whole = judged.spent.timed(Stage::Run, || Judged::total(roots.iter().map(|root| judging.judged(root))));
             judged.joined(whole)
         };
-        match Pool::installed(run) {
+        match Threads::installed(run) {
             Ok(judged) => judged,
-            Err(failure) => Judged::failed(failure),
+            Err(unthreaded) => Judged::failed(unthreaded.into()),
         }
     }
 
@@ -87,18 +84,18 @@ impl Judging<'_> {
                 };
                 let (smelled, unread) =
                     match asked.map(|half| tree.rooted(holding, Rooted::Smells).map(|smells| (half, smells))) {
-                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &findings), None),
-                        Some(Err(failure)) => (Vec::new(), Some(failure)),
+                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &program, &findings), None),
+                        Some(Err(failure)) => (Vec::new(), Some(Failure::from(failure))),
                         None => (Vec::new(), None),
                     };
                 let audited = match tree.rooted::<Audit>(holding, Rooted::Audit) {
-                    Ok(audit) => audit.unplaced(&tree),
-                    Err(failure) => vec![failure],
+                    Ok(audit) => audit.unplaced(&tree, &program),
+                    Err(failure) => vec![failure.into()],
                 };
                 let failures = unparsed.into_iter().chain(unread).chain(audited).collect();
                 Judged { failures, findings, queries, families, smelled, spent: spent.joined(reading) }
             }
-            Err(failure) => Judged { spent, ..Judged::failed(failure) },
+            Err(failure) => Judged { spent, ..Judged::failed(failure.into()) },
         }
     }
 }

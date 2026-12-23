@@ -29,6 +29,7 @@ pipeline = { path = "../crates/pipeline" }
 proptest.workspace = true
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }
+workspace = { path = "../crates/workspace" }
 
 [lints]
 workspace = true

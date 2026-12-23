@@ -1,12 +1,13 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::sync::Arc;
 
 use number_ports::Ordinal;
 use pipeline::{Frontier, Gathered, Measure, Walk, Walked};
-use rayon::prelude::*;
+use thread_ports::Spread;
 
-use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Node, Relation, Step, Trim, Writing, Written};
+use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Node, Relation, Step, Trim, Writing};
 use crate::heard::{Filing, Heard};
 use crate::named::Named;
 use crate::standard::Prelude;
@@ -22,6 +23,12 @@ enum Keyed {
     Crated(Keying),
     Crossed(Keying),
     Landed(Keying),
+}
+
+#[derive(Clone, Debug)]
+struct Written {
+    names: Vec<Named>,
+    writing: Writing,
 }
 
 #[derive(Clone, Debug)]
@@ -148,6 +155,12 @@ impl From<Kind> for Space {
     }
 }
 
+impl Written {
+    fn longer(&self, tail: &[Named]) -> Written {
+        Written { names: self.names.iter().chain(tail).cloned().collect(), writing: self.writing }
+    }
+}
+
 impl Bound<'_> {
     fn keyed(&self) -> Keyed {
         Keyed::Crated(Keying { krate: self.alias.crated(Grain::Whole), names: self.alias.spelled(Grain::Whole) })
@@ -155,27 +168,26 @@ impl Bound<'_> {
 }
 
 impl Bindings {
-    fn grouped(held: Vec<Stepped>) -> Bindings {
-        let every = held.into_iter().map(|Stepped { keyed, binding }| BTreeMap::from([(keyed, vec![binding])]));
+    fn grouped(held: Vec<Vec<Stepped>>) -> Bindings {
+        let every =
+            held.into_iter().flatten().map(|Stepped { keyed, binding }| BTreeMap::from([(keyed, vec![binding])]));
         Bindings(Arc::new(Measure::total(every)))
     }
 
     fn of(files: &[Heard], claims: fn(&Heard) -> &Gathered<Claim>) -> Bindings {
-        let held = files.par_iter().flat_map_iter(|heard| {
+        Bindings::grouped(files.spread(|heard| {
             let written = Bindings::written(heard, claims(heard));
             let named = written.filter(|bound| bound.alias.mark() != Some(Mark::UsedWhole));
-            named.map(|bound| Stepped { keyed: bound.keyed(), binding: bound.binding }).collect::<Vec<Stepped>>()
-        });
-        Bindings::grouped(held.collect())
+            named.map(|bound| Stepped { keyed: bound.keyed(), binding: bound.binding }).collect()
+        }))
     }
 
     fn whole(named: &Resolving, files: &[Heard], claims: fn(&Heard) -> &Gathered<Claim>) -> Bindings {
-        let held = files.par_iter().flat_map_iter(|heard| {
+        Bindings::grouped(files.spread(|heard| {
             let written = Bindings::written(heard, claims(heard));
             let whole = written.filter(|bound| bound.alias.mark() == Some(Mark::UsedWhole));
-            whole.flat_map(|bound| named.widening(&bound.binding)).collect::<Vec<Stepped>>()
-        });
-        Bindings::grouped(held.collect())
+            whole.flat_map(|bound| named.widening(&bound.binding)).collect()
+        }))
     }
 
     fn written<'held>(heard: &Heard, claims: &'held Gathered<Claim>) -> impl Iterator<Item = Bound<'held>> {
@@ -188,10 +200,10 @@ impl Bindings {
     }
 
     fn widened(&self, outer: &Bindings) -> Bindings {
-        match (self.0.is_empty(), outer.0.is_empty()) {
-            (_, true) => self.clone(),
-            (true, false) => outer.clone(),
-            (false, false) => {
+        match (self.0.first_key_value(), outer.0.first_key_value()) {
+            (_, None) => self.clone(),
+            (None, Some(_outside)) => outer.clone(),
+            (Some(_within), Some(_outside)) => {
                 let held = outer.0.iter().chain(self.0.iter());
                 Bindings(Arc::new(held.map(|(keyed, bindings)| (keyed.clone(), bindings.clone())).collect()))
             }
@@ -207,25 +219,26 @@ impl Bindings {
         let within = after.take_while(|keying| {
             keying.krate == above.krate && keying.names.get(..above.names.len()) == Some(above.names.as_slice())
         });
-        let direct = within.filter(|keying| keying.names.len() == above.names.len() + 1);
-        direct.map(|keying| Written::of(keying.names.iter().skip(1).cloned().collect(), Writing::Rooted)).collect()
+        let direct = within.filter(|keying| matches!(keying.names.get(above.names.len()..), Some([_direct])));
+        let rooted = direct.filter_map(|keying| keying.names.split_first());
+        rooted.map(|(_root, names)| Written { names: names.to_vec(), writing: Writing::Rooted }).collect()
     }
 }
 
 impl Declared {
     fn of(files: &[Heard]) -> Declared {
-        let stated = files.par_iter().flat_map_iter(|heard| {
-            heard.claims.iter().filter(|claim| matches!(claim.relation, Relation::Declares | Relation::Exports))
+        let stated = files.spread(|heard| {
+            let stating =
+                heard.claims.iter().filter(|claim| matches!(claim.relation, Relation::Declares | Relation::Exports));
+            stating.collect::<Vec<&Claim>>()
         });
-        let held: Vec<&Claim> = stated.collect();
-        let objects = || held.iter().map(|claim| &claim.object);
+        let objects = || stated.iter().flatten().map(|claim| &claim.object);
         let modules = objects().filter(|item| item.kind() == Kind::Module);
-        let lone = |item: &&Item| match item.steps().split_last() {
-            Some((last, above)) => {
+        let lone = |item: &&Item| {
+            item.steps().split_last().is_some_and(|(last, above)| {
                 let named = matches!(Kind::from(last), Kind::Type | Kind::Trait | Kind::Macro | Kind::Term);
                 named && !above.is_empty() && above.iter().all(|step| Kind::from(step) == Kind::Module)
-            }
-            None => false,
+            })
         };
         let filings = files.iter().map(|heard| &heard.filing);
         let libraries = filings.filter(|filing| filing.compiled.is_some() && filing.module.own == filing.module.root);
@@ -239,7 +252,7 @@ impl Declared {
     fn under(&self, home: &Scope) -> Vec<Written> {
         let known = self.named.0.get(&home.rooted).into_iter().flatten().map(|(path, _kind)| path);
         let inside = known.filter(|path| path.split_last().is_some_and(|(_name, under)| under == home.modules));
-        inside.map(|path| Written::of(path.clone(), Writing::Rooted)).collect()
+        inside.map(|path| Written { names: path.clone(), writing: Writing::Rooted }).collect()
     }
 }
 
@@ -253,6 +266,10 @@ impl Paths {
         Paths(grouped.into_iter().map(|(rooted, paths)| (rooted, paths.into_iter().collect())).collect())
     }
 
+    fn opening(names: &[Named]) -> impl Iterator<Item = &[Named]> {
+        iter::successors(Some(names), |longer| longer.split_last().map(|(_last, above)| above))
+    }
+
     fn reaching<'names>(
         &self,
         rooted: &Item,
@@ -261,12 +278,8 @@ impl Paths {
         wanted: Space,
     ) -> Option<Landed<'names>> {
         let known = self.0.get(rooted)?;
-        let suits = |kind: &&Kind| match wanted {
-            Space::Expanded => **kind == Kind::Macro,
-            Space::Typed => **kind != Kind::Macro,
-            Space::Either => true,
-        };
-        let mut inside = (above.len() + 1..=names.len()).rev().filter_map(|depth| names.get(..depth));
+        let suits = |kind: &&Kind| wanted == Space::Either || (**kind == Kind::Macro) == (wanted == Space::Expanded);
+        let mut inside = Paths::opening(names).take_while(|path| path.len() > above.len());
         inside.find_map(|path| known.get(path).filter(suits).map(|kind| Landed { names: path, kind: *kind }))
     }
 }
@@ -292,7 +305,8 @@ impl From<&Heard> for Scopes {
 impl Scopes {
     fn binding(&self, asked: &Asked<'_>) -> Option<Binding> {
         let scope = self.0.get(&asked.opened)?.clone();
-        Some(Binding { scope, written: Written::of(asked.object.spelled(Grain::Whole), asked.writing) })
+        let written = Written { names: asked.object.spelled(Grain::Whole), writing: asked.writing };
+        Some(Binding { scope, written })
     }
 }
 
@@ -352,11 +366,12 @@ impl Resolving {
         let rooted = owner.crated(Grain::Rooted);
         let written = owner.spelled(Grain::Rooted);
         let known = self.kind(&rooted, &written, Space::Typed);
-        let splits = (0..written.len()).rev().filter_map(|at| written.split_at_checked(at));
-        let mut sought = known.map_or(Some(splits), |_declared| None).into_iter().flatten();
-        sought.find_map(|(modules, names)| {
+        let above = written.split_last().filter(|_named| known.is_none()).map(|(_own, modules)| modules);
+        let mut sought = above.into_iter().flat_map(Paths::opening);
+        sought.find_map(|modules| {
             let within = Scope { rooted: rooted.clone(), modules: modules.to_vec() };
-            let reached = self.reached(&within, Written::of(names.to_vec(), Writing::Below), Space::Typed);
+            let names = written.get(modules.len()..)?.to_vec();
+            let reached = self.reached(&within, Written { names, writing: Writing::Below }, Space::Typed);
             let inside = match &reached {
                 Reached::Inside { rooted: held, names: found } => self.kind(held, found, Space::Typed),
                 Reached::Foreign { .. } => None,
@@ -391,10 +406,10 @@ impl Resolving {
         match written.writing {
             Writing::Rooted => self.kind(&scope.rooted, &written.names, wanted).map_or_else(imported, |_declared| None),
             Writing::Below => imported().or_else(|| match self.landed(binding) {
-                Some(path) => {
-                    let keyed = Keyed::Landed(scope.keying(&path));
-                    let landing = Binding { scope: scope.clone(), written: Written::of(path, Writing::Rooted) };
-                    Some(Stepped { keyed, binding: landing })
+                Some(names) => {
+                    let keyed = Keyed::Landed(scope.keying(&names));
+                    let landing = Written { names, writing: Writing::Rooted };
+                    Some(Stepped { keyed, binding: Binding { scope: scope.clone(), written: landing } })
                 }
                 None => self.crossed(written),
             }),
@@ -429,7 +444,8 @@ impl Resolving {
         let (krate, names) = written.names.split_first()?;
         let scope = self.declared.libraries.get(krate)?.clone();
         let keyed = Keyed::Crossed(scope.keying(names));
-        Some(Stepped { keyed, binding: Binding { scope, written: Written::of(names.to_vec(), Writing::Rooted) } })
+        let landing = Written { names: names.to_vec(), writing: Writing::Rooted };
+        Some(Stepped { keyed, binding: Binding { scope, written: landing } })
     }
 
     fn landed(&self, binding: &Binding) -> Option<Vec<Named>> {
@@ -458,13 +474,13 @@ impl Resolving {
             Reached::Inside { rooted, names } => {
                 let modules = self.declared.modules.reaching(rooted, names, &[], Space::Either);
                 let above = modules.map_or_default(|landed| landed.names);
-                let whole = names.len() == above.len() + 1;
-                let wanted = if whole { Space::from(object.kind()) } else { Space::Typed };
+                let ending = |path: &[Named], at| matches!(path.get(at..), Some([_ended]));
+                let wanted = if ending(names, above.len()) { Space::from(object.kind()) } else { Space::Typed };
                 let named = self.declared.named.reaching(rooted, names, above, wanted);
-                let steps = (1..).zip(names).map(|(at, name)| {
-                    let own = if at == names.len() { object.kind() } else { Kind::Term };
-                    let declared = named.filter(|landed| landed.names.len() == at).map(|landed| landed.kind);
-                    Step::of(if at <= above.len() { Kind::Module } else { declared.unwrap_or(own) }, name)
+                let steps = names.iter().enumerate().map(|(at, name)| {
+                    let own = if ending(names, at) { object.kind() } else { Kind::Term };
+                    let declared = named.filter(|landed| ending(landed.names, at)).map(|landed| landed.kind);
+                    Step::of(if at < above.len() { Kind::Module } else { declared.unwrap_or(own) }, name)
                 });
                 rooted.stepping(steps)
             }
@@ -493,7 +509,8 @@ impl Scope {
                 vec![Lookup { keyed: Keyed::Crated(self.keying(&path)), tail }]
             }
             (Writing::Rooted, Some(_named)) => {
-                let splits = (1..=names.len()).rev().filter_map(|at| names.split_at_checked(at));
+                let openings = Paths::opening(names).take_while(|path| !path.is_empty());
+                let splits = openings.filter_map(|path| Some((path, names.get(path.len()..)?)));
                 splits.map(|(prefix, tail)| Lookup { keyed: Keyed::Crated(self.keying(prefix)), tail }).collect()
             }
             (Writing::Global, _) | (Writing::Below | Writing::Rooted, None) => Vec::new(),

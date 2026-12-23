@@ -21,6 +21,7 @@ serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+json-ports = { path = "../json-ports" }
 proptest.workspace = true
 test-failure = { path = "../test-failure" }
 

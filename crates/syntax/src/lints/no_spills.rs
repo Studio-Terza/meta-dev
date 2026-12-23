@@ -2,12 +2,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Id, Member, Program, Resolved};
+use workspace::Package;
 
 use crate::finding::Finding;
-use crate::program::Program;
-use crate::resolved::{Id, Member, Resolved};
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct NoSpills;
@@ -37,6 +36,6 @@ impl NoSpills {
     fn finding(graph: &Resolved, spilt: Id, member: &Member) -> Finding {
         let shown = |end: Id| Text::from(graph.item(end));
         let spilled = Spilled::Field { method: shown(member.method), held: shown(spilt) };
-        member.line.found(&spilled).in_file(Rule::NoSpills, &graph.filing(member.file).path)
+        Rule::NoSpills.found(&graph.filing(member.file).path, member.line, &spilled)
     }
 }

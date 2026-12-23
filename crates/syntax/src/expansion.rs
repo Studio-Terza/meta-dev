@@ -1,3 +1,4 @@
+use graph::{Known, Line, Named};
 use invariants::Ignoring;
 use proc_macro2::{Group, Spacing, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
@@ -6,11 +7,9 @@ use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 use syn::{Attribute as RawAttribute, Block, Error, Expr, Macro, Stmt, Token, parse2};
 
-use crate::finding::Line;
 use crate::ignored::Ignored;
-use crate::known::Known;
+use crate::lined::Lined;
 use crate::model::Attribute;
-use crate::named::Named;
 use crate::spelling::{Rooting, Spelling};
 
 #[derive(Debug)]
@@ -133,7 +132,7 @@ impl From<&[TokenTree]> for Absolutes {
         });
         let named = rooted.map(|written| {
             let names = written.iter().filter_map(|tree| match tree {
-                TokenTree::Ident(word) => Some(Named::from(word)),
+                TokenTree::Ident(word) => Some(Named::told(word)),
                 TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
             });
             names.collect()
@@ -144,7 +143,7 @@ impl From<&[TokenTree]> for Absolutes {
 
 impl From<&Macro> for Quoted {
     fn from(invocation: &Macro) -> Quoted {
-        let line = Line::from(invocation.bang_token.span);
+        let line = invocation.bang_token.line();
         let levels = Streams::from(invocation.tokens.clone()).0.into_iter();
         let read = levels.map(|level| {
             let trees: Vec<TokenTree> = level.into_iter().collect();
@@ -160,7 +159,7 @@ impl From<&Macro> for Quoted {
         let (absolutes, attributes): (Vec<Vec<Spelling>>, Vec<Vec<Attribute>>) = read.unzip();
         Quoted {
             line,
-            called: invocation.path.get_ident().map(Named::from).and_then(|named| named.known()),
+            called: invocation.path.get_ident().and_then(|called| Named::told(called).known()),
             absolutes: absolutes.concat(),
             attributes: attributes.into_iter().flatten().collect(),
         }

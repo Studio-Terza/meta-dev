@@ -2,13 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Text};
+use graph::{Along, Anchor, Filing, Item, Kin, Kind, Line, Mark, Place, Program, Relation};
+use workspace::{Claim, Claimed, Package};
 
-use crate::claims::{Along, Anchor, Item, Kin, Kind, Mark, Relation};
-use crate::finding::{Finding, Line};
-use crate::heard::{Filing, Place};
-use crate::program::Program;
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::workspace::{Claim, Claimed, Package};
 
 #[derive(Debug)]
 pub(crate) struct PortClaims;
@@ -99,8 +97,7 @@ impl PortClaims {
         let every = packages.iter().flat_map(|package| package.claims.iter().map(|claim| Claiming { package, claim }));
         let claiming: Vec<Claiming<'_>> = every.collect();
         let meetings = Use::every(program).flat_map(|used| {
-            let holding =
-                claiming.iter().filter(move |held| held.claim.meets(used.subject, used.reached) == Overlap::Shared);
+            let holding = claiming.iter().filter(move |held| used.meeting(held.claim) == Overlap::Shared);
             holding.map(move |held| Meeting { held: *held, used })
         });
         let (own, foreign): (Vec<Meeting<'_>>, Vec<Meeting<'_>>) =
@@ -112,38 +109,39 @@ impl PortClaims {
             let (kind, name) = (claim.claimed, &claim.name);
             let sharing = claiming.iter().filter(|other| Overlap::of(other.claim, claim) == Overlap::Shared);
             let holders: BTreeSet<&Text> = sharing.map(|other| &other.package.name).collect();
-            let shared =
-                (holders.len() > 1).then(|| Owned::Shared { kind, name, holders: Joint::Listed.joining(&holders) });
+            let several = holders.first() != holders.last();
+            let shared = several.then(|| Owned::Shared { kind, name, holders: Joint::Listed.joining(&holders) });
             let unnamed = (!named.contains(&Stake::from(*held))).then_some(Owned::Unnamed { kind, name });
-            let found = [shared, unnamed].into_iter().flatten().map(|owned| claim.line.found(&owned));
-            found.map(|each| package.flagged(Rule::PortClaims, each)).collect::<Vec<Finding>>()
+            let found = [shared, unnamed].into_iter().flatten();
+            found.map(|owned| Rule::PortClaims.found(&package.manifest, claim.line, &owned)).collect::<Vec<Finding>>()
         });
         let spoken = foreign.iter().filter(|met| met.held.claim.claimed != Claimed::Crates);
         let away = spoken.map(|Meeting { held: Claiming { package, claim }, used }| {
-            let found = used.line.found(&Owned::Elsewhere { name: &claim.name, holder: &package.name });
-            let key = (Arc::clone(&used.filing.path), used.line, &claim.name);
-            (key, found.in_file(Rule::PortClaims, &used.filing.path))
+            let elsewhere = Owned::Elsewhere { name: &claim.name, holder: &package.name };
+            let path = &used.filing.path;
+            let key = (Arc::clone(path), used.line, &claim.name);
+            (key, Rule::PortClaims.found(path, used.line, &elsewhere))
         });
         let once: BTreeMap<_, Finding> = away.collect();
         judged.chain(once.into_values()).collect()
     }
 }
 
-impl Claim {
-    fn meets(&self, subject: &Item, named: &Item) -> Overlap {
-        let along = || match named.along(&self.path) {
-            Along::Above => subject.mark() == Some(Mark::UsedWhole),
-            Along::Within => true,
-            Along::Apart => false,
+impl Use<'_> {
+    fn meeting(self, claim: &Claim) -> Overlap {
+        let Use { subject, reached, .. } = self;
+        let along = || match reached.along(&claim.path) {
+            Along::Above if subject.mark() == Some(Mark::UsedWhole) => Overlap::Shared,
+            Along::Within => Overlap::Shared,
+            Along::Above | Along::Apart => Overlap::Apart,
         };
-        let met = match (self.claimed, named.kind(), self.path.as_slice()) {
+        match (claim.claimed, reached.kind(), claim.path.as_slice()) {
             (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => {
-                Text::from(named) == self.name
+                if Text::from(reached) == claim.name { Overlap::Shared } else { Overlap::Apart }
             }
             (Claimed::Crates, _, _) | (Claimed::Protocols, _, [_, _, ..]) => along(),
-            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => false,
-        };
-        if met { Overlap::Shared } else { Overlap::Apart }
+            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => Overlap::Apart,
+        }
     }
 }
 

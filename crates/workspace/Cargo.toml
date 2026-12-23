@@ -1,0 +1,26 @@
+[package]
+name = "workspace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+graph = { path = "../graph" }
+invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
+pipeline = { path = "../pipeline" }
+serde.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+toml-ports = { path = "../toml-ports" }
+variant-ports = { path = "../variant-ports" }
+
+[lints]
+workspace = true

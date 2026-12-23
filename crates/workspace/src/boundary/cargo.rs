@@ -1,31 +1,30 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
+use std::collections::BTreeMap;
 
-use file_ports::{Location, Part, Renaming, Text};
-use invariants::Ignoring;
+use file_ports::{Fit, Location, Pattern, Renaming, Text};
+use graph::{Item, Line, Named};
 use json_ports::Switch;
-use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
 use variant_ports::Enumerated;
 
-use super::super::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target};
-use crate::claims::Item;
-use crate::finding::Line;
-use crate::ignored::Ignored;
-use crate::named::Named;
-use crate::spelling::Spelling;
+use crate::package::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target};
 use crate::tree::Filed;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
 struct Requirements(BTreeMap<Placed<Text>, Requirement>);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Standing {
+    Heading,
+    Joining,
+}
+
 #[derive(Clone, Debug, serde::Deserialize)]
-pub(super) struct Members {
+struct Members {
     #[serde(default, rename = "members")]
-    listed: Vec<Location>,
+    listed: Vec<Pattern>,
     #[serde(default, rename = "exclude")]
-    excluded: Vec<Location>,
+    excluded: Vec<Pattern>,
     #[serde(default)]
     dependencies: Requirements,
 }
@@ -54,7 +53,7 @@ pub(super) struct Cargo {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub(super) struct Packaged {
+struct Packaged {
     name: Option<Text>,
     metadata: Option<Metadata>,
 }
@@ -109,12 +108,18 @@ impl Cargo {
         self.package.as_ref().and_then(|package| package.name.as_ref())
     }
 
-    pub(super) fn made<Held>(&self, built: impl FnOnce(Option<&Packaged>, Option<&Members>) -> Held) -> Held {
-        built(self.package.as_ref(), self.members.as_ref())
-    }
-
     pub(super) fn proc_macro(&self) -> Switch {
         self.lib.as_ref().map_or_default(|lib| lib.read().proc_macro)
+    }
+
+    pub(super) fn standing(&self) -> Standing {
+        self.members.as_ref().map_or(Standing::Joining, |_members| Standing::Heading)
+    }
+
+    pub(super) fn admits(&self, relative: &Location) -> Fit {
+        let fitting = |patterns: &[Pattern]| patterns.iter().any(|pattern| pattern.fit(relative) == Fit::Whole);
+        let listed = |members: &Members| fitting(&members.listed) && !fitting(&members.excluded);
+        if self.members.as_ref().is_some_and(listed) { Fit::Whole } else { Fit::Broken }
     }
 
     pub(super) fn targets(&self, section: Section) -> &[Placed<Targeted>] {
@@ -139,11 +144,11 @@ impl Cargo {
         let owns = port.into_iter().flat_map(|ported| ported.owns.iter());
         owns.flat_map(|(claimed, names)| {
             let line = Line::new(claimed.line(text));
-            names.iter().map(move |name| {
-                let whole = Named::from(&Item::krate(name));
-                let spelled = whole.as_ref().parse::<Spelling>().ignoring(Ignored::Unparsed);
-                let path = spelled.map_or_else(|| vec![whole.clone()], |spelling| spelling.names);
-                Claim { claimed: *claimed.read(), name: name.clone(), path, line }
+            names.iter().map(move |name| Claim {
+                claimed: *claimed.read(),
+                name: name.clone(),
+                path: name.identifier().segments().iter().map(Named::told).collect(),
+                line,
             })
         })
         .collect()
@@ -155,7 +160,7 @@ impl Cargo {
             .flat_map(|section| {
                 self.required(section, |name, requirement| match requirement.path() {
                     Some(_local) => None,
-                    None => Some(Dependency { krate: Item::krate(name.read()), line: Line::new(name.line(text)) }),
+                    None => Some(Dependency { krate: Item::packaged(name.read()), line: Line::new(name.line(text)) }),
                 })
             })
             .collect()
@@ -190,68 +195,6 @@ impl Cargo {
     }
 }
 
-impl Members {
-    pub(super) fn admits(&self, relative: &Location) -> Fit {
-        let [listed, excluded] = [&self.listed, &self.excluded].map(|patterns| Members::matching(patterns, relative));
-        if excluded == Fit::Whole { Fit::Broken } else { listed }
-    }
-
-    fn matching(patterns: &[Location], relative: &Location) -> Fit {
-        let found: Vec<Part> = relative.components().collect();
-        let matched = patterns.iter().any(|pattern| {
-            let wanted: Vec<Part> = pattern.components().filter(|part| matches!(part, Part::Named(_))).collect();
-            let fitting = wanted.iter().zip(&found).all(|(expected, part)| Matching::fit(expected, part) == Fit::Whole);
-            wanted.len() == found.len() && fitting
-        });
-        if matched { Fit::Whole } else { Fit::Broken }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Fit {
-    Whole,
-    Broken,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Glyph(char);
-
-#[derive(Debug)]
-struct Matching<'pattern>(BTreeSet<&'pattern [Glyph]>);
-
-impl Matching<'_> {
-    fn fit(pattern: &Part, text: &Part) -> Fit {
-        let [wanted, found]: [Vec<Glyph>; 2] =
-            [pattern, text].map(|part| part.to_string().chars().map(Glyph).collect());
-        let reached = Walk::stepped(Matching::from_iter([wanted.as_slice()]), found);
-        if reached.0.iter().any(|rest| rest.is_empty()) { Fit::Whole } else { Fit::Broken }
-    }
-}
-
-impl<'pattern> FromIterator<&'pattern [Glyph]> for Matching<'pattern> {
-    fn from_iter<Rests: IntoIterator<Item = &'pattern [Glyph]>>(rests: Rests) -> Matching<'pattern> {
-        let widened = rests.into_iter().flat_map(|rest| {
-            iter::successors(Some(rest), |unmatched| match unmatched {
-                [Glyph('*'), tail @ ..] => Some(tail),
-                [_, ..] | [] => None,
-            })
-        });
-        Matching(widened.collect())
-    }
-}
-
-impl<'pattern> Stepping for Matching<'pattern> {
-    type Item = Glyph;
-
-    fn stepped(self, letter: Glyph) -> Matching<'pattern> {
-        let stepped = self.0.into_iter().filter_map(|rest| match rest.split_first()? {
-            (Glyph('*'), _tail) => Some(rest),
-            (expected, tail) => (*expected == letter).then_some(tail),
-        });
-        stepped.collect()
-    }
-}
-
 impl From<Text> for Registered {
     fn from(_version: Text) -> Registered {
         Registered
@@ -275,7 +218,7 @@ impl Targeted {
 
     pub(super) fn located(&self, section: Section, directory: &Location, named: &Text) -> Vec<Location> {
         let nested = directory.join(Folder::Bins).join(self.name.as_ref().unwrap_or(named));
-        let rust = Renaming::AddedExtension(Text::told(&Location::from(Filed::Rust)));
+        let rust = Renaming::AddedExtension(Text::told(&Filed::Rust));
         self.path.as_ref().map_or_else(
             || match section {
                 Section::Bin => {

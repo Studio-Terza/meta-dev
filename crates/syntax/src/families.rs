@@ -1,19 +1,16 @@
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
 use file_ports::{Joint, Location, Text};
+use graph::{Grain, Id, Item, Kind, Line, Mark, Member, Named, Resolved, Shaped, Step};
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;
 use pipeline::Measure;
 
-use crate::claims::{Grain, Item, Kind, Mark, Step};
-use crate::finding::Line;
-use crate::named::Named;
-use crate::resolved::{Id, Member, Resolved, Shaped};
-
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Spot(usize);
+pub(crate) struct Spot(Count);
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spelling(Text);
@@ -194,8 +191,8 @@ impl<'held> Pipelines<'held> {
 
 impl Chain {
     fn threaded(&self) -> BTreeMap<Id, Spot> {
-        let spotted = self.0.iter().enumerate().map(|(at, joint)| (joint.owner, Spot::new(at)));
-        spotted.rev().collect()
+        let spotted = Count::of(&self.0).each().zip(&self.0).map(|(at, joint)| (joint.owner, Spot::new(at)));
+        spotted.collect::<Vec<(Id, Spot)>>().into_iter().rev().collect()
     }
 }
 
@@ -220,10 +217,10 @@ impl Family {
         };
         let lone = Count::of([self]);
         let kept = || after.iter().any(|later| later.shape == self.shape && within(later) > lone);
-        match covered > lone {
-            true if kept() => Standing::Kept(self.shape.clone()),
-            true => Standing::Gone(self.shape.clone()),
-            false => Standing::Missed,
+        match covered.cmp(&lone) {
+            Ordering::Greater if kept() => Standing::Kept(self.shape.clone()),
+            Ordering::Greater => Standing::Gone(self.shape.clone()),
+            Ordering::Equal | Ordering::Less => Standing::Missed,
         }
     }
 }

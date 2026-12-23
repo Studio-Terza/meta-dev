@@ -1,10 +1,11 @@
 use std::str::FromStr;
 
 use file_ports::Text;
+use graph::Line;
 use syn::visit::Visit;
 use syn::{Error, File, parse_file};
 
-use crate::finding::Line;
+use crate::lined::Lined;
 
 #[derive(Debug)]
 pub(crate) struct Parsed(File);
@@ -32,6 +33,6 @@ impl FromStr for Parsed {
 
 impl From<Error> for Misread {
     fn from(source: Error) -> Misread {
-        Misread { line: Line::from(source.span()), said: Text::told(&source) }
+        Misread { line: source.span().line(), said: Text::told(&source) }
     }
 }

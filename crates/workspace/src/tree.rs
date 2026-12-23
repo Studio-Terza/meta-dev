@@ -1,29 +1,31 @@
 use std::collections::BTreeMap;
-use std::io;
 use std::sync::Arc;
+use std::{io, iter};
 
-use file_ports::{Bytes, FileFailure, Location, Naming, Text};
+use file_ports::{Bytes, FileFailure, Location, Naming, Part, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
 use toml_ports::Toml;
 
-use crate::failure::Failure;
+use crate::failure::Unfound;
 use crate::ignored::Ignored;
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filed {
-    #[strum(serialize = "Cargo.toml")]
+    #[strum(to_string = "Cargo.toml")]
     Manifest,
-    #[strum(serialize = "main.rs")]
+    #[strum(to_string = "main.rs")]
     Main,
-    #[strum(serialize = "mod.rs")]
+    #[strum(to_string = "mod.rs")]
     Module,
-    #[strum(serialize = "rs")]
+    #[strum(to_string = "rs")]
     Rust,
-    #[strum(serialize = "src")]
+    #[strum(to_string = "src")]
     Sources,
-    #[strum(serialize = "target")]
-    Built,
+    #[strum(to_string = "CACHEDIR.TAG")]
+    Cached,
+    #[strum(to_string = "HEAD")]
+    Head,
 }
 
 #[derive(Debug, Default)]
@@ -47,51 +49,54 @@ pub(crate) struct Manifests<'tree> {
     pub above: Vec<&'tree Location>,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rooted {
-    #[strum(serialize = "smells.toml")]
+    #[strum(to_string = "smells.toml")]
     Smells,
-    #[strum(serialize = "audit.toml")]
+    #[strum(to_string = "audit.toml")]
     Audit,
 }
 
 #[derive(Debug)]
-pub(crate) struct Tree {
+pub struct Tree {
     given: Location,
     canonical: Location,
     texts: BTreeMap<Location, Text>,
 }
 
 #[derive(Debug)]
-pub(crate) struct Spotted {
+pub struct Spotted {
     pub real: Location,
     pub shown: Arc<Location>,
 }
 
 impl From<Filed> for Location {
     fn from(filed: Filed) -> Location {
-        Location::from(<&str>::from(filed))
+        Location::from(&Text::told(&filed))
     }
 }
 
 impl From<Rooted> for Location {
     fn from(rooted: Rooted) -> Location {
-        Location::from(<&str>::from(rooted))
+        Location::from(&Text::told(&rooted))
     }
 }
 
 impl Reads {
     #[must_use]
     pub fn above(root: &Location) -> Vec<Location> {
-        root.ancestors().skip(1).map(|directory| directory.join(Filed::Manifest)).collect()
+        let above = iter::successors(root.parent(), Location::parent);
+        above.map(|directory| directory.join(Filed::Manifest)).collect()
     }
 
     #[must_use]
-    pub fn directory(path: &Location, manifest: Option<&Location>) -> Reading {
-        let name = path.name(Naming::Whole).unwrap_or_default();
-        let hidden = matches!(name.to_string().chars().next(), Some('.'));
-        let built = manifest.is_some() && name == Location::from(Filed::Built);
-        if hidden || built { Reading::Passed } else { Reading::Read }
+    pub fn entered(entries: &[Location]) -> Reading {
+        let tags = [Filed::Cached, Filed::Head].map(|tag| Some(Location::from(tag)));
+        if entries.iter().any(|entry| tags.contains(&entry.name(Naming::Whole))) {
+            Reading::Passed
+        } else {
+            Reading::Read
+        }
     }
 
     #[must_use]
@@ -114,9 +119,8 @@ impl From<BTreeMap<Location, Text>> for Holding {
 impl From<BTreeMap<Location, Bytes>> for Holding {
     fn from(held: BTreeMap<Location, Bytes>) -> Holding {
         let decoded = held.into_iter().map(|(path, bytes)| {
-            let text = Text::try_from(&bytes);
-            let undecoded = |_untexted| FileFailure::from(io::Error::from(io::ErrorKind::InvalidData));
-            (path.normalized(), text.map_err(undecoded))
+            let undecoded = |_untexted| FileFailure::from(io::ErrorKind::InvalidData);
+            (path.normalized(), Text::try_from(&bytes).map_err(undecoded))
         });
         Holding { texts: decoded.collect(), ..Holding::default() }
     }
@@ -154,46 +158,35 @@ impl Holding {
 
     fn canonical(&self, joined: &Location) -> Result<Location, FileFailure> {
         let normalized = joined.normalized();
-        let absent = || FileFailure::from(io::Error::from(io::ErrorKind::NotFound));
+        let absent = || FileFailure::from(io::ErrorKind::NotFound);
         let held = || self.below(&normalized).next().map(|_present| normalized.clone()).ok_or_else(absent);
         self.roots.get(&normalized).cloned().unwrap_or_else(held)
     }
 }
 
 impl Tree {
-    pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Failure> {
+    pub fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Tree, Unfound> {
         let canonical =
-            holding.canonical(&working.join(given)).map_err(|source| Failure::Read { path: given.clone(), source })?;
+            holding.canonical(&working.join(given)).map_err(|source| Unfound::Read { path: given.clone(), source })?;
         let manifests = Reads::above(&canonical).into_iter();
         let above = manifests.filter_map(|path| holding.text(&path).map(|text| (path, text.clone())));
         let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: above.collect() };
-        let kept = Tree::kept(holding, &canonical);
+        let kept = holding.below(&canonical).filter(|path| Reads::file(path) == Reading::Read);
         let reads =
             kept.filter_map(|path| holding.held(path).map(|held| (path, held))).map(|(path, held)| match held {
                 Ok(text) => Ok((path.clone(), text.clone())),
-                Err(source) => Err(Failure::Read { path: Location::clone(&outline.shown(path)), source }),
+                Err(source) => Err(Unfound::Read { path: Location::clone(&outline.shown(path)), source }),
             });
-        let read = reads.collect::<Result<Vec<(Location, Text)>, Failure>>()?;
+        let read = reads.collect::<Result<Vec<(Location, Text)>, Unfound>>()?;
         Ok(Tree { texts: outline.texts.into_iter().chain(read).collect(), ..outline })
     }
 
-    fn kept<'held>(holding: &'held Holding, top: &'held Location) -> impl Iterator<Item = &'held Location> {
-        let entered = |directory: &Location| {
-            let beside = directory.parent().map(|parent| parent.join(Filed::Manifest));
-            let manifest = beside.filter(|manifest| holding.text(manifest).is_some());
-            Reads::directory(directory, manifest.as_ref()) == Reading::Read
-        };
-        holding.below(top).filter(move |path| {
-            let inside = path.ancestors().skip(1).take_while(|directory| directory != top);
-            *path != top && Reads::file(path) == Reading::Read && inside.collect::<Vec<Location>>().iter().all(entered)
-        })
-    }
-
-    pub(crate) fn text(&self, path: &Location) -> Option<&Text> {
+    #[must_use]
+    pub fn text(&self, path: &Location) -> Option<&Text> {
         self.texts.get(path)
     }
 
-    pub(crate) fn below<'tree>(&'tree self, directory: &'tree Location) -> impl Iterator<Item = &'tree Location> {
+    pub fn below<'tree>(&'tree self, directory: &'tree Location) -> impl Iterator<Item = &'tree Location> {
         let inside = self.texts.range(directory.clone()..).map(|(path, _)| path);
         inside.take_while(move |path| path.strip_prefix(directory).is_ok())
     }
@@ -205,33 +198,32 @@ impl Tree {
         Manifests { inside, above }
     }
 
-    pub(crate) fn spotted(&self, place: &Location) -> Spotted {
+    #[must_use]
+    pub fn spotted(&self, place: &Location) -> Spotted {
         let real = self.canonical.join(place);
         Spotted { shown: self.shown(&real), real }
     }
 
-    pub(crate) fn rooted<Document: Decode + Default>(
-        &self,
-        holding: &Holding,
-        rooted: Rooted,
-    ) -> Result<Document, Failure> {
+    pub fn rooted<Document: Decode + Default>(&self, holding: &Holding, rooted: Rooted) -> Result<Document, Unfound> {
         let path = self.canonical.join(rooted);
         let parsed = holding.text(&path).map(Toml::read);
         parsed
             .unwrap_or_else(|| Ok(Document::default()))
-            .map_err(|source| Failure::Manifest { path: Location::clone(&self.shown(&path)), source })
+            .map_err(|source| Unfound::Manifest { path: Location::clone(&self.shown(&path)), source })
     }
 
-    pub(crate) fn shown(&self, real: &Location) -> Arc<Location> {
+    #[must_use]
+    pub fn shown(&self, real: &Location) -> Arc<Location> {
         let inside = real.strip_prefix(&self.canonical).ignoring(Ignored::Outside);
+        let current = Location::from(Part::Current);
         let shown = inside.map_or_else(
             || real.clone(),
-            |relative| if self.given == Location::from(".") { relative } else { self.given.join(&relative) },
+            |relative| if self.given == current { relative } else { self.given.join(&relative) },
         );
         Arc::new(shown)
     }
 
-    pub(crate) fn empty(&self) -> Failure {
-        Failure::NoSources { path: self.given.clone() }
+    pub(crate) fn empty(&self) -> Unfound {
+        Unfound::NoSources { path: self.given.clone() }
     }
 }

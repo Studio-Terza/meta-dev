@@ -2,14 +2,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Author, Id, Leafed, Mark, Member, Program, Resolved, Slot, Standard, Typed};
+use workspace::Package;
 
-use crate::claims::Mark;
 use crate::finding::Finding;
-use crate::program::Program;
-use crate::resolved::{Author, Id, Leafed, Member, Resolved, Slot, Typed};
 use crate::rule::Rule;
-use crate::standard::Standard;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct ParsedValues;
@@ -59,6 +56,6 @@ impl ParsedValues {
 
     fn finding(graph: &Resolved, member: &Member, given: &Slot) -> Finding {
         let unparsed = Unparsed::Returned(Text::from(graph.item(member.method)));
-        given.line.found(&unparsed).in_file(Rule::ParsedValues, &graph.filing(given.file).path)
+        Rule::ParsedValues.found(&graph.filing(given.file).path, given.line, &unparsed)
     }
 }

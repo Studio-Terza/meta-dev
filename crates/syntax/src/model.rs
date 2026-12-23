@@ -1,12 +1,11 @@
 use std::{mem, vec};
 
-use file_ports::Text;
+use graph::{Kind, Known, Line, Literal, Mark, Named, Reach, Standard, Step};
 use invariants::Ignoring;
 use number_ports::Ordinal;
 use pipeline::Measure;
 use proc_macro2::{Ident, TokenTree};
 use syn::punctuated::Punctuated;
-use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
     Attribute as RawAttribute, Expr, ExprLit, Field as RawField, FnArg, GenericParam, Generics as RawGenerics, ItemUse,
@@ -14,19 +13,9 @@ use syn::{
     Type as RawType, TypeArray, TypeReference, TypeSlice, TypeTuple, UseTree, Visibility,
 };
 
-use crate::claims::{Kind, Mark, Step};
-use crate::finding::Line;
 use crate::ignored::Ignored;
-use crate::known::Known;
-use crate::named::Named;
+use crate::lined::Lined;
 use crate::spelling::{Rooting, Spelling};
-use crate::standard::Standard;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Reach {
-    Exported,
-    Internal,
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Word {
@@ -129,14 +118,6 @@ struct Branch {
 struct Branches(Vec<Branch>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Written {
-    Constant,
-    Flag,
-    Number,
-    Text,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Assigned {
     Local,
     Held,
@@ -151,27 +132,53 @@ struct Pathing {
     found: Vec<Leaf>,
 }
 
-impl Reach {
-    pub(crate) fn and(self, inner: Reach) -> Reach {
-        match self {
-            Reach::Exported => inner,
-            Reach::Internal => Reach::Internal,
-        }
-    }
+pub(crate) trait Stated {
+    type Fact;
+
+    fn stated(&self) -> Self::Fact;
 }
 
-impl From<&Visibility> for Reach {
-    fn from(visibility: &Visibility) -> Reach {
-        match visibility {
+impl Stated for Visibility {
+    type Fact = Reach;
+
+    fn stated(&self) -> Reach {
+        match self {
             Visibility::Public(_) => Reach::Exported,
             Visibility::Restricted(_) | Visibility::Inherited => Reach::Internal,
         }
     }
 }
 
+impl Stated for Lit {
+    type Fact = Literal;
+
+    fn stated(&self) -> Literal {
+        match self {
+            Lit::Bool(_) => Literal::Flag,
+            Lit::Int(_) | Lit::Float(_) | Lit::Byte(_) => Literal::Number,
+            _ => Literal::Text,
+        }
+    }
+}
+
+impl Stated for RawSignature {
+    type Fact = Mark;
+
+    fn stated(&self) -> Mark {
+        match self.receiver() {
+            Some(receiver) => match (&receiver.reference, &receiver.mutability) {
+                (None, _) => Mark::Consumed,
+                (Some(_), None) => Mark::Observed,
+                (Some(_), Some(_)) => Mark::Transitioned,
+            },
+            None => Mark::Detached,
+        }
+    }
+}
+
 impl From<&Ident> for Word {
     fn from(ident: &Ident) -> Word {
-        Word { named: Named::from(ident), line: Line::from(ident.span()) }
+        Word { named: Named::told(ident), line: ident.line() }
     }
 }
 
@@ -229,26 +236,26 @@ impl<'node> Visit<'node> for Pathing {
 
 impl From<&RawType> for Leaves {
     fn from(ty: &RawType) -> Leaves {
-        Pathing::leaves(Kind::Type, Line::from(ty.span()), |written| written.visit_type(ty))
+        Pathing::leaves(Kind::Type, ty.line(), |written| written.visit_type(ty))
     }
 }
 
 impl From<&RawPath> for Leaves {
     fn from(worn: &RawPath) -> Leaves {
-        Pathing::leaves(Kind::Trait, Line::from(worn.span()), |written| written.visit_path(worn))
+        Pathing::leaves(Kind::Trait, worn.line(), |written| written.visit_path(worn))
     }
 }
 
 impl From<&RawGenerics> for Generics {
     fn from(generics: &RawGenerics) -> Generics {
         let names = generics.params.iter().filter_map(|parameter| match parameter {
-            GenericParam::Type(taken) => Some(Named::from(&taken.ident)),
-            GenericParam::Const(taken) => Some(Named::from(&taken.ident)),
+            GenericParam::Type(taken) => Some(Named::told(&taken.ident)),
+            GenericParam::Const(taken) => Some(Named::told(&taken.ident)),
             GenericParam::Lifetime(_) => None,
         });
         Generics {
             names: names.collect(),
-            bounds: Pathing::leaves(Kind::Type, Line::from(generics.span()), |written| {
+            bounds: Pathing::leaves(Kind::Type, generics.line(), |written| {
                 written.visit_generics(generics);
             }),
         }
@@ -259,21 +266,8 @@ impl From<&RawField> for Field {
     fn from(field: &RawField) -> Field {
         Field {
             leaves: Leaves::from(&field.ty),
-            reach: Reach::from(&field.vis),
-            line: Line::from(field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span)),
-        }
-    }
-}
-
-impl From<Option<&FnArg>> for Mark {
-    fn from(first: Option<&FnArg>) -> Mark {
-        match first {
-            Some(FnArg::Receiver(receiver)) => match (&receiver.reference, &receiver.mutability) {
-                (None, _) => Mark::Consumed,
-                (Some(_), None) => Mark::Observed,
-                (Some(_), Some(_)) => Mark::Transitioned,
-            },
-            Some(FnArg::Typed(_)) | None => Mark::Detached,
+            reach: field.vis.stated(),
+            line: field.ident.as_ref().map_or_else(|| field.ty.line(), Ident::line),
         }
     }
 }
@@ -283,17 +277,17 @@ impl From<&RawSignature> for Signature {
         let taken = signature.inputs.iter().filter_map(|input| match input {
             FnArg::Typed(typed) => Some(Taken {
                 binding: match &*typed.pat {
-                    Pat::Ident(bound) => Some(Named::from(&bound.ident)),
+                    Pat::Ident(bound) => Some(Named::told(&bound.ident)),
                     _ => None,
                 },
                 leaves: Leaves::from(&*typed.ty),
-                line: Line::from(typed.pat.span()),
+                line: typed.pat.line(),
             }),
             FnArg::Receiver(_) => None,
         });
         Signature {
             header: Header { word: Word::from(&signature.ident), generics: Generics::from(&signature.generics) },
-            receiver: Mark::from(signature.inputs.first()),
+            receiver: signature.stated(),
             taken: taken.collect(),
             given: match &signature.output {
                 ReturnType::Type(_, returned) => Some(Leaves::from(&**returned)),
@@ -307,7 +301,7 @@ impl From<&RawMeta> for Meta {
     fn from(meta: &RawMeta) -> Meta {
         let text = match meta {
             RawMeta::NameValue(pair) => match &pair.value {
-                Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Some(Named::from(text.value().as_str())),
+                Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Some(Named::told(&text.value())),
                 _ => None,
             },
             RawMeta::Path(_) | RawMeta::List(_) => None,
@@ -325,14 +319,14 @@ impl From<&RawAttribute> for Attribute {
         };
         let quoted = tokens.into_iter().flatten().find_map(|tree| match tree {
             TokenTree::Literal(literal) => match Lit::new(literal) {
-                Lit::Str(text) => Some(Named::from(text.value().as_str())),
+                Lit::Str(text) => Some(Named::told(&text.value())),
                 _ => None,
             },
             TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Punct(_) => None,
         });
         Attribute {
             known: Spelling::from(attribute.path()).last().and_then(Named::known),
-            line: Line::from(attribute.span()),
+            line: attribute.line(),
             metas: metas.ignoring(Ignored::Unparsed).map_or_default(|each| each.iter().map(Meta::from).collect()),
             quoted,
         }
@@ -385,7 +379,7 @@ impl From<&UseTree> for Branches {
             }
             UseTree::Rename(rename) => Branches(vec![Branch {
                 path: kept(&rename.ident).into_iter().collect(),
-                bound: Some(Bound::Named(Named::from(&rename.rename))),
+                bound: Some(Bound::Named(Named::told(&rename.rename))),
             }]),
             UseTree::Glob(_) => Branches(vec![Branch { path: Vec::new(), bound: Some(Bound::Whole) }]),
         }
@@ -396,7 +390,7 @@ impl From<&ItemUse> for Imports {
     fn from(item: &ItemUse) -> Imports {
         let imported = Branches::from(&item.tree).0.into_iter().filter_map(|branch| {
             let last = branch.path.last().map(|word| Bound::Named(word.named.clone()));
-            let line = branch.path.last().map_or_else(|| Line::from(item.use_token.span), |word| word.line);
+            let line = branch.path.last().map_or_else(|| item.use_token.line(), |word| word.line);
             let names = branch.path.into_iter().map(|word| word.named).collect();
             let spelling = Spelling { names, rooting: Rooting::from(item.leading_colon), line };
             Some(Import { spelling, bound: branch.bound.or(last)? })
@@ -414,33 +408,17 @@ impl IntoIterator for Imports {
     }
 }
 
-impl From<&Lit> for Written {
-    fn from(literal: &Lit) -> Written {
-        match literal {
-            Lit::Bool(_) => Written::Flag,
-            Lit::Int(_) | Lit::Float(_) | Lit::Byte(_) => Written::Number,
-            _ => Written::Text,
-        }
-    }
-}
-
 impl From<&Expr> for Assigned {
     fn from(place: &Expr) -> Assigned {
         match place {
             Expr::Field(field) => Assigned::from(&*field.base),
             Expr::Index(index) => Assigned::from(&*index.expr),
             Expr::Paren(paren) => Assigned::from(&*paren.expr),
-            Expr::Path(path) => match path.path.get_ident().map(|ident| Named::from(ident).known()) {
+            Expr::Path(path) => match path.path.get_ident().map(|ident| Named::told(ident).known()) {
                 Some(Some(Known::Own)) | None => Assigned::Held,
                 Some(_) => Assigned::Local,
             },
             _ => Assigned::Held,
         }
-    }
-}
-
-impl From<&Named> for Text {
-    fn from(named: &Named) -> Text {
-        Text::told(named)
     }
 }

@@ -2,6 +2,10 @@ use std::sync::Arc;
 use std::{mem, slice};
 
 use file_ports::{Joint, Text};
+use graph::{
+    Anchor, Claim, Declared, Extent, Filing, Grain, Heard, Item, Kind, Known, Line, Literal, Looping, Mark, ModulePath,
+    Named, Reach, Relation, Said, Step, Utterance, Writing,
+};
 use invariants::Ignoring;
 use number_ports::{Count, Ordinal};
 use pipeline::{Gathered, Measure};
@@ -14,19 +18,16 @@ use syn::{
     Path, Stmt, TraitItem, TraitItemConst, TraitItemFn, TypePath, TypeTraitObject, VisRestricted,
 };
 
-use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Writing, Written as Reached};
 use crate::expansion::{Expansion, Quoted};
-use crate::finding::Line;
-use crate::heard::{Declared, Filing, Heard, Looping, ModulePath, Said, Utterance};
 use crate::ignored::Ignored;
-use crate::known::Known;
+use crate::lined::Lined;
 use crate::model::{
-    Assigned, Attribute, Attributes, Bound, Constructor, Field, Generics, Header, Import, Imports, Leaf, Leaves, Reach,
-    Signature, Word, Written,
+    Assigned, Attribute, Attributes, Bound, Constructor, Field, Generics, Header, Import, Imports, Leaf, Leaves,
+    Signature, Stated, Word,
 };
-use crate::named::Named;
 use crate::parsed::Parsed;
-use crate::spelling::{Rooting, Spelling};
+use crate::spelling::{Reached, Rooting, Spelling};
+use crate::titled::Titled;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Part {
@@ -76,6 +77,13 @@ struct Opened {
 }
 
 #[derive(Debug)]
+pub(crate) struct Sourced<'read> {
+    pub filing: Filing,
+    pub text: &'read Text,
+    pub parsed: &'read Parsed,
+}
+
+#[derive(Debug)]
 struct Listener {
     modules: Vec<Opened>,
     latest: Ordinal,
@@ -90,24 +98,15 @@ impl From<&Text> for Comments {
         let whole = text.as_ref();
         let shebang = strip_shebang(whole).unwrap_or(0);
         let tokens = tokenize(whole.get(shebang..).unwrap_or_default(), FrontmatterAllowed::Yes);
-        let lexed = tokens.scan((shebang, 1), |(offset, line), token| {
-            let started = *line;
+        let lexed = tokens.scan((shebang, 0), |(offset, above), token| {
+            let earlier = *above;
             let end = *offset + usize::try_from(token.len).ignoring(Ignored::BeyondRange)?;
             let crossed = whole.get(*offset..end).map_or(0, |spelled| spelled.matches('\n').count());
-            (*offset, *line) = (end, started + crossed);
+            (*offset, *above) = (end, earlier + crossed);
             let comment = matches!(token.kind, TokenKind::LineComment { .. } | TokenKind::BlockComment { .. });
-            Some(comment.then(|| Line::new(Count::new(started))))
+            Some(comment.then(|| Line::new(Ordinal::past(Count::new(earlier)))))
         });
         Comments(lexed.flatten().collect())
-    }
-}
-
-impl Reach {
-    fn exporting(self, above: &Item, held: &Item, line: Line) -> Option<Claim> {
-        match self {
-            Reach::Exported => Some(Claim::new(above.clone(), Relation::Exports, held.clone(), line)),
-            Reach::Internal => None,
-        }
     }
 }
 
@@ -129,8 +128,9 @@ impl Leaves {
     }
 }
 
-impl Heard {
-    pub(crate) fn of(filing: Filing, text: &Text, parsed: &Parsed) -> Heard {
+impl From<Sourced<'_>> for Heard {
+    fn from(sourced: Sourced<'_>) -> Heard {
+        let Sourced { filing, text, parsed } = sourced;
         let module = filing.module.clone();
         let own = Claim::new(module.root.clone(), Relation::Declares, module.own.clone(), Line::default());
         let commented = Comments::from(text).0.into_iter().map(|line| Utterance { said: Said::Commented, line });
@@ -141,6 +141,7 @@ impl Heard {
             claims: Gathered::from_iter([own]),
             spoken: Gathered::default(),
             said: commented.collect(),
+            extents: Gathered::default(),
         };
         let latest = Ordinal::default();
         let mut listener = Listener {
@@ -157,6 +158,12 @@ impl Heard {
 }
 
 impl Listener {
+    fn placed(&mut self, titled: Titled, whole: &impl Lined) {
+        let lines = whole.lines();
+        let extents = titled.0.into_iter().map(|named| Extent { named, lines: lines.clone() });
+        self.heard.extents.gathering(extents.collect());
+    }
+
     fn path(&self) -> &ModulePath {
         self.modules.last().map_or(&self.heard.filing.module, |open| &open.path)
     }
@@ -193,7 +200,7 @@ impl Listener {
     }
 
     fn reached(&self, spelling: &Spelling) -> Option<Reached> {
-        Reached::spelling(spelling, &self.module().inside())
+        spelling.reached(&self.module().inside())
     }
 
     fn naming(
@@ -231,7 +238,7 @@ impl Listener {
                 Constructor::Builtin(built) => built.item(leaf.spoken),
             };
             let spelled = Joint::Path.joining(item.spelled(Grain::Whole));
-            Step::of(leaf.spoken, &Named::from(spelled.as_ref()))
+            Step::of(leaf.spoken, &Named::told(&spelled))
         });
         node.stepping(argued)
     }
@@ -416,18 +423,29 @@ impl Listener {
 
 impl<'ast> Visit<'ast> for Listener {
     fn visit_item(&mut self, item: &'ast RawItem) {
+        self.placed(Titled::from(item), item);
         visit::visit_item(self, item);
         match self.part {
             Part::Signature => {}
-            Part::Body => self.uttered(Said::Nested, Line::of(item)),
+            Part::Body => self.uttered(Said::Nested, item.line()),
         }
+    }
+
+    fn visit_impl_item(&mut self, member: &'ast ImplItem) {
+        self.placed(Titled::from(member), member);
+        visit::visit_impl_item(self, member);
+    }
+
+    fn visit_trait_item(&mut self, member: &'ast TraitItem) {
+        self.placed(Titled::from(member), member);
+        visit::visit_trait_item(self, member);
     }
 
     fn visit_item_mod(&mut self, module: &'ast ItemMod) {
         let word = Word::from(&module.ident);
         let above = self.path().clone();
-        let child = above.child(&word.named, Reach::from(&module.vis));
-        let shown = Reach::from(&module.vis).exporting(&above.own, &child.own, word.line);
+        let child = above.child(&word.named, module.vis.stated());
+        let shown = module.vis.stated().exporting(&above.own, &child.own, word.line);
         let (inline, filed) = match (&module.content, self.reading) {
             (Some(_), _) => (Some(Claim::new(above.own, Relation::Declares, child.own.clone(), word.line)), None),
             (None, Reading::Quoted) => (None, None),
@@ -446,7 +464,7 @@ impl<'ast> Visit<'ast> for Listener {
     }
 
     fn visit_item_use(&mut self, item: &'ast ItemUse) {
-        let claims = self.importing(Imports::from(item), Reach::from(&item.vis));
+        let claims = self.importing(Imports::from(item), item.vis.stated());
         self.told(claims);
         visit::visit_item_use(self, item);
     }
@@ -470,7 +488,7 @@ impl<'ast> Visit<'ast> for Listener {
         let header = Header { word: Word::from(&item.ident), generics: Generics::from(&item.generics) };
         let fields = item.fields.iter().map(Field::from).collect();
         let worn = Attributes::from(item.attrs.as_slice());
-        let claims = self.holding(&header, Reach::from(&item.vis), fields, &worn);
+        let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
         visit::visit_item_struct(self, item);
     }
@@ -480,7 +498,7 @@ impl<'ast> Visit<'ast> for Listener {
         let written = item.variants.iter().flat_map(|variant| variant.fields.iter().map(Field::from));
         let fields = written.map(|field| Field { reach: Reach::Exported, ..field }).collect();
         let worn = Attributes::from(item.attrs.as_slice());
-        let claims = self.holding(&header, Reach::from(&item.vis), fields, &worn);
+        let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
         visit::visit_item_enum(self, item);
     }
@@ -489,14 +507,14 @@ impl<'ast> Visit<'ast> for Listener {
         let header = Header { word: Word::from(&item.ident), generics: Generics::from(&item.generics) };
         let fields = item.fields.named.iter().map(Field::from).collect();
         let worn = Attributes::from(item.attrs.as_slice());
-        let claims = self.holding(&header, Reach::from(&item.vis), fields, &worn);
+        let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
         visit::visit_item_union(self, item);
     }
 
     fn visit_item_trait_alias(&mut self, item: &'ast ItemTraitAlias) {
         let header = Header { word: Word::from(&item.ident), generics: Generics::from(&item.generics) };
-        let Declaring { scoped, stated } = self.declaring(Kind::Trait, &header, Reach::from(&item.vis));
+        let Declaring { scoped, stated } = self.declaring(Kind::Trait, &header, item.vis.stated());
         let renaming = self.heard.filing.krate.marking(Mark::Renaming);
         let renamed = Claim::new(scoped.owner, Relation::Holds, renaming, header.word.line);
         self.told(stated.into_iter().chain([renamed]).collect());
@@ -505,7 +523,7 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_item_type(&mut self, item: &'ast ItemType) {
         let header = Header { word: Word::from(&item.ident), generics: Generics::from(&item.generics) };
-        let Declaring { scoped, stated } = self.declaring(Kind::Type, &header, Reach::from(&item.vis));
+        let Declaring { scoped, stated } = self.declaring(Kind::Type, &header, item.vis.stated());
         let leaves = Leaves::from(&*item.ty);
         let owner = &scoped.owner;
         let held = Leaves::slotted(owner, &owner.marking(Mark::Held), &self.written(&scoped, &leaves), leaves.line);
@@ -517,7 +535,7 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_item_trait(&mut self, item: &'ast ItemTrait) {
         let header = Header { word: Word::from(&item.ident), generics: Generics::from(&item.generics) };
-        let Declaring { scoped, stated } = self.declaring(Kind::Trait, &header, Reach::from(&item.vis));
+        let Declaring { scoped, stated } = self.declaring(Kind::Trait, &header, item.vis.stated());
         let acting = item.items.iter().any(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)));
         let marker = (!acting).then(|| {
             let mark = self.heard.filing.krate.marking(Mark::Marker);
@@ -529,7 +547,7 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
         let generics = Generics::from(&item.generics);
-        let line = Line::from(item.impl_token.span);
+        let line = item.impl_token.line();
         let worn = item.trait_.as_ref().map(|(_, path, _)| path);
         let within = self.owning(&Leaves::from(&*item.self_ty)).map(|owner| {
             let scoped = Scoped { owner, parameters: generics.names.clone() };
@@ -564,13 +582,13 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_item_fn(&mut self, function: &'ast ItemFn) {
         let worn = Attributes::from(function.attrs.as_slice());
-        let claims = self.free(&Signature::from(&function.sig), Reach::from(&function.vis), &worn);
+        let claims = self.free(&Signature::from(&function.sig), function.vis.stated(), &worn);
         self.told(claims);
         visit::visit_item_fn(self, function);
     }
 
     fn visit_impl_item_fn(&mut self, function: &'ast ImplItemFn) {
-        let claims = self.method(&Signature::from(&function.sig), Reach::from(&function.vis));
+        let claims = self.method(&Signature::from(&function.sig), function.vis.stated());
         self.told(claims);
         visit::visit_impl_item_fn(self, function);
     }
@@ -582,34 +600,34 @@ impl<'ast> Visit<'ast> for Listener {
     }
 
     fn visit_item_const(&mut self, item: &'ast ItemConst) {
-        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
         visit::visit_item_const(self, item);
     }
 
     fn visit_item_static(&mut self, item: &'ast ItemStatic) {
-        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
         visit::visit_item_static(self, item);
     }
 
     fn visit_impl_item_const(&mut self, item: &'ast ImplItemConst) {
-        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
         visit::visit_impl_item_const(self, item);
     }
 
     fn visit_trait_item_const(&mut self, item: &'ast TraitItemConst) {
-        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
         visit::visit_trait_item_const(self, item);
     }
 
     fn visit_expr_lit(&mut self, literal: &'ast ExprLit) {
-        self.uttered(Said::Wrote(Written::from(&literal.lit)), Line::of(literal));
+        self.uttered(Said::Wrote(literal.lit.stated()), literal.line());
     }
 
     fn visit_block(&mut self, block: &'ast Block) {
         let last = block.stmts.len().checked_sub(1);
         let dropped = block.stmts.iter().enumerate().filter_map(|(at, statement)| match statement {
             Stmt::Expr(branching @ (Expr::If(_) | Expr::Match(_)), closed) => {
-                (closed.is_some() || Some(at) != last).then(|| Line::of(branching))
+                (closed.is_some() || Some(at) != last).then(|| branching.line())
             }
             _ => None,
         });
@@ -626,27 +644,27 @@ impl<'ast> Visit<'ast> for Listener {
         visit::visit_expr_if(self, branch);
         match branch.else_branch {
             Some(_) => {}
-            None => self.uttered(Said::Unanswered, Line::from(branch.if_token.span)),
+            None => self.uttered(Said::Unanswered, branch.if_token.line()),
         }
     }
 
     fn visit_expr_loop(&mut self, looped: &'ast ExprLoop) {
-        self.uttered(Said::Looped(Looping::Loop), Line::from(looped.loop_token.span));
+        self.uttered(Said::Looped(Looping::Loop), looped.loop_token.line());
         visit::visit_expr_loop(self, looped);
     }
 
     fn visit_expr_for_loop(&mut self, looped: &'ast ExprForLoop) {
-        self.uttered(Said::Looped(Looping::For), Line::from(looped.for_token.span));
+        self.uttered(Said::Looped(Looping::For), looped.for_token.line());
         visit::visit_expr_for_loop(self, looped);
     }
 
     fn visit_expr_while(&mut self, looped: &'ast ExprWhile) {
-        self.uttered(Said::Looped(Looping::While), Line::from(looped.while_token.span));
+        self.uttered(Said::Looped(Looping::While), looped.while_token.line());
         visit::visit_expr_while(self, looped);
     }
 
     fn visit_expr_assign(&mut self, assign: &'ast ExprAssign) {
-        self.local(Assigned::from(&*assign.left), Said::Assigned, Line::from(assign.eq_token.span));
+        self.local(Assigned::from(&*assign.left), Said::Assigned, assign.eq_token.line());
         visit::visit_expr_assign(self, assign);
     }
 
@@ -664,18 +682,19 @@ impl<'ast> Visit<'ast> for Listener {
             | BinOp::ShrAssign(_) => Assigned::from(&*binary.left),
             _ => Assigned::Held,
         };
-        self.local(target, Said::Compounded, Line::of(&binary.op));
+        self.local(target, Said::Compounded, binary.op.line());
         visit::visit_expr_binary(self, binary);
     }
 
     fn visit_lifetime_param(&mut self, parameter: &'ast LifetimeParam) {
-        let word = Word::from(&parameter.lifetime.ident);
-        self.uttered(Said::Lifetime(word.named), word.line);
+        let Word { named, line } = Word::from(&parameter.lifetime.ident);
+        let lettered = Text::from(&named).as_ref().chars().nth(1).is_none().then_some(named);
+        lettered.map_or_default(|letter| self.uttered(Said::Lettered(letter), line));
         visit::visit_lifetime_param(self, parameter);
     }
 
     fn visit_type_trait_object(&mut self, object: &'ast TypeTraitObject) {
-        object.dyn_token.map_or_default(|keyword| self.uttered(Said::Erased, Line::from(keyword.span)));
+        object.dyn_token.map_or_default(|keyword| self.uttered(Said::Erased, keyword.line()));
         visit::visit_type_trait_object(self, object);
     }
 

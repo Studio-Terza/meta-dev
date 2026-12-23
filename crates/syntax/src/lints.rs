@@ -17,8 +17,10 @@ mod trait_bound_params;
 
 use std::sync::Arc;
 
-use rayon::prelude::*;
+use graph::Program;
+use thread_ports::Spread;
 use variant_ports::Enumerated;
+use workspace::Package;
 
 use crate::finding::{Finding, Findings};
 use crate::lints::bare_outcomes::BareOutcomes;
@@ -37,8 +39,6 @@ use crate::lints::real_adapters::RealAdapters;
 use crate::lints::target_optouts::TargetOptouts;
 use crate::lints::test_budget::TestBudget;
 use crate::lints::trait_bound_params::TraitBoundParams;
-use crate::program::Program;
-use crate::workspace::Package;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 pub(crate) enum Judge {
@@ -62,8 +62,7 @@ pub(crate) enum Judge {
 
 impl Judge {
     pub(crate) fn found(program: &Program, packages: &[Arc<Package>]) -> Findings {
-        let judged: Vec<Vec<Finding>> =
-            Judge::every().into_par_iter().map(|judge| judge.judged(program, packages)).collect();
+        let judged = Judge::every().spread(|judge| judge.judged(program, packages));
         judged.into_iter().flatten().collect()
     }
 

@@ -5,12 +5,13 @@ use std::time::Duration;
 use console_ports::Argument;
 use file_ports::{Bytes, Joint, Location, Text};
 use invariants::{Ignoring, ignored};
-use lint::{Holding, Lint, Root};
+use lint::{Lint, Root};
 use newtype_derive::Arbitrary;
 use number_ports::Count;
 use pipeline::{Frontier, Walk, Walked};
 use test_failure::{Bound, Drawn, Failed, Nesting, Passed, Runs, Trials};
 use timer_ports::{Elapsed, Wall};
+use workspace::Holding;
 
 ignored! {
     enum Ignored {

@@ -2,13 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Author, Id, Kind, Mark, Member, Program, Resolved, Slot};
+use workspace::Package;
 
-use crate::claims::{Kind, Mark};
 use crate::finding::Finding;
-use crate::program::Program;
-use crate::resolved::{Author, Id, Member, Resolved, Slot};
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
 enum Narrow {
@@ -38,11 +36,8 @@ impl<'held> TraitBoundParams<'held> {
             .iter()
             .filter(|member| graph.receiver(member.method).is_some_and(|receiver| receiver != Mark::Detached));
         let offered: BTreeSet<Option<Vec<Id>>> = borne.map(|member| graph.colour(member.method)).collect();
-        let worn = match offered.len() {
-            1 => offered.into_iter().next(),
-            _mixed => None,
-        }?;
-        let bound = worn?;
+        let alone = offered.first() == offered.last();
+        let bound = offered.into_iter().next().flatten().filter(|_colour| alone)?;
         let (sole, named) = bound.split_first()?;
         named.iter().all(|held| graph.author(*held) == Author::Ours).then_some(*sole)
     }
@@ -68,6 +63,6 @@ impl<'held> TraitBoundParams<'held> {
         let local = item.steps().iter().rev().find(|step| matches!(Kind::from(*step), Kind::Local | Kind::Shape));
         let named = local.map_or_default(Text::told);
         let narrow = Narrow::Parameter { named, held: shown(narrowed), colour: shown(sole) };
-        slot.line.found(&narrow).in_file(Rule::TraitBoundParams, &self.graph.filing(slot.file).path)
+        Rule::TraitBoundParams.found(&self.graph.filing(slot.file).path, slot.line, &narrow)
     }
 }

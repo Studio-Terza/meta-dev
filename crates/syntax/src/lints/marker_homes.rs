@@ -2,13 +2,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Anchor, Item, Kin, Kind, Mark, Named, Program, Relation};
+use workspace::Package;
 
-use crate::claims::{Anchor, Item, Kin, Kind, Mark, Relation};
 use crate::finding::Finding;
-use crate::named::Named;
-use crate::program::Program;
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct MarkerHomes;
@@ -32,7 +30,7 @@ impl MarkerHomes {
             item.kind() == Kind::Trait && handmade && item.kin(&graph.filing(row.file).krate) == Kin::Foreign
         });
         let found = away.map(|(row, item)| {
-            row.line.found(&Handmade::Impl(Text::from(item))).in_file(Rule::MarkerHomes, &graph.filing(row.file).path)
+            Rule::MarkerHomes.found(&graph.filing(row.file).path, row.line, &Handmade::Impl(Text::from(item)))
         });
         found.collect()
     }

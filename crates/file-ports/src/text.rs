@@ -54,6 +54,18 @@ impl Text {
     pub fn told(said: &(impl Display + ?Sized)) -> Text {
         Text(said.to_string())
     }
+
+    #[must_use]
+    pub fn segments(&self) -> Vec<Text> {
+        let letters: Vec<char> = self.0.chars().collect();
+        let runs = letters.chunk_by(|one, two| (*one == ':') == (*two == ':'));
+        runs.filter(|run| run.first() != Some(&':')).map(|run| Text(run.iter().collect())).collect()
+    }
+
+    #[must_use]
+    pub fn identifier(&self) -> Text {
+        Text(self.0.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
+    }
 }
 
 impl AsRef<str> for Text {

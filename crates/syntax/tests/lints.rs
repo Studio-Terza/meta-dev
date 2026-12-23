@@ -8,8 +8,9 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Joint, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
-use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown};
+use syntax::{Families, Gold, Half, Judged, Scored, Shown};
 use test_failure::{Embedded, Failed, Passed, Tree};
+use workspace::Holding;
 
 const FIXTURES: &str = ".fixtures";
 const GOLDENS: &str = "goldens";

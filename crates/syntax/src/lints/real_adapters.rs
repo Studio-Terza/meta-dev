@@ -2,16 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{
+    Anchor, Filing, Grain, Item, Kin, Kind, Known, Line, Mark, Named, Place, Program, Relation, Resolved, Row, Start,
+    Trim,
+};
+use workspace::{Charter, Package};
 
-use crate::claims::{Anchor, Grain, Item, Kin, Kind, Mark, Relation, Trim};
-use crate::finding::{Finding, Line};
-use crate::heard::{Filing, Place, Start};
-use crate::known::Known;
-use crate::named::Named;
-use crate::program::Program;
-use crate::resolved::{Resolved, Row};
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::workspace::{Charter, Package};
 
 #[derive(Debug)]
 pub(crate) struct RealAdapters<'held> {
@@ -127,17 +125,17 @@ impl<'held> RealAdapters<'held> {
             let reached = sighting.reached.trimmed(Trim::Declared);
             let real = self.real.get(&reached)?;
             let wired = Wired::Real { krate: Text::from(&real.crated(Grain::Whole)), named: Text::from(real) };
-            Some(((sighting.line, Arc::clone(&sighting.filing.path), reached), sighting.line.found(&wired)))
+            let path = &sighting.filing.path;
+            let found = Rule::RealAdapters.found(path, sighting.line, &wired);
+            Some(((sighting.line, Arc::clone(path), reached), found))
         });
-        let once: BTreeMap<_, _> = wiring.collect();
-        let reaching =
-            once.into_iter().map(|((_line, path, _reached), found)| found.in_file(Rule::RealAdapters, &path));
+        let once: BTreeMap<_, Finding> = wiring.collect();
         let filled = Sighting::filling(&program.graph).filter(open).filter_map(|sighting| {
             let port = self.ports.get(&sighting.reached.trimmed(Trim::Declared))?;
             let double = Wired::Double { krate: Text::from(&port.crated(Grain::Whole)), named: Text::from(port) };
-            Some(sighting.line.found(&double).in_file(Rule::RealAdapters, &sighting.filing.path))
+            Some(Rule::RealAdapters.found(&sighting.filing.path, sighting.line, &double))
         });
-        reaching.chain(filled).collect()
+        once.into_values().chain(filled).collect()
     }
 
     fn contract(&self, sighting: &Sighting<'_>, holders: &BTreeSet<Item>) -> Contract {

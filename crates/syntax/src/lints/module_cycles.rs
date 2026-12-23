@@ -2,15 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Location, Text};
+use graph::{Anchor, Grain, Item, Kin, Kind, Known, Line, Named, Program, Relation};
 use pipeline::{Edges, Measure};
+use workspace::Package;
 
-use crate::claims::{Anchor, Grain, Item, Kin, Kind, Relation};
-use crate::finding::{Finding, Line};
-use crate::known::Known;
-use crate::named::Named;
-use crate::program::Program;
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct ModuleCycles;
@@ -124,6 +121,6 @@ impl Crossings<'_> {
             modules: Joint::Listed.joining(cycle.iter().map(|module| shown(module))),
             uses: Joint::Listed.joining(uses),
         };
-        inside().next().map(|(_edge, spot)| spot.line.found(&cyclic).in_file(Rule::ModuleCycles, spot.path))
+        inside().next().map(|(_edge, spot)| Rule::ModuleCycles.found(spot.path, spot.line, &cyclic))
     }
 }

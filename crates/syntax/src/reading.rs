@@ -3,17 +3,17 @@ use std::io;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{FileFailure, Location, Naming, Renaming, Text};
+use graph::{Declared, Filing, Heard, ModulePath, Named, Place, Spent, Stage, Start};
 use invariants::Unpoisoned;
+use json_ports::Switch;
+use number_ports::Count;
 use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use thread_ports::Spread;
+use workspace::{CrateKind, CrateRoot, Filed, Package, Tree, Unfound};
 
 use crate::failure::Failure;
-use crate::heard::{Declared, Filing, Heard, ModulePath};
-use crate::named::Named;
+use crate::listener::Sourced;
 use crate::parsed::Parsed;
-use crate::spent::{Spent, Stage};
-use crate::tree::{Filed, Tree};
-use crate::workspace::{CrateKind, CrateRoot, Package};
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub(crate) struct Read {
@@ -69,7 +69,7 @@ impl<'reader, 'run> Frontier for Round<'reader, 'run> {
         match pending.first() {
             None => Walked::Reached(reads),
             Some(_first) => {
-                let opened: Vec<Opened> = pending.into_par_iter().map(|child| reader.opened(child)).collect();
+                let opened: Vec<Opened> = pending.spread(|child| reader.opened(child));
                 let (found, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
                     opened.into_iter().map(|each| (each.read, each.children)).unzip();
                 let all = reads.into_iter().chain(found).collect();
@@ -91,6 +91,31 @@ impl From<Failure> for Opened {
     }
 }
 
+impl Module {
+    fn filing(&self, path: Arc<Location>, text: &Text) -> Filing {
+        let Module { real, path: module, package, kind, .. } = self;
+        let place = match package.situated(real).unwrap_or(*kind) {
+            CrateKind::Library | CrateKind::Binary | CrateKind::Build => Place::Shipped,
+            CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => Place::Tests,
+        };
+        let started = match kind {
+            CrateKind::Binary => real.name(Naming::Whole) == Some(Location::from(Filed::Main)),
+            CrateKind::Library => module.own == module.root && package.proc_macro == Switch::On,
+            CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => false,
+        };
+        let library = place == Place::Shipped && *kind != CrateKind::Binary;
+        Filing {
+            path,
+            module: module.clone(),
+            krate: package.krate.clone(),
+            compiled: library.then(|| package.krate.clone()),
+            place,
+            start: if started { Start::Program } else { Start::Beside },
+            lines: Count::of(text.as_ref().bytes().filter(|byte| *byte == b'\n')),
+        }
+    }
+}
+
 impl<'run> Reader<'run> {
     pub(crate) fn new(tree: &'run Tree) -> Reader<'run> {
         Reader { tree, seen: Mutex::default() }
@@ -100,7 +125,7 @@ impl<'run> Reader<'run> {
         let (libraries, rest): (Vec<Module>, Vec<Module>) = roots
             .into_iter()
             .map(|CrateRoot { target, package }| Module {
-                path: ModulePath::rooted(&package, &self.tree.shown(&target.path)),
+                path: ModulePath::rooted(&package.krate, &self.tree.shown(&target.path)),
                 real: Arc::new(target.path),
                 package,
                 kind: target.kind,
@@ -137,11 +162,8 @@ impl<'run> Reader<'run> {
         let mut spent = Spent::default();
         match spent.timed(Stage::Parse, || text.as_ref().parse::<Parsed>()) {
             Ok(file) => {
-                let heard = spent.timed(Stage::Visit, || {
-                    let path = module.path.clone();
-                    let filing = Filing::new(&module.package, &module.real, shown, path, module.kind, &text);
-                    Heard::of(filing, &text, &file)
-                });
+                let sourced = Sourced { filing: module.filing(shown, &text), text: &text, parsed: &file };
+                let heard = spent.timed(Stage::Visit, || Heard::from(sourced));
                 let children = heard.declared.iter().map(|declared| self.child(module, declared)).collect();
                 Opened { read: Read { failures: Vec::new(), heard: vec![heard], spent }, children }
             }
@@ -158,13 +180,13 @@ impl<'run> Reader<'run> {
         };
         let nested = Walk::stepped(Nested(own), declared.inline.iter().cloned()).0;
         let inside = nested.join(&declared.name);
-        let rust = Renaming::AddedExtension(Text::told(&Location::from(Filed::Rust)));
+        let rust = Renaming::AddedExtension(Text::told(&Filed::Rust));
         let candidates = [inside.renamed(&rust), inside.join(Filed::Module)];
         let chosen = candidates
             .iter()
             .map(Location::normalized)
             .find(|resolved| self.tree.text(resolved).is_some())
-            .ok_or_else(|| Failure::Read {
+            .ok_or_else(|| Unfound::Read {
                 path: candidates.first().map_or_default(|first| Location::clone(&self.tree.shown(first))),
                 source: FileFailure::from(io::ErrorKind::NotFound),
             })?;

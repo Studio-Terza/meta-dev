@@ -8,10 +8,11 @@ use std::{io, thread};
 use test_failure::{Drawn, Failed, Passed, Scratch};
 
 use file_ports::{
-    Bytes, Disk, FileFailure, Files, Held, Kind, Location, LockFailure, Moment, Naming, Part, Renaming, Rooting, Size,
-    Text,
+    Bytes, Disk, FileFailure, Files, Fit, Held, Kind, Location, LockFailure, Moment, Naming, Part, Pattern, Renaming,
+    Rooting, Sight, Size, Text,
 };
 use invariants::Ignoring;
+use json_ports::Json;
 
 use ignored::Ignored;
 
@@ -140,6 +141,36 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<Passe
         Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
         Passed::equal(&path.rooting(), &Rooting::Absolute),
         Passed::equal(&relative.rooting(), &Rooting::Relative),
+    ])
+}
+
+#[test]
+fn a_pattern_fits_a_path_part_by_part_and_a_star_stands_for_any_run_of_letters() -> Result<Passed, Failed> {
+    let fit = |pattern: &str, path: &str| {
+        Json::read::<Pattern>(&Text::told(&format_args!("\"{pattern}\"")))
+            .map(|read| read.fit(&Location::from(path)) == Fit::Whole)
+            .map_err(|unread| unread.to_string())
+    };
+    let fitting = [("crates/*", "crates/ci"), ("./app", "app"), ("store-*s", "store-ports"), ("a*b*", "aab")];
+    let broken = [("crates/*", "crates"), ("crates/*", "crates/ci/src"), ("store-*", "stores"), ("app", "apps")];
+    Passed::all([
+        Passed::equal(&fitting.map(|(pattern, path)| fit(pattern, path)), &[true; 4].map(Ok)),
+        Passed::equal(&broken.map(|(pattern, path)| fit(pattern, path)), &[false; 4].map(Ok)),
+    ])
+}
+
+#[test]
+fn a_location_is_dotted_when_its_last_part_starts_with_a_dot() {
+    let seen = ["src/.hidden", ".git/HEAD", "a.rs", ".."].map(|path| Location::from(path).sight());
+    assert_eq!(seen, [Sight::Dotted, Sight::Plain, Sight::Plain, Sight::Plain]);
+}
+
+#[test]
+fn a_text_gives_the_segments_of_a_path_and_the_identifier_a_package_is_named_by_in_code() -> Result<Passed, Failed> {
+    Passed::all([
+        Passed::equal(&Text::from("std::process").segments(), &["std", "process"].map(Text::from).to_vec()),
+        Passed::equal(&Text::from("git").segments(), &vec![Text::from("git")]),
+        Passed::equal(&Text::from("file-ports").identifier(), &Text::from("file_ports")),
     ])
 }
 

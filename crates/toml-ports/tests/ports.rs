@@ -1,6 +1,6 @@
 use file_ports::Text;
 use json_derive::Ours;
-use number_ports::Count;
+use number_ports::{Count, Ordinal};
 use toml_ports::{Placed, Toml};
 
 #[derive(Ours, serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -45,5 +45,6 @@ fn a_placed_value_keeps_what_it_read_and_the_line_of_the_text_it_was_read_from()
     let read = Toml::read::<Spoken>(&text).map_err(|unread| unread.to_string());
     let placed = read
         .map(|spoken| [spoken.name, spoken.held.word].map(|placed| (placed.read().to_string(), placed.line(&text))));
-    assert_eq!(placed, Ok([("a line".to_owned(), Count::new(1)), ("spoken".to_owned(), Count::new(4))]));
+    let fourth = Ordinal::past(Count::new(3));
+    assert_eq!(placed, Ok([("a line".to_owned(), Ordinal::default()), ("spoken".to_owned(), fourth)]));
 }

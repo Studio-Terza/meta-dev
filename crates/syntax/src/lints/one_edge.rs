@@ -2,14 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Location, Text};
+use graph::{Id, Line, Member, Program, Resolved, Shaped};
 use number_ports::Count;
 use pipeline::Measure;
+use workspace::Package;
 
-use crate::finding::{Finding, Line};
-use crate::program::Program;
-use crate::resolved::{Id, Member, Resolved, Shaped};
+use crate::finding::Finding;
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct OneEdge;
@@ -39,11 +38,10 @@ impl OneEdge {
             members.map(move |member| BTreeMap::from([((owned.owner, graph.shaped(member.method)), vec![*member])]))
         });
         let shaped: BTreeMap<(Id, Shaped<Id>), Vec<Member>> = Measure::total(grouped);
-        let crowded = shaped.into_iter().filter(|(_shape, members)| members.len() > 1);
-        let doubled = crowded.filter(|(_shape, members)| {
+        let doubled = shaped.into_iter().filter(|(_shape, members)| {
             let worn = members.iter().filter_map(|member| graph.colour(member.method));
             let colours: BTreeSet<Vec<Id>> = worn.collect();
-            colours.len() < members.len()
+            matches!(members.as_slice(), [_, _, ..]) && colours.len() < members.len()
         });
         doubled.filter_map(|((owner, _shape), members)| OneEdge::finding(graph, owner, members)).collect()
     }
@@ -67,7 +65,7 @@ impl OneEdge {
                 count: Count::of(&ordered),
                 sites: Joint::Listed.joining(sites),
             };
-            first.line.found(&doubled).in_file(Rule::OneEdge, &graph.filing(first.file).path)
+            Rule::OneEdge.found(&graph.filing(first.file).path, first.line, &doubled)
         })
     }
 }

@@ -6,7 +6,8 @@ use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
-use syntax::{Holding, Judged};
+use syntax::Judged;
+use workspace::Holding;
 
 use crate::ignored::Ignored;
 use crate::root::Root;

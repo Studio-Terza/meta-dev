@@ -2,16 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
+use graph::{Anchor, Filing, Id, Item, Kin, Kind, Mark, Node, Place, Program, Relation, Resolved, Row, Slot, Trim};
 use pipeline::{Edges, Measure};
-use rayon::prelude::*;
+use thread_ports::Spread;
+use workspace::Package;
 
-use crate::claims::{Anchor, Item, Kin, Kind, Mark, Node, Relation, Trim};
 use crate::finding::Finding;
-use crate::heard::{Filing, Place};
-use crate::program::Program;
-use crate::resolved::{Id, Resolved, Row, Slot};
 use crate::rule::Rule;
-use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct PublicSurface<'held> {
@@ -153,13 +150,13 @@ impl<'held> Users<'held> {
             let subject = graph.item(row.subject);
             Users::using(exports, subject, graph.item(row.object), User::of(graph.filing(row.file), subject))
         });
-        let speaking = program.bodies.par_iter().map(|speech| {
+        let speaking = program.bodies.as_slice().spread(|speech| {
             let using = speech.claims.iter().map(|claim| {
                 Users::using(exports, &claim.subject, &claim.object, User::of(&speech.filing, &claim.subject))
             });
             Users::total(using)
         });
-        Users::total(signed.chain(speaking.collect::<Vec<Users<'held>>>()))
+        Users::total(signed.chain(speaking))
     }
 
     fn using(exports: &Exports<'held>, subject: &Item, object: &'held Item, user: User<'held>) -> Users<'held> {
@@ -197,7 +194,7 @@ impl<'held> PublicSurface<'held> {
         let found = dead.map(|export| {
             let path = &self.graph.filing(export.row.file).path;
             let named = Text::from(self.graph.item(export.row.object));
-            export.row.line.found(&Unused::Export(named)).in_file(Rule::PublicSurface, path)
+            Rule::PublicSurface.found(path, export.row.line, &Unused::Export(named))
         });
         found.collect()
     }

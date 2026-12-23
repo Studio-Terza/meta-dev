@@ -54,6 +54,7 @@ fn ordinals_count_from_the_first() {
         Ordinal::default().next().next().earlier().map(Count::from).collect::<Vec<Count>>(),
         [1, 2].map(Count::new)
     );
+    assert_eq!([0, 2].map(|earlier| Count::from(Ordinal::past(Count::new(earlier)))), [1, 3].map(Count::new));
 }
 
 #[test]

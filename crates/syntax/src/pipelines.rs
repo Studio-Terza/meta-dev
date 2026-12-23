@@ -2,13 +2,13 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use file_ports::{Location, Text};
+use graph::Line;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use number_ports::{Count, Ordinal};
 use toml_ports::{Toml, Unread};
 
 use crate::families::{Families, Family, Standing};
-use crate::finding::Line;
 use crate::smells::Half;
 
 #[derive(Debug, Default, serde::Deserialize)]
