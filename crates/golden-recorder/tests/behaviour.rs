@@ -1,5 +1,5 @@
-use dispatch_ports::{Call, Ran, SystemShell};
-use file_ports::{Disk, Files, Location, Text};
+use dispatch_ports::{Call, OwnProgram, Ran};
+use file_ports::{Location, Text};
 use golden_recorder::{Record, Records};
 use json_ports::Json;
 use port_core::Serve;
@@ -8,19 +8,23 @@ use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
 #[test]
-fn the_recorder_hears_only_the_records_in_a_test_log_and_writes_each_where_it_says() -> Result<Passed, Failed> {
+fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
-    let record = Record { path: Location::from("goldens/g.txt"), text: Text::from("shown\n") };
-    let spoken = Json::Compact.written(&record)?;
-    let told = Text::new(format!("running 1 test\nError: golden-differs\n{spoken}\n{{\"path\": 1}}\nnoise\n"));
-    let at = scratch.root();
-    let _made = Disk.create_directories(&at.join("goldens"))?;
-    let recorder = Text::from(env!("CARGO_BIN_EXE_golden-recorder"));
-    let call = Call::new(recorder, Vec::new(), at.clone(), Timeout::new(60)).fed(told.clone());
-    let said = SystemShell.ask(call)?;
-    let written = Disk.read_text(&at.join("goldens/g.txt"))?;
+    let standing = Location::from("goldens/g.txt");
+    let _old = scratch.holding(&standing, &Text::from("old\n"))?;
+    let record = Record { path: standing, text: Text::from("shown\n") };
+    let stray = Record { path: Location::from("nowhere/g.txt"), ..record.clone() };
+    let told = |logged: &Record| -> Result<Text, Failed> {
+        let spoken = Json::Compact.written(logged)?;
+        Ok(Text::new(format!("running 1 test\nError: golden-differs\n{spoken}\n{{\"path\": 1}}\nnoise\n")))
+    };
+    let recorded = |logged: &Record| -> Result<Ran, Failed> {
+        let call = Call::new(Text::from("golden-recorder"), Vec::new(), scratch.root(), Timeout::new(60));
+        Ok(OwnProgram.ask(call.fed(told(logged)?))?)
+    };
+    let refused = matches!(recorded(&stray)?, Ran::Failed(printed, _complained) if printed == Text::default());
     Passed::equal(
-        &(Records::from(&told), said, written),
-        &(Records::from(vec![record]), Ran::Succeeded(Text::from("recorded 1 goldens\n")), Text::from("shown\n")),
+        &(Records::from(&told(&record)?), recorded(&record)?, refused),
+        &(Records::from(vec![record]), Ran::Succeeded(Text::from("recorded 1 goldens\n")), true),
     )
 }

@@ -126,6 +126,8 @@ pub enum Standard {
     FnMut,
     #[strum(to_string = "FnOnce", message = "ops")]
     FnOnce,
+    #[strum(to_string = "Command", message = "process")]
+    Process,
     #[strum(to_string = "ToOwned", message = "borrow")]
     ToOwned,
     #[strum(to_string = "ToString", message = "string")]
@@ -169,9 +171,12 @@ impl Standard {
             | Standard::U64
             | Standard::U128
             | Standard::Usize => Seen::Primitive,
-            Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure | Standard::Never => {
-                Seen::Imported
-            }
+            Standard::Formatted
+            | Standard::Performed
+            | Standard::Threaded
+            | Standard::Failure
+            | Standard::Never
+            | Standard::Process => Seen::Imported,
             _preluded => Seen::Preluded,
         }
     }

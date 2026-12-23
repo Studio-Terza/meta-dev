@@ -1,3 +1,4 @@
+use std::env::var_os;
 use std::fmt::Display;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -17,8 +18,13 @@ pub struct Call {
     directory: Location,
     timeout: Timeout,
     fed: Option<Text>,
+    home: Option<Location>,
     output: Output,
 }
+
+#[derive(derive_more::Display, Newtype, Debug)]
+#[display("CARGO_BIN_EXE_{}", _0.program)]
+pub(crate) struct Own(Call);
 
 #[derive(Newtype, Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Vec<Result<Ran, DispatchFailure>>)]
@@ -60,7 +66,12 @@ pub enum Ran {
 impl Call {
     #[must_use]
     pub fn new(program: Text, arguments: Vec<Text>, directory: Location, timeout: Timeout) -> Call {
-        Call { program, arguments, directory, timeout, fed: None, output: Output::Captured }
+        Call { program, arguments, directory, timeout, fed: None, home: None, output: Output::Captured }
+    }
+
+    #[must_use]
+    pub fn homed(self, home: Location) -> Call {
+        Call { home: Some(home), ..self }
     }
 
     #[must_use]
@@ -100,6 +111,19 @@ impl Call {
     }
 }
 
+impl TryFrom<Own> for Call {
+    type Error = DispatchFailure;
+
+    fn try_from(own: Own) -> Result<Call, DispatchFailure> {
+        let built = var_os(own.to_string()).map(|path| Text::told(&Location::from(path)));
+        let Own(call) = own;
+        match built {
+            Some(program) => Ok(Call { program, ..call }),
+            None => Err(DispatchFailure::Foreign(call.program)),
+        }
+    }
+}
+
 impl From<&Call> for Command {
     fn from(call: &Call) -> Command {
         let mut command = Command::new(call.program.as_ref());
@@ -113,6 +137,7 @@ impl From<&Call> for Command {
             .args(call.arguments.iter().map(AsRef::as_ref))
             .current_dir(&call.directory)
             .env("PWD", call.directory.to_string())
+            .envs(call.home.iter().map(|home| ("HOME", home.as_ref())))
             .stdin(input)
             .stdout(out)
             .stderr(err)

@@ -3,9 +3,9 @@ use std::ffi::OsString;
 use std::fmt::Display;
 
 use console_ports::{Answer, Argument, Exit};
-use dispatch_ports::{Call, Ran as Spoke, SystemShell};
+use dispatch_ports::{Call, OwnProgram, Ran as Spoke};
 use failure_derive::Embedded;
-use file_ports::{Bytes, Directory, Disk, Files, Joint, Location, Text};
+use file_ports::{Bytes, Held, Joint, Location, Text};
 use json_ports::{Json, JsonFailure};
 use lint::{Lint, Root};
 use number_ports::Count;
@@ -45,12 +45,8 @@ struct Goldens;
 
 #[derive(Debug)]
 struct Placed {
-    home: Location,
-    at: Location,
+    scratch: Scratch,
     transcripts: Location,
-    record: Location,
-    planted: Location,
-    recalled: Location,
 }
 
 #[derive(Debug)]
@@ -103,7 +99,7 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, F
 
 #[test]
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<Passed, Failed> {
-    let texts: BTreeMap<Location, Text> = Linted::tree().held().map(|held| (held.path, held.text)).collect();
+    let texts = Linted::texts();
     let bytes: BTreeMap<Location, Bytes> = texts.iter().map(|(path, text)| (path.clone(), Bytes::from(text))).collect();
     let root = Root::new(Location::from(LINTED).join("queries"));
     let linted = |holding: &Holding| Answer::from(Lint::from_args(&[]).told(holding, &root).map(Answer::from));
@@ -131,19 +127,18 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> R
 
 #[test]
 fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<Passed, Failed> {
-    let scratch = Scratch::made()?;
-    let Placed { home, at, transcripts, .. } = Placed::made(&scratch.root())?;
+    let placed = Placed::made()?;
     let session = "11111111-2222-3333-4444-555555555555";
     let said = |uuid: char| {
         format!(
             "{{\"type\":\"user\",\"uuid\":\"{uuid}\",\"parentUuid\":null,\"sessionId\":\"{session}\",\"timestamp\":\"2026-01-01T00:00:0{uuid}Z\",\"origin\":{{\"kind\":\"human\"}},\"message\":{{\"model\":\"claude\",\"content\":\"words\"}}}}\n"
         )
     };
-    let transcript = transcripts.join(format!("{session}.jsonl"));
+    let transcript = placed.transcripts.join(format!("{session}.jsonl"));
     let [opened, grown]: [String; 2] = ["12", "123"].map(|uuids| uuids.chars().map(said).collect());
     let ingested = |written: &String| -> Result<String, Failed> {
-        Disk.write(&transcript, Bytes::from(written))?;
-        let ran = Design::fed(&home, &at, ["--workspace", WORKSPACE, "ingest"], Text::default())?;
+        placed.scratch.holding(&transcript, &Text::from(written.as_str()))?;
+        let ran = placed.ran(["ingest"])?;
         Ok(ran.succeeded().ok_or("the transcripts were not ingested")?.to_string())
     };
     let read_to = |written: &String| format!("\"read_to\":\"{}\"", written.len());
@@ -154,37 +149,33 @@ fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_give
 #[test]
 fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and_says_what_it_measured()
 -> Result<Passed, Failed> {
-    let scratch = Scratch::made()?;
-    let Placed { home, at, record, planted, recalled, .. } = Placed::made(&scratch.root())?;
-    Disk.write(&planted, Bytes::from("{\"through\":null,\"nodes\":[]}"))?;
-    Disk.write(&recalled, Bytes::default())?;
-    let measured = Design::fed(&home, &at, ["--workspace", WORKSPACE, "recall"], Text::default())?;
+    let placed = Placed::made()?;
+    let recalled = placed.transcripts.join("800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl");
+    placed.scratch.holding(&recalled, &Text::default())?;
+    let measured = placed.ran(["recall"])?;
     let measure = measured.succeeded().ok_or("the record was not measured")?;
-    Disk.write(&record, Bytes::from(measure))?;
-    let checked = Design::fed(&home, &at, ["--workspace", WORKSPACE, "recall", "--check"], Text::default())?;
+    placed.scratch.holding(&Location::from(WORKSPACE).join("crates/design/recall.toml"), measure)?;
+    let checked = placed.ran(["recall", "--check"])?;
     let held = checked.succeeded().ok_or("the record does not hold")?.to_string();
     Passed::equal(&held.contains("judged precision 0 per mille"), &true)
 }
 
 impl Placed {
-    const RECALLED: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl";
+    fn made() -> Result<Placed, Failed> {
+        let scratch = Scratch::made()?;
+        let slug = ProjectSlug::from(&scratch.root().join(WORKSPACE));
+        let rulings = Location::from(WORKSPACE).join(".meta/agents/recall-rulings.json");
+        scratch.holding(&rulings, &Text::from("{\"through\":null,\"nodes\":[]}"))?;
+        Ok(Placed { scratch, transcripts: Location::from("home/.claude/projects").join(slug.to_string()) })
+    }
 
-    fn made(scratch: &Location) -> Result<Placed, Failed> {
-        let at = scratch.clone();
-        let home = at.join("home");
-        let workspace = at.join(WORKSPACE);
-        let transcripts = home.join(".claude/projects").join(ProjectSlug::from(&workspace).to_string());
-        let placed = Placed {
-            home,
-            at,
-            record: workspace.join("crates/design/recall.toml"),
-            planted: workspace.join(".meta/agents/recall-rulings.json"),
-            recalled: transcripts.join(Placed::RECALLED),
-            transcripts,
-        };
-        let wanted = [placed.transcripts.clone(), workspace.join(".meta/agents"), workspace.join("crates/design")];
-        let made: Vec<Directory> = wanted.iter().map(|path| Disk.create_directories(path)).collect::<Result<_, _>>()?;
-        made.first().map(|_made| placed).ok_or("no directory was made".into())
+    fn ran(&self, words: impl IntoIterator<Item: Display>) -> Result<Spoke, Failed> {
+        let at = self.scratch.root();
+        let spoken = ["--workspace", WORKSPACE]
+            .map(Text::from)
+            .into_iter()
+            .chain(words.into_iter().map(|word| Text::told(&word)));
+        Design::fed(&at.join("home"), &at, spoken, Text::default())
     }
 }
 
@@ -199,7 +190,11 @@ impl Linted {
         let said = words.into_iter().map(|word| Argument::new(OsString::from(word.to_string())));
         let asked: Vec<Argument> = [Argument::new(OsString::from("lint"))].into_iter().chain(said).collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        Ok(Answer::from(lint.run(&Disk, &Root::new(Location::from("tests/.lint"))).map(Answer::from)))
+        Ok(Answer::from(lint.run(&Held::from(Linted::texts()), &Root::new(Location::from(LINTED))).map(Answer::from)))
+    }
+
+    fn texts() -> BTreeMap<Location, Text> {
+        Linted::tree().held().map(|held| (held.path, held.text)).collect()
     }
 
     fn shown(words: impl IntoIterator<Item: Display> + Clone) -> Result<Text, Failed> {
@@ -216,9 +211,8 @@ impl Design {
         words: impl IntoIterator<Item: Display>,
         input: Text,
     ) -> Result<Spoke, Failed> {
-        let homed = [format!("HOME={home}"), env!("CARGO_BIN_EXE_design").to_owned()].map(|word| Text::told(&word));
-        let spoken = homed.into_iter().chain(words.into_iter().map(|word| Text::told(&word))).collect();
-        let call = Call::new(Text::from("env"), spoken, at.clone(), Timeout::new(300)).fed(input);
-        Ok(SystemShell.ask(call)?)
+        let spoken = words.into_iter().map(|word| Text::told(&word)).collect();
+        let call = Call::new(Text::from("design"), spoken, at.clone(), Timeout::new(300));
+        Ok(OwnProgram.ask(call.homed(home.clone()).fed(input))?)
     }
 }

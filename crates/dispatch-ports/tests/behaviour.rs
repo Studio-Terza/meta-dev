@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
+use dispatch_ports::{Call, DispatchFailure, Fan, Output, OwnProgram, Ran, Started, SystemShell};
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use json_ports::Grammar;
@@ -88,6 +88,20 @@ fn a_call_gives_back_what_it_asks_and_shows_it_as_one_line() {
     assert_eq!(call.shown(Location::clone).to_string(), "+3 env sort -u in work fed:\nb\n\n");
     let hidden = call.shown(|_path| Location::default()).to_string();
     assert!(!hidden.contains("work"), "{hidden}");
+}
+
+#[test]
+fn a_package_without_programs_starts_none_under_its_own_program() {
+    let asked = |program: &str| Call::new(Text::from(program), Vec::new(), Here::at(), Timeout::new(3));
+    let refused = ["sh", "design"].map(|program| OwnProgram.ask(asked(program)));
+    assert!(refused.iter().all(|ran| matches!(ran, Err(DispatchFailure::Foreign(_)))), "{refused:?}");
+}
+
+#[test]
+fn a_call_given_a_home_runs_in_it() -> Result<Passed, Failed> {
+    let call = Here::call(["sh", "-c", "printf %s \"$HOME\""], Here::at(), Timeout::new(3));
+    let ran = SystemShell.ask(call.homed(Location::from("/nowhere/home")))?;
+    Passed::equal(&ran, &Ran::Succeeded(Text::from("/nowhere/home")))
 }
 
 #[test]

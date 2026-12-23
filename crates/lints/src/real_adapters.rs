@@ -15,7 +15,6 @@ use crate::rule::Rule;
 pub(crate) struct RealAdapters<'held> {
     real: BTreeSet<Item>,
     ports: BTreeSet<Item>,
-    programs: BTreeSet<&'held Item>,
     built: BTreeMap<&'held Item, BTreeSet<Item>>,
 }
 
@@ -99,11 +98,6 @@ impl<'held> RealAdapters<'held> {
         let judge = RealAdapters {
             real: wearing(Known::Real).collect(),
             ports: traits.chain(wearing(Known::Ask)).collect(),
-            programs: graph
-                .read()
-                .filter(|filing| filing.start == Start::Program)
-                .map(|filing| &filing.krate)
-                .collect(),
             built: packages.iter().map(|package| (&package.krate, package.built_over().collect())).collect(),
         };
         judge.found(program)
@@ -116,11 +110,7 @@ impl<'held> RealAdapters<'held> {
             let away = sighting.reached.kin(own) == Kin::Foreign;
             away && self.contract(sighting, &holders) == Contract::Open
         };
-        let named = Sighting::named(program).filter(|sighting| {
-            let Filing { start, place, krate, .. } = sighting.filing;
-            let running = *place == Place::Tests && self.programs.contains(krate);
-            *start != Start::Program && !running
-        });
+        let named = Sighting::named(program).filter(|sighting| sighting.filing.start != Start::Program);
         let wiring = named.filter(open).filter_map(|sighting| {
             let reached = sighting.reached.trimmed(Trim::Declared);
             let real = self.real.get(&reached)?;

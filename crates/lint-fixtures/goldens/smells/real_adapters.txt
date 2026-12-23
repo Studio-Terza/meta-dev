@@ -1,10 +1,11 @@
 Failed
 --- out
 --- err
-a port's real adapter is named only in a program's root and the tests that run that program, its own port crate's tests, and the contract tests of a real adapter built over it, and a test implements a port's trait only in the last two:
+a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it:
 app/src/lib.rs:1: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs
 app/src/lib.rs:3: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs
 app/src/lib.rs:5: names clock_ports::SystemFiles, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs
+app/tests/story.rs:1: names clock_ports::SystemClock, a port's real adapter; build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs
 app/tests/story.rs:2: a test fills clock_ports::Files, a port's trait or op, outside its crate; record the input and feed it through the production pipeline
 app/tests/story.rs:2: a test fills clock_ports::Clock, a port's trait or op, outside its crate; record the input and feed it through the production pipeline
 app/tests/story.rs:2: a test fills clock_ports::Now, a port's trait or op, outside its crate; record the input and feed it through the production pipeline

@@ -3,7 +3,7 @@ use std::ffi::OsString;
 
 use ci::Cli;
 use console_ports::{Argument, Exit, Shown};
-use dispatch_ports::{Call, Ran, SystemShell};
+use dispatch_ports::{Call, OwnProgram, Ran};
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Played};
@@ -63,9 +63,9 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
-    let call = Call::new(Text::from(env!("CARGO_BIN_EXE_ci")), vec![Text::from("unknown")], here, Timeout::new(60));
+    let call = Call::new(Text::from("ci"), vec![Text::from("unknown")], here, Timeout::new(60));
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    let refused = match SystemShell.ask(call)? {
+    let refused = match OwnProgram.ask(call)? {
         Ran::Failed(_printed, complained) => complained.as_ref().get(..usage.len()) == Some(usage),
         Ran::Succeeded(_) | Ran::Overdue => false,
     };

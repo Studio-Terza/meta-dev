@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Text};
-use graph::{Along, Anchor, Filing, Item, Kin, Kind, Line, Mark, Place, Program, Relation};
+use graph::{
+    Along, Anchor, Filing, Grain, Item, Kin, Kind, Known, Line, Mark, Named, Place, Program, Relation, Standard,
+};
 use workspace::{Claim, Claimed, Package};
 
 use crate::finding::Finding;
@@ -67,6 +69,11 @@ enum Owned<'held> {
         message = "keep each foreign interface in one port crate, and have the others use that port"
     )]
     Elsewhere { name: &'held Text, holder: &'held Text },
+    #[strum(
+        to_string = "names {name}, which starts processes, and no port claims it",
+        message = "move it behind a port whose [package.metadata.port.owns] claims it"
+    )]
+    Unclaimed { name: Text },
 }
 
 impl<'held> Use<'held> {
@@ -122,8 +129,20 @@ impl PortClaims {
             let key = (Arc::clone(path), used.line, &claim.name);
             (key, Rule::PortClaims.found(path, used.line, &elsewhere))
         });
+        let command = Standard::Process.item(Kind::Type).spelled(Grain::Whole);
+        let process: Vec<Named> = [Named::told(&Known::Std)].into_iter().chain(command).collect();
+        let unclaimed = Use::every(program).filter(|used| {
+            let starting = used.reached.along(&process) == Along::Within;
+            starting && claiming.iter().all(|held| used.meeting(held.claim) == Overlap::Apart)
+        });
+        let unheld = unclaimed.map(|used| {
+            let path = &used.filing.path;
+            let name = Joint::Path.joining(&process);
+            ((Arc::clone(path), used.line), Rule::PortClaims.found(path, used.line, &Owned::Unclaimed { name }))
+        });
         let once: BTreeMap<_, Finding> = away.collect();
-        judged.chain(once.into_values()).collect()
+        let apart: BTreeMap<_, Finding> = unheld.collect();
+        judged.chain(once.into_values()).chain(apart.into_values()).collect()
     }
 }
 

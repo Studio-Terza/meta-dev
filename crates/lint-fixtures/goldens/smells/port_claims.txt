@@ -8,7 +8,10 @@ claimed/src/lib.rs:18: Text is exported but no other crate names it; export it w
 claimed/src/lib.rs:24: holding is exported but no other crate names it; export it when a user appears
 claimed/src/lib.rs:25: Kept is exported but no other crate names it; export it when a user appears
 claimed/src/lib.rs:28: Keeping is exported but no other crate names it; export it when a user appears
-named-ports/src/lib.rs:1: Spawned is exported but no other crate names it; export it when a user appears
+named-ports/src/lib.rs:1: starts is exported but no other crate names it; export it when a user appears
+named-ports/src/lib.rs:2: Spawned is exported but no other crate names it; export it when a user appears
+named-ports/src/starts.rs:3: Started is exported but no other crate names it; export it when a user appears
+named-ports/src/starts.rs:26: Command is exported but no other crate names it; export it when a user appears
 rival/src/lib.rs:3: Pulls is exported but no other crate names it; export it when a user appears
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 claimed/Cargo.toml:5: claims crates serde but never names it; name what the port claims in its shipped code, or drop the claim
@@ -21,13 +24,21 @@ claimed/Cargo.toml:7: claims protocols other-format but never names it; name wha
 claimed/src/lib.rs:2: names std::io, which rival claims; keep each foreign interface in one port crate, and have the others use that port
 claimed/src/lib.rs:5: names gh, which rival claims; keep each foreign interface in one port crate, and have the others use that port
 claimed/src/lib.rs:21: names std::io, which rival claims; keep each foreign interface in one port crate, and have the others use that port
-named-ports/src/lib.rs:2: names std::fs, which claimed claims; keep each foreign interface in one port crate, and have the others use that port
+named-ports/src/lib.rs:3: names std::fs, which claimed claims; keep each foreign interface in one port crate, and have the others use that port
+named-ports/src/lib.rs:3: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
+named-ports/src/starts.rs:1: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
+named-ports/src/starts.rs:7: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
+named-ports/src/starts.rs:12: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
+named-ports/src/starts.rs:17: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
 rival/Cargo.toml:5: crates serde_json is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/Cargo.toml:6: programs gh is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/Cargo.toml:7: protocols std::io is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/src/lib.rs:2: names gh, which claimed claims; keep each foreign interface in one port crate, and have the others use that port
+one edge between two nodes: a type has at most one method of each shape:
+named-ports/src/starts.rs:16: Started has 3 edges of one shape: inherent in_a_macro at named-ports/src/starts.rs:16, inherent renamed at named-ports/src/starts.rs:6, inherent through_the_module at named-ports/src/starts.rs:11; keep one method per shape: merge them, or name what differs in a type or a trait
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
-named-ports/src/lib.rs:1: Spawned names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+named-ports/src/lib.rs:2: Spawned names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+named-ports/src/starts.rs:21: ended names ExitCode, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:3: Pulls names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:3: Pulls names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:6: heard names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
@@ -35,3 +46,6 @@ rival/src/lib.rs:8: serialized names Serialized, a type we do not own; take or g
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 claimed/src/lib.rs:9: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 claimed/src/lib.rs:9: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+named-ports/src/starts.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+named-ports/src/starts.rs:12: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+named-ports/src/starts.rs:17: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

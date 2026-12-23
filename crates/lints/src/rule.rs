@@ -30,7 +30,7 @@ pub enum Rule {
     #[strum(to_string = "a crate exports exactly what another crate uses")]
     PublicSurface,
     #[strum(
-        to_string = "a port's real adapter is named only in a program's root and the tests that run that program, its own port crate's tests, and the contract tests of a real adapter built over it, and a test implements a port's trait only in the last two"
+        to_string = "a port's real adapter is named, and its traits implemented in tests, only in a program's root, its own port crate's tests, and the contract tests of a real adapter built over it"
     )]
     RealAdapters,
     #[strum(to_string = "modules inside a crate never import each other in a cycle")]

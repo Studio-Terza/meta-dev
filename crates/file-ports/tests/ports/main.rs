@@ -228,6 +228,20 @@ fn held_gives_back_its_texts_and_takes_nothing() -> Result<Passed, Failed> {
 }
 
 #[test]
+fn held_lists_the_directories_its_paths_lie_in() -> Result<Passed, Failed> {
+    let paths = ["work/./a.txt", "work/in/b.txt", "work/in/c.txt", "aside/d.txt"].map(Location::from);
+    let held = Held::from(paths.map(|path| (path, Text::default())).into_iter().collect::<BTreeMap<_, _>>());
+    let [work, inner, file] = ["work", "aside/../work/in", "work/a.txt"].map(Location::from);
+    let kinds = [&work, &inner, &file].map(|path| held.kind(path));
+    Passed::all([
+        Passed::equal(&held.entries(&work)?, &["work/a.txt", "work/in"].map(Location::from).to_vec()),
+        Passed::equal(&kinds, &[Kind::Directory, Kind::Directory, Kind::File]),
+        Passed::equal(&held.canonical(&inner)?, &Location::from("work/in")),
+        Passed::equal(&Met::from(&held.entries(&file)), &Met::Missing),
+    ])
+}
+
+#[test]
 fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let at = |name: &str| scratch.root().join(name);
