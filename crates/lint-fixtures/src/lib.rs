@@ -5,6 +5,7 @@ use failure_derive::Embedded;
 use file_ports::{Joint, Location, Renaming, Text};
 use lint::{Judged, Lint, Root, Shown};
 use test_failure::{Embedded, Failed, Passed, Tree};
+use thread_ports::Spread;
 use variant_ports::Enumerated;
 use workspace::Holding;
 
@@ -60,14 +61,14 @@ impl LintFixtures {
         let fixtures = Fixtures::tree();
         let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
         let suite = LintFixtures { holding: Holding::from(texts), fixtures, goldens: Goldens::tree() };
-        Passed::all(Asked::every().into_iter().flat_map(|asked| {
-            let checks = suite.cases(asked).into_iter().map(|case| {
-                let named = asked.recorded().join(&case);
-                let golden = named.renamed(&Renaming::AddedExtension(Text::told(&Kept::Golden)));
-                suite.goldens.golden(&golden).checked(suite.said(asked, &Location::from(Kept::Fixtures).join(&case)))
-            });
-            checks.collect::<Vec<Result<Passed, Failed>>>()
-        }))
+        let cases =
+            Asked::every().into_iter().flat_map(|asked| suite.cases(asked).into_iter().map(move |case| (asked, case)));
+        let checks = cases.collect::<Vec<(Asked, Location)>>().spread(|(asked, case)| {
+            let named = asked.recorded().join(&case);
+            let golden = named.renamed(&Renaming::AddedExtension(Text::told(&Kept::Golden)));
+            suite.goldens.golden(&golden).checked(suite.said(asked, &Location::from(Kept::Fixtures).join(&case)))
+        });
+        Passed::all(checks)
     }
 
     fn cases(&self, asked: Asked) -> BTreeSet<Location> {

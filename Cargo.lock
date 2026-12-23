@@ -961,6 +961,7 @@ dependencies = [
  "lint",
  "strum",
  "test-failure",
+ "thread-ports",
  "variant-ports",
  "workspace",
 ]

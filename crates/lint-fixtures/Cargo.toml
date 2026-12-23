@@ -19,6 +19,7 @@ invariants = { path = "../invariants" }
 lint = { path = "../lint" }
 strum.workspace = true
 test-failure = { path = "../test-failure" }
+thread-ports = { path = "../thread-ports" }
 variant-ports = { path = "../variant-ports" }
 workspace = { path = "../workspace" }
 
