@@ -29,6 +29,7 @@ pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 number-ports = { path = "../number-ports" }

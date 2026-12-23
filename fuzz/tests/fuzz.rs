@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use console_ports::Argument;
 use file_ports::{Bytes, Joint, Location, Text};
-use invariants::{Holding, invariants};
+use invariants::Holding;
 use lint::{Lint, Root};
 use newtype_derive::Arbitrary;
 use number_ports::Count;
@@ -14,10 +14,10 @@ use toml_derive::Configured;
 use toml_ports::Configured;
 use workspace::Holding as Tree;
 
-invariants! {
-    enum Invariant {
-        Grown => "every rule a shape names has a production in the grammar",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Invariant {
+    #[error("every rule a shape names has a production in the grammar")]
+    Grown,
 }
 
 #[derive(Configured, Debug, serde::Deserialize)]

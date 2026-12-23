@@ -28,6 +28,7 @@ port-derive = { path = "../port-derive" }
 rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }
 serde.workspace = true
 store-ports = { path = "../store-ports" }
+thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 toml-derive = { path = "../toml-derive" }
 toml-ports = { path = "../toml-ports" }

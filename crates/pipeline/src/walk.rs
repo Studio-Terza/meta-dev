@@ -1,11 +1,11 @@
 use std::iter;
 
-use invariants::{Holding, invariants};
+use invariants::Holding;
 
-invariants! {
-    enum Invariant {
-        Reaching => "a frontier walk ends only by reaching",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Invariant {
+    #[error("a frontier walk ends only by reaching")]
+    Reaching,
 }
 
 #[derive(Debug)]

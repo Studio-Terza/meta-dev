@@ -43,6 +43,10 @@ workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names i
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 workspace/app/tests/suite/ports.rs:2: names std::process::Command, which store-ports claims; keep each foreign interface in one port crate, and have the others use that port
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
+workspace/app/tests/flows.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 workspace/app/tests/suite/ports.rs:2: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 workspace/app/tools/run.rs:2: a truth value is written in code; say what was found with a variant of an enum
 workspace/store-ports/src/lib.rs:4: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
@@ -99,6 +103,10 @@ workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names i
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 workspace/app/tests/suite/ports.rs:2: names std::process::Command, which starts processes, and no port claims it; move it behind a port whose [package.metadata.port.owns] claims it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
+workspace/app/tests/flows.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+workspace/app/tests/flows.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 workspace/app/tests/suite/ports.rs:2: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 workspace/app/tools/run.rs:2: a truth value is written in code; say what was found with a variant of an enum
 workspace/store-ports/src/lib.rs:4: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

@@ -3,10 +3,10 @@ use invariants::Ignoring;
 
 use crate::provenance::{Foreign, Provenance};
 
-invariants::ignored! {
-    enum Unparsed {
-        Read => "a caller that reads wants the value or its absence; parsed keeps the reason for one that needs it",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Unparsed {
+    #[error("a caller that reads wants the value or its absence; parsed keeps the reason for one that needs it")]
+    Read,
 }
 
 pub trait Grammar: Sized + Provenance<Origin = Foreign> {

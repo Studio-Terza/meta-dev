@@ -5,17 +5,17 @@ use test_failure::{Drawn, Embedded, Failed, Passed};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Joint, Location, Text};
 use grammar::lines::KeptLines;
-use invariants::{Ignoring, ignored};
+use invariants::Ignoring;
 use json_ports::Json;
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Step,
     TaskId, Turn, Unrecognised,
 };
 
-ignored! {
-    enum Ignored {
-        Refused => "a text the check or parse refuses is the None the case expects",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Ignored {
+    #[error("a text the check or parse refuses is the None the case expects")]
+    Refused,
 }
 
 #[derive(Embedded)]

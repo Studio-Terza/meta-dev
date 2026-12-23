@@ -2,22 +2,23 @@ use std::sync::{Arc, Mutex};
 use std::{fmt, panic, thread};
 
 use console_ports::Shown;
-use invariants::{Holding, Ignoring, Rejoined, Unpoisoned, ignored, invariants};
+use invariants::{Holding, Ignoring, Rejoined, Unpoisoned};
 use newtype_derive::Newtype;
 use number_ports::{Count, Ordinal};
 use pipeline::Measure;
 
-invariants! {
-    enum Invariant {
-        Positive => "the count is positive",
-        Numbered => "the count numbers a thing",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Invariant {
+    #[error("the count is positive")]
+    Positive,
+    #[error("the count numbers a thing")]
+    Numbered,
 }
 
-ignored! {
-    enum Ignored {
-        Nothing => "a count of nothing numbers nothing",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Ignored {
+    #[error("a count of nothing numbers nothing")]
+    Nothing,
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]

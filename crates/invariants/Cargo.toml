@@ -14,7 +14,7 @@ doctest = false
 bench = false
 
 [dependencies]
-derive_more.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 console-ports = { path = "../console-ports" }

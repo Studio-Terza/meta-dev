@@ -12,6 +12,7 @@ bench = false
 
 [dependencies]
 invariants = { path = "../invariants" }
+thiserror.workspace = true
 variant-ports = { path = "../variant-ports" }
 
 [lints]

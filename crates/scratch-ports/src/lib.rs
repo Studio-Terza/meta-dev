@@ -6,10 +6,10 @@ use newtype::Wrapping;
 use number_ports::Count;
 use tempfile::{Builder, NamedTempFile, TempDir};
 
-invariants::ignored! {
-    enum Ignored {
-        Standing => "a folder that already stands needs no making, and one that cannot be made fails the file put in it",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Ignored {
+    #[error("a folder that already stands needs no making, and one that cannot be made fails the file put in it")]
+    Standing,
 }
 
 #[derive(Debug)]

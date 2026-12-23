@@ -8,7 +8,7 @@ use test_failure::{Drawn, Embedded, Failed, Passed};
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Moment, Naming, Renaming, Text};
 use gh_ports::{CheckName, PullNumber};
-use invariants::{Ignoring, ignored};
+use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use number_ports::Count;
@@ -22,10 +22,10 @@ use store_ports::{
 use timer_ports::Wall;
 use transcript_ports::{Authorship, Body, Cursor, Instant, Read, SessionId, TaskId, Trigger, Uuid};
 
-ignored! {
-    enum Ignored {
-        Unread => "a raw value that does not read back is None, which the roundtrip reports",
-    }
+#[derive(thiserror::Error, Debug)]
+enum Ignored {
+    #[error("a raw value that does not read back is None, which the roundtrip reports")]
+    Unread,
 }
 
 struct Resumed;

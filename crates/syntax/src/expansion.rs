@@ -1,20 +1,23 @@
-use graph::{Known, Line, Named};
+use graph::{Known, Named};
 use invariants::Ignoring;
 use number_ports::Count;
 use proc_macro2::{Group, Spacing, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
-use syn::parse::{Parse, ParseStream, Parser};
+use syn::parse::{Nothing, Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Attribute as RawAttribute, Block, Error, Expr, Macro, Stmt, Token, parse2};
+use syn::{Attribute as RawAttribute, Block, Error, Expr, Item, Macro, Stmt, parse2};
 
 use crate::ignored::Ignored;
 use crate::lined::Lined;
 use crate::model::Attribute;
 use crate::spelling::{Rooting, Spelling};
 
-#[derive(Debug)]
+#[derive(Default, Debug)]
 pub(crate) struct Expansion(Vec<Stmt>);
+
+#[derive(Debug)]
+struct Piece(Vec<Stmt>);
 
 #[derive(Debug)]
 struct Unvaried(TokenStream);
@@ -27,8 +30,6 @@ struct Absolutes(Vec<Vec<Named>>);
 
 #[derive(Debug)]
 pub(crate) struct Quoted {
-    pub line: Line,
-    pub called: Option<Known>,
     pub absolutes: Vec<Spelling>,
     pub attributes: Vec<Attribute>,
 }
@@ -45,8 +46,13 @@ impl From<&Macro> for Expansion {
         } else {
             vec![invocation.tokens.clone()]
         };
-        let parsed = bodies.into_iter().filter_map(|body| parse2::<Expansion>(body).ignoring(Ignored::Unparsed));
-        Expansion(parsed.flat_map(|expansion| expansion.0).collect())
+        Expansion(bodies.into_iter().flat_map(|body| Expansion::from(body).0).collect())
+    }
+}
+
+impl From<TokenStream> for Expansion {
+    fn from(body: TokenStream) -> Expansion {
+        parse2::<Expansion>(body).ignoring(Ignored::Unparsed).unwrap_or_default()
     }
 }
 
@@ -55,14 +61,51 @@ impl Parse for Expansion {
         let attempt = input.fork();
         Block::parse_within(&attempt).ignoring(Ignored::Unparsed).map_or_else(
             || {
-                let arguments = Punctuated::<Expr, Token![,]>::parse_terminated(input)?;
-                Ok(Expansion(arguments.into_iter().map(|argument| Stmt::Expr(argument, None)).collect()))
+                let pieces = Punctuated::<Piece, Nothing>::parse_terminated(input)?;
+                Ok(Expansion(pieces.into_iter().flat_map(|piece| piece.0).collect()))
             },
             |statements| {
                 input.advance_to(&attempt);
                 Ok(Expansion(statements))
             },
         )
+    }
+}
+
+impl Parse for Piece {
+    fn parse(input: ParseStream) -> Result<Piece, Error> {
+        let wearing = input.fork();
+        let worn = wearing.call(RawAttribute::parse_outer).ignoring(Ignored::Unparsed);
+        let speaking = input.fork();
+        match (worn.unwrap_or_default().as_slice(), speaking.parse::<Expr>().ignoring(Ignored::Unparsed)) {
+            ([], None) => Ok(match input.parse::<TokenTree>()? {
+                TokenTree::Group(group) => Piece(Expansion::from(group.stream()).0),
+                TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Piece(Vec::new()),
+            }),
+            ([_, ..], None) => {
+                input.advance_to(&wearing);
+                Ok(Piece(Vec::new()))
+            }
+            (_, Some(spoken)) => {
+                input.advance_to(&speaking);
+                Ok(Piece::from(spoken))
+            }
+        }
+    }
+}
+
+impl From<Expr> for Piece {
+    fn from(spoken: Expr) -> Piece {
+        let within = match spoken {
+            Expr::Assign(paired) => vec![Stmt::Expr(*paired.left, None), Stmt::Expr(*paired.right, None)],
+            Expr::Block(group) => group.block.stmts,
+            alone => vec![Stmt::Expr(alone, None)],
+        };
+        let read = within.into_iter().flat_map(|statement| match statement {
+            Stmt::Item(Item::Fn(member)) => member.block.stmts,
+            other => vec![other],
+        });
+        Piece(read.collect())
     }
 }
 
@@ -158,11 +201,6 @@ impl From<&Macro> for Quoted {
             (absolutes.collect::<Vec<Spelling>>(), worn.collect::<Vec<Attribute>>())
         });
         let (absolutes, attributes): (Vec<Vec<Spelling>>, Vec<Vec<Attribute>>) = read.unzip();
-        Quoted {
-            line,
-            called: invocation.path.get_ident().and_then(|called| Named::told(called).known()),
-            absolutes: absolutes.concat(),
-            attributes: attributes.into_iter().flatten().collect(),
-        }
+        Quoted { absolutes: absolutes.concat(), attributes: attributes.into_iter().flatten().collect() }
     }
 }

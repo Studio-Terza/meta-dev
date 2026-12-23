@@ -21,6 +21,7 @@ number-ports = { path = "../number-ports" }
 pipeline = { path = "../pipeline" }
 serde.workspace = true
 strum.workspace = true
+thiserror.workspace = true
 thread-ports = { path = "../thread-ports" }
 timer-ports = { path = "../timer-ports" }
 variant-ports = { path = "../variant-ports" }

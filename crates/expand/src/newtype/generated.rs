@@ -48,7 +48,7 @@ impl Generating {
         let filtered = quote! {
             ::proptest::strategy::Strategy::prop_filter_map(
                 #source,
-                "the constructor refuses this value",
+                ::std::string::ToString::to_string(&::newtype::Ignored::Refused),
                 |(#(#names,)*)| #kept,
             )
         };

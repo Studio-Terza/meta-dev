@@ -430,9 +430,7 @@ impl Listener {
     }
 
     fn quoted(&mut self, quoted: Quoted) {
-        let Quoted { line, called, absolutes, attributes } = quoted;
-        let conditional = called.filter(|known| *known == Known::Cfg);
-        conditional.map_or_default(|known| self.uttered(Said::Attributed(known), line));
+        let Quoted { absolutes, attributes } = quoted;
         let quoting = self.module().marking(Mark::Quoted);
         let spelled = absolutes.iter();
         let named =
@@ -761,6 +759,9 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_macro(&mut self, invocation: &'ast Macro) {
         self.visit_path(&invocation.path);
+        let called = invocation.path.get_ident().and_then(|called| Named::told(called).known());
+        let conditional = called.filter(|known| *known == Known::Cfg);
+        conditional.map_or_default(|known| self.uttered(Said::Attributed(known), invocation.bang_token.line()));
         let outer = mem::replace(&mut self.reading, Reading::Quoted);
         let quoted = (outer == Reading::Written).then(|| Quoted::from(invocation));
         quoted.map_or_default(|read| self.quoted(read));
