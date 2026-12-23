@@ -67,8 +67,8 @@ impl Judging<'_> {
         });
         match found {
             Ok((tree, Workspace { packages, roots })) => {
-                let Read { failures: unparsed, heard, spent: reading } = Reader::new(&tree).read(roots);
-                let program = Program::of(heard, &mut spent);
+                let Read { failures: unparsed, heard, unreached, spent: reading } = Reader::new(&tree).read(roots);
+                let program = Program::of(heard, unreached, &mut spent);
                 let families = match shown {
                     Shown::Families => Families::of(&program.graph),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),

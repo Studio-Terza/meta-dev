@@ -19,6 +19,7 @@ use crate::parsed::Parsed;
 pub struct Read {
     pub failures: Vec<Unheard>,
     pub heard: Vec<Heard>,
+    pub unreached: Vec<Arc<Location>>,
     pub spent: Spent,
 }
 
@@ -147,7 +148,9 @@ impl<'run> Reader<'run> {
         });
         let mut every = Read::total(read.collect::<Vec<Read>>());
         every.heard.sort_by(|one, two| one.filing.path.cmp(&two.filing.path));
-        every
+        let seen = self.seen.lock().unpoisoned();
+        let unseen = self.tree.sources().filter(|source| !seen.contains(*source));
+        Read { unreached: unseen.map(|source| self.tree.shown(source)).collect(), ..every }
     }
 
     fn opened(&self, child: Result<Module, Unheard>) -> Opened {
@@ -172,7 +175,7 @@ impl<'run> Reader<'run> {
                 let sourced = Sourced { filing: module.filing(shown, &text), text: &text, parsed: &file };
                 let heard = spent.timed(Stage::Visit, || Heard::from(sourced));
                 let children = heard.declared.iter().map(|declared| self.child(module, declared)).collect();
-                Opened { read: Read { failures: Vec::new(), heard: vec![heard], spent }, children }
+                Opened { read: Read { heard: vec![heard], spent, ..Read::default() }, children }
             }
             Err(source) => Opened::from(Unheard::Parse { path: Location::clone(&shown), source }),
         }

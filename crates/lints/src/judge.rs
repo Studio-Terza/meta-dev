@@ -23,6 +23,7 @@ use crate::real_adapters::RealAdapters;
 use crate::target_optouts::TargetOptouts;
 use crate::test_budget::TestBudget;
 use crate::trait_bound_params::TraitBoundParams;
+use crate::unread_sources::UnreadSources;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 pub enum Judge {
@@ -43,6 +44,7 @@ pub enum Judge {
     TargetOptouts,
     TestBudget,
     TraitBoundParams,
+    UnreadSources,
 }
 
 impl Judge {
@@ -71,6 +73,7 @@ impl Judge {
             Judge::TargetOptouts => TargetOptouts::judged(program, packages),
             Judge::TestBudget => TestBudget::judged(program, packages),
             Judge::TraitBoundParams => TraitBoundParams::judged(program, packages),
+            Judge::UnreadSources => UnreadSources::judged(program, packages),
         }
     }
 }

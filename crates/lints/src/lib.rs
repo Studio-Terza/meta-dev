@@ -19,6 +19,7 @@ mod rule;
 mod target_optouts;
 mod test_budget;
 mod trait_bound_params;
+mod unread_sources;
 mod used;
 
 pub use finding::{Finding, Findings};

@@ -149,6 +149,7 @@ impl From<Kind> for Space {
             | Kind::Program
             | Kind::Protocol
             | Kind::Query
+            | Kind::Data
             | Kind::Shape
             | Kind::Meta => Space::Either,
         }

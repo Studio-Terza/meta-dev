@@ -1,0 +1,7 @@
+[package]
+name = "left"
+
+[lib]
+test = false
+doctest = false
+bench = false

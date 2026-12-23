@@ -6,11 +6,13 @@ pub enum Known {
     Ask,
     Cfg,
     CfgAttr,
+    Configured,
     Core,
     #[strum(serialize = "crate")]
     Crate,
     Derive,
     Doc,
+    Embedded,
     Hidden,
     #[strum(serialize = "Self")]
     Itself,
@@ -30,6 +32,7 @@ pub enum Known {
     Real,
     Request,
     Rstest,
+    Schema,
     #[strum(serialize = "Serve")]
     Serve,
     Statement,

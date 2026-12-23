@@ -87,7 +87,7 @@ pub(crate) struct Attribute {
     pub known: Option<Known>,
     pub line: Line,
     pub metas: Vec<Meta>,
-    pub quoted: Option<Named>,
+    pub quoted: Vec<Named>,
 }
 
 #[derive(Clone, Debug)]
@@ -319,7 +319,7 @@ impl From<&RawAttribute> for Attribute {
             RawMeta::List(list) => Some(list.tokens.clone()),
             RawMeta::Path(_) | RawMeta::NameValue(_) => None,
         };
-        let quoted = tokens.into_iter().flatten().find_map(|tree| match tree {
+        let quoted = tokens.into_iter().flatten().filter_map(|tree| match tree {
             TokenTree::Literal(literal) => match Lit::new(literal) {
                 Lit::Str(text) => Some(Named::told(&text.value())),
                 _ => None,
@@ -330,7 +330,7 @@ impl From<&RawAttribute> for Attribute {
             known: Spelling::from(attribute.path()).last().and_then(Named::known),
             line: attribute.line(),
             metas: metas.ignoring(Ignored::Unparsed).map_or_default(|each| each.iter().map(Meta::from).collect()),
-            quoted,
+            quoted: quoted.collect(),
         }
     }
 }

@@ -45,6 +45,10 @@ workspace/app/tests/suite/ports.rs:2: names std::process::Command, which store-p
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 workspace/app/tools/run.rs:2: a truth value is written in code; say what was found with a variant of an enum
 workspace/store-ports/src/lib.rs:4: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+every Rust source is reached by a target, or is data a derive names:
+workspace/.hidden/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+workspace/outsider/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+workspace/scratch/target/dropped/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
 $ design lint nowhere bad_manifest/notes
 Failed
 --- out

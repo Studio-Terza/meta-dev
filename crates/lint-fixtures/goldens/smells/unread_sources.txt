@@ -1,0 +1,9 @@
+Failed
+--- out
+--- err
+test budget:
+app/Cargo.toml:1: 3 of 5 lines are tests, at most 180 in a thousand may be; cut test lines or test through fewer, table-driven cases
+every Rust source is reached by a target, or is data a derive names:
+app/src/stray.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+app/tests/.other/held.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+left/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data

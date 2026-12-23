@@ -25,10 +25,11 @@ pub struct Speech {
 pub struct Program {
     pub graph: Resolved,
     pub bodies: Vec<Speech>,
+    pub unreached: Vec<Arc<Location>>,
 }
 
 impl Program {
-    pub fn of(files: Vec<Heard>, spent: &mut Spent) -> Program {
+    pub fn of(files: Vec<Heard>, unreached: Vec<Arc<Location>>, spent: &mut Spent) -> Program {
         let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
         let mut speaking = Spent::default();
         let read = || Resolved::of(&files, &resolving, spent);
@@ -46,7 +47,7 @@ impl Program {
             said: heard.said,
             extents: heard.extents,
         });
-        Program { graph, bodies: bodies.collect() }
+        Program { graph, bodies: bodies.collect(), unreached }
     }
 
     #[must_use]

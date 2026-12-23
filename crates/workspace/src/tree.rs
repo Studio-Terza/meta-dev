@@ -191,6 +191,11 @@ impl Tree {
         inside.take_while(move |path| path.strip_prefix(directory).is_ok())
     }
 
+    pub fn sources(&self) -> impl Iterator<Item = &Location> {
+        let rust = Some(Location::from(Filed::Rust));
+        self.below(&self.canonical).filter(move |path| path.name(Naming::Extension) == rust)
+    }
+
     pub(crate) fn manifests(&self) -> Manifests<'_> {
         let paths = self.texts.keys();
         let named = paths.filter(|path| path.name(Naming::Whole) == Some(Location::from(Filed::Manifest)));

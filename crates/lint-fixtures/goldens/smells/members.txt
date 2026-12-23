@@ -15,6 +15,10 @@ app/src/thing.rs:3: Thing is exported but no other crate names it; export it whe
 libs/one/src/lib.rs:1: Listed is exported but no other crate names it; export it when a user appears
 shared/src/lib.rs:1: Depended is exported but no other crate names it; export it when a user appears
 wild/src/lib.rs:1: Starred is exported but no other crate names it; export it when a user appears
+every Rust source is reached by a target, or is data a derive names:
+libs/skipped/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+libs/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
+zzz/src/lib.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
 every lib and bin target opts out of test, doctest and bench:
 app/Cargo.toml:1: src/bin/deep/main.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false
 app/Cargo.toml:1: src/bin/one.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false

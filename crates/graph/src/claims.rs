@@ -21,6 +21,7 @@ pub enum Kind {
     Program,
     Protocol,
     Query,
+    Data,
     Shape,
     Meta,
 }

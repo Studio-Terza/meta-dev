@@ -399,17 +399,20 @@ impl Listener {
             let mut named = metas.iter().filter(move |meta| meta.path.last().and_then(Named::known) == Some(key));
             named.find_map(|meta| meta.text.clone())
         };
-        let foreign = match known {
-            Some(Known::Request) => assigned(Known::Program).map(|name| (Kind::Program, name)),
-            Some(Known::Protocol) => assigned(Known::Name).map(|name| (Kind::Protocol, name)),
-            Some(Known::Statement) => quoted.map(|name| (Kind::Query, name)),
-            _ => None,
+        let foreign: Vec<(Kind, Named)> = match known {
+            Some(Known::Request) => assigned(Known::Program).map(|name| (Kind::Program, name)).into_iter().collect(),
+            Some(Known::Protocol) => assigned(Known::Name).map(|name| (Kind::Protocol, name)).into_iter().collect(),
+            Some(Known::Statement) => quoted.into_iter().map(|name| (Kind::Query, name)).collect(),
+            Some(Known::Embedded | Known::Configured | Known::Schema) => {
+                quoted.into_iter().map(|name| (Kind::Data, name)).collect()
+            }
+            _ => Vec::new(),
         };
-        let stated = foreign.map(|(kind, name)| {
+        let stated = foreign.into_iter().map(|(kind, name)| {
             let named = krate.stepping([Step::of(kind, &name)]);
             Claim::new(self.module().clone(), Relation::Names(Anchor::Known), named, line)
         });
-        self.told(Vec::from_iter(stated));
+        self.told(stated.collect());
         let documented = metas.iter().filter_map(|meta| meta.path.last().and_then(Named::known));
         let marked = match known {
             Some(Known::Doc) => documented.collect(),

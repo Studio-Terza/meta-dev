@@ -91,3 +91,5 @@ src/lib.rs:87: a constant is written by hand; name each instance as an enum vari
 src/lib.rs:87: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:92: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:92: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+every Rust source is reached by a target, or is data a derive names:
+tests/helpers/common.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
