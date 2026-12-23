@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
-use crate::finding::{Found, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::finding::Found;
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::style;
 use crate::model::{Macro, TraitObject};
 
@@ -10,17 +10,18 @@ pub(crate) struct NoDyn {
     found: Gathered<Found>,
 }
 
-impl NoDyn {
-    fn flagged(line: Line) -> Found {
-        line.found("dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
-    }
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Erased {
+    #[strum(
+        to_string = "dyn trait object",
+        message = "take a generic, return impl Trait, or list the known types in an enum"
+    )]
+    Object,
 }
 
 impl Hooks for NoDyn {
-    const READS: Nodes = Nodes::of(&[Node::TraitObject, Node::Macro]);
-
     fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
-        self.found.gathering(Vec::from_iter(object.line().map(NoDyn::flagged)));
+        self.found.gathering(Vec::from_iter(object.line().map(|line| line.found(&Erased::Object))));
         Descent::Into
     }
 
@@ -29,7 +30,4 @@ impl Hooks for NoDyn {
     }
 }
 
-style!(
-    NoDyn,
-    "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
-);
+style!(NoDyn);

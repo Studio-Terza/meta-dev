@@ -16,7 +16,7 @@ use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Tree};
 use crate::verdict::Verdict;
-use crate::walk::{Facts, Walker};
+use crate::walk::Facts;
 use crate::workspace::Workspace;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
@@ -122,7 +122,7 @@ impl Judged {
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;
-        let told = findings.written(&Walker::headlines(), err)?;
+        let told = findings.written(err)?;
         let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
         smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
         let decided = said.first().map_or(told, |_failed| Verdict::Refused);

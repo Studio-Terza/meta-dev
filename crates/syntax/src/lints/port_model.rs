@@ -7,6 +7,7 @@ use crate::claims::{Anchor, Grain, Item, Kind, Mark, Relation, Trim};
 use crate::finding::Finding;
 use crate::program::Program;
 use crate::resolved::{Resolved, Row};
+use crate::rule::Rule;
 use crate::workspace::{Package, Stage};
 
 #[derive(Debug)]
@@ -18,6 +19,20 @@ struct ForeignFact {
     package: Item,
 }
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Foreign<'held> {
+    #[strum(
+        to_string = "pub use of {0}",
+        message = "wrap what callers need in the port's own types instead of re-exporting the library"
+    )]
+    Leaked(&'held str),
+    #[strum(
+        to_string = "{named} is a foreign interface named in the code of {holders}",
+        message = "confine it to one port crate that wraps it in our own types, and depend on that crate"
+    )]
+    Shared { named: &'held str, holders: &'held str },
+}
+
 #[derive(Debug)]
 struct Naming<'held> {
     foreign: &'held Item,
@@ -26,12 +41,6 @@ struct Naming<'held> {
 }
 
 impl PortModel {
-    pub(crate) const HEADLINE: &'static str =
-        "a foreign crate named in code lives in exactly one port crate per stage, expansion or run";
-
-    const FIX: &'static str = "confine it to one port crate that wraps it in our own types, and depend on that crate";
-    const LEAK_FIX: &'static str = "wrap what callers need in the port's own types instead of re-exporting the library";
-
     pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let resolved = &program.graph;
         let by_name: BTreeMap<Item, &Arc<Package>> =
@@ -53,9 +62,8 @@ impl PortModel {
         let shared = PortModel::shared(signed.chain(spoken), &by_name, packages);
         let leaking = namings.iter().filter(|naming| resolved.item(naming.row.subject).mark() == Some(Mark::Exported));
         let leaked = leaking.map(|naming| {
-            let said = format_args!("pub use of {}", naming.foreign.shown());
-            let found = naming.row.line.found(said, PortModel::LEAK_FIX);
-            found.in_file(PortModel::HEADLINE, &resolved.filing(naming.row.file).path)
+            let found = naming.row.line.found(&Foreign::Leaked(naming.foreign.shown()));
+            found.in_file(Rule::PortModel, &resolved.filing(naming.row.file).path)
         });
         shared.into_iter().chain(leaked).collect()
     }
@@ -94,9 +102,8 @@ impl PortModel {
                     .filter_map(|package| {
                         let held = package.dependencies.iter().find(|dependency| dependency.krate == foreign);
                         held.map(|dependency| {
-                            let spelled = foreign.shown();
-                            let said = format_args!("{spelled} is a foreign interface named in the code of {listed}");
-                            package.flagged(PortModel::HEADLINE, dependency.line.found(said, PortModel::FIX))
+                            let held_twice = Foreign::Shared { named: foreign.shown(), holders: &listed };
+                            package.flagged(Rule::PortModel, dependency.line.found(&held_twice))
                         })
                     })
                     .collect::<Vec<Finding>>()

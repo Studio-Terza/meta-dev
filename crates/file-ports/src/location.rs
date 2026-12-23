@@ -4,7 +4,20 @@ use std::path::{self, Component, Path, PathBuf};
 
 use pipeline::{Frontier, Walk, Walked};
 
-#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    derive_more::Display,
+    serde::Deserialize,
+    serde::Serialize,
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+)]
+#[display("{}", _0.display())]
 #[serde(transparent)]
 pub struct Location(PathBuf);
 

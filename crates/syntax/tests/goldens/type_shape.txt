@@ -44,8 +44,8 @@ no hidden types: a type stays in the compiler's view, never renamed by an alias;
 src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
 src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-src/fine.rs:4: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/real.rs:1: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/fine.rs:4: code compiled only under a condition; compile it always, so every reader sees the same code
+src/real.rs:1: code compiled only under a condition; compile it always, so every reader sees the same code
 a crate exports exactly what another crate uses:
 src/lib.rs:1: fields is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: tuples is exported but no other crate names it; export it when a user appears

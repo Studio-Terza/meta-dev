@@ -1,12 +1,12 @@
 use pipeline::Gathered;
-use variant_ports::Meaning;
 
 use crate::claims::Place;
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Macro, Name, Word};
+use crate::rule::Rule;
 use crate::source::Source;
 
 #[derive(Debug)]
@@ -15,15 +15,27 @@ pub(crate) struct OneBuild {
     found: Gathered<Found>,
 }
 
-#[derive(strum::EnumMessage, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug, PartialEq, Eq)]
 enum Apart {
-    #[strum(message = "code compiled only under a condition")]
+    #[strum(
+        to_string = "code compiled only under a condition",
+        message = "compile it always, so every reader sees the same code"
+    )]
     Conditional,
-    #[strum(message = "an item hidden from the documentation")]
+    #[strum(
+        to_string = "an item hidden from the documentation",
+        message = "document it as real API, or make it private"
+    )]
     Hidden,
-    #[strum(message = "a module read from a path its name does not say")]
+    #[strum(
+        to_string = "a module read from a path its name does not say",
+        message = "place the module where its name says"
+    )]
     Relocated,
-    #[strum(message = "a test outside the tests directory")]
+    #[strum(
+        to_string = "a test outside the tests directory",
+        message = "move it to the package's tests directory and call the public API from there"
+    )]
     Tested,
 }
 
@@ -47,17 +59,13 @@ impl Apart {
 }
 
 impl OneBuild {
-    const FIX: &'static str = "keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says";
-
     fn apart(&self, attribute: Attribute<'_>) -> Option<Found> {
         let refused = Apart::marked(attribute).filter(|told| *told != Apart::Tested || self.place != Place::Tests);
-        refused.map(|told| attribute.line().found(told.meaning(), OneBuild::FIX))
+        refused.map(|told| attribute.line().found(&told))
     }
 }
 
 impl Hooks for OneBuild {
-    const READS: Nodes = Nodes::of(&[Node::Attribute, Node::Macro]);
-
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         self.found.gathering(Vec::from_iter(self.apart(attribute)));
         Descent::Over
@@ -66,7 +74,7 @@ impl Hooks for OneBuild {
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let known = invocation.path().single().and_then(Name::known).and_then(Apart::of);
         let conditional = known.filter(|told| *told == Apart::Conditional);
-        let called = conditional.map(|told| invocation.line().found(told.meaning(), OneBuild::FIX));
+        let called = conditional.map(|told| invocation.line().found(&told));
         let written = invocation.tokens().attributed(|attribute| self.apart(attribute));
         self.found.gathering(called.into_iter().chain(written).collect());
         Expanded::Nothing
@@ -74,9 +82,6 @@ impl Hooks for OneBuild {
 }
 
 impl<'file> Lint<'file> for OneBuild {
-    const HEADLINE: &'static str =
-        "the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory";
-
     fn new(source: &'file Source) -> OneBuild {
         OneBuild { place: source.place(), found: Gathered::default() }
     }
@@ -86,6 +91,6 @@ impl<'file> Telling<'file> for OneBuild {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        source.flagged(OneBuild::HEADLINE, self.found)
+        source.flagged(Rule::OneBuild, self.found)
     }
 }

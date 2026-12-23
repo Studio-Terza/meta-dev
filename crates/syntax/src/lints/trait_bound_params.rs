@@ -4,16 +4,22 @@ use std::sync::Arc;
 use crate::claims::{Kind, Mark, Step};
 use crate::finding::Finding;
 use crate::resolved::{Id, Member, Resolved, Slot};
+use crate::rule::Rule;
 use crate::workspace::Package;
 
 #[derive(Debug, Default)]
 pub(crate) struct TraitBoundParams;
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Narrow<'graph> {
+    #[strum(
+        to_string = "{named}: {held} offers only {colour}'s methods",
+        message = "take impl Trait or T: Trait, so the edge is the trait"
+    )]
+    Parameter { named: &'graph str, held: &'graph str, colour: &'graph str },
+}
+
 impl TraitBoundParams {
-    pub(crate) const HEADLINE: &'static str = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait";
-
-    const FIX: &'static str = "take impl Trait or T: Trait, so the edge is the trait";
-
     pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         Bound::of(graph).found()
     }
@@ -61,13 +67,11 @@ impl<'held> Bound<'held> {
     fn finding(&self, head: Id, colour: Id, slot: &Slot) -> Finding {
         let item = self.graph.item(slot.held);
         let local = item.steps().iter().find(|step| step.kinded(|kind| kind == Kind::Local));
-        let named = local.map_or(item.shown(), Step::shown);
-        let problem = format_args!(
-            "{named}: {} offers only {}'s methods",
-            self.graph.item(head).shown(),
-            self.graph.item(colour).shown()
-        );
-        let found = slot.line.found(problem, TraitBoundParams::FIX);
-        found.in_file(TraitBoundParams::HEADLINE, &self.graph.filing(slot.file).path)
+        let narrow = Narrow::Parameter {
+            named: local.map_or(item.shown(), Step::shown),
+            held: self.graph.item(head).shown(),
+            colour: self.graph.item(colour).shown(),
+        };
+        slot.line.found(&narrow).in_file(Rule::TraitBoundParams, &self.graph.filing(slot.file).path)
     }
 }

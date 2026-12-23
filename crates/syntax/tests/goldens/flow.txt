@@ -57,10 +57,10 @@ src/lib.rs:160: assignment to a local; build the value in one expression or give
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/lib.rs:120: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-src/lib.rs:36: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:83: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:89: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:113: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:36: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:83: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:89: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:113: code compiled only under a condition; compile it always, so every reader sees the same code
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Flow is exported but no other crate names it; export it when a user appears
 src/lib.rs:69: SKIPPED is exported but no other crate names it; export it when a user appears

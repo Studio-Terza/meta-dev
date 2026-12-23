@@ -24,38 +24,38 @@ src/lib.rs:92: assignment to a local; build the value in one expression or give 
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-src/lib.rs:3: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:9: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:11: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:15: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:19: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:22: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:26: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:33: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:40: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:42: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:45: an item hidden from the documentation; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:49: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:54: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:55: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:57: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:59: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:61: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:63: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:65: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:67: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:69: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:71: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:75: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:78: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:83: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:86: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:88: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:92: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-src/lib.rs:92: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-tests/reach.rs:2: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-tests/reach.rs:5: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-tests/reach.rs:7: a module read from a path its name does not say; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:3: a test outside the tests directory; move it to the package's tests directory and call the public API from there
+src/lib.rs:9: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:11: an item hidden from the documentation; document it as real API, or make it private
+src/lib.rs:15: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:19: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:22: an item hidden from the documentation; document it as real API, or make it private
+src/lib.rs:26: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:33: a test outside the tests directory; move it to the package's tests directory and call the public API from there
+src/lib.rs:40: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:42: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:45: an item hidden from the documentation; document it as real API, or make it private
+src/lib.rs:49: a test outside the tests directory; move it to the package's tests directory and call the public API from there
+src/lib.rs:54: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:55: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:57: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:59: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:61: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:63: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:65: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:67: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:69: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:71: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:75: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:78: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:83: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:86: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:88: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:92: code compiled only under a condition; compile it always, so every reader sees the same code
+src/lib.rs:92: code compiled only under a condition; compile it always, so every reader sees the same code
+tests/reach.rs:2: a module read from a path its name does not say; place the module where its name says
+tests/reach.rs:5: a module read from a path its name does not say; place the module where its name says
+tests/reach.rs:7: a module read from a path its name does not say; place the module where its name says
 a crate exports exactly what another crate uses:
 src/lib.rs:8: Shown is exported but no other crate names it; export it when a user appears
 src/lib.rs:43: tests is exported but no other crate names it; export it when a user appears

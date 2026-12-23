@@ -1,19 +1,24 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::{Known, Role};
 use crate::lint::style;
 use crate::model::{Attribute, Function, Held, Macro, Name};
+use crate::named::Named;
 
 #[derive(Debug, Default)]
 pub(crate) struct NoFreeFns {
     found: Gathered<Found>,
 }
 
-impl NoFreeFns {
-    const FIX: &'static str = "make it an associated function or a method";
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Free {
+    #[strum(to_string = "fn {0}", message = "make it an associated function or a method")]
+    Function(Named),
+}
 
+impl NoFreeFns {
     fn stray(function: Function<'_>) -> Option<Name<'_>> {
         let name = (function.held() == Held::Free).then_some(function.signature().name());
         let mut marks = function.attributes().iter().filter_map(Attribute::known);
@@ -25,11 +30,8 @@ impl NoFreeFns {
 }
 
 impl Hooks for NoFreeFns {
-    const READS: Nodes = Nodes::of(&[Node::Function, Node::Macro]);
-
     fn function(&mut self, function: Function<'_>) -> Descent {
-        let found = NoFreeFns::stray(function)
-            .map(|stray| stray.line().found(format_args!("fn {}", stray.text()), NoFreeFns::FIX));
+        let found = NoFreeFns::stray(function).map(|stray| stray.line().found(&Free::Function(stray.text())));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
@@ -39,4 +41,4 @@ impl Hooks for NoFreeFns {
     }
 }
 
-style!(NoFreeFns, "free functions are not allowed; make them associated functions or methods");
+style!(NoFreeFns);

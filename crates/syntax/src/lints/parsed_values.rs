@@ -4,18 +4,23 @@ use std::sync::Arc;
 use crate::claims::Mark;
 use crate::finding::Finding;
 use crate::resolved::{Author, Id, Leafed, Member, Resolved, Slot, Typed};
+use crate::rule::Rule;
 use crate::standard::Standard;
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct ParsedValues;
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Unparsed<'graph> {
+    #[strum(
+        to_string = "{0} gives back the type it was given",
+        message = "a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value"
+    )]
+    Returned(&'graph str),
+}
+
 impl ParsedValues {
-    pub(crate) const HEADLINE: &'static str =
-        "a check parses: no affordance gives back the type it was given behind an Option or a Result";
-
-    const FIX: &'static str = "a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value";
-
     pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         let checked = graph.owners().flat_map(|owned| {
             let own = owned.members.iter().filter(|member| graph.author(member.method) == Author::Ours);
@@ -49,7 +54,7 @@ impl ParsedValues {
     }
 
     fn finding(graph: &Resolved, member: &Member, given: &Slot) -> Finding {
-        let problem = format_args!("{} gives back the type it was given", graph.item(member.method).shown());
-        given.line.found(problem, ParsedValues::FIX).in_file(ParsedValues::HEADLINE, &graph.filing(given.file).path)
+        let unparsed = Unparsed::Returned(graph.item(member.method).shown());
+        given.line.found(&unparsed).in_file(Rule::ParsedValues, &graph.filing(given.file).path)
     }
 }

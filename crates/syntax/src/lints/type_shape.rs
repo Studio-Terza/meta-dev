@@ -1,12 +1,13 @@
 use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Type, TypePath,
 };
+use crate::rule::Rule;
 use crate::source::Source;
 use crate::workspace::Charter;
 
@@ -29,7 +30,13 @@ enum Leaves {
     Wrapped,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Primitive {
+    #[strum(to_string = "primitive leaf in {0}", message = "wrap it in a newtype")]
+    Leaf(Position),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "kebab-case")]
 enum Position {
     Field,
@@ -74,7 +81,6 @@ impl Shapes {
         "NonZeroU32",
         "NonZeroU64",
     ];
-    const FIX: &'static str = "wrap it in a newtype";
 
     fn of(leaves: Leaves, walk: impl FnOnce(&mut Shapes)) -> Shapes {
         let mut shapes = Shapes { leaves, primitives: Vec::new() };
@@ -84,8 +90,6 @@ impl Shapes {
 }
 
 impl Hooks for Shapes {
-    const READS: Nodes = Nodes::of(&[Node::TypePath]);
-
     fn type_path(&mut self, path: TypePath<'_>) -> Descent {
         let last = path.path().last();
         let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
@@ -104,11 +108,7 @@ impl TypeShape {
         let shapes = Shapes::of(leaves, walk);
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.charter == Charter::Plain);
-        let flagged = refused.map(|position| {
-            let named: &'static str = position.into();
-            line.found(format_args!("primitive leaf in {named}"), Shapes::FIX)
-        });
-        self.found.gathering(flagged.collect());
+        self.found.gathering(refused.map(|position| line.found(&Primitive::Leaf(position))).collect());
     }
 
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
@@ -124,9 +124,6 @@ impl TypeShape {
 }
 
 impl Hooks for TypeShape {
-    const READS: Nodes =
-        Nodes::of(&[Node::Impl, Node::Macro, Node::Struct, Node::Enum, Node::Alias, Node::Signature, Node::Generics]);
-
     fn generics(&mut self, generics: Generics<'_>) -> Descent {
         self.take(generics.line(), Leaves::Refused(Position::Bound), |shapes| shapes.walked(generics));
         Descent::Into
@@ -173,8 +170,6 @@ impl Hooks for TypeShape {
 }
 
 impl<'file> Lint<'file> for TypeShape {
-    const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports";
-
     fn new(source: &'file Source) -> TypeShape {
         TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.charter() }
     }
@@ -184,6 +179,6 @@ impl<'file> Telling<'file> for TypeShape {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        source.flagged(TypeShape::HEADLINE, self.found)
+        source.flagged(Rule::TypeShape, self.found)
     }
 }

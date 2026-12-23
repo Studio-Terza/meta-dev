@@ -5,11 +5,12 @@ use pipeline::Gathered;
 
 use crate::claims::{Anchor, Claim, Claims, Item, Kin, Kind, Relation};
 use crate::finding::Finding;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Impl, Macro, Module, Path, Trait};
 use crate::named::Named;
 use crate::resolved::Resolved;
+use crate::rule::Rule;
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
@@ -32,9 +33,13 @@ enum Homing {
     Anywhere,
 }
 
-impl MarkerHomes<'_> {
-    const FIX: &'static str = "derive it, or implement it in the crate that defines the trait";
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Handmade<'graph> {
+    #[strum(to_string = "impl {0} by hand", message = "derive it, or implement it in the crate that defines the trait")]
+    Impl(&'graph str),
+}
 
+impl MarkerHomes<'_> {
     fn implemented(&self, item: Impl<'_>) -> Option<Claim> {
         let path = item.implemented()?;
         let reached = self.opened.spelling(path.rooting(), &path.spelled())?;
@@ -48,8 +53,6 @@ impl MarkerHomes<'_> {
 }
 
 impl Hooks for MarkerHomes<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Trait, Node::Impl, Node::Attribute, Node::Macro]);
-
     fn module(&mut self, module: Module<'_>) -> Descent {
         self.opened.entered(module);
         Descent::Into
@@ -87,8 +90,6 @@ impl Hooks for MarkerHomes<'_> {
 }
 
 impl<'file> Lint<'file> for MarkerHomes<'file> {
-    const HEADLINE: &'static str = "a trait a derive writes, or one with no fns and no consts, is implemented by its derive or in the crate that defines it";
-
     fn new(source: &'file Source) -> MarkerHomes<'file> {
         MarkerHomes { source, opened: source.opened(), claims: Gathered::default() }
     }
@@ -107,9 +108,8 @@ impl<'file> Graph<'file> for MarkerHomes<'file> {
             written.homing(worn) == Homing::Defined && worn.kin(home) == Kin::Foreign
         });
         let found = away.map(|row| {
-            let said = format_args!("impl {} by hand", resolved.item(row.object).shown());
-            let found = row.line.found(said, MarkerHomes::FIX);
-            found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path)
+            let found = row.line.found(&Handmade::Impl(resolved.item(row.object).shown()));
+            found.in_file(Rule::MarkerHomes, &resolved.filing(row.file).path)
         });
         found.collect()
     }

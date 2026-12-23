@@ -12,6 +12,7 @@ use crate::claims::{Item, Kin};
 use crate::finding::{Finding, Found, Line};
 use crate::ignored::Ignored;
 use crate::named::Named;
+use crate::rule::Rule;
 use crate::tree::Tree;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,8 +134,8 @@ impl Package {
         real.strip_prefix(&self.directory).ignoring(Ignored::Outside)
     }
 
-    pub(crate) fn flagged(&self, headline: &'static str, found: Found) -> Finding {
-        found.in_file(headline, &self.manifest)
+    pub(crate) fn flagged(&self, rule: Rule, found: Found) -> Finding {
+        found.in_file(rule, &self.manifest)
     }
 
     pub(crate) fn charter(&self) -> Charter {

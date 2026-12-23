@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use file_ports::Location;
 use pipeline::{Gathered, Measure};
 
 use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{
     Alias, Constructor, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Path, Signature, Spoken,
@@ -13,6 +14,7 @@ use crate::model::{
 };
 use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
+use crate::rule::Rule;
 use crate::source::{Opened, Source};
 use crate::standard::Standard;
 use crate::workspace::Package;
@@ -50,10 +52,25 @@ pub(crate) struct OneEdge<'file> {
     claims: Gathered<Claim>,
 }
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Doubled<'graph> {
+    #[strum(
+        to_string = "{held} has {count} edges of one shape: {sites}",
+        message = "keep one method per shape: merge them, or name what differs in a type or a trait"
+    )]
+    Edges { held: &'graph str, count: usize, sites: String },
+}
+
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Site<'graph> {
+    #[strum(to_string = "inherent {method} at {path}:{line}")]
+    Inherent { method: &'graph str, path: &'graph Location, line: Line },
+    #[strum(to_string = "{worn} {method} at {path}:{line}")]
+    Worn { worn: &'graph str, method: &'graph str, path: &'graph Location, line: Line },
+}
+
 impl OneEdge<'_> {
     const SELF: &'static str = "Self";
-    const INHERENT: &'static str = "inherent";
-    const FIX: &'static str = "keep one method per shape: merge them, or name what differs in a type or a trait";
 
     fn owning(&self, ty: Type<'_>) -> Option<Item> {
         let leaves = ty.bare().leaves();
@@ -183,17 +200,6 @@ impl OneEdge<'_> {
 }
 
 impl Hooks for OneEdge<'_> {
-    const READS: Nodes = Nodes::of(&[
-        Node::Module,
-        Node::Trait,
-        Node::Impl,
-        Node::Function,
-        Node::Struct,
-        Node::Enum,
-        Node::Alias,
-        Node::Macro,
-    ]);
-
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
         let Declaring { scoped, stated } = self.declaring(Kind::Trait, item.header());
         self.claims.gathering(stated);
@@ -279,8 +285,6 @@ impl Hooks for OneEdge<'_> {
 }
 
 impl<'file> Lint<'file> for OneEdge<'file> {
-    const HEADLINE: &'static str = "one edge between two nodes: a type has at most one method of each shape";
-
     fn new(source: &'file Source) -> OneEdge<'file> {
         OneEdge { source, opened: source.opened(), within: None, claims: Gathered::default() }
     }
@@ -313,20 +317,21 @@ impl OneEdge<'_> {
         ordered.sort_by_key(|member| {
             (graph.worn(member.method), graph.item(member.method), &graph.filing(member.file).path, member.line)
         });
-        let named: Vec<String> = ordered
-            .iter()
-            .map(|member| {
-                let worn = graph.worn(member.method).map_or(OneEdge::INHERENT, Item::shown);
-                let method = graph.item(member.method).shown();
-                format!("{worn} {method} at {}:{}", graph.filing(member.file).path.display(), member.line)
-            })
-            .collect();
+        let sites = ordered.iter().map(|member| {
+            let method = graph.item(member.method).shown();
+            let path = &graph.filing(member.file).path;
+            match graph.worn(member.method) {
+                Some(worn) => Site::Worn { worn: worn.shown(), method, path, line: member.line },
+                None => Site::Inherent { method, path, line: member.line },
+            }
+        });
+        let named: Vec<String> = sites.map(|site| site.to_string()).collect();
         ordered.first().map(|first| {
             let node = graph.item(owner);
             let typed = node.steps().iter().find(|step| step.kinded(|kind| kind == Kind::Type));
             let held = typed.map_or(node.shown(), Step::shown);
-            let problem = format_args!("{held} has {} edges of one shape: {}", named.len(), named.join(", "));
-            first.line.found(problem, OneEdge::FIX).in_file(OneEdge::HEADLINE, &graph.filing(first.file).path)
+            let doubled = Doubled::Edges { held, count: named.len(), sites: named.join(", ") };
+            first.line.found(&doubled).in_file(Rule::OneEdge, &graph.filing(first.file).path)
         })
     }
 }

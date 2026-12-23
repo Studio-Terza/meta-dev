@@ -7,7 +7,9 @@ use std::{fmt, vec};
 use file_ports::Location;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use proc_macro2::Span;
+use variant_ports::Meaning;
 
+use crate::rule::Rule;
 use crate::verdict::Verdict;
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -17,12 +19,12 @@ pub(crate) struct Line(usize);
 pub(crate) struct Found {
     line: Line,
     problem: String,
-    fix: &'static str,
+    fix: String,
 }
 
 impl Line {
-    pub(crate) fn found(self, problem: impl fmt::Display, fix: &'static str) -> Found {
-        Found { line: self, problem: problem.to_string(), fix }
+    pub(crate) fn found(self, problem: &(impl fmt::Display + Meaning)) -> Found {
+        Found { line: self, problem: problem.to_string(), fix: problem.meaning().to_string() }
     }
 }
 
@@ -33,14 +35,14 @@ impl From<Span> for Line {
 }
 
 impl Found {
-    pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Location>) -> Finding {
-        Finding { headline, path: Arc::clone(path), found: self }
+    pub(crate) fn in_file(self, rule: Rule, path: &Arc<Location>) -> Finding {
+        Finding { rule, path: Arc::clone(path), found: self }
     }
 }
 
 #[derive(Debug)]
 pub(crate) struct Finding {
-    headline: &'static str,
+    rule: Rule,
     path: Arc<Location>,
     found: Found,
 }
@@ -49,21 +51,20 @@ pub(crate) struct Finding {
 pub(crate) struct Findings(Vec<Finding>);
 
 impl Findings {
-    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<&'static str> {
+    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<Rule> {
         let within = |line: Line| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging =
             self.0.iter().filter(|finding| finding.path.strip_prefix(place).is_ok() && within(finding.found.line));
-        flagging.map(|finding| finding.headline).collect()
+        flagging.map(|finding| finding.rule).collect()
     }
 
-    pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Verdict> {
-        let rank = |finding: &Finding| headlines.iter().position(|headline| *headline == finding.headline);
+    pub(crate) fn written(mut self, err: &mut impl Write) -> io::Result<Verdict> {
         self.0.sort_by(|earlier, later| {
-            (rank(earlier), &earlier.path, earlier.found.line).cmp(&(rank(later), &later.path, later.found.line))
+            (earlier.rule, &earlier.path, earlier.found.line).cmp(&(later.rule, &later.path, later.found.line))
         });
-        let groups = self.0.chunk_by(|earlier, later| earlier.headline == later.headline);
+        let groups = self.0.chunk_by(|earlier, later| earlier.rule == later.rule);
         let lines = groups.flat_map(|group| {
-            let headed = group.first().map(|leading| format!("{}:", leading.headline));
+            let headed = group.first().map(|leading| format!("{}:", leading.rule));
             let listed = group.iter().map(|finding| {
                 let Found { line, problem, fix } = &finding.found;
                 format!("{}:{line}: {problem}; {fix}", finding.path.display())

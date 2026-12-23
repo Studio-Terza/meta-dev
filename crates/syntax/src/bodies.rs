@@ -3,7 +3,7 @@ use rayon::prelude::*;
 
 use crate::claims::{Anchor, Claim, Claimed, Claims, Filed, Kind, Mark, Relation};
 use crate::finding::Line;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Lint, Telling};
 use crate::model::{Block, Macro, Module, Path, Restricted, Spelling, Taken, Use, UseLeaf};
 use crate::resolved::Filing;
@@ -55,8 +55,6 @@ impl Bodies<'_> {
 }
 
 impl Hooks for Bodies<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Block, Node::Use, Node::Path, Node::Restricted, Node::Macro]);
-
     fn module(&mut self, module: Module<'_>) -> Descent {
         self.opened.entered(module);
         Descent::Into
@@ -98,8 +96,6 @@ impl Hooks for Bodies<'_> {
 }
 
 impl<'file> Lint<'file> for Bodies<'file> {
-    const HEADLINE: &'static str = "what a body names, read beside the graph";
-
     fn new(source: &'file Source) -> Bodies<'file> {
         let opened = source.opened();
         let declared = source.states(Relation::Declares, opened.item(Kind::Module, &[]), Line::default());

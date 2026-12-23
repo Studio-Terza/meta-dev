@@ -22,6 +22,7 @@ mod program;
 mod reading;
 mod resolved;
 mod resolving;
+mod rule;
 mod smells;
 mod source;
 mod spent;

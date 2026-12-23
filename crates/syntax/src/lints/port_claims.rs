@@ -7,13 +7,14 @@ use pipeline::{Gathered, Measure};
 
 use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kin, Kind, Mark, Place, Relation};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro};
 use crate::named::Named;
 use crate::program::Program;
 use crate::resolved::{Filing, Id, Resolved};
+use crate::rule::Rule;
 use crate::source::Source;
 use crate::workspace::{Claim, Claimed, Package};
 
@@ -91,14 +92,26 @@ impl Valued {
     }
 }
 
-impl PortClaims {
-    const FIX: &'static str = "name what the port claims in its shipped code, or drop the claim";
-    const SOLE: &'static str = "keep each foreign interface in one port crate, and have the others use that port";
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Owned<'held> {
+    #[strum(
+        to_string = "claims {kind} {name} but never names it",
+        message = "name what the port claims in its shipped code, or drop the claim"
+    )]
+    Unnamed { kind: &'static str, name: &'held str },
+    #[strum(
+        to_string = "{kind} {name} is held by {holders}",
+        message = "keep each foreign interface in one port crate, and have the others use that port"
+    )]
+    Shared { kind: &'static str, name: &'held str, holders: String },
+    #[strum(
+        to_string = "names {name}, which {holder} claims",
+        message = "keep each foreign interface in one port crate, and have the others use that port"
+    )]
+    Elsewhere { name: &'held str, holder: &'held str },
 }
 
 impl Hooks for PortClaims {
-    const READS: Nodes = Nodes::of(&[Node::Attribute, Node::Constant, Node::Macro]);
-
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         self.programs.gathering(Vec::from_iter(Marker::PROGRAM.named(attribute)));
         let protocol = Marker::PROTOCOL.named(attribute).and_then(|named| named.text(&BTreeMap::new()));
@@ -122,9 +135,6 @@ impl Hooks for PortClaims {
 }
 
 impl<'file> Lint<'file> for PortClaims {
-    const HEADLINE: &'static str =
-        "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it";
-
     fn new(_: &'file Source) -> PortClaims {
         PortClaims::default()
     }
@@ -145,18 +155,15 @@ impl<'file> Graph<'file> for PortClaims {
         let judged = packages.iter().flat_map(|package| {
             let unnamed =
                 package.claims.iter().filter(|claim| !seen.naming(package, claim).any(|place| place == Place::Shipped));
-            let unverified = unnamed.map(|claim| {
-                let kind: &str = claim.claimed.into();
-                claim.line.found(format_args!("claims {kind} {} but never names it", claim.name), PortClaims::FIX)
-            });
+            let unverified = unnamed
+                .map(|claim| claim.line.found(&Owned::Unnamed { kind: claim.claimed.into(), name: &claim.name }));
             let shared = package.claims.iter().filter_map(|claim| {
                 let holders = seen.holders(claim, packages);
-                let kind: &str = claim.claimed.into();
-                let listed = holders.join(", ");
-                let said = format_args!("{kind} {} is held by {listed}", claim.name);
-                holders.get(1).map(|_second| claim.line.found(said, PortClaims::SOLE))
+                let shared =
+                    Owned::Shared { kind: claim.claimed.into(), name: &claim.name, holders: holders.join(", ") };
+                holders.get(1).map(|_second| claim.line.found(&shared))
             });
-            unverified.chain(shared).map(|each| package.flagged(PortClaims::HEADLINE, each))
+            unverified.chain(shared).map(|each| package.flagged(Rule::PortClaims, each))
         });
         judged.collect()
     }
@@ -179,8 +186,8 @@ impl PortClaims {
                     .into_iter()
                     .filter(|held| held.claim.meets(&uttered.subject, &uttered.object) == Overlap::Shared);
                 met.map(|held| {
-                    let said = format_args!("names {}, which {} claims", held.claim.name, held.package.name);
-                    uttered.line.found(said, PortClaims::SOLE).in_file(PortClaims::HEADLINE, &speech.filing.path)
+                    let elsewhere = Owned::Elsewhere { name: &held.claim.name, holder: &held.package.name };
+                    uttered.line.found(&elsewhere).in_file(Rule::PortClaims, &speech.filing.path)
                 })
             })
         });

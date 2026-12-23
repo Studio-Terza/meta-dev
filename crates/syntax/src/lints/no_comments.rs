@@ -2,14 +2,21 @@ use invariants::Ignoring;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
 use crate::finding::{Findings, Line};
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::File;
+use crate::rule::Rule;
 use crate::source::Source;
 
 #[derive(Debug)]
 pub(crate) struct NoComments;
+
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Aside {
+    #[strum(to_string = "comment", message = "delete it and say the same in the names of the code")]
+    Comment,
+}
 
 #[derive(Debug)]
 struct Lexed {
@@ -17,21 +24,13 @@ struct Lexed {
     line: usize,
 }
 
-impl NoComments {
-    const FIX: &'static str = "delete it and say the same in the names of the code";
-}
-
 impl Hooks for NoComments {
-    const READS: Nodes = Nodes::of(&[Node::File]);
-
     fn file(&mut self, _: File<'_>) -> Descent {
         Descent::Over
     }
 }
 
 impl<'file> Lint<'file> for NoComments {
-    const HEADLINE: &'static str = "comments are not allowed in this repository";
-
     fn new(_: &'file Source) -> NoComments {
         NoComments
     }
@@ -57,7 +56,7 @@ impl<'file> Telling<'file> for NoComments {
                 )
             })
             .flatten()
-            .map(|line| Line::new(line).found("comment", NoComments::FIX));
-        source.flagged(NoComments::HEADLINE, found)
+            .map(|line| Line::new(line).found(&Aside::Comment));
+        source.flagged(Rule::NoComments, found)
     }
 }

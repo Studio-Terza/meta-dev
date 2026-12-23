@@ -1,0 +1,70 @@
+use json_derive::Ours;
+
+#[derive(strum::Display, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Rule {
+    #[strum(to_string = "comments are not allowed in this repository")]
+    NoComments,
+    #[strum(to_string = "free functions are not allowed; make them associated functions or methods")]
+    NoFreeFns,
+    #[strum(to_string = "lifetimes are named with a word, never a letter")]
+    NamedLifetimes,
+    #[strum(to_string = "types carry their meaning: no primitive leaves outside newtypes and ports")]
+    TypeShape,
+    #[strum(to_string = "control flow is an expression; every branch yields the value the function returns")]
+    ExpressionFlow,
+    #[strum(
+        to_string = "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
+    )]
+    NoDyn,
+    #[strum(to_string = "every proc macro of ours is a trait derive, so the graph reads it as an impl edge")]
+    DerivesOnly,
+    #[strum(
+        to_string = "derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum"
+    )]
+    DerivedTables,
+    #[strum(
+        to_string = "no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml"
+    )]
+    HiddenTypes,
+    #[strum(
+        to_string = "the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory"
+    )]
+    OneBuild,
+    #[strum(to_string = "test budget")]
+    TestBudget,
+    #[strum(to_string = "a crate exports exactly what another crate uses")]
+    PublicSurface,
+    #[strum(
+        to_string = "a port's real adapter is named only in a program's root and the tests that run that program, its own port crate's tests, and the contract tests of a real adapter built over it, and a test implements a port's trait only in the last two"
+    )]
+    RealAdapters,
+    #[strum(to_string = "modules inside a crate never import each other in a cycle")]
+    ModuleCycles,
+    #[strum(
+        to_string = "a trait a derive writes, or one with no fns and no consts, is implemented by its derive or in the crate that defines it"
+    )]
+    MarkerHomes,
+    #[strum(
+        to_string = "a port names every crate, program, std item and protocol it claims to own, and no other crate holds it"
+    )]
+    PortClaims,
+    #[strum(to_string = "one edge between two nodes: a type has at most one method of each shape")]
+    OneEdge,
+    #[strum(
+        to_string = "a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type"
+    )]
+    BareOutcomes,
+    #[strum(
+        to_string = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait"
+    )]
+    TraitBoundParams,
+    #[strum(to_string = "no type spills its fields: no affordance of a type returns the type one of its fields holds")]
+    NoSpills,
+    #[strum(to_string = "a check parses: no affordance gives back the type it was given behind an Option or a Result")]
+    ParsedValues,
+    #[strum(to_string = "every lib and bin target opts out of test, doctest and bench")]
+    TargetOptouts,
+    #[strum(to_string = "a foreign crate named in code lives in exactly one port crate per stage, expansion or run")]
+    PortModel,
+}

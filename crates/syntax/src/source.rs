@@ -11,6 +11,7 @@ use crate::finding::{Findings, Found, Line};
 use crate::ignored::Ignored;
 use crate::model::{Module, Reach, Rooting};
 use crate::named::Named;
+use crate::rule::Rule;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,8 +109,8 @@ impl Source {
         Claimed::at(&self.shown, claims.joined(Claims::of(situation)))
     }
 
-    pub(crate) fn flagged(&self, headline: &'static str, found: impl IntoIterator<Item = Found>) -> Findings {
-        Findings::from_iter(found.into_iter().map(|each| each.in_file(headline, &self.shown)))
+    pub(crate) fn flagged(&self, rule: Rule, found: impl IntoIterator<Item = Found>) -> Findings {
+        Findings::from_iter(found.into_iter().map(|each| each.in_file(rule, &self.shown)))
     }
 
     pub(crate) fn place(&self) -> Place {

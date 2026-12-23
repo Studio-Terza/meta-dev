@@ -31,10 +31,10 @@ workspace/app/src/main.rs:3: loop; drive an iterator with combinators
 workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-workspace/app/src/checks.rs:2: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:8: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:11: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:13: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+workspace/app/src/checks.rs:2: a test outside the tests directory; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:8: code compiled only under a condition; compile it always, so every reader sees the same code
+workspace/app/src/lib.rs:11: code compiled only under a condition; compile it always, so every reader sees the same code
+workspace/app/src/lib.rs:13: a test outside the tests directory; move it to the package's tests directory and call the public API from there
 test budget:
 workspace/app/Cargo.toml:1: 26 of 77 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 a crate exports exactly what another crate uses:
@@ -80,10 +80,10 @@ workspace/app/src/main.rs:3: loop; drive an iterator with combinators
 workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-workspace/app/src/checks.rs:2: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:8: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:11: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
-workspace/app/src/lib.rs:13: a test outside the tests directory; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+workspace/app/src/checks.rs:2: a test outside the tests directory; move it to the package's tests directory and call the public API from there
+workspace/app/src/lib.rs:8: code compiled only under a condition; compile it always, so every reader sees the same code
+workspace/app/src/lib.rs:11: code compiled only under a condition; compile it always, so every reader sees the same code
+workspace/app/src/lib.rs:13: a test outside the tests directory; move it to the package's tests directory and call the public API from there
 test budget:
 workspace/app/Cargo.toml:1: 26 of 69 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
 a crate exports exactly what another crate uses:

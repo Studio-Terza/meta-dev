@@ -10,7 +10,7 @@ use crate::budget::{Budget, TestBudget};
 use crate::claims::{Claimed, Claims};
 use crate::expansion::{Admission, Expansion, Phase};
 use crate::finding::{Finding, Findings};
-use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
+use crate::hooks::{Descent, Expanded, Hooks, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, DerivedTables, DerivesOnly, ExpressionFlow, HiddenTypes, MarkerHomes, ModuleCycles, NamedLifetimes,
@@ -73,8 +73,7 @@ impl<Walked: Hooks> Pausable<Walked> {
     }
 
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        let read = Walked::READS.reads(Node::Macro);
-        self.active().map(|_awake| read.map_or(Expanded::INHERITED, |_read| hook(&mut self.lint)))
+        self.active().map(|_awake| hook(&mut self.lint))
     }
 
     fn held(&mut self, depth: usize, admission: Admission) {
@@ -93,10 +92,6 @@ impl<'file> Walker<'file> {
         walker.lineup.facts(source, spent)
     }
 
-    pub(crate) fn headlines() -> Vec<&'static str> {
-        Lineup::headlines()
-    }
-
     fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
         let outer = self.depth;
         self.depth = outer + 1;
@@ -113,41 +108,9 @@ impl<'file> Walker<'file> {
 }
 
 macro_rules! dispatched {
-    (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
-        $read:ident $hook:ident, $depth:expr, $node:expr) => {
-        let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
-                true => $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into())),
-                false => (),
-            },
-        )*];
-    };
-    (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
-        $read:ident $left:ident, $depth:expr, $node:expr) => {
-        let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
-                true => $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into())),
-                false => (),
-            },
-        )*];
-    };
-    (stating entered $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?],
-        $read:ident $hook:ident, $depth:expr, $node:expr) => {
-        let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
-                true => $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into())),
-                false => (),
-            },
-        )*];
-    };
-    (stating left $lineup:expr, [$($lint:ident: $kind:ty),* $(,)?],
-        $read:ident $left:ident, $depth:expr, $node:expr) => {
-        let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
-                true => $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into())),
-                false => (),
-            },
-        )*];
+    ($moment:ident $lineup:expr, [$($lint:ident: $kind:ty $(=> $fact:ty)?),* $(,)?],
+        $hook:ident, $depth:expr, $node:expr) => {
+        $($lineup.$lint.$moment($depth, |lint| Hooks::$hook(lint, $node.into()));)*
     };
 }
 
@@ -202,15 +165,6 @@ macro_rules! lineup {
                         $($report: $report.lint.fact(source),)*
                     }
                 })
-            }
-
-            fn headlines() -> Vec<&'static str> {
-                vec![
-                    $(<$kind as Lint<$life>>::HEADLINE,)*
-                    $(<$states as Lint<$life>>::HEADLINE,)*
-                    $(<$judge>::HEADLINE,)*
-                    $(<$hears>::HEADLINE,)*
-                ]
             }
 
             fn awake(&self) -> Option<State> {
@@ -285,11 +239,8 @@ macro_rules! walker {
         judges $judges:tt
         hearing $hearing:tt
         hooks $hooks:tt
-        nodes [$($visit:ident($node:ty) $read:ident $hook:ident $left:ident),* $(,)?]
-        barrier [$($barred:ident($barred_node:ty) $barred_read:ident $barred_hook:ident $barred_left:ident),* $(,)?]
-        gated [
-            $($gated_visit:ident($gated_node:ty) $gated_read:ident $gated_hook:ident $gated_left:ident),* $(,)?
-        ]
+        nodes [$($visit:ident($node:ty) $hook:ident $left:ident),* $(,)?]
+        barrier [$($barred:ident($barred_node:ty) $barred_hook:ident $barred_left:ident),* $(,)?]
     ) => {
         lineup!($life $lints $stating $reports $judges $hearing);
 
@@ -307,17 +258,17 @@ macro_rules! walker {
             $(
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $read $hook, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $hook, depth, node);
                         walker.opened(|walker| {
-                            dispatched!(stating entered walker.lineup, $stating, $read $hook, depth, node);
+                            dispatched!(entered walker.lineup, $stating, $hook, depth, node);
                         });
-                        dispatched!(entered walker.lineup, $reports, $read $hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
-                        dispatched!(left walker.lineup, $lints, $read $left, depth, node);
+                        dispatched!(left walker.lineup, $lints, $left, depth, node);
                         walker.opened(|walker| {
-                            dispatched!(stating left walker.lineup, $stating, $read $left, depth, node);
+                            dispatched!(left walker.lineup, $stating, $left, depth, node);
                         });
-                        dispatched!(left walker.lineup, $reports, $read $left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $left, depth, node);
                     });
                 }
             )*
@@ -325,37 +276,19 @@ macro_rules! walker {
             $(
                 fn $barred(&mut self, node: &'ast $barred_node) {
                     self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $barred_read $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $lints, $barred_hook, depth, node);
                         walker.opened(|walker| {
-                            dispatched!(stating entered walker.lineup, $stating, $barred_read $barred_hook, depth, node);
+                            dispatched!(entered walker.lineup, $stating, $barred_hook, depth, node);
                         });
-                        dispatched!(entered walker.lineup, $reports, $barred_read $barred_hook, depth, node);
+                        dispatched!(entered walker.lineup, $reports, $barred_hook, depth, node);
                         walker.shut = walker.shut.or(Some(depth));
                         walker.lineup.awake().map_or_default(|_awake| visit::$barred(walker, node));
                         walker.shut = walker.shut.filter(|at| *at != depth);
-                        dispatched!(left walker.lineup, $lints, $barred_read $barred_left, depth, node);
+                        dispatched!(left walker.lineup, $lints, $barred_left, depth, node);
                         walker.opened(|walker| {
-                            dispatched!(stating left walker.lineup, $stating, $barred_read $barred_left, depth, node);
+                            dispatched!(left walker.lineup, $stating, $barred_left, depth, node);
                         });
-                        dispatched!(left walker.lineup, $reports, $barred_read $barred_left, depth, node);
-                    });
-                }
-            )*
-
-            $(
-                fn $gated_visit(&mut self, node: &'ast $gated_node) {
-                    self.deeper(|walker, depth| {
-                        dispatched!(entered walker.lineup, $lints, $gated_read $gated_hook, depth, node);
-                        walker.opened(|walker| {
-                            dispatched!(stating entered walker.lineup, $stating, $gated_read $gated_hook, depth, node);
-                        });
-                        dispatched!(entered walker.lineup, $reports, $gated_read $gated_hook, depth, node);
-                        walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
-                        dispatched!(left walker.lineup, $lints, $gated_read $gated_left, depth, node);
-                        walker.opened(|walker| {
-                            dispatched!(stating left walker.lineup, $stating, $gated_read $gated_left, depth, node);
-                        });
-                        dispatched!(left walker.lineup, $reports, $gated_read $gated_left, depth, node);
+                        dispatched!(left walker.lineup, $reports, $barred_left, depth, node);
                     });
                 }
             )*

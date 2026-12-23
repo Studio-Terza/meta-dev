@@ -4,8 +4,9 @@ use pipeline::{Limit, Verdict};
 
 use crate::claims::Place;
 use crate::finding::{Findings, Line};
-use crate::hooks::{Hooks, Nodes};
+use crate::hooks::Hooks;
 use crate::lint::{Fact, Lint, Telling};
+use crate::rule::Rule;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -18,10 +19,18 @@ pub(crate) struct Budget {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TestBudget;
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Overspent {
+    #[strum(
+        to_string = "{test_lines} of {lines} lines are tests, at most {most}% may be",
+        message = "cut test lines or test through fewer, table-driven cases"
+    )]
+    Tests { lines: usize, test_lines: usize, most: usize },
+}
+
 impl Budget {
     const PERCENT_OF_LINES: usize = 18;
     const WHOLE: usize = 100;
-    const FIX: &'static str = "cut test lines or test through fewer, table-driven cases";
     const LINE: usize = 1;
 
     fn verdict(self) -> Verdict {
@@ -34,21 +43,16 @@ impl Fact for Budget {
         let over = packages.first().filter(|_package| self.verdict() == Verdict::Over);
         let found = over.map(|package| {
             let Budget { lines, test_lines } = self;
-            let said =
-                format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
-            package.flagged(TestBudget::HEADLINE, Line::new(Budget::LINE).found(said, Budget::FIX))
+            let overspent = Overspent::Tests { lines, test_lines, most: Budget::PERCENT_OF_LINES };
+            package.flagged(Rule::TestBudget, Line::new(Budget::LINE).found(&overspent))
         });
         found.into_iter().collect()
     }
 }
 
-impl Hooks for TestBudget {
-    const READS: Nodes = Nodes::of(&[]);
-}
+impl Hooks for TestBudget {}
 
 impl<'file> Lint<'file> for TestBudget {
-    const HEADLINE: &'static str = "test budget";
-
     fn new(_: &'file Source) -> TestBudget {
         TestBudget
     }

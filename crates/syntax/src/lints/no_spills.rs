@@ -3,17 +3,22 @@ use std::sync::Arc;
 
 use crate::finding::Finding;
 use crate::resolved::{Id, Member, Resolved};
+use crate::rule::Rule;
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct NoSpills;
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Spilled<'graph> {
+    #[strum(
+        to_string = "{method} hands out {held}, the type a field of its owner holds",
+        message = "move the caller's work into the type, so the field never leaves it"
+    )]
+    Field { method: &'graph str, held: &'graph str },
+}
+
 impl NoSpills {
-    pub(crate) const HEADLINE: &'static str =
-        "no type spills its fields: no affordance of a type returns the type one of its fields holds";
-
-    const FIX: &'static str = "move the caller's work into the type, so the field never leaves it";
-
     pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         let spilled = graph.owners().flat_map(|owned| {
             let held: Vec<BTreeSet<Id>> = graph.fields(owned.owner).map(|slot| slot.named().collect()).collect();
@@ -26,11 +31,7 @@ impl NoSpills {
     }
 
     fn finding(graph: &Resolved, head: Id, member: &Member) -> Finding {
-        let problem = format_args!(
-            "{} hands out {}, the type a field of its owner holds",
-            graph.item(member.method).shown(),
-            graph.item(head).shown()
-        );
-        member.line.found(problem, NoSpills::FIX).in_file(NoSpills::HEADLINE, &graph.filing(member.file).path)
+        let spilled = Spilled::Field { method: graph.item(member.method).shown(), held: graph.item(head).shown() };
+        member.line.found(&spilled).in_file(Rule::NoSpills, &graph.filing(member.file).path)
     }
 }

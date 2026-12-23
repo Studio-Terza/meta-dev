@@ -6,11 +6,12 @@ use variant_ports::Enumerated;
 
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kin, Kind, Mark as Marking, Place, Relation, Trim};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Impl, Macro, Module, Name, Struct, Trait};
 use crate::resolved::{Id, Resolved, Row};
+use crate::rule::Rule;
 use crate::source::{Opened, Source};
 use crate::workspace::{Charter, Package};
 
@@ -126,10 +127,22 @@ impl Mark {
     }
 }
 
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Wired<'graph> {
+    #[strum(
+        to_string = "names {krate}::{named}, a port's real adapter",
+        message = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs"
+    )]
+    Real { krate: &'graph str, named: &'graph str },
+    #[strum(
+        to_string = "a test fills {krate}::{named}, a port's trait or op, outside its crate",
+        message = "record the input and feed it through the production pipeline"
+    )]
+    Double { krate: &'graph str, named: &'graph str },
+}
+
 impl RealAdapters<'_> {
     const SERVE: &'static str = "Serve";
-    const FIX: &'static str = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs";
-    const DOUBLED: &'static str = "record the input and feed it through the production pipeline";
 
     fn doubled(&self, item: Impl<'_>) -> Option<Claim> {
         Some(self.source.place()).filter(|place| *place == Place::Tests)?;
@@ -158,8 +171,6 @@ impl RealAdapters<'_> {
 }
 
 impl Hooks for RealAdapters<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Struct, Node::Trait, Node::Macro]);
-
     fn module(&mut self, module: Module<'_>) -> Descent {
         self.opened.entered(module);
         Descent::Into
@@ -196,8 +207,6 @@ impl Hooks for RealAdapters<'_> {
 }
 
 impl<'file> Lint<'file> for RealAdapters<'file> {
-    const HEADLINE: &'static str = "a port's real adapter is named only in a program's root and the tests that run that program, its own port crate's tests, and the contract tests of a real adapter built over it, and a test implements a port's trait only in the last two";
-
     fn new(source: &'file Source) -> RealAdapters<'file> {
         let admitted = match (source.program_root(), source.place()) {
             (Some(_main), _) => Admitted::Everything,
@@ -260,10 +269,9 @@ impl RealAdapters<'_> {
             let adapter = reaching.filter(|_shunned| real.contains(&resolved.item(row.object).trimmed(Trim::Exported)));
             adapter.map(|at| {
                 let reached = resolved.item(row.object).trimmed(Trim::Exported);
-                let said = format_args!("names {}::{}, a port's real adapter", at.krate.shown(), reached.shown());
-                let found = row.line.found(said, RealAdapters::FIX);
+                let found = row.line.found(&Wired::Real { krate: at.krate.shown(), named: reached.shown() });
                 let sighting = Sighting { file: row.file, line: row.line, reached };
-                (sighting, found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path))
+                (sighting, found.in_file(Rule::RealAdapters, &resolved.filing(row.file).path))
             })
         });
         let once: BTreeMap<Sighting, Finding> = sighted.collect();
@@ -273,13 +281,8 @@ impl RealAdapters<'_> {
         let filled = outside.filter_map(|row| {
             let doubled = open(row).filter(|_open| ports.contains(&resolved.item(row.object).trimmed(Trim::Exported)));
             doubled.map(|at| {
-                let said = format_args!(
-                    "a test fills {}::{}, a port's trait or op, outside its crate",
-                    at.krate.shown(),
-                    resolved.item(row.object).shown()
-                );
-                let found = row.line.found(said, RealAdapters::DOUBLED);
-                found.in_file(RealAdapters::HEADLINE, &resolved.filing(row.file).path)
+                let wired = Wired::Double { krate: at.krate.shown(), named: resolved.item(row.object).shown() };
+                row.line.found(&wired).in_file(Rule::RealAdapters, &resolved.filing(row.file).path)
             })
         });
         named.chain(filled).collect()

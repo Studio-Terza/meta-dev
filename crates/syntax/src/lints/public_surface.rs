@@ -8,7 +8,7 @@ use pipeline::{Edges, Gathered, Measure};
 
 use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kin, Kind, Place, Relation, Step};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{
@@ -17,6 +17,7 @@ use crate::model::{
 };
 use crate::named::Named as Spelled;
 use crate::resolved::Resolved;
+use crate::rule::Rule;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -153,19 +154,6 @@ impl PublicSurface<'_> {
 }
 
 impl Hooks for PublicSurface<'_> {
-    const READS: Nodes = Nodes::of(&[
-        Node::File,
-        Node::Path,
-        Node::Impl,
-        Node::Struct,
-        Node::Enum,
-        Node::Trait,
-        Node::Function,
-        Node::Field,
-        Node::Block,
-        Node::Macro,
-    ]);
-
     fn file(&mut self, file: File<'_>) -> Descent {
         self.source.exported(|krate| self.exports(krate, file.items()));
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
@@ -266,8 +254,6 @@ impl Hooks for PublicSurface<'_> {
 }
 
 impl<'file> Lint<'file> for PublicSurface<'file> {
-    const HEADLINE: &'static str = "a crate exports exactly what another crate uses";
-
     fn new(source: &'file Source) -> PublicSurface<'file> {
         let own_crate = source.compiled();
         let claims = Gathered::default();
@@ -284,6 +270,12 @@ impl<'file> Graph<'file> for PublicSurface<'file> {
     fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         Surface::of(graph).found()
     }
+}
+
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
+enum Unused<'held> {
+    #[strum(to_string = "{0} is exported but no other crate names it", message = "export it when a user appears")]
+    Export(&'held str),
 }
 
 #[derive(Debug)]
@@ -384,13 +376,7 @@ impl<'held> Surface<'held> {
                 let name = exported.named.shown();
                 let unnamed = live.get(&exported.krate).filter(|names| !names.contains(name));
                 unnamed.map(|_unnamed| {
-                    exported
-                        .line
-                        .found(
-                            format_args!("{name} is exported but no other crate names it"),
-                            "export it when a user appears",
-                        )
-                        .in_file(PublicSurface::HEADLINE, &exported.path)
+                    exported.line.found(&Unused::Export(name)).in_file(Rule::PublicSurface, &exported.path)
                 })
             })
             .collect()

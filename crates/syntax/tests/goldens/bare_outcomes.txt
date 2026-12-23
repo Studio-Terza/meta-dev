@@ -28,7 +28,7 @@ src/out.rs:4: primitive leaf in signature; wrap it in a newtype
 src/renamed.rs:17: primitive leaf in type-argument; wrap it in a newtype
 src/trait_impl.rs:4: primitive leaf in signature; wrap it in a newtype
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
-src/lib.rs:53: code compiled only under a condition; keep one build that every reader sees: test the public API from the tests directory, and place each module where its name says
+src/lib.rs:53: code compiled only under a condition; compile it always, so every reader sees the same code
 a crate exports exactly what another crate uses:
 src/lib.rs:1: in_macro is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: optional is exported but no other crate names it; export it when a user appears

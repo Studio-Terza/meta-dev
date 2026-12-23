@@ -3,7 +3,7 @@ use std::mem;
 
 use pipeline::Measure;
 
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
@@ -26,8 +26,6 @@ impl QueryFacts {
 }
 
 impl Hooks for StoreQueries {
-    const READS: Nodes = Nodes::of(&[Node::Struct]);
-
     fn structure(&mut self, item: Struct<'_>) -> Descent {
         let listed = item.attributes().named(Known::Statement).filter_map(Attribute::listed);
         let written = listed.filter_map(|tokens| {
@@ -42,8 +40,6 @@ impl Hooks for StoreQueries {
 }
 
 impl<'file> Lint<'file> for StoreQueries {
-    const HEADLINE: &'static str = "every store query is cached as the schema describes it";
-
     fn new(_: &'file Source) -> StoreQueries {
         StoreQueries::default()
     }

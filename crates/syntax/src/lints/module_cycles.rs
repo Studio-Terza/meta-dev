@@ -7,11 +7,12 @@ use pipeline::{Gathered, Measure};
 
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kin, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks};
 use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Path, Reach, Restricted, Spelling, Taken, Use};
 use crate::named::Named;
 use crate::resolved::{Resolved, Row};
+use crate::rule::Rule;
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
@@ -66,10 +67,16 @@ pub(crate) struct ModuleCycles<'file> {
     claims: Gathered<Claim>,
 }
 
-impl ModuleCycles<'_> {
-    const FIX: &'static str =
-        "move what they share into a module that names neither, or split the crate along the cycle";
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Cyclic {
+    #[strum(
+        to_string = "modules {modules} import each other: {uses}",
+        message = "move what they share into a module that names neither, or split the crate along the cycle"
+    )]
+    Modules { modules: String, uses: String },
+}
 
+impl ModuleCycles<'_> {
     fn alias(&self, binds: Binding) -> Option<Item> {
         match binds {
             Binding::Named(name) => Some(self.opened.item(Kind::Term, &[name])),
@@ -164,15 +171,13 @@ impl Edges {
             })
             .collect();
         inside.first().map(|(_, spot)| {
-            let problem = format_args!("modules {} import each other: {}", modules.join(", "), uses.join(", "));
-            spot.line.found(problem, ModuleCycles::FIX).in_file(ModuleCycles::HEADLINE, &spot.path)
+            let cyclic = Cyclic::Modules { modules: modules.join(", "), uses: uses.join(", ") };
+            spot.line.found(&cyclic).in_file(Rule::ModuleCycles, &spot.path)
         })
     }
 }
 
 impl Hooks for ModuleCycles<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Restricted, Node::Macro]);
-
     fn module(&mut self, module: Module<'_>) -> Descent {
         let inline = self.opened.entered(module);
         let declared = inline.map(|child| self.source.states(Relation::Declares, child, module.name().line()));
@@ -217,8 +222,6 @@ impl Hooks for ModuleCycles<'_> {
 }
 
 impl<'file> Lint<'file> for ModuleCycles<'file> {
-    const HEADLINE: &'static str = "modules inside a crate never import each other in a cycle";
-
     fn new(source: &'file Source) -> ModuleCycles<'file> {
         let opened = source.opened();
         let declared = source.states(Relation::Declares, opened.item(Kind::Module, &[]), Line::default());

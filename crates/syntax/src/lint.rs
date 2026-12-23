@@ -25,8 +25,6 @@ impl<Read> Judge<Read> {
 }
 
 pub(crate) trait Lint<'file>: Hooks + Sized {
-    const HEADLINE: &'static str;
-
     fn new(source: &'file Source) -> Self;
 }
 
@@ -53,10 +51,8 @@ impl Fact for Findings {
 }
 
 macro_rules! style {
-    ($lint:ident, $headline:literal) => {
+    ($lint:ident) => {
         impl<'file> $crate::lint::Lint<'file> for $lint {
-            const HEADLINE: &'static str = $headline;
-
             fn new(_: &'file $crate::source::Source) -> $lint {
                 $lint::default()
             }
@@ -66,7 +62,7 @@ macro_rules! style {
             type Fact = $crate::finding::Findings;
 
             fn fact(self, source: &'file $crate::source::Source) -> $crate::finding::Findings {
-                source.flagged($headline, self.found)
+                source.flagged($crate::rule::Rule::$lint, self.found)
             }
         }
     };
